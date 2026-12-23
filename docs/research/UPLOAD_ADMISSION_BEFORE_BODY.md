@@ -14,16 +14,19 @@ Run:
 
 ```sh
 python benchmarks/model_upload_admission_envelope.py
+python benchmarks/model_upload_admission_envelope.py --worker-processes 4
 ```
 
-Default assumptions: 10 MiB maximum body, 16 simultaneous requests, 2 upload slots, and 1 MiB in-memory spool threshold.
+Default assumptions: 10 MiB maximum body, 16 simultaneous requests, 2 upload slots **per worker process**, 1 worker process, and 1 MiB in-memory spool threshold.
 
 The model distinguishes:
 - parser gate after body collection: approximate payload peak scales with all concurrent requests;
 - upload gate before body consumption: application-owned body payload scales with admitted upload slots;
-- spooled uploads after a pre-body gate: Python heap scales with slots × spool threshold, while temporary disk scales with slots × maximum body size.
+- spooled uploads after a pre-body gate: Python heap scales with slots × spool threshold, while temporary disk scales with slots × maximum body size after rollover.
 
-The model is deliberately arithmetic. It excludes Python object overhead, ASGI/proxy/kernel receive buffers, parser worker memory, SQLite, and unrelated endpoints. It does not prove an end-to-end process-RSS bound.
+**Important process boundary:** an `asyncio.Semaphore` is process-local. With W server worker processes and S slots per worker, aggregate admission can reach W × S uploads. A per-process semaphore is not a global service-wide capacity limit. The calculator includes `--worker-processes` so deployment topology is explicit. A true global cap needs shared admission coordination or a deployment-level concurrency bound.
+
+The model is deliberately arithmetic. It excludes Python object overhead, ASGI/proxy/kernel receive buffers, parser worker memory, SQLite, and unrelated endpoints. It does not prove an end-to-end process-RSS bound. Temporary-disk estimate is zero when the maximum source fits within the in-memory spool threshold; otherwise each rolled-over spool can occupy the full source size on disk.
 
 ## Design recommendation
 
@@ -32,9 +35,15 @@ For a future production design, use two independent admission boundaries:
 1. **Upload admission before reading the body.** After authentication/authorization and cheap header validation, acquire a bounded upload slot before iterating `request.stream()`. A request waiting for capacity must not first accumulate the full body. Enforce the byte limit incrementally even when Content-Length is absent or dishonest; use Content-Length only for early rejection.
 2. **Parser admission through worker completion.** Keep parser capacity owned until the actual isolated worker exits and is reaped, even if the HTTP caller disconnects or is cancelled.
 
+Admission semantics must be explicit:
+- choose whether capacity is per-process or global; do not describe a local semaphore as a service-wide bound;
+- bound the number of waiters and apply a request/read deadline so slow clients cannot occupy all slots indefinitely;
+- if capacity must be global across workers/replicas, use a shared lease/admission primitive with crash-safe expiry, or enforce a hard worker/replica count and divide the budget conservatively;
+- release the upload slot in a `finally` path only after the request body/temp-file lifecycle is complete.
+
 If file-backed spooling is adopted, separately budget aggregate temporary disk, enforce read deadlines, use private files, and close/unlink on success, parse error, disconnect, cancellation, timeout, and shutdown. Keep the existing fail-closed sandbox behavior and atomic persistence. Do not add an unsandboxed fallback.
 
-The upload slot should be released in a `finally` path only after the request body/temp-file lifecycle is complete. Waiting requests should be bounded and receive a deterministic overload response or bounded wait policy. A pre-body application gate does not itself bound buffers already held by a reverse proxy or ASGI server; those layers need separate configured limits.
+A pre-body application gate does not itself bound buffers already held by a reverse proxy or ASGI server; those layers need separate configured limits.
 
 ## Adoption gates
 
@@ -42,7 +51,8 @@ Before implementation:
 - add ASGI tests proving the upload slot is acquired before the first body chunk is consumed;
 - test missing, false, and oversized Content-Length plus incremental 413 enforcement;
 - test slow clients, disconnects, cancellation, timeout, and shutdown for slot/temp-file release;
-- run concurrent uploads across supported worker processes and measure process RSS plus temporary-disk high-water;
+- run concurrent uploads across supported server worker processes and replicas; verify aggregate admission behavior;
+- measure process RSS and temporary-disk high-water under representative concurrency;
 - verify parser admission remains held until child process-group cleanup and reaping complete;
 - preserve content length/hash, sandbox mounts, workspace/auth policy, and atomic document visibility.
 
