@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Validate an offline claim-to-passage corpus and score supplied labels.
 
 This tool never generates semantic judgments and never performs network I/O.
@@ -73,7 +72,7 @@ def load_corpus(path: Path) -> list[dict[str, Any]]:
         for field in ("failure_class", "claim", "passage"):
             if not isinstance(row[field], str) or not row[field].strip():
                 raise CorpusError(f"{path}: {case_id}: {field} must be a non-empty string")
-        if row["expected_label"] not in LABELS:
+        if not isinstance(row["expected_label"], str) or row["expected_label"] not in LABELS:
             raise CorpusError(f"{path}: {case_id}: invalid expected_label")
         digest = hashlib.sha256(row["passage"].encode("utf-8")).hexdigest()
         if row["passage_sha256"] != digest:
@@ -96,7 +95,7 @@ def load_predictions(path: Path, case_ids: set[str]) -> dict[str, str]:
             raise CorpusError(f"{path}: unknown case_id {case_id!r}")
         if case_id in predictions:
             raise CorpusError(f"{path}: duplicate prediction for {case_id!r}")
-        if label not in LABELS:
+        if not isinstance(label, str) or label not in LABELS:
             raise CorpusError(f"{path}: {case_id}: invalid predicted_label")
         predictions[case_id] = label
     missing_ids = case_ids - predictions.keys()
