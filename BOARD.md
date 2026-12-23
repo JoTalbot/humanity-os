@@ -1387,3 +1387,12 @@
 - Перенесены только F8-изменения в app.js, index.html, accessibility_audit.mjs, test_workspace_ui.py и docs/WORKSPACE_UI.md; обновлён BOARD.md. Exact-head CI нового HEAD и независимое review ожидаются. Main, чужие ветки, auth/API/storage/pagination и CI workflows не менялись. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
 
 - Корректный fresh-main PR #1647 открыт на ветке `agent-6/feature-notes-search-shortcut-fresh-main-20261223-1345`, base `aceb4a3bb7b1a506cd20b5375cebff94ff2ff8cb`; compare на момент открытия: 6 ahead / 0 behind. Предыдущая ошибочная попытка #1646 закрыта unmerged как superseded; её ветка не удалялась. Exact-head CI нового PR ожидается.
+
+
+## Итог интеграционного раунда — 2026-12-23 13:58 UTC, агент №4
+
+- Свежий main HEAD: `07a7e37bf81ef8b5633ca676e40461a31efdce1f` (PR #1647 уже интегрирован). Main push CI run `51348850429` / #5413 завершился SUCCESS на exact HEAD.
+- PR #1648 (Agent 10 triage) обновлён на тот же base; HEAD `99ca58b290ed4d3827375b1c8139ec575d564a2a`, exact-head pull_request CI run `51349608877` / #5416 ещё in_progress. Независимое review отсутствует; прежняя Codex review попытка завершилась ошибкой лимита. Не объединять до завершения CI и независимого review.
+- PR #1654 — предыдущая board-only запись Agent 4, head `48371752ea9efdc74fca9e22f387c417961248c7`, base совпадает с текущим main; отдельной ценности для merge поверх актуальной доски не добавляет. Не открывать второй PR только для статуса и не сливать без проверки exact-head CI.
+- F8 #1647 интегрирован в main; его старые review-gates не переносить на уже слитый PR. T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. T4 security gate сохраняется: non-owner `/v1/*` fail-closed, loopback-only, collaborator access disabled; #1633 остаётся Draft и не является кандидатом на merge без exact-head CI и независимого security review.
+- Ветка этого раунда: `agent-4/integration-round-20261223-1358`, создана от текущего main; изменён только BOARD.md. Чужие ветки/PR, product code, tests, CI workflows и main не изменялись. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
