@@ -6,6 +6,7 @@ import argparse
 import json
 import statistics
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -75,18 +76,27 @@ def run_case(workers: int, operations: int, batch_size: int, busy_timeout_ms: in
         row_count = check.execute("SELECT COUNT(*) FROM events").fetchone()[0]
         check.close()
 
-        expected = workers * operations * batch_size
+        expected_transactions = workers * operations
+        expected_rows = expected_transactions * batch_size
         ordered = sorted(latencies)
+        successful_transactions = len(ordered)
+        row_count_matches = row_count == expected_rows
+        case_ok = (
+            not errors
+            and successful_transactions == expected_transactions
+            and row_count_matches
+        )
         return {
             "workers": workers,
             "operations_per_worker": operations,
             "rows_per_transaction": batch_size,
             "busy_timeout_ms": busy_timeout_ms,
             "elapsed_seconds": round(elapsed, 6),
-            "successful_transactions": len(ordered),
+            "successful_transactions": successful_transactions,
+            "expected_transactions": expected_transactions,
             "rows_written": row_count,
-            "expected_rows": expected,
-            "throughput_transactions_per_second": round(len(ordered) / elapsed, 2),
+            "expected_rows": expected_rows,
+            "throughput_transactions_per_second": round(successful_transactions / elapsed, 2),
             "throughput_rows_per_second": round(row_count / elapsed, 2),
             "latency_ms": {
                 "p50": round(statistics.median(ordered), 3) if ordered else None,
@@ -96,7 +106,8 @@ def run_case(workers: int, operations: int, batch_size: int, busy_timeout_ms: in
             },
             "errors": len(errors),
             "error_samples": errors[:3],
-            "row_count_matches_expectation": row_count == expected,
+            "row_count_matches_expectation": row_count_matches,
+            "ok": case_ok,
         }
 
 
@@ -107,20 +118,28 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--busy-timeout-ms", type=int, default=10000)
     args = parser.parse_args()
-    workers = [int(value) for value in args.workers.split(",")]
+    try:
+        workers = [int(value) for value in args.workers.split(",")]
+    except ValueError:
+        parser.error("--workers must be a comma-separated list of integers")
     if not workers or any(value < 1 for value in workers):
         parser.error("--workers must contain positive integers")
     if args.operations < 1 or args.batch_size < 1 or args.busy_timeout_ms < 0:
         parser.error("operations/batch-size must be positive and busy-timeout-ms non-negative")
+
     results = [
         run_case(value, args.operations, args.batch_size, args.busy_timeout_ms)
         for value in workers
     ]
-    print(json.dumps({
+    report = {
         "probe": "synthetic-sqlite-wal-writer-contention",
         "python_sqlite_version": sqlite3.sqlite_version,
+        "all_cases_ok": all(result["ok"] for result in results),
         "results": results,
-    }, indent=2))
+    }
+    print(json.dumps(report, indent=2))
+    if not report["all_cases_ok"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
