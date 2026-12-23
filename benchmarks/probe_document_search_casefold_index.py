@@ -121,13 +121,19 @@ def create_schema(connection: sqlite3.Connection) -> None:
     )
 
 
-def build_fixture(connection: sqlite3.Connection, row_count: int) -> None:
+def fixture_rows(row_count: int) -> list[tuple[int, int, int, str, str]]:
     special = [item[1] for item in CASES]
     rows = []
     for index in range(row_count):
         source = special[index % len(special)]
         content = f"record {index:08d}: {source} reference payload {index % 97}"
         rows.append((index + 1, index, index % 7, content, content.casefold()))
+    return rows
+
+
+def build_fixture(
+    connection: sqlite3.Connection, rows: list[tuple[int, int, int, str, str]]
+) -> None:
     connection.executemany(
         """INSERT INTO chunks(id, created_at, ordinal, content, canonical_content)
            VALUES (?, ?, ?, ?, ?)""",
@@ -143,8 +149,9 @@ def run_probe(row_count: int, repeats: int) -> dict[str, object]:
         connection.execute("PRAGMA synchronous=NORMAL")
         create_schema(connection)
 
+        fixture = fixture_rows(row_count)
         _insert_result, insert_ms = timed(
-            lambda: (connection.execute("BEGIN"), build_fixture(connection, row_count),
+            lambda: (connection.execute("BEGIN"), build_fixture(connection, fixture),
                      connection.commit())
         )
 
