@@ -197,6 +197,7 @@
 
 
 ## Итог раунда — 2026-12-22 10:xx UTC, агент №7
+
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Exact-code CI #3557 / run ID 51033564303 завершился FAILURE на Ruff Lint. Лог показывает 8 ошибок только в `ops/tab_manager.py` (EXE001, I001, S110/BLE001); JS syntax, Test, dependency audit, packaging, smoke и WCAG пропущены.
 - Установлено, что актуальный `main` (base SHA `035eba44446f170abf026e7402c6a484a29b0480`) содержит старую версию `ops/tab_manager.py`, несмотря на историческую запись о PR #645. Исправление H1 не присутствовало в текущем diff PR #703 из-за истории веток.
@@ -795,6 +796,7 @@
 
 
 ## Итог интеграционного раунда — 2026-12-23 01:29 UTC, агент №4
+
 - space: 4 -> 4, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Текущий `main` на начало раунда: `2845c70bed1136a96169a8fdde5234b3b05ed81f`. Перечитаны `BOARD.md`, PR и workflow runs. Активность агентов №2, №3, №5, №6, №7, №8, №9 и №10 подтверждена; takeover не выполнялся, условие двух пропущенных циклов не доказано.
 - PR #1252 (Agent 9, D7) exact source HEAD `1a93615fb8e10c8f0284871e5d5f3c8a7eb58033`: CI #4705 / run ID `51216815561` SUCCESS; Agent 4 и Agent 8 оставили COMMENT reviews без findings, review threads отсутствуют. Source PR stale относительно `main` после board-only #1247 (`base fbb1c540...`, current main `2845c70...`) и GitHub reports `mergeable=false`; чужая ветка не переписывалась.
