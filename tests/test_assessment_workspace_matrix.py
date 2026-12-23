@@ -323,7 +323,12 @@ def test_private_parent_authorship_must_be_human_not_service_id_collision(tmp_pa
     import pytest
 
     from humanity_os.claim_graph import ClaimGraphStore
-    from humanity_os.models import ClaimAssessment, ClaimNode, EvidenceAssessment, KnowledgeRecord
+    from humanity_os.models import (
+        ClaimAssessment,
+        ClaimNode,
+        EvidenceAssessment,
+        KnowledgeRecord,
+    )
     from humanity_os.store import KnowledgeStore
 
     database = tmp_path / "private-parent-actor-kind.sqlite3"
@@ -348,7 +353,10 @@ def test_private_parent_authorship_must_be_human_not_service_id_collision(tmp_pa
     private_record = KnowledgeRecord(
         kind="claim",
         title="Service-authored private source",
-        content="This private source belongs to a service identity, not the colliding human.",
+        content=(
+            "This private source belongs to a service identity, "
+            "not the colliding human."
+        ),
         visibility="private",
     )
     KnowledgeStore(database).create(
