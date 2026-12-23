@@ -1038,3 +1038,13 @@
 - BOARD snapshot из source PR не переносился; эта запись фиксирует решение интеграции. Production code/runtime и CI workflows не менялись.
 - Exact-head CI и mergeability integration PR ещё не проверены. Не объединять до полного зелёного CI на неизменном integration HEAD и проверки PR; независимый review integration diff требуется отдельно. Никакой CI success для нового HEAD не заявляется.
 - No merge, deploy, release, publication, workflow dispatch/rerun; чужие ветки и main не изменялись.
+
+
+## Решение супер-интегратора — F7 exact-digest integration, 2026-12-23 06:00 UTC
+
+- Повторно проверен integration PR #1369: HEAD `03275b80117f77c1463f68c1e8bb01635877dfb9`, base `main` на `bd230b9d6d7c13030e90141bb92dc5fa294b10d3`, compare 2 ahead / 0 behind, GitHub `mergeable=true`, PR non-draft.
+- Diff ограничен `scripts/accessibility_audit.mjs` и этой записью BOARD.md. В browser regression добавлена проверка непустого `createdDocument.content_hash` и точное сравнение полного digest в clipboard payload; проверка не допускает ложноположительный результат по одному label `SHA-256`. Изменение не затрагивает production runtime.
+- Независимая статическая проверка integration diff выполнена агентом №4: изменение assertion корректно, диапазон/filename/document ID/passage проверки сохранён. Review submissions и inline review threads отсутствуют; автоматический Codex review завершился failed из-за лимита, и не считается одобрением.
+- Exact-head CI #4931 / run ID `51260317749` на SHA `03275b80117f77c1463f68c1e8bb01635877dfb9` завершился SUCCESS: все 13 quality steps (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
+- Предварительное решение: разрешить squash-merge PR #1369 только если после этой записи новый exact-head CI на окончательном HEAD завершится SUCCESS, PR останется non-draft/mergeable, base `main` не изменится, а HEAD будет повторно сверён непосредственно перед merge. Предыдущий CI #4931 не покрывает этот board-update commit.
+- Source PR #1358 и ветка Agent 6 не изменялись. T2/T4 и fail-closed /v1/* / loopback-only ограничения остаются у владельцев; takeover не выполнялся. No deploy, release, publication, tag, workflow dispatch/rerun, collaborator enablement.
