@@ -685,4 +685,4 @@
 - Добавлен regression в `tests/test_claim_assessments.py`: владелец не получает reasoning run через direct store API, если workspace scope пропущен.
 - Коммиты: `13beec2c2693e2efc3273bde7fab7d717cb7151f` (implementation), `e41def434fc69a08abcfa02e9644310927f7d5e7` (test).
 - Local pytest/Ruff не запускались в connector workflow; CI ожидает проверки PR exact HEAD. Не заявлять прохождение до результата Actions.
-- Создан draft PR #1217; exact HEAD `d006a33a11ab86a9cdc75ed4130adaa7a661ed33`. `main` не изменялся, merge/deploy не выполнялись. T4 остаётся in-progress.
+- Создан draft PR #1217. После его создания отдельный board-link commit обновил PR head до `395f49f71308df86cb0348cfd1ff1be5b3c93b1a`; для этого exact SHA lookup pull_request workflow runs вернул пустой список. `main` не изменялся, merge/deploy не выполнялись. T4 остаётся in-progress.
