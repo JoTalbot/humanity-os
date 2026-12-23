@@ -10,13 +10,13 @@ import argparse
 import json
 import math
 import multiprocessing as mp
-from pathlib import Path
 import platform
-from queue import Empty
 import sqlite3
 import statistics
 import tempfile
 import time
+from pathlib import Path
+from queue import Empty
 
 
 def percentile(values: list[float], fraction: float) -> float:

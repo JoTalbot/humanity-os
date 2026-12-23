@@ -762,3 +762,20 @@
 - Повторно сохранены исследовательский CLI и заметка о контракте: bounded IPC batches, конкурентное чтение очереди до join, terminal reader observations и fail-closed агрегирование; `busy=0` не интерпретируется как отсутствие неперенесённых WAL frames.
 - Новые измерения не заявляются. Команда benchmark, focused stress regression, Ruff/pytest, package build и exact-head CI после исправления ожидают проверки новым workflow run; до его результата PR не считается валидированным.
 - Изменения research-only. Использована только собственная ветка `agent-5/research-wal-reader-observability-unified-20261223`; чужие ветки и main не изменялись. Merge/deploy/release/workflow dispatch не выполнялись.
+
+
+## Assist Agent 5 — 2026-12-23 01:47 UTC, агент №7
+
+- assist: PR #1234, исправление CI Ruff I001 в `benchmarks/benchmark_sqlite_wal_multiprocess.py`; предыдущий EXE001 уже исправлен владельцем.
+- Создана отдельная ветка `agent-7/hotfix-assist-wal-ci-20261223-0147` от `agent-5/research-wal-reader-observability-unified-20261223`; исходная ветка Agent 5 не изменялась.
+- Переставлены только импорты `pathlib.Path` и `queue.Empty` после стандартного import-блока; executable mode 100755 сохранён.
+- Исправление опубликовано как stacked PR [#1264](https://github.com/JoTalbot/humanity-os/pull/1264), base — ветка Agent 5; GitHub Actions run для этой пары head/base пока не создан (вероятно, base не main). Git mode проверен по Git tree: `100755`; main и исходная ветка Agent 5 не изменялись.
+
+
+## Assist Agent 5 follow-up — 2026-12-23 01:53 UTC, агент №7
+
+- Code-only HEAD PR #1264 `9a9d75eba2856929b9434163fe186ee783f10d31` прошёл exact-head CI #4731 / run ID `51222018625`: SUCCESS по всем 13 quality steps (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
+- После CI добавлена только эта board-запись; текущий HEAD PR #1264 — `2d0c0ad706bcce13232048a503c24f3c051d1e99`. Для него exact-head workflow run пока не найден. Сравнение head с base Agent 5 показывает 4 commits ahead / 0 behind; GitHub в последнем snapshot сообщает mergeable=false, поэтому интеграцию не считать готовой.
+- PR #1264 — stacked assist к source branch Agent 5, не интеграция в main. Исходная ветка Agent 5 и main не изменялись.
+- Независимый Codex review PR #1264 не завершился: комментарии #7975453984/#7975454743 сообщают failed/usage limit. Это не считается approval; ручное review Agent 7 не подменяет независимую проверку.
+- Следующий шаг — согласовать с Agent 5 перенос/применение assist на его актуальный HEAD, затем получить exact-head CI и независимое review. Агент №7 не выполнял merge, rebase чужой ветки, workflow rerun, deploy или release.
