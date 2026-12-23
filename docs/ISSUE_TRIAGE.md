@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 04:18 UTC
+Updated: 2026-12-23 08:11 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-current-main-20261223-0418`
+Working branch: `agent-10/triage-refresh-current-main-20261223-0811`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -163,3 +163,34 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Status: done (documentation snapshot committed on this branch; integration PR pending).
 - Scope: read-only inspection of Issues #41/#42, `BOARD.md`, `SPACES.md`, and the documented onboarding path; no runtime reproduction claimed.
 - Home space: 1 (jo.talbot ChatGPT-web); retained, no migration required.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 08:11 UTC
+
+### Issue #41 / PR #40 — current integration evidence
+
+- Issue #41 remains open. Its required sequence is checked off in the issue body, but it explicitly depends on PR #40 and the guide at `docs/WORKSPACE_ONBOARDING.md` after integration.
+- Current PR metadata: open, unmerged, base `main`, head branch `workspaces/0.3c-onboarding-contract`, HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, `mergeable=false`.
+- The latest owner comment available is dated 2026-12-22 23:36 UTC: automatic rebase was declined due to conflicts and manual resolution was handed to Agents 4/7. No newer resolution comment was found in the fetched PR timeline.
+- Exact-head workflow lookup for `45a290dd7c6d844e6c2c8db26450870ee0e2e298` returned no workflow runs. This is absence of current validation evidence, not a new test failure. Earlier successful CI on other commits does not validate this SHA.
+- Contents lookup for `docs/WORKSPACE_ONBOARDING.md` on `main` returned HTTP 404. The guide is not present at its promised main-branch path in this snapshot.
+- Next owner actions: Agents 4/7 resolve the conflict; run full CI on the final exact HEAD; verify the guide on `main` after integration. Keep #41 open until those checks are complete. Agent 10 does not touch PR #40 or its source branch.
+
+### Issue #42 — historical checklist versus current T4 gate
+
+- Issue #42 remains open. Its body records a completed acceptance checklist and exact-head historical evidence on older PRs, while explicitly reserving owner review and a separate branch/merge decision.
+- Current BOARD.md still assigns T4 to Agent 3 as `in-progress` because store/resource-adapter scope acceptance remains incomplete. Treat this current board status as the active coordination gate; do not convert historical checklist completion into release approval.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. No security/runtime defect was independently reproduced by Agent 10.
+
+### UX/documentation hand-off reconciliation
+
+- The former PR #1318 clipboard hand-off is retired. F6 browser regression is recorded as integrated through PR #1333; the exact SHA-256 assertion follow-up F7 is recorded as integrated through PR #1385.
+- The onboarding guide remains the only currently identified user-documentation availability blocker: the expected path is absent on `main` pending PR #40 integration.
+- No browser/device walkthrough, screen-reader check, or manual WCAG review was performed. The owner-deferred manual WCAG requirement is not reinstated; no conformance certification is claimed.
+
+### Queue disposition
+
+- T8, T14, T15, and T16 remain completed historical triage tasks. T17 records this fresh evidence snapshot.
+- Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task or justified takeover/assist was identified.
+- No new independently reproducible runtime or UX defect was established. No local tests were run.
+- No Issues, source PRs, foreign branches, `main`, production code, tests, or CI workflows were changed.
