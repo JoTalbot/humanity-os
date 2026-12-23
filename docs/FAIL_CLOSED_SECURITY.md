@@ -94,3 +94,10 @@ Both single-session logout and "revoke other sessions" must validate the caller'
 Migration 007 reinstalls the resource-authorship actor guards with active-identity checks. This is intentionally a forward migration: changing migration 005 alone would not update triggers in databases that had already recorded version 005. Existing installations therefore receive the corrected insert/update triggers when migration 007 is applied.
 
 These changes do not relax the non-owner `/v1/*` denial gate or the loopback-only network boundary.
+
+
+## Resource authorship workspace binding
+
+A human resource author must be an active principal with an active membership in the exact workspace recorded on the resource-authorship row. An active principal or membership in a different workspace is insufficient. Enforce this in both insert and update guards. Service authors remain global active identities until explicit service-to-workspace membership semantics are designed; their active status alone does not grant human membership or API access.
+
+Migration 007 reinstalls these guards for existing databases, while migration 005 applies the same rule to fresh installations. Regression coverage must reject orphan and cross-workspace human authors while accepting an active member in the exact workspace.
