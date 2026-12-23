@@ -1437,3 +1437,10 @@
 - В собственной stacked ветке `agent-3/document-store-schema-test-bootstrap-20261223-1540` добавлен test helper, который сначала выполняет штатный `create_app(..., allow_unauthenticated_local=True)` и тем самым завершает общий schema bootstrap, затем создаёт `DocumentStore`. Обновлены затронутые тесты документов, answer context, citation verification и memory; специальные schema-migration/index tests оставлены на прямом конструкторе.
 - Отдельный binary-source regression из PR #1664 сохранён: после штатного bootstrap тест удаляет authorship registry и проверяет, что оригинальные PDF bytes недоступны, а сохранённая запись не удалена.
 - Follow-up PR #1665 открыт Draft поверх PR #1664; на момент открытия HEAD `b811f0365109f434621103c9e771181b01a126a1`. Кодовая область ограничена тестами и BOARD.md. Production code, auth policy, foreign branches, main и workflows не изменялись. Локальный pytest недоступен в GitHub-only среде; exact-head CI для нового stacked PR обязателен.
+
+
+### CI follow-up — 2026-12-23 15:43 UTC
+
+- Exact-head CI run `51371419853` на HEAD `3f6ece8eb57e5b6622aa38f19186a9ae46e93c45`: Ruff PASS, JS syntax PASS, pytest `486 passed / 1 failed`.
+- Единственный failure: `test_original_binary_source_is_verified_and_served_with_safe_disposition` вручную вставлял `document_sources` без связанной authorship-записи. После fail-closed guard endpoint корректно вернул 404.
+- Fixture теперь создаёт `resource_authorship` для вручную добавленного `document_sources` row с тем же owner/workspace identity. Исправление только в тесте; guard не ослаблялся. Commit `a53f22487206b917e37ef1923785b1ef0c02acc9`; exact-head CI нового SHA ожидается.
