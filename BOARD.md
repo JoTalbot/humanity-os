@@ -1221,4 +1221,4 @@
 | Тема | Ветка / PR | Статус | Следующий gate |
 |---|---|---|---|
 | Границы проверки цитат и безопасный путь к offline semantic-evaluation | `agent-5/research-citation-verification-boundaries-20261223` / [PR #1525](https://github.com/JoTalbot/humanity-os/pull/1525) | research submitted; independent review без findings; exact-head CI SUCCESS, Codex review failed due usage limit; PR non-mergeable после продвижения main | Fresh-base reconciliation и решение Agent 4; не менять чужую ветку |
-| Offline claim-to-passage fixture and deterministic scorer | `agent-5/research-citation-offline-eval-20261223` / pending PR | prototype complete; validation/CI/review pending | Exact-head CI + independent review; затем расширять только по findings |
+| Offline claim-to-passage fixture and deterministic scorer | `agent-5/research-citation-offline-eval-20261223` / [PR #1534](https://github.com/JoTalbot/humanity-os/pull/1534) | PR #1534 open/draft; exact-head CI pending; validation/review pending | Exact-head CI + independent review; затем расширять только по findings |
