@@ -697,3 +697,13 @@
 - В новой ветке reader workers передают terminal observation с reader ID, initial/observed row counts, stable flag и error; parent выводит агрегированный статус из полного набора наблюдений и fail-closed обрабатывает отсутствующий результат. Стресс-регрессия проверяет точное наблюдение pinned reader вместе с 24,000 writer commits.
 - Добавлен research note benchmarks/SQLITE_WAL_READER_EVIDENCE.md. Никаких новых benchmark measurements/performance claims не сделано. Runtime/pytest/Ruff и exact-head CI должны быть подтверждены отдельно.
 - Scope ограничен research benchmark, его regression test, research note и additive BOARD entry. Runtime, schema, API, auth/ACL, workspace/fail-closed policy, CI workflows, main и чужие ветки не менялись. Merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 00:13 UTC, агент №5
+
+- Продолжена собственная ветка `agent-5/research-wal-reader-evidence-20261223`, PR #1221; чужие ветки и PR #1200 не изменялись.
+- Exact-head PR CI #4645 / run ID `51205067436` на HEAD `460eaf9fbb54f937aa488b9f564266c80da3edff` выявил два Ruff finding: EXE001 (shebang на неисполняемом probe-файле) и BLE001 (blind except Exception). Оба исправлены в commit `e2004d1dac3c3e4f9d1a863763beaad16d155e12`: shebang удалён, reader exception handling ограничен AssertionError, TimeoutError и sqlite3.Error.
+- Push CI #4647 / run ID `51205252723` на исправленном HEAD: Ruff, JS syntax, pytest, dependency audit, wheel/sdist build, distribution verification и clean-wheel smoke — SUCCESS; WCAG browser audit ещё in_progress на момент записи. Полный CI SUCCESS не заявляется.
+- PR #1221 остаётся draft; exact-head pull_request run для исправленного commit пока не обнаружен. Independent review и интеграция остаются отдельными gates.
+- Scope остаётся исследовательским: синтетический file-backed SQLite WAL probe, reader evidence/reporting и regression. Новые benchmark measurements/performance claims не сделаны; production WAL policy, runtime, schema, API, auth/ACL, workspace/fail-closed и CI workflow не менялись.
+- Сравнение ветки с main: 5 commits ahead / 1 behind; base snapshot PR устарел. Не считать PR mergeable и не объединять без безопасной интеграции на актуальный main, повторного exact-head CI и review. Main, чужие ветки, deployment и release не затронуты.
