@@ -16,13 +16,16 @@ What additional process memory can be retained when a binary document upload kee
 
 `benchmarks/benchmark_binary_source_memory.py` runs each scenario in a fresh interpreter and holds concurrent synthetic upload payloads at a barrier. It retains:
 - original source bytes;
-- base64 bytes and decoded base64 text;
+- decoded base64 text (the transient base64 byte buffer is created during encoding and then released);
 - extracted text;
 - overlapping chunk strings.
 
 It checks source length, encoded length, and SHA-256, then reports process high-water RSS delta. Use `--size-mib`, `--extracted-mib`, and `--concurrency` to vary the envelope.
 
-## Smoke validation\n\n- Executed the checked-in probe logic in a local Python 3.13 process at 2 MiB source × 2 concurrent uploads and 1 MiB extracted text per upload. Integrity checks passed; reported high-water RSS delta was 19.25 MiB.\n- This is one small smoke sample only. It is not a stable benchmark, production capacity estimate, or comparison against a real ASGI upload.\n\n## Interpretation limits
+## Smoke validation
+
+- Executed the checked-in probe logic in a local Python 3.13 process at 2 MiB source × 2 concurrent uploads and 1 MiB extracted text per upload. Integrity checks passed; reported high-water RSS delta was 19.25 MiB.\n- This is one small smoke sample only. It is not a stable benchmark, production capacity estimate, or comparison against a real ASGI upload.\n\n
+## Interpretation limits
 
 - This isolates Python object retention and concurrency, not the full FastAPI/Starlette request-body lifecycle, parser child RSS, SQLite page cache, filesystem cache, OCR, or production worker topology.
 - `ru_maxrss` is a process high-water mark, not a live RSS sampler. Baseline subtraction is approximate and allocator/interpreter/thread overhead is included.
