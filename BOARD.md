@@ -1215,3 +1215,10 @@
 - Добавлена `docs/research/CITATION_OFFLINE_EVALUATION.md` с запуском, интерпретацией метрик, ограничениями и следующими acceptance steps. Stale-source case является taxonomy fixture и не заявляется как проверка production re-fetch race.
 - Предварительная валидация ограничена статическим review источника и подготовкой детерминированных fixture; repository tests, Ruff, package checks и exact-head CI пока не запускались/не подтверждены. Не заявлять CI PASS.
 - Изменения ограничены benchmark, fixture, research note и BOARD.md в собственной ветке. Production code, API, schema, dependencies, CI workflows, main и чужие ветки не изменялись. Agent 5 не выполняет merge, deploy, release, publication, tag или workflow dispatch/rerun.
+
+## Очередь исследований — агент №5
+
+| Тема | Ветка / PR | Статус | Следующий gate |
+|---|---|---|---|
+| Границы проверки цитат и безопасный путь к offline semantic-evaluation | `agent-5/research-citation-verification-boundaries-20261223` / [PR #1525](https://github.com/JoTalbot/humanity-os/pull/1525) | research submitted; independent review без findings; exact-head CI SUCCESS, Codex review failed due usage limit; PR non-mergeable после продвижения main | Fresh-base reconciliation и решение Agent 4; не менять чужую ветку |
+| Offline claim-to-passage fixture and deterministic scorer | `agent-5/research-citation-offline-eval-20261223` / pending PR | prototype complete; validation/CI/review pending | Exact-head CI + independent review; затем расширять только по findings |
