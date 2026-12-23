@@ -16,7 +16,7 @@ python benchmarks/benchmark_upload_multiworker_rss.py \
   --spool-threshold-mib 1 --repeats 3
 ```
 
-The Linux-only, standard-library probe starts independent Python processes with the `spawn` start method. Each process retains its configured number of synthetic upload buffers, then waits at a shared release event. The parent waits until every worker is holding its buffers and samples the sum of each child's `/proc/<pid>/status` `VmRSS`. It subtracts each child's pre-allocation RSS baseline. Per-child `VmHWM` deltas are also summed. Every payload is checked for exact byte count and SHA-256 before the worker signals readiness.
+The Linux-only, standard-library probe starts independent Python processes with the `spawn` start method. Each process retains its configured number of synthetic upload buffers, then waits at a shared release event. The parent waits until every worker is holding its buffers and samples the sum of each child's `/proc/<pid>/status` `VmRSS`. It subtracts each child's pre-allocation RSS baseline. Per-child `VmHWM` deltas are also summed. **The sum of `VmRSS` is a process-accounting envelope, not unique physical memory:** shared file-backed pages can be counted once in each worker. It must not be interpreted as PSS/USS or service-wide unique RAM consumption. Every payload is checked for exact byte count and SHA-256 before the worker signals readiness.
 
 Strategies:
 
@@ -47,7 +47,7 @@ The same command completed all three repetitions for each strategy. `python -m p
 ## Limits
 
 - No FastAPI/ASGI server, HTTP body streaming, real parser, bubblewrap, OCR, SQLite persistence, or application worker runtime was exercised.
-- The parent process and kernel page cache are excluded. RSS is sampled while all children hold buffers; it is not a synchronized process-tree peak. Per-child high-water deltas are reported separately.
+- The parent process and kernel page cache are excluded. RSS is sampled while all children hold buffers; it is not a synchronized process-tree peak. Per-child high-water deltas are reported separately. Summed `VmRSS`/`VmHWM` can double-count shared pages across workers and is not PSS, USS, or unique physical memory. Use `smaps_rollup` PSS (or an equivalent process-tree accounting method) for physical-memory attribution.
 - Repeated-byte payloads do not model real PDF/DOCX compression, extracted text, chunking, parser expansion, or SQLite base64 persistence.
 - Spawned worker baseline includes Python interpreter/import overhead. Baseline subtraction is approximate and allocator behavior can retain freed pages.
 - Temporary-file accounting is filesystem-specific; this probe does not model quotas, disk latency, inode exhaustion, cleanup after process kill, or shared-volume contention.
