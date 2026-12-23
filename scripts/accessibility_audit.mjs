@@ -140,11 +140,19 @@ async function verifyThemeModes() {
 
 
 async function verifyNotesSearchShortcut() {
-  await page.keyboard.press("Control+k");
+  const overview = page.locator("#tab-overview");
+  const notes = page.locator("#tab-notes");
   const search = page.locator("#note-search");
-  if (!(await search.evaluate(element => document.activeElement === element))) {
-    throw new Error("Ctrl+K did not focus the Notes search field.");
+
+  if (!(await overview.isVisible())) {
+    throw new Error("Keyboard shortcut navigation must start from the Overview tab.");
   }
+  await page.keyboard.press("Control+k");
+  if (!(await notes.isVisible()) ||
+      !(await search.evaluate(element => document.activeElement === element))) {
+    throw new Error("Ctrl+K did not navigate from Overview to Notes and focus the search field.");
+  }
+
   await search.fill("shortcut regression");
   await page.keyboard.press("Control+k");
   if (await search.inputValue() !== "shortcut regression" ||
@@ -152,7 +160,7 @@ async function verifyNotesSearchShortcut() {
     throw new Error("Ctrl+K interrupted text entry in an editable field.");
   }
   await search.fill("");
-  console.log("Browser keyboard shortcut regression passed: Ctrl+K focuses Notes search and does not steal editable-field input.");
+  console.log("Browser keyboard shortcut regression passed: Overview → Ctrl+K → focused Notes search; editable-field input is preserved.");
 }
 
 async function verifySourceClipboard() {
@@ -227,6 +235,8 @@ try {
   await page.getByRole("button", { name: "Unlock workspace" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
   await audit("overview");
+  await verifyNotesSearchShortcut();
+  await audit("notes");
 
   for (const [tab, label] of [
     ["notes", "notes"],
@@ -237,7 +247,6 @@ try {
   ]) {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
-    if (tab === "notes") await verifyNotesSearchShortcut();
     await audit(label);
     if (tab === "documents") await verifySourceClipboard();
   }
