@@ -1444,3 +1444,13 @@
 - PR #1669 exact-head CI run `51375523671` / #5458 завершился FAILURE: Ruff и JS syntax SUCCESS, pytest `10 failed / 476 passed`, последующие quality gates skipped. Среди failures: `test_derived_reads_fail_closed_without_authorship_registry` — новый unconditional guard скрывает также shared record, хотя тест/текущий контракт ожидает доступ к non-private shared record при недоступной authorship registry; также падают encrypted backup, pagination, workspace portability/direct KnowledgeStore tests.
 - На PR #1669 опубликован follow-up COMMENT review `6482620758`: зафиксирована P2 contract/availability regression и необходимость сверить schema bootstrap у остальных direct-store fixtures; приватные авторские проверки ослаблять нельзя. PR #1669 не CI-green и не merge-ready.
 - PR #1670 exact-head CI run `51375699089` / #5461 завершился FAILURE на Ruff W605; tests не запускались. Follow-up review `6482607963` уже содержит точную правку строки 126. PR #1671 обновлён с этими фактами; в этой итерации создан ровно один board PR.
+
+
+## Итог интеграционного раунда — 2026-12-23 16:25 UTC, агент №4
+
+- space: 4 -> 4; домашнее пространство ChatGPT-web доступно. BOARD.md прочитан полностью (1447 строк на начало раунда); проверены открытые PR и ветки Agent 4.
+- Интеграционный gate: новых PR, для которых в этом раунде подтверждены одновременно актуальный exact-head полный зелёный CI, отсутствие merge-конфликтов и необходимые независимые review, не установлено. Поэтому ни один PR не объединён в main; правило супер-интегратора не обойдёно.
+- Security/T4: PR #1669 на момент последнего зафиксированного review имел exact-head CI FAILURE на HEAD, проверенном Agent 8 (10 failed / 476 passed; включая shared-record contract regression и direct-store/backup/pagination failures). PR обновлён в 16:25 UTC, поэтому прежний CI не переносится на новый HEAD; перед любым merge требуется новый exact-head CI и повторная проверка review. T4 остаётся in-progress у Agent 3; takeover не применяется, поскольку владелец активно работает и обновляет PR.
+- Research: PR #1670 имеет зафиксированный exact-head Ruff W605 failure; исправление предложено в review, но до подтверждения нового exact-head CI merge readiness отсутствует.
+- Board-only PRs других раундов не объединялись: запись статуса сама по себе не является основанием для отдельного PR или merge. Новые дублирующие PR не открывались.
+- Создана собственная ветка `agent-4/integration-round-20261223-1625` от актуального main; изменён только BOARD.md. Чужие ветки, PR, main, production code, tests и CI workflows не изменялись. Workflow dispatch/rerun, deploy, release, publication и tag не выполнялись.
