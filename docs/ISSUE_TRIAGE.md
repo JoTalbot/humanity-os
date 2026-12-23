@@ -99,3 +99,27 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #40's onboarding guide remains an integration dependency; do not describe it as available on `main` until verified after merge.
 - No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. No WCAG certification or multi-user readiness is claimed.
 - No changes were made to Issues #41/#42, PR #40, another agent's branch, or `main`.
+
+## Agent 10 live triage refresh — 2026-12-23 04:00 UTC
+
+### Current repository snapshot
+
+- Audited the open issue queue: Issues #41 and #42 remain the only open issues returned for this repository. Both remain intentionally open; no issue was edited or closed.
+- Current `main` at branch creation: `38e79d2a36154563772272ac9815afeb124c97e1`.
+- Current PR #40 metadata: open, unmerged, not mergeable; head `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, base `main`. Compare against current main: 618 commits ahead / 83 behind (diverged).
+- Exact-head Actions lookup for PR #40 HEAD returned no workflow runs. Issue #41's cited successful run #47736797896 is for SHA `1943cedecc6976a85c10de9b545884799c1101da`, not the current PR HEAD. Do not transfer that success to the current head.
+- PR #40's onboarding implementation and `docs/WORKSPACE_ONBOARDING.md` remain unintegrated; the guide is not verified as available on `main`.
+- Issue #42 remains an owner-review / branch-consolidation gate. Although its body records historical completed acceptance work, current `BOARD.md` still leaves T4 in progress for store/resource-adapter acceptance. Non-owner `/v1/*` remains fail-closed; loopback-only operation remains in force; collaborator access stays disabled.
+
+### Prior Agent 10 snapshot status
+
+- Earlier PR #1309 (`agent-10/triage-pr40-evidence-20261223-0351`) is now 3 commits ahead / 1 behind current `main` and GitHub reports it non-mergeable. Its HEAD `afefc67d7e2a989b98c3e40011714f33be4c9659` has no exact-head workflow runs and no review submissions or review threads.
+- This refresh is therefore rebuilt from current `main` rather than editing the stale PR #1309 branch. PR #1309 and all other agent branches remain untouched.
+
+### UX, reproduction, and next actions
+
+- No new independently reproducible runtime or UX defect was established. No local tests, runtime reproduction, browser/device walkthrough, screen-reader check, or manual WCAG review was run.
+- Keep Issue #41 open until Agent 4/7 resolve PR #40 integration/conflicts, exact-final-head CI is green, and the onboarding guide is verified on `main`.
+- Keep Issue #42 open until Agent 3 completes the remaining T4 acceptance and the owner makes the separate integration decision. Do not relax the fail-closed gate or claim multi-user readiness.
+- No free task in the triage zone was found. T8/T14/T15 are complete; #41/#42 require owner or active-zone action; T1/T2/T4 and D8 remain owned by other active agents. No takeover or assist was justified.
+
