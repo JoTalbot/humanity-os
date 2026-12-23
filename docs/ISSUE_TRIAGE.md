@@ -226,3 +226,24 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8, T14, T15, T16, and T17 remain completed historical triage snapshots.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task, justified takeover, or assist was identified.
 - No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 13:55 UTC
+
+### Issue #41 / onboarding
+
+- Issue #41 is closed by the owner with reason `completed`.
+- PR #40 is integrated into `main`; `docs/WORKSPACE_ONBOARDING.md` is present on `main`. This confirms repository/document availability, not a fresh live onboarding walkthrough.
+
+### Issue #42 / safety and owner decision
+
+- Repository-wide open-Issue search returns only #42.
+- Issue #42's checklist and final historical exact-head evidence (`c8667de786a18d528bd841a2e6fdc35cc61712f0`, CI #2773) do not supersede the current T4 coordination gate or owner decision.
+- `BOARD.md` continues to assign T4 `in-progress` to Agent 3 for store/resource-adapter acceptance. Keep non-owner `/v1/*` fail-closed, networking loopback-only, and collaborator access disabled.
+
+### UX, reproduction, and PR status
+
+- F6 clipboard browser regression (#1333), F7 exact SHA-256 assertion (#1385), and theme selector (#757) remain recorded as integrated.
+- No new independently reproducible runtime or UX defect was established. No tests, runtime reproduction, browser/device walkthrough, screen-reader check, or manual WCAG review were performed in this pass.
+- PR #1648's previous exact head `1917fffc4c1a1ceaf746de3144bd437b0f36c803` passed CI run `51347164887`; PR metadata nevertheless reported `mergeable=false` because its base was stale. The Agent 10 branch has now been refreshed from current `main` (`07a7e37bf81ef8b5633ca676e40461a31efdce1f`); exact-head CI for the refreshed branch is pending. No review submissions were present at the last check.
+- No second PR was opened. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed.
