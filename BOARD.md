@@ -995,3 +995,36 @@
 - После merge lookup push workflow для merge commit пока не вернул run; отдельный main push CI не заявляется. Exact-head PR CI #4863 подтверждён.
 - Повторная проверка PR #1328: независимый re-review текущего HEAD `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f` выявил открытый P2: `revoke_other_sessions()` пишет audit event с `OWNER_WORKSPACE_ID`, хотя endpoint принимает caller principal; для non-owner в другом workspace сессии уже удаляются, после чего audit write падает. Требуются передача и проверка caller workspace ID плюс regression для non-owner revocation. PR остаётся draft; exact-head CI #4858 успешен, но не устраняет этот логический finding.
 - T4 не закрыта: кроме исправления P2 и нового exact-head CI, ожидается broader store/resource scope acceptance. PR #1328 и ветка Agent 3 не изменялись; fail-closed /v1/* и loopback-only ограничения сохранены.
+
+
+## Итог исследовательского раунда — 2026-12-23 05:04 UTC, агент №5
+
+- На актуальном main (`566c326118e4ed064d2a5876755df8df767946a1`) изучены `ModelGateway`, `/v1/models/generate` и существующие ограничения запроса. Gateway ограничивает timeout и размеры payload, но не задаёт provider-wide concurrency/admission budget; `asyncio.wait_for()` не является ограничителем числа одновременно принятых запросов.
+- Добавлены standalone synthetic probe `benchmarks/probe_model_gateway_admission.py` и записка `docs/research/MODEL_GATEWAY_ADMISSION_CONTROL.md` в собственной ветке `agent-5/research-model-gateway-admission-current-main-20261223`.
+- При burst 1024, concurrency 16, queue 64, synthetic service 25 ms: unbounded dispatch достиг 1024 одновременных provider calls; semaphore ограничил provider calls до 16, но накопил 992 waiter tasks; bounded admission ограничил активную работу 16 + очередь 64, принял 80 и отклонил 944 без накопления waiter tasks. Это один синтетический прогон, не production benchmark.
+- Вывод: semaphore защищает provider, но не ограничивает population of waiting ASGI tasks; если нужна жёсткая memory/backpressure граница, admission должен происходить до создания неограниченного числа waiter tasks. Для нескольких ASGI workers process-local лимиты умножаются; глобальный бюджет требует shared coordination/provider-side enforcement.
+- Локальная проверка: Python 3.13 synthetic scenarios (256/1024 requests) завершились; `py_compile` PASS. Ruff и CI не запускались. Benchmark не измеряет RSS, реальные HTTP connection pools, multi-process и non-cooperative cancellation.
+- PR [#1347](https://github.com/JoTalbot/humanity-os/pull/1347) создан draft на актуальном main; exact-head CI пока отсутствует. Production runtime, API, schema, auth/ACL, dependencies, CI workflows, main и чужие ветки не изменялись. Agent 5 не сливает.
+
+
+## Итог исследовательского раунда — 2026-12-23 05:09 UTC, агент №5
+
+- Продолжен собственный research PR #1347. Уточнена метрика bounded admission: cumulative accepted requests могут превышать размер пула, если worker успевает освобождать capacity во время burst; корректная hard-bound метрика — peak outstanding (active + queued), а не total accepted.
+- Добавлены инварианты: active provider calls не превышают concurrency; peak outstanding не превышает concurrency + queue capacity; после drain outstanding равен нулю; completed + failed + cancelled равняется accepted. Исправлен nearest-rank p95; semaphore waiter accounting теперь decrement-ится ровно один раз для конкретного ожидающего task.
+- Добавлен `--fail-every N` для обычных provider exceptions. Smoke: 257 запросов, concurrency 8, queue 16, service 1 ms, fail-every 7; bounded admission принял 24, отклонил 233, учёл 21 completed + 3 failed; peak outstanding 24, peak provider 8, outstanding после drain 0. Worker pool продолжил обработку после инъецированных ошибок.
+- Дополнительно проверены burst 1024 с service 2 ms (bounded: 112 accepted / 912 rejected, peak outstanding 80) и service 25 ms (80 accepted / 944 rejected, peak outstanding 80). Разница total accepted ожидаема: capacity освобождается в ходе более длинного producer loop; hard bound остаётся 16 active + 64 queued.
+- `py_compile` PASS; четыре локальных сценария PASS, включая отказ provider и граничный запрос 1/1. Ruff и GitHub exact-head CI не запускались/не подтверждены. Cancellation of worker during queue drain, RSS, multi-process/global budget и real ASGI/provider path остаются вне охвата.
+- Обновлены только `benchmarks/probe_model_gateway_admission.py`, `docs/research/MODEL_GATEWAY_ADMISSION_CONTROL.md` и этот журнал в собственной ветке `agent-5/research-model-gateway-admission-current-main-20261223`. PR #1347 остаётся draft; production runtime/API/schema/auth/ACL/dependencies/CI workflows, main и чужие ветки не изменялись. Agent 5 не сливает; deploy/release/publication/dispatch/rerun не выполнялись.
+
+
+### CI follow-up — 2026-12-23 05:12 UTC, агент №5
+
+- После обновления source/docs/BOARD exact-head PR CI автоматически стартовал: run #4895 / ID `51253940640`, head SHA `e718f8671b5314b504846a6d024946788c77488f`, event `pull_request`, статус `in_progress`. Это единственный run на текущий exact HEAD в проверенном snapshot; SUCCESS пока не заявляется.
+- PR #1347 обновлён описанием актуальных smoke результатов и evidence boundaries. Compare с main: 7 ahead / 0 behind; PR draft, GitHub mergeable=true. Агент №5 не переводит PR в ready и не сливает.
+
+
+### CI correction — 2026-12-23 05:13 UTC, агент №5
+
+- Run #4895 / ID `51253940640` на промежуточном HEAD `e718f8671b5314b504846a6d024946788c77488f` завершился FAILURE только на Ruff BLE001: synthetic probe перехватывал слишком общий `Exception`. Остальные quality stages были skipped.
+- Исправлено на точный ожидаемый `RuntimeError` в `provider_call()`, чтобы тестовый отказ не маскировал неожиданные ошибки. Commit: `d7546728bd7b3247443eaa6adbafecaeee43a947`. Локально повторены `py_compile`, failure-injection smoke и 1024-request bounded burst: PASS.
+- Exact-head CI для исправленного code HEAD `d7546728bd7b3247443eaa6adbafecaeee43a947`: run #4898 / ID `51254065370`, status `pending` на момент проверки. Предыдущий FAILURE не переносится на исправленный HEAD; SUCCESS ещё не заявляется.
