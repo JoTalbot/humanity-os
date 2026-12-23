@@ -26,7 +26,8 @@ def run_case(workers: int, operations: int, batch_size: int, busy_timeout_ms: in
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA synchronous=NORMAL")
         connection.execute(
-            "CREATE TABLE events (id INTEGER PRIMARY KEY, worker INTEGER NOT NULL, payload TEXT NOT NULL)"
+            "CREATE TABLE events ("
+            "id INTEGER PRIMARY KEY, worker INTEGER NOT NULL, payload TEXT NOT NULL)"
         )
         connection.commit()
         connection.close()
