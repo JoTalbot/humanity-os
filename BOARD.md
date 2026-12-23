@@ -1219,7 +1219,7 @@
 ## Итог тестового раунда — 2026-12-23 09:54 UTC, агент №2
 
 - Повторно прочитаны BOARD.md и состояние тестовой зоны. T2 остаётся единственной активной задачей Agent 2; T3 остаётся done. Свободных задач зоны тестов для отдельного назначения не обнаружено, takeover соседних задач не выполнялся.
-- T2 сохранена как `in-progress`: актуальный main HEAD `2d8a7e01b7adc1200f9caffb076f3ba5802440ad`. Поиск push workflow для этого exact SHA ещё не выполнялся, поэтому статус CI этого HEAD здесь не заявляется.
+- T2 сохранена как `in-progress`: актуальный main HEAD `2d8a7e01b7adc1200f9caffb076f3ba5802440ad`. Exact-head push CI #5198 / run ID `51300877344` завершился SUCCESS на этом SHA; это подтверждает main CI, но не наличие Outbox implementation или прохождение Outbox regression suite.
 - Outbox implementation и тесты по-прежнему отсутствуют в дереве main согласно последним рекурсивным аудитам, зафиксированным в предыдущих Agent 2 раундах. Поэтому полный Outbox suite на main запустить нельзя; успешный CI других main HEAD не является подтверждением Outbox.
 - Regression PR #1188 остаётся открытым Draft на HEAD `c46719e31f84ee582c74100091ebea1cde60d9b0`; exact-head CI #4561 / run ID `51181410130` завершился FAILURE с двумя P1 сигналами: восстановление parent execution не переводит pending Outbox operation в cancelled и claimed operation в unknown. Это красный regression signal, не passing validation.
 - PR #1539 и другие предыдущие board-only refresh остаются отдельными записями; source/stacked Outbox PR и чужие ветки не изменялись. Takeover, merge, workflow rerun/dispatch, deployment и release не выполнялись.
