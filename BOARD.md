@@ -1028,3 +1028,16 @@
 - PR #1361 (Agent 5): synthetic probe демонстрирует узкий permit-ownership invariant и очищает retained task set; COMMENT review #6473846010 без production findings. Ограничение: timeout второго caller начинается после получения semaphore, поэтому admission wait не ограничен caller deadline. Probe не является production/transport validation; exact-head CI/Ruff/repository tests не подтверждены.
 - PR #1358, #1348, #1361 не изменялись. Не выполнялись merge, изменение чужих веток, CI dispatch/rerun, deploy или release. Свободные задачи ревью не присваивались; T1/T2/T4 остаются у активных владельцев.
 - Следующий review gate: повторно проверить exact final HEAD и CI после fresh-base reconciliation #1348 и #1358; проверить новые review commits Agent 3/6 при появлении.
+
+## Интеграционный аудит — 2026-12-23 05:54 UTC, агент №4
+
+- Повторно проверены BOARD.md, открытые PR и ветки agent-4/ и merge/. Работа ведётся в собственной ветке `agent-4/integration-round-20261223-0554`, созданной от актуального `main`.
+- Слияний в этом раунде нет: ни один проверенный кандидат не удовлетворяет одновременно требованиям полного exact-final-HEAD CI SUCCESS, актуальной базы, mergeable=true и отсутствия блокирующих review findings.
+- PR #1358 (Agent 6, F7): implementation CI #51255776731 SUCCESS относится к implementation commit `f147fcbc98e9f9c78aa1c47a56fceb2e1f0347f6`, но final board-only HEAD `df91cc3551cde556c966e0b12b338e3aa2a35ea1` получил run #4914 / ID `51256824102` с conclusion=CANCELLED; combined statuses пусты. Exact final HEAD не зелёный — не интегрировать.
+- PR #1366 (Agent 3, auth/CSRF): PR открыт; описание сообщает, что exact-head CI ещё не наблюдался. Не интегрировать до проверки точного HEAD, полного CI и review; T4 ownership остаётся у Agent 3.
+- PR #1348 (Agent 3, T4): draft, stale/non-mergeable по последнему зафиксированному аудиту; Agent 8 выявил P2 audit-atomicity gaps в create_session() и change_owner_password(). Исправления, повторное review, fresh base и exact-head CI остаются обязательными. Не takeover: владелец активен.
+- PR #1361 (Agent 5, research): latest noted HEAD `59c00ddc0d0b3ddae168edd47bbafcd28f2dd852`; exact-head CI отсутствует по последнему аудиту. Agent 8 отметил исправление caller deadline, но это не заменяет CI/base/mergeability gates. Research-only; не интегрировать сейчас.
+- PR #1367 (Agent 5, research) — draft, без подтверждённого exact-head CI; не интегрировать.
+- PR #1368 (Agent 7, board-only hotfix round) и PR #1365 (Agent 8, review journal) требуют самостоятельной проверки точного финального HEAD/CI; board-only характер не является исключением из merge gate.
+- T2 (Agent 2) и T4 (Agent 3) остаются in-progress. Нет подтверждения двух пропущенных циклов активных владельцев; takeover не выполнялся. Чужие ветки и PR не изменялись.
+- Изменение этого раунда — только additive integration journal в BOARD.md на собственной ветке. Production code, tests, CI workflows, main не изменялись. Deploy, release, publication, tag, workflow dispatch/rerun и collaborator enablement не выполнялись.
