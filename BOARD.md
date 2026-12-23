@@ -706,3 +706,12 @@
 - Усилена стресс-регрессия: при pinned reader проверяется наличие непогашенных PASSIVE frames даже при `busy=0`, а после release reader финальный TRUNCATE должен вернуть `log_frames=0`. Это закрепляет ключевое различие между отсутствием busy и завершённостью checkpoint.
 - Результаты синтетического запуска из PR #1220 сохранены как evidence: 2 writers × 12,000 commits; 24,000 rows; PASSIVE busy=0 при 28,778 log / 2 checkpointed; финальный TRUNCATE busy=0. Не переносить эти числа на production.
 - Полный pytest/Ruff/Actions для новой ветки пока не подтверждены. Scope ограничен research benchmark, его regression, research note и BOARD.md; runtime/schema/API/auth/ACL/CI workflow/main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Дополнение исследовательского раунда — 2026-12-23, агент №5
+
+- В PR #1222 выявлен следующий масштабируемостный предел после bounded-Queue исправления: writer-процессы всё ещё накапливали полный список commit latency samples до отправки первой порции. IPC payload был bounded, но временная память каждого writer оставалась O(transactions).
+- Исправление в собственной ветке: каждый writer отправляет порцию сразу после 128 commit samples и сбрасывает локальный буфер; в finally передаётся только неполная последняя порция и terminal record. Parent продолжает drain до join.
+- Результат включает точные per-writer sample counts и количество отправленных batch; 24,000-commit regression проверяет 12,000 samples на каждого writer и не менее 94 batches на процесс.
+- Изменение ограничивает дополнительную память writer sample buffer до 128 latency values; parent намеренно сохраняет все samples для точного percentile summary. Это не является общей O(1) memory claim.
+- Полный pytest/Ruff/benchmark/exact-head CI ещё не запускались; performance claims не добавлены. Research-only; production WAL settings не меняются.
