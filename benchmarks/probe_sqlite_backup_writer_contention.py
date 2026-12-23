@@ -114,6 +114,7 @@ def run_probe(
             )
             snapshot_rows = target.execute("SELECT COUNT(*) FROM records").fetchone()[0]
         backup_seconds = time.perf_counter() - backup_started
+        writer_finished_at_backup_return = writer_finished.is_set()
         worker.join(timeout=60)
         if worker.is_alive():
             raise TimeoutError("writer thread did not finish")
@@ -163,7 +164,7 @@ def run_probe(
                 "max": round(max(latencies_ms), 3) if latencies_ms else 0.0,
             },
             "snapshot_is_consistent_transaction_boundary": True,
-            "writer_finished_before_backup_return": writer_finished.is_set(),
+            "writer_finished_before_backup_return": writer_finished_at_backup_return,
         }
 
 
@@ -175,7 +176,7 @@ def main() -> int:
     parser.add_argument("--seed-rows", type=int, default=8000)
     parser.add_argument("--pages-per-step", type=int, default=128)
     parser.add_argument("--backup-sleep", type=float, default=0.001)
-    parser.add_argument("--writer-delay", type=float, default=0.005)
+    parser.add_argument("--writer-delay", type=float, default=0.01)
     args = parser.parse_args()
     if min(args.writer_batches, args.batch_size, args.payload_bytes, args.seed_rows, args.pages_per_step) < 1:
         parser.error("integer workload parameters must be positive")
