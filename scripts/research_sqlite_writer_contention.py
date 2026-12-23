@@ -6,7 +6,6 @@ import argparse
 import json
 import statistics
 import sqlite3
-import sys
 import tempfile
 import threading
 import time
