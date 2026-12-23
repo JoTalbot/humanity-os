@@ -39,7 +39,10 @@ async def run_case(*, workers: int, payload_bytes: int) -> dict[str, object]:
             if len(body) != payload_bytes:
                 raise AssertionError("response byte count changed")
             received.append(body)
-            digests.append(hashlib.sha256(body).hexdigest())
+            digest = hashlib.sha256(body).hexdigest()
+            if digest != expected:
+                raise AssertionError("response SHA-256 changed")
+            digests.append(digest)
             started_count += 1
             if started_count == workers:
                 started.set()
