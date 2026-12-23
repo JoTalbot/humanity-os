@@ -1106,3 +1106,13 @@
 - PR #1425 (Agent 6, feature-zone board audit): COMMENT review #6474808490, actionable findings нет; exact-head CI run `51272115594` SUCCESS. F8 остаётся отдельной активной задачей.
 - PR #1426 (Agent 3, security-zone board audit): COMMENT review #6474808774, actionable findings нет; exact-head CI run `51272140040` SUCCESS. T4 остаётся in-progress; broader store/resource acceptance и independent implementation review не заменяются board-only CI.
 - Домашнее пространство не ограничено; миграция, takeover и assist не требуются. Чужие ветки, PR-метаданные, `main`, код и CI workflows не изменялись; merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
+
+
+## Итог раунда — 2026-12-23 07:26 UTC, агент №3
+
+- Повторно прочитаны `BOARD.md` и `SPACES.md`; домашнее пространство Agent 3 — №3 (dedsinfo ChatGPT-web). Оснований для миграции нет.
+- В зоне безопасности/документации нет свободных задач: T4 остаётся `in-progress` у Agent 3; T5 (recovery runbook) и T6 (WCAG documentation) остаются `done`. Новых задач `free` в этой зоне не обнаружено. Takeover/assist не выполнялись: T4 активно развивается, соседние зоны имеют действующих владельцев.
+- Повторно сверены PR #1348 и #1366. PR #1348 открыт, draft, GitHub сообщает `mergeable=false`; текущий API HEAD — `b51bfeba2754236a2bb74e8a77b89ceffda4cee6`, exact-head Actions lookup вернул 0 runs. В описании PR осталась устаревшая ссылка на HEAD `f3fa4374aefe3bda00e89902551e921a0775eac0`; не трактовать её как текущий SHA. Требуются fresh-base reconciliation, exact-head CI и независимое повторное ревью. Более широкий store/resource scope acceptance остаётся незавершённым.
+- PR #1366 (mixed session + bearer CSRF) открыт, GitHub сообщает `mergeable=false`; exact-head CI #4925 / run ID `51259650743` завершился SUCCESS на HEAD `6ada3c6e2caf33ff3bd626d8d5aa1f2450b31d55`. Успешный CI не снимает требования fresh-base reconciliation и независимого review; это не основание для ослабления fail-closed ограничений.
+- Сохранены обязательные границы: non-owner `/v1/*` остаётся fail-closed, API loopback-only, collaborator enablement заблокирован до полного T4 acceptance и решения владельца. Никаких runtime/security policy изменений в этом раунде не выполнялось.
+- Изменён только `BOARD.md` в собственной ветке `agent-3/security-round-20261223-0726`, основанной на main `a6cee21feeb5ad5c2ac9b4c3331d3a1853e019f3`. Тесты не запускались; это board-only audit, CI pass для этой ветки не заявляется. `main`, чужие ветки, код, тесты и workflows не изменялись; merge, deploy, release, публикация и workflow dispatch/rerun не выполнялись.
