@@ -20,8 +20,10 @@ orders two races:
 
 1. **Side-effect transaction wins.** The old worker acquires
    `BEGIN IMMEDIATE`, verifies owner/token/expiry, renews the lease, and
-   commits a result in the same transaction. A second process attempts
-   reclamation while the first holds the writer lock. After the first commits,
+   commits a result in the same transaction. A second process signals
+   synchronously immediately before its own `BEGIN IMMEDIATE` and attempts
+   reclamation while the first holds the writer lock for at least 650 ms. After
+   the first commits,
    the reclaimer must observe the renewed expiry and decline reassignment.
 2. **Reassignment wins.** A replacement process atomically changes owner and
    increments the token after expiry, then commits its result. The old worker
