@@ -372,6 +372,9 @@ def test_claim_assessments_fail_closed_when_authorship_registry_is_missing(tmp_p
         rationale="A missing authorship registry must never imply ownership.",
         actor="system",
     )
+    # Seed a real private assessment before removing the registry. Empty reads
+    # must prove the adapter hides existing data, not merely an empty table.
+    store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
@@ -391,4 +394,9 @@ def test_claim_assessments_fail_closed_when_authorship_registry_is_missing(tmp_p
             )
 
     with sqlite3.connect(database) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM claim_assessments").fetchone()[0] == 0
+        rows = connection.execute(
+            "SELECT id, payload FROM claim_assessments"
+        ).fetchall()
+    assert len(rows) == 1
+    assert rows[0][0] == assessment.id
+    assert ClaimAssessment.model_validate_json(rows[0][1]) == assessment
