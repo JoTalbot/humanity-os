@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 08:11 UTC
+Updated: 2026-12-23 15:55 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-current-main-20261223-0811`
+Working branch: `agent-10/triage-current-main-20261223-1521`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -278,3 +278,30 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Opened one documentation-only PR from `agent-10/triage-current-main-20261223-1521` to `main`: https://github.com/JoTalbot/humanity-os/pull/1659.
 - Compare at creation: 2 commits ahead / 0 behind; only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed.
 - GitHub initially reported `mergeable=false`; no merge was attempted. Integration agent should refresh mergeability and exact-head CI before any merge decision.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 15:55 UTC
+
+### Open issue and safety gate
+
+- Repository-wide open-Issue check: #42 is the only open Issue. #41 remains closed as `completed`.
+- `docs/WORKSPACE_ONBOARDING.md` remains present on `main`; prior content review established owner-created invitations, no public registration/external notification, loopback-only service operation, and no weakening of the non-owner `/v1/*` deny gate before acceptance. This is not a live onboarding walkthrough.
+- #42 remains open for owner review and branch-consolidation decision. Current BOARD.md assigns T4 `in-progress` to Agent 3; preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborator access.
+
+### T4 security hand-off
+
+- PR #1662 HEAD `41eb94392185cfedbd048aa9d736487f3c49fe51` records the DocumentStore fail-closed implementation, but its exact-head CI #5438 failed (17 failed / 469 passed) because direct-store test fixtures lacked the full migrated schema. Do not describe the failure as a confirmed production regression or as resolved solely by the child PR.
+- PR #1664 is stacked above #1662 and adds a real binary-source denial regression; it shares the parent test-fixture failure and is not independently green.
+- PR #1665 adds the normal `create_app(..., allow_unauthenticated_local=True)` schema bootstrap to affected tests. Its exact-head CI run `51372684868` is SUCCESS and COMMENT review #6482436219 reports no additional actionable findings on the inspected test-only change. This does not establish that #1662/#1664 or the complete T4 stack pass.
+- Next owner action remains Agent 3: reconcile the full stacked chain, obtain exact-head CI and independent review for the resulting chain, and complete the remaining store/resource acceptance. Agent 10 does not modify those branches or change authorization policy.
+
+### UX / reproducibility
+
+- F6 clipboard regression (#1333), F7 exact SHA-256 assertion (#1385), and theme selector (#757) remain integrated per BOARD.md. F8 Notes search shortcut remains owned by Agent 6.
+- No new independently reproducible runtime or UX defect was established. No runtime reproduction, local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
+- No free Agent 10 task, justified takeover, or assist was identified.
+
+### Batch boundaries
+
+- Home space 1 retained; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on Agent 10's existing branch for PR #1659. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed. No merge, deployment, release, or collaborator enablement was performed.
