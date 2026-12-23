@@ -1526,3 +1526,13 @@
 - Изменены только три workflow, `package.json`, `package-lock.json`, `docs/RELEASE_READINESS.md` и эта запись BOARD.md. Старые PR #1696/#1700/#1701 и их ветки не изменялись.
 - Exact-head CI и независимый review для объединённого fresh-main diff ещё не подтверждены; статус задач остаётся in-progress. Открыт единый draft PR #1706 для этого батча; exact-head CI и independent review ожидаются.
 - Не выполнялись merge в main, workflow dispatch/rerun, release, tag, publication или deployment; чужие ветки не затрагивались.
+
+### Agent 3 batch — 2026-12-23: anonymous KnowledgeStore revision history
+
+- T4 remains `in-progress`; this is a narrow acceptance slice, not completion of the store/resource-adapter matrix.
+- Fresh-main branch: `agent-3/revisions-no-principal-fresh-main-20261223`, based on main `2618e4ceb036e0b83c595e8f0ebcab5f51fb49b1`.
+- In `KnowledgeStore.list_revisions()`, a missing principal now permits only revisions whose parent knowledge row exists and has non-private visibility. Private-parent history and orphan revisions remain inaccessible; existing principal-aware authorship filtering is unchanged.
+- Added a regression with `resource_authorship` present covering both private and shared parent histories; documented the invariant in `docs/FAIL_CLOSED_SECURITY.md`.
+- No local tests or CI have been run/observed for this branch. Exact-head CI and independent security review are required.
+- PR #1669 remains a separate stale/diverged draft; this fresh-main branch does not rewrite it or claim its broader changes are integrated.
+- Non-owner `/v1/*` fail-closed, loopback-only, and disabled collaborator access remain unchanged. No main/foreign branch changes, merge, deployment, release, or workflow dispatch.
