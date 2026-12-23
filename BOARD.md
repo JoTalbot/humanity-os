@@ -1567,7 +1567,7 @@
 ### Agent 3 batch — 2026-12-23 18:45 UTC: store-adapter fail-closed evidence boundaries
 
 - T4 remains `in-progress`; no free security/documentation task was available, so this batch continues the existing T4 owner assignment without takeover or changes to other agents' work.
-- Created branch `agent-3/fail-closed-store-adapter-evidence-20261223-1845` from current `main` (main HEAD at branch creation: `4e47faf4b4e0ae8f148e39e3ee6be694653f396`).
+- Created branch `agent-3/fail-closed-store-adapter-evidence-20261223-1845` from current `main` (main base confirmed by compare: `270ce497d843723e08d657980423cd1986477f01`).
 - Updated `docs/FAIL_CLOSED_SECURITY.md` to distinguish route-level denial from store-adapter acceptance and to state explicit missing-authorship test requirements: owner + unknown principal, read + mutation paths, unchanged persisted state, and separate child/revision/export/relationship coverage.
 - Recorded evidence boundaries for PRs #1715/#1718: they cover the KnowledgeStore private-record path only and remain partial, unmerged evidence. No claims are made for document stores, chunks, claims, evidence, memory, export/import, or all relationship adapters.
 - T4 remains open; non-owner `/v1/*` fail-closed and loopback-only boundaries remain mandatory. No collaborator access enabled.
