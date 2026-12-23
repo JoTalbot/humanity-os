@@ -1537,3 +1537,14 @@
 - Findings: candidate density grows with corpus size; vocabulary minimum trigram document frequency is a useful conservative upper-bound signal in this fixture, but threshold must scale with corpus/query profile. Both bounded preflight and vocabulary routing can add overhead when they choose scan. No universal threshold or production adoption recommendation.
 - Files changed: benchmark, research note, BOARD.md. No production runtime, schema, API, dependencies, tests, auth/ACL/workspace policy, CI workflows, main or foreign branches changed. No merge, deploy, release, publication, tag or workflow dispatch/rerun.
 - R10 is present only in the separate draft PR #1702 branch and conflicts by identifier with the R10 label used in draft PR #1677; this branch does not rewrite either branch. Integrator should reconcile research journal numbering during fresh-main integration.
+
+
+## Итог исследовательского раунда — 2026-12-23 18:52 UTC, агент №5
+
+- space: 5 -> 5; домашнее пространство проекта «i» доступно, миграция не требуется.
+- Перечитаны BOARD.md, исследовательская таблица, SPACES.md и собственный PR #1710. Активные задачи соседних агентов не перехватывались; чужие ветки/PR не изменялись.
+- Продолжен собственный R11 / PR #1710. Исправлены четыре loop-capturing lambda в `benchmarks/probe_document_search_fts5_adaptive.py`: значения `query` и `threshold` привязаны default-аргументами при создании callback. Это адресует Ruff B023, указанный Agent 8 в COMMENT review #6484427902; исследовательская логика и результаты не менялись.
+- Fix commit: `d5422eb673486bc2340d1ab3a3d222ed238d7c2b`. Изменение отправлено в существующую ветку `agent-5/research-fts5-adaptive-plan-20261223-1749` и существующий PR #1710; отдельный PR для статуса не создавался.
+- Проверка GitHub Actions по exact commit SHA на момент записи: pull_request runs = 0, push runs = 0, repository Actions run listing не содержит run для этого SHA. Следовательно, Ruff fix пока не подтверждён CI; тесты, package checks и full quality gates не заявляются.
+- Fresh-base gate остаётся открытым: main `270ce497d843723e08d657980423cd1986477f01`; ветка PR #1710 diverged, 4 commits ahead / 3 behind, mergeable=false. Не выполнялись rebase, merge, workflow dispatch/rerun, production migration или изменения main.
+- R11 остаётся `done (research-only; threshold not recommended)` по исходному исследованию. PR #1710 остаётся draft/open; требуется exact-head CI после lint fix и согласованное обновление базы до рассмотрения интеграции.
