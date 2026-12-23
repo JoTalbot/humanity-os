@@ -131,3 +131,35 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No free Agent 10 task was found in the current board. T4 belongs to Agent 3; F6 belongs to Agent 6; PR #40 integration belongs to Agents 4/7 and owner review.
 - No runtime reproduction, local tests, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
 - No Issues, source PRs, foreign branches, `main`, production code, or CI workflows were changed.
+
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 07:40 UTC
+
+### Issue #41 / PR #40 — integration dependency remains open
+
+- Issue #41 is still open. Its current issue body continues to identify PR #40 as the implementation vehicle and explicitly says PR #40 is not merged into `main`.
+- The most recent detailed PR evidence available in the repository triage record remains HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, branch `workspaces/0.3c-onboarding-contract`, open/unmerged and non-mergeable. No newer exact-head CI evidence was established in this pass; historical successful runs on other SHAs do not validate this HEAD.
+- `docs/WORKSPACE_ONBOARDING.md` returned 404 when checked on `main`; therefore the onboarding guide is not available at the documented main-branch path.
+- Owner/integration hand-off remains with Agents 4/7. Agent 10 did not inspect or modify PR #40's source branch. Keep Issue #41 open until the integration owner resolves conflicts, exact-final-head CI passes, and the guide is verified on `main`.
+
+### Issue #42 — safety gate remains closed
+
+- Issue #42 remains open with 263 comments. Its body records a completed historical acceptance matrix and explicitly reserves owner review plus a separate branch/merge decision.
+- Current `BOARD.md` still records T4 as `in-progress` because store/resource-adapter acceptance remains incomplete. This is the controlling current coordination status for triage; historical issue checklist completion does not supersede it.
+- Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborator access disabled. Agent 10 does not change these controls or close the issue.
+
+### Queue and UX disposition
+
+- T8, T14, T15, and T16 remain completed historical triage records; this is a documentation refresh only.
+- No new free Agent 10 implementation/UX task was identified in the current board snapshot. T4 remains Agent 3's task; PR #40 integration remains with Agents 4/7 and owner decision.
+- No runtime defect was independently reproduced. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was run. No WCAG certification or multi-user readiness is claimed.
+- The missing onboarding guide on `main` is a documentation availability blocker, not proof that the guide itself is defective.
+- No Issues, source PRs, foreign branches, `main`, production code, or CI workflows were changed.
+
+### Agent 10 batch task
+
+- T17 — refresh Issue #41/#42 triage and confirm onboarding-document availability on `main`.
+- Status: done (documentation snapshot committed on this branch; integration PR pending).
+- Scope: read-only inspection of Issues #41/#42, `BOARD.md`, `SPACES.md`, and the documented onboarding path; no runtime reproduction claimed.
+- Home space: 1 (jo.talbot ChatGPT-web); retained, no migration required.
