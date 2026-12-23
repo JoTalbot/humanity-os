@@ -737,3 +737,48 @@ def test_every_registered_v1_route_fails_closed_before_handler_execution(tmp_pat
         assert response.status_code == 403, f"{method} {path} escaped the non-owner gate"
 
     assert handler_calls == [], "the fail-closed gate must run before route handlers"
+
+
+
+def test_auth_audit_reads_fail_closed_without_explicit_workspace_scope(tmp_path):
+    from humanity_os.auth import AuthStore
+
+    database = tmp_path / "audit-read-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.auth_store
+    store.record_audit_event("owner_scoped_event", "owner")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (
+                   '2026-12-23T00:00:00+00:00', 'foreign_scoped_event',
+                   'foreign', 'workspace:foreign'
+               )"""
+        )
+
+    assert store.list_audit_events() == []
+    owner_events = store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    foreign_events = store.list_audit_events(workspace_id="workspace:foreign")
+    assert [event["event_type"] for event in owner_events] == ["owner_scoped_event"]
+    assert [event["event_type"] for event in foreign_events] == ["foreign_scoped_event"]
+
+    # Legacy schemas without a workspace column must not silently become global.
+    legacy_database = tmp_path / "audit-legacy.sqlite3"
+    with sqlite3.connect(legacy_database) as connection:
+        connection.execute(
+            """CREATE TABLE auth_audit_events (
+                   id INTEGER PRIMARY KEY,
+                   occurred_at TEXT NOT NULL,
+                   event_type TEXT NOT NULL,
+                   subject TEXT
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
+               VALUES ('2026-12-23T00:00:00+00:00', 'legacy_event', 'legacy')"""
+        )
+    legacy_store = AuthStore.__new__(AuthStore)
+    legacy_store.database_path = str(legacy_database)
+    assert legacy_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
