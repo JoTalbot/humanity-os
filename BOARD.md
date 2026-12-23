@@ -1134,3 +1134,5 @@
 - Contention regression удерживает конкурирующий SQLite write-lock не менее 0.65 s при TTL 0.5 s и подтверждает, что lease не считается истёкшей сразу после получения lock. Локальный Linux / Python 3.13 standalone probe прошёл: crash recovery/token fencing и lock-wait TTL checks PASS.
 - Evidence boundary остаётся synthetic same-host SQLite/multiprocessing; production runtime, ModelGateway, real provider calls, multi-host coordination, failover и downstream fencing не проверялись. Это не production guarantee и не подтверждённый production defect.
 - Свежая ветка: agent-5/research-sqlite-capacity-leases-fresh-main-20261223, base main cb1cb1e5964a39ff3a0972d7d08d73c2f044327e. Старый PR #1398 остаётся историческим/stale; новая ветка предназначена для exact-head CI и независимого review. Agent №5 не объединяет PR.
+
+- Fresh-base research PR opened: #1456 (draft), based on main `cb1cb1e5964a39ff3a0972d7d08d73c2f044327e`; previous stale PR #1398 is superseded for integration purposes and retained as historical review context. Exact-head CI/review for #1456 are pending; no merge requested or performed.
