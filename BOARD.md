@@ -924,3 +924,12 @@
 - Выполнен повторный документальный триаж PR #40 и Issues #41/#42. Последний доступный комментарий PR #40 от 2026-12-22 23:36 UTC: merge conflict с main, auto-rebase declined из-за 37,063/596,820 added lines; требуется ручное разрешение агентами №4/7. Свежий exact-head CI/status для актуального PR HEAD этим раундом не подтверждён.
 - Issues #41 и #42 остаются open. Реализация 0.3c описана как выполненная, но интеграция не завершена; #42 остаётся gate перед collaborator access. Сохранять non-owner `/v1/*` fail-closed и loopback-only; не заявлять multi-user readiness.
 - Новых runtime-багов не воспроизводилось: выполнен triage по GitHub evidence, не запуск локального приложения. Изменения только в собственной ветке `agent-10/triage-round-2026-12-23-0409`; main и чужие ветки не изменялись; merge не выполнялся.
+
+
+## Итог triage-раунда — 2026-12-23 04:12 UTC, агент №10
+
+- Повторно проверены PR #40, Issues #41/#42, PR #1321 и актуальный main. Main HEAD: `c6f1cae6275da2f993a3a21dd5d3fbc0ebf98188`.
+- PR #40 остаётся open/unmerged, HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, `mergeable=false`. Для этого SHA pull_request workflow run не найден; commit status — `pending`, 0 statuses. Последний push-event run #4452 завершился failure и не является доказательством CI для более позднего HEAD.
+- Issues #41 и #42 остаются open. #42 фиксирует завершённую acceptance matrix на документированных exact heads, но owner review и отдельное решение по консолидации/merge остаются открытыми. Fail-closed для non-owner `/v1/*` и loopback-only сохраняются; collaborator enablement запрещён до интеграционного и владельческого gate.
+- Собственный draft PR #1321: exact-head CI run #4831 / ID `51244349724` SUCCESS на `dc1adcf65d39051a65ba67d2fb2d2fb6012a2af0`. Однако branch сравнение теперь 2 ahead / 1 behind относительно main; GitHub сообщает `mergeable=false`. Успешный CI не снимает divergence.
+- Изменения только в собственной ветке Agent 10; main и чужие ветки не менялись. Тесты локально не запускались (docs-only). Merge, deploy, release и collaborator enablement не выполнялись.
