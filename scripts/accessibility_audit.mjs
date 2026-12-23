@@ -144,7 +144,13 @@ async function verifySourceClipboard() {
   const passage = "Clipboard regression source passage with traceable provenance.";
   await page.locator("#document-filename").fill(filename);
   await page.locator("#document-content").fill(passage);
+  const createResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/v1/documents") && response.request().method() === "POST"
+  );
   await page.locator("#document-form button[type='submit']").click();
+  const createdDocument = await (await createResponsePromise).json();
+  if (!createdDocument.id) throw new Error("Clipboard fixture document was not created with an ID.");
+  const expectedRange = `characters 0–${passage.length}`;
   const documentCard = page.locator("#documents-list article").filter({ hasText: filename });
   await documentCard.waitFor({ state: "visible" });
   await documentCard.getByRole("button", { name: "Open source" }).click();
@@ -161,7 +167,8 @@ async function verifySourceClipboard() {
   await copyButton.click();
   const copied = await page.evaluate(() => window.__clipboardPayload);
   if (!copied || !copied.includes(passage) || !copied.includes(filename) ||
-      !copied.includes("SHA-256") || !copied.includes("characters")) {
+      !copied.includes(`document ${createdDocument.id}`) ||
+      !copied.includes("SHA-256") || !copied.includes(expectedRange)) {
     throw new Error("Clipboard success did not preserve passage and source provenance.");
   }
   if (!(await page.locator("#status-message").innerText()).includes("Source passage and citation copied.")) {
