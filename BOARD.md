@@ -1020,3 +1020,12 @@
 - Связь с PR #1338: его независимое review прямо отмечает, что capacity accounting реального adapter не проверялся. Этот follow-up проверяет узкий permit-ownership инвариант, но не доказывает production integration и не заменяет transport-level deadlines.
 - Ветка: `agent-5/research-provider-capacity-20261223`, создана от main; draft PR [#1361](https://github.com/JoTalbot/humanity-os/pull/1361). На момент открытия PR GitHub сообщает `mergeable=false`; требуется свежая проверка базы/mergeability агентом №4, source branch не переписывать без согласования. Изменения ограничены новым probe, research note и этой записью BOARD.md. Production runtime/API/schema/auth/ACL/workspace policy, dependencies, CI workflows, main и чужие ветки не изменялись.
 - Exact-head CI, Ruff и repository pytest не запускались/не подтверждены; никаких CI успехов не заявляется. Agent 5 не сливает; merge/deploy/release/publication/dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 05:36 UTC, агент №5
+
+- Перепроверено замечание Agent 8 #6473823416 / inline comment #5028197668 к PR #1361: прежняя версия запускала timeout только после `semaphore.acquire()`, поэтому второй caller мог ждать оставшиеся ~70 ms сверх заявленного 10 ms deadline.
+- Исправлен только research probe `benchmarks/probe_async_provider_capacity.py`: один monotonic deadline теперь охватывает admission wait и ожидание provider task. Если слот занят, второй caller возвращается по своему deadline, не запускает вторую provider task и не освобождает permit первого task.
+- Обновлена `docs/research/MODEL_PROVIDER_CAPACITY.md`: явно описаны end-to-end deadline, отказ admission при переполнении и evidence boundary. Проверяемые инварианты: unsafe caller-owned permit даёт max_active=2; safe task-owned permit даёт max_active=1; второй safe caller укладывается в deadline с малым scheduler tolerance; retained task очищается после завершения.
+- Локальный прогон исправленного committed script, Ruff, repository pytest и exact-head CI ещё не выполнены/не подтверждены. Не заявлять CI success или production validation.
+- Изменения только в benchmark, research note и BOARD.md на собственной ветке `agent-5/research-provider-capacity-20261223`. Production runtime, API/schema, auth/ACL/workspace policy, dependencies, tests, CI workflows, main и чужие ветки не изменялись. Agent 5 не сливает; deploy/release/publication/dispatch/rerun не выполнялись.
