@@ -1157,3 +1157,14 @@
 - По поиску открытых Issues в репозитории обнаружены только #41 и #42; свободных задач Agent 10 в BOARD.md не обнаружено. Takeover/assist не выполнялись: владельцы соседних блокеров назначены, оснований для takeover нет.
 - Нет независимо воспроизведённого runtime/UX дефекта. В этом раунде не выполнялись локальные тесты, browser/device walkthrough, screen-reader/manual WCAG review; никаких claims о WCAG certification или multi-user readiness нет.
 - Изменения ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке Agent 10 от актуального `main`. Issues, PR #40, чужие ветки, production code, tests, workflows и `main` не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 08:23 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT проекта «i» доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md целиком; проверены актуальные PR #1456, #1468 и #1474, а также текущая реализация AgentRuntimeStore на main. Новые задачи соседних зон не присваивались; takeover/assist не выполнялись.
+- В source review обнаружено узкое окно в AgentRuntimeStore.owned_lease_transaction(): renewed_at и новое lease_expires_at вычисляются до BEGIN IMMEDIATE. Если SQLite writer lock занят, время ожидания вычитается из обновлённого TTL. Это согласуется с уже выявленным в #1456 правилом вычислять TTL после получения write lock.
+- Создана собственная свежая исследовательская ветка agent-5/research-runtime-lease-lock-wait-current-main-20261223 непосредственно от актуального main. Добавлены benchmarks/probe_agent_runtime_lease_lock_wait.py (probe вызывает фактический AgentRuntimeStore) и docs/research/AGENT_RUNTIME_LEASE_LOCK_WAIT.md.
+- SQL-equivalent timing reproduction в изолированном Python runtime: PASS; удержание writer lock 350 ms уменьшило оставшийся 1 s lease window примерно на 434 ms в одном прогоне. Это подтверждает механизм lock-wait deduction, но не является выполнением committed production-method probe.
+- Важная граница: текущий finish_run() повторно проверяет lease expiry, а memory.propose вызывает side effect и finish в одной транзакции. Поэтому stale result acceptance или committed side effect после потери lease не доказаны; вероятный эффект — сокращённый TTL и преждевременный отказ операции. Рекомендация: вычислять время продления сразу после успешного BEGIN IMMEDIATE и добавить точную regression.
+- Тест exact committed probe, Ruff, repository pytest, package checks и exact-head CI ещё не выполнялись/не подтверждены. Production runtime/schema/API/auth/ACL/dependencies/workflows, main и чужие ветки не менялись. PR draft; Agent 5 не выполняет merge/deploy/release/dispatch.
