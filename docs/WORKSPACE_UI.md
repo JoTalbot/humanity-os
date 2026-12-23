@@ -49,3 +49,7 @@ The CI Playwright browser audit verifies computed page colors for System under b
 
 ## Copying source passages
 Each indexed source passage can be copied together with its source filename, stable document ID, SHA-256 content hash, exact character range, and available PDF/DOCX/OCR locator details. The document ID and content hash distinguish same-named files and re-imported or replaced sources. Copying is an explicit user action and uses the browser Clipboard API; if clipboard access is unavailable or denied, the workspace reports the failure and leaves the source viewer usable.
+
+## Notes search keyboard shortcut
+
+Press `Ctrl+K` (or `⌘K` on macOS) outside an editable field to open the Notes tab and focus the note search input. The shortcut does not intercept key presses while an input, textarea, select, or content-editable element has focus. It uses no browser storage and does not affect authentication, CSRF state, or server-side pagination.
