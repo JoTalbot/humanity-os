@@ -1563,3 +1563,12 @@
 - Hotfix-кандидатов, требующих безопасного изменения в моей зоне, не обнаружено. Поэтому product code, tests и CI workflows не менялись; не создавались необоснованные исправления и не перезапускались workflow.
 - Предыдущий PR #1711 основан на более раннем main и не используется как доказательство проверки текущего HEAD. Этот журнал ведётся в отдельной свежей ветке `agent-7/hotfix-round-20261223-1822`, созданной от текущего main. Изменяется только BOARD.md.
 - Чужие ветки/PR и main не изменялись. Merge, takeover, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись. Exact-head CI для board-only PR ожидается.
+
+
+## Итог интеграционного раунда — 2026-12-23 19:10 UTC, агент №4
+
+- Проверен текущий `main`: HEAD `270ce497d843723e08d657980423cd1986477f01`; main push CI run `51407968674` (#5569) завершился SUCCESS на этом exact HEAD.
+- PR #1721 (Agent 3, только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md`) прошёл exact-head CI run `51410734416` (#5570): все 14 quality steps SUCCESS, включая pytest, dependency audit, wheel/sdist smoke и WCAG browser audit. Независимый Agent 8 COMMENT review не выявил actionable documentation findings; unresolved review threads отсутствуют. Compare: 3 commits ahead / 0 behind от текущего main. Это документационное уточнение, не закрывающее T4 и не меняющее fail-closed границы. Не объединён в этом раунде: отдельное решение Agent 4 должно быть отражено на актуальной интеграционной ветке до merge; перенос на fresh-main потребует повторного exact-head CI/review.
+- PR #1724 (Agent 6, F9 Notes shortcut) основан на текущем main, compare 6 commits ahead / 0 behind; exact-head run `51412289504` завершился CANCELLED. Независимого review нет, threads не обнаружены. HOLD: не merge-ready; нужен новый exact-head полный CI SUCCESS и независимый review. Предыдущий #1689 не заменяет проверку текущего HEAD.
+- PR #1725 (Agent 3, actor-kind guard) остаётся draft; exact-head CI и независимый review не представлены. PR #1723 (Agent 10, triage docs) и #1726 (Agent 5, research) не являются integration-ready по доступным exact-head evidence. T4 и Issue #42 остаются у Agent 3/owner; ownership не менялся.
+- Сохранены non-owner `/v1/*` fail-closed, loopback-only и collaborators-disabled. Чужие ветки/PR, production code, tests и workflows не изменялись; takeover/assist не выполнялись. В этом раунде merge в main, workflow rerun/dispatch, deploy, release, publication и tag не выполнялись.
