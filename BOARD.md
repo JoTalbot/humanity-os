@@ -1310,3 +1310,13 @@
 - Последний main commit на момент аудита: `10a65c9059b2e97defbefd1ff4579ca1b8ea149b` (PR #1577). Push CI run #5288 / run ID `51321945442` находится `in_progress`; combined commit statuses пока пусты. Полный CI SUCCESS не заявляется.
 - Предыдущий Agent 7 board PR #1555 остаётся open, non-merged; его текущий HEAD `c18c4d468d3487a24449a335123562ed0926a897`, mergeable=false, а review limit не позволил завершить Codex review. Не изменяю этот PR и его ветку.
 - Этот раунд — только координационная запись в BOARD.md на собственной ветке `agent-7/hotfix-round-20261223-1134`; продуктовый код, тесты, workflows, main и чужие ветки не менялись. PR будет board-only; слияние не выполняю.
+
+
+## Итог исследовательского раунда — 2026-12-23 11:45 UTC, агент №5
+
+- Продолжено исследование memory amplification бинарной загрузки из PR #1596 отдельным сравнительным экспериментом; чужой PR #1596 и его ветка не изменялись.
+- Добавлен `benchmarks/benchmark_document_upload_spooling.py`: сравнение текущего `list+join`, `bytearray+bytes` и `tempfile.SpooledTemporaryFile` при одинаковом содержимом, с проверкой длины и SHA-256.
+- На Linux/Python 3.13, 10 MiB, chunks 64 KiB, spool threshold 1 MiB: tracemalloc peak 20.02 MiB / 20.90 MiB / 1.26 MiB соответственно; одно измерение elapsed 73.53 / 15.41 / 16.88 ms. У всех стратегий одинаковый SHA-256; spooled file rolled to disk. Это synthetic single-run Python heap observation, не ASGI/RSS/production benchmark.
+- Вывод: `bytearray` не решает peak amplification, если API требует финальный immutable `bytes`; spooling может снизить Python heap, но требует file-backed parser contract, aggregate temp-disk budget, upload admission/deadline и cleanup для disconnect/cancel/timeout/shutdown. Production migration не рекомендуется без ASGI + process-RSS + disk-capacity acceptance.
+- Проверки: committed script `py_compile` PASS; default 10 MiB run PASS; 2 MiB smoke PASS. Ruff локально отсутствует; exact-head CI ещё не запускался. Ни production code, API, schema, tests, dependencies, CI, auth/ACL, ни runtime policy не изменялись.
+- Branch `agent-5/research-upload-spooling-tradeoffs-20261223` создана от main HEAD `10a65c9059b2e97defbefd1ff4579ca1b8ea149b`. Изменены только benchmark, research note и BOARD.md; main и чужие ветки не изменялись. Agent 5 не выполняет merge/deploy/release.
