@@ -1164,6 +1164,6 @@
 - Продолжена T4 на свежей собственной ветке `agent-3/store-authorship-registry-fail-closed-20261223` от main HEAD `069d1191fcf24bf982e2e5567beeda25fcec103a`.
 - Закрыт отдельный fail-closed пробел: если таблица `resource_authorship` отсутствует, KnowledgeStore теперь отказывает в private-aware get/list/revision/update/delete/export путях, а ClaimGraphStore не возвращает claims/relations без проверки авторства.
 - Добавлены регрессии на удаление registry после создания private knowledge/claims; документация `docs/FAIL_CLOSED_SECURITY.md` фиксирует invariant.
-- PR #1490 открыт как draft. На текущем HEAD `92dc80143a4ff9af2f008fa2fedd210053d6de3c` тесты ещё не запускались; exact-head CI и независимое review ожидаются. Не заявлять acceptance до их результатов.
-- T4 остаётся `in-progress`: другие store/resource adapters, private author scope и общий acceptance matrix ещё требуют проверки. Non-owner `/v1/*) fail-closed, loopback-only и disabled collaboration сохранены.
+- PR #1490 открыт как draft. Текущий PR HEAD `277252e7c1bb89d1d3fc2ab10a15c15c147f17f0`; exact-head CI run `51288489776` запущен и pending. Тесты локально не запускались; независимое review ожидается. Не заявлять acceptance до их результатов.
+- T4 остаётся `in-progress`: другие store/resource adapters, private author scope и общий acceptance matrix ещё требуют проверки. Non-owner `/v1/*` fail-closed, loopback-only и disabled collaboration сохранены.
 - Изменены только `src/humanity_os/store.py`, `src/humanity_os/claim_graph.py`, два соответствующих test-файла, `docs/FAIL_CLOSED_SECURITY.md` и эта запись BOARD.md в собственной ветке. Ни main, ни чужие ветки не менялись; no takeover, merge, deploy, release, publication, tag, workflow dispatch/rerun.
