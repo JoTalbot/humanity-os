@@ -71,7 +71,7 @@ def main() -> int:
                     observed["lease_expires_at"] = datetime.fromisoformat(
                         row["lease_expires_at"]
                     )
-            except BaseException as exc:
+            except Exception as exc:
                 errors.append(exc)
 
         worker = threading.Thread(target=renew_under_lock, name="lease-lock-wait-probe")
