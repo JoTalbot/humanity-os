@@ -512,3 +512,17 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - These indexes support tenant-bounded filtering and ordering; they do not replace SQL workspace predicates or personal-private authorship checks.
 - Added `tests/test_memory_workspace_indexes.py` for fresh initialization and migration reapplication to an existing workspace database.
 - This performance improvement does not close Issue #42. Non-owner `/v1/*` remains fail-closed and loopback-only operation remains enforced.
+
+## Security acceptance status refresh — 2026-12-23
+
+This section records the current evidence boundary for the store-adapter follow-up. It supplements the historical 0.3c inventory; it does not expand the release authorization.
+
+- The route-registration matrix is already integrated (T4 / PR #908).
+- KnowledgeStore missing-authorship coverage is represented by the separate evidence PRs #1715 and #1718; do not treat those as ClaimAssessmentStore or EvidenceAssessmentStore coverage.
+- ClaimAssessmentStore: PR #1734 contains the missing-registry regression and was reviewed without additional findings, but its reviewed head was reported as 12 commits ahead / 8 behind current main, with no exact-head CI. Keep it on HOLD until it is reconciled to fresh main, receives exact-head CI, and is reviewed again.
+- EvidenceAssessmentStore: PR #1760 covers owner, unknown-workspace, and anonymous read behavior plus denied creates. Its final reviewed head `ff796ff8331b3960744e942a0c05e12d8d4c5eff` passed exact-head CI run `51452289701`; review reported no actionable findings. This is a bounded adapter slice, not proof that all resource families and operations are accepted.
+- T22 documentation follow-up PR #1741 has since been merged. This refresh supersedes its earlier pending-PR status.
+- Issue #42 remains open for owner review and the separate branch-consolidation decision. Its checked acceptance checklist and historical exact-head CI evidence must not be presented as evidence that later adapter PRs are current, integrated, or fully accepted.
+- Release boundary is unchanged: non-owner `/v1/*` data access remains fail-closed; loopback-only remains enforced; collaborators remain disabled. No public registration, remote hosting, federation, or independent/manual WCAG certification is implied.
+- Automated WCAG 2.2 A/AA results remain automated evidence only. The owner-deferred manual keyboard/screen-reader review is not marked as passed.
+
