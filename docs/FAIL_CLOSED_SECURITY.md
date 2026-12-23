@@ -39,6 +39,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 - owner access remaining available;
 - non-owner owner-password change denial;
 - owner/admin-only authentication event access; and
+- direct authentication-audit reads return no rows without an explicit workspace scope or when a legacy schema lacks the scope column;
 - legacy bearer-token resolution to the owner principal/workspace only; and
 - a route-registration matrix that exercises every registered `/v1/*` method and proves the non-owner gate returns 403 before a probe handler executes.
 
@@ -64,3 +65,10 @@ For any future change to authentication, workspace resolution, middleware, or ro
 ## Explicit non-claims
 
 This source review and the listed tests do not constitute a penetration test, formal independent security audit, or approval for remote deployment. Password recovery, MFA, general API rate limiting, and safe remote deployment remain separate unfinished controls. Keep the service loopback-only.
+
+
+## Authentication audit scope limitation
+
+`AuthStore.list_audit_events()` must fail closed: an omitted workspace scope or a schema without the `workspace_id` column returns no rows. A scoped query must always include an exact workspace predicate before pagination.
+
+The append path is a separate outstanding acceptance item. `record_audit_event()` still accepts no explicit workspace or typed actor identity, so current producers can rely on the migration's local-owner default. This does not prove correct attribution for future multi-principal events. Do not treat the read-side fix as completion of audit-event store acceptance; actor/workspace-aware writes, producer propagation, legacy handling, and secret-exclusion regressions remain required.
