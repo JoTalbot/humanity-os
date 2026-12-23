@@ -86,15 +86,34 @@ class AuthStore:
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
+    def record_audit_event(
+        self,
+        event_type: str,
+        subject: str | None = None,
+        *,
+        workspace_id: str,
+        actor_kind: str,
+        actor_id: str | None,
+    ) -> None:
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        if actor_kind not in {"human", "service", "system"}:
+            raise ValueError("Unsupported audit actor kind")
+        if (actor_kind == "system") != (actor_id is None):
+            raise ValueError("System audit actors must not have an actor ID")
+        if actor_kind != "system" and not actor_id:
+            raise ValueError("Human and service audit actors require an actor ID")
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+                   ) VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    datetime.now(UTC).isoformat(), event_type, subject,
+                    workspace_id, actor_kind, actor_id,
+                ),
             )
 
     def list_audit_events(
@@ -159,7 +178,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event("owner_password_changed", workspace_id=OWNER_WORKSPACE_ID, actor_kind="human", actor_id=OWNER_PRINCIPAL_ID)
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -269,7 +288,7 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id)
+        self.record_audit_event("session_created", principal_id, workspace_id=OWNER_WORKSPACE_ID, actor_kind="human", actor_id=principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -342,7 +361,7 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
-            self.record_audit_event("other_sessions_revoked", f"count:{revoked}")
+            self.record_audit_event("other_sessions_revoked", f"count:{revoked}", workspace_id=OWNER_WORKSPACE_ID, actor_kind="human" if principal_id else "system", actor_id=principal_id)
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
@@ -397,4 +416,4 @@ class AuthStore:
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
             )
         if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner")
+            self.record_audit_event("session_revoked", "owner", workspace_id=OWNER_WORKSPACE_ID, actor_kind="human", actor_id=OWNER_PRINCIPAL_ID)
