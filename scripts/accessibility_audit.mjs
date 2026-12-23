@@ -202,6 +202,26 @@ async function verifyNotesSearchShortcut() {
 }
 
 
+async function verifyNotesSearchClear() {
+  await page.locator('[data-tab="notes"]').click();
+  const search = page.locator("#note-search");
+  const clear = page.locator("#clear-note-search");
+  if (!(await clear.isDisabled())) throw new Error("Clear search must start disabled when the query is empty.");
+  await search.fill("no-such-note-should-match");
+  if (await clear.isDisabled()) throw new Error("Clear search did not enable for a non-empty query.");
+  const clearedRequest = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && response.request().method() === "GET" && !url.searchParams.has("q");
+  });
+  await clear.click();
+  await clearedRequest;
+  if (await search.inputValue() !== "" || !(await clear.isDisabled()) ||
+      !(await search.evaluate(element => document.activeElement === element))) {
+    throw new Error("Clear search did not reset the query, disable itself, and return focus to search.");
+  }
+  console.log("Browser Notes search regression passed: clear resets the server query and returns keyboard focus.");
+}
+
 async function verifyRememberedWorkspaceTab() {
   await page.locator('[data-tab="documents"]').click();
   await page.locator("#tab-documents").waitFor({ state: "visible" });
@@ -341,6 +361,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
   await audit("overview");
   await verifyNotesSearchShortcut();
+  await verifyNotesSearchClear();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
