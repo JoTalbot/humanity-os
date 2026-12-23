@@ -1289,3 +1289,12 @@
 - PR #1558 exact-head CI run `51312330569` SUCCESS, но base SHA `2d9a4eed271f791cd537ac79f98334dbdda36d04` устарел; PR non-mergeable после продвижения main. PR #1551, #1555, #1556, #1557 также имеют SUCCESS на своих exact HEAD, но stale base/non-mergeable; board-only записи не переносить в main без свежего сравнения/CI и сохранения исходных веток.
 - T1, T2 и T4 оставлены назначенным владельцам; takeover не выполнялся. T2 остаётся blocked по отсутствию Outbox paths в main и красным acceptance evidence PR #1188. T4 сохраняет незавершённый store/resource-adapter scope; non-owner /v1/* fail-closed и loopback-only.
 - Создана свежая ветка `agent-4/integration-round-20261223-1112` от main HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`; в этом раунде изменён только BOARD.md. Чужие ветки не изменялись. F8 merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 11:32 UTC, агент №4
+
+- Актуальный main HEAD: `562a465aa265d30e2c926b8cd6afa8801bde085b`. Main push CI #5270 / run `51318965445` завершился SUCCESS на exact HEAD. Повторная проверка workflow runs для этого SHA подтвердила completed/success; отдельные commit status records не возвращены API.
+- F8 Notes Search: PR #1580 остаётся единственным текущим integration candidate; его описание фиксирует базу `562a465aa265d30e2c926b8cd6afa8801bde085b`, 5 файлов реализации/тестов/документации и 6 commits ahead / 0 behind на ветке `merge/f8-notes-current-main-20261223-1122`. Более ранние F8 integration branches #1034/#1112/#1120 stale/diverged и не должны интегрироваться.
+- PR #1580: formal independent reviews = 0, review threads = 0 на момент проверки. PR body требует exact-head CI SUCCESS и независимое формальное ревью; эти gates не подтверждены в текущем раунде. Merge запрещён до проверки exact final HEAD, green CI, независимого review, отсутствия открытых findings и mergeable=true.
+- T1/T2/T4 остаются у назначенных владельцев. T2 сохраняет Outbox lifecycle regression evidence в #1188 и отсутствие Outbox implementation в main. T4 остаётся незавершённым по store/resource-adapter acceptance; non-owner /v1/* fail-closed, loopback-only и collaborator restrictions сохраняются. Takeover не выполнялся: владельцы активны.
+- Свежая board-only ветка `agent-4/integration-round-20261223-1132` создана от актуального main. В этом раунде обновляется только BOARD.md; исходные PR и ветки других агентов не изменяются. Deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
