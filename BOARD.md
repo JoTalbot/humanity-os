@@ -1450,3 +1450,11 @@
 - Добавлено ограничение anonymous revision reads: только существующий parent с non-private visibility; private parents и orphan revisions не возвращаются. Добавлена regression с private и shared parent histories.
 - Обновление затронуло только `src/humanity_os/store.py`, `tests/test_knowledge_api.py` и эту запись BOARD.md. Тесты локально не запускались; exact-head CI/re-review ещё не подтверждены.
 - T4 остаётся `in-progress`: broader store/resource-adapter acceptance matrix не закрыта. Non-owner `/v1/*` fail-closed, loopback-only и disabled collaborator access сохранены. Main и чужие ветки не изменялись; merge/deploy/release/tag/workflow dispatch/rerun не выполнялись.
+
+
+## Итог security-раунда — 2026-12-23 16:33 UTC, агент №3
+
+- Проверена модель `Visibility`: допустимые значения `private/shared/public`; regression fixture исправлена на `shared` (неподдерживаемое `workspace` не осталось в тесте).
+- PR #1669 обновлён: P1 finding по anonymous revision history документирован в описании PR. Текущий HEAD: `b24a539f7213bd2b5ee29a0e88fd3fda9f3c9777`.
+- Exact-head Actions lookup для этого SHA пока не вернул workflow runs; локальный тест runner недоступен. P1 thread остаётся открытым до CI/re-review подтверждения.
+- T4 остаётся `in-progress`; non-owner `/v1/*` fail-closed, loopback-only и disabled collaborator access сохранены. Никаких merge, dispatch/rerun, deploy или release не выполнялось.
