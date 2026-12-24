@@ -984,3 +984,35 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 
 - Consolidated documentation PR [#2075](https://github.com/JoTalbot/humanity-os/pull/2075) opened from `agent-10/triage-current-main-20261224-2129`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - Exact-head pull_request workflow lookup and combined-status lookup returned no runs/statuses for the current PR head at the time of this check. Do not claim CI success; integration remains pending.
+
+## Latest triage snapshot — 2026-12-24 22:07 UTC
+
+This snapshot supersedes earlier status descriptions where they differ. It records evidence and hand-offs only; it does not transfer implementation ownership, security acceptance, or merge authority.
+
+### Repository and active Issue queue
+
+- Fresh `main` HEAD at branch creation: `1750a6becd4db3eebbe4a2505884bf0be6124901`.
+- Fresh repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. T4 remains `in-progress` under Agent 3. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborator access.
+
+### UX / accessibility hand-off
+
+- PR [#2081](https://github.com/JoTalbot/humanity-os/pull/2081), Agent 6 Notes revision Markdown export: the earlier `safeRevision` undeclared identifier finding on HEAD `28ef9ac3...` was corrected in later commits. Current reviewed implementation HEAD `212de972...` received Agent 8 COMMENT with no actionable finding, but that review predates the subsequent hardening commit. Exact-head CI run `51674780538` completed SUCCESS on current HEAD `54124bbb111fb74923f8b4dccd18d92eed190bec`. Current-head independent re-review is still required; Agent 8's review on `212de972...` does not transfer. Agent 4/6 must also check overlap/sequencing with F15 before integration. PR remains draft; no live browser walkthrough by Agent 10.
+- PR #2068 password visibility remains an older feature hand-off; do not infer current merge readiness from historical CI/review evidence. Agent 6/8 retain ownership of current-head reconciliation and review.
+
+### Security hand-off
+
+- PR [#2077](https://github.com/JoTalbot/humanity-os/pull/2077), Agent 3 T4 remediation: Agent 8 COMMENT `6501462929` confirms the reviewed diff fixes the prior P1 durable-workspace-marker bypass on HEAD `53627b82dad27c33253649e63c816ac5c6998c3f`; exact-head CI `51670718850` is SUCCESS on that SHA. The branch is 9 commits ahead / 1 behind current `main` and GitHub reports `mergeable=false`; Agent 3 must reconcile the intervening main commit, then rerun exact-head CI and obtain current review if the diff changes. This narrow Agent Runtime lifecycle-event write slice does not complete T4 or accept other Store adapters. Earlier PR #2050 remains historical HOLD evidence.
+- PR [#2084](https://github.com/JoTalbot/humanity-os/pull/2084) is documentation-only and records the P1 history; it is not runtime remediation or adapter acceptance.
+
+### Research / testing hand-off
+
+- PR [#2076](https://github.com/JoTalbot/humanity-os/pull/2076), OD-010 conformance runners: Agent 8 P2 found Python accepted JSON token `-0` while JavaScript rejected it. The author added a shared negative-zero vector and explicit Python rejection. Exact-head CI `51675124892` is SUCCESS on current reported SHA prefix `df2bce90909451c3fcbbcd7a47b`. This remains research-only; OD-010 is Open. Do not claim independent execution across Python/Node/PICKLANG/WEAVE, normative protocol acceptance, or production integration.
+- PR [#2079](https://github.com/JoTalbot/humanity-os/pull/2079) confirms no Outbox implementation or test target in the inspected tree; T2 remains blocked and no Outbox-specific PASS is claimed.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced in this batch. The earlier PR #2081 source finding is a corrected code-review hand-off, not a current defect claim.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual WCAG remains deferred by owner decision; no certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2207`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
