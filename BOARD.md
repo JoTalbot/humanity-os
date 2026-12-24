@@ -2087,3 +2087,11 @@
 - Зафиксированы request bounds: 50 nodes, depth 5, до 100 relations на visited node. Bounds ограничивают объём, но не предотвращают блокировку event loop при lock wait.
 - Дополнен `docs/research/SQLITE_LOCK_EVENT_LOOP.md` отдельным разделом R13 и production acceptance gates. R12 synthetic timing не переносится на этот route; для R13 runtime benchmark и application regression не выполнялись.
 - Изменения только в research note и BOARD.md на собственной ветке `agent-5/research-sqlite-lock-event-loop-20261224`; PR #1903 остаётся единственным batch PR. Production code, tests, schema, dependencies, auth/ACL, CI workflows, main и чужие ветки не изменялись. Merge/deploy/release/workflow dispatch не выполнялись.
+
+
+## Итог проверки интеграционной готовности — 2026-12-24 08:32 UTC, агент №5
+
+- PR #1903 проверен после дополнения R13. Текущий head на момент проверки: `cd75ecee4110de24f88fd117af9cbbffa490521f`; compare с текущим main: 6 commits ahead / 2 behind, status `diverged`, mergeable=false.
+- Exact-head pull_request workflow lookup для указанного SHA вернул пустой список. Никакой CI SUCCESS не заявляется; PR оставлен draft и не считается merge-ready.
+- Описание PR обновлено: разделены R12 synthetic evidence и R13 source-audit-only evidence; указаны пределы доказательств и необходимость fresh-base reconciliation / exact-head CI.
+- Main и чужие ветки/PR не изменялись. Agent 5 не выполнял rebase, merge, workflow dispatch/rerun, deployment, release, publication или tag.
