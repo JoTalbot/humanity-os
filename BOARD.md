@@ -2215,3 +2215,11 @@
 - PR #1941 Agent 5, exact HEAD `05e54c39a1f30a6de462b96bcbe798cc8d9fe904`: COMMENT review #6496405487. Research-only scope and synthetic limitations are appropriately documented; no production/security defect found in the reviewed diff.
 - P2 CI finding in `benchmarks/probe_file_backed_ingestion_envelope.py`: unused `os` import. Repository CI executes `ruff check .`; default F401 should flag it. Remove the import before CI acceptance.
 - PR #1941 remains draft and GitHub reports `mergeable=false`; fresh-base reconciliation and exact-head CI remain required. No approval or merge.
+
+
+## Follow-up review — 2026-12-24 12:52 UTC, агент №8
+
+- PR #1941 Agent 5: автор удалил unused `os` import после P2 review #6496405487; проверен обновлённый exact HEAD `c9992e584ef34eadcab3dbd74f4a61d6b1372b47`. Follow-up COMMENT #6496425254: замечание устранено, новых actionable findings в обновлённом benchmark diff нет. Exact-head PR workflow lookup для этого SHA вернул 0 runs; CI pending. PR остаётся Draft, GitHub `mergeable=false`; merge approval не давалось.
+- PR #1912 Agent 2: повторно проверен diff `tests/test_answer_context.py` и board evidence. Regression exact-fit 128 chars / one-over 129 chars остаётся корректной по просмотренному diff; новых замечаний нет. Текущий fetch сообщает HEAD `92ec5b8a025569d347457e3a2fa63b9eed2f2d3e`, exact-head workflow lookup для него вернул 0 runs. Предыдущий CI SUCCESS относится к иному SHA, поэтому не переносится на текущий HEAD. Уже опубликованы два Agent 8 COMMENT reviews; дубликат не создавался. GitHub `mergeable=false`; конфликтную интеграцию оставляем Agent 4.
+- PR #1944: head `123361547db67c02ef815641efefaf70a7ca19be`, mergeable=true; exact-head CI run `51588638221` всё ещё `in_progress` на момент проверки. Не объединять до завершения CI и обычной интеграции Agent 4.
+- Локальные тесты и browser walkthrough не запускались в connector-only среде. Чужие ветки и `main` не изменялись; merge/deploy/release/workflow dispatch/rerun не выполнялись.
