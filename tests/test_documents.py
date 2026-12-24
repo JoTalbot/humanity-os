@@ -1175,6 +1175,8 @@ def test_document_store_fails_closed_when_current_schema_authorship_registry_is_
     with pytest.raises(PermissionError, match="authorship registry"):
         store.get(document["id"])
     with pytest.raises(PermissionError, match="authorship registry"):
+        store.get_source_file(document["id"])
+    with pytest.raises(PermissionError, match="authorship registry"):
         store.list()
     with pytest.raises(PermissionError, match="authorship registry"):
         store.search("private")
@@ -1191,7 +1193,9 @@ def test_document_store_fails_closed_when_current_schema_authorship_registry_is_
         store.delete(document["id"])
 
 
-def test_document_store_cannot_create_unattributed_resources_on_current_schema(tmp_path):
+def test_document_store_cannot_create_unattributed_resources_on_current_schema(
+    tmp_path,
+):
     database = tmp_path / "missing-authorship-create.sqlite3"
     TestClient(
         create_app(str(database), allow_unauthenticated_local=True),
