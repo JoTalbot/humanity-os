@@ -45,6 +45,24 @@ base64 encoded length. It reports tracemalloc peak, process high-water RSS delta
 temporary source bytes, and elapsed time. Each strategy/concurrency point runs in
 a fresh interpreter to avoid cross-case high-water contamination.
 
+## Local measurements
+
+Linux / Python 3.13.5, 64 KiB chunks, fresh child interpreter per strategy:
+
+| Scenario | Strategy | tracemalloc peak | RSS high-water delta | temp source bytes | elapsed |
+|---|---|---:|---:|---:|---:|
+| 8 MiB × 2 | buffered list + join | 64.05 MiB | 64.39 MiB | 16 MiB | 251.81 ms |
+| 8 MiB × 2 | file-backed | 48.17 MiB | 48.48 MiB | 16 MiB | 155.30 ms |
+| 10 MiB × 4 | buffered list + join | 146.75 MiB | 147.41 MiB | 40 MiB | 506.78 ms |
+| 10 MiB × 4 | file-backed | 106.97 MiB | 107.56 MiB | 40 MiB | 208.84 ms |
+
+All six integrity checks per worker passed in the first scenario; all twelve
+passed in the second. Each worker verified source length, SHA-256, parser-path
+SHA-256, and base64 encoded length (three grouped checks per worker). These are
+single-run synthetic measurements; elapsed time is particularly sensitive to
+scheduler/filesystem noise. The RSS values are process high-water deltas, not
+live samples or production capacity estimates.
+
 ## Interpretation and limitations
 
 - The file-backed scenario still materializes the complete source once for the
