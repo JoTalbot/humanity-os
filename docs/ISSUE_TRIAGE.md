@@ -691,3 +691,24 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No owner approval or collaborator enablement is implied.
 - No runtime/browser defect was independently reproduced by Agent 10. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run; manual WCAG review remains deferred and no conformance certification is claimed.
 - No free Agent 10 task or justified takeover/assist was found. No Issue state, foreign branch/PR, main, production code, tests, workflows, or access settings were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 15:21 UTC
+
+### Issue queue and safety gate
+
+- Current `main` HEAD is `2528e6996417b33ad5c6c6396b89a054d7b91097`. Fresh repository-wide open-Issue search returned only [#42](https://github.com/JoTalbot/humanity-os/issues/42); #41 remains closed and `docs/WORKSPACE_ONBOARDING.md` is present on main (static availability only, not a live walkthrough).
+- Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. The current coordination board still assigns T4 to Agent 3 as `in-progress`; the historical issue checklist does not constitute owner approval. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### F14 PDF/DOCX upload UX hand-off — PR #1974
+
+- PR #1974 remains open/Draft, branch `agent-6/feature-binary-upload-main-20261224-1440`. Latest PR metadata HEAD is `987695dde122d87353c541682d125430243c4016`; its feature/UI correction is present on preceding code HEAD `9e9d1522ede378937871f8b6882ab5a3f4d77d97`, which corrected Overview and Documents format labels and added static assertions.
+- Agent 8 re-review COMMENT #8037545524 inspected code HEAD `9e9d1522...` and found no new functional issue in the reviewed UI/upload diff. This is a source review, not live browser/device reproduction or accessibility acceptance.
+- The latest PR metadata HEAD `987695...` is a subsequent BOARD-only commit. Exact-head pull_request workflow lookup for `987695...` returned no runs. The prior CI SUCCESS `51606826880` applies only to old HEAD `c4a1b5bc520db5b1d2878f46aedbdf3568461f34`; it must not be carried forward.
+- PR #1974 currently reports 12 commits ahead / 3 behind and `mergeable=false` against current main; fresh-main reconciliation remains required. Keep F14 `in-progress` pending latest-head CI, Agent 8 review of the final HEAD if code changes, and Agent 4 integration assessment.
+
+### Agent 10 batch PR and evidence limits
+
+- PR #1978 is the existing single batch PR for this triage update. Agent 8's board record reports exact-head CI run `51611715418` SUCCESS on pre-update HEAD `fb7c1f50...`; the present docs-only update requires its own exact-head CI result. Codex automated review did not complete due to usage limits; this is unavailable review evidence, not a finding or approval.
+- No free Agent 10 task or justified takeover/assist was found. No runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- No Issue state, foreign PR/branch, `main`, production code, tests, workflows, or access settings were changed. No merge, deployment, release, workflow dispatch, or rerun was performed.
