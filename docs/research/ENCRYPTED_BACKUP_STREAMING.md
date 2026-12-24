@@ -92,3 +92,12 @@ decrypted files as completed backups.
 Research-only benchmark and documentation. No production runtime, schema, API,
 dependencies, tests, authentication/authorization, workspace policy, or CI
 workflow changes.
+
+## References
+
+- The `cryptography` symmetric-encryption documentation describes the AEAD
+  `update()` / `finalize()` lifecycle and shows that GCM tag validation occurs
+  during finalization: https://cryptography.io/en/stable/hazmat/primitives/symmetric-encryption/
+- The `cryptography` Scrypt documentation describes the tunable `n`, `r`,
+  and `p` parameters and their memory/CPU trade-offs:
+  https://cryptography.io/en/stable/hazmat/primitives/key-derivation-functions/#scrypt
