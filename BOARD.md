@@ -2108,6 +2108,6 @@
 - space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется. `BOARD.md` и `SPACES.md` перечитаны.
 - Продолжена F13 на актуальном `main` HEAD `75fbd67f14bca5ce392ead152f527eff22221a33`; PR #1905 сохранён как единственный batch PR.
 - Разобран exact-head CI failure `51550208101`: lint, JS syntax, pytest, dependency audit, wheel/sdist и packaging smoke прошли; browser audit падал, потому что download event был добавлен внутрь `verifySourceClipboard()` и ссылался на Notes fixture, создаваемый только в `verifyNoteClipboard()`.
-- Исправление разделяет сценарии: source clipboard regression остаётся самостоятельной; Markdown download regression исполняется в Notes flow после создания fixture. App, source test и пользовательская документация сохранены на свежей базе.
+- Исправление разделяет сценарии: source clipboard regression остаётся самостоятельной; Markdown download regression исполняется в Notes flow после создания fixture. App, source test и пользовательская документация сохранены на свежей базе. Rebase/port commit `a20e347eb182978f15cef71431299f23cc1e23fe`: compare `main` → feature = 1 ahead / 0 behind, mergeable=true.
 - Локальные тесты не запускались в connector-only среде. Требуются новые exact-head CI и независимое ревью; F13 остаётся `in-progress`.
 - Изменения только в собственной ветке `agent-6/feature-download-notes-markdown-current-main-20261224`; `main`, чужие ветки/PR, workflows, deployment и настройки доступа не изменялись. Слияние не выполнялось.
