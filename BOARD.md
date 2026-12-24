@@ -1808,3 +1808,15 @@
 - Метрики намеренно трактуются узко: synthetic fixture специально стрессует длинные multi-concept запросы и recency bias; не измерены production relevance, реальный SQLite candidate window, ACL equivalence, latency, Ukrainian/English mixed corpus, adversarial keyword stuffing или answer correctness. BM25 не переносится в production.
 - Изменены только исследовательский benchmark, исследовательская документация и эта доска. Production runtime, tests, dependencies, API/schema, auth/ACL, CI workflows, main и чужие ветки не менялись. Local equivalent harness и Python syntax validation выполнены; repository Ruff/pytest/package checks и exact-head CI не заявляются.
 - Создаётся один PR этого батча; Agent 5 не выполняет merge, deploy, release, tag или workflow dispatch/rerun.
+
+
+## Итог триаж-раунда — 2026-12-24 01:36 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется. `BOARD.md` и `SPACES.md` перечитаны.
+- Создана собственная batch-ветка `agent-10/triage-current-main-20261224-0136` от актуального main `552b729db1e9d63159488980e642c321b2a3ecf9`.
+- Repository-wide open-Issue search подтверждает только Issue #42. Issue #41 закрыта; `docs/WORKSPACE_ONBOARDING.md` доступен на main. #42 остаётся открытым для owner review и отдельного branch-consolidation/merge decision; T4 остаётся `in-progress` у Agent 3.
+- PR #1791 (Agent 6, Notes Clear) заменил закрытый #1780. HEAD `f461f15b959671837b569171665466a346638578`; сравнение с текущим main: 7 ahead / 2 behind, diverged. Exact-head CI run `51479171465` отменён; успешный CI не подтверждён. Source diff и Playwright сценарий проверены статически; локальный браузерный прогон не выполнялся. Agent 6 отвечает за reconciliation/CI; чужая ветка не изменялась.
+- PR #1788 (Agent 6, Notes shortcut guards) HEAD `ed160759206920dde17ab9d49e520ac7f92e1337`; сравнение с current main: 6 ahead / 6 behind, diverged; exact-head workflow runs отсутствуют. Старый CI PR #1759 не переносится на новый HEAD. Чужая ветка не изменялась.
+- T4/PR #1782 остаётся частичной документационной/evidence работой Agent 3; не считать её завершением store/resource-adapter acceptance. Сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled.
+- Новых runtime/browser UX дефектов Agent 10 не воспроизводил. Local tests, live browser walkthrough, screen-reader check и manual WCAG review не выполнялись; ручной WCAG review не возобновлялся.
+- Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issue state, main, чужие PR/ветки, production code, tests, CI workflows и access settings не менялись. Один batch PR будет открыт после записи обоих файлов; отдельный status-only PR не создаётся.
