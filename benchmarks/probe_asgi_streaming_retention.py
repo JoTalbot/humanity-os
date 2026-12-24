@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Synthetic ASGI-boundary comparison of whole-body and chunked response ownership.
 
 This deliberately models application-owned payload objects, not server/socket RSS.
