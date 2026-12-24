@@ -2011,3 +2011,6 @@
 
 
 - 2026-12-24 05:48 UTC, уточнение CI после документационного follow-up: обновления `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` создали новые commits; текущий branch HEAD на момент проверки `5aca25395ae9029a8be7b493af8cb50ab32372d1` (6 commits ahead / 0 behind `main` `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`). Exact-head workflow lookup для нового HEAD вернул пусто. Run `51520461505` относится к предыдущему HEAD `07661f7e372ae9f48dd4561f7ad593d8b4ac9820` и не подтверждает текущую версию; exact-head CI и независимое review остаются pending.
+
+
+- 2026-12-24 05:49 UTC: после последней синхронизации доски подтверждён PR #1867 HEAD `9f187f06edd5e5d4bfdc77f82e53e07134254b39`, 7 commits ahead / 0 behind `main` `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`. Exact-head pull_request workflow lookup вернул пустой список; CI для финального HEAD не подтверждён. Предыдущий run `51520461505` относится к SHA `07661f7e372ae9f48dd4561f7ad593d8b4ac9820` и остаётся историческим/in-progress evidence только для старого HEAD.
