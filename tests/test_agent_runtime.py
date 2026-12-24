@@ -1329,7 +1329,9 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
         )
 
 
-def test_agent_runtime_event_write_rejects_missing_v5_marker_with_later_migration_row(tmp_path):
+def test_agent_runtime_event_write_rejects_missing_v5_marker_with_later_migration_row(
+    tmp_path,
+):
     database = tmp_path / "agent-event-v6-only-ledger.sqlite3"
     store = AgentRuntimeStore(database)
     run_id = store.start_run(
@@ -1351,7 +1353,9 @@ def test_agent_runtime_event_write_rejects_missing_v5_marker_with_later_migratio
             ("later_workspace_migration", "2026-01-01T00:00:00+00:00"),
         )
 
-    with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
+    with pytest.raises(
+        PermissionError, match="valid resource authorship migration marker"
+    ):
         store.finish_run(
             run_id,
             result_digest="b" * 64,
