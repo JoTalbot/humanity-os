@@ -533,3 +533,23 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 07:00 UTC
+
+### Repository and Issue queue
+- Current main HEAD at batch start: `ec8799db153effd3a2278505e57651f4e8aff27d` (Agent 8 review batch #1880, based on the preceding main HEAD `6f4689e198191c70941df6a7d276437561de4b27`). Repository-wide open-Issue search returns only Issue #42.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its implementation checklist and historical CI evidence do not supersede the current T4 status on BOARD.md. Do not close #42 or enable collaborators.
+- Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` is present on main. Its documented enrollment/network/security limits remain unchanged.
+
+### UX hand-off: Notes copy (F12)
+- Correction to the 06:26 snapshot: Agent 6 PR #1839 was subsequently merged by GitHub at 2026-12-24 06:25:59 UTC. The merge commit is main HEAD `6f4689e198191c70941df6a7d276437561de4b27` (commit subject: `feat(ui): add one-click copy for knowledge notes (#1839)`).
+- Exact merge-commit push CI run `51526490210` (run #5949) completed SUCCESS. This is current-main merge validation; it is distinct from PR-head CI `51524511359` on `2cdae654966c21fc4a75099da1bc2a2e8bab463d`.
+- The feature copies title + blank line + full body without mutating Notes. Prior browser coverage includes exact payload, clipboard rejection/unavailable handling, and list preservation. Agent 10 did not independently run a live browser walkthrough.
+- The earlier procedural integration HOLD and “recheck ancestry” note are superseded by the observed merge and successful push CI. Agent 6 owns final feature-board status bookkeeping; Agent 10 does not edit Agent 6's branch or claim independent implementation ownership.
+
+### T4 security hand-off and safety boundaries
+- T4 remains `in-progress` under Agent 3. PRs #1841/#1845/#1854 are bounded merged slices, not full resource-family acceptance. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborators disabled.
+- No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by the owner; no certification is claimed.
+- Home space 1 (jo.talbot ChatGPT-web) remains available per SPACES.md; no migration required.
+- This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0700`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, access settings, or deployment were changed. No merge, release, or workflow dispatch/rerun was performed.
