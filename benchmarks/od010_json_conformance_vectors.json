@@ -11,18 +11,122 @@
     "duplicate_keys": "reject before object construction"
   },
   "accepted": [
-    {"id":"ascii-key-order","value":{"b":2,"a":1},"canonical_utf8":"{\"a\":1,\"b\":2}","sha256":"43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777"},
-    {"id":"unicode-literal","value":{"text":"Привет 🌍"},"canonical_utf8":"{\"text\":\"Привет 🌍\"}","sha256":"7a9dbe7c541c45decee6a90bd695d590bc7f8ca4e183aa138de89f999addf59c"},
-    {"id":"control-characters","value":{"text":"line1\nline2\tend"},"canonical_utf8":"{\"text\":\"line1\\nline2\\tend\"}","sha256":"c0c55646513ddf3e7c2d82526d1ef03e96a1e63f72fc7e7c75107f84a50f2865"},
-    {"id":"safe-integer-boundary","value":{"n":9007199254740991},"canonical_utf8":"{\"n\":9007199254740991}","sha256":"e1da48c6a6089f06ecb4e0a2259e658e3786b2420f52baccdf929ec6460d7b41"},
-    {"id":"empty-object","value":{},"canonical_utf8":"{}","sha256":"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+    {
+      "id": "ascii-key-order",
+      "value": {
+        "b": 2,
+        "a": 1
+      },
+      "canonical_utf8": "{\"a\":1,\"b\":2}",
+      "sha256": "43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777"
+    },
+    {
+      "id": "unicode-literal",
+      "value": {
+        "text": "Привет 🌍"
+      },
+      "canonical_utf8": "{\"text\":\"Привет 🌍\"}",
+      "sha256": "7a9dbe7c541c45decee6a90bd695d590bc7f8ca4e183aa138de89f999addf59c"
+    },
+    {
+      "id": "control-characters",
+      "value": {
+        "text": "line1\nline2\tend"
+      },
+      "canonical_utf8": "{\"text\":\"line1\\nline2\\tend\"}",
+      "sha256": "c0c55646513ddf3e7c2d82526d1ef03e96a1e63f72fc7e7c75107f84a50f2865"
+    },
+    {
+      "id": "safe-integer-boundary",
+      "value": {
+        "n": 9007199254740991
+      },
+      "canonical_utf8": "{\"n\":9007199254740991}",
+      "sha256": "e1da48c6a6089f06ecb4e0a2259e658e3786b2420f52baccdf929ec6460d7b41"
+    },
+    {
+      "id": "empty-object",
+      "value": {},
+      "canonical_utf8": "{}",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
   ],
   "rejected": [
-    {"id":"duplicate-object-key","raw_json":"{\"a\":1,\"a\":2}","reason":"ambiguous across parsers"},
-    {"id":"fractional-number","raw_json":"{\"n\":1.0}","reason":"integer-only profile"},
-    {"id":"unsafe-integer","raw_json":"{\"n\":9007199254740992}","reason":"outside interoperable IEEE-754 safe integer range"},
-    {"id":"non-finite-number","raw_json":"{\"n\":NaN}","reason":"not valid interoperable JSON data"},
-    {"id":"lone-surrogate","raw_json":"{\"s\":\"\\ud800\"}","reason":"not a Unicode scalar-value string"}
+    {
+      "id": "duplicate-object-key",
+      "raw_json": "{\"a\":1,\"a\":2}",
+      "reason": "ambiguous across parsers"
+    },
+    {
+      "id": "fractional-number",
+      "raw_json": "{\"n\":1.0}",
+      "reason": "integer-only profile"
+    },
+    {
+      "id": "unsafe-integer",
+      "raw_json": "{\"n\":9007199254740992}",
+      "reason": "outside interoperable IEEE-754 safe integer range"
+    },
+    {
+      "id": "non-finite-number",
+      "raw_json": "{\"n\":NaN}",
+      "reason": "not valid interoperable JSON data"
+    },
+    {
+      "id": "lone-surrogate",
+      "raw_json": "{\"s\":\"\\ud800\"}",
+      "reason": "not a Unicode scalar-value string"
+    },
+    {
+      "id": "negative-integer",
+      "raw_json": "{\"n\":-1}",
+      "reason": "profile permits only non-negative safe integers"
+    },
+    {
+      "id": "exponent-number",
+      "raw_json": "{\"n\":1e0}",
+      "reason": "profile permits integer tokens only"
+    },
+    {
+      "id": "leading-zero-number",
+      "raw_json": "{\"n\":01}",
+      "reason": "leading-zero number is invalid JSON"
+    },
+    {
+      "id": "trailing-second-value",
+      "raw_json": "{}{}",
+      "reason": "exactly one JSON value is permitted"
+    },
+    {
+      "id": "non-ascii-object-key",
+      "raw_json": "{\"ключ\":1}",
+      "reason": "object keys must be ASCII schema keys"
+    },
+    {
+      "id": "malformed-string-escape",
+      "raw_json": "{\"s\":\"\\x\"}",
+      "reason": "invalid JSON string escape"
+    },
+    {
+      "id": "utf8-bom",
+      "raw_json": "﻿{}",
+      "reason": "UTF-8 BOM is outside the wire profile"
+    },
+    {
+      "id": "negative-zero-integer",
+      "raw_json": "{\"n\":-0}",
+      "reason": "negative integer tokens are outside the profile"
+    },
+    {
+      "id": "nested-duplicate-object-key",
+      "raw_json": "{\"outer\":{\"k\":1,\"k\":2}}",
+      "reason": "duplicate keys must be rejected at every object depth"
+    },
+    {
+      "id": "invalid-utf8-sequence",
+      "raw_utf8_hex": "7b226e223aff7d",
+      "reason": "wire input must decode as strict UTF-8"
+    }
   ],
   "notes": [
     "This is a proposed restricted profile, not RFC 8785/JCS conformance.",
