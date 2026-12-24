@@ -21,7 +21,7 @@ Expected fixture result:
 - After deletion, the three payload tables are empty, but three authorship rows remain and the same export guard still denies the export.
 - Removing those registry rows in the fixture makes the guard allow export, assuming no other foreign-private resources exist.
 
-This is a deterministic schema/query reproduction, not an execution of `DocumentStore.delete()` or `KnowledgeStore.export_workspace()`. It does not establish a production incident or prove that the current single-owner/local-only deployment is affected. The impact is relevant to a collaborative workspace containing a private resource authored by another member.
+This is a deterministic schema/query reproduction, not an invocation of `DocumentStore.delete()` or `KnowledgeStore.export_workspace()` themselves. The full guard SQL is copied into the probe and its four bind parameters are exercised. Additional assertions establish that candidate metadata cleanup allows the deleted-only fixture, a live foreign-private knowledge row still denies, and an orphan in another workspace does not affect the selected workspace. This does not establish a production incident or prove that the current single-owner/local-only deployment is affected. The impact is relevant to a collaborative workspace containing a private resource authored by another member.
 
 ## Interpretation
 
@@ -40,7 +40,7 @@ Do not silently delete all authorship records or weaken the export guard. Any im
 ## Evidence boundary
 
 - Source audit: current-main Python source and schema.
-- Synthetic SQLite probe: fixture-level FK cascade and export-predicate behavior.
+- Synthetic SQLite probe: fixture-level FK cascade and complete copied export-predicate behavior; deleted-only DENY, cleanup ALLOW, live foreign-private DENY, cross-workspace isolation all asserted.
 - Not run: production store integration tests, migration tests, pytest, Ruff, package build, or exact-head CI.
 - No production code, schema, API, tests, auth/ACL, CI workflow, main, or foreign branch changes.
 - OD-009 remains open; this research does not settle retention policy.
