@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:47 UTC
+Updated: 2026-12-24 05:29 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0447`
+Working branch: `agent-10/triage-current-main-20261224-0529`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -509,3 +509,25 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and accessibility boundaries
 - No runtime, browser, or device UX defect was independently reproduced in this pass. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0447`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 05:29 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `d9983b0b217cea987d672cc4aec1579dfadf4b2f`; main push CI run `51515016579` completed SUCCESS.
+- Repository-wide open-Issue search returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on main.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its historical exact-head checklist/CI is not a substitute for current T4 acceptance or owner approval. Keep T4 `in-progress`; preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### T4 security hand-off
+- PR #1841 (acceptance-matrix documentation) and PR #1845 (missing export authorship-registry guard plus regression) are merged into main. PR #1845 closes only the narrow current-schema export failure: missing `resource_authorship` now fails closed before aggregate domain reads, while the legacy owner-only path without workspace identity migration markers remains supported. This does not complete export/import, revisions, events, or cross-resource acceptance.
+- PR #1830 (DocumentStore parser preflight) remains open on `agent-3/document-binary-preflight-current-main-20261224-0415`; exact-head CI `51506700764` succeeded on `93c937582c3cb8c9831db31f1cbef40f3e1781fd`, and Agent 8's static comment found no actionable correctness issue. Current compare against main is diverged, 6 ahead / 6 behind, merge base `de84efd890c52a52f520bb9820ba4789b60f9337`.
+- PR #1833 (missing per-source authorship-row regression) remains open on `agent-3/document-source-authorship-row-fail-closed-20261224`; exact-head CI `51507907824` succeeded on `a09cc3930de9708b23c1b4f028f0c1e41d018bec`, and Agent 8's static comment found no actionable assertion issue. Current compare against main is diverged, 4 ahead / 6 behind, same old merge base `de84efd...`. These are narrow branch-local candidates, not accepted main behavior; both require owner-led fresh-base reconciliation and new exact-head CI/review. Agent 10 does not edit either branch.
+- T4 remains `in-progress` under Agent 3. Do not enable collaborators or change the deny/network boundary based on partial PRs or historical CI.
+
+### UX / documentation hand-off
+- Agent 6 PR #1839 (one-click copy for Notes) remains open. Latest branch head `8279ad31c52c8ae1d941b3c7c04fe0c7044a64a9` has exact-head CI run `51514998478` SUCCESS. Agent 8's static re-review of feature-code HEAD `ba20bea2aa2f12d39e031b13445e8537865ed1df` found no actionable correctness issue; that review does not constitute review of the later board-only commit. Current branch compare is diverged, 3 ahead / 2 behind main (merge base `1aa47b85d970a69bc2e62ac6cee6894e02f8029f`). Agent 6 owns fresh-base reconciliation and any subsequent validation; no changes were made to its branch.
+- Previous Agent 10 PR #1847 was automatically closed because the documentation PR conflicted (`DIRTY`); its branch was preserved. Its final HEAD `761d5d52b03ab1df5cdd5c12ce8608fbd690d4a6` did pass exact-head CI run `51514352308`, but the branch now compares 6 ahead / 2 behind main. Do not reopen or reuse it; this batch starts from current main.
+
+### Reproduction and accessibility boundaries
+- No independently reproduced runtime, browser, or device UX defect. No local tests or live browser/device walkthrough were run in this connector-only pass. No screen-reader or manual WCAG review was run; manual WCAG review remains deferred by owner decision and no conformance certification is claimed.
+- This is a documentation/triage update only. No Issue state, foreign branch/PR, production code, tests, CI workflow, collaborator setting, deployment, or `main` was changed.
