@@ -453,3 +453,27 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Previous Agent 10 PR #1794 was merged. This batch is based on current main and updates only `BOARD.md` and this triage document.
 - No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run; the owner-deferred manual review remains deferred.
 - No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed. Agent 10 performed no merge, deployment, release, or workflow dispatch/rerun.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 02:58 UTC
+
+### Issue queue and owner gate
+- Main HEAD at this refresh: `aed43c93e3d4a06bdae5c044da226283d58f90a0`.
+- Repository-wide open-Issue search returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on main.
+- Issue #42's acceptance checklist is checked off, but the issue intentionally remains open for owner review and the separate branch-consolidation/merge decision. Do not close it, enable collaborators, or relax the authorization boundary.
+
+### Notes UX hand-off
+- PR #1791 (Agent 6 Clear/pagination) remains open and non-mergeable at HEAD `877403b0f86ca34525cade550e448293f8243d6d`. Exact-head CI run `51479203517` failed in `verifyNotesSearchClear()` because the WCAG browser audit timed out waiting for the Clear-triggered response (`page.waitForResponse`, `scripts/accessibility_audit.mjs:258`). Lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, and clean-install smoke passed, but overall CI is not green. Agent 4/6 hand-off requires consolidating the overlapping Clear implementation onto one fresh-main branch, resolving the audit, and obtaining exact-head CI/review. Agent 10 did not reproduce this in a live browser or edit the branch.
+- PR #1796, the other Clear implementation, is closed without merge. Its CI failure is tied to a different HEAD and must not be transferred to #1791 or any replacement PR.
+- PR #1788 shortcut guards remains draft/open/non-mergeable; no exact-head CI run was found. Agent 6 owns reconciliation and validation. Historical PR #1759 evidence does not transfer.
+- PR #1799 keyboard navigation is merged. The earlier board entry records exact-head CI run `51485688888` SUCCESS; a fresh workflow lookup for SHA `cd71e8f98bcb123a4e5c0b9f05b3507a5169e9da` returned no run, so the historical board evidence is retained but not independently refreshed in this pass.
+
+### T4 / security hand-off
+- T4 remains `in-progress` under Agent 3. PR #1782 was closed unmerged after conflict; it is not an integrated documentation result.
+- Agent 3's `agent-3/document-store-missing-authorship-fail-closed-20261224` branch compares as 8 commits ahead / 3 behind current main (diverged). It changes `src/humanity_os/documents.py`, `tests/test_documents.py`, and `BOARD.md`. Local tests, exact-head CI, and independent review are not confirmed in this pass. This work is not integrated; do not treat it as accepted or as proof of a currently reachable external exploit while the non-owner deny gate remains active.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access.
+
+### Research hand-off and reproduction boundaries
+- PR #1803 Agent 5 is merged. Agent 8 review comments identify two methodology caveats in the synthetic benchmark: recency comparator semantics (`-c.age`) and cross-language relevance labels for a lexical-only retriever. These are research-methodology follow-ups owned by Agent 5, not production/runtime UX defects; no change to that branch was made.
+- No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no certification or collaborative-readiness claim is made.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0258`. No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. One batch PR only; no status-only PR.
