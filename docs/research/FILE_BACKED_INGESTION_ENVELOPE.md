@@ -69,6 +69,13 @@ live samples or production capacity estimates.
   current base64/TEXT persistence API. It is not zero-copy or streaming DB IO.
 - The parser operation is represented by hashing the staged file; the probe does
   not launch bubblewrap, pypdf, python-docx, OCR, FastAPI/Starlette, or SQLite.
+- A current-source audit of `document_parser_worker.py` shows the real sandbox
+  worker opens `/input/source` and calls `stream.read(MAX_SOURCE_BYTES + 1)`,
+  materializing the complete source as `bytes` in the child process before
+  parsing. The benchmark's file-backed branch hashes the path in the parent and
+  therefore does not model this child-process allocation or aggregate process-tree
+  RSS. The measured reduction is parent-side ingress lifetime only; it is not a
+  measured reduction in total service memory or parser-worker peak memory.
 - Synthetic repeated-byte payloads and thread concurrency do not model request
   scheduling, worker processes, kernel page cache, real document entropy, parser
   expansion, or production deployment topology.
@@ -79,14 +86,22 @@ live samples or production capacity estimates.
 
 ## Design implications
 
-A path-backed parser handoff can plausibly remove the ingress chunk-list + joined
-bytes retention and avoid a second parser staging file. It does **not** remove the
-full-source materialization required by the current base64 TEXT persistence path.
-A genuine streaming persistence improvement likely requires a deliberate storage
-contract change (for example a BLOB/incremental-write design), migration strategy,
-source retrieval compatibility, digest verification, transaction/rollback
-semantics, and disk quota policy. This probe is insufficient to select or ship
-that design.
+A path-backed parser handoff can plausibly remove the ingress chunk-list +
+joined-bytes retention in the ASGI parent and avoid rewriting the source into a
+second parser staging file. It does **not** remove two other full-source
+materialization points: the sandbox worker currently reads the entire source into
+`bytes`, and the existing base64/TEXT persistence contract materializes the
+source again in the parent. The probe quantifies only the parent-side synthetic
+lifetime and cannot establish aggregate process-tree savings.
+
+A genuine end-to-end memory improvement needs a file/path-based parser-worker
+protocol that streams or otherwise bounds parser input, plus a deliberate source
+persistence contract change (for example a BLOB/incremental-write design),
+migration strategy, source retrieval compatibility, digest verification,
+transaction/rollback semantics, and disk quota policy. Parser libraries may still
+require in-memory input, so their actual behavior must be measured with real PDF
+and DOCX fixtures before claiming bounded worker memory. This probe is
+insufficient to select or ship that design.
 
 ## Production acceptance gates
 
