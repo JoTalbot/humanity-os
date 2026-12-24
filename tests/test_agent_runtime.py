@@ -1327,3 +1327,46 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
             "a" * 64,
             workspace_id=None,
         )
+
+
+def test_agent_runtime_event_writes_fail_closed_without_current_authorship_registry(tmp_path):
+    database = tmp_path / "missing-event-authorship.sqlite3"
+    store = AgentRuntimeStore(database)
+    run_id = store.start_run(
+        "researcher", "documents.search", "e" * 64,
+        now=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    before_events = store.list_events(run_id=run_id)
+    assert len(before_events) == 1
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.start_run(
+            "researcher", "documents.search", "f" * 64,
+            now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+        )
+
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.finish_run(
+            run_id,
+            result_digest="a" * 64,
+            now=datetime(2026, 1, 1, 0, 0, 2, tzinfo=UTC),
+        )
+
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.recover_expired_runs(
+            now=datetime(2026, 1, 1, 0, 2, tzinfo=UTC),
+        )
+
+    with sqlite3.connect(database) as connection:
+        runs = connection.execute(
+            "SELECT id, status, finished_at, result_digest FROM agent_runs ORDER BY id"
+        ).fetchall()
+        events = connection.execute(
+            "SELECT id, run_id, event_type, details FROM agent_events ORDER BY occurred_at, id"
+        ).fetchall()
+    assert runs == [(run_id, "running", None, None)]
+    assert len(events) == 1
+    assert store.list_events(run_id=run_id, principal_id=None) == []
