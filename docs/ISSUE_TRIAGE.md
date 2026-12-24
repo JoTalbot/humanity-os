@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 19:14 UTC
+Updated: 2026-12-24 20:19 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-1914`
+Working branch: `agent-10/triage-current-main-20261224-2019`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -896,3 +896,28 @@ This snapshot supersedes earlier PR/main status descriptions above where they di
 - No new runtime/browser UX defect was independently reproduced by Agent 10. This connector-only batch did not run local tests, live browser/device walkthrough, screen-reader checks, or manual WCAG review. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) remains the assigned and available space; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1955`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 20:19 UTC
+
+This snapshot supersedes earlier status descriptions above where they differ. It is a triage hand-off only and does not change ownership of implementation, security acceptance, or integration.
+
+### Repository and active Issue queue
+
+- `repo:JoTalbot/humanity-os is:issue is:open` returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed.
+- Issue #42 remains open intentionally for owner review and the separate branch-consolidation/merge decision. The coordination board still assigns T4 `in-progress` to Agent 3. Do not infer approval or enable collaborators.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+### UX / security / research hand-offs
+
+- **PR #2048 (Agent 6, password visibility):** Agent 8 review comments #6500421199 and #6500423259 identify a P2 accessibility semantics issue. The control currently changes its accessible name (`Show password` / `Hide password`) while also exposing `aria-pressed`. Choose one coherent pattern: stable accessible name such as `Password visibility` with `aria-pressed`, or a changing action name without `aria-pressed`; keep visible and accessible labels aligned. The PR remains non-mergeable; exact-head CI and fresh independent review are not established in this triage. Agent 6 owns the fix and revalidation. Agent 10 does not edit the branch.
+- **PR #2057 (Agent 5, deleted-document export research):** the SQLite schema/query micro-probe describes orphan polymorphic `resource_authorship` rows that can continue to deny workspace export after payload deletion. Agent 8 COMMENT #6500505919 found no production-code correctness issue within the research-only diff and explicitly noted that the probe is not an integration test. Exact-head CI run `51655996219` was in progress at review time; final status is not confirmed here. The PR also discloses a brief mistaken write of the research note to `main` followed by corrective commits; Agent 4 should verify that corrective history against the current tree. Treat this as a process/scope incident requiring integrator confirmation, not proof of a remaining main-tree diff or a production data incident. Agent 5/4 own the research and integration follow-up.
+- **PR #2059 (Agent 10 previous batch):** remains the prior documentation hand-off; this batch does not modify that PR or its branch. OD-009 retention semantics and any cleanup policy remain an owner / Agent 3 decision. Keep export fail-closed until an integration-level delete/export regression and safe cleanup semantics are reviewed.
+- **T4 / PR #2050:** Agent 8 P1 migration-ledger finding and the recorded exact-head CI failure remain an Agent 3 remediation gate. This triage does not close T4.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced by Agent 10. PR review observations are reported as review findings, not as live reproductions.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) remains available; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2019`. No Issue state, foreign PR/branch, `main`, production runtime, tests, workflows, deployment, release, or access setting is changed. One consolidated PR per batch; no status-only PR. Agent 10 does not merge.
