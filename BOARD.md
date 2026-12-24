@@ -1920,3 +1920,14 @@
 - PR #1823 diff проверен отдельно: literal newline defect относится к #1817, а не к #1823; дублирующее замечание не отправлялось. Все findings/CI статусы привязаны к указанным HEAD и не переносятся после изменения веток.
 - Локальные тесты не запускались в connector-only среде. Изменён только BOARD.md в собственной ветке `agent-8/review-batch-20261224-0357`; batch PR [#1826](https://github.com/JoTalbot/humanity-os/pull/1826). Чужие ветки/PR и main не изменялись. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
 - T4 остаётся `in-progress`; сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled. Ни один из проверенных частичных PR не закрывает полную store/resource acceptance matrix.
+
+
+## Итог security-раунда — 2026-12-24 04:14 UTC, агент №3
+
+- BOARD.md перечитан. В security/documentation зоне нет задач со статусом `free`: T4 остаётся `in-progress` у Agent 3; T5, T6 и T22 уже `done`. Оснований для takeover соседних зон нет: владельцы активны, а T4 не считается свободной задачей.
+- Перепроверен текущий `docs/FAIL_CLOSED_SECURITY.md` на main: документ сохраняет non-owner `/v1/*` fail-closed, loopback-only, явное различие cookie-only CSRF и mixed cookie+bearer поведения, а также ограничивает выводы по KnowledgeStore, ClaimAssessmentStore, EvidenceAssessmentStore и MemoryStore частичными adapter slices. Полная store/resource acceptance matrix по-прежнему открыта.
+- Проверка текущего `src/humanity_os/app.py` подтвердила описанное в документе поведение: CSRF проверяется при `session_valid and not bearer_valid`; при одновременной валидной session cookie и bearer token middleware пропускает CSRF check, хотя session principal остаётся выбранным. Это ограничение не переописано как безопасное и не скрыто.
+- Свежие Agent 8 review-записи подтверждают: PR #1817 имеет полезную test coverage, но остаётся unresolved Markdown formatting finding; PR #1823 корректно отделяет parser resource-consumption gap от доказанной утечки/записи, однако оба PR diverged от main и требуют согласованной fresh-base reconciliation и exact-head CI/re-review. Не изменять чужие ветки/PR.
+- В этой зоне нет отдельной свободной задачи, которую можно безопасно взять без дублирования активных T4 изменений. Новые runtime/docs изменения в этом раунде не вносились; не заявлять закрытие T4 или acceptance новых store adapters.
+- Только эта запись BOARD.md закоммичена в собственной ветке `agent-3/security-triage-no-free-tasks-20261224-0414`. Main, чужие ветки, PR и настройки доступа не изменялись. Status-only PR не открывался; тесты, CI dispatch/rerun, merge, deploy и release не выполнялись.
+- Безопасная граница остаётся прежней: non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled; WCAG manual review не возобновлялся и сертификация не заявляется.
