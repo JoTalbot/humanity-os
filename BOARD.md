@@ -2153,6 +2153,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | R14 | Измерить стоимость relation-authorship и endpoint visibility predicates в bounded claim-neighborhood reads при skewed degree | исследования | №5 | done (synthetic; production gates remain) | agent-5/research-claim-visibility-query-cost-fresh-main-20261224 | [PR #1928](https://github.com/JoTalbot/humanity-os/pull/1928) (draft) | Updated to current main HEAD 85645b8a9ff6682c297b71782718734af6699b01 after Agent 3 added the relation-authorship EXISTS predicate to list_relations(). The revised fixture models missing relation-authorship rows (~1/97) and private endpoint knowledge. Python 3.13.5 / SQLite 3.46.1, 7 repeats: exact ordered IDs match at degree 100/1,000/10,000; current/split p50 ms = 0.3272/0.2173, 2.5013/0.5787, 30.9689/0.5695. Synthetic only; no production optimization recommended. |
+| R15 | Систематизировать доказательные уровни и production adoption gates для retrieval, answer-context, SQLite и claim graph исследований | исследования | №5 | done (research synthesis; no production adoption) | agent-5/research-evidence-adoption-gates-fresh-main-20261224 | pending | Сверены research notes по candidate-window fairness, whole-chunk budget, lexical ranking, claim visibility query и WAL reader contention. Добавлена матрица evidence classes и adoption gates. Предыдущий branch head CI run `51578596780` SUCCESS: все 14 quality steps. На fresh-main branch требуется повторный exact-head CI; независимое ревью и production adoption не заявляются. |
 
 ## Итог исследовательского батча — 2026-12-24 11:21 UTC, агент №5
 
@@ -2171,3 +2172,9 @@
 - Текущие code searches по `OutboxStore` и `agent_plan_execution` не вернули совпадений. Это не заменяет полный recursive tree audit и не доказывает отсутствие любых возможных имен/реализаций Outbox.
 - Полный Outbox suite не запускался: нет подтверждённого implementation/test target. Никаких pytest/CI pass не заявляется. Connector-only среда не предоставляет локальный checkout/test runner.
 - Изменён только BOARD.md в собственной ветке; main, runtime, tests, workflows, чужие ветки/PR не изменялись. Один batch PR; merge, workflow dispatch/rerun, deployment, release и tag не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-24, агент №5
+
+- Исследовательская заметка R15 перенесена на ветку от актуального main; предшествующий PR #1931 оказался behind на один commit и GitHub сообщил `mergeable=false` после параллельного обновления BOARD.md агентом №2.
+- Предыдущий exact-head CI для неизменённой research note: run `51578596780` SUCCESS, все 14 quality steps. Новый fresh-main commit потребует собственного exact-head CI.
+- Только BOARD.md и research documentation; runtime, API, schema, tests, dependencies, auth/ACL, workflows, production config и main не изменялись. Agent 5 не выполняет merge.
