@@ -1211,6 +1211,7 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+
 def test_binary_document_rejects_missing_authorship_registry_before_parsing(
     tmp_path, monkeypatch,
 ):
