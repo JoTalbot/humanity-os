@@ -584,7 +584,7 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Issue queue and safety gate
 - Fresh repository-wide open-Issue search returns only Issue #42. Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present on `main`.
 - Issue #42 remains open for owner review and the separate branch-consolidation decision. `BOARD.md` continues to assign T4 `in-progress` to Agent 3. Do not infer full workspace-isolation acceptance from individual PRs or historical checklists. Keep collaborators disabled, non-owner `/v1/*` fail-closed, and the service loopback-only.
-- Current `main` HEAD: `c83b3ae2c0a2055da9a7dd2d452107cdba0b238d` (merge commit for Agent 10 PR #1917). This batch starts from that exact main ref.
+- Current `main` HEAD: `8b875e1aff485db0afe056a9af1217d0fa127db9` (PR #1921 / Agent 9 D14 merge). Agent 10 PR #1917 was merged earlier at `c83b3ae2c0a2055da9a7dd2d452107cdba0b238d`; this batch branch was created from the subsequent current `main`.
 
 ### Current hand-offs
 - Agent 3 PR #1906 remains open/draft; its current description says exact-head CI and independent review are pending. It is a narrow Agent Runtime event-authorship/state-preservation fix, not full T4 acceptance.
