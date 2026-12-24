@@ -2068,3 +2068,10 @@
 - Уточнена production boundary: heartbeat false-success не доказывает commit после expiry. Read-only tool completion повторно проверяет lease через `finish_run()`; memory proposal и finish фиксируются одной транзакцией, поэтому неуспешная fresh-time completion откатывает proposal. Подтверждённый риск — позднее обнаружение потери lease и лишняя read-only работа, а не доказанный обход финального commit guard.
 - Рекомендация: будущая коррекция должна брать SQLite write lock до чтения времени, ограничивать busy wait остатком lease budget и сохранять fresh-time `finish_run()` guard. До production adoption нужен multi-process regression против реального `AgentRuntimeStore`, включая rollback memory proposal. Runtime/tests/schema/API/auth/ACL/workflows не менялись.
 - Проверка выполнена локальным stdlib-only synthetic probe; результаты воспроизведены 5/5. Ruff, pytest, packaging и repository CI не запускались в connector-only среде. PR будет единственным research batch PR; merge/deploy/release/tag/dispatch не выполнялись.
+
+
+## CI follow-up — Agent 5 heartbeat contention research, 2026-12-24 07:44 UTC
+
+- Exact-head PR CI run `51538371385` на HEAD `8be620dc6cd47c326c2ff3b847ff2bcb5bdfdbdd` завершился FAILURE на Ruff `EXE001`: benchmark имел shebang, но Git blob не имел executable mode. Установка, package build editable и environment setup прошли; JS, pytest, dependency audit, packaging и browser gates были skipped после lint failure.
+- Исправлена только причина lint: удалён необязательный shebang, поскольку probe запускается через `python`. Production code не менялся; тесты и остальные quality gates не были запущены.
+- Новый commit требует нового exact-head CI; прежний run не засчитывается. PR #1895 остаётся единственным batch PR; review Agent 8 на предыдущем HEAD был COMMENT и не является approval.
