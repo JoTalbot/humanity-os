@@ -57,3 +57,32 @@ The lock-wait duration was similar in both modes. The difference was event-loop 
 - No repository pytest, Ruff, package build, GitHub Actions exact-head CI, production runtime, or real FastAPI request was executed.
 - No production defect, user-facing incident, throughput improvement, or recommended timeout value is claimed.
 - No production code, tests, schema, dependencies, CI workflows, auth/ACL behavior, `main`, or foreign branches changed.
+
+
+## Adjacent async route: claim-graph reasoning before answer generation
+
+A follow-up source audit on the same main snapshot identified a second synchronous storage path in a different async endpoint. This is a separate observation from the `/v1/documents/answer` path above.
+
+At the inspected main snapshot:
+
+- `src/humanity_os/app.py` declares `POST /v1/answers` as `async def generate_source_grounded_answer`.
+- When `root_claim_id` is supplied, the handler calls `reasoning.run(...)` synchronously before it reaches `await answer_service.answer(...)`.
+- `ReasoningEngine.run()` is a regular synchronous method. Its bounded breadth-first traversal calls synchronous `ClaimGraphStore.get_claim()` and `list_relations()`, then synchronous `KnowledgeStore.get()`, `EvidenceAssessmentStore.latest_for_knowledge()`, and `ClaimAssessmentStore.latest_for_claims()`; it finally inserts the reasoning-run record through a synchronous SQLite connection.
+- The inspected graph and reasoning store methods open SQLite connections synchronously. `ReasoningEngine._connect()` configures `sqlite3.connect(..., timeout=10)`.
+- Request bounds are `max_nodes <= 50`, `max_depth <= 5`, and each visited node's relation query is capped at 100 rows. These bounds constrain work volume but do not make synchronous calls non-blocking.
+
+This means a contended SQLite operation anywhere in the reasoning path can stall the event loop before provider generation begins. The same applies to ordinary synchronous query and payload-validation work even without lock contention. No production stall or user-visible incident is established by this source audit.
+
+### Evidence and limits
+
+- Source inspection only; no real `ReasoningEngine.run()` request, production database, concurrent API load, or lock-contention integration test was executed.
+- The earlier synthetic probe measures the generic blocking semantics of a synchronous SQLite lock wait. It does not exercise the claim-graph reasoning path and must not be presented as a measurement of this endpoint.
+- The 50-node / 5-depth / 100-relations-per-node limits are request-level bounds, not a measured latency or memory ceiling.
+- No production change is proposed in this research batch. A future implementation must preserve workspace/principal filters, private-source visibility, relation traversal semantics, and append-only reasoning-run persistence.
+
+### Follow-up acceptance gates
+
+1. Add an application-level regression that exercises `POST /v1/answers` with `root_claim_id` while a second SQLite connection holds `BEGIN IMMEDIATE`; assert an independent coroutine heartbeat continues.
+2. Cover both graph reads and the final `reasoning_runs` write, including denial/error paths and unchanged append-only semantics.
+3. Measure concurrent requests, worker-pool queue delay, and cancellation behavior before selecting any offload strategy.
+4. Keep authorization and workspace predicates inside the authoritative store methods; thread offload must not bypass or weaken them.
