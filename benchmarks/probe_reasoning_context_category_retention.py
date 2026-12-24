@@ -127,10 +127,8 @@ def summarize(budget: int) -> dict:
         "retained_categories": retained_categories,
         "item_counts": counts,
         "fallback_only": (
-            set(result) == {"limitations"}
-            and result["limitations"] == [
-                "Reasoning context omitted: prompt budget exceeded."
-            ]
+            not any(counts.values())
+            and len(result.get("limitations", [])) == 1
         ),
     }
 
