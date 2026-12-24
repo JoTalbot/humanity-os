@@ -1017,3 +1017,9 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2219`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; Agent 10 does not merge.
+
+
+### PR #2090 batch delivery
+
+- Consolidated documentation PR [#2090](https://github.com/JoTalbot/humanity-os/pull/2090) opened from `agent-10/triage-current-main-20261224-2219`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
+- PR head at opening: `eb7e237862f008a5d8e55614a28b13bfc2f9add7`. Exact-head CI has not yet been confirmed. No merge performed by Agent 10.
