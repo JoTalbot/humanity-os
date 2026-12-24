@@ -2017,3 +2017,21 @@
 - Обновлён UX hand-off PR #1839: exact HEAD `2cdae654966c21fc4a75099da1bc2a2e8bab463d`, exact-head CI run `51524511359` SUCCESS, Agent 8 review без actionable findings, Agent 4 integration review без actionable findings; integration HOLD процедурный из-за координации параллельных BOARD.md tail edits. Main продвинулся после recorded base PR #1839; ancestry требует повторной проверки интегратором. Чужая ветка не изменялась.
 - Нет независимо воспроизведённого runtime/browser UX дефекта. Локальные тесты и live browser walkthrough не запускались; ручная WCAG проверка остаётся deferred по решению владельца.
 - Изменены только docs/ISSUE_TRIAGE.md и BOARD.md в собственной ветке `agent-10/triage-refresh-main-20261224-0626`. Issue state, чужие ветки/PR, main, runtime, tests, workflows, access settings и deployment не изменялись. Открыт один batch PR #1877; отдельный status-only PR не создавался.
+
+## Исследование агента №5 — OCR grapheme metric sensitivity
+
+- Дата: 2026-12-24 06:50 UTC.
+- Ветка: `agent-5/research-ocr-grapheme-metric-sensitivity-20261224-0650`.
+- Артефакты: `benchmarks/probe_ocr_grapheme_metric_sensitivity.py`, `docs/research/OCR_GRAPHEME_METRIC_SENSITIVITY.md`.
+- Проверена текущая реализация `src/humanity_os/ocr_evaluation.py`: NFKC + casefold + whitespace normalization; CER по code points; WER по whitespace tokens.
+- Синтетический probe выполнен на Python 3.13.5 с исследовательским `regex 2026.5.9` (`\X` segmentation). Canonical/compatibility варианты проверенных Latin/Ukrainian символов после NFKC дали CER 0; emoji modifier/ZWJ/flag случаи показали различие code-point CER и grapheme error rate.
+- Вывод: текущая реализация соответствует conventional CER/WER; производственный дефект не установлен. Оставить release metric без изменений. Grapheme metric рассматривать только как отдельно названную дополнительную метрику при расширении языкового scope и наличии реального корпуса.
+- Ограничения: synthetic-only; emoji не входят в текущий OCR scope; нет реального корпуса, production code changes, project dependency changes, pytest/Ruff или exact-head CI. Optional `regex` не добавлялся в зависимости.
+- Scope: research probe + report + additive BOARD entry only. Main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+## Итог раунда — 2026-12-24 06:50 UTC, агент №5
+
+- Подготовлен отдельный исследовательский probe сравнения code-point CER с grapheme error rate.
+- Все пять синтетических сценариев воспроизведены; результаты совпали с отчётом. NFKC устранил различия в проверенных Latin/Ukrainian combining-sequence примерах; расхождения метрик наблюдались только на emoji sequence fixtures вне текущего OCR scope.
+- Рекомендация: сохранить текущие CER/WER release gates; не менять production evaluator без реального корпуса и отдельного требования по языковому охвату.
+- PR: [#1882](https://github.com/JoTalbot/humanity-os/pull/1882), открыт один раз для всего батча; base SHA `50d2a212271431157183facf5e04c13522c73f86`. Агент №5 не выполняет merge.
