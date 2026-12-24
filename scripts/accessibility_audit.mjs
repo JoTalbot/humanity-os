@@ -504,6 +504,48 @@ async function verifyNoteClipboard() {
   console.log("Browser Notes clipboard regression passed: exact content, permission denial and unavailable API.");
 }
 
+async function verifyBinaryDocumentUpload() {
+  const input = page.locator("#document-binary-file");
+  const button = page.locator("#upload-binary-document");
+  const requests = [];
+  let failNextRefresh = false;
+  await page.route("**/v1/documents/file?*", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ body: request.postDataBuffer(), contentType: request.headers()["content-type"], filename: url.searchParams.get("filename"), ocr: url.searchParams.get("ocr") ?? null });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "upload-fixture", filename: url.searchParams.get("filename") }) });
+  });
+  await page.route("**/v1/documents?limit=50", async route => {
+    if (failNextRefresh) { failNextRefresh = false; await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "refresh unavailable" }) }); return; }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
+  });
+  async function upload(name, mimeType, payload, ocr, failRefresh = false) {
+    failNextRefresh = failRefresh;
+    const expectedBytes = Buffer.isBuffer(payload) ? payload : Buffer.from(payload);
+    await input.setInputFiles({ name, mimeType, buffer: expectedBytes });
+    const ocrControl = page.locator("#document-ocr");
+    if (name.endsWith(".pdf") && ocr) await ocrControl.check();
+    if (name.endsWith(".docx") && await ocrControl.isChecked()) throw new Error("OCR remained selected for DOCX.");
+    const responsePromise = page.waitForResponse(response => response.url().includes("/v1/documents/file?") && response.request().method() === "POST");
+    await button.click();
+    if (!(await responsePromise).ok()) throw new Error("Mocked binary upload failed.");
+    const latest = requests.at(-1);
+    if (!latest || latest.filename !== name || latest.contentType !== mimeType || !(latest.body instanceof Buffer) || !latest.body.equals(expectedBytes)) throw new Error("Binary upload changed bytes, MIME type, or filename.");
+    const expectedOcr = name.endsWith(".pdf") && ocr ? "true" : null;
+    if (latest.ocr !== expectedOcr) throw new Error("OCR was not limited to explicit PDF opt-in.");
+    if (failRefresh) { await page.waitForFunction(() => document.querySelector("#status-message")?.textContent.includes("document list could not be refreshed")); if (await input.inputValue() !== "") throw new Error("Successful upload retained the selected file after refresh failure."); }
+    else await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Source file uploaded and indexed locally.");
+  }
+  await upload("no-ocr.pdf", "application/pdf", "%PDF-no-ocr", false);
+  await upload("with-ocr.pdf", "application/pdf", "%PDF-with-ocr", true);
+  await upload("source.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", Buffer.from([0x00, 0x80, 0xff, 0x41, 0x0a, 0x00, 0xc3]), false);
+  await upload("refresh-failure.pdf", "application/pdf", "%PDF-refresh-failure", false, true);
+  if (requests.length !== 4) throw new Error("Unexpected binary upload request count.");
+  await page.unroute("**/v1/documents/file?*");
+  await page.unroute("**/v1/documents?limit=50");
+  console.log("Browser PDF/DOCX upload regression passed: exact bytes, MIME type, filename, PDF-only OCR consent, and refresh failure.");
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
@@ -533,7 +575,7 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
-    if (tab === "documents") await verifySourceClipboard();
+    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); }
   }
 
   await page.keyboard.press("Tab");
