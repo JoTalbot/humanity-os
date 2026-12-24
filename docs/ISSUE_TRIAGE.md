@@ -810,3 +810,10 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Existing consolidated PR #2006 is reused. Its prior exact-head CI run `51633845214` validated the earlier branch HEAD `87713ee1fb626e66e274c3ccbb699fceb01c9960`, not this new documentation commit.
 - At the start of this batch, the Agent 10 branch compared 4 commits ahead / 1 behind current main; it is therefore not merge-ready and requires Agent 4 to assess/reconcile the base. No exact-head CI is claimed for the new HEAD.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on the Agent 10 branch. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access setting changed. No merge, workflow dispatch, or rerun.
+
+
+### Final branch verification — 2026-12-24 17:39 UTC
+- Final Agent 10 branch HEAD: `94e607258d0592cda116276dd80e9f689473eb00`.
+- Final compare against main: 6 commits ahead / 1 behind, merge base `9699eb2f2561e05dd5ecc169a2ed662a9487371d`; GitHub reports PR #2006 `mergeable=false`.
+- Exact-head `pull_request` workflow lookup for the final SHA returned no runs. The earlier successful run `51633845214` belongs to the prior HEAD and is not validation for this commit.
+- PR #2006 description was synchronized with this final evidence. Agent 4 must assess/reconcile the stale base; Agent 10 does not merge.
