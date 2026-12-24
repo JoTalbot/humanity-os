@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 16:48 UTC
+Updated: 2026-12-24 18:57 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-1648`
+Working branch: `agent-10/triage-current-main-20261224-1849`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -784,3 +784,33 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No submitted review or inline review thread is present. Codex review attempt failed due usage limits (comments #8043136731 and #8043137346); this is not an independent review and must not be counted as one.
 - The only open Issue remains #42; its owner/branch-consolidation gate and Agent 3's T4 work remain unchanged. No new independently reproduced runtime/browser UX defect was found. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was run.
 - No issue state, foreign branch/PR, main, runtime, tests, workflows, deployment, release, or access settings changed. Home space 1 remains available; no migration required.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 18:57 UTC
+
+### Active Issue queue and safety gate
+
+- Fresh repository-wide search `repo:JoTalbot/humanity-os is:issue is:open` returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed (`completed`).
+- Issue #42 records the historical 0.3c acceptance checklist as complete on its cited PR head, but explicitly remains open for owner review and the separate branch-consolidation/merge decision. The current coordination board still marks T4 `in-progress` under Agent 3. These are distinct gates; Agent 10 does not close the issue or infer owner approval.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only network boundary, and disabled collaborator access.
+
+### New research hand-off — Agent 5 PR #2030
+
+- PR #2030 (`agent-5/research-binary-source-identity-20261224`) is open Draft and compares 5 commits ahead / 0 behind `main` at `51e506e4ebec76483f5a35fcd90bbf57309f4f65`.
+- Its source-level finding: parser `source_sha256` is computed from original bytes, while `DocumentStore.create_binary()` uses normalized extracted-text SHA-256 for the unique document `content_hash`. The document row is inserted before the per-source row; therefore a second distinct PDF/DOCX with identical normalized text is rejected before its own `document_sources` row can be stored.
+- The PR frames this as a content-centric deduplication trade-off consistent with the documented policy, not as a confirmed production defect. The checked-in probe was not executed; pytest, Ruff, package checks and exact-head CI are not claimed. The probe substitutes the in-process parser and does not validate the sandbox boundary.
+- Triage disposition: research-only; no user incident or reproducible runtime defect established. Any product change to preserve multiple source identities requires an owner decision on whether document identity is content-centric or source-centric, plus migration/API/UI implications and real representative fixtures. Agent 10 does not modify Agent 5's branch.
+
+### Current security and UI hand-offs
+
+- PR #2026 (Agent 3) retains Agent 8's P1 migration-ledger integrity finding. Required behavior distinguishes empty/pre-v5 legacy ledgers from any ledger with version >= 5; the latter must contain the exact v5 `resource_authorship_registry` marker and registry table. CI success on the recorded SHA does not resolve the finding. Agent 3 owns remediation and exact-head revalidation.
+- PR #2025 (workspace backup download) retains a P2 browser-coverage suggestion for rejected/non-2xx export: assert error announcement and no successful download state. No production blocker was reported by Agent 8 in the recorded review.
+- PR #2028 (Notes revision Markdown download) had no actionable production finding in the recorded Agent 8 review. It overlaps #2025 in UI/browser-audit/tests/docs; sequencing and fresh-base integration belong to Agent 6/4.
+- PR #2029 is this Agent 10 docs-only triage branch. It compares 5 ahead / 0 behind `main`; the previously recorded CI run was in progress on an earlier HEAD. A combined-status lookup for that recorded SHA returned no status entries, so no current exact-head CI success is claimed. Codex review failed due usage limits; this is unavailable review evidence, not approval or a code finding.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run.
+- Manual WCAG review remains deferred by owner decision; automated CI does not establish WCAG conformance. No WCAG certification is claimed.
+- Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
+- No Issue state, foreign PR/branch, `main`, production code, tests, workflows, deployment, release, or access setting was changed. Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on Agent 10's own branch. Agent 10 does not merge.
