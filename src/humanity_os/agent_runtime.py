@@ -229,14 +229,10 @@ class AgentRuntimeStore:
         ledger = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
         ).fetchone()
-        if ledger is None:
-            raise PermissionError(
-                "Agent Runtime events require a valid resource authorship migration marker"
-            )
-
-        migration_rows = connection.execute(
-            "SELECT version, name FROM schema_migrations"
-        ).fetchall()
+        migration_rows = (
+            connection.execute("SELECT version, name FROM schema_migrations").fetchall()
+            if ledger is not None else []
+        )
         workspace_migration_reached = any(int(row["version"]) >= 5 for row in migration_rows)
 
         # A missing/emptied ledger must not turn a migrated workspace database
