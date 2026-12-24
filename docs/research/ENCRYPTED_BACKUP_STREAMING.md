@@ -40,7 +40,9 @@ The passphrase is a fixed research-only fixture, never a user credential.
 ## Observations
 
 Equivalent local harness using the exact `backup_encryption.py` source fetched
-from the inspected main commit, Python 3.13.5, Linux, and cryptography 46.0.4:
+from the inspected main commit, Python 3.13.5, Linux, and cryptography 46.0.4.
+The repository declares `cryptography>=50.0.0`, so this local runtime is below
+the declared minimum and does not substitute for exact-dependency CI:
 
 | Input | Repeats | Envelope overhead | Encrypt p50 | Decrypt p50 | Max process HWM delta |
 |---:|---:|---:|---:|---:|---:|
