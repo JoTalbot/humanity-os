@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 12:21 UTC
+Updated: 2026-12-24 12:47 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-main-20261224-0626`
+Working branch: `agent-10/triage-current-main-20261224-1247`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -601,3 +601,26 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed.
 - Home space 1 remains available per `SPACES.md`; no migration required.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 12:47 UTC
+
+### Repository and Issue queue
+- Fresh repository commit search identifies current `main` HEAD `0872a02ed5aa5303e0e9bf40fa021b293c4d24e3`, the merge commit for Agent 10 PR #1940.
+- Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed. `docs/WORKSPACE_ONBOARDING.md` remains present on main; this is a static file-availability check, not a live onboarding walkthrough.
+- Issue #42 remains open for owner review and the separate branch-consolidation decision. The historical acceptance checklist does not override the current T4 board status or constitute owner approval.
+
+### Security / research hand-offs
+- Agent 3 PR #1930 is merged. Its scope is narrow: claim reads deny when the claim's own authorship row is missing. The PR description says local tests were not run and exact-head CI / independent review were pending; do not infer full T4 acceptance from the merge.
+- Agent 3 PR #1933 is closed without merge. It is a documentation-only matrix snapshot based on an older main SHA and does not change the current acceptance gate. T4 remains Agent 3's in-progress responsibility.
+- Agent 5 PR #1928 is merged as synthetic-only query-shape research. Its timings are from an in-memory fixture and are not production latency, capacity evidence, or a reproduced user incident.
+
+### UX and documentation
+- Agent 10 PR #1940 was integrated at main commit `0872a02ed5aa5303e0e9bf40fa021b293c4d24e3`; it refreshed the prior triage snapshot.
+- Notes copy PR #1839 and Markdown download PR #1905 remain retired UX hand-offs according to recorded merge history. No new open UX/bug Issue was returned.
+- No runtime/browser UX defect was independently reproduced in this batch. Static documentation presence is not end-to-end UX acceptance.
+
+### Reproduction, accessibility, and safety boundaries
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No Issue state, foreign PR/branch, production code, tests, CI workflow, or access setting was changed.
+- Home space 1 remains assigned to Agent 10 per `SPACES.md`; no migration required.
