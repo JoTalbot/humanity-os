@@ -2233,3 +2233,13 @@
 - Добавлены stdlib probe и исследовательская записка. Python 3.13.5: воспроизведены 5 групп nested-field mutation; targeted per-item dict copy сохраняет input и даёт структурно идентичный bounded output. 25-repeat synthetic benchmark: targeted copy не показал заметной накладной стоимости против shallow shape; full deepcopy немного дороже.
 - R18 отмечена done как исследование. Рекомендация условная: если helper должен быть pure, копировать только item dicts для claims/relations/evidence и добавить regression на неизменность входа. Runtime/tests не изменялись.
 - Локально исполнен checked-in probe; correctness assertions PASS. Ruff, pytest, packaging и exact-head CI не запускались. Открыт один draft research PR #1955; exact-head CI и независимое review ожидаются. Merge/deploy/release/workflow dispatch/rerun не выполнялись.
+
+
+## Итог батча безопасности — 2026-12-24, агент №3
+
+- Прочитан `BOARD.md` целиком; T4 остаётся единственной активной задачей собственной зоны. T5/T6 завершены; takeover чужих задач не выполнялся.
+- Свежая рабочая ветка `agent-3/export-workspace-missing-scope-fail-closed-20261224` создана от текущего `main` на момент старта батча; base HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`.
+- Найден отдельный fail-closed пробел в `KnowledgeStore.export_workspace()`: если таблица текущей схемы теряла `workspace_id`, экспорт пропускал workspace-фильтр и мог читать строки вне выбранного workspace. Это касается и `auth_audit_events`: журнал не использует `resource_authorship`, но всё равно обязан быть workspace-scoped.
+- Добавлен preflight, который до чтения доменных строк требует `workspace_id` у каждой существующей экспортируемой таблицы в БД с `schema_migrations`. Добавлена regression на повреждённую таблицу `auth_audit_events` без workspace scope и документация.
+- Локальные pytest/Ruff не запускались: connector-only среда без checkout/test runner. Exact-head CI и независимое ревью обязательны; acceptance export/import и T4 не заявляются.
+- Изменения ограничены `store.py`, `tests/test_workspace_export_privacy.py`, `docs/FAIL_CLOSED_SECURITY.md`, `BOARD.md` в собственной ветке. `main`, чужие ветки, CI/workflows, доступы, deployment и merge не затрагивались.
