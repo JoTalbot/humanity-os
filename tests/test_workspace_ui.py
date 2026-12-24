@@ -199,6 +199,32 @@ def test_notes_can_copy_content_with_graceful_clipboard_failure(tmp_path):
     assert "Clipboard access is unavailable in this browser context." in script
 
 
+
+def test_password_fields_have_accessible_visibility_toggle_controls(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    password_fields = [
+        "password",
+        "invite-password",
+        "current-password",
+        "new-password",
+        "confirm-new-password",
+    ]
+    for field_id in password_fields:
+        assert f'id="{field_id}"' in html
+    assert "function installPasswordVisibilityControls()" in script
+    assert 'document.querySelectorAll(\'input[type="password"]\')' in script
+    assert 'button.setAttribute("aria-controls",input.id)' in script
+    assert 'button.setAttribute("aria-pressed","false")' in script
+    assert 'button.setAttribute("aria-label",reveal?"Hide password":"Show password")' in script
+    assert 'input.type=reveal?"text":"password"' in script
+    assert 'button.type="button"' in script
+
+
 def test_workspace_ui_supports_authenticated_pdf_docx_upload_and_opt_in_ocr(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
