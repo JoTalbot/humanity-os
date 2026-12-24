@@ -101,9 +101,15 @@ def main() -> None:
     summary = {
         "chunk_size": CHUNK_SIZE,
         "overlap": CHUNK_OVERLAP,
-        "mapping_rule": "half-open interval intersection: locator.start < chunk.end and locator.end > chunk.start",
+        "mapping_rule": (
+            "half-open interval intersection: locator.start < chunk.end "
+            "and locator.end > chunk.start"
+        ),
         "scenarios": results,
-        "scope": "synthetic page-locator/chunk intersection diagnostic; not PDF/DOCX parser validation",
+        "scope": (
+            "synthetic page-locator/chunk intersection diagnostic; "
+            "not PDF/DOCX parser validation"
+        ),
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
