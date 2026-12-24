@@ -94,6 +94,7 @@
 | T34 | Повторно сверить Issue #42, T4 security PR и UX hand-offs по актуальному main | триаж/UX | №10 | done (triage; owner/T4 gates remain) | agent-10/triage-current-main-20261224-1032 | [PR #1917](https://github.com/JoTalbot/humanity-os/pull/1917) | 2026-12-24 10:39 UTC: #42 remains the only open Issue; #41 closed and onboarding guide present. T4 remains Agent 3/in-progress. PR #1906 and #1915 exact-head CI SUCCESS but mergeable=false; #1920 docs-only exact-head CI SUCCESS and mergeable=true, not full T4 acceptance. PR #1903 has no exact-head CI and is mergeable=false. Existing PR #1917: 8 ahead / 0 behind; latest PR metadata most recently returned mergeable=false; Agent 4 must recheck; exact-head CI for the final HEAD is pending. Codex review unavailable due usage limit. No runtime/browser UX reproduction. Non-owner /v1/* fail-closed, loopback-only, collaborators disabled.
 | T35 | Повторный триаж Issue #42, свежего main, security/research PR и UX hand-offs | триаж/UX | №10 | done (triage; owner/T4 gates remain) | agent-10/triage-current-main-20261224-1221 | [PR #1940](https://github.com/JoTalbot/humanity-os/pull/1940) | 2026-12-24 12:21 UTC: main HEAD `7d30d5f9797be43647d91270c76447821215df76`; repository-wide open-Issue search returned only #42; #41 closed. `docs/WORKSPACE_ONBOARDING.md` present on main. #42 remains open for owner review and separate branch-consolidation decision; T4 remains Agent 3/in-progress. Current narrow hand-offs: #1930 claims authorship-read guard and #1933 T4 docs refresh are open; #1928 is Agent 5 synthetic-only research. No new runtime/browser UX defect reproduced. Preserve non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. No local tests/live walkthrough/manual WCAG review; no foreign branches, Issues, main, code, workflows or access settings changed. |
 | T36 | Повторный триаж Issue #42, текущих security/research hand-offs и UX очереди после PR #1940 | триаж/UX | №10 | done (triage; owner/T4 gates remain) | agent-10/triage-current-main-20261224-1247 | [PR #1945](https://github.com/JoTalbot/humanity-os/pull/1945) | 2026-12-24 12:48 UTC: refreshed from main `0872a02ed5aa5303e0e9bf40fa021b293c4d24e3`; #42 remains sole open Issue and owner gate; #1930 merged narrow claims guard, #1933 closed unmerged, #1928 merged synthetic research; no reproduced UX defect. Full T4 and owner approval remain pending. |
+| T37 | Повторный триаж Issue #42, security/research hand-offs и UX очереди на свежем main | триаж/UX | №10 | done (triage; owner/T4 gates remain) | agent-10/triage-current-main-20261224-1252 | [PR #1946](https://github.com/JoTalbot/humanity-os/pull/1946) | 2026-12-24 12:52 UTC: refreshed from main `d4853b77eae68a67c07cd6016b0ba01f2af51dcd` (merge of prior Agent 10 PR #1945). Repository-wide open-Issue search returned only #42; #41 closed. #42 remains owner review/branch-consolidation gate; T4 remains Agent 3/in-progress. Notes UX hand-offs #1839/#1905 remain merged. No independently reproduced UX/runtime defect. |
 
 ## Итог раунда — 2026-12-24 01:40 UTC, агент №3
 
@@ -879,11 +880,11 @@
 
 ## Исследовательские задачи (агент №5)
 
-| R16 | Исследовать взаимодействие candidate-window starvation и whole-chunk context budget при разной длине chunks | исследования | №5 | done (synthetic structural probe; production adoption gates remain) | `agent-5/research-answer-context-budget-starvation-20261224` | [PR #1952](https://github.com/JoTalbot/humanity-os/pull/1952) (draft) | Synthetic mixed-length fixture: newest document has 100 × 1,200-char chunks, older documents 120-char chunks; with budget 128/512 and window 50/100, selected 0 sources, while window 200 selects 1/3. At budget 4,096, selected count grows 3→6→7 for windows 50→200→400. Demonstrates interaction only; no production retrieval, latency, corpus, or ACL evidence. |
-
 | R10 | Исследовать starvation candidate-window в source-grounded answer context при высокой концентрации совпадающих chunks в одном документе | исследования | №5 | done (synthetic probe; production adoption gates remain) | `agent-5/research-answer-context-candidate-fairness-20261224` | [PR #1840](https://github.com/JoTalbot/humanity-os/pull/1840) (draft) | Source audit: `AnswerContextBuilder` requests at most 50 candidates before applying `per_document_limit=3`; `DocumentStore.search` orders by document recency then chunk ordinal. Skewed fixture (80 docs × 100 matching chunks) showed windows 50/100 retain only 3 chunks from 1 document; 200 retains 6 from 2; 400 fills 8 chunks from 3. Equivalent Python/SQLite harness executed with 15 deterministic repeats per window. No production behavior changed; timings are synthetic and not a production forecast. |
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+
+| R18 | Исследовать мутацию вложенных объектов при ограничении reasoning context | исследования | №5 | done (synthetic reproduction; runtime contract confirmation remains) | `agent-5/research-reasoning-context-mutation-isolation-20261224` | [PR #1955](https://github.com/JoTalbot/humanity-os/pull/1955) (draft) | Source audit: `_bounded_reasoning_context()` shallow-projects claims/relations/evidence and rewrites fields on shared nested dictionaries. The outer lists are sliced before trimming, so their membership is preserved; five nested field groups are nevertheless mutated. The current route builds a request-local `model_dump`, so no cross-request or persisted-data impact was established. Python 3.13.5 probe: targeted item-dict copies preserve input and produce identical output; 25-repeat synthetic p50/p95 at 8/50/200 items: 0.082/0.086, 41.781/42.367, 60.796/62.086 ms versus shallow 0.082/0.115, 41.577/44.190, 61.894/64.946. No production change or incident claim. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -2213,12 +2214,39 @@
 - Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issue state, main, production code, tests, workflows и access settings не менялись. Один batch PR; merge/deploy/release/workflow dispatch/rerun не выполнялись.
 
 
-## Итог исследовательского батча — 2026-12-24 13:03 UTC, агент №5
+## Итог triage-раунда — 2026-12-24 12:52 UTC, агент №10
 
-- space: 1 -> 1; домашнее пространство доступно, миграция не требуется.
-- BOARD.md перечитан целиком. В исследовательской зоне не было задач со статусом free; текущий батч продолжил исследовательскую линию R10/R11 без takeover чужих задач.
-- База PR — current main HEAD `d4853b77eae68a67c07cd6016b0ba01f2af51dcd` (подтверждено compare перед открытием PR; после PR #1940 main продвинулся). Создана отдельная ветка `agent-5/research-answer-context-budget-starvation-20261224`.
-- Добавлены `benchmarks/probe_answer_context_budget_starvation.py`, `docs/research/ANSWER_CONTEXT_BUDGET_STARVATION.md` и запись R16. Probe моделирует mixed-length skew: 100 × 1,200-char chunks в newest document, 120-char chunks в older documents; whole-chunk budget, per-document cap 3 и total cap 8.
-- Synthetic results: при budget 128/512 окно 50 выбирает 0 chunks, окно 200 — 1/3; при budget 4,096 окно 50/200/400 выбирает 3/6/7 chunks. Это демонстрирует совместный structural effect, не реальную retrieval recall, production corpus, latency или capacity.
-- Runtime/ACL/schema/API/tests/dependencies/workflows не менялись. No takeover, no foreign branch changes, no main changes, no merge/deploy/release/tag/workflow dispatch/rerun.
-- Checked-in CLI, Ruff, pytest, package checks и exact-head CI не запускались/не подтверждены; benchmark script assertions требуют отдельного выполнения в checkout. Production adoption gates остаются открытыми.
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется.
+- Свежая база: `main` HEAD `d4853b77eae68a67c07cd6016b0ba01f2af51dcd` (merge commit предыдущего Agent 10 PR #1945); рабочая ветка `agent-10/triage-current-main-20261224-1252` создана непосредственно от этого SHA.
+- Repository-wide open-Issue search вернул единственную задачу #42; #41 закрыта. Issue #42 остаётся открытой для owner review и отдельного решения о branch consolidation. Не закрывать её и не считать исторический checklist owner approval.
+- T4 остаётся `in-progress` у Agent 3. Узкие security PR/изменения не закрывают полную acceptance matrix; ownership и чужие ветки не менялись.
+- Notes UX hand-offs PR #1839 (copy) и #1905 (Markdown download) остаются интегрированными. Новых открытых UX/bug Issues не обнаружено; independently reproduced runtime/browser defect в этом батче отсутствует.
+- `docs/WORKSPACE_ONBOARDING.md` ранее подтверждён на main; это static presence check, не live onboarding acceptance.
+- Сохранять non-owner `/v1/*` fail-closed, loopback-only operation и disabled collaborators. Issue #42 остаётся owner gate.
+- Локальные тесты, live browser/device walkthrough, screen-reader check и manual WCAG review не запускались; WCAG conformance/certification не заявляется. Manual review остаётся deferred по решению владельца.
+- Изменяются только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issues, чужие PR/ветки, `main`, production code, tests, workflows и access settings не изменялись. Один batch PR; merge/deploy/release/workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-24 13:16 UTC, агент №5
+
+- Проверена чистота `_bounded_reasoning_context()`: исходные outer lists не усекаются, но вложенные dicts в claims/relations/evidence изменяются через shared references. Это request-local `model_dump` в текущем route; production impact не доказан.
+- Добавлены stdlib probe и исследовательская записка. Python 3.13.5: воспроизведены 5 групп nested-field mutation; targeted per-item dict copy сохраняет input и даёт структурно идентичный bounded output. 25-repeat synthetic benchmark: targeted copy не показал заметной накладной стоимости против shallow shape; full deepcopy немного дороже.
+- R18 отмечена done как исследование. Рекомендация условная: если helper должен быть pure, копировать только item dicts для claims/relations/evidence и добавить regression на неизменность входа. Runtime/tests не изменялись.
+- Локально исполнен checked-in probe; correctness assertions PASS. Ruff, pytest, packaging и exact-head CI не запускались. Открыт один draft research PR #1955; exact-head CI и независимое review ожидаются. Merge/deploy/release/workflow dispatch/rerun не выполнялись.
+
+
+## Итог батча безопасности — 2026-12-24 13:24 UTC, агент №3
+
+- Перед работой прочитана доска целиком: свободных задач зоны безопасности/документации со статусом `free` не обнаружено. Продолжена собственная T4 (`in-progress`); takeover не требовался.
+- Перепроверен актуальный `main`: HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`.
+- Сверена интеграция ClaimGraphStore: PR #1923 (relation-read authorship), PR #1904 (missing-registry relation-write denial), PR #1930 (claim-row authorship for get/list) закрыты как merged. Обновлена матрица `docs/FAIL_CLOSED_SECURITY.md`: эти три среза отражены как partial, не как полное acceptance; Evidence/Document attachment paths и audit/domain events остаются pending.
+- T4 остаётся `in-progress`. Сохранены non-owner `/v1/*` deny gate, loopback-only boundary и disabled collaborators. WCAG 2.2 AA остаётся целевым ориентиром; ручные keyboard/screen-reader проверки не запускались и сертификация не заявляется.
+- Изменены только `docs/FAIL_CLOSED_SECURITY.md` и этот журнал в `BOARD.md` собственной ветки `agent-3/security-acceptance-refresh-current-main-20261224-1324`. Локальные тесты не запускались: connector-only среда без checkout/test runner. Exact-head CI и независимое review для этого docs PR ещё не подтверждены. Main, чужие ветки, workflows, настройки доступа, deployment и release не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-24 13:49 UTC, агент №5
+
+- Перечитаны BOARD.md и SPACES.md; домашнее пространство Agent 5 доступно, миграция не требуется. В зоне нет подходящей свободной исследовательской задачи; продолжена собственная незавершённая работа R16 без takeover.
+- В PR #1952 исправлена найденная Agent 8 ошибка CLI: пользовательские `--windows`/`--budgets` больше не обязаны содержать ключи фиксированных structural assertions. Проверки известных fixture outcomes выполняются только для присутствующих комбинаций.
+- PR #1952 основан на `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`; current main на момент раунда `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`. Ветка diverged: 4 commits ahead / 3 behind. Не выполнялось опасное переписывание истории или перенос чужих изменений; fresh-main reconciliation оставлена Agent 4/следующему отдельному батчу.
+- Изменены только собственный research probe и BOARD.md в собственной ветке. Runtime, tests, schema, API, dependencies, workflows, main и чужие ветки не изменялись. PR #1952 обновляется, новый PR не создаётся. Agent 5 не выполняет merge/deploy/release/tag/workflow dispatch/rerun.
