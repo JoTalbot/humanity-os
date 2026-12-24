@@ -153,7 +153,8 @@ function canonicalString(value) {
 async function main() {
   const vectors = JSON.parse(await readFile(vectorPath, "utf8"));
   for (const vector of vectors.accepted) {
-    const parsed = parseWire(Buffer.from(vector.canonical_utf8, "utf8"));
+    const raw = vector.raw_json ?? vector.canonical_utf8;
+    const parsed = parseWire(Buffer.from(raw, "utf8"));
     const canonical = canonicalString(parsed);
     const digest = createHash("sha256").update(Buffer.from(canonical, "utf8")).digest("hex");
     if (canonical !== vector.canonical_utf8 || digest !== vector.sha256) {
