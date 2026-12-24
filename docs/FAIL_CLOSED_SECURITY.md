@@ -92,7 +92,7 @@ These are partial adapter slices, not proof for all document/chunk/source-file p
 
 ## Evidence freshness and pending DocumentStore acceptance — 2026-12-24
 
-This inventory is a branch/evidence ledger, not an assertion that any proposal is present or accepted on the current default branch. The current-main snapshot for this documentation refresh is `ec8799db153effd3a2278505e57651f4e8aff27d`.
+This inventory is a branch/evidence ledger, not an assertion that any proposal is present or accepted on the current default branch. The current-main snapshot for this documentation refresh is `a0bfeeeefc55ff1833cd412deb67760fc20990c2`.
 
 - PR #1830 (`agent-3/document-binary-preflight-current-main-20261224-0415`) proposes a preflight check in `DocumentStore.create_binary()` before invoking the isolated parser, followed by a second authorization check inside the write transaction. Its regression is intended to prove that a missing authorship registry prevents parser invocation and leaves document/chunk/source tables empty. The PR remains open and is based on older main `de84efd890c52a52f520bb9820ba4789b60f9337`; do not transfer any validation to the current main or infer that this proposal is integrated.
 - PR #1833 (`agent-3/document-source-authorship-row-fail-closed-20261224`) covers the distinct case where the registry table exists but the `document_sources` authorship row is missing. Its regression verifies that a previously attributed binary source becomes unreadable, source metadata is omitted, and retained bytes remain unchanged. Exact-head CI run `51507907824` passed on HEAD `a09cc3930de9708b23c1b4f028f0c1e41d018bec`, and Agent 8 reported no actionable test finding on that same HEAD. However, the branch is based on the older main `de84efd890c52a52f520bb9820ba4789b60f9337`; that evidence is historical until fresh-base reconciliation, exact-head CI, and review are repeated.
@@ -104,19 +104,19 @@ Accordingly, DocumentStore document/chunk/source-file acceptance remains **pendi
 
 ## T4 acceptance matrix — current-main snapshot 2026-12-24
 
-This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `ec8799db153effd3a2278505e57651f4e8aff27d`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
+This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
 
 | Resource / operation family | Current acceptance state | Evidence boundary / remaining gate |
 |---|---|---|
 | KnowledgeStore private-resource paths | **Partial; not accepted** | PRs #1715/#1718 cover selected missing-registry read/mutation cases on their branches. Reconcile to current main and validate list/get/update/delete, private-author filtering, and unchanged state after denial. |
-| ClaimAssessmentStore | **Partial; not accepted** | PR #1734 describes missing-registry read/create denial. Its recorded branch evidence is stale and lacks confirmed exact-head CI; refresh the base and validate the final HEAD. |
+| ClaimAssessmentStore | **Partial; not accepted** | PR #1734 describes missing-registry read/create denial. Its recorded branch evidence is stale and lacks confirmed exact-head CI; refresh the base and validate the final HEAD. The merged ClaimGraphStore claim-row guard in PR #1930 is a separate path and does not accept ClaimAssessmentStore. |
 | EvidenceAssessmentStore | **Partial; not accepted** | PR #1760 covers anonymous-principal read/create cases on a stale branch; PR #1742 adds related owner/unknown-principal cases but its final HEAD lacks confirmed exact-head CI. Reconcile and validate both principal classes and mutation non-effects on one current base. |
 | MemoryStore and event history | **Partial; not accepted** | PR #1773 covers selected read and mutation paths, but the branch is stale/diverged and prior review identified an event-history assertion gap. Require full event-row/content preservation checks and fresh-base CI/review. |
 | DocumentStore documents, chunks, and source files | **Pending** | PR #1830 proposes missing-registry parser preflight for binary creation; PR #1833 tests missing per-source authorship-row denial and byte preservation. Both are open, branch-local proposals based on older main. Require one coordinated current-main implementation/test stack, exact-head CI, and independent review. |
 | Export and import paths | **Pending** | A narrow workspace-export missing-registry guard is documented above, but no complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
 | Revision histories | **Pending** | A narrow KnowledgeStore revision-history missing-registry/authorship regression is documented above. Parent-resource checks alone are insufficient; validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility across all revision adapters. |
-| Audit / domain event reads and writes | **Pending** | Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
-| Cross-resource relationships (claims/evidence/attachments) | **Pending** | Exercise direct-ID, parent/child, list, and relationship traversal independently; prove hidden/private endpoints cannot be reached through a visible neighbor. |
+| Audit / domain event reads and writes | **Pending** | No new acceptance evidence in this batch. Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
+| Cross-resource relationships (claims/evidence/attachments) | **Partial; not accepted** | Current `main` integrates ClaimGraphStore relation-read authorship enforcement (PR #1923), missing-registry relation-write denial (PR #1904), and claim-row authorship enforcement for `get_claim()` / `list_claims()` (PR #1930). These are narrow claim-graph slices; Evidence/Document attachment traversal, all direct-ID/parent-child/list paths, and full cross-resource isolation remain unaccepted. |
 
 Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
 
@@ -190,3 +190,18 @@ claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
 they do not fall back to parent visibility or owner identity. The append-only
 claim payload remains unchanged. This is a narrow read-path guard and does not
 accept the broader claim graph or cross-resource relationship matrix.
+
+
+## Current-main claim-graph evidence refresh — 2026-12-24
+
+The T4 matrix was rechecked against current `main` HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`. Three narrow ClaimGraphStore protections are now integrated:
+
+- PR #1923: relation reads require the relation's own authorship row as well as visible endpoints; a missing row hides the relation without mutating its append-only payload.
+- PR #1904: relation creation fails closed when workspace migration markers exist but the authorship registry is missing; denied writes leave the relation table unchanged.
+- PR #1930: `get_claim()` and `list_claims()` require the claim's own authorship row; a missing row hides the claim without mutating its append-only payload.
+
+Together these establish only selected ClaimGraphStore read/write behavior. They do not accept EvidenceAssessmentStore, ClaimAssessmentStore, DocumentStore attachment traversal, or the complete cross-resource relationship matrix. Exact-head CI/review evidence for each merged implementation is governed by its own PR record; this documentation refresh does not manufacture or transfer validation evidence.
+
+The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
+
+Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
