@@ -214,3 +214,33 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## Agent Runtime event authorship: partial workspace-schema damage
+
+Agent Runtime lifecycle-event writes must not infer a pre-workspace legacy database
+from a missing `knowledge` table or a missing `knowledge.workspace_id` column.
+The identity/workspace tables `principals`, `workspaces`, and
+`workspace_memberships` are independent durable markers created by the workspace
+migration. Any surviving identity/workspace marker, or an intact
+`knowledge.workspace_id` marker, prevents the legacy fallback when the v5
+authorship migration marker is absent.
+
+For migrated databases, require the exact
+`(version=5, name='resource_authorship_registry')` ledger row and the
+`resource_authorship` table before appending lifecycle events. Genuine
+pre-workspace bootstrap databases remain supported only when neither the
+workspace identity tables nor the knowledge workspace column establish a
+workspace-era schema.
+
+Focused regressions in
+`tests/test_agent_event_authorship_migration_ledger.py` cover missing
+`knowledge` with empty, missing, and pre-v5 ledgers; missing
+`knowledge.workspace_id`; and genuine empty/pre-v5 bootstrap acceptance.
+Rejected `finish_run()` calls compare the complete `agent_runs` and
+`agent_events` rows before and after denial.
+
+This is a narrow Agent Runtime event-write integrity control. It does not
+accept authentication audit events, domain events, event reads/exports, or
+the remaining T4 store/resource matrix. Keep non-owner `/v1/*` denied,
+network access loopback-only, and collaborators disabled.
