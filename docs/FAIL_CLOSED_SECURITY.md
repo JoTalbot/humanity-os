@@ -190,3 +190,11 @@ claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
 they do not fall back to parent visibility or owner identity. The append-only
 claim payload remains unchanged. This is a narrow read-path guard and does not
 accept the broader claim graph or cross-resource relationship matrix.
+
+## Authentication audit events — scoped owner/admin surface
+
+The authentication audit ledger is distinct from the domain-event and resource-store acceptance rows above. `AuthStore.list_audit_events()` scopes reads by the selected workspace (defaulting to the owner workspace), and the `/auth/events` authorization regression denies a viewer while allowing the owner. The ledger has database triggers rejecting both UPDATE and DELETE, so its rows are append-only through ordinary SQL writes as well.
+
+This is a narrow control boundary, not completion of the broader audit/domain-event row in the T4 matrix. It does not establish actor attribution or missing-scope behavior for every domain-event family, nor does it authorize non-owner `/v1/*` access. Keep that matrix row **pending** until each event family has focused workspace/actor tests, missing-scope denial, rejected-mutation state-preservation coverage, exact-head CI, and independent review.
+
+Evidence checked against current `main` HEAD `edf8eb536c5c2ec2453c5ff5c86ce0227afa778c`: `src/humanity_os/auth.py` (`list_audit_events`, append-only triggers), `tests/test_workspace_authorization.py::test_auth_audit_events_are_owner_or_admin_only`, and the `/auth/events` route authorization. This source/test inspection is not a test execution or an independent security audit.
