@@ -1983,4 +1983,4 @@
 - В T4 добавлен узкий fail-closed guard для `AuthStore.list_audit_events` и `record_audit_event`: отсутствие колонки `workspace_id` теперь приводит к `PermissionError`, а не к чтению/записи неограниченных audit events.
 - Добавлен regression test: после удаления scope-колонки оба метода должны отказать, а существующие audit rows остаться неизменными.
 - T4 остаётся `in-progress`: это покрывает только auth audit store, не domain events и не полную resource/store matrix. Non-owner `/v1/*` deny, loopback-only и collaborators disabled сохранены.
-- Локальные тесты в connector-only окружении не запускались; exact-head CI и независимое review обязательны.
+- PR #1858 открыт; локальные тесты в connector-only окружении не запускались; exact-head CI и независимое review обязательны.
