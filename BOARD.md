@@ -2423,3 +2423,10 @@
 - Существующий PR #2006 повторно используется, второй PR не открыт. До обновления ветка была 4 ahead / 1 behind current main `9d0284ca8864efdf04b2e6da1a21256a21cda1c5`; previous exact-head CI `51633845214` относится к старому HEAD `87713ee1fb626e66e274c3ccbb699fceb01c9960`, CI для нового HEAD не подтверждён. Нужна оценка/reconciliation Agent 4.
 - Обновлены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Новых независимо воспроизведённых runtime/browser UX дефектов нет. Local tests, live browser/device walkthrough, screen-reader/manual WCAG checks не запускались; WCAG certification не заявляется.
 - No Issue state, foreign PR/branch, main, runtime, tests, workflows, deployment, release, or access settings changed. No merge, workflow dispatch/rerun. Сохранить non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
+
+
+### Final branch verification — 2026-12-24 17:39 UTC
+- Final Agent 10 branch HEAD: `94e607258d0592cda116276dd80e9f689473eb00`.
+- Final compare against main: 6 commits ahead / 1 behind, merge base `9699eb2f2561e05dd5ecc169a2ed662a9487371d`; GitHub reports PR #2006 `mergeable=false`.
+- Exact-head `pull_request` workflow lookup for the final SHA returned no runs. The earlier successful run `51633845214` belongs to the prior HEAD and is not validation for this commit.
+- PR #2006 description was synchronized with this final evidence. Agent 4 must assess/reconcile the stale base; Agent 10 does not merge.
