@@ -129,6 +129,12 @@ class ClaimGraphStore:
             ).fetchone() is not None
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
+                    SELECT 1 FROM resource_authorship claim_authorship
+                    WHERE claim_authorship.resource_type = 'claims'
+                      AND claim_authorship.resource_id = c.id
+                      AND claim_authorship.workspace_id = c.workspace_id
+                )""")
+                clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
                       AND (k.visibility != 'private' OR EXISTS (
@@ -170,6 +176,12 @@ class ClaimGraphStore:
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
             if has_authorship and principal_id is not None:
+                clauses.append("""EXISTS (
+                    SELECT 1 FROM resource_authorship claim_authorship
+                    WHERE claim_authorship.resource_type = 'claims'
+                      AND claim_authorship.resource_id = c.id
+                      AND claim_authorship.workspace_id = c.workspace_id
+                )""")
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id

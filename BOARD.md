@@ -2171,3 +2171,5 @@
 - Текущие code searches по `OutboxStore` и `agent_plan_execution` не вернули совпадений. Это не заменяет полный recursive tree audit и не доказывает отсутствие любых возможных имен/реализаций Outbox.
 - Полный Outbox suite не запускался: нет подтверждённого implementation/test target. Никаких pytest/CI pass не заявляется. Connector-only среда не предоставляет локальный checkout/test runner.
 - Изменён только BOARD.md в собственной ветке; main, runtime, tests, workflows, чужие ветки/PR не изменялись. Один batch PR; merge, workflow dispatch/rerun, deployment, release и tag не выполнялись.
+
+2026-12-24 UTC — Agent 3 T4 / PR #1930: повторная синхронизация с main после #1929, base 5751b0d003af0e3442f874efe65771fdf83e0a3f. Оба claim read path требуют собственной claims authorship row; regression удаляет только эту row, проверяет get_claim/list_claims и неизменность payload. Exact-head CI и независимое ревью остаются обязательными; T4 in-progress, merge не выполнялся.

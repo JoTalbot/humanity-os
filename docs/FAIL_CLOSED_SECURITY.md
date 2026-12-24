@@ -179,3 +179,14 @@ The focused regression deletes only the relation's authorship row, confirms
 that the relation disappears from `list_relations()`, and verifies that the
 underlying relation payload remains unchanged. This is one narrow read-path
 guard, not acceptance of all cross-resource relationship adapters.
+
+
+## Claim graph claims — missing claim authorship row
+
+A claim is readable only when its own `claims` authorship row exists in the
+same workspace. Visibility of the parent knowledge record does not substitute
+for attribution of the claim itself. When the authorship registry exists but a
+claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
+they do not fall back to parent visibility or owner identity. The append-only
+claim payload remains unchanged. This is a narrow read-path guard and does not
+accept the broader claim graph or cross-resource relationship matrix.
