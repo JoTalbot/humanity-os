@@ -209,6 +209,17 @@ class ClaimGraphStore:
             # transaction. Otherwise two workers can validate opposite edges
             # against the same pre-insert graph and jointly create a cycle.
             connection.execute("BEGIN IMMEDIATE")
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                has_workspace_schema = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+                ).fetchone() is not None
+                if has_workspace_schema:
+                    raise PermissionError(
+                        "Cannot create claim relations without resource authorship metadata"
+                    )
             scoped_claims = connection.execute(
                 """SELECT COUNT(*) FROM claims
                    WHERE id IN (?, ?) AND workspace_id = ?""",
