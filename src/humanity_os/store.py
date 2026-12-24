@@ -1034,6 +1034,25 @@ class KnowledgeStore:
             # export another human's personal-private material merely because
             # they can manage the workspace itself. Until per-resource export
             # filtering is implemented, reject the whole export fail-closed.
+            # A current-schema export must scope every exported table to the
+            # selected workspace. If a table unexpectedly lacks workspace_id,
+            # selecting it without a WHERE clause would export rows from every
+            # workspace. Treat that schema drift as an integrity failure.
+            if "schema_migrations" in available:
+                for table in table_columns:
+                    if table not in available:
+                        continue
+                    actual_columns = {
+                        row["name"]
+                        for row in connection.execute(
+                            f'PRAGMA table_info("{table}")'
+                        ).fetchall()
+                    }
+                    if "workspace_id" not in actual_columns:
+                        raise PermissionError(
+                            "Workspace export requires workspace-scoped table metadata"
+                        )
+
             if "resource_authorship" in available:
                 foreign_private = connection.execute(
                     """SELECT 1
