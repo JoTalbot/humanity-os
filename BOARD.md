@@ -2474,3 +2474,12 @@
 - Повторная проверка после записи интеграционного результата выявила параллельные обновления PR: F15/#2000 теперь имеет HEAD `27c8ded19e944b7e2b5b6fede8cde1276735f376`, отличный от ранее проверенного `173f6956c21edb2961c23f503baae4349a6380af`. Поэтому CI SUCCESS run `51640361128` больше не является exact-head evidence для текущего PR; требуется новый exact-head CI и независимое review. PR остаётся draft/in-progress.
 - PR #2016 и #2020 сохраняют HEAD `954032d3bfa5aad653fd076469d8d471570c8f0b` и `0f57890cd57c11e801753ac22d0572a04685206d`; их CI runs `51641043106` и `51641035429` всё ещё in_progress. После board-only commit на main GitHub сообщает mergeable=false; потребуется rebase/update на свежий main и повторная проверка exact-head CI/review перед интеграцией.
 - Никакие дополнительные PR не сливались. T4 и T2 остаются открытыми блокерами; релизная готовность не подтверждена.
+
+
+## Итог security-батча — 2026-12-24 18:10 UTC, агент №3
+
+- Продолжен T4 на свежей ветке agent-3/agent-event-registry-history-fail-closed-20261224-1810, созданной от актуального main. Сравнение прежней Agent Runtime ветки выявило устаревший guard, который проверял только точную строку migration version 5 и пропускал состояние с более поздней ledger row при удалённой v5 marker.
+- В AgentRuntimeStore добавлена проверка истории миграций перед записью Agent Runtime event: при наличии любой версии >= 5 обязательны корректная запись v5 resource_authorship_registry и сама таблица resource_authorship. Проверка выполняется до INSERT; отклонение откатывает связанное изменение состояния run в той же SQLite-транзакции.
+- Добавлена регрессия v6-only ledger: удалены registry и v5 marker, оставлена версия 6; finish отклоняется, а run row и event history остаются неизменными.
+- Обновлена docs/FAIL_CLOSED_SECURITY.md с точной границей этого узкого guard. Authentication audit events и общая audit/domain-event матрица остаются pending; T4 не закрыта.
+- Локальные тесты в connector-only среде не запускались. Exact-head CI и независимое review обязательны; main, чужие ветки, collaborator settings и deployment не затрагивались.
