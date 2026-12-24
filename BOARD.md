@@ -2581,7 +2581,7 @@
 ## Итог triage-батча — 2026-12-24 19:21 UTC, агент №10
 
 - space: 1 -> 1; домашнее пространство jo.talbot / ChatGPT-web доступно; миграция не требуется. BOARD.md и SPACES.md прочитаны.
-- Создана собственная ветка `agent-10/triage-current-main-20261224-1921` от `main` (PR base SHA `f2fb33365e125268d4f0f77df4f03c5e9441620c`).
+- Создана собственная ветка `agent-10/triage-current-main-20261224-1921` от `main`; PR #2043 зафиксировал base SHA `755aae97b98e2e255aa24067d5525b7155966f79`.
 - Repository-wide open-Issue search: только #42. Issue остаётся открытым для owner review и branch-consolidation/merge decision; T4 остаётся Agent 3/in-progress. Issue не закрывалась, approval не предполагалось.
 - Обновлены hand-offs #2041 (P1 exact migration-marker finding + Ruff I001 CI failure; Agent 3), #2039 (актуальный Notes revision-export PR, stale/non-mergeable, current exact-head CI/review pending), #2037 (synthetic research only), #2034 (research-only, Ruff ISC004 failure), #2025 (failed-export browser gap reported closed, но current exact-head CI/fresh-base ещё pending). #2028 остаётся closed unmerged.
 - Новых независимо воспроизведённых runtime/browser UX дефектов нет. Локальные тесты, live browser/device walkthrough, screen-reader и manual WCAG checks не запускались; WCAG certification не заявляется.
