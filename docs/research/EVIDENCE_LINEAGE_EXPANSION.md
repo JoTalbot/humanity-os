@@ -40,7 +40,7 @@ Run:
 ```sh
 PYTHONPATH=src python benchmarks/probe_evidence_lineage_expansion.py
 PYTHONPATH=src python benchmarks/probe_evidence_lineage_expansion.py --shape chain
-python benchmarks/probe_evidence_lineage_expansion.py --shape star
+PYTHONPATH=src python benchmarks/probe_evidence_lineage_expansion.py --shape star
 ```
 
 ## Interpretation
