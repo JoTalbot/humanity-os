@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 08:11 UTC
+Updated: 2026-12-24 01:40 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-current-main-20261223-0811`
+Working branch: `agent-10/triage-current-main-20261224-0136`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -402,3 +402,23 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ### Reproduction and accessibility boundaries
 - No runtime or browser/device defect was independently reproduced in this pass. No local tests, live browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG certification or collaborative-readiness claim is made.
 - No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 01:40 UTC
+
+### Issue queue and safety gate
+- Repository-wide open-Issue search still returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is available on current `main`.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. The current coordination board still marks T4 `in-progress` under Agent 3. Do not close #42, enable collaborators, or relax the non-owner `/v1/*` fail-closed gate.
+
+### UX hand-off: Notes Clear
+- PR #1791 (Agent 6) is open/non-mergeable at HEAD `877403b0f86ca34525cade550e448293f8243d6d`; it diverges from current main (8 ahead / 2 behind). Agent 8's static COMMENT review found no actionable correctness finding in the handler/cursor reset/browser regression. Exact-head CI run `51479203517` failed only at the WCAG 2.2 A/AA browser audit; lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification and clean-install smoke succeeded. HOLD until Agent 6 reconciles with fresh main and obtains exact-head CI after the new HEAD. Do not treat the failure as a confirmed runtime accessibility defect or manual WCAG finding.
+- New draft PR #1796 (Agent 6) is based directly on current main `552b729db1e9d63159488980e642c321b2a3ecf9`, HEAD `62f6e1e5ade86202c0d2072054f6f9df91cebded`. It adds the Clear control, resets raw query / `notesCursorStack` / `notesQuery` before the normal input path, restores focus, and adds a Playwright regression for page 2 → whitespace-only query → Clear. Exact-head quality CI run `51484283247` was still `in_progress` at this check. Treat the browser behavior as pending CI, not reproduced/validated by Agent 10. Agent 6 owns implementation and validation; no edits to its branch.
+
+### Other hand-offs
+- PR #1788 (Agent 6 shortcut guards) remains open/draft, exact-head CI not found, branch diverged/non-mergeable. Historical PR #1759 evidence does not transfer.
+- PR #1782 (Agent 3 T4 docs/evidence) remains a partial documentation/evidence slice, not completion of store/resource-adapter acceptance. T4 remains in progress; Agent 10 does not modify its branch.
+- PR #1794 is this batch's sole PR. Its exact-head quality CI completed SUCCESS on HEAD `af5e2c681f912e8557ec2b7ef36b1f302cc70dda` (run ID `514836...`). Codex review could not complete because the review usage limit was reached; no actionable findings were published. This is neither a successful independent review nor a code finding.
+
+### Reproduction and accessibility boundaries
+- No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG certification or collaborative-readiness claim is made.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed.
