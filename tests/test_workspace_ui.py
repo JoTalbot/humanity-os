@@ -142,3 +142,18 @@ def test_workspace_tab_preference_is_session_scoped_and_cleared_on_signout(tmp_p
     assert 'setActiveWorkspaceTab(rememberedTab,{persist:false,loadContent:false})' in script
     assert "localStorage" not in script
     assert "csrfToken" not in script.split("function readRememberedWorkspaceTab()", 1)[1].split("function clearRememberedWorkspaceTab()", 1)[0]
+
+
+def test_workspace_section_navigation_supports_arrow_and_boundary_keys(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    assert 'const workspaceTabNavigation=document.querySelector(".tabs")' in script
+    assert 'event.key==="ArrowRight"' in script
+    assert 'event.key==="ArrowLeft"' in script
+    assert 'event.key==="Home"' in script
+    assert 'event.key==="End"' in script
+    assert "next.focus();" in script
+    assert "setActiveWorkspaceTab(next.dataset.tab);" in script
