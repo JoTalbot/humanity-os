@@ -2348,3 +2348,16 @@
 - Обновлён только docs/ISSUE_TRIAGE.md и эта запись/строка T40 в BOARD.md на собственной ветке agent-10/triage-current-main-20261224-1603. Не изменялись main, Issues, чужие PR/ветки, production code, tests, workflows, deployments, releases или access settings.
 - Runtime/browser UX defect не воспроизведён. Локальные тесты, live browser walkthrough, screen-reader и manual WCAG checks не запускались; WCAG certification не заявляется.
 - Открыт один consolidated docs-only PR #1990; merge не выполняется агентом №10.
+
+
+
+## Итог review-батча — 2026-12-24 16:24 UTC, агент №8
+
+- space: домашнее пространство jo.talbot / ChatGPT-web; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md. Проверены свежие PR #1981, #1992, #1993 и #1994.
+- #1981: подтверждён P1 bootstrap-риск — guard на существование schema_migrations может сработать до применения migration 5, поскольку create_app() конструирует AgentRuntime до run_schema_migrations(). GitHub не разрешил формальный REQUEST_CHANGES на собственный PR автора; blocker и исправление через stacked PR #1992 зафиксированы conversation comment #8039355700. Не считать #1981 merge-ready отдельно от исправления.
+- #1992: exact-head CI run 51623268869 SUCCESS по всем 14 quality steps. Предикат на applied migration-5 marker исправляет empty-ledger bootstrap; новая регрессия покрывает create_app() с пустым migration ledger. При дополнительной проверке найден P2: запрос только по точной паре version/name трактует version=5 с неверным name как отсутствие migration. Во время startup recovery может изменить expired run / добавить event до того, как migration runner позже обнаружит name mismatch. Finding опубликован в comment #8039362216 и review #6498665913; требуется fail-closed на wrong-name marker и regression с сохранением run/event state. COMMENT, не approval.
+- #1993: research-only static audit согласуется с порядком bootstrap и содержит полезную матрицу состояний, включая wrong-name marker. COMMENT review #6498666155; benchmark/test/production validation не заявлены.
+- #1994: документационное уточнение migration-5 boundary в целом корректно. Review #649866...: уточнено, что store/export guards на текущем main всё ещё используют schema_migrations table existence и требуют отдельной реализации; docs-only PR не означает их принятия. T4 остаётся in-progress.
+- Локальные тесты не запускались: connector-only среда без checkout/test runner. CI PASS заявлен только для точного HEAD PR #1992 / run 51623268869.
+- Ветка батча: agent-8/review-fresh-main-migration-marker-20261224-1624. Изменяется только BOARD.md собственной ветки; чужие ветки, main, runtime, tests и workflows не изменялись. Merge, workflow dispatch/rerun, deployment и release не выполнялись.
