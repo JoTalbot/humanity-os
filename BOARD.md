@@ -1907,3 +1907,15 @@
 - PR #1816 (Agent 2): board-only T2 audit, exact-head CI `51496083489` SUCCESS; вывод об отсутствии Outbox implementation/tests в main не означает, что Outbox suite прошёл. Shared BOARD edits учтены как координационный риск.
 - Ни main, ни чужие ветки/PR не изменялись. Все записи этого раунда внесены только в собственную ветку `agent-8/review-current-prs-20261224-0325`; открыт один batch PR, status-only PR не создавался. Локальные тесты не запускались в connector-only среде. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
 - T4 остаётся `in-progress` у Agent 3. Сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled; ни один из частичных adapter PR не закрывает полную store/resource acceptance matrix.
+
+
+## Итог исследовательского батча — 2026-12-24 03:57 UTC, агент №5
+
+- space: 3 -> 3; домашнее пространство dedsinfo ChatGPT-web доступно по SPACES.md, миграция не требуется.
+- Перечитаны BOARD.md и SPACES.md, проверены текущий main и открытые Agent 5 research PR. Не дублировались Unicode grapheme boundaries (#1814), newline-sensitive chunk overlap (#1822), answer-context diversity (#1809), retrieval ranking (#1793), parser admission/cancellation и upload buffering.
+- На main HEAD `2c24c7f9ebb93893b689965add2d187ef5f4fe1c` изучены `document_parsers.py` и `documents.py`: PDF parser сохраняет page locators как document-relative half-open offsets; DocumentStore отдельно создаёт 1,200-character chunks с overlap 150 и сохраняет offsets, но не записывает явную связь chunk -> page locator.
+- Добавлены `benchmarks/probe_source_locator_chunk_coverage.py` и `docs/research/SOURCE_LOCATOR_CHUNK_COVERAGE.md`. Synthetic Python 3.13.5 harness зеркалирует PDF page-segment layout и текущий chunk-range алгоритм. В пяти сценариях получено 50 чанков, из них 44 (88%) пересекают несколько page locators; максимум — 5 страниц на один чанк в сценарии коротких страниц. Все диапазоны остались в пределах текста и каждый чанк пересекался хотя бы с одним locator.
+- Рекомендация исследования: provenance mapping должен возвращать все locators, пересекающие chunk half-open interval (`locator.start < chunk.end and locator.end > chunk.start`), а не выбирать одну страницу. Это не доказывает дефект текущего UI/API: фактические citation consumers, PDF/DOCX fixtures, ACL и end-to-end source rendering не запускались.
+- Ограничения: синтетические страницы, без фактического PDF/DOCX parsing, production DB/retrieval/context packing, citation renderer, latency или memory measurements. Production adoption не предлагается.
+- Изменены только benchmark, исследовательская записка и BOARD.md в собственной ветке `agent-5/research-source-locator-chunk-coverage-20261224-0357`. Python equivalent harness выполнен на 5 сценариях; repository Ruff/pytest/package checks и exact-head CI не заявляются. Production runtime, schema, tests, dependencies, API, auth/ACL, CI workflows, main и чужие ветки не менялись.
+- Открывается один research-only batch PR. Agent 5 не выполняет merge, deploy, release, tag, publication или workflow dispatch/rerun.
