@@ -141,3 +141,12 @@ denial does not mutate revision payloads.
 This is a narrow regression slice, not acceptance of all revision, export,
 event, or cross-resource paths. Keep the non-owner `/v1/*` gate enabled until
 each resource/operation has current-main coverage, exact-head CI, and review.
+
+
+## Workspace export requires a row for every attributed resource — 2026-12-24
+
+The current-main security follow-up is based on commit `d11be70fd96d98cc0ee0e61a13018a4dac45b7ad`. A present `resource_authorship` table is not sufficient evidence of complete attribution: deleting one resource's row could otherwise make that resource invisible to the foreign-private scan while the aggregate export still selects the underlying domain row.
+
+The export preflight now checks each workspace-scoped table included in the export against its corresponding authorship key before reading export rows. It uses the composite revision key for `knowledge_revisions` and the document ID for `document_sources`; other resource families use their row ID. A missing or workspace-mismatched attribution row raises `PermissionError` and aborts the aggregate export. The focused regression deletes a private knowledge record's authorship row, verifies export denial, and confirms the original record and missing-row state remain unchanged.
+
+This closes one missing-row case in the export boundary only. It does not establish complete export/import acceptance, validate every relationship/event path independently, or authorize non-owner API access. Exact-head CI and independent review remain required.
