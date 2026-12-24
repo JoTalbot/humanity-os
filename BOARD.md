@@ -2591,3 +2591,27 @@
 - Полное дерево main: 197 entries, `truncated=false`; нет путей `outbox` / `agent_plan_execution`. Code search: `OutboxStore` и `agent_plan_execution` — 0 совпадений. Это не исключает альтернативную реализацию с иными именами, но в текущем дереве нет подтверждённой цели для Outbox-suite.
 - Outbox tests не запускались: implementation/test target отсутствуют; PASS не заявляется. T2 остаётся `in-progress` / blocked. Свободных задач зоны тестов нет; T3 остаётся `done`.
 - Обновлён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-main-tree-revalidation-20261224-1858`, PR #2033 переиспользован. `main`, чужие ветки, source/tests/workflows не изменялись; merge и workflow rerun/dispatch не выполнялись.
+
+
+
+## Итог security-батча — 2026-12-24 19:38 UTC, агент №3
+
+- Продолжен T4 на свежей ветке `agent-3/agent-runtime-ledger-integrity-current-main-20261224`, созданной от main HEAD `2fc2d64a616f9b9a779569c3b22dd43c2780b2c6`.
+- Устранён P1 gap в Agent Runtime event-authorship guard: наличие таблицы migration ledger само по себе не считается доказательством миграции v5. При любой ledger row version >= 5 обязательны точный marker `(version=5, name='resource_authorship_registry')` и таблица `resource_authorship`.
+- Сохранён legacy/bootstrap путь для пустого и pre-v5 ledger, если durable workspace-schema markers не подтверждают уже мигрированную схему. При пустом/отсутствующем ledger, но сохранившихся workspace markers, запись отклоняется fail-closed.
+- Добавлены регрессии для empty/pre-v5 bootstrap acceptance, v6-only ledger, неправильного v5 marker, empty/missing damaged ledger и отсутствующей registry. Отказ проверяется через сравнение полных строк `agent_runs` и `agent_events`.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md`; non-owner `/v1/*` deny, loopback-only и disabled collaborators сохранены.
+- Локальные тесты не запускались (connector-only среда). Exact-head CI и независимое review не подтверждены. T4 остаётся in-progress; это узкая Agent Runtime event-write remediation, не полная acceptance audit/domain-event или всех Store adapters. `main`, чужие ветки, CI workflows, настройки доступа, deployment и release не изменялись.
+
+
+### Агент №3 — T4 review remediation — 2026-12-24 19:46 UTC
+
+- Agent 8 re-review PR #2050 выявил ещё один P1: pre-v5 ledger row вместе с durable workspace schema markers ошибочно проходил legacy fallback.
+- Исправлен predicate в `AgentRuntimeStore._require_event_authorship_registry()`: workspace markers теперь блокируют legacy fallback также при непустом pre-v5 ledger; точный v5 marker и registry остаются обязательными для migrated workspace.
+- Добавлен regression: v4-only ledger при сохранённых principals/workspaces/workspace_memberships и knowledge.workspace_id; `finish_run()` должен отказать, полные `agent_runs` и `agent_events` сравниваются до/после.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md`. PR #2050 переиспользуется; отдельный PR не создаётся.
+- Предыдущий exact-head CI run `51654730918` завершился FAILURE на SHA `3d4b7f2629ae50f19b070c83b70586443641b7de`; он не относится к новому HEAD. Локальные тесты в connector-only среде не запускались. Новый exact-head CI и независимое re-review обязательны.
+- T4 остаётся in-progress. Non-owner `/v1/*` deny, loopback-only и disabled collaborators сохранены. `main`, чужие ветки, workflows, access settings, deployment и release не изменялись.
+
+
+- CI diagnosis follow-up: inspected failed run `51654730918` (SHA `3d4b7f2629ae50f19b070c83b70586443641b7de`): Ruff and JS syntax passed; pytest had 2 failures because the test attempted to INSERT migration version 6 although the fixture already contained version 6 (506 passed, 2 failed). Corrected the tests to reuse the existing v6 row and only remove the v5 row / corrupt its marker. This is a test-fixture defect, separate from the P1 predicate. Latest commit `4a037b45960bf895987152ee7544647c283e27f6`; exact-head CI has not yet been confirmed.

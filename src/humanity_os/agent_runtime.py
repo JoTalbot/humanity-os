@@ -224,6 +224,68 @@ class AgentRuntimeStore:
         return result.astimezone(UTC)
 
     @staticmethod
+    def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
+        """Enforce the v5 authorship migration without rejecting legacy bootstrap DBs."""
+        ledger = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+        migration_rows = (
+            connection.execute("SELECT version, name FROM schema_migrations").fetchall()
+            if ledger is not None else []
+        )
+        workspace_migration_reached = any(int(row["version"]) >= 5 for row in migration_rows)
+
+        # A missing/emptied ledger must not turn a migrated workspace database
+        # into a legacy database. Require multiple durable workspace-era schema
+        # markers before treating an empty ledger as corruption; a genuine
+        # empty/pre-v5 bootstrap remains supported.
+        workspace_tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        workspace_schema_present = {
+            "principals", "workspaces", "workspace_memberships"
+        }.issubset(workspace_tables)
+        if workspace_schema_present and "knowledge" in workspace_tables:
+            knowledge_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(knowledge)")
+            }
+            workspace_schema_present = "workspace_id" in knowledge_columns
+        else:
+            workspace_schema_present = False
+
+        # Durable workspace-era schema markers override a pre-v5/empty
+        # ledger: that combination is damaged migration history, not legacy
+        # bootstrap. Only databases without those markers may use the fallback.
+        if workspace_schema_present and not workspace_migration_reached:
+            raise PermissionError(
+                "Agent Runtime events require a valid resource authorship migration marker"
+            )
+
+        if not migration_rows:
+            return
+
+        if not workspace_migration_reached:
+            return
+
+        marker = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 5"
+        ).fetchone()
+        if marker is None or marker["name"] != "resource_authorship_registry":
+            raise PermissionError(
+                "Agent Runtime events require a valid resource authorship migration marker"
+            )
+
+        registry = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if registry is None:
+            raise PermissionError(
+                "Agent Runtime events require the resource authorship registry"
+            )
+
+    @staticmethod
     def _append_event(
         connection: sqlite3.Connection,
         run_id: str,
@@ -236,6 +298,7 @@ class AgentRuntimeStore:
         actor_id: str | None = None,
         initiating_principal_id: str | None = None,
     ) -> None:
+        AgentRuntimeStore._require_event_authorship_registry(connection)
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO agent_events(
