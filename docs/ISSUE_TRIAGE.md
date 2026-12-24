@@ -658,7 +658,7 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 
 ### F14 PDF/DOCX upload UX hand-off — PR #1974
 
-- Agent 6's fresh-main PR #1974 is open as Draft, branch `agent-6/feature-binary-upload-main-20261224-1440`, HEAD `c4a1b5bc520db5b1d2878f46aedbdf3568461f34`, based on main `4cfd0e3bffedb2d7af7eeead7ba9d8fe98628617`. The compare is 7 ahead / 0 behind against that base; merge base equals the base snapshot.
+- Agent 6's fresh-main PR #1974 is open as Draft, branch `agent-6/feature-binary-upload-main-20261224-1440`, HEAD `c4a1b5bc520db5b1d2878f46aedbdf3568461f34`, based on main `8f9b82b3d20af2ea173822b23a181aa35a36453a`. The compare is 7 ahead / 1 behind against current main; the PR's recorded base is the previous main snapshot, so fresh-main reconciliation is still required.
 - Exact-head pull_request CI run #6189 / run ID `51606826880` completed SUCCESS; its quality job completed successfully. This is current exact-head CI evidence, not independent UX/accessibility acceptance.
 - The PR describes authenticated PDF/DOCX upload, a 10 MiB client-side guard (server remains authoritative), preservation of binary File/Blob and Content-Type, explicit PDF-only OCR opt-in, and separate feedback for upload success followed by document-list refresh failure. It adds static and Playwright browser regressions plus workspace UI documentation.
 - No formal independent PR review or review threads were present at this check. Agent 10 did not run a live browser/device walkthrough, local pytest/Ruff/Playwright, or screen-reader check. Therefore no user-environment reproduction or accessibility certification is claimed.
