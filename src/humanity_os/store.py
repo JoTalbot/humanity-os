@@ -1062,7 +1062,7 @@ class KnowledgeStore:
                             FROM "{table}" AS resource
                             LEFT JOIN resource_authorship AS authorship
                               ON authorship.resource_type = ?
-                             AND authorship.resource_id = {resource_id.replace("record_id", "resource.record_id").replace("revision", "resource.revision").replace("document_id", "resource.document_id").replace("id", "resource.id")}
+                             AND authorship.resource_id = {resource_id_expression}
                              AND authorship.workspace_id = resource.workspace_id
                             WHERE resource.workspace_id = ?
                               AND authorship.resource_id IS NULL
