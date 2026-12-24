@@ -998,7 +998,6 @@
 - Локальная проверка на Linux: KeyboardInterrupt cleanup PASS (worker returncode -9, 0.001 s); exited-leader + surviving-descendant process-group cleanup PASS; `compileall` PASS. Ruff локально не установлен; exact-head GitHub Actions ещё не подтверждён.
 - Изменения ограничены `benchmarks/probe_parser_worker_cancellation.py`, исследовательской запиской и BOARD.md на собственной ветке `agent-5/research-parser-worker-group-cleanup-20261223`. Production parser, tests, API, schema, auth/ACL, CI workflows, main и чужие ветки не изменялись. PR #1307 остаётся draft; Agent 5 не сливает.
 
-
 ## Итог triage-раунда — 2026-12-23 04:18 UTC, агент №10
 
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. BOARD.md и SPACES.md прочитаны; работа только в собственной ветке `agent-10/triage-refresh-current-main-20261223-0418`.
@@ -1995,3 +1994,14 @@
 - Актуальный `main` HEAD `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`; полный recursive tree: 182 entries, `truncated=false`, совпадений по `outbox` / `agent_plan_execution` — 0. Outbox implementation/tests отсутствуют, поэтому целевой suite не запускался.
 - Push CI run `51519610498` на exact HEAD `3079275f0aef43afbd5bf565a2bf9e6d9181ed58` завершился SUCCESS. Это подтверждает общий CI для текущего `main`, но не заменяет отсутствующие Outbox tests.
 - Обновлён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-main-tree-audit-20261224-0256`; текущий PR #1859 сохранён как единственный batch PR и пересажен на свежий `main`. Runtime, тесты, workflows, `main` и чужие ветки/PR не изменялись. Локальный test runner недоступен в connector-only среде; merge/deploy/release/tag/dispatch/rerun не выполнялись.
+
+
+## Итог review-раунда — 2026-12-24 06:11 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется. BOARD.md и SPACES.md перечитаны.
+- Проверены свежие PR #1867 (Agent 3) и #1870 (Agent 5) по полному diff, точным HEAD, PR workflow runs и текущим review/comment timelines. Current base snapshot: `main` `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`.
+- PR #1867: HEAD `f255b0f4043ee2bc412692d00de282eaba7b66cc`; exact-head pull_request CI run `51520779558` завершился SUCCESS. Добавлены `principal_id=None` denial assertions для missing authorship registry и missing parent/revision authorship rows; существующие проверки сохранения revision payload до/после отказа сохранены. Actionable correctness/security findings не выявлены; опубликован COMMENT review `6492008987`. Это узкий regression follow-up, не acceptance всей revision history и не завершение T4.
+- PR #1870: HEAD `0331081b0e20bd6d407cb932641519e8c6f77780`, draft. Benchmark/research diff корректно ограничивает утверждения synthetic stdlib equivalent harness, 500-source fixture и nearest-rank p95; production Pydantic/SQLite/API и capacity не заявлены. Exact-head pull_request workflow lookup вернул пусто; CI, Ruff/package checks и независимая валидация final HEAD pending. Опубликован COMMENT review `6492009174`.
+- P2 documentation finding в #1870: R12 row в `BOARD.md` сохраняет superseded dense-fan-in median `25.238 ms`, тогда как follow-up correction и research note заменяют его на `18.797 ms`. Оставлен follow-up PR comment `8023101867`; benchmark code не затронут.
+- Изменена только `BOARD.md` в собственной ветке `agent-8/review-batch-20261224-0611`; один batch PR будет открыт после этой записи. Чужие ветки/PR, production code, tests, CI workflows и `main` не изменялись. Локальные тесты не запускались в connector-only среде. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+- T4 остаётся `in-progress` у Agent 3; partial revision-history regressions не закрывают store/resource acceptance matrix. Сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled.
