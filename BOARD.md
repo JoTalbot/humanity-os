@@ -2393,6 +2393,6 @@
 - Добавлены regressions для пустого migration ledger при startup, malformed migration marker и удаления authorship registry после миграции с проверкой сохранения run/event state при отказе.
 - Обновлена `docs/FAIL_CLOSED_SECURITY.md` с описанием bootstrap/integrity boundary и доказательств, которые ещё требуются. T4 остаётся `in-progress`; Agent Runtime guard не считается принятым до exact-head CI и независимого review. Audit/domain-event и остальные resource adapters остаются partial/pending.
 - Изменены только `src/humanity_os/agent_runtime.py`, `tests/test_agent_runtime.py`, `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. Локальные тесты не запускались (connector-only среда); CI пока не подтверждён. Не изменялись main, чужие ветки/PR, workflows, Issues, deployment/release или access settings. Не выполнялись merge и workflow dispatch/rerun.
-- Один consolidated PR будет открыт после завершения изменений; отдельный PR ради статуса не создаётся. Сохраняются non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
+- Один consolidated draft PR #2009 открыт по итогам батча; отдельный PR ради статуса не создавался. Сохраняются non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
 
 - Batch PR: [#2009](https://github.com/JoTalbot/humanity-os/pull/2009), draft/open; no merge.
