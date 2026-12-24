@@ -523,7 +523,7 @@ async function verifyNoteClipboard() {
   const revisionDownload = await revisionDownloadPromise;
   await page.waitForFunction(() => typeof window.__noteDownloadPayload === "string");
   const revisionText = await page.evaluate(() => window.__noteDownloadPayload);
-  const expectedRevisionText = "# Revision / snapshot\\n\\n- Revision: 3\\n- Actor: owner\\n- Created: 2026-12-24T16:00:00Z\\n- Change reason: Historical edit\\n\\nHistorical body, preserved exactly.\\n";
+  const expectedRevisionText = "# Revision / snapshot\n\n- Revision: 3\n- Actor: owner\n- Created: 2026-12-24T16:00:00Z\n- Change reason: Historical edit\n\nHistorical body, preserved exactly.\n";
   const revisionFilename = revisionDownload.suggestedFilename();
   const revisionStatus = await page.locator("#status-message").innerText();
   if (revisionFilename !== "Revision-snapshot-revision-3.md") {
