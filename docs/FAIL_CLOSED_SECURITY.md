@@ -201,3 +201,8 @@ The focused regression removes the authorship row for an existing private knowle
 ## Export authorship completeness regression scope
 
 The aggregate workspace export guard requires a matching `resource_authorship` row for every workspace-scoped exported resource. Focused regressions cover the ordinary `knowledge` key, the composite `knowledge_revisions` key (`record_id:revision`), and the `document_sources` key (`document_id`). The latter two tests verify that export is denied while the original revision/source payload and missing-attribution state remain unchanged. This is narrow regression evidence only; it does not accept the full export/import adapter or the T4 store/resource matrix. Exact-head CI and independent review remain required.
+
+
+### Export completeness boundary: authentication audit events
+
+The export completeness guard applies to resource families whose rows are individually registered in `resource_authorship`. The append-only `auth_audit_events` table is workspace-scoped and exported, but it is a security audit log rather than an independently authored domain resource; it intentionally has no per-row `resource_authorship` entry and is excluded from this specific completeness join. This exception does not weaken checks for knowledge, revisions, documents, chunks, sources, memory, claims, or agent resources.
