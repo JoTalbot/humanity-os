@@ -163,7 +163,8 @@ def main() -> int:
             "Synthetic byte files, not representative SQLite page distributions.",
             "Measures encrypt/decrypt helpers, not full restore or temporary-disk peak.",
             "Peak RSS delta is a per-process high-water observation; it is environment-dependent.",
-            "Does not measure concurrent backups, disk contention, SIGKILL residue, or secure deletion.",
+            "Does not measure concurrent backups, disk contention, SIGKILL residue, "
+            "or secure deletion.",
         ],
     }
     print(json.dumps(report, indent=2, sort_keys=True))
