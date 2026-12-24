@@ -255,6 +255,7 @@ class DocumentStore:
 
         try:
             with self._connect() as connection:
+                self._has_authorship_registry(connection, actor_id)
                 connection.execute(
                     """INSERT INTO documents(
                         id, filename, media_type, content_hash, character_count,
