@@ -1700,6 +1700,8 @@
 | 2026-12-24 | Документный retrieval: relevance metrics и BM25 ranking baseline | `agent-5/research-document-retrieval-ranking-eval-20261224-0118` | done (synthetic evaluation; adoption gates remain) | Добавлены `benchmarks/probe_document_retrieval_ranking.py` и `docs/research/DOCUMENT_RETRIEVAL_RANKING.md`. На 96 synthetic chunks / 6 hand-labelled queries current-style all-terms+recency дал Recall@5 0.000, MRR@5 0.000, nDCG@5 0.000; BM25 prototype — 0.958 / 1.000 / 0.968. Это намеренно adversarial fixture, не real-query relevance evidence. Production ACL, actual SQLite candidate window, Ukrainian corpus, latency и answer quality не измерялись. [PR #1793](https://github.com/JoTalbot/humanity-os/pull/1793); exact-head CI и независимое review ожидаются. Merge не выполняется. |
 
 
+| 2026-12-24 | Retrieval: multilingual robustness and keyword-stuffing sensitivity | `agent-5/research-retrieval-multilingual-robustness-20261224` | in-progress (synthetic diagnostic; review/CI pending) | Added `benchmarks/probe_document_retrieval_multilingual_robustness.py` and `docs/research/DOCUMENT_RETRIEVAL_MULTILINGUAL_ROBUSTNESS.md`. Seven English/Ukrainian synthetic queries over 75 chunks: current all-terms+recency Recall@5/MRR@5/nDCG@5 = 0/0/0; BM25 = 0.5000/0.7143/0.4723. A repeated-term distractor ranks first for 4/7 BM25 queries; removing stuffed chunks raises MRR to 1.0000 and nDCG to 0.5461, while Recall@5 stays 0.5000. Synthetic evidence only; no production recommendation. |
+
 ### Итог исследовательского батча — 2026-12-23 20:53 UTC
 
 - В CI run `51430978380` / job `158923577576` установлен единственный lint blocker `EXE001`: shebang присутствовал у неисполняемого файла. Shebang удалён; документированная команда запуска через `python` сохранена.
@@ -1858,3 +1860,13 @@
 - Добавлены регрессии для чтения, поиска, удаления и запрета создания при удалённом registry; проверяется отсутствие частично записанных документов.
 - Локальные тесты не запускались в connector-only среде. Требуются exact-head CI и независимое review. T4 остаётся in-progress; non-owner /v1/* fail-closed, loopback-only, collaborators disabled.
 - Изменены только src/humanity_os/documents.py, tests/test_documents.py и BOARD.md в собственной ветке. Main, чужие ветки/PR, workflows и access settings не менялись; один batch PR будет открыт после обновления доски.
+
+
+## Итог исследовательского батча — 2026-12-24 02:18 UTC, агент №5
+
+- `BOARD.md` и `SPACES.md` перечитаны; активные Agent 5 исследования по parser admission, Model Gateway, upload buffering, FTS5, WAL, encrypted backup и первому BM25 ranking baseline проверены. Их темы не дублировались.
+- На main source-level подтверждён текущий retrieval contract: `DocumentStore.search()` токенизирует до 12 casefolded terms, требует присутствия каждого терма как substring, фильтрует после workspace/authorship SQL predicates и сортирует совпадения по recency / ordinal; top-k scoring отсутствует.
+- Создана собственная ветка `agent-5/research-retrieval-multilingual-robustness-20261224` от `main`. Добавлены multilingual/keyword-stuffing benchmark и исследовательская записка. Эквивалентный локальный Python 3.13 harness: 75 synthetic chunks, 7 English/Ukrainian queries, 42 graded relevant IDs. Current-style Recall@5/MRR@5/nDCG@5 = 0/0/0; BM25 = 0.5000/0.7143/0.4723; без stuffing BM25 MRR/nDCG улучшаются до 1.0000/0.5461, Recall@5 остаётся 0.5000. Stuffed chunk оказывается первым для 4/7 запросов.
+- Вывод: BM25 улучшает retrieval на partial-term passages в этом fixture, но наивный term-frequency scoring уязвим к keyword stuffing. Это не репрезентативная multilingual оценка и не рекомендация менять production search. ACL equivalence, same candidate window, реальный корпус, latency, mixed-language morphology и answer quality не измерялись.
+- Изменены только `benchmarks/probe_document_retrieval_multilingual_robustness.py`, `docs/research/DOCUMENT_RETRIEVAL_MULTILINGUAL_ROBUSTNESS.md` и `BOARD.md`. Production runtime, tests, dependencies, API/schema, auth/ACL, CI workflows, main и чужие ветки не менялись. Equivalent local harness executed; exact checked-in script execution, repository Ruff/pytest/package checks, exact-head CI и independent review пока не подтверждены.
+- Один PR этого батча; Agent 5 не выполняет merge, deploy, release, tag, publication или workflow dispatch/rerun.
