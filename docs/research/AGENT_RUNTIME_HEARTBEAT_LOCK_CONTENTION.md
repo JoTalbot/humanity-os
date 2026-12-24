@@ -6,7 +6,7 @@ Can `AgentRuntimeStore.renew_run_lease()` report a successful heartbeat after th
 
 ## Current-main source observations
 
-Source inspected on the batch base `786418630eb48ebce75405faa9252e114f71722b`:
+Source inspected on the batch base `d11be70fd96d98cc0ee0e61a13018a4dac45b7ad`:
 
 - `AgentRuntimeStore._connect()` opens SQLite connections with `timeout=10`.
 - `heartbeat_interval_seconds` is `max(0.01, lease_duration_seconds / 3)`.
