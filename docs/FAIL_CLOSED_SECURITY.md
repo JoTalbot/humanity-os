@@ -205,3 +205,30 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+
+## Agent Runtime event authorship guard — migration bootstrap boundary
+
+The Agent Runtime store is constructed before the coordinated schema migration
+runner during application startup. The runner creates the `schema_migrations`
+ledger before applying individual migrations, so the ledger table's existence
+alone is not proof that the resource-authorship migration has completed.
+
+The event-write guard therefore checks the applied migration marker
+`(version = 5, name = 'resource_authorship_registry')`. A missing registry is
+an integrity failure only after that exact marker exists. An empty or
+not-yet-applied migration ledger remains a valid bootstrap state, allowing
+startup recovery to finish before migration 5 is applied. A mismatched version-5
+marker is denied rather than treated as a legacy database.
+
+The guard runs before Agent Runtime run creation, lease recovery, and completion
+mutations, and again before event insertion. Denied operations must leave both
+run rows and append-only event history unchanged. Focused regressions cover:
+an empty-ledger application bootstrap, a malformed migration marker, and
+post-migration registry removal across start/finish/recovery.
+
+This is a narrow Agent Runtime event-attribution fix. It does not accept the
+authentication audit/domain-event family or any other T4 adapter. Exact-head CI
+and independent review remain required. Keep non-owner `/v1/*` access
+fail-closed, the loopback-only network boundary, and collaborator access
+disabled until the complete resource/operation matrix is accepted.
