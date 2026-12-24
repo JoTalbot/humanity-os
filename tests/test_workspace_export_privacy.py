@@ -82,10 +82,15 @@ def test_workspace_export_fails_closed_when_a_resource_authorship_row_is_missing
     with pytest.raises(PermissionError, match="complete resource authorship metadata"):
         store.export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
-    retained = store.get(record.id, workspace_id=OWNER_WORKSPACE_ID)
-    assert retained is not None
-    assert retained.content == "PRIVATE-EXPORT-CONTENT-MUST-NOT-LEAK"
+    # The normal read path must hide rows whose authorship metadata is missing.
+    # Inspect the persisted payload directly to prove the denied export did not
+    # delete or mutate the source record.
     with sqlite3.connect(database) as connection:
+        payload_row = connection.execute(
+            "SELECT payload FROM knowledge WHERE id = ?", (record.id,)
+        ).fetchone()
+        assert payload_row is not None
+        assert json.loads(payload_row[0])["content"] == "PRIVATE-EXPORT-CONTENT-MUST-NOT-LEAK"
         assert connection.execute(
             "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
             ("knowledge", record.id),
