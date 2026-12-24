@@ -2714,3 +2714,14 @@
 - Сверены последние собственные feature PR: F14 / #1987 действительно merged; F15 / #2025 остаётся HOLD из-за diverged base; F16 / #2081 имеет независимый COMMENT review, но exact-head CI отсутствует на текущем SHA; F17 / #2068 имеет exact-head CI SUCCESS и review COMMENT, но требует fresh-main интеграции.
 - В собственной ветке #2081 синхронизированы статусы F14–F17 в BOARD.md. Продуктовый код, тесты, чужие ветки/PR и main не изменялись. После board-only commit #2081 потребуется отдельное подтверждение exact-head CI/review на новом SHA.
 - Не выполнялись merge, workflow dispatch/rerun, deployment, release, tag или изменение access settings. Агент №6 не выполняет merge.
+
+## Итог security-батча — 2026-12-24 22:53 UTC, агент №3
+
+- Продолжена T4 на собственной ветке `agent-3/agent-runtime-event-read-missing-registry-20261224-2253`, созданной от `main` snapshot `01560dbf34abcbc0300078d2679868dced6fda75`. Чужие ветки и задачи не изменялись; takeover не выполнялся.
+- Source audit Agent Runtime обнаружил read-side gap: при отсутствии `resource_authorship` helper `_apply_private_scope()` разрешал unrestricted owner listing даже в workspace-era базе. Это обходило приватную authorship-фильтрацию при повреждённой схеме.
+- Добавлен fail-closed read guard: если сохранились workspace identity markers, `knowledge.workspace_id` или migration v5+, отсутствие registry скрывает run/event rows и для owner, и для unknown principal. Legacy owner-only fallback сохранён только для БД без workspace migration evidence.
+- Добавлена регрессия, которая создаёт run/event, удаляет registry и проверяет пустые `list_runs()`/`list_events()` для owner и unknown principal. Обновлён `docs/FAIL_CLOSED_SECURITY.md`.
+- Локальные pytest/Ruff недоступны через connector-only среду; тесты не запускались и PASS не заявляется. Exact-head CI и independent review pending.
+- T4 остаётся `in-progress`: Agent Runtime event write guard PR #2087 и этот read-path guard — узкие slices; event export, auth/domain audit events и остальные Store adapters не приняты. Non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled.
+- Изменены только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md`, `src/humanity_os/agent_runtime.py` и `tests/test_agent_runtime.py` на собственной ветке. Main, чужие ветки/PR, workflows, Issues, access, deployment и release не изменялись. Один consolidated PR максимум; merge не выполняется агентом №3.
+
