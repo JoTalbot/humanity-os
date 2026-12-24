@@ -239,3 +239,14 @@ states with durable workspace markers. This is a narrow Agent Runtime event
 write control only. It does not accept authentication audit events, domain
 events, event read/list/export, or the wider T4 matrix. Preserve non-owner
 `/v1/*` denial, loopback-only networking, and disabled collaborator access.
+
+
+### Pre-v5 ledger consistency
+
+A pre-v5 migration row is not sufficient evidence of a legacy database when
+workspace-era schema markers are present. The event-write guard rejects that
+combination unless the exact v5 authorship marker and registry are available.
+Legacy fallback is reserved for databases whose migration history and durable
+schema both remain pre-workspace. Regression coverage includes a retained v4
+ledger row alongside workspace tables and verifies that a rejected finish
+leaves all run and event rows unchanged.
