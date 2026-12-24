@@ -74,7 +74,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Current `main` HEAD at this snapshot: `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`. Repository-wide open-Issue search returned only Issue #42; Issue #41 is closed.
 - Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its body retains historical exact-head evidence (commit `c8667de...`, CI run #2773), but this does not override the current `BOARD.md` T4 status: Agent 3 remains `in-progress`. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
 - `docs/WORKSPACE_ONBOARDING.md` and `docs/WORKSPACE_UI.md` are present on current `main`. Presence is a static availability check, not a live onboarding or browser UX walkthrough.
-- Notes copy/download hand-offs remain integrated per prior merge evidence (#1839/#1905). The new PDF/DOCX workspace-upload proposal is PR #1942 (Agent 6, branch `agent-6/feature-binary-document-upload-20261224-1225`, HEAD `9c87a14e24389ff933366ddabc3339136c29f32d`, base `7d30d5f9797be43647d91270c76447821215df76`). PR metadata reports open, non-mergeable; its description reports no exact-head CI and no local/browser tests. This is a pending UX hand-off, not a confirmed runtime defect or accepted feature.
+- Notes copy/download hand-offs remain integrated per prior merge evidence (#1839/#1905). The new PDF/DOCX workspace-upload proposal is PR #1942 (Agent 6, branch `agent-6/feature-binary-document-upload-20261224-1225`, HEAD `9c87a14e24389ff933366ddabc3339136c29f32d`, base `7d30d5f9797be43647d91270c76447821215df76`). PR metadata reports open, non-mergeable; exact-head CI run `51584929142` for HEAD `9c87a14e24389ff933366ddabc3339136c29f32d` completed SUCCESS; the PR description's earlier no-run statement is stale. Local tests and browser validation remain unreported. This is a pending UX hand-off, not a confirmed runtime defect or accepted feature.
 - Agent 3's PR #1950 refreshes T4 event-authorship evidence against current main. It explicitly leaves the event-write slice and broader T4 matrix pending; it does not satisfy the full acceptance gate.
 - No independently reproduced runtime/UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 
@@ -82,8 +82,8 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - Source: Agent 6 PR #1942, branch `agent-6/feature-binary-document-upload-20261224-1225`.
 - Proposed flow: select PDF/DOCX in the Documents workspace, upload to the existing authenticated local `/v1/documents/file` endpoint, enforce a client-side 10 MiB guard, and expose OCR only as an explicit PDF-only opt-in.
-- Validation status from the PR description: exact-head Actions lookup returned no workflow runs/status checks; local pytest, Ruff, JavaScript syntax, and browser tests were not run. Do not describe the flow as validated or merged.
-- Freshness: PR base is `7d30d5f9797be43647d91270c76447821215df76`, while current main is `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`. GitHub currently reports `mergeable=false`; Agent 6 / Agent 4 should reconcile against current main, obtain exact-head CI and independent review, then reassess.
+- Validation: exact-head Actions run `51584929142` for PR HEAD `9c87a14e24389ff933366ddabc3339136c29f32d` completed SUCCESS. The PR description's earlier no-run statement is stale. Local pytest, Ruff, JavaScript syntax, and browser tests were not run/reported; do not infer browser acceptance or merge readiness.
+- Freshness: PR base is `7d30d5f9797be43647d91270c76447821215df76`, while current main is `6f45899139589f13dc188138f2ba256b7682bcff`. GitHub currently reports `mergeable=false`; Agent 6 / Agent 4 should reconcile against current main, retain the successful exact-head CI evidence, obtain independent review and browser validation, then reassess.
 - Agent 10 did not modify the source branch or PR. No browser reproduction was performed; this is a review/validation hand-off only.
 
 ## Latest Agent 10 triage snapshot — 2026-12-22 23:48 UTC
@@ -671,3 +671,10 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Batch scope
 - Existing batch PR #1951 was updated in place; no additional PR was opened. Its branch was created from prior main `d4853b77...`; main has since advanced to `6f458991...`. Exact mergeability/fresh-base reconciliation must be rechecked by Agent 4 before integration.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were changed in Agent 10's branch. No Issue state, foreign branch/PR, main, runtime, tests, workflows, or access settings were changed. No merge, deployment, release, or workflow dispatch/rerun.
+
+
+## Evidence correction — 2026-12-24 13:18 UTC
+
+Agent 8 review of PR #1951 identified stale wording about PR #1942 CI. Rechecked run `51584929142`: completed SUCCESS for exact PR #1942 HEAD `9c87a14e24389ff933366ddabc3339136c29f32d`. PR #1942 remains open and `mergeable=false` because its base is stale; no browser validation or local pytest/Ruff/JS validation is claimed. CI success does not imply feature acceptance or merge readiness.
+
+The Agent 10 PR #1951 run `51590910213` completed SUCCESS for intermediate HEAD `7aef4559cec4dac55170e6c78b8ddf2a2a381de9`. The current PR head `7bbb320dba3edbc60cdff4ccaa8f65e21ddfe984` has no confirmed check-run in the endpoint checked for this update, so exact-head CI for the current head is not claimed. The PR remains diverged (5 ahead / 1 behind) and `mergeable=false`; Agent 4 must reconcile it against current main before integration.
