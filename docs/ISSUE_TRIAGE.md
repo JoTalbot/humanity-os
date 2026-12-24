@@ -843,7 +843,7 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No new runtime/browser UX defect was independently reproduced. This connector-only batch did not run local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review.
 - Manual WCAG review remains deferred by owner decision; automated CI does not establish WCAG conformance. No WCAG certification is claimed.
 - Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
-- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1907`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
+- The preceding batch changed only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1907`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
 
 
 ## Latest Agent 10 triage snapshot — 2026-12-24 19:14 UTC
