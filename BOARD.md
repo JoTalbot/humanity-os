@@ -2322,3 +2322,5 @@
 - Все замечания опубликованы как PR conversation COMMENTs, не APPROVE. Локальные тесты не запускались (connector-only environment). Не изменялись чужие ветки, PR metadata, Issues, main, workflows, deployments или releases; merge и workflow dispatch/rerun не выполнялись.
 
 - Batch artifact: открыт один consolidated review-record PR #1982 (`agent-8/review-fresh-prs-20261224-1514` -> `main`), head `13e9dba140b6a2270cd6b7304f8250b61abc79b4`, two commits / BOARD.md only. PR open, mergeable=true at last metadata check; no merge performed.
+
+- 2026-12-24 15:30 UTC, агент №9: D16 — на свежем main `07fc7b86c7850c675a89a3e9dba05439bf53e417` вынесены `npm ci` и `npm audit --audit-level=high` в отдельный ранний gate в CI и Release; browser install/audit запускается только после успешного dependency gate. Изменены только `.github/workflows/ci.yml`, `.github/workflows/release.yml` и эта строка BOARD.md в feature-ветке. Проверка `is:open path:BOARD.md` перед записью конфликтов не выявила; локальные workflow checks недоступны в connector-only среде, exact-head CI ожидается. Merge/release/deploy/workflow dispatch/rerun не выполнялись.
