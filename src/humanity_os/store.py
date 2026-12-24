@@ -1035,7 +1035,11 @@ class KnowledgeStore:
                 # must have its own attribution row, or a deleted attribution
                 # could make private data invisible to the foreign-private guard.
                 for table in table_columns:
-                    if table not in available:
+                    # Authentication audit events are append-only security logs,
+                    # not resource-authorship-managed domain objects. They are
+                    # workspace-scoped for export filtering but intentionally do
+                    # not have resource_authorship rows.
+                    if table == "auth_audit_events" or table not in available:
                         continue
                     actual_columns = {
                         row["name"]
