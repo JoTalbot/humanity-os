@@ -312,3 +312,31 @@ def test_answer_context_and_citations_do_not_expose_private_documents_to_admin(t
     )
     assert validation.checks[0].status == "unverified"
     assert validation.checks[0].reason == "source_mismatch"
+
+
+def test_context_budget_includes_exact_fit_and_omits_one_character_over(tmp_path):
+    store = DocumentStore(tmp_path / "answer-context-budget-boundary.sqlite3")
+    exact_text = "needle " + ("x" * (128 - len("needle ")))
+    oversized_text = "needle " + ("y" * (129 - len("needle ")))
+    exact_document = store.create("exact-fit.txt", exact_text)
+    oversized_document = store.create("one-over.txt", oversized_text)
+
+    result = AnswerContextBuilder(store).build(
+        AnswerContextRequest(
+            query="needle",
+            max_chunks=10,
+            max_context_chars=128,
+            per_document_limit=2,
+        )
+    )
+
+    assert result.context_characters == 128
+    assert [source.document_id for source in result.sources] == [exact_document["id"]]
+    assert result.sources[0].excerpt == exact_text
+    assert [item.model_dump() for item in result.omitted] == [
+        {
+            "document_id": oversized_document["id"],
+            "chunk_id": oversized_document["chunks"][0]["id"],
+            "reason": "context_budget",
+        }
+    ]
