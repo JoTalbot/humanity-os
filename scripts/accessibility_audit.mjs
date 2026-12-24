@@ -139,6 +139,36 @@ async function verifyThemeModes() {
 }
 
 
+async function verifyWorkspaceTabArrowNavigation() {
+  const tabs = page.locator(".tabs [data-tab]");
+  await page.locator('[data-tab="overview"]').focus();
+  await page.keyboard.press("ArrowRight");
+  if (!(await page.locator("#tab-notes").isVisible()) ||
+      !(await page.locator('[data-tab="notes"]').evaluate(element => document.activeElement === element))) {
+    throw new Error("ArrowRight did not focus and activate the next workspace section.");
+  }
+  await page.keyboard.press("ArrowRight");
+  if (!(await page.locator("#tab-documents").isVisible())) {
+    throw new Error("Repeated ArrowRight did not advance to Documents.");
+  }
+  await page.keyboard.press("Home");
+  if (!(await page.locator("#tab-overview").isVisible()) ||
+      !(await page.locator('[data-tab="overview"]').evaluate(element => document.activeElement === element))) {
+    throw new Error("Home did not return focus and activation to Overview.");
+  }
+  await page.keyboard.press("End");
+  if (!(await page.locator("#tab-members").isVisible())) {
+    throw new Error("End did not focus and activate the last workspace section.");
+  }
+  await page.keyboard.press("ArrowLeft");
+  if (!(await page.locator("#tab-security").isVisible())) {
+    throw new Error("ArrowLeft did not move backward from the last workspace section.");
+  }
+  await page.locator('[data-tab="overview"]').click();
+  console.log("Browser workspace navigation regression passed: ArrowLeft/ArrowRight wrap; Home/End select boundaries and activate sections.");
+}
+
+
 async function verifyNotesSearchShortcut() {
   const overview = page.locator("#tab-overview");
   const notes = page.locator("#tab-notes");
@@ -371,6 +401,7 @@ try {
   await page.locator("#workspace-view").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
   await audit("overview");
+  await verifyWorkspaceTabArrowNavigation();
   await verifyNotesSearchShortcut();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
