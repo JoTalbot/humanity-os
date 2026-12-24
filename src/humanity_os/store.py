@@ -1035,6 +1035,45 @@ class KnowledgeStore:
             # they can manage the workspace itself. Until per-resource export
             # filtering is implemented, reject the whole export fail-closed.
             if "resource_authorship" in available:
+                # A present registry is not sufficient: every workspace row
+                # exported below must have its own attribution row. Otherwise
+                # deleting one authorship row could make a private resource
+                # invisible to the foreign-private guard and still export it.
+                for table in table_columns:
+                    if table not in available:
+                        continue
+                    actual_columns = {
+                        row["name"]
+                        for row in connection.execute(
+                            f'PRAGMA table_info("{table}")'
+                        ).fetchall()
+                    }
+                    if "workspace_id" not in actual_columns:
+                        continue
+                    resource_id_expression = (
+                        "resource.record_id || ':' || CAST(resource.revision AS TEXT)"
+                        if table == "knowledge_revisions"
+                        else "resource.document_id"
+                        if table == "document_sources"
+                        else "resource.id"
+                    )
+                    missing_authorship = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}" AS resource
+                            LEFT JOIN resource_authorship AS authorship
+                              ON authorship.resource_type = ?
+                             AND authorship.resource_id = {resource_id_expression}
+                             AND authorship.workspace_id = resource.workspace_id
+                            WHERE resource.workspace_id = ?
+                              AND authorship.resource_id IS NULL
+                            LIMIT 1''',
+                        (table, selected_workspace),
+                    ).fetchone()
+                    if missing_authorship is not None:
+                        raise PermissionError(
+                            "Workspace export requires complete resource authorship metadata"
+                        )
+
                 foreign_private = connection.execute(
                     """SELECT 1
                        FROM resource_authorship AS resource
