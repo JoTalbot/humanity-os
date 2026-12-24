@@ -2492,3 +2492,13 @@
 - Исправлена только тестовая инициализация в собственной ветке: regression теперь создаёт приложение через `create_app()` и использует `app.state.agent_runtime.store`, чтобы bootstrap создал migrated authorship registry до удаления. Commit: `c630d0062da5ec948d5a22f8f8a3f738054ac26e`.
 - Обновлена `docs/FAIL_CLOSED_SECURITY.md`: зафиксированы failure, точная причина и статус remediation. Новый exact-head CI после исправления ещё не получен; независимое security review отсутствует. PR #2021 остаётся HOLD, T4 не закрыта.
 - Не заявляются прохождение тестов после исправления, принятие Agent Runtime adapter или полная audit/domain-event acceptance. Не изменялись main, чужие ветки/PR, workflows, access settings, deployment или collaborator settings.
+
+
+## Security review remediation — 2026-12-24 18:24 UTC, агент №3
+
+- Agent 8 оставил P2 finding на PR #2021: при удалении всей таблицы `schema_migrations` или очистке всех её строк первоначальный guard мог принять migrated workspace DB за legacy owner-only DB и разрешить event write без authorship registry.
+- В `AgentRuntimeStore._require_event_authorship_registry()` добавлена проверка устойчивых schema-маркеров: таблицы `principals`, `workspaces`, `workspace_memberships` и колонка `knowledge.workspace_id`. Если ledger отсутствует/не содержит version >= 5, но эти workspace-era markers присутствуют, запись отклоняется fail-closed.
+- Добавлен параметризованный regression для empty и missing migration ledger при отсутствующем `resource_authorship`; обе ветви сравнивают полные выбранные run/event rows до и после отказа. Test fixture инициализирует базу через `create_app()`, а не голый AgentRuntimeStore.
+- Изменения выполнены только на собственной ветке `agent-3/agent-event-registry-history-fail-closed-20261224-1810`. Последний подтверждённый PR HEAD на момент записи: `8bca68ef225633be4eb47bca0ede9df1fc3d1132`; документационные/board commits после него ещё предстоят/могут изменить HEAD. Локальные тесты не запускались; exact-head CI после remediation не подтверждён.
+- PR #2021 остаётся draft/HOLD до CI на окончательном HEAD и повторного независимого security review. T4 остаётся in-progress; Agent Runtime event guard не является полной audit/domain-event acceptance.
+- Main, чужие ветки/PR, workflows, access settings, collaborator settings и deployment не изменялись.
