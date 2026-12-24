@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import itertools
 import os
 import sqlite3
 import statistics
@@ -70,7 +71,7 @@ def run_case(*, offload: bool, hold_seconds: float, busy_timeout: float) -> dict
                 raise RuntimeError("lock holder did not terminate")
             database.unlink(missing_ok=True)
 
-        gaps_ms = [(right - left) * 1000 for left, right in zip(ticks, ticks[1:])]
+        gaps_ms = [(right - left) * 1000 for left, right in itertools.pairwise(ticks)]
         if not gaps_ms:
             raise RuntimeError("ticker produced insufficient samples")
         return {
