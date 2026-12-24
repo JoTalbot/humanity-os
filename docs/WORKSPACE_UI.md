@@ -28,6 +28,11 @@ Session management is available only through an authenticated browser session, n
 ## Accessibility target
 The interface must conform to WCAG 2.2 AA. Current implementation includes semantic headings and labels, keyboard focus indicators, live status announcements, reduced-motion handling, responsive layouts, and text-only rendering of untrusted source content. These are implementation measures, not proof of conformance. Track the complete automated, keyboard-only, screen-reader, contrast, reflow, focus, and target-size verification in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
+
+## Password visibility controls
+
+Password fields on sign-in, invitation acceptance, and password-change forms expose a separate Show password / Hide password button. The control changes only the current input's display type, uses an explicit accessible name and pressed state, and does not submit the form or persist the password. Password autocomplete and authentication behavior remain unchanged.
+
 ## Limitations
 This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Binary PDF/DOCX upload is available from the Documents workspace; files are sent only to the loopback application and are limited to 10 MiB. Account recovery, MFA, multi-user roles, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
 
