@@ -239,3 +239,23 @@ This clarification documents the migration boundary; it does not claim that
 the Agent Runtime fix, audit/domain-event family, or full T4 resource matrix
 has been accepted. Keep non-owner `/v1/*` denied, the service loopback-only,
 and collaborator access disabled.
+
+## Implementation status for the migration-marker boundary — review clarification, 2026-12-24
+
+The migration-5 rule above is the required target contract; this documentation-only
+PR does not implement that contract across the stores. In the current implementation
+reviewed for this PR, `KnowledgeStore` paths in
+`src/humanity_os/store.py` and `ClaimGraphStore.create_relation()` in
+`src/humanity_os/claim_graph.py` still contain missing-authorship predicates
+keyed to the existence of `schema_migrations` rather than an applied version-5
+migration record. The related store and workspace-export predicates are also
+migration work items; this PR changes no runtime predicate and does not accept
+any of those adapters or export behavior.
+
+Each affected path must be updated separately to distinguish an empty/pre-v5
+migration ledger from a database where migration 5 was applied and the registry
+was subsequently removed. That implementation requires focused bootstrap and
+post-migration regressions, denied-operation state-preservation assertions where
+writes are involved, exact-head CI, and independent review. Until those gates are
+met, the relevant adapters/export paths remain **pending or partial, not accepted**;
+T4 remains in progress and the non-owner `/v1/*` gate stays enabled.
