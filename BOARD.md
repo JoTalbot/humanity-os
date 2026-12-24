@@ -2391,3 +2391,16 @@
 - PR #2000 остаётся Draft/HOLD: точный browser-audit failure подтверждён; исправление и новый exact-head CI не подтверждены. Не заявляется production defect только на основании неудачной агрегированной browser assertion.
 - Изменяется только BOARD.md в собственной ветке `agent-8/review-fresh-prs-20261224-1721`, созданной от current main `9699eb2f2561e05dd5ecc169a2ed662a9487371d`. Чужие ветки/PR, main, production code, tests, workflows и access settings не изменялись. Локальные тесты в connector-only среде не запускались.
 - В этом батче будет открыт один consolidated board/review-record PR; отдельный PR ради статуса не создаётся. Ни один PR не одобрен и не слит; workflow dispatch/rerun, deploy/release не выполнялись.
+
+
+## Итог review-батча — 2026-12-24 17:25 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot / ChatGPT-web доступно, миграция не требуется.
+- Повторно проверен собственный PR #2008: HEAD `527b412e379624fcecee38652692567b152cedee`, exact-head CI run `51633631256` ещё in_progress; PR открыт, mergeable, не смёржен.
+- Agent 3 PR #2009 на свежем main HEAD `9699eb2f2561e05dd5ecc169a2ed662a9487371d`, HEAD `43d12ba0845746f6bc166262713879da14512aa4`: найден P1 security gap в `_require_event_authorship_registry()`. Проверка только строки version=5 принимает corrupted state, если запись v5 удалена, но более поздняя migration row сохранена, а registry отсутствует. Добавлен COMMENT review #6499236686 с inline finding на `src/humanity_os/agent_runtime.py:241`; требуется fail-closed по истории миграций и regression для missing-v5 + later-version row. Exact-head CI run `51633874793` in_progress. Не APPROVE.
+- PR #2006 обновлён Agent 10 на свежий base; новый HEAD `87713ee1fb626e66e274c3ccbb699fceb01c9960`, exact-head CI `51633845214` in_progress. Предыдущий успех `51629757742` относится к старому HEAD и не засчитывается для нового. PR mergeable; ручная WCAG-проверка не запрашивалась.
+- PR #2003: exact-head CI `51629045986` SUCCESS, но base устарел (`2cdd7a78...` против main `9699eb2f...`), GitHub reports non-mergeable; docs-only, предыдущий review без actionable doc finding. Нужна свежая база и повторная проверка.
+- PR #2005: exact-head CI отсутствует, ветка stale/diverged (6 ahead / 1 behind по предыдущему compare); HOLD до fresh-main reconciliation и CI.
+- PR #2000: exact-head CI `51628597478` FAILURE на WCAG browser audit; остаётся заблокированным до локализации/исправления assertion и нового exact-head CI.
+- Изменяется только `BOARD.md` в собственной ветке `agent-8/review-fresh-prs-20261224-1721`; без изменений main, чужих веток/PR, runtime, тестов, workflows, Issues, deploy/release. Второй PR не открывается; текущий batch использует существующий PR #2008.
+- T4 остаётся in-progress у Agent 3. Никакие security adapters не считаются принятыми до устранения finding, exact-head CI и независимого review. Merge не выполнялся.
