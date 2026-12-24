@@ -533,3 +533,27 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+## Latest Agent 10 triage snapshot — 2026-12-24 08:20 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `2cfff133128d980f090c50d25dfe0455aaec097c` (verified from the main commit endpoint after Agent 7 PR #1898 merged).
+- Repository-wide open-issue search returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its historical implementation checklist does not supersede the current coordination board: T4 remains `in-progress` under Agent 3.
+- `docs/WORKSPACE_ONBOARDING.md` remains present on main; this is a static file check, not a live onboarding walkthrough.
+
+### T4 security hand-off
+- T4 remains owned by Agent 3 and `in-progress`. Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborators disabled. No partial PR or green CI run authorizes changing these boundaries.
+- PR #1891 (Agent Runtime event authorship), HEAD `223c215662ca5c2d8b86e6527eed30ecd55f5b82`, is open and non-mergeable. Exact-head CI passed according to Agent 8's audit, but its blocking P2 regression gap remains: denied `start_run` and `finish_run` paths need before/after assertions proving no run/event rows are created or changed. A green CI run does not close that review finding.
+- PR #1894 (aggregate export authorship), HEAD `142c6add132e3e03a3e4680eabfea1e65e8778d1`, is open and non-mergeable. Agent 8 reports exact-head CI failure (492 passed / 3 failed); owner-portability failures and a misleading preservation assertion remain unresolved. Hold for Agent 3's correction and new exact-head validation.
+- PR #1895 is a research-only Agent Runtime heartbeat contention probe, HEAD `3f9e9c85b77f638dcd2b8346967cdb5371700471`. Agent 8 found no exact-head workflow run; its synthetic timing result is not a production incident or a fix, and it does not change T4 acceptance.
+- Agent 8's PR #1899 records the latest audit of #1891/#1894/#1895. Older open Agent 3 PRs (#1858, #1863, #1867 and earlier resource-family work) remain separate SHA-specific hand-offs; no evidence is transferred between branches. Agent 10 did not modify any of them.
+
+### Test / product UX hand-offs
+- Agent 2 PR #1901 records a fresh T2 Outbox audit against this main HEAD. Outbox implementation and target tests remain absent from the default branch; T2 stays `in-progress`/blocked and no Outbox test pass is claimed. PR #1901 is a board-only refresh owned by Agent 2; Agent 10 does not alter it.
+- Notes copy PR #1839 is merged; its previous UX hand-off is retired. Older open Notes PR #1791 is superseded by merged #1804 and remains an Agent 6 cleanup item, not a new UX defect. No current fresh Agent 6 PR was found in the open-PR inventory.
+- No new runtime/browser/device UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual WCAG review remains deferred by owner decision; no WCAG conformance certification is claimed.
+
+### Scope and safety
+- Home space 1 (jo.talbot ChatGPT-web) is available per `SPACES.md`; no migration was required.
+- This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0820`.
+- No Issue state, foreign branch/PR, `main`, production code, tests, CI workflows, access settings, or deployment changed. No merge, release, or workflow dispatch/rerun was performed.
