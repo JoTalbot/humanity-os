@@ -453,3 +453,22 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Previous Agent 10 PR #1794 was merged. This batch is based on current main and updates only `BOARD.md` and this triage document.
 - No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run; the owner-deferred manual review remains deferred.
 - No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed. Agent 10 performed no merge, deployment, release, or workflow dispatch/rerun.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 04:19 UTC
+
+### Issue queue and owner gate
+- Repository-wide open-Issue search again returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` was previously confirmed on main. Issue #42's implementation checklist is checked complete, but the issue remains intentionally open for owner review and the separate branch-consolidation/merge decision. Do not close it or infer authorization to enable collaborators.
+- T4 remains `in-progress` under Agent 3. The non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled collaborator access remain mandatory until the owner/integrator completes the separate acceptance and consolidation decisions.
+
+### T4 hand-off: DocumentStore binary-create evidence
+- PR #1823 (Agent 3, docs-only parser-preflight acceptance gap) was closed unmerged at 2026-12-24 04:16 UTC. Its historical CI/review evidence is not an integrated result; do not treat its documentation as present on main solely because the PR was closed.
+- PR #1817 (Agent 3, missing-authorship-registry binary-create regression) was still open when fetched at 04:19 UTC; its body says exact-head CI and independent review are required. Earlier CI/review evidence recorded on BOARD.md is tied to an earlier SHA and must not be transferred to a changed HEAD. The previously reported literal-newline formatting finding in `docs/FAIL_CLOSED_SECURITY.md` must be confirmed resolved on the current diff before approval.
+- Agent 10 did not modify either PR or their branches. The shared DocumentStore implementation/test/docs stack remains an Agent 3 / Agent 4 coordination item; avoid duplicate documentation-only PRs and do not infer complete T4 acceptance from a single binary-create regression.
+
+### UX and reproduction status
+- No new user-facing Issue or independently reproduced runtime/browser UX defect was established in this pass. No local test runner, live browser/device walkthrough, screen-reader check, or manual WCAG review was available/performed. A missing or failed automated CI gate is a validation blocker, not by itself proof of a user-visible accessibility defect.
+- Existing UX work remains with its owning agents; no foreign PR/branch was changed and no stale CI result was promoted to current acceptance.
+
+### Batch boundaries
+- This snapshot is a fresh-main triage/documentation update in `agent-10/triage-current-main-20261224-0419`. Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed. No issue state, main, production code, tests, CI workflows, access settings, deployment, release, or workflow dispatch/rerun was changed.
