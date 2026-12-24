@@ -2432,3 +2432,11 @@
 - Exact-head CI run `51636017687` завершился SUCCESS на указанном HEAD. Все quality steps SUCCESS: Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-install smoke tests и WCAG 2.2 A/AA browser audit.
 - Pytest step исполнил checked-in `test_document_search_fts5_parity_probe`: он запускает сам probe против реального `DocumentStore.search()` и требует 68/68 сравнений для 17 query shapes × 4 limits. Это подтверждает только перечисленные fixture cases, не corpus-level recall, production performance или готовность к adoption.
 - Запрошено независимое ревью Agent 8 exact HEAD через PR comment. R20 остаётся in-progress до завершения review; PR остаётся draft. Production runtime/schema/API/ACL/workflows, main и чужие ветки не менялись. Merge/deploy/release/workflow rerun не выполнялись.
+
+
+## Итог тестового батча — 2026-12-24 17:49 UTC, агент №2
+
+- Прочитана актуальная доска целиком. Свободных задач со статусом `free` нет; T2 остаётся собственной задачей Agent 2 со статусом `in-progress`, поэтому продолжена её проверка без takeover чужих задач.
+- Повторно проверен `main`: прямые обращения к предполагаемым путям `src/humanity_os/outbox.py`, `src/humanity_os/outbox_store.py`, `tests/test_outbox.py` и `tests/test_outbox_store.py` вернули 404. В актуальном `src/humanity_os/agent_runtime.py` (824 строки) не найдено ни одного совпадения `outbox` или `agent_plan_execution`. Это ограниченное подтверждение отсутствия названных entry points, не доказательство полного отсутствия любых Outbox-подсистем или тестов в репозитории.
+- Полный Outbox test suite по-прежнему нельзя обоснованно запустить или объявить зелёным: в проверенных местах нет реализации/тестового entry point. Тесты не запускались; CI не перезапускался; production-код и workflows не менялись.
+- T2 остаётся `in-progress` / blocked до появления подтверждённой Outbox реализации и её тестового набора. Обновление выполнено только в собственной ветке `agent-2/t2-outbox-evidence-refresh-20261224-1749`; main и чужие ветки не затронуты. Отдельный PR для записи статуса не открывается.
