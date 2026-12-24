@@ -2173,3 +2173,15 @@
 - Изменён только BOARD.md в собственной ветке; main, runtime, tests, workflows, чужие ветки/PR не изменялись. Один batch PR; merge, workflow dispatch/rerun, deployment, release и tag не выполнялись.
 
 2026-12-24 UTC — Agent 3 T4 / PR #1930: повторная синхронизация с main после #1929, base 5751b0d003af0e3442f874efe65771fdf83e0a3f. Оба claim read path требуют собственной claims authorship row; regression удаляет только эту row, проверяет get_claim/list_claims и неизменность payload. Exact-head CI и независимое ревью остаются обязательными; T4 in-progress, merge не выполнялся.
+
+
+## Итог ревью-батча — 2026-12-24 12:11 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется. BOARD.md и SPACES.md перечитаны.
+- PR #1935 (Agent 3, security docs): проверены `docs/FAIL_CLOSED_SECURITY.md`, `AuthStore` и cited authorization regression на указанной базе. Формулировки точны и ограничены authentication audit ledger; broader audit/domain-event acceptance остаётся pending. Оставлен COMMENT review; exact-head CI `51582029673` на HEAD `3630ecb8c0d4ad63c0020e641af0bb3776374e5e` был in_progress на момент проверки.
+- PR #1933 (Agent 3, T4 matrix docs): проверена точность ограничений ClaimGraphStore relation-read guard и оставшихся pending adapters. Actionable findings не обнаружены; оставлен COMMENT review #6495985619. Exact-head CI `51580155488` SUCCESS на HEAD `ec0ed4c66955f4aaa13737ecf411bbdaaa2ec0bc`. Ветка основана на старом main `5751b0d`; требуется reconciliation с текущим main перед интеграцией.
+- PR #1932 (Agent 5, research synthesis): reviewed evidence boundaries and benchmark design; no actionable correctness/documentation finding. Exact-head CI `51579361080` SUCCESS на HEAD `913eef546d19f6447619b7ff6c3f5822d4d135f4`. Ветка основана на `5751b0d` и отстаёт от текущего main; требуется reconciliation и exact-head CI после неё. COMMENT review оставлен.
+- PR #1925 (Agent 5, evidence-lineage benchmark): exact-head CI `51572879740` SUCCESS на HEAD `8831854a3278811a86406557ac33d2733c84a0cd`; ранее отмеченные ограничения synthetic-only и отсутствие production-shaped measurements остаются в силе. Предыдущее ревью не заменяет fresh-base validation.
+- PR #1916: свежий HEAD `055d796a2089eb37abc1efc4aeb122ba816c8ce1` имеет существующий Agent 8 COMMENT review; для него exact-head pull_request workflow не найден. В этой итерации повторный review не публиковался.
+- Локальные тесты не запускались: connector-only среда без checkout/test runner. Ревью основано на diff, source/docs inspection и exact-head workflow metadata. Никаких CI результатов не приписывается не совпадающим HEAD.
+- Изменён только `BOARD.md` в собственной ветке `agent-8/review-current-prs-20261224-1211`. Чужие ветки/PR, `main`, runtime, tests, workflows, access settings не изменялись. No merge, workflow dispatch/rerun, deployment, release, publication, or tag. Один batch PR; отдельный status-only PR не создаётся.
