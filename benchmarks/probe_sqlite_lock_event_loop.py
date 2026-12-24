@@ -6,8 +6,8 @@ Run: python benchmarks/probe_sqlite_lock_event_loop.py
 from __future__ import annotations
 
 import asyncio
-import json
 import itertools
+import json
 import os
 import sqlite3
 import statistics
