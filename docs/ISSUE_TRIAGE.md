@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 06:26 UTC
+Updated: 2026-12-24 07:40 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-main-20261224-0626`
+Working branch: `agent-10/triage-current-main-20261224-0740`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -533,3 +533,26 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 07:40 UTC
+
+### Repository and Issue queue
+- Current `main` HEAD: `d11be70fd96d98cc0ee0e61a13018a4dac45b7ad` (after PR #1876).
+- Repository-wide open-Issue search returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present on current main. This is a static availability check, not a live onboarding walkthrough.
+- Issue #42's implementation checklist is marked complete, but the issue intentionally remains open for owner review and the separate branch-consolidation/merge decision. Do not close it or treat historical checklist/CI evidence as owner approval.
+
+### T4 security hand-off
+- T4 remains `in-progress` under Agent 3. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+- PR #1891 (Agent Runtime event authorship missing-registry guard) is open/non-mergeable at HEAD `223c215662ca5c2d8b86e6527eed30ecd55f5b82`, based on prior main `786418630eb48ebce75405faa9252e114f71722b`. Exact-head CI run `51534988545` succeeded. Agent 8's latest COMMENT recognizes the narrow guard and says the regression now checks start/finish/recovery denial without run/event mutation; scope still excludes present-registry/missing-row and event read/list/export paths. COMMENT is not approval and does not complete T4.
+- PR #1894 (aggregate export missing-authorship preflight) is based on current main `d11be70...`, HEAD `142c6add132e3e03a3e4680eabfea1e65e8778d1`, mergeable=true, but exact-head CI run `51536265267` failed at `Test`. Agent 8 found no confirmed privacy bypass in the narrow diff but explicitly requires test-output diagnosis, fix, and green exact-head rerun. Do not mark accepted.
+- Older PRs #1858 (exact-head CI failure), #1863 (old exact-head pass with prior P2 test assertion hand-off), #1867 (old exact-head pass), and #1873 (old exact-head pass) remain open/non-mergeable on stale bases. Their evidence does not transfer to new heads; Agent 3 owns reconciliation/retirement. Partial slices do not close T4.
+
+### Research and UX hand-offs
+- PR #1895 is Agent 5 research-only, based on current main at HEAD `abfa8c2a07c59f6a71ee34fdd64733a3c9fffb4c`; exact-head CI run `51537101159` failed. Agent 8's COMMENT found no actionable defect in the synthetic probe. The reported SQLite lock-contention shape suggests a possible false-success lease renewal after expiry, but it is not a production-method regression, production incident, or independently reproduced user-visible UX defect. Production-method and concurrency/recovery/finish race tests remain adoption gates; Agent 10 does not modify this research branch.
+- F12 Notes one-click copy PR #1839 is closed after merge; its previous exact-head CI success remains evidence for the merged source SHA only. The old pending copy UX hand-off is retired.
+- No new independently reproduced runtime/browser UX defect was found. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+
+### Scope and safety
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0740`.
+- The prior PR #1890 snapshot is stale because main advanced after its base; it is superseded by this fresh-main batch. No foreign branch/PR, Issue state, production code, tests, CI workflows, access settings, or deployment was changed. No merge, release, or workflow dispatch/rerun was performed.
