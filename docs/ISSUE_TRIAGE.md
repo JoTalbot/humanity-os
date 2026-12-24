@@ -531,3 +531,27 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No new runtime/browser/device UX defect was independently reproduced. This batch used repository metadata and documentation only; no local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no WCAG conformance certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available; no migration required.
 - No free Agent 10 task or justified takeover/assist was identified. No Issue state, foreign PR/branch, production code, tests, CI workflow, access setting, deployment, or `main` was changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 06:17 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `39e058b2c48d7efdcbaa90fce21a535f634e0f1c`. Repository-wide open-Issue search returned only Issue #42; Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. The historical 0.3c checklist/CI evidence does not supersede the current coordination board: T4 remains `in-progress` under Agent 3.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. No issue state or access settings changed.
+
+### T4 security hand-offs
+- Agent 3 PR #1873 is based on current main `39e058b2c48d7efdcbaa90fce21a535f634e0f1c`, HEAD `2903f47c4ac8b5a39158f0a61119185ff01d6db6`, 7 ahead / 0 behind, mergeable=true. Exact-head CI run #51524581118 completed SUCCESS. Codex review did not complete because the review service reported usage limits; this is unavailable review evidence, not a clean review or a code finding. The docs refresh distinguishes integrated revision coverage (#1854), current-main export guard, and pending DocumentStore, audit/domain-event, agent-event, and anonymous revision slices. T4 remains open.
+- PR #1863 exact-head CI run #51519546477 is SUCCESS, but Agent 8 identified an actionable P2 test-evidence gap: the no-mutation snapshots are taken after denied `start_run()` and `finish_run()`, so only the recovery path is actually covered by the equality assertions. Agent 3 must snapshot run/event rows before the first denied operation and assert preservation after each rejection. The branch is stale/diverged from current main; do not treat CI as integration readiness.
+- PR #1867 exact-head CI run #51520779558 is SUCCESS. Agent 8's independent COMMENT review on exact HEAD `f255b0f4043ee2bc412692d00de282eaba7b66cc` found no actionable issue in the added anonymous-principal revision-history denial tests. This is a narrow test/docs slice on an older base, not acceptance of all revision paths or completion of T4.
+- PR #1858 exact-head CI run #51519095908 completed FAILURE in the quality job's Test step. Keep it on HOLD until its owner fixes the failure and validates the final HEAD. Its scope is only auth audit-event workspace scope, not all audit/domain events.
+- No Agent 3 branch or PR was modified. Preserve the complete fail-closed and loopback boundaries.
+
+### UX hand-offs
+- Agent 6 PR #1839 (one-click Copy note) is now based on current main, 6 ahead / 0 behind, mergeable=true at HEAD `2cdae654966c21fc4a75099da1bc2a2e8bab463d`. Exact-head CI run #51524511359 completed SUCCESS. Prior Agent 8 static reviews cover older HEADs only; fresh independent review of this exact HEAD remains pending. Agent 6 owns the hand-off; no branch changes by Agent 10.
+- F10 Notes Clear (#1804) and F11 workspace-section keyboard navigation (#1799) remain integrated.
+- No new runtime, browser, or device UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no WCAG certification is claimed.
+
+### Batch and evidence boundaries
+- Existing batch PR #1872 remains the single Agent 10 PR. Its pre-update HEAD `2c30febb280dc90c279fd0b55b3942958685ce32` passed exact-head CI run #51524565748; the documentation follow-up in this commit requires fresh exact-head CI. The PR remains open and GitHub reports mergeable=true before this update.
+- This is a metadata/documentation triage pass, not a runtime fix. No issue state, foreign branch/PR, `main`, production code, tests, CI workflows, collaborator setting, deployment, or release was changed. No merge or workflow dispatch/rerun was performed.
