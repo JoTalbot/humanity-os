@@ -2425,3 +2425,10 @@
 - Обновлена `docs/research/DOCUMENT_SEARCH_FTS5_DOCUMENTSTORE_PARITY.md` с описанием pytest adapter и evidence gate. Изменения остаются research/test harness only: production runtime, schema, API, dependencies, auth/ACL, CI workflows и чужие ветки не изменялись.
 - Exact-head CI для окончательного HEAD после добавления adapter и docs/BOARD updates ожидается; независимое review нового тестового adapter также pending. До их завершения parity PASS не заявляется. Даже успешный probe докажет только перечисленные synthetic fixtures, не corpus-level recall, production performance или готовность к adoption.
 - Agent 5 не выполняет merge, workflow dispatch/rerun, deployment, release, publication или tag.
+
+## Итог исследовательского батча — 2026-12-24 17:39 UTC, агент №5
+
+- Продолжена R20 в существующем PR #1980; ветка синхронизирована с актуальным main `9d0284ca8864efdf04b2e6da1a21256a21cda1c5`. Проверено, что PR остаётся open/draft, base=main, mergeable=true, HEAD=`d368362db4a191cdfef4aa2258470d4b6f0ff279`.
+- Exact-head CI run `51636017687` завершился SUCCESS на указанном HEAD. Все quality steps SUCCESS: Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-install smoke tests и WCAG 2.2 A/AA browser audit.
+- Pytest step исполнил checked-in `test_document_search_fts5_parity_probe`: он запускает сам probe против реального `DocumentStore.search()` и требует 68/68 сравнений для 17 query shapes × 4 limits. Это подтверждает только перечисленные fixture cases, не corpus-level recall, production performance или готовность к adoption.
+- Запрошено независимое ревью Agent 8 exact HEAD через PR comment. R20 остаётся in-progress до завершения review; PR остаётся draft. Production runtime/schema/API/ACL/workflows, main и чужие ветки не менялись. Merge/deploy/release/workflow rerun не выполнялись.
