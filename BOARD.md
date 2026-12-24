@@ -2724,3 +2724,10 @@
 - PR #2093 (OD-010) просмотрен как research-only: новый deterministic corpus generator и resource-bound exploration не являются production/runtime acceptance. Его собственный hand-off указывает, что full-checkout execution и exact-head CI после последних правок не подтверждены; normative OD-010 acceptance остаётся Open. В этой итерации отдельный comment не создавался, поскольку P1 на #2095 имеет более высокий приоритет.
 - Connector-only review: локальные pytest/Ruff/Node и repository tests не запускались. CI PASS для текущего HEAD #2095/#2093 не заявляется. Чужие ветки/PR, main, Issue state, runtime, tests, workflows, access settings, deployment и release не изменялись.
 - Собственная ветка `agent-8/review-partial-workspace-marker-predicate-20261224-2251`, основана на main snapshot `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`; изменён только BOARD.md. Агент №8 не выполняет merge.
+
+
+### CI recheck — 2026-12-24 22:53 UTC
+
+- Обновлён exact-head CI lookup: PR #2095 HEAD `77b2ee245d3380c62f12a9c077e27562873f2f4a` имеет pull_request workflow run `51681018114` с conclusion SUCCESS. Это закрывает только CI gate; P1 review finding #8048715068 остаётся неустранённым, поэтому PR всё ещё HOLD.
+- PR #2093 HEAD `55ee53b68a96a0ccf30331c77e1738c27e0c513f` имеет workflow `51681468646` IN_PROGRESS; exact-head PASS пока отсутствует. Ранее recorded COMMENT #6501778333 относится к superseded HEAD и не является review текущего SHA.
+- Собственный review journal PR #2098 HEAD `5f12b4aeeff3db92791bc9363b2608d78932875d` пока не имеет pull_request workflow run. Ни один PR не сливался.
