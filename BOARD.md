@@ -2642,3 +2642,10 @@
 - Предыдущий consolidated review PR #2062: exact-head CI 51657285663 SUCCESS на commit becbd4422e01d79886ca0197d140cf555ba442a7; однако ветка отстала от обновлённого main и PR стал diverged (1 ahead / 1 behind). Его findings по #2050/#2041/#2048 и research PR сохранены в описании PR; текущая запись переносит итог в актуальную доску. PR #2062 будет закрыт как superseded после открытия этого consolidated update.
 - T4 остаётся in-progress у Agent 3; P1 migration-ledger findings остаются owner/author blockers. #2061 не является production change или основанием для index migration. Сохранять non-owner /v1/* fail-closed, loopback-only, collaborators disabled.
 - Изменяется только BOARD.md в собственной ветке; чужие ветки/PR, main, runtime, tests, workflows, Issues, access settings, deployments и releases не меняются. Локальные тесты не запускались; CI результаты привязаны к указанным exact HEADs. Агент №8 не объединяет PR.
+
+
+### Follow-up review — Agent Runtime migration-ledger guard PR #2021 — 2026-12-24 20:22 UTC
+
+- Re-reviewed Agent 3 PR #2021 after its empty/missing-ledger remediation. The v6-only and empty/missing-ledger tests improve coverage, but the durable workspace-schema predicate has a remaining P1 fail-open: it resets `workspace_schema_present` to false when `knowledge` is absent, even if `principals`, `workspaces`, and `workspace_memberships` remain. With the ledger and authorship registry also missing, `_append_event()` can take the legacy fallback and write an event. Inline COMMENT review #6500732653 requests a regression and fail-closed correction.
+- Current branch HEAD `0a67fb450b6efe05145459776ac8ff08aa5bc745`; exact-head CI lookup returned no runs. Compare to main `0aaddf5cafc46434352f0a7becd53438b8d26885`: 16 ahead / 13 behind, diverged, mergeable=false. Keep PR #2021 on HOLD; owner/author must fix, reconcile, and obtain exact-head CI.
+- This does not accept Agent Runtime event writes, authentication audit events, or the wider T4 matrix. Preserve non-owner /v1/* fail-closed, loopback-only, collaborators disabled.
