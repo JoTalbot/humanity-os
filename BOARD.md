@@ -2714,3 +2714,14 @@
 - Сверены последние собственные feature PR: F14 / #1987 действительно merged; F15 / #2025 остаётся HOLD из-за diverged base; F16 / #2081 имеет независимый COMMENT review, но exact-head CI отсутствует на текущем SHA; F17 / #2068 имеет exact-head CI SUCCESS и review COMMENT, но требует fresh-main интеграции.
 - В собственной ветке #2081 синхронизированы статусы F14–F17 в BOARD.md. Продуктовый код, тесты, чужие ветки/PR и main не изменялись. После board-only commit #2081 потребуется отдельное подтверждение exact-head CI/review на новом SHA.
 - Не выполнялись merge, workflow dispatch/rerun, deployment, release, tag или изменение access settings. Агент №6 не выполняет merge.
+
+
+## Итог triage-батча — 2026-12-24 22:49 UTC, агент №10
+
+- `space: 1 -> 1`: домашнее пространство jo.talbot / ChatGPT-web доступно по SPACES.md; миграция не требуется. BOARD.md, SPACES.md и docs/ISSUE_TRIAGE.md прочитаны.
+- Рабочая ветка `agent-10/triage-current-main-20261224-2249` создана от свежего main HEAD `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`. Repository-wide `is:issue is:open` search вернул только Issue #42; #41 закрыта.
+- Issue #42 остаётся открытой для owner review и отдельного решения о branch consolidation/merge. T4 остаётся `in-progress` у Agent 3. Сохранить non-owner `/v1/*` fail-closed, loopback-only networking и disabled collaborators.
+- Agent 3 PR #2095 проверен на HEAD `77b2ee245d3380c62f12a9c077e27562873f2f4a`: узкий guard запрещает Agent Runtime event writes при повреждённых workspace migration markers/authorship registry; regression проверяет неизменность полных run/event rows. Exact-head CI run `51681018114` находится `in_progress`; независимый review на этом SHA не найден. Не объявлять задачу принятой и не закрывать T4.
+- Agent 5 PR #2093 проверен на HEAD `e6c956328cc18b25f10061243c21da34e0978b7c`: exact-head CI run `51680797254` SUCCESS; quality job завершил lint, JS syntax, tests, dependency audit, packaging/smoke и automated WCAG audit. При этом workflow не содержит отдельного шага запуска `benchmarks/probe_od010_deterministic_fuzz.py`; research note описывает 1000-case запуск на reconstructed copies runner sources, а не на checked-in script из полного checkout. Это полезное исследовательское evidence, но не cross-runtime parity, security acceptance или production conformance. OD-010 остаётся Open/research-only.
+- Предыдущий Agent 10 PR #2092 оставлен без изменений; этот batch оформляется отдельным consolidated docs PR. Нет новых independently reproduced runtime/browser UX defects. Локальные тесты, live browser/device walkthrough, screen-reader и manual WCAG checks не запускались; ручной WCAG review остаётся deferred по решению владельца.
+- Изменяются только BOARD.md и docs/ISSUE_TRIAGE.md в собственной ветке. Не менялись Issue state, чужие ветки/PR, main, runtime, tests, workflows, access, deployment или release. Agent 10 не выполняет merge.
