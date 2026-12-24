@@ -1,4 +1,4 @@
-"""Probe asyncio.wait_for when a provider suppresses task cancellation.
+"""Compare asyncio.wait_for and asyncio.timeout with cancellation-suppressing providers.
 
 Run with: python benchmarks/probe_model_gateway_timeout_cancellation.py
 This is a synthetic event-loop experiment, not a provider or production benchmark.
@@ -9,7 +9,11 @@ import argparse
 import asyncio
 import json
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
+
+TimeoutMode = str
+ProviderCall = Callable[[], Awaitable[str]]
 
 
 async def cooperative_provider() -> str:
@@ -17,68 +21,101 @@ async def cooperative_provider() -> str:
     return "unexpected"
 
 
-async def cancellation_suppressing_provider(
-    cancellation_seen: asyncio.Event, release: asyncio.Event
+async def _call_with_timeout(
+    mode: TimeoutMode, provider: ProviderCall, timeout_seconds: float
 ) -> str:
-    try:
-        await asyncio.sleep(60)
-    except asyncio.CancelledError:
-        cancellation_seen.set()
-        # Deliberately violate the usual cancellation-cooperation expectation.
-        await release.wait()
-        return "late-result-after-cancellation"
+    if mode == "wait_for":
+        return await asyncio.wait_for(provider(), timeout=timeout_seconds)
+    if mode == "timeout_context":
+        async with asyncio.timeout(timeout_seconds):
+            return await provider()
+    raise ValueError(f"Unknown timeout mode: {mode}")
 
 
-async def run_probe(timeout_seconds: float, release_delay: float) -> dict[str, Any]:
-    cooperative_started = time.perf_counter()
+async def _probe_cooperative(mode: TimeoutMode, timeout_seconds: float) -> dict[str, Any]:
+    started = time.perf_counter()
     try:
-        await asyncio.wait_for(cooperative_provider(), timeout=timeout_seconds)
+        await _call_with_timeout(mode, cooperative_provider, timeout_seconds)
     except TimeoutError:
-        cooperative_elapsed = time.perf_counter() - cooperative_started
+        elapsed = time.perf_counter() - started
     else:
-        raise AssertionError("cooperative provider unexpectedly completed")
+        raise AssertionError(f"{mode} did not time out a cooperative provider")
+    return {
+        "timeout_seconds": timeout_seconds,
+        "elapsed_seconds": round(elapsed, 6),
+        "timed_out": True,
+    }
 
+
+async def _probe_suppressed_cancellation(
+    mode: TimeoutMode, timeout_seconds: float, release_delay: float
+) -> dict[str, Any]:
     cancellation_seen = asyncio.Event()
     release = asyncio.Event()
+
+    async def provider() -> str:
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            cancellation_seen.set()
+            # Deliberately violate the usual cancellation-cooperation expectation.
+            await release.wait()
+            return "late-result-after-cancellation"
+
     started = time.perf_counter()
     task = asyncio.create_task(
-        asyncio.wait_for(
-            cancellation_suppressing_provider(cancellation_seen, release),
-            timeout=timeout_seconds,
-        )
+        _call_with_timeout(mode, provider, timeout_seconds)
     )
+    try:
+        await asyncio.wait_for(
+            cancellation_seen.wait(), timeout=max(1.0, timeout_seconds * 10)
+        )
+        await asyncio.sleep(release_delay)
+        pending_after_timeout = not task.done()
+        elapsed_before_release = time.perf_counter() - started
+        release.set()
+        late_result = await asyncio.wait_for(task, timeout=1.0)
+        total_elapsed = time.perf_counter() - started
+    finally:
+        release.set()
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
-    await asyncio.wait_for(cancellation_seen.wait(), timeout=1.0)
-    await asyncio.sleep(release_delay)
-    pending_after_timeout = not task.done()
-    elapsed_before_release = time.perf_counter() - started
-    release.set()
-    late_result = await asyncio.wait_for(task, timeout=1.0)
-    total_elapsed = time.perf_counter() - started
-
-    assert pending_after_timeout, "wait_for unexpectedly completed before provider released"
+    assert pending_after_timeout, f"{mode} unexpectedly completed before provider release"
     assert late_result == "late-result-after-cancellation"
     assert total_elapsed >= timeout_seconds + release_delay * 0.8
 
     return {
-        "cooperative": {
-            "timeout_seconds": timeout_seconds,
-            "elapsed_seconds": round(cooperative_elapsed, 6),
-            "timed_out": True,
-        },
-        "cancellation_suppressed": {
-            "timeout_seconds": timeout_seconds,
-            "release_delay_seconds": release_delay,
-            "pending_after_timeout": pending_after_timeout,
-            "elapsed_before_release_seconds": round(elapsed_before_release, 6),
-            "total_elapsed_seconds": round(total_elapsed, 6),
-            "wait_for_returned": late_result,
-        },
+        "timeout_seconds": timeout_seconds,
+        "release_delay_seconds": release_delay,
+        "pending_after_timeout": pending_after_timeout,
+        "elapsed_before_release_seconds": round(elapsed_before_release, 6),
+        "total_elapsed_seconds": round(total_elapsed, 6),
+        "returned": late_result,
+    }
+
+
+async def run_probe(timeout_seconds: float, release_delay: float) -> dict[str, Any]:
+    results: dict[str, Any] = {}
+    for mode in ("wait_for", "timeout_context"):
+        results[mode] = {
+            "cooperative": await _probe_cooperative(mode, timeout_seconds),
+            "cancellation_suppressed": await _probe_suppressed_cancellation(
+                mode, timeout_seconds, release_delay
+            ),
+        }
+
+    return {
+        "timeout_seconds": timeout_seconds,
+        "release_delay_seconds": release_delay,
+        "wrappers": results,
         "interpretation": (
-            "asyncio.wait_for requests cancellation at its deadline but waits for "
-            "the wrapped coroutine to finish cancellation; a coroutine that suppresses "
-            "CancelledError can delay completion and even return a late result."
+            "Both asyncio.wait_for and asyncio.timeout request cancellation but cannot "
+            "force-stop a coroutine that catches CancelledError and continues. Both "
+            "remain pending beyond the deadline and can return a late result."
         ),
+        "scope": "Synthetic asyncio event-loop behavior; no provider or production server.",
     }
 
 
