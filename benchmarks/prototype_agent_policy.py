@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Research-only prototype for a declarative, default-deny agent policy."""
 from __future__ import annotations
 
@@ -24,7 +23,10 @@ def validate_policy(policy: dict) -> None:
     if not isinstance(policy["profiles"], dict) or not isinstance(policy["tools"], dict):
         raise ValueError("profiles and tools must be objects")
     for name, profile in policy["profiles"].items():
-        if not isinstance(name, str) or not isinstance(profile, dict) or set(profile) != PROFILE_KEYS:
+        if (
+            not isinstance(name, str) or not isinstance(profile, dict)
+            or set(profile) != PROFILE_KEYS
+        ):
             raise ValueError(f"invalid profile definition: {name!r}")
         if not isinstance(profile["tools"], list) or not all(
             isinstance(tool, str) for tool in profile["tools"]
