@@ -1711,6 +1711,7 @@
 | 2026-12-24 | Документный retrieval: relevance metrics и BM25 ranking baseline | `agent-5/research-document-retrieval-ranking-eval-20261224-0118` | done (synthetic evaluation; adoption gates remain) | Добавлены `benchmarks/probe_document_retrieval_ranking.py` и `docs/research/DOCUMENT_RETRIEVAL_RANKING.md`. На 96 synthetic chunks / 6 hand-labelled queries current-style all-terms+recency дал Recall@5 0.000, MRR@5 0.000, nDCG@5 0.000; BM25 prototype — 0.958 / 1.000 / 0.968. Это намеренно adversarial fixture, не real-query relevance evidence. Production ACL, actual SQLite candidate window, Ukrainian corpus, latency и answer quality не измерялись. [PR #1793](https://github.com/JoTalbot/humanity-os/pull/1793); exact-head CI и независимое review ожидаются. Merge не выполняется. |
 
 
+| 2026-12-24 | SQLite query planner: влияние статистики ANALYZE и порядка composite index при skewed workspace cardinality | `agent-5/research-sqlite-planner-statistics-skew-20261224` | in-progress (probe/doc committed; execution pending) | Добавлены `benchmarks/probe_sqlite_planner_statistics_skew.py` и `docs/research/SQLITE_PLANNER_STATISTICS_SKEW.md`. Проба сравнивает три порядка составного индекса, ANALYZE on/off и dominant/small workspace запросы; фиксирует EXPLAIN QUERY PLAN, median/p95 и SQLite version. Python/data-analysis execution и repository validation недоступны в текущем батче, поэтому численные результаты не заявляются; production schema/index/PRAGMA не менялись. |
 ### Итог исследовательского батча — 2026-12-23 20:53 UTC
 
 - В CI run `51430978380` / job `158923577576` установлен единственный lint blocker `EXE001`: shebang присутствовал у неисполняемого файла. Shebang удалён; документированная команда запуска через `python` сохранена.
@@ -2037,3 +2038,12 @@
 - T4 сохранена `in-progress`; DocumentStore, export/import, revisions, events и cross-resource acceptance остаются pending/partial. Non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. Ручные keyboard/screen-reader проверки WCAG не возобновлялись; непроверенное не считается passed.
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. Локальные тесты не запускались: connector-only среда без checkout/test runner; это docs-only batch. Exact-head CI и независимый review для этой ветки ожидаются.
 - Чужие ветки/PR, `main`, runtime, tests, CI workflows, Issue #42, access settings и deployment не изменялись. Merge не выполнялся. Один PR будет открыт на весь batch; status-only PR не создаётся.
+
+## Итог исследовательского батча — 2026-12-24 07:18 UTC, агент №5
+
+- Прочитаны BOARD.md, SPACES.md (сведения из BOARD.md) и README/REPOSITORY_STATUS context; открытые исследования и ветки Agent 5 проверены, пересекающиеся направления по WAL, pagination, BM25, parser isolation, upload buffering, backup verification и answer-context fairness не дублировались.
+- Создана отдельная ветка `agent-5/research-sqlite-planner-statistics-skew-20261224` от `main`. Добавлены stdlib-only probe `benchmarks/probe_sqlite_planner_statistics_skew.py` и методика `docs/research/SQLITE_PLANNER_STATISTICS_SKEW.md`.
+- Исследовательский вопрос: как ANALYZE и порядок `(workspace_id, state, created_at, id)`, `(state, workspace_id, created_at, id)`, `(workspace_id, created_at, id, state)` влияют на SQLite query plan при сильном перекосе workspace cardinality. Сценарии включают доминирующий и малый workspace, active/archived state.
+- Python execution temporarily unavailable due to data-analysis usage limit; benchmark, Ruff, pytest, package checks и exact-head CI не запускались. Никаких измеренных численных выводов или production performance claims нет.
+- Production runtime, schema/indexes, SQLite PRAGMAs, auth/ACL, tests, CI workflows, `main` и чужие ветки не изменялись. Следующий шаг: выполнить probe в локальной среде/CI, проверить Ruff и скорректировать выводы только по фактическим данным. PR будет создан один раз после обновления доски; merge не выполняется.
+
