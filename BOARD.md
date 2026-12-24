@@ -2036,4 +2036,4 @@
 - Создана собственная ветка `agent-5/research-ocr-page-aggregation-bias-20261224-0700`. Добавлены stdlib-only synthetic probe и исследовательская записка. На трёх сценариях micro CER составил 0.110988%, 2.912621%, 1.041667%; macro page CER — 10%, 90%, 5%. Page bootstrap использовал 5,000 deterministic resamples; интервалы 5–16%, 70–100%, 1–10%.
 - Рекомендация: не менять conventional micro CER/WER; при появлении owner-approved representative corpus дополнительно публиковать page-level distribution/failure fraction и учитывать document-level clustering при bootstrap.
 - Изменены только benchmark, research note и BOARD.md в собственной ветке. Production runtime, tests, dependencies, API/schema, auth/ACL, CI workflows, main и чужие ветки не изменялись. Эксперимент воспроизводим на Python stdlib; pytest/Ruff и repository CI не запускались и не заявляются.
-- Один batch PR будет открыт после обновления доски; Agent 5 не выполняет merge.
+- Открыт один batch PR #1886 (draft) после обновления доски; отдельных status-only PR нет. Agent 5 не выполняет merge.
