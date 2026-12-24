@@ -1020,6 +1020,16 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            # Current-schema databases must retain the authorship registry.
+            # Without it, the aggregate export cannot prove which private
+            # resources belong to the requester, so fail closed before reading
+            # any domain table. Legacy single-owner databases without migration
+            # markers retain their owner-only compatibility path.
+            if "schema_migrations" in available and "resource_authorship" not in available:
+                raise PermissionError(
+                    "Workspace export requires the resource authorship registry"
+                )
+
             # A workspace export is an aggregate read. Do not let an Owner/Admin
             # export another human's personal-private material merely because
             # they can manage the workspace itself. Until per-resource export
