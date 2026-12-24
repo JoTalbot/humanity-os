@@ -1160,3 +1160,54 @@ def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_re
         ).fetchone()
     assert row is not None
     assert "Must remain inaccessible" in row[0]
+
+def test_document_store_fails_closed_when_current_schema_authorship_registry_is_missing(tmp_path):
+    database = tmp_path / "missing-authorship.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+    document = store.create("private.md", "Private source material.")
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.get(document["id"])
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.get_source_file(document["id"])
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.list()
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.search("private")
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.get_source_chunk(document["id"], document["chunks"][0]["id"])
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.verify_source({
+            "document_id": document["id"],
+            "chunk_id": document["chunks"][0]["id"],
+            "document_hash": document["content_hash"],
+            "chunk_hash": document["chunks"][0]["content_hash"],
+        })
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.delete(document["id"])
+
+
+def test_document_store_cannot_create_unattributed_resources_on_current_schema(
+    tmp_path,
+):
+    database = tmp_path / "missing-authorship-create.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.create("unattributed.md", "This must not be persisted.")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+

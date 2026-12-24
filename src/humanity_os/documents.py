@@ -100,6 +100,26 @@ class DocumentStore:
         return connection
 
     @staticmethod
+    def _has_authorship_registry(
+        connection: sqlite3.Connection, principal_id: str | None,
+    ) -> bool:
+        """Return registry availability, denying unsafe current-schema fallback."""
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone() is not None
+        if exists:
+            return True
+        has_schema_migrations = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone() is not None
+        if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+            raise PermissionError(
+                "Resource authorship registry is required for document access"
+            )
+        # Compatibility is limited to pre-migration, local-owner databases.
+        return False
+
+    @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
         safe_name = Path(filename.replace("\\", "/")).name.strip()
         suffix = Path(safe_name).suffix.lower()
@@ -162,6 +182,7 @@ class DocumentStore:
             )
         try:
             with self._connect() as connection:
+                self._has_authorship_registry(connection, actor_id)
                 connection.execute(
                     """INSERT INTO documents(
                         id, filename, media_type, content_hash, character_count,
@@ -234,6 +255,7 @@ class DocumentStore:
 
         try:
             with self._connect() as connection:
+                self._has_authorship_registry(connection, actor_id)
                 connection.execute(
                     """INSERT INTO documents(
                         id, filename, media_type, content_hash, character_count,
@@ -297,9 +319,7 @@ class DocumentStore:
             params: list[object] = [document_id]
             sql += " AND workspace_id = ?"
             params.append(workspace_id)
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection, principal_id)
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -370,9 +390,7 @@ class DocumentStore:
         sql += " AND d.workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection, principal_id)
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -426,9 +444,7 @@ class DocumentStore:
             exists_params: list[object] = [document_id]
             exists_sql += " AND workspace_id = ?"
             exists_params.append(workspace_id)
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection, actor_id)
             if has_authorship:
                 exists_sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -599,9 +615,7 @@ class DocumentStore:
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection, principal_id)
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -647,9 +661,7 @@ class DocumentStore:
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection, principal_id)
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -713,9 +725,7 @@ class DocumentStore:
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection, principal_id)
         if has_authorship:
             sql += """ AND EXISTS (
                 SELECT 1 FROM resource_authorship a
@@ -752,9 +762,7 @@ class DocumentStore:
             params: list[object] = []
             sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection, principal_id)
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
