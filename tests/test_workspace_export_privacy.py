@@ -794,7 +794,7 @@ def test_workspace_export_fails_closed_when_document_source_authorship_row_is_mi
     create_app(str(database), allow_unauthenticated_local=True)
     document_store = DocumentStore(database)
     document = document_store.create(
-        "export-source.bin",
+        "export-source.txt",
         "Document source export attribution marker.",
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
