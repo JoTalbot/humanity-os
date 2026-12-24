@@ -34,7 +34,7 @@ def generated_value(rng: random.Random, depth: int = 0):
         return rng.choice((0, 1, 2, 2**31 - 1, 2**53 - 1, rng.randrange(2**53)))
     if kind == "string":
         return rng.choice((
-            "", "ASCII", "Привет 🌍", "line\\nfeed", "tab\\t",
+            "", "ASCII", "Привет 🌍", "line\nfeed", "tab\t",
             'quote " slash \\\\', "é", "漢字", "🙂",
         ))
     if kind == "array":
@@ -64,7 +64,7 @@ def build_vectors() -> dict[str, list[dict[str, str]]]:
     invalid_bases = (
         '{"x":-1}', '{"x":-0}', '{"x":1.0}', '{"x":1e0}',
         '{"x":9007199254740992}', '{"ключ":1}', '{}{}',
-        r'{"x":"\\x"}', r'{"x":"\\ud800"}', '{"x":NaN}',
+        r'{"x":"\x"}', r'{"x":"\ud800"}', '{"x":NaN}',
         '{"x":01}', '{"x":+1}', '{"x":true,}', '[1,]',
     )
     rejected = []
@@ -110,7 +110,7 @@ def main() -> int:
         shutil.copy2(PYTHON_RUNNER, target / PYTHON_RUNNER.name)
         shutil.copy2(JS_RUNNER, target / JS_RUNNER.name)
         (target / "od010_json_conformance_vectors.json").write_text(
-            json.dumps(vectors, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+            json.dumps(vectors, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         python_result = subprocess.run(
             ["python", str(target / PYTHON_RUNNER.name)], cwd=target,
