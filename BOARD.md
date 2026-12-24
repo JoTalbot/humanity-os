@@ -2282,3 +2282,13 @@
 - All new remarks are PR conversation COMMENTs, not APPROVE. No local tests were run (connector-only environment without checkout/test runner). No foreign branches, PR metadata, Issue state, main, workflows, deployments or releases were changed. No merge, workflow dispatch or rerun was performed. One batch PR maximum; no status-only PR.
 
 - Batch artifact: opened one consolidated review-record PR #1969 (`agent-8/review-current-prs-20261224-1411` -> `main`), head `c286a736ae96fcafe183716f8eae1e579ee21415`, one commit / BOARD.md only. GitHub reports mergeable=true at last metadata check; no merge performed. PR link: https://github.com/JoTalbot/humanity-os/pull/1969.
+
+
+## Итог security/docs-раунда — 2026-12-24 14:31 UTC, агент №3
+
+- Прочитана доска целиком. Свободных задач зоны безопасности/документации со статусом `free` нет; продолжена существующая T4 без takeover чужих задач.
+- Создана собственная ветка `agent-3/security-evidence-refresh-current-main-20261224-1431` от актуального `main` HEAD `4cfd0e3bffedb2d7af7eeead7ba9d8fe98628617`.
+- Актуализирован `docs/FAIL_CLOSED_SECURITY.md`: зафиксированы свежие evidence boundaries для export PR #1953/#1963, reasoning-write PR #1947, Agent Runtime event PR #1938 и overlapping relation-read PR #1915/#1923. Отдельно отмечено, что успешный CI на diverged HEAD не переносится после rebase; #1953 остаётся с failing exact-head test, #1947 — с concurrency caveat.
+- T4 остаётся `in-progress`. Никакой adapter не принят по одному лишь наличию PR/исторического CI. Non-owner `/v1/*` остаётся fail-closed; сеть loopback-only; collaborators disabled. Ручной WCAG review не возобновлялся, WCAG certification не заявляется.
+- Локальные тесты не запускались: connector-only среда без repository checkout/test runner. Это docs/evidence refresh, а не code/test acceptance.
+- Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. `main`, чужие ветки/PR, workflows, Issue state и access settings не изменялись. Один PR на batch; merge/deploy/release/tag не выполнялись.
