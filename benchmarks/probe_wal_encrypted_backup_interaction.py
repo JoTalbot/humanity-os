@@ -95,7 +95,6 @@ def run_case(
     started = threading.Event()
     errors: list[str] = []
     latencies: list[float] = []
-    writer_done = threading.Event()
 
     def writer() -> None:
         next_id = initial_rows + 1
@@ -122,10 +121,10 @@ def run_case(
                     db.commit()
                     latencies.append((time.perf_counter() - begin) * 1000)
                     next_id += batch_size
+                    time.sleep(0.001)
         except Exception as exc:  # surfaced after join, never silently ignored
             errors.append(f"{type(exc).__name__}: {exc}")
         finally:
-            writer_done.set()
 
     worker: threading.Thread | None = None
     if name == "concurrent":
@@ -152,7 +151,9 @@ def run_case(
     if errors:
         raise RuntimeError("writer failed: " + "; ".join(errors))
 
-    snapshot_rows, snapshot_commits = validate_snapshot(snapshot)
+    snapshot_rows, snapshot_commits = validate_snapshot(
+        snapshot, initial_rows, batch_size
+    )
     with sqlite3.connect(database) as source_db:
         source_rows, = source_db.execute(
             "SELECT COUNT(*) FROM records"
