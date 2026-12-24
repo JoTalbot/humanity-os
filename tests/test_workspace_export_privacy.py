@@ -720,3 +720,33 @@ def test_knowledge_and_claim_graph_stores_fail_closed_on_explicit_null_workspace
         claim.id, workspace_id=OWNER_WORKSPACE_ID,
     ) is not None
 
+
+
+def test_workspace_export_fails_closed_when_current_schema_table_loses_workspace_scope(tmp_path):
+    database = tmp_path / "workspace-export-missing-workspace-scope.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+        # Simulate partial/corrupt schema drift on an exported security-log
+        # table. Without workspace_id, export would otherwise read every row.
+        connection.execute(
+            """CREATE TABLE auth_audit_events_unscoped (
+                   id TEXT PRIMARY KEY,
+                   occurred_at TEXT NOT NULL,
+                   event_type TEXT NOT NULL,
+                   subject TEXT NOT NULL
+               )"""
+        )
+        connection.execute("DROP TABLE auth_audit_events")
+        connection.execute(
+            "ALTER TABLE auth_audit_events_unscoped RENAME TO auth_audit_events"
+        )
+
+    with pytest.raises(PermissionError, match="workspace-scoped table metadata"):
+        KnowledgeStore(database).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )

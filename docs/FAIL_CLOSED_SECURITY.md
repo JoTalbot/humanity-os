@@ -190,3 +190,20 @@ claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
 they do not fall back to parent visibility or owner identity. The append-only
 claim payload remains unchanged. This is a narrow read-path guard and does not
 accept the broader claim graph or cross-resource relationship matrix.
+
+
+## Workspace export requires workspace-scoped tables
+
+On databases carrying current-schema migration markers, every exported table
+that exists must retain its `workspace_id` column. An exported table without
+that column cannot be safely filtered to the requested workspace; omitting the
+filter would turn an integrity/schema-drift condition into a cross-workspace
+aggregate read. `KnowledgeStore.export_workspace()` therefore raises
+`PermissionError` before reading domain rows when any present export table lacks
+workspace scope, including append-only authentication audit events (which are
+workspace-scoped but intentionally do not use `resource_authorship`).
+
+The focused regression removes `workspace_id` from the exported audit-event
+table in a migrated test database and verifies that export fails closed.
+This does not complete export/import acceptance or authorize non-owner API
+access.
