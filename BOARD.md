@@ -2111,3 +2111,10 @@
 - Исправление разделяет сценарии: source clipboard regression остаётся самостоятельной; Markdown download regression исполняется в Notes flow после создания fixture. App, source test и пользовательская документация сохранены на свежей базе. Rebase/port commit `a20e347eb182978f15cef71431299f23cc1e23fe`: compare `main` → feature = 1 ahead / 0 behind, mergeable=true.
 - Локальные тесты не запускались в connector-only среде. Требуются новые exact-head CI и независимое ревью; F13 остаётся `in-progress`.
 - Изменения только в собственной ветке `agent-6/feature-download-notes-markdown-current-main-20261224`; `main`, чужие ветки/PR, workflows, deployment и настройки доступа не изменялись. Слияние не выполнялось.
+
+
+## Исследовательская задача R14 — in-progress
+
+| ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
+|---|---|---|---|---|---|---|---|
+| R14 | Измерить стоимость workspace/authorship visibility predicates в bounded claim-neighborhood reads при skewed degree | исследования | №5 | in-progress | agent-5/research-claim-visibility-query-cost-20261224 | — | Fresh main base: 1b6efe7b360b5a0a08192f466a7bd74b576bcdac. Source audit подтверждает, что ClaimGraphStore.list_relations() использует OR по source/target, joins обоих endpoint claims и два correlated EXISTS для knowledge visibility/authorship до ORDER BY/LIMIT. Исследуется только query-plan/синтетическая стоимость; production оптимизация не предполагается. |
