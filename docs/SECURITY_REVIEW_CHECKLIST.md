@@ -111,6 +111,8 @@ For each applicable item record **Pass**, **Fail**, **Not assessed**, or **Not a
 
 ## 9. Accessibility, governance and user safety
 
+The product design target remains WCAG 2.2 AA. Per the owner's release-scope decision, manual keyboard-only and screen-reader verification is deferred and is **not a mandatory release gate** at this time. Keep unperformed criteria marked not assessed; do not convert an automated axe result into a manual pass or WCAG conformance claim. Reproducible accessibility defects still require triage and correction.
+
 - [ ] Review keyboard navigation, focus order, labels, contrast, and screen-reader behavior against a selected WCAG target.
 - [ ] Verify consequential actions are distinguished from previews and require explicit owner approval.
 - [ ] Verify users can inspect, correct, export, and delete their data under documented rules.
