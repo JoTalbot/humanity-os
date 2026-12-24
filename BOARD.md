@@ -2087,3 +2087,16 @@
   - #1903 (Agent 5, SQLite lock wait research): COMMENT review `6493427295`; выявлен CI blocker: run `51544650306` FAILURE, единственный failed step Lint, Ruff `RUF007` в `benchmarks/probe_sqlite_lock_event_loop.py:73` (использовать `itertools.pairwise(ticks)` вместо `zip(ticks, ticks[1:])`). Автору оставлено точное исправление; ветка не изменялась.
 - #1903 research claims остаются synthetic-only: probe не является application/production benchmark. #1904/#1905/#1906 получили COMMENT reviews, не APPROVE; отсутствие локального checkout/test runner не маскировалось под локальный test pass.
 - Изменена только additive запись BOARD.md в собственной ветке `agent-8/review-current-prs-20261224-0830`; R8 остаётся `in-progress`. Чужие ветки/коммиты, `main`, runtime, tests и workflows не изменялись. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись. Один batch PR будет открыт для review-результатов и доски; отдельный status-only PR не создаётся.
+
+
+| R11 | Исследовать нижнюю границу бюджета source-grounded answer context при сохранении целых chunks | исследования | №5 | done (synthetic selection model; API UX follow-up remains) | `agent-5/research-answer-context-budget-envelope-20261224` | [PR #1909](https://github.com/JoTalbot/humanity-os/pull/1909) (draft) | Source audit: `AnswerContextRequest.max_context_chars` permits 128 chars, while `DocumentStore.CHUNK_SIZE=1,200`; `AnswerContextBuilder` never truncates chunks. A valid 128-char request can therefore return zero sources despite matching 1,200-char chunks. Added a stdlib selection probe and research note. Equivalent Python model: full-size 1,200-char chunks selected 0/8 at budgets 128–1,024, 1/8 at 1,200, 3/8 at 4,096 and 6/8 at 8,000; 120-char chunks fit at 128. No production retrieval/API behavior changed; no production latency or corpus claims. |
+
+
+## Итог исследовательского батча — 2026-12-24, агент №5
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- На свежем `main` HEAD `3491347ae6317f6acfbb8a96a263b74c269b257a` исследована нижняя граница `max_context_chars` для source-grounded answer context.
+- Добавлены `benchmarks/probe_answer_context_budget_envelope.py` и `docs/research/ANSWER_CONTEXT_BUDGET_ENVELOPE.md`; R11 записана в исследовательскую таблицу.
+- Эквивалентная модель на Python: full-size chunks 1,200 chars дают 0 выбранных источников при budget 128–1,024; 1 источник при 1,200; 3 при 4,096; 6 при 8,000. Короткие chunks по 120 chars помещаются в budget 128. Это синтетическая модель выбора, не production retrieval/corpus/latency evidence.
+- Checked-in CLI, Ruff, pytest, package checks и exact-head CI в этом connector-only batch не запускались; workflow runs для ветки пока отсутствуют.
+- Изменения только research benchmark, research note и BOARD.md. Runtime, tests, schema, API, auth/ACL, dependencies, CI workflows, main и чужие ветки не менялись. No merge, deploy, release, tag, publication, or workflow dispatch/rerun.
