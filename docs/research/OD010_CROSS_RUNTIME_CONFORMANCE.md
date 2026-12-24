@@ -73,3 +73,12 @@ Recommended pre-adoption contract:
 - Keep the Python and JavaScript error category and accept/reject boundary identical.
 
 This is a research finding and adoption recommendation only. The current runners and protocol were not changed to impose these limits in this batch. The 256 KiB / depth-64 values are proposed defaults requiring owner approval and envelope-schema review, not existing OD-010 requirements.
+
+
+## Reproducible resource-bound probe
+
+`benchmarks/probe_od010_resource_bounds.py` runs the checked-in Python and JavaScript parser runners in isolated subprocesses against generated accepted vectors. It sweeps nested-array depths 64, 256, 1,024, 2,048, and 4,096, then string payloads of 64 KiB, 256 KiB, 1 MiB, and 4 MiB. Each runtime/case is isolated so a recursion failure or timeout cannot abort the remaining measurements. The probe reports acceptance, elapsed wall time, and a bounded failure tail; timings include process startup and are not SLO measurements.
+
+Source-equivalent micro-probes on Python 3.13.5 and Node 22.16.0 accepted depths through 2,048; both failed at 4,096 with their runtime recursion/stack error. Both accepted a 4 MiB string payload (4,194,312 total JSON bytes). The new checked-in sweep itself has not yet been run from a full repository checkout. Its exact-head CI and local execution remain validation gates.
+
+The proposed 256 KiB payload and depth-64 limits remain owner-review candidates only. This probe measures current behavior; it does not change parser acceptance or define the OD-010 contract.
