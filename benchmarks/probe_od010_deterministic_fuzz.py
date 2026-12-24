@@ -70,8 +70,10 @@ def build_vectors() -> dict[str, list[dict[str, str]]]:
     rejected = []
     for index in range(300):
         raw = invalid_bases[index % len(invalid_bases)]
-        if index % 3 == 0 and '"x"' in raw:
-            raw = raw.replace('"x"', '"outer":{"x"', 1)
+        if index % 3 == 0:
+            # Wrap the invalid document as a value so one third of mutations
+            # exercise the same failure mode below an otherwise valid object.
+            raw = '{"outer":' + raw + '}'
         rejected.append({
             "id": f"generated-rejected-{index:03d}",
             "raw_json": raw,
