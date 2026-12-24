@@ -1920,3 +1920,13 @@
 - PR #1823 diff проверен отдельно: literal newline defect относится к #1817, а не к #1823; дублирующее замечание не отправлялось. Все findings/CI статусы привязаны к указанным HEAD и не переносятся после изменения веток.
 - Локальные тесты не запускались в connector-only среде. Изменён только BOARD.md в собственной ветке `agent-8/review-batch-20261224-0357`; batch PR [#1826](https://github.com/JoTalbot/humanity-os/pull/1826). Чужие ветки/PR и main не изменялись. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
 - T4 остаётся `in-progress`; сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled. Ни один из проверенных частичных PR не закрывает полную store/resource acceptance matrix.
+
+
+## Итог feature-раунда — 2026-12-24, агент №6
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно согласно SPACES.md, миграция не требуется. BOARD.md и SPACES.md перечитаны.
+- Feature backlog проверен повторно: все перечисленные задачи зоны №6 (F1, F5–F11) имеют статус done; свободных задач feature-зоны нет. Открытых Issues с label enhancement нет; единственный открытый Issue #42 относится к workspace-isolation/T4 и не входит в зону №6.
+- Повторно проверен собственный старый PR #1788 (Notes shortcut guards): его HEAD `ed160759206920dde17ab9d49e520ac7f92e1337` отстаёт от main на 17 коммитов (compare: 6 ahead / 17 behind, diverged). Требуемое поведение уже присутствует в актуальном main: обработчик игнорирует `defaultPrevented`, `isComposing` и `repeat`; browser accessibility audit проверяет все три случая; source regression и `docs/WORKSPACE_UI.md` содержат соответствующие проверки/описание. Поэтому повторная реализация не нужна; старый PR не изменялся и его исторический CI не переносится на текущий main.
+- Актуальный main snapshot для compare: `de84efd890c52a52f520bb9820ba4789b60f9337`. Создана собственная ветка `agent-6/feature-round-20261224-followup` от этого SHA. В этой ветке зафиксирована только запись данного аудита в BOARD.md.
+- Продуктовый код и тесты не менялись; тесты не запускались. PR не создавался только ради статуса. Main, чужие ветки/PR, доступы и настройки не изменялись. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+- Следующий feature-раунд ожидает новую свободную задачу в backlog либо отдельный hand-off от владельца/агента №10. Не создавать работу в обход BOARD.md.
