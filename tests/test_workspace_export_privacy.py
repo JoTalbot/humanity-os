@@ -720,3 +720,39 @@ def test_knowledge_and_claim_graph_stores_fail_closed_on_explicit_null_workspace
         claim.id, workspace_id=OWNER_WORKSPACE_ID,
     ) is not None
 
+
+
+def test_workspace_export_fails_closed_when_a_resource_authorship_row_is_missing(tmp_path):
+    database = tmp_path / "workspace-export-missing-authorship-row.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = KnowledgeStore(database)
+    record = _create_private_record(store, OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DELETE FROM resource_authorship "
+            "WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record.id,),
+        )
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship "
+            "WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record.id,),
+        ).fetchone()[0] == 0
+
+    with pytest.raises(PermissionError, match="complete resource authorship metadata"):
+        store.export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    # Export denial is read-only: it neither repairs nor mutates the source row.
+    retained = store.get(record.id, workspace_id=OWNER_WORKSPACE_ID)
+    assert retained is not None
+    assert retained.content == "PRIVATE-EXPORT-CONTENT-MUST-NOT-LEAK"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship "
+            "WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record.id,),
+        ).fetchone()[0] == 0
