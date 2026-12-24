@@ -1330,8 +1330,9 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
 
 
 def test_agent_runtime_event_writes_fail_closed_without_current_authorship_registry(tmp_path):
-    database = tmp_path / "missing-event-authorship.sqlite3"
-    store = AgentRuntimeStore(database)
+    app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    store = app.state.agent_runtime.store
     run_id = store.start_run(
         "researcher", "documents.search", "e" * 64,
         now=datetime(2026, 1, 1, tzinfo=UTC),
