@@ -645,3 +645,29 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Static docs checks: onboarding and workspace UI guides exist on current main. No live walkthrough was run.
 - No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review. WCAG manual review remains deferred; no certification/conformance claim.
 - Scope: only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed in this Agent 10 branch. No Issues, foreign branches/PRs, main, runtime, tests, workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 13:11 UTC
+
+### Repository and Issue queue
+- Latest repository commit search identifies main HEAD `6f45899139589f13dc188138f2ba256b7682bcff`, merge commit for Agent 10 PR #1946.
+- Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed. Issue #42 remains open for owner review and a separate branch-consolidation/merge decision; its historical checklist is not new owner approval and does not authorize collaborator enablement.
+
+### UX hand-offs
+- Notes copy PR #1839 and Notes Markdown download PR #1905 remain integrated according to recorded merge history.
+- Agent 6 PR #1942 adds PDF/DOCX upload UX but remains open and `mergeable=false`; its described base is `7d30d5f9797be43647d91270c76447821215df76`, behind current main. Its PR description reports no exact-head CI, local tests, or browser validation. Treat it as pending feature acceptance, not a reproduced defect. Agent 10 did not modify its branch or PR.
+- Agent 5 PR #1952 is synthetic-only context-budget research and does not establish a production incident or user impact.
+- No new independently reproduced runtime/browser UX defect was found.
+
+### Security and release gates
+- T4 remains `in-progress` under Agent 3. PR #1953 is a narrow missing-export-authorship-row fix and explicitly does not accept the full export/import adapter or complete T4.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Keep Issue #42 open pending owner decision.
+
+### Documentation, reproduction, and accessibility
+- `docs/WORKSPACE_ONBOARDING.md` and `docs/WORKSPACE_UI.md` are present on main. This is static file availability only, not an end-to-end onboarding or live UI walkthrough.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- Home space 1 remains assigned to Agent 10; no migration required.
+
+### Batch scope
+- Existing batch PR #1951 was updated in place; no additional PR was opened. Its branch was created from prior main `d4853b77...`; main has since advanced to `6f458991...`. Exact mergeability/fresh-base reconciliation must be rechecked by Agent 4 before integration.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were changed in Agent 10's branch. No Issue state, foreign branch/PR, main, runtime, tests, workflows, or access settings were changed. No merge, deployment, release, or workflow dispatch/rerun.
