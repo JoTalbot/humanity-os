@@ -2483,3 +2483,12 @@
 - Добавлена регрессия v6-only ledger: удалены registry и v5 marker, оставлена версия 6; finish отклоняется, а run row и event history остаются неизменными.
 - Обновлена docs/FAIL_CLOSED_SECURITY.md с точной границей этого узкого guard. Authentication audit events и общая audit/domain-event матрица остаются pending; T4 не закрыта.
 - Локальные тесты в connector-only среде не запускались. Exact-head CI и независимое review обязательны; main, чужие ветки, collaborator settings и deployment не затрагивались.
+
+
+## Итог security follow-up — 2026-12-24 18:20 UTC, агент №3
+
+- Повторно проверен default branch: main HEAD `f6cb37f12712a436139c0371fc8193044b212b9d`. Ветка PR #2021 основана на предыдущем main `1aee28a5e52021ea61c34f6cdffd368f4865b16c`; новый main commit — board-only follow-up, но PR всё равно требует проверки текущего сравнения перед интеграцией.
+- Exact-head CI run `51641546303` на PR #2021 HEAD `c822b68dbcddcf7497618e77bb701efa84bc187c` завершился FAILURE: 501 passed / 1 failed. Единственный failure: regression fixture пыталась DROP TABLE `resource_authorship`, не созданную при прямом создании `AgentRuntimeStore`.
+- Исправлена только тестовая инициализация в собственной ветке: regression теперь создаёт приложение через `create_app()` и использует `app.state.agent_runtime.store`, чтобы bootstrap создал migrated authorship registry до удаления. Commit: `c630d0062da5ec948d5a22f8f8a3f738054ac26e`.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md`: зафиксированы failure, точная причина и статус remediation. Новый exact-head CI после исправления ещё не получен; независимое security review отсутствует. PR #2021 остаётся HOLD, T4 не закрыта.
+- Не заявляются прохождение тестов после исправления, принятие Agent Runtime adapter или полная audit/domain-event acceptance. Не изменялись main, чужие ветки/PR, workflows, access settings, deployment или collaborator settings.
