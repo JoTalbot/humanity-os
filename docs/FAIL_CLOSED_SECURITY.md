@@ -100,3 +100,8 @@ The adapter list above records only evidence that was available when each item w
 - PR #1823 is documentation-only: it clarifies the distinction between a parser resource-consumption gap and a demonstrated data disclosure/write. Its recorded CI success does not validate parser runtime behavior or close any DocumentStore acceptance cell; the branch is diverged and held for reconciliation.
 
 Accordingly, DocumentStore document/chunk/source-file acceptance remains **pending** on current `main`. The full T4 matrix also remains open for exports/imports, revisions, events, and cross-resource relationships. Preserve the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled collaborator access. Do not claim a complete store/resource acceptance or WCAG certification from these partial PRs.
+
+
+## Workspace export requires intact authorship metadata
+
+A workspace export is an aggregate read across resource families. On a database with current-schema migration markers, the absence of `resource_authorship` is an integrity failure: export must raise `PermissionError` before reading domain rows rather than skip the private-author filter. The legacy owner-only export path remains available only for databases without the workspace identity migration schema. Regression coverage is in `tests/test_workspace_export_privacy.py::test_workspace_export_fails_closed_when_current_schema_authorship_registry_is_missing`. This narrow check does not complete export/import acceptance or authorize non-owner API access.
