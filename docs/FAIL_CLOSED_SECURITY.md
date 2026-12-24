@@ -104,7 +104,7 @@ Accordingly, DocumentStore document/chunk/source-file acceptance remains **pendi
 
 ## T4 acceptance matrix — current-main snapshot 2026-12-24
 
-This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was reconciled against current `main` HEAD `35cd494e7c51b726fa665554979464d8f4d6eb0e`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
+This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was reconciled against current `main` HEAD `3079275f0aef43afbd5bf565a2bf9e6d9181ed58` (2026-12-24). Branch-local PR evidence remains unaccepted unless its implementation, tests, and documentation are integrated and revalidated on a current base.
 
 | Resource / operation family | Current acceptance state | Evidence boundary / remaining gate |
 |---|---|---|
@@ -112,10 +112,10 @@ This matrix is a release-control summary, not a claim that a partially implement
 | ClaimAssessmentStore | **Partial; not accepted** | PR #1734 describes missing-registry read/create denial. Its recorded branch evidence is stale and lacks confirmed exact-head CI; refresh the base and validate the final HEAD. |
 | EvidenceAssessmentStore | **Partial; not accepted** | PR #1760 covers anonymous-principal read/create cases on a stale branch; PR #1742 adds related owner/unknown-principal cases but its final HEAD lacks confirmed exact-head CI. Reconcile and validate both principal classes and mutation non-effects on one current base. |
 | MemoryStore and event history | **Partial; not accepted** | PR #1773 covers selected read and mutation paths, but the branch is stale/diverged and prior review identified an event-history assertion gap. Require full event-row/content preservation checks and fresh-base CI/review. |
-| DocumentStore documents, chunks, and source files | **Pending** | The current-main tree does not include an accepted missing-authorship guard/test stack. Overlapping proposals #1806/#1807 and test/docs follow-ups #1817/#1823 require one coordinated implementation, fresh-base CI, and independent review. |
-| Export and import paths | **Pending** | No complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
-| Revision histories | **Pending** | Parent-resource checks alone are insufficient. Validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility. |
-| Audit / domain event reads and writes | **Pending** | Validate explicit workspace and actor attribution, missing-scope denial, and byte-for-byte or row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
+| DocumentStore documents, chunks, and source files | **Pending** | PR #1830 proposes a parser preflight for a missing registry; PR #1833 covers a missing per-source authorship row. Both are branch-local proposals based on an older main and do not establish accepted current-main coverage. Require coordinated current-base implementation, positive/negative tests, exact-head CI, and independent review. |
+| Export and import paths | **Pending** | PR #1845 remains a branch-local proposal; do not count its guard or prior CI as current-main evidence. Import, malformed metadata, per-resource privacy, and round-trip state-integrity coverage remain pending. |
+| Revision histories | **Partial; not accepted** | Merged PR #1854 adds missing-registry and missing parent/revision authorship regressions for owner and unknown-principal reads, with payload-preservation assertions. Anonymous-principal follow-up PR #1867 is branch-local and has no exact-head CI; full revision-operation and current-main acceptance remain pending. |
+| Audit / domain event reads and writes | **Partial; not accepted** | PR #1858 proposes fail-closed handling for missing `auth_audit_events.workspace_id`; exact-head CI was pending in the latest review snapshot. PR #1863 covers `agent_events` missing-authorship writes, but its reviewed branch is 2 commits behind current main and needs fresh-base reconciliation, new exact-head CI, and re-review. Domain-event reads and other event stores remain pending. |
 | Cross-resource relationships (claims/evidence/attachments) | **Pending** | Exercise direct-ID, parent/child, list, and relationship traversal independently; prove hidden/private endpoints cannot be reached through a visible neighbor. |
 
 Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
@@ -142,3 +142,16 @@ denial does not mutate revision payloads.
 This is a narrow regression slice, not acceptance of all revision, export,
 event, or cross-resource paths. Keep the non-owner `/v1/*` gate enabled until
 each resource/operation has current-main coverage, exact-head CI, and review.
+
+
+## T4 evidence refresh — current main 2026-12-24
+
+Current-main reference: `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`. The repository push workflow for this exact main commit completed successfully (run `51519610498`). That result validates the main commit's configured CI only; it does not validate any open feature branch or fill an unimplemented acceptance cell.
+
+- **Revision history:** PR #1854 is integrated and adds narrow missing-registry / missing-authorship-row regressions for owner and unknown-principal reads, including revision-payload preservation. PR #1867 adds anonymous-principal coverage on a separate branch; its final HEAD has no confirmed exact-head workflow run and remains unaccepted.
+- **Authentication audit events:** PR #1858 is a branch-local missing-workspace-scope guard proposal. The latest review snapshot had no exact-head CI result; do not count it as accepted.
+- **Agent runtime events:** PR #1863 is a narrow missing-authorship-registry write guard for `agent_events`. Its reviewed HEAD passed CI and static review, but the branch is behind current main; fresh-base reconciliation and new exact-head validation are required before integration.
+- **DocumentStore:** PRs #1830 and #1833 address distinct failure modes (missing registry before binary parsing, and missing per-source authorship row). They remain branch-local and do not establish current-main acceptance.
+- **Export/import:** PR #1845 is not current-main evidence. Keep export/import pending until current-main tests prove the guard and full privacy/state-integrity matrix.
+
+Do not transfer CI or review results across SHAs. T4 remains in progress. Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborator access disabled until every matrix row is accepted independently.
