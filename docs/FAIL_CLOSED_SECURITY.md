@@ -214,3 +214,26 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## Agent Runtime event writes require intact authorship metadata
+
+Agent run lifecycle events are private operational history. On a database with
+workspace migration metadata, the event append path must refuse to insert an
+event when the `resource_authorship` registry is absent. The check occurs
+before the event row is inserted. Because run creation, completion, and
+expired-run recovery update run rows in the same SQLite transaction as their
+event append, a denied append must roll back both the run mutation and event
+history.
+
+The focused regression in
+`tests/test_agent_event_authorship_fail_closed.py` removes the registry from
+a current-schema database and compares the complete run and event rows before
+and after rejected start, finish, and recovery operations. This covers the
+missing-table case only; it does not prove behavior for a present registry
+with a missing per-event authorship row, nor does it complete Agent Runtime
+read/list/export or broader event acceptance.
+
+This remains one narrow T4 acceptance slice. Require exact-head CI and
+independent review before treating it as accepted. Keep non-owner `/v1/*`
+denied, loopback-only networking, and collaborator access disabled.
