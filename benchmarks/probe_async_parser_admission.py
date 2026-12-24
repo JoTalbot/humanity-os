@@ -113,19 +113,18 @@ async def cancellation_invariant(capacity: int, delay: float) -> dict:
         worker.add_done_callback(finished)
         return await asyncio.shield(worker)
 
-    first = asyncio.create_task(bounded_worker())
-    second = asyncio.create_task(bounded_worker())
+    initial = [asyncio.create_task(bounded_worker()) for _ in range(capacity)]
     await asyncio.sleep(0.03)
-    first.cancel()
+    initial[0].cancel()
     try:
-        await first
+        await initial[0]
     except asyncio.CancelledError:
         pass
-    third = asyncio.create_task(bounded_worker())
+    overflow = asyncio.create_task(bounded_worker())
     await asyncio.sleep(0.03)
     active_after_cancel = load.active
     third_started_before_release = load.started > capacity
-    await asyncio.gather(second, third)
+    await asyncio.gather(*initial[1:], overflow)
     return {
         "capacity": capacity,
         "max_active_workers": load.maximum,
@@ -168,6 +167,8 @@ def main() -> None:
     args = parser.parse_args()
     if min(args.requests, args.parse_ms, args.heartbeat_ms, args.capacity) < 1:
         parser.error("all arguments must be positive")
+    if args.parse_ms < 100:
+        parser.error("--parse-ms must be at least 100 for deterministic cancellation timing")
     if args.capacity >= args.requests:
         parser.error("capacity must be smaller than request count")
     asyncio.run(main_async(args))
