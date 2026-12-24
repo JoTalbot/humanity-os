@@ -4,6 +4,7 @@ import sqlite3
 
 from humanity_os.app import create_app
 from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
 def test_claim_relation_read_fails_closed_when_its_authorship_row_is_missing(tmp_path):
@@ -46,7 +47,7 @@ def test_claim_relation_read_fails_closed_when_its_authorship_row_is_missing(tmp
             (relation.id,),
         )
 
-    assert graph.list_relations(principal_id="principal:owner") == []
+    assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
 
     with sqlite3.connect(database) as connection:
         persisted = connection.execute(
