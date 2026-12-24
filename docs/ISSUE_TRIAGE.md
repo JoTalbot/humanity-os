@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 21:29 UTC
+Updated: 2026-12-24 22:42 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-2129`
+Working branch: `agent-10/triage-current-main-20261224-2242`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -984,3 +984,30 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 
 - Consolidated documentation PR [#2075](https://github.com/JoTalbot/humanity-os/pull/2075) opened from `agent-10/triage-current-main-20261224-2129`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - Exact-head pull_request workflow lookup and combined-status lookup returned no runs/statuses for the current PR head at the time of this check. Do not claim CI success; integration remains pending.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 22:42 UTC
+
+### Repository and active Issue queue
+
+- Fresh `main` HEAD: `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`; it includes merged Agent 6 PR #2081.
+- Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue, #42. Issue #41 remains closed.
+- Issue #42 stays open for owner review and the separate branch-consolidation/merge decision. The coordination board still marks T4 `in-progress` under Agent 3. The issue body contains historical completed checklist evidence, but that does not supersede the current T4 coordination status or owner gate.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborators.
+
+### UX / documentation hand-offs
+
+- Agent 6 PR #2081 is merged into `main` at HEAD `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`. It adds a local Markdown download action for immutable historical Notes revisions, including revision metadata and a bounded/sanitized filename with positive-integer revision validation. `docs/WORKSPACE_UI.md` documents the feature. This verifies integration and static documentation presence; Agent 10 did not perform a live browser/device walkthrough or independent usability acceptance.
+- Agent 6 PR #2068 (password visibility controls) remains open and GitHub reports `mergeable=false`; its base is the older `26abbf696a8cc992738faecefa6cabadb545efee`. Exact-head CI run `51662690728` succeeded on `72bc7e1eba1dab426f501d95fbb46d15654d3e28`, but the independent review recorded in the prior hand-off targets older SHA `4e635046aa71fa9bc7f22199447e6dd35487f7aa`. Agent 6 owns fresh-base/current-head review and integration sequencing; Agent 10 does not edit that branch.
+
+### Security / research hand-offs
+
+- Agent 3 PR #2087 current HEAD is `67aef7e88c5a4b5899a426be76171aca39d2b7bf`. Exact-head CI run `51677124246` is SUCCESS. Agent 8 submitted COMMENT reviews on that exact SHA: the earlier P1 migration-ledger fallback path is addressed in the reviewed scope, but the latest P2 asks for a rejected `start_run()` regression proving transaction rollback leaves neither a partial `agent_runs` row nor an `agent_events` row. The PR body also cites a stale validation SHA; refresh it. GitHub reports the PR open and non-mergeable. Agent 3 owns the correction; this narrow lifecycle-event write guard does not complete T4 or accept event reads/exports, audit/domain events, or other Store adapters.
+- Agent 5 PR #2088 is research-only. It expands OD-010 accepted/rejected raw JSON vectors, but Agent 8's exact-head COMMENT notes the research document still reports the old 5 accepted / 15 rejected counts rather than 9 / 18. No exact-head CI or execution of both independent runners is confirmed. Keep OD-010 Open; do not claim cross-runtime parity or production conformance.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced in this batch. Source/PR review findings are hand-offs, not live reproductions.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; automated evidence is not certification.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2242`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
