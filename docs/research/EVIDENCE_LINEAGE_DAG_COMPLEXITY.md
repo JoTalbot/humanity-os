@@ -53,18 +53,20 @@ sources (five records × 100 sources):
 - dense fan-in with 50 roots and 50 derived sources per record.
 
 It reports edge visits, root memberships, cluster count, recursion depth,
-median/p95 elapsed time, and median `tracemalloc` peak over 25 repeats.
+median elapsed time, nearest-rank p95 (`ceil(0.95 × n)`), and median `tracemalloc` peak over 25 repeats.
 
 ## Exploratory result
 
-On the local Python runtime used for this batch:
+On Python 3.13.5 (25 repeats per shape; p95 uses the nearest-rank definition):
 
 | Shape | Edge visits | Root memberships | Max recursion depth | Median time | p95 time | Median traced peak |
 |---|---:|---:|---:|---:|---:|---:|
-| Independent | 0 | 500 | 1 | 1.607 ms | 2.163 ms | 81,768 B |
-| Wide fan-out | 495 | 500 | 2 | 2.091 ms | 3.040 ms | 65,304 B |
-| 100-node chain | 495 | 500 | 100 | 2.871 ms | 6.034 ms | 66,744 B |
-| Dense fan-in | 12,500 | 12,750 | 2 | 25.238 ms | 35.844 ms | 377,408 B |
+| Independent | 0 | 500 | 1 | 1.356 ms | 6.551 ms | 81,768 B |
+| Wide fan-out | 495 | 500 | 2 | 1.678 ms | 2.295 ms | 65,304 B |
+| 100-node chain | 495 | 500 | 100 | 2.158 ms | 2.724 ms | 66,744 B |
+| Dense fan-in | 12,500 | 12,750 | 2 | 18.797 ms | 22.311 ms | 377,408 B |
+
+The previous script used `int(0.95 * (n - 1))`, which selected the 23rd sorted observation for 25 samples rather than nearest-rank p95 (the 24th). The corrected statistic materially changes the independent-shape tail estimate; the old p95 values should be disregarded.
 
 These values are exploratory local measurements. They do not include Pydantic
 validation, SQLite reads, HTTP handling, full record payloads, or concurrent
