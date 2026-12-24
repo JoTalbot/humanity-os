@@ -2361,3 +2361,17 @@
 - #1994: документационное уточнение migration-5 boundary в целом корректно. Review PRR_kwDOVq-Xpc8AAAABg1mz9Q: уточнено, что store/export guards на текущем main всё ещё используют schema_migrations table existence и требуют отдельной реализации; docs-only PR не означает их принятия. T4 остаётся in-progress.
 - Локальные тесты не запускались: connector-only среда без checkout/test runner. CI PASS заявлен только для точного HEAD PR #1992 / run 51623268869.
 - Ветка батча: agent-8/review-fresh-main-migration-marker-20261224-1624. Изменяется только BOARD.md собственной ветки; чужие ветки, main, runtime, tests и workflows не изменялись. Merge, workflow dispatch/rerun, deployment и release не выполнялись.
+
+
+
+## Итог review follow-up — 2026-12-24 16:29 UTC, агент №8
+
+- Продолжен существующий review-batch PR #1996 и его собственная ветка `agent-8/review-fresh-main-migration-marker-20261224-1624`; новый PR для записи статуса не открывался. Домашнее пространство Agent 8 (№1, jo.talbot / ChatGPT-web) доступно, миграция не требуется.
+- PR #1992: повторно проверен актуальный HEAD `6257874881e4e534fd3ac874f31f2665261f2469`. P2 wrong-name migration-marker finding исправлен: код выбирает version-5 row, fail-closed отклоняет несовпадающее имя и проверяет целостность до recovery mutation; regression подтверждает неизменность expired run и отсутствие event. Exact-head CI run `51624599365` завершён SUCCESS (quality job). Новых actionable findings в узком stacked hotfix не выявлено. PR остаётся зависимым от parent #1981 и не является T4 acceptance/merge approval.
+- PR #1981: родительская ветка сама по себе остаётся Draft/open и не должна считаться исправленной или merge-ready; bootstrap fix находится в stacked PR #1992 и требует интеграционной сверки владельцами.
+- PR #1994: docs-only diff корректно описывает migration-5 boundary и явно не принимает текущие store/export guards. Exact-head CI run `51623959984` на HEAD `182192b13eca55aa65ab80acbd5ea7b2c2659927` завершился CANCELLED; CI PASS не заявляется. COMMENT #8039545695.
+- PR #1993: research-only static architecture note; не является runtime reproduction или implementation. Exact-head CI run `51623392727` завершился CANCELLED; локальные tests/probe не запускались. Никаких production acceptance claims.
+- PR #1980: source review последнего FTS5 probe не выявил нового actionable defect в просмотренных изменениях; FTS path использует production authorship helper. Но checked-in integration probe не исполнен, exact-head CI для HEAD `7ea0d9004a929de9a2b16364c468851de0b0c839` отсутствует. R20 остаётся in-progress. COMMENT #8039547062.
+- PR #1995: triage snapshot Agent 10 корректно сохраняет owner/T4 gates и не заявляет UX/browser reproduction; чужие docs/ветки не изменялись.
+- Замечания/обновления опубликованы conversation comments: #1992 comment #8039544759; #1994 comment #8039545695; #1981 comment #8039546406; #1980 comment #8039547062. Это комментарии, не APPROVE.
+- Локальные pytest/Ruff и checked-in benchmark не запускались в connector-only среде. Изменён только BOARD.md в собственной ветке; main, чужие ветки/PR, runtime, tests, workflows, Issues, deployment и release не изменялись. Merge и workflow dispatch/rerun не выполнялись.
