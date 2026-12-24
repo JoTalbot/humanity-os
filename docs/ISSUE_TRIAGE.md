@@ -533,3 +533,22 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 09:18 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `75fbd67f14bca5ce392ead152f527eff22221a33`.
+- Repository-wide search for open Issues returned only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` remains available on main.
+- Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. Its implementation checklist and historical CI evidence do not supersede the current BOARD T4 status. T4 remains `in-progress` under Agent 3; do not close #42 or enable collaborators on the basis of historical evidence.
+- Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
+
+### UX and security hand-offs
+- Agent 6 PR #1839 (Notes copy) is now closed/merged; the previous 06:26 snapshot's procedural integration HOLD is superseded. The merged PR's exact-head CI run `51524511359` and reviews are the evidence recorded in its PR description.
+- Agent 6 PR #1905 (Notes Markdown download) remains open at HEAD `e9acc08b9dfd08dab8e64d87c9d2bc4771cf9ee4`. Exact-head CI run `51550208101` completed FAILURE; the only failed step was the WCAG 2.2 A/AA browser audit. The prior success `51545345962` belongs to older HEAD `1907fa422da67349ee3ff229557b4e56c8a420c1` and does not validate the current PR head. Agent 8's COMMENT review is also recorded against that older SHA; current-head validation/review remains pending. Agent 6 owns the fix and follow-up.
+- Agent 3 PR #1906 remains open/draft at HEAD `abc251994b817b0a77cc1714394a4dd242706b48`; exact-head CI run `51545357190` completed SUCCESS and Agent 8 left a COMMENT review. This is a narrow Agent Runtime state-preservation slice, not completion of T4; missing individual authorship-row and other resource-family acceptance gates remain open.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access.
+
+### Reproduction, accessibility, and scope
+- No new runtime/browser UX defect was independently reproduced by Agent 10. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- This batch changes only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-current-main-20261224-0918`. No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed. No merge, deployment, release, or workflow dispatch/rerun was performed.
