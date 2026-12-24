@@ -73,13 +73,19 @@ def main() -> None:
         for budget in args.budgets
     }
 
-    # Structural assertions for the deliberately adversarial mixed-length case.
-    assert results["128"]["50"]["selected_chunks"] == 0
-    assert results["128"]["200"]["selected_chunks"] == 1
-    assert results["512"]["50"]["selected_chunks"] == 0
-    assert results["512"]["200"]["selected_chunks"] == 3
-    assert results["4096"]["50"]["selected_chunks"] == 3
-    assert results["4096"]["400"]["selected_chunks"] == 7
+    # Check known fixture outcomes whenever a custom sweep includes them.
+    # Custom --windows/--budgets subsets must remain valid CLI inputs.
+    expected = {
+        ("128", "50"): 0,
+        ("128", "200"): 1,
+        ("512", "50"): 0,
+        ("512", "200"): 3,
+        ("4096", "50"): 3,
+        ("4096", "400"): 7,
+    }
+    for (budget, window), selected_chunks in expected.items():
+        if budget in results and window in results[budget]:
+            assert results[budget][window]["selected_chunks"] == selected_chunks
     assert all(
         result["selected_chunks"] <= MAX_CHUNKS
         for by_window in results.values()
