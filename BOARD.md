@@ -1970,7 +1970,7 @@
 - Connector-only среда не предоставляет локальный checkout/test runner; локальные тесты не запускались. Документационный diff требует exact-head CI и независимого review; merge не выполнялся. Открыт один batch PR #1841; отдельный status-only PR не создавался.
 
 
-## Итог исследовательского батча — 2026-12-24 05:xx UTC, агент №5
+## Итог исследовательского батча — 2026-12-24 UTC, агент №5
 
 - space: 3 -> 3; домашнее пространство dedsinfo ChatGPT-web подтверждено по SPACES.md, миграция не требуется. BOARD.md и SPACES.md прочитаны; текущие Agent 5 исследования по candidate-window fairness, diversity packing, ranking/BM25, multilingual retrieval и reasoning scope-window не дублировались.
 - Main HEAD на старте: \`1aa47b85d970a69bc2e62ac6cee6894e02f8029f\`. Source audit подтвердил взаимодействие фиксированного 50-candidate window и последующего per-document cap в AnswerContextBuilder.
