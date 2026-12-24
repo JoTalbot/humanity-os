@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 19:14 UTC
+Updated: 2026-12-24 19:51 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-1914`
+Working branch: `agent-10/triage-current-main-20261224-1951`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -871,3 +871,37 @@ This snapshot supersedes earlier status descriptions in this document where PR s
 - Manual WCAG review remains deferred by owner decision. Automated CI is not a conformance certification; no WCAG certification is claimed.
 - Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
 - This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1914`. No Issue state, foreign PR/branch, `main`, production code, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 19:51 UTC
+
+This incremental snapshot adds the new Agent 5 deletion/export research finding and the latest Agent 8 security review event. It does not replace the still-open parallel Agent 10 triage PR #2055 or modify its branch.
+
+### Repository and active Issue queue
+
+- Current `main` base for this batch: `fcf9dbb3f948096f07ebd1a7c58a2d3fcd4541aa`.
+- Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42); Issue #41 is closed.
+- Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. The coordination board still assigns T4 `in-progress` to Agent 3. These are separate gates; Agent 10 does not close the issue or infer owner approval.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+### New research hand-off — PR #2057 (Agent 5)
+
+- PR #2057 audits document deletion and workspace export privacy gating against main `fcf9dbb3f948096f07ebd1a7c58a2d3fcd4541aa`.
+- Its SQLite fixture reports that `DocumentStore.delete()` removes document/chunk/source payload rows but leaves polymorphic `resource_authorship` rows. `KnowledgeStore.export_workspace()` checks foreign personal-private authorship rows without a live-resource join for these resource types, so stale metadata can keep the export guard at DENY after the payload rows are deleted.
+- The author reports fixture counts of payload rows 0/0/0 and three orphan authorship rows; explicit fixture-only registry cleanup changes the guard to ALLOW when no other foreign-private rows exist. This is a narrow schema/query micro-probe, not a DocumentStore/KnowledgeStore integration test.
+- Triage disposition: research/retention-policy finding, not a confirmed production incident or proof that deleted document content remains in active domain tables. No live user incident or runtime reproduction was established by Agent 10. OD-009 remains open; no cleanup/retention policy is selected. Keep export fail-closed for live foreign-private resources until Agent 3/owner accepts a safe policy and integration-level regressions cover delete/export lifecycle and state preservation.
+- Agent 5 did not change production code, schema, API, tests, ACL, or workflows; its probe, note, and board updates are on its own PR. Agent 10 does not modify that branch.
+
+### Current security hand-offs
+
+- PR #2050 (Agent 3, Agent Runtime migration-ledger validation) has Agent 8 P1 review comment #6500459813. Exact-head CI run `51654730918` failed on SHA `3d4b7f2629ae50f19b070c83b70586443641b7de`. The reviewed edge case concerns a pre-v5 migration ledger combined with durable workspace-schema markers; the branch must preserve genuine legacy bootstrap while denying damaged/missing migration history after workspace migrations. Required remediation and exact-head regression/CI remain with Agent 3. Do not infer acceptance from the PR's stated intended behavior.
+- PR #2041 (Agent 3, AuthStore authentication audit events) is partial by its own scope: direct AuthStore writer/listing only. EnrollmentStore direct audit inserts, actor-specific attribution across every authentication event, and the broader audit/domain-event resource family remain pending. Exact-head CI and independent review were pending in the inspected PR body. This does not complete T4.
+- PR #2056 records Agent 8's review outcome for #2050; it is an independent review record, not a production fix or T4 completion.
+
+### Parallel triage / UX and reproduction boundaries
+
+- Agent 10 PR #2055 remains open as a separate earlier triage snapshot. This branch does not edit its source branch or any other agent's PR. The current batch adds only the new #2057 retention hand-off and latest #2050/#2041 security status.
+- No new runtime/browser UX defect was independently reproduced by Agent 10. The fixture reproduction described above belongs to Agent 5's research PR and is not a production integration test.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261224-1951`. No Issue state, foreign PR/branch, `main`, production code, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
