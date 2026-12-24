@@ -38,7 +38,7 @@ def _worker(strategy: str, size_mib: int, concurrency: int, chunk_kib: int) -> d
     size = size_mib * 1024 * 1024
     chunk_size = chunk_kib * 1024
     root = Path(tempfile.mkdtemp(prefix="humanity-os-file-ingest-"))
-    barrier = threading.Barrier(concurrency)
+    barrier = threading.Barrier(concurrency + 1)
     release = threading.Event()
     errors: list[str] = []
     results: list[dict] = []
