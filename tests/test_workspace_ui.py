@@ -142,3 +142,16 @@ def test_workspace_tab_preference_is_session_scoped_and_cleared_on_signout(tmp_p
     assert 'setActiveWorkspaceTab(rememberedTab,{persist:false,loadContent:false})' in script
     assert "localStorage" not in script
     assert "csrfToken" not in script.split("function readRememberedWorkspaceTab()", 1)[1].split("function clearRememberedWorkspaceTab()", 1)[0]
+
+ 
+def test_notes_search_clear_resets_keyset_cursor_for_whitespace_query(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="clear-note-search"' in html
+    assert 'notesCursorStack=[null];notesQuery=null;' in script
+    assert '$("#clear-note-search").addEventListener("click"' in script
+    assert '$("#clear-note-search").disabled=!$("#note-search").value' in script
