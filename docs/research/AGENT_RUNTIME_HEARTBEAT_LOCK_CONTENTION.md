@@ -44,6 +44,20 @@ At 1.35 seconds, the current-shaped UPDATE reports rowcount 1 although the newly
 - No WAL, multi-process application load, filesystem variance, crash recovery, provider call, or end-to-end Agent Runtime execution was measured.
 - The lock-first control is a semantic comparison, not a production patch recommendation. A real fix must consider lock wait deadlines, heartbeat cancellation, and the lease-expiry check after acquiring the write lock.
 
+## Runtime impact and commit-boundary check
+
+The production call path adds an important distinction to the SQL-shape result:
+
+- `AgentRuntimeStore._connect()` uses a 10-second SQLite busy timeout, while the default lease is 60 seconds and the heartbeat interval is 20 seconds.
+- `renew_run_lease()` captures its timestamp before opening the connection and issuing the contended UPDATE. A successful row count therefore means only that the predicate passed using the pre-wait timestamp; it does not prove the lease was live when the call returned.
+- The heartbeat thread treats a normal return as success. It sets `heartbeat_lost` only after `AgentRunLeaseLost` or `sqlite3.Error`, so this false-success case does not stop the invocation immediately.
+- The normal read-only tool paths still call `finish_run()` after stopping the heartbeat. `finish_run()` compares the stored expiry against a fresh completion timestamp, so an expired lease is rejected at the final commit boundary.
+- The `memory.propose` path writes its proposal and finishes the run inside one transaction. If the lease has expired during the lock wait, the fresh timestamp in `finish_run()` rejects completion and the transaction rolls the proposal back. This is an important integrity safeguard.
+
+Consequently, the demonstrated issue is primarily **late detection, wasted read-only work, and misleading heartbeat liveness**, not a demonstrated path to committing a result or memory proposal after lease expiry. The existing finalization guard must remain in place even if heartbeat renewal is corrected.
+
+A production fix should acquire the SQLite write lock before sampling the renewal timestamp, then evaluate ownership/expiry using that post-lock timestamp. It should also bound lock acquisition by the remaining lease budget (rather than blindly inheriting the 10-second connection timeout), and make the heartbeat thread report a lost lease as soon as the bounded attempt fails. Revalidate with a multi-process test against the real `AgentRuntimeStore`, including: lock released before expiry, lock released after expiry, busy timeout shorter than remaining TTL, and a proposal rollback assertion. The synthetic probe alone is not sufficient to ship a runtime change.
+
 ## Reproduction command
 
 ```bash
