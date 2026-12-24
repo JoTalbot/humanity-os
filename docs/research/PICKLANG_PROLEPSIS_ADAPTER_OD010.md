@@ -85,3 +85,8 @@ These figures describe only an in-process Python metadata validator. They exclud
 python benchmarks/prototype_execution_envelope.py --self-test
 python benchmarks/prototype_execution_envelope.py --benchmark
 ```
+
+
+## Follow-up hardening — 2026-12-24
+
+The validator now rejects a requested-tool list longer than the complete read-only catalog before constructing the duplicate-detection set. This bounds the list cardinality at three, rather than relying only on the allowlist subset check (which would otherwise accept an arbitrarily long duplicate list only to reject it later). A dedicated negative self-test covers four requested entries. The checked-in self-test was added but has not been executed in this connector-only batch; the earlier isolated harness result remains 6/6 and does not include this new case. Exact-head CI must validate the updated source; CI does not execute the research self-test unless explicitly wired to do so.
