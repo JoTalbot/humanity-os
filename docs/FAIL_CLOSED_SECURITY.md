@@ -214,3 +214,23 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## Agent Runtime authorship guard — damaged knowledge schema
+
+The event-write guard treats the surviving `principals`, `workspaces`, and
+`workspace_memberships` tables as durable evidence that workspace migrations
+were applied. It does not require the `knowledge` table or its
+`workspace_id` column to remain present before enforcing the v5
+`resource_authorship_registry` marker. A damaged or partially deleted
+knowledge schema must never downgrade a migrated database into legacy
+bootstrap mode.
+
+Regression coverage:
+`tests/test_agent_event_authorship_migration_ledger.py::test_missing_knowledge_table_with_workspace_identity_tables_denies_event_write_without_mutation`.
+The test removes the knowledge table, migration ledger, and authorship registry
+while retaining the workspace identity tables, then verifies event completion
+is denied and complete run/event rows remain unchanged.
+
+This is a narrow Agent Runtime event-write guard. It does not accept other
+event stores, event reads/exports, or any other T4 resource adapter.
