@@ -54,7 +54,7 @@ function downloadNoteRevisionAsMarkdown(revision){
  const url=URL.createObjectURL(blob);
  const link=document.createElement("a");
  link.href=url;
- link.download=filenameBase+"-revision-"+singleLine(revision.revision)+".md";
+ link.download=filenameBase+"-revision-"+safeRevision+".md";
  link.hidden=true;
  document.body.append(link);
  link.click();
