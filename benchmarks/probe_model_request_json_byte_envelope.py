@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure JSON/UTF-8 byte envelopes for character-bounded model inputs.
 
 This is a serialization probe, not a provider-token or production-load benchmark.
