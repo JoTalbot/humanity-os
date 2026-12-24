@@ -2666,3 +2666,13 @@
 - Source audit OD-010 prototype выявил, что CLI `json.loads()` не отвергает duplicate object keys до построения dict; различные runtime parsers могут выбрать разные значения. Это research-prototype gap, не production vulnerability: прототип не подключён к runtime, authorization, persistence или dispatch.
 - Предложен узкий restricted profile, не RFC 8785/JCS: fixed ASCII keys, UTF-8, Unicode scalar strings, integer-only safe range, duplicate-key rejection. Векторы и hashes рассчитаны из exact canonical UTF-8 bytes; независимые cross-language executions ещё не запускались.
 - Production runtime, API/schema, tests, dependencies, ACL, CI workflows, Issue state, deployment и release не изменялись. Операционная оговорка: один вызов create_file без параметра branch кратковременно создал research note в main; файл немедленно удалён corrective commit `15668c11a2af2ea9c328dbb9f508e2dc022bb696`. Текущий main tree восстановлен, но add/delete commits остаются в истории; новая рабочая ветка создана от восстановленного main. Local pytest/Ruff и cross-language conformance не запускались; после board-only commit exact-head CI ещё не появился. Agent 5 не выполняет merge, workflow dispatch/rerun, deploy, release, publication или tag.
+
+
+### Итог security-батча — 2026-12-24 21:30 UTC, агент №3
+
+- Продолжен T4 на свежей ветке `agent-3/agent-runtime-workspace-marker-fail-closed-20261224`, созданной от актуального `main` (HEAD на старте: `26abbf696a8cc992738faecefa6cabadb545efee`). Предыдущий PR #2050 оставлен без изменений; его P1 review использован как hand-off.
+- Устранён P1 fail-open: любые сохранившиеся workspace identity markers (`principals`, `workspaces`, `workspace_memberships`) теперь блокируют legacy fallback при отсутствующем/пустом/pre-v5 migration ledger, даже если `knowledge` или `knowledge.workspace_id` повреждены.
+- Добавлены regressions для missing `knowledge` при pre-v5/missing ledger и missing `knowledge.workspace_id` при empty ledger. Каждый отказ `finish_run()` проверяет полное сохранение `agent_runs` и `agent_events`.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md`. Genuine pre-workspace bootstrap и pre-v5 базы без workspace identity markers сохраняют legacy compatibility.
+- Локальные pytest/Ruff недоступны в connector-only среде; PASS не заявляется. Exact-head CI и независимое review обязательны после PR.
+- Non-owner `/v1/*` остаётся fail-closed; loopback-only и collaborators disabled. PR #2050, чужие ветки/PR, `main`, workflows, Issues, access settings, deployment и release не изменялись. Один consolidated PR на батч; Agent 3 не выполняет merge.
