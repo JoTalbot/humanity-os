@@ -410,7 +410,9 @@ class AgentRuntimeStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            self._require_event_authorship_registry(connection)
+            # Startup may run before the coordinated domain migrations install
+            # resource_authorship. Enforce the guard at the event append below,
+            # inside this transaction, so a denied recovery rolls back its row update.
             candidates = connection.execute(
                 """SELECT id, workspace_id, initiating_principal_id FROM agent_runs
                    WHERE status = 'running'
