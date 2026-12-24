@@ -236,6 +236,18 @@ class AgentRuntimeStore:
         actor_id: str | None = None,
         initiating_principal_id: str | None = None,
     ) -> None:
+        tables = {
+            row["name"]
+            for row in connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table'
+                     AND name IN ('schema_migrations', 'resource_authorship')"""
+            )
+        }
+        if "schema_migrations" in tables and "resource_authorship" not in tables:
+            raise PermissionError(
+                "Resource authorship registry is required for current-schema agent events"
+            )
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO agent_events(
