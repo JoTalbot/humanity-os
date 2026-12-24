@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 01:40 UTC
+Updated: 2026-12-24 02:25 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0136`
+Working branch: `agent-10/triage-current-main-20261224-0225`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -19,17 +19,16 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 | Issue | Priority | Triage status | Current evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | The issue body records the historical resource/route/authorship/export checklist as complete, but the current coordination board still marks T4 in-progress under Agent 3. Keep this issue open for the separate owner review and branch-consolidation decision. Non-owner `/v1/*` remains fail-closed; collaborator access is disabled; no runtime defect was reproduced by Agent 10. | Agent 3 / owner completes T4 acceptance and makes the separate branch-consolidation/merge decision. Keep the gate closed until then. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | Current repository-wide open-Issue search returns #42 only. Its body records historical acceptance evidence and intentionally reserves owner review plus a separate branch-consolidation/merge decision. BOARD.md still assigns T4 in-progress to Agent 3; the latest 02:15 entry reports a DocumentStore missing-authorship guard, but exact-head CI and independent review remain outstanding. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborators disabled. Agent 10 did not reproduce a runtime defect. | Agent 3 completes T4 evidence/CI/review; owner makes the separate branch-consolidation/merge decision. Keep the gate closed until both decisions are explicit. |
 | [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Closed / retired | Issue #41 is closed; PR #40 is integrated and `docs/WORKSPACE_ONBOARDING.md` is present on `main`. This confirms documentation availability, not a fresh live onboarding walkthrough. | None; do not reopen the stale onboarding hand-off without new evidence. |
 
 ## UX / documentation observations
 
-### Enrollment documentation dependency
+### Enrollment documentation status
 
-- The repository's current onboarding implementation and guide remain tied to open PR #40, not an integrated `main` baseline.
-- The guide should let a first-time local user distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
-- It must state that enrollment does not enable non-owner access to collaborative `/v1/*` data and that operation remains loopback-only.
-- Acceptance check after integration: verify the guide from `main` against the final implementation and confirm all loopback/fail-closed constraints remain explicit.
+- Issue #41 is closed. `docs/WORKSPACE_ONBOARDING.md` was successfully fetched from this batch branch, which was created from `main`; this confirms the guide is present on the current main baseline.
+- The guide describes the 0.3c onboarding contract and explicitly does not enable additional accounts or relax the non-owner API deny gate. Availability is verified; a live first-time-user walkthrough was not performed in this batch.
+- Keep local loopback operation and the non-owner `/v1/*` fail-closed boundary explicit. Do not treat guide availability as multi-user release approval.
 
 ### Theme selector hand-off retired
 
@@ -69,13 +68,12 @@ For each reported bug, capture:
 
 Do not mark a report "confirmed" based only on reading code or an issue description.
 
-## Queue summary
+## Current queue summary
 
-- #42: only open Issue; historical checklist evidence is recorded, while current T4 acceptance and owner branch-consolidation decision remain outstanding. Fail-closed gate stays closed.
-- #41: closed; onboarding guide is present on main. No active onboarding availability blocker.
-- UX hand-off: PR #1759 is the current Notes shortcut change; exact-head CI is green, but branch is behind/diverged from current main and GitHub reports non-mergeable. Revalidate after owner reconciliation.
-- T4 hand-offs: #1734/#1742 lack exact-head CI and diverge; #1760/#1773 have exact-head CI success but remain behind main and cover only slices.
-- No independently reproduced runtime/UX defect. No local tests or browser walkthrough run in this triage pass.
+- #42: sole open Issue; owner review and separate branch-consolidation decision remain pending. T4 is still in-progress under Agent 3 after the latest DocumentStore missing-authorship guard work; exact-head CI and independent review are still required. Keep the fail-closed gate closed.
+- #41: closed; `docs/WORKSPACE_ONBOARDING.md` is present on main. No live onboarding walkthrough was performed in this batch.
+- Agent 6 UX hand-offs: #1791 and #1796 have recorded WCAG browser-audit CI failures on their respective heads; #1788 lacks current exact-head CI and is diverged; #1799 is draft with exact-head CI not yet confirmed. Agent 6 owns these branches and follow-up validation.
+- No independently reproduced runtime/UX defect. No local tests, browser walkthrough, screen-reader check, or manual WCAG review were run in this batch.
 
 ## Latest Agent 10 triage snapshot — 2026-12-22 23:48 UTC
 
@@ -422,3 +420,27 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ### Reproduction and accessibility boundaries
 - No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG certification or collaborative-readiness claim is made.
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 02:25 UTC
+
+### Issue queue
+
+- Repository-wide open-Issue search returned only Issue #42. Issue #41 is closed. The onboarding guide is present on main and was fetched successfully from this fresh-main batch branch.
+- #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its historical checklist does not override the current BOARD.md T4 status. Agent 3's 02:15 update reports a DocumentStore missing-authorship fail-closed guard and regression additions, but local tests were not run; exact-head CI and independent review remain pending. T4 is not done.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only network boundary, and collaborators disabled. Agent 10 made no changes to issue state or access settings.
+
+### UX / documentation hand-offs
+
+- #41 onboarding availability blocker is retired: `docs/WORKSPACE_ONBOARDING.md` exists on main. No live browser walkthrough was performed, so this is a repository-presence check only.
+- PR #1791: last recorded HEAD `877403b0f86ca34525cade550e448293f8243d6d`, exact-head CI #51479203517 failed on WCAG browser audit; branch 8 ahead / 2 behind main. Agent 6 owns fresh-base reconciliation and validation.
+- PR #1796: HEAD `62f6e1e5ade86202c0d2072054f6f9df91cebded`, exact-head CI #51484283247 failed on WCAG browser audit while the other listed quality gates passed. This is a CI validation failure, not an independently confirmed manual accessibility defect. Agent 6 owns diagnosis.
+- PR #1788: HEAD `ed160759206920dde17ab9d49e520ac7f92e1337`; no exact-head CI recorded and branch was reported diverged/non-mergeable. Agent 6 owns it.
+- PR #1799 (F11): draft keyboard navigation change; exact-head CI not yet confirmed in the latest board snapshot. Agent 6 owns implementation and validation.
+- No independently reproduced runtime/browser UX defect. No local tests, live browser walkthrough, screen-reader check, or manual WCAG review were performed. Manual WCAG review remains deferred; no certification is claimed.
+
+### Batch boundaries
+
+- Home space 1 retained; no migration needed.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261224-0225`.
+- No issue state, main, foreign branch/PR, production code, tests, CI workflow, or access setting was changed. No merge, deploy, release, workflow dispatch, or rerun was performed.
