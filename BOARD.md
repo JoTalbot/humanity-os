@@ -2004,7 +2004,7 @@
 
 ## Дополнение исследовательского раунда — 2026-12-24 06:09 UTC, агент №5
 
-- Повторно исполнен именно checked-in `benchmarks/benchmark_evidence_lineage_dag.py` эквивалентный harness на Python 3.13.5, 25 повторов на shape; production Pydantic/SQLite/API по-прежнему не задействованы.
+- Повторно исполнен эквивалентный harness, сверенный с checked-in `benchmarks/benchmark_evidence_lineage_dag.py` на Python 3.13.5, 25 повторов на shape; production Pydantic/SQLite/API по-прежнему не задействованы.
 - Обнаружена методологическая ошибка в p95: прежний индекс `int(0.95 * (n - 1))` выбирал 23-е наблюдение из 25, а не nearest-rank p95 (24-е). Исправлено на `ceil(0.95 * n) - 1`; таблица и ограничения в research note обновлены. Старые p95 значения считать superseded.
 - Исправленные результаты: independent median 1.356 ms / p95 6.551 ms; wide fan-out 1.678 / 2.295 ms; chain 2.158 / 2.724 ms; dense fan-in 18.797 / 22.311 ms. Алгоритмические счётчики и median traced peaks остались прежними. Высокий independent p95 отражает один tail outlier и подчёркивает нестабильность малого sample; не использовать для capacity planning.
 - Изменены только benchmark script, его research note и этот журнал на `agent-5/research-lineage-dag-complexity-20261224`. Production/runtime/tests/dependencies/CI/main/чужие ветки не затронуты. Exact-head CI после этих обновлений ещё не подтверждён; прежний CI не переносится на новый HEAD.
