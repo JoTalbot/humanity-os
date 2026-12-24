@@ -46,7 +46,9 @@ def test_start_run_fails_closed_without_current_schema_authorship_registry(tmp_p
     assert _snapshot(database) == before
 
 
-def test_finish_run_rolls_back_when_current_schema_authorship_registry_is_missing(tmp_path):
+def test_finish_run_rolls_back_without_current_schema_authorship_registry(
+    tmp_path,
+):
     database = tmp_path / "missing-agent-event-registry-finish.sqlite3"
     app = create_app(str(database))
     store = app.state.agent_runtime.store
@@ -66,7 +68,9 @@ def test_finish_run_rolls_back_when_current_schema_authorship_registry_is_missin
     assert _snapshot(database) == before
 
 
-def test_expired_run_recovery_rolls_back_when_current_schema_authorship_registry_is_missing(tmp_path):
+def test_expired_run_recovery_rolls_back_without_current_schema_authorship_registry(
+    tmp_path,
+):
     database = tmp_path / "missing-agent-event-registry-recovery.sqlite3"
     app = create_app(str(database))
     store = app.state.agent_runtime.store
