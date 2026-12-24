@@ -165,3 +165,16 @@ registry from the migrated database, attempts a relation, and verifies that
 `PermissionError` is raised and the relation table remains unchanged. This
 closes one relation-write gap only; cross-resource relationship reads and the
 remaining store/operation matrix are still pending exact-head CI and review.
+
+
+## T4 evidence freshness — 2026-12-24 11:15 UTC
+
+The latest repository commit observed for this refresh is `8b875e1aff485db0afe056a9af1217d0fa127db9` (Dependabot configuration batch #1921). This is a repository-tip observation; the per-PR status below is not an acceptance decision.
+
+- PR #1904 (ClaimGraphStore relation creation with a missing authorship registry) is recorded as merged. Its narrow write-side regression closes the previously documented insertion gap only; relationship reads and other resource families remain outside that acceptance slice.
+- PR #1906 remains open/draft with exact-head CI run `51545357190` successful, but GitHub reports it non-mergeable. Green CI does not resolve the mergeability/base issue or complete T4.
+- PR #1915 remains open and non-mergeable despite exact-head CI run `51555506903` passing. Its result remains branch-local.
+- PR #1920 is an open documentation-only clarification with exact-head CI run `51567127241` successful and mergeable=true. It does not add store implementation or regression evidence and does not complete any pending adapter row.
+- PR #1917 refreshed triage/security hand-offs; it does not change the T4 acceptance criteria. PR #1921 adds Dependabot automation for browser-audit npm dependencies, not store authorization coverage.
+
+No adapter is newly accepted by this documentation refresh. Keep the full resource/operation matrix open, the non-owner `/v1/*` deny gate enabled, the service loopback-only, and collaborator access disabled. Exact-head CI on an individual PR, including a docs-only PR, must not be generalized to another branch or adapter.
