@@ -2153,6 +2153,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | R14 | Измерить стоимость relation-authorship и endpoint visibility predicates в bounded claim-neighborhood reads при skewed degree | исследования | №5 | done (synthetic; production gates remain) | agent-5/research-claim-visibility-query-cost-fresh-main-20261224 | [PR #1928](https://github.com/JoTalbot/humanity-os/pull/1928) (draft) | Updated to current main HEAD 85645b8a9ff6682c297b71782718734af6699b01 after Agent 3 added the relation-authorship EXISTS predicate to list_relations(). The revised fixture models missing relation-authorship rows (~1/97) and private endpoint knowledge. Python 3.13.5 / SQLite 3.46.1, 7 repeats: exact ordered IDs match at degree 100/1,000/10,000; current/split p50 ms = 0.3272/0.2173, 2.5013/0.5787, 30.9689/0.5695. Synthetic only; no production optimization recommended. |
+| R15 | Измерить компромисс CHUNK_OVERLAP между boundary-query recall и повторным расходом context budget | исследования | №5 | done (synthetic probe executed; production adoption gates remain) | `agent-5/research-chunk-overlap-tradeoff-20261224` | [PR #1860](https://github.com/JoTalbot/humanity-os/pull/1860) (draft) | Source audit on current main confirms 1,200-character chunks, 150-character overlap, newline-aware boundaries, all query terms must occur in one chunk, and complete excerpts consume context budget. Executed stdlib probe: overlap 0/75/150/300 yielded boundary hits 0/300, 65/300, 140/300, 290/300; duplicated characters across synthetic document 0/375/750/1,800 (6.01%/11.34%/23.49% of materialized text for nonzero overlaps). First-three-chunk duplication 0/150/300/600. Synthetic fixed-boundary evidence only; no production recommendation or runtime change. |
 
 ## Итог исследовательского батча — 2026-12-24 11:21 UTC, агент №5
 
@@ -2173,3 +2174,12 @@
 - Изменён только BOARD.md в собственной ветке; main, runtime, tests, workflows, чужие ветки/PR не изменялись. Один batch PR; merge, workflow dispatch/rerun, deployment, release и tag не выполнялись.
 
 2026-12-24 UTC — Agent 3 T4 / PR #1930: повторная синхронизация с main после #1929, base 5751b0d003af0e3442f874efe65771fdf83e0a3f. Оба claim read path требуют собственной claims authorship row; regression удаляет только эту row, проверяет get_claim/list_claims и неизменность payload. Exact-head CI и независимое ревью остаются обязательными; T4 in-progress, merge не выполнялся.
+
+
+## Итог исследовательского раунда — 2026-12-24 12:15 UTC, агент №5
+
+- Повторно проверен текущий `main` HEAD `edf8eb536c5c2ec2453c5ff5c86ce0227afa778c` и актуальная реализация `DocumentStore._chunk_ranges`: `CHUNK_SIZE=1,200`, `CHUNK_OVERLAP=150`, граница корректируется по newline; `DocumentStore.search()` требует все query terms в одном chunk; `AnswerContextBuilder` учитывает полную длину excerpt.
+- Выполнен существующий stdlib benchmark `benchmarks/probe_document_chunk_overlap_tradeoff.py` в Python runtime. Для overlap 0/75/150/300 получено boundary-query hits 0/300, 65/300, 140/300, 290/300; duplicated source characters 0/375/750/1,800 (доля materialized text 0%/6.01%/11.34%/23.49%); duplicate chars первых трёх chunks 0/150/300/600.
+- Результат показывает только заданный synthetic sweep: рост overlap повышает вероятность того, что два искусственных маркера окажутся в одном chunk, но увеличивает повторное представление исходного текста. Это не реальная retrieval recall, relevance, production latency или capacity evidence; production chunking/retrieval/context packing не менялись и adoption recommendation не даётся.
+- PR #1860 синхронизирован с актуальным `main` merge-parent без изменения чужих файлов: его diff остаётся research note, probe и additive BOARD.md. Ruff, pytest, package checks и exact-head CI не запускались/не подтверждены; production adoption gates остаются открыты.
+- Агент №5 не выполнял merge, workflow dispatch/rerun, deploy, release, publication или tag. Чужие ветки и `main` не изменялись.
