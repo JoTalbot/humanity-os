@@ -55,9 +55,33 @@ function downloadNoteAsMarkdown(note){
  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
  notify("Markdown note downloaded.");
 }
+function downloadNoteRevisionAsMarkdown(revision){
+ const snapshot=revision.snapshot||{};
+ const title=snapshot.title||"Untitled";
+ const filenameBase=title.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,80)||"knowledge-note";
+ const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
+ const markdown="# "+title+"\n\n"+
+  "- Revision: "+singleLine(revision.revision)+"\n"+
+  "- Actor: "+singleLine(revision.actor)+"\n"+
+  "- Created: "+singleLine(revision.created_at)+"\n"+
+  "- Change reason: "+singleLine(revision.change_reason)+"\n\n"+
+  String(snapshot.content??"")+"\n";
+ const blob=new Blob([markdown],{type:"text/markdown;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download=filenameBase+"-revision-"+singleLine(revision.revision)+".md";
+ link.hidden=true;
+ document.body.append(link);
+ link.click();
+ link.remove();
+ window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ notify("Revision Markdown downloaded.");
+}
+
 let notesQuery=null;let notesCursorStack=[null];let notesNextCursor=null;async function loadNotes(){const query=$("#note-search").value.trim();if(query!==notesQuery){notesQuery=query;notesCursorStack=[null];}const cursor=notesCursorStack[notesCursorStack.length-1];const params=new URLSearchParams({limit:"30"});if(query)params.set("q",query);if(cursor)params.set("cursor",cursor);const result=await api("/v1/knowledge?"+params.toString());const items=result.items||[];notesNextCursor=result.next_cursor||null;$("#note-count").textContent=items.length+" shown";$("#notes-page").textContent="Page "+notesCursorStack.length;$("#notes-prev").disabled=notesCursorStack.length===1;$("#notes-next").disabled=!notesNextCursor;renderList($("#notes-list"),items,"No matching notes.",note=>{const card=itemCard(note.title,note.content,note.kind+" · "+note.visibility+" · revision "+note.revision+" · "+note.id);const actions=element("div","item-actions");actions.append(actionButton("Copy note",()=>copyNoteContent(note)));actions.append(actionButton("Download Markdown",()=>downloadNoteAsMarkdown(note)));actions.append(actionButton("Edit",()=>openNoteEditor(note)));actions.append(actionButton("History",()=>openNoteHistory(note.id)));actions.append(actionButton("Delete",async()=>{if(!window.confirm("Permanently delete this knowledge record? Its immutable revision history will be removed with it."))return;try{await api("/v1/knowledge/"+encodeURIComponent(note.id),{method:"DELETE"});notify("Knowledge record deleted.");$("#note-editor").classList.add("hidden");$("#note-history-panel").classList.add("hidden");await loadNotes();}catch(error){notify(error.message,true);}},true));card.append(actions);return card;});if(notesCursorStack.length===1)renderList($("#overview-notes"),items.slice(0,4),"No notes yet.",note=>itemCard(note.title,note.content.slice(0,160),note.kind+" · "+note.id));}
 function openNoteEditor(note){$("#note-editor-title").textContent="Edit knowledge record";$("#note-edit-id").value=note.id;$("#note-edit-kind").value=note.kind;$("#note-edit-title").value=note.title;$("#note-edit-content").value=note.content;$("#note-edit-visibility").value=note.visibility;$("#note-editor").classList.remove("hidden");$("#note-history-panel").classList.add("hidden");$("#note-editor").scrollIntoView({behavior:"auto",block:"start"});$("#note-edit-title").focus();}
-async function openNoteHistory(recordId){try{const revisions=await api("/v1/knowledge/"+encodeURIComponent(recordId)+"/revisions?limit=100");renderList($("#note-history-list"),revisions,"No revision history available.",revision=>{const snap=revision.snapshot;return itemCard("Revision "+revision.revision+" · "+revision.actor,snap.title+"\n"+snap.content,revision.created_at+" · "+revision.change_reason);});$("#note-history-panel").classList.remove("hidden");$("#note-editor").classList.add("hidden");$("#note-history-panel").scrollIntoView({behavior:"auto",block:"start"});}catch(error){notify(error.message,true);}}
+async function openNoteHistory(recordId){try{const revisions=await api("/v1/knowledge/"+encodeURIComponent(recordId)+"/revisions?limit=100");renderList($("#note-history-list"),revisions,"No revision history available.",revision=>{const snap=revision.snapshot;const card=itemCard("Revision "+revision.revision+" · "+revision.actor,snap.title+"\n"+snap.content,revision.created_at+" · "+revision.change_reason);card.append(actionButton("Download revision Markdown",()=>downloadNoteRevisionAsMarkdown(revision)));return card;});$("#note-history-panel").classList.remove("hidden");$("#note-editor").classList.add("hidden");$("#note-history-panel").scrollIntoView({behavior:"auto",block:"start"});}catch(error){notify(error.message,true);}}
 function describeSourceLocator(locator){
  if(locator.kind==="pdf_page_ocr")return "PDF page "+locator.page+" · OCR · mean word confidence "+Number(locator.ocr_confidence).toFixed(1)+"%";
  if(locator.kind==="pdf_page")return "PDF page "+locator.page;
