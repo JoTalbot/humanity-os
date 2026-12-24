@@ -51,7 +51,7 @@ def build_database(scenario: Scenario) -> sqlite3.Connection:
         rows.append((claim_id, scope, temporal_scope))
         # Newest distractors precede older matching edges, reproducing the
         # production created_at DESC / id DESC candidate-window shape.
-        created_at = f"2026-12-{24 - (index // 86400):02d}T{index % 86400:05d}Z"
+        created_at = f"2026-12-24T{total - index:05d}Z"
         edges.append((f"edge-{index:05d}", "root", claim_id, created_at))
     connection.executemany("INSERT INTO claims VALUES (?, ?, ?)", rows)
     connection.executemany(
