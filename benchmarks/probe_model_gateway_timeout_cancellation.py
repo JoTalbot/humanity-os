@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Probe asyncio.wait_for when a provider suppresses task cancellation.
 
 Run with: python benchmarks/probe_model_gateway_timeout_cancellation.py
