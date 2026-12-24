@@ -255,11 +255,15 @@ class AgentRuntimeStore:
         else:
             workspace_schema_present = False
 
+        # Durable workspace-era schema markers override a pre-v5/empty
+        # ledger: that combination is damaged migration history, not legacy
+        # bootstrap. Only databases without those markers may use the fallback.
+        if workspace_schema_present and not workspace_migration_reached:
+            raise PermissionError(
+                "Agent Runtime events require a valid resource authorship migration marker"
+            )
+
         if not migration_rows:
-            if workspace_schema_present:
-                raise PermissionError(
-                    "Agent Runtime events require a valid resource authorship migration marker"
-                )
             return
 
         if not workspace_migration_reached:
