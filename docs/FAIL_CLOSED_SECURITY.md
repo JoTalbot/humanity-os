@@ -165,3 +165,15 @@ registry from the migrated database, attempts a relation, and verifies that
 `PermissionError` is raised and the relation table remains unchanged. This
 closes one relation-write gap only; cross-resource relationship reads and the
 remaining store/operation matrix are still pending exact-head CI and review.
+
+
+## Authentication audit events — current owner-only boundary
+
+The current `AuthStore` authentication-audit API is still owner-local, not a general workspace-attributed audit ledger:
+
+- `record_audit_event(event_type, subject)` accepts no explicit actor or workspace arguments. Its insert omits `workspace_id`, so the table default assigns the event to `workspace:local-owner`.
+- `list_audit_events(..., workspace_id=None)` normalizes an omitted/None workspace to the local-owner workspace before querying. This is a compatibility default, not an unscoped or cross-workspace query.
+- Session/password lifecycle events therefore must not be interpreted as carrying verified actor identity merely because a principal ID appears in the free-form `subject` field. The current table has no dedicated actor/principal column.
+- Workspace enrollment and capability-grant audit events use their own explicit attribution paths; their coverage does not upgrade the separate `AuthStore` event contract.
+
+This behavior is consistent only with the current single-owner authentication boundary. It is not accepted as a multi-workspace audit design. Before any collaboration or non-owner API gate change, define and persist explicit actor and workspace attribution for authentication events, reject missing/ambiguous scope on scoped writes and reads, and add positive owner plus negative foreign/unknown-principal regressions. Denied operations must leave the append-only audit history unchanged. Preserve the non-owner `/v1/*` gate and loopback-only boundary meanwhile.
