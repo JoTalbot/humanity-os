@@ -77,7 +77,8 @@ def validate_envelope(envelope: Any) -> dict[str, Any]:
     producer = _exact_keys(
         root["producer"], {"runtime", "version", "program_sha256"}, "producer"
     )
-    if producer["runtime"] not in ALLOWED_PRODUCERS:
+    runtime = _nonempty_string(producer["runtime"], "producer.runtime")
+    if runtime not in ALLOWED_PRODUCERS:
         raise EnvelopeError("unrecognized producer")
     _nonempty_string(producer["version"], "producer.version")
     _sha256(producer["program_sha256"], "producer.program_sha256")
@@ -86,7 +87,8 @@ def validate_envelope(envelope: Any) -> dict[str, Any]:
         root["execution"], {"execution_id", "status"}, "execution"
     )
     _nonempty_string(execution["execution_id"], "execution.execution_id")
-    if execution["status"] not in {"completed", "failed"}:
+    status = _nonempty_string(execution["status"], "execution.status")
+    if status not in {"completed", "failed"}:
         raise EnvelopeError("execution.status must be completed or failed")
 
     request = _exact_keys(
