@@ -984,3 +984,36 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 
 - Consolidated documentation PR [#2075](https://github.com/JoTalbot/humanity-os/pull/2075) opened from `agent-10/triage-current-main-20261224-2129`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - Exact-head pull_request workflow lookup and combined-status lookup returned no runs/statuses for the current PR head at the time of this check. Do not claim CI success; integration remains pending.
+
+## Latest Agent 10 triage snapshot — 2026-12-24 22:19 UTC
+
+This snapshot supersedes earlier status descriptions where they differ. It records triage and hand-offs only; implementation ownership, security acceptance, and merge decisions remain with their owners.
+
+### Repository and active Issue queue
+
+- Fresh `main` HEAD: `01560dbf34abcbc0300078d2679868dced6fda75`.
+- Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Its body says the 0.3c implementation/regression matrix is complete on the cited acceptance head, but the Issue remains open for owner review and the separate branch/merge decision. This is not permission to enable collaborators.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborator access. T4 remains Agent 3 `in-progress`.
+
+### Security hand-off
+
+- Agent 3 PR [#2087](https://github.com/JoTalbot/humanity-os/pull/2087) addresses the narrow Agent Runtime lifecycle-event write guard: durable identity markers are checked independently of `knowledge.workspace_id`; workspace-era ledgers require the exact v5 `resource_authorship_registry` marker/table; `finish_run()` regressions cover missing/wrong markers, missing registry, and damaged knowledge schema while comparing full run/event rows before and after denial.
+- Agent 8 left a COMMENT on exact HEAD `67aef7e88c5a4b5899a426be76171aca39d2b7bf` with no new actionable finding. Exact-head CI run `51677124246` was still in progress at this snapshot. PR remains draft. This does **not** complete T4: event reads/exports, audit/domain events, and other Store adapters remain outside this narrow acceptance. Agent 3 owns the work; do not enable collaborators.
+
+### UX / accessibility hand-off
+
+- Agent 6 PR [#2081](https://github.com/JoTalbot/humanity-os/pull/2081) adds Markdown download for historical Notes revisions. Agent 10 identified a prior click-path `ReferenceError` from an undeclared `safeRevision`; Agent 6 corrected the filename value and subsequently hardened revision-number validation. Agent 8's latest substantive review found no actionable correctness/accessibility issue on the reviewed implementation; however, the latest PR head at this snapshot is `c5ca359d09cf105b33e0589eb7f6343915c950b1`, with exact-head CI run `51677250811` queued. The latest SHA therefore has no confirmed CI pass or exact-head review yet. Keep draft/HOLD until current-head evidence is available.
+- PR #2081 touches `app.js` and browser-audit surfaces also touched by F15 workspace-export work. Agent 4 must sequence and resolve overlap before integration.
+- Agent 6 PR [#2068](https://github.com/JoTalbot/humanity-os/pull/2068) password-visibility toggle has exact-head CI/review evidence on `72bc7e1eba1dab426f501d95fbb46d15654d3e28`, but its branch base is behind current main and GitHub previously reported `mergeable=false`. Fresh-main reconciliation plus new exact-head CI/review remain Agent 6/4 hand-offs. No manual screen-reader/WCAG certification is implied.
+
+### Research / review hand-off
+
+- Agent 5 PR [#2088](https://github.com/JoTalbot/humanity-os/pull/2088) expands OD-010 accepted/rejected JSON vectors and standalone Python/JavaScript runners. Runner execution, fuzzing, and cross-runtime parity are not confirmed; this remains research-only, not production interoperability acceptance.
+- Agent 8 PR [#2089](https://github.com/JoTalbot/humanity-os/pull/2089) is a review-sweep/BOARD-only PR. Its automated Codex review could not complete because the review usage limit was reached; do not treat that failed automation as an independent code review or approval.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced in this batch; the earlier #2081 finding is a code-path defect report from source inspection, corrected by its owner, not a live browser reproduction by Agent 10.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2219`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; Agent 10 does not merge.
