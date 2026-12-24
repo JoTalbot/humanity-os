@@ -1030,6 +1030,47 @@ class KnowledgeStore:
                     "Workspace export requires the resource authorship registry"
                 )
 
+            if "resource_authorship" in available:
+                # A present registry is not sufficient: every exported row
+                # must have its own attribution row, or a deleted attribution
+                # could make private data invisible to the foreign-private guard.
+                for table in table_columns:
+                    # Authentication audit events are append-only security logs,
+                    # not resource-authorship-managed domain objects. They are
+                    # workspace-scoped for export filtering but intentionally do
+                    # not have resource_authorship rows.
+                    if table == "auth_audit_events" or table not in available:
+                        continue
+                    actual_columns = {
+                        row["name"]
+                        for row in connection.execute("PRAGMA table_info(" + chr(34) + table + chr(34) + ")").fetchall()
+                    }
+                    if "workspace_id" not in actual_columns:
+                        continue
+                    resource_id_expression = (
+                        "resource.record_id || ':' || CAST(resource.revision AS TEXT)"
+                        if table == "knowledge_revisions"
+                        else "resource.document_id"
+                        if table == "document_sources"
+                        else "resource.id"
+                    )
+                    query = (
+                        "SELECT 1 FROM " + chr(34) + table + chr(34) + " AS resource "
+                        "LEFT JOIN resource_authorship AS authorship "
+                        "ON authorship.resource_type = ? "
+                        "AND authorship.resource_id = " + resource_id_expression + " "
+                        "AND authorship.workspace_id = resource.workspace_id "
+                        "WHERE resource.workspace_id = ? "
+                        "AND authorship.resource_id IS NULL LIMIT 1"
+                    )
+                    missing_authorship = connection.execute(
+                        query, (table, selected_workspace)
+                    ).fetchone()
+                    if missing_authorship is not None:
+                        raise PermissionError(
+                            "Workspace export requires complete resource authorship metadata"
+                        )
+
             # A workspace export is an aggregate read. Do not let an Owner/Admin
             # export another human's personal-private material merely because
             # they can manage the workspace itself. Until per-resource export

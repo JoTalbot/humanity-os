@@ -190,3 +190,19 @@ claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
 they do not fall back to parent visibility or owner identity. The append-only
 claim payload remains unchanged. This is a narrow read-path guard and does not
 accept the broader claim graph or cross-resource relationship matrix.
+
+
+## Workspace export requires complete authorship rows
+
+A present resource_authorship registry is not sufficient if an individual attribution row has been deleted while its domain row remains. Before serializing an aggregate workspace export, the store now verifies that every workspace-scoped row in each exported resource table has a matching authorship row in the same workspace. Revision rows use the composite record_id:revision key; document-source rows use document_id. Missing attribution raises PermissionError. The check is read-only and does not repair or mutate source data.
+
+The focused regression removes the authorship row for an existing private knowledge record, verifies export denial, and confirms that both the source payload and missing-attribution state remain unchanged. This closes only this export gap; full export/import and T4 acceptance remain pending exact-head CI and independent review.
+
+## Export authorship completeness regression scope
+
+The aggregate workspace export guard requires a matching `resource_authorship` row for every workspace-scoped exported resource. Focused regressions cover the ordinary `knowledge` key, the composite `knowledge_revisions` key (`record_id:revision`), and the `document_sources` key (`document_id`). The latter two tests verify that export is denied while the original revision/source payload and missing-attribution state remain unchanged. This is narrow regression evidence only; it does not accept the full export/import adapter or the T4 store/resource matrix. Exact-head CI and independent review remain required.
+
+
+### Export completeness boundary: authentication audit events
+
+The export completeness guard applies to resource families whose rows are individually registered in `resource_authorship`. The append-only `auth_audit_events` table is workspace-scoped and exported, but it is a security audit log rather than an independently authored domain resource; it intentionally has no per-row `resource_authorship` entry and is excluded from this specific completeness join. This exception does not weaken checks for knowledge, revisions, documents, chunks, sources, memory, claims, or agent resources.

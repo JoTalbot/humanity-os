@@ -63,6 +63,34 @@ def test_workspace_export_fails_closed_when_current_schema_authorship_registry_i
         )
 
 
+def test_workspace_export_fails_closed_when_a_resource_authorship_row_is_missing(tmp_path):
+    database = tmp_path / "workspace-export-missing-authorship-row.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = KnowledgeStore(database)
+    record = _create_private_record(store, OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("knowledge", record.id),
+        )
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("knowledge", record.id),
+        ).fetchone()[0] == 0
+
+    with pytest.raises(PermissionError, match="complete resource authorship metadata"):
+        store.export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
+
+    retained = store.get(record.id, workspace_id=OWNER_WORKSPACE_ID)
+    assert retained is not None
+    assert retained.content == "PRIVATE-EXPORT-CONTENT-MUST-NOT-LEAK"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("knowledge", record.id),
+        ).fetchone()[0] == 0
+
 def test_workspace_export_denies_owner_when_another_member_has_private_records(tmp_path):
     database = tmp_path / "workspace-export-private-owner.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
@@ -719,4 +747,107 @@ def test_knowledge_and_claim_graph_stores_fail_closed_on_explicit_null_workspace
     assert graph.get_claim(
         claim.id, workspace_id=OWNER_WORKSPACE_ID,
     ) is not None
+
+
+def test_workspace_export_fails_closed_when_revision_authorship_row_is_missing(tmp_path):
+    database = tmp_path / "workspace-export-missing-revision-authorship.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = KnowledgeStore(database)
+    record = _create_private_record(store, OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        revision = connection.execute(
+            "SELECT revision FROM knowledge_revisions WHERE record_id = ?",
+            (record.id,),
+        ).fetchone()[0]
+        resource_id = f"{record.id}:{revision}"
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("knowledge_revisions", resource_id),
+        )
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("knowledge_revisions", resource_id),
+        ).fetchone()[0] == 0
+
+    with pytest.raises(PermissionError, match="complete resource authorship metadata"):
+        store.export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM knowledge_revisions WHERE record_id = ? AND revision = ?",
+            (record.id, revision),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("knowledge_revisions", resource_id),
+        ).fetchone()[0] == 0
+
+
+def test_workspace_export_fails_closed_when_document_source_authorship_row_is_missing(tmp_path):
+    import base64
+    import hashlib
+
+    from humanity_os.documents import DocumentStore
+
+    database = tmp_path / "workspace-export-missing-document-source-authorship.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    document_store = DocumentStore(database)
+    document = document_store.create(
+        "export-source.txt",
+        "Document source export attribution marker.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    source_bytes = b"PRIVATE-SOURCE-BYTES-MUST-REMAIN-PRESENT"
+    source_id = document["id"]
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                source_id,
+                hashlib.sha256(source_bytes).hexdigest(),
+                "application/octet-stream",
+                "test-parser",
+                "1",
+                None,
+                base64.b64encode(source_bytes).decode("ascii"),
+                "[]",
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES (?, ?, ?, 'human', ?, 'workspace', '2026-12-24T00:00:00+00:00')""",
+            ("document_sources", source_id, OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("document_sources", source_id),
+        )
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("document_sources", source_id),
+        ).fetchone()[0] == 0
+
+    store = KnowledgeStore(database)
+    with pytest.raises(PermissionError, match="complete resource authorship metadata"):
+        store.export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        retained = connection.execute(
+            "SELECT source_bytes_base64 FROM document_sources WHERE document_id = ?",
+            (source_id,),
+        ).fetchone()
+        assert retained is not None
+        assert base64.b64decode(retained[0]) == source_bytes
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = ? AND resource_id = ?",
+            ("document_sources", source_id),
+        ).fetchone()[0] == 0
 
