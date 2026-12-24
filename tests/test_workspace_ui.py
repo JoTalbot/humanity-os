@@ -195,7 +195,8 @@ def test_note_revision_history_can_be_downloaded_as_markdown_without_mutation(tm
     script = client.get("/static/app.js").text
     assert "function downloadNoteRevisionAsMarkdown(revision)" in script
     assert 'actionButton("Download revision Markdown",()=>downloadNoteRevisionAsMarkdown(revision))' in script
-    assert 'link.download=filenameBase+"-revision-"+singleLine(revision.revision)+".md"' in script
+    assert 'link.download=filenameBase+"-revision-"+safeRevision+".md"' in script
+    assert 'const safeRevision=Number.isSafeInteger(revisionNumber)&&revisionNumber>0?String(revisionNumber):"unknown"' in script
     assert '"- Actor: "+singleLine(revision.actor)' in script
     assert '"- Change reason: "+singleLine(revision.change_reason)' in script
     assert 'String(snapshot.content??"")' in script
