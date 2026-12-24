@@ -26,6 +26,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      - name: Install and audit browser-audit dependencies
+        run: |
+          npm ci
+          npm audit --audit-level=high
       - name: Install bubblewrap sandbox runtime
         run: |
           sudo apt-get update
@@ -170,10 +175,6 @@ jobs:
 
           print("Clean-sdist install, CLI entry points, application and UI asset smoke tests passed.")
           PY
-      - name: Install and audit browser-audit dependencies
-        run: |
-          npm ci
-          npm audit --audit-level=high
       - name: WCAG 2.2 A/AA browser audit
         env:
           HUMANITY_OS_DB: ${{ runner.temp }}/humanity-os-a11y.sqlite3
