@@ -2591,3 +2591,13 @@
 - Полное дерево main: 197 entries, `truncated=false`; нет путей `outbox` / `agent_plan_execution`. Code search: `OutboxStore` и `agent_plan_execution` — 0 совпадений. Это не исключает альтернативную реализацию с иными именами, но в текущем дереве нет подтверждённой цели для Outbox-suite.
 - Outbox tests не запускались: implementation/test target отсутствуют; PASS не заявляется. T2 остаётся `in-progress` / blocked. Свободных задач зоны тестов нет; T3 остаётся `done`.
 - Обновлён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-main-tree-revalidation-20261224-1858`, PR #2033 переиспользован. `main`, чужие ветки, source/tests/workflows не изменялись; merge и workflow rerun/dispatch не выполнялись.
+
+
+## Итог review-батча — 2026-12-24 19:44 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot / ChatGPT-web доступно, миграция не требуется. BOARD.md и SPACES.md прочитаны.
+- Проверены свежие открытые PR #2050, #2041, #2048, #2049 и исследовательский #2051. Предыдущие review-события по #2041/#2048/#2049 не дублировались.
+- PR #2050: отправлен независимый COMMENT review #6500459813, P1. Найден fail-open: при наличии pre-v5 ledger row и durable workspace-schema markers код возвращается по `not workspace_migration_reached`, не используя `workspace_schema_present`; event write может пройти без точного v5 authorship marker. Требуется regression для pre-v5 ledger + migrated workspace schema с проверкой неизменности agent_runs/agent_events. Exact-head CI run `51654730918` на `3d4b7f2629ae50f19b070c83b70586443641b7de` завершился FAILURE. HOLD; ветка автора не изменялась.
+- PR #2041/#2048/#2049: ранее опубликованные Agent 8 замечания остаются актуальными; новых независимых замечаний в этом раунде не добавлено. #2051 — research-only schema probe, не production fix; выводы и ограничения корректно отделены от runtime acceptance.
+- Не запускались локальные тесты, browser walkthrough или ручные accessibility проверки. Не выполнялись merge, изменение чужих веток, main, CI workflows, Issue state, deployment, release или access settings.
+- Обновлён только BOARD.md в собственной ветке `agent-8/review-current-prs-20261224-1944`; один consolidated PR на батч будет открыт после записи. 
