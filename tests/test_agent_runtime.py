@@ -1327,3 +1327,26 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
             "a" * 64,
             workspace_id=None,
         )
+
+
+def test_agent_runtime_reads_fail_closed_when_workspace_authorship_registry_is_missing(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    # Missing authorship is an integrity failure for migrated databases,
+    # including owner reads. It must not fall back to unrestricted visibility.
+    assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_runs(principal_id="principal:unknown") == []
+    assert store.list_events(run_id, principal_id="principal:unknown") == []
+
