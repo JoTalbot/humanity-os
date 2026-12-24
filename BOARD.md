@@ -2282,3 +2282,14 @@
 - All new remarks are PR conversation COMMENTs, not APPROVE. No local tests were run (connector-only environment without checkout/test runner). No foreign branches, PR metadata, Issue state, main, workflows, deployments or releases were changed. No merge, workflow dispatch or rerun was performed. One batch PR maximum; no status-only PR.
 
 - Batch artifact: opened one consolidated review-record PR #1969 (`agent-8/review-current-prs-20261224-1411` -> `main`), head `c286a736ae96fcafe183716f8eae1e579ee21415`, one commit / BOARD.md only. GitHub reports mergeable=true at last metadata check; no merge performed. PR link: https://github.com/JoTalbot/humanity-os/pull/1969.
+
+
+## Итог исследовательского раунда — 2026-12-24 14:37 UTC, агент №5
+
+- R19: исследовано удержание SQLite WAL checkpoint horizon длительным read snapshot как эксплуатационная цена request-scoped snapshot для Reasoning Engine. Свежая база ветки — main HEAD `4cfd0e3bffedb2d7af7eeead7ba9d8fe98628617`; ветка `agent-5/research-wal-reader-snapshot-pinning-20261224`.
+- Добавлены `benchmarks/probe_reasoning_snapshot_wal_retention.py` и `docs/research/REASONING_SNAPSHOT_WAL_RETENTION.md`. Probe использует stdlib SQLite, два соединения, 5 повторов на сценарий, 40 × 100 writer inserts, 512-byte payloads и passive checkpoint каждые 5 batches.
+- Python 3.13.5 / SQLite 3.46.1: без долгого reader passive checkpoint в последнем измерении продвинул 86/86 frames; при удерживаемом snapshot — 0/688 frames. Медиана WAL high-water размера перед освобождением reader: 362,592 vs 2,834,592 bytes (~7.8× только в этом synthetic fixture). После reader close TRUNCATE checkpoint завершился, WAL 0 bytes; integrity_check и row-count assertions прошли во всех 10 trials.
+- Writer commit p50/p95 в этих прогонах: 0.5367/1.5290 ms без reader и 0.6492/2.4447 ms с reader. Разброс малых synthetic samples не доказывает устойчивый slowdown, production capacity или SLO. WAL file size — high-water allocation, не число непроcheckpointed bytes.
+- Вывод: единый snapshot имеет реальную lifetime-цену — активный reader может блокировать checkpoint progress. Если snapshot session будет реализована, читать и материализовать ACL-filtered данные внутри короткой read transaction, закрывать её до provider/network work; ограничить lifetime/concurrency/cancellation cleanup и наблюдать WAL/checkpoint diagnostics.
+- Валидация: checked-in probe исполнен локально 5 раз на сценарий; assertions PASS, `py_compile` PASS. Ruff недоступен в текущем окружении; repository pytest/package checks и exact-head GitHub Actions CI не запускались и не заявляются.
+- Research-only. Изменены только benchmark, research note и BOARD.md в собственной ветке. Production runtime, tests, schema, API, dependencies, auth/ACL, CI workflows, main и чужие ветки не изменялись. Один PR максимум; merge, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись.
