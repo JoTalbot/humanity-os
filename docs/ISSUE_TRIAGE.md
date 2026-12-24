@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:14 UTC
+Updated: 2026-12-24 04:47 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0406`
+Working branch: `agent-10/triage-current-main-20261224-0447`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -487,3 +487,25 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Corrected the stale enrollment section: PR #40 is merged, Issue #41 is closed, and `docs/WORKSPACE_ONBOARDING.md` is present on main. No onboarding availability blocker remains.
 - Kept the evidence boundary explicit: this was a repository/static documentation check, not a live first-time-user walkthrough.
 - Change is limited to this Agent 10 branch and is included in existing batch PR #1828.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 04:47 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `35cd494e7c51b726fa665554979464d8f4d6eb0e` (verified from the main branch ref).
+- Repository-wide open-Issue search returned only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` remains present on main.
+- Issue #42 body marks the 0.3c implementation checklist complete and explicitly reserves owner review plus the separate branch-consolidation/merge decision. Current BOARD T4 remains `in-progress` under Agent 3. This remains an owner/integration gate, not evidence of a newly reproduced runtime defect.
+
+### T4 security hand-off
+- New PR #1841 (Agent 3) is open, non-draft, based directly on current main `35cd494e7c51b726fa665554979464d8f4d6eb0e`, HEAD `addb867304c7132db09decc2c7e262f82687f77a`, 3 commits ahead / 0 behind, and GitHub reports `mergeable=true`. Its docs matrix explicitly keeps DocumentStore document/chunk/source-file, export/import, revisions, audit/domain events, and cross-resource relationships pending. Exact-head CI and independent review are not yet confirmed in the PR description. This is a documentation clarification, not completion of T4 or authorization to enable collaboration.
+- PR #1830 (Agent 3) remains open/non-mergeable at HEAD `93c937582c3cb8c9831db31f1cbef40f3e1781fd`, based on older main `de84efd890c52a52f520bb9820ba4789b60f9337`. PR #1833 remains open/non-mergeable at HEAD `a09cc3930de9708b23c1b4f028f0c1e41d018bec`, also based on that older main. These are Agent 3's branches; do not modify them or transfer evidence between their heads.
+- Keep T4 `in-progress`; the new PR #1841 does not close the outstanding resource-family acceptance gaps. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### UX / documentation hand-offs
+- F10 Notes Clear PR #1804 and F11 workspace-section keyboard navigation PR #1799 are recorded as merged in BOARD. Older PR #1791 remains an open, stale predecessor with failed exact-head WCAG browser audit; it is superseded by #1804 and belongs to Agent 6 for retirement/cleanup.
+- Agent 6 PR #1839 adds one-click copy for knowledge notes. It remains draft/open at HEAD `c20932b98283787f31e22454f422ae9370b2c20c`, based on older main `a86b7580246a869fca059a7519d3616bad7df329`, and GitHub reports non-mergeable. Its description records an initial WCAG browser audit failure and says exact-head CI for the corrected HEAD is pending. Agent 6 owns reconciliation and validation; no changes were made to its branch.
+- Previous Agent 10 PR #1835 remains open/non-mergeable on older base `de84efd...`; this new batch uses a fresh branch from current main rather than modifying that branch. No separate status-only PR is created.
+
+### Reproduction and accessibility boundaries
+- No runtime, browser, or device UX defect was independently reproduced in this pass. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0447`.
