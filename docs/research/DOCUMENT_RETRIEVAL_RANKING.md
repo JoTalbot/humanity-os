@@ -6,7 +6,7 @@ Does the current lexical retrieval contract provide a useful ranked top-k contex
 
 ## Source observation
 
-At the inspected `main` revision, `DocumentsStore.search()` tokenizes the query with the same case-folded 2+ character word/hyphen expression used by the prototype, caps the query at 12 terms, and requires every term to occur as a substring of a chunk. Matching chunks are returned in document creation-time order, then chunk ordinal order. `prepare_context()` examines at most 50 search results and selects up to the requested passage limit (default 5). There is no relevance score or rank evaluation in this path.
+At the inspected `main` revision, `DocumentStore.search()` tokenizes the query with the same case-folded 2+ character word/hyphen expression used by the prototype, caps the query at 12 terms, and requires every term to occur as a substring of a chunk. Matching chunks are returned in document creation-time order, then chunk ordinal order. `prepare_context()` examines at most 50 search results and selects up to the requested passage limit (default 5). There is no relevance score or rank evaluation in this path.
 
 This is a source-level behavior description, not a claim that all user queries are harmed by it.
 
