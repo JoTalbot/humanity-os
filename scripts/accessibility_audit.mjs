@@ -139,6 +139,37 @@ async function verifyThemeModes() {
 }
 
 
+async function verifyPasswordVisibility(fieldId) {
+  const input = page.locator("#" + fieldId);
+  const toggle = page.locator('button[aria-controls="' + fieldId + '"]');
+  if (await input.getAttribute("type") !== "password" ||
+      await toggle.count() !== 1 ||
+      await toggle.getAttribute("aria-pressed") !== "false" ||
+      await toggle.getAttribute("aria-label") !== "Show password") {
+    throw new Error("Password visibility control is missing or has an invalid initial state for " + fieldId + ".");
+  }
+  await toggle.click();
+  if (await input.getAttribute("type") !== "text" ||
+      await toggle.getAttribute("aria-pressed") !== "true" ||
+      await toggle.getAttribute("aria-label") !== "Hide password") {
+    throw new Error("Show password did not reveal the field with an updated accessible state for " + fieldId + ".");
+  }
+  await toggle.click();
+  if (await input.getAttribute("type") !== "password" ||
+      await toggle.getAttribute("aria-pressed") !== "false" ||
+      await toggle.getAttribute("aria-label") !== "Show password") {
+    throw new Error("Hide password did not restore masking and accessible state for " + fieldId + ".");
+  }
+}
+
+async function verifyPasswordVisibilityControls() {
+  await verifyPasswordVisibility("password");
+  await page.locator("#invite-accept-panel").evaluate(element => element.classList.remove("hidden"));
+  await verifyPasswordVisibility("invite-password");
+  await page.locator("#invite-accept-panel").evaluate(element => element.classList.add("hidden"));
+  console.log("Browser password visibility regression passed: sign-in and invitation fields toggle masking and accessible state.");
+}
+
 async function verifyWorkspaceTabArrowNavigation() {
   const tabs = page.locator(".tabs [data-tab]");
   await page.locator('[data-tab="overview"]').focus();
@@ -549,6 +580,7 @@ async function verifyBinaryDocumentUpload() {
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
+  await verifyPasswordVisibilityControls();
   await page.addScriptTag({ content: axeSource });
   await audit("login");
   await page.locator("#password").fill(password);
@@ -575,6 +607,11 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
+    if (tab === "security") {
+      await verifyPasswordVisibility("current-password");
+      await verifyPasswordVisibility("new-password");
+      await verifyPasswordVisibility("confirm-new-password");
+    }
     if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); }
   }
 
