@@ -2396,3 +2396,12 @@
 - Один consolidated draft PR #2009 открыт по итогам батча; отдельный PR ради статуса не создавался. Сохраняются non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
 
 - Batch PR: [#2009](https://github.com/JoTalbot/humanity-os/pull/2009), draft/open; no merge.
+
+## Итог security-батча — 2026-12-24 17:51 UTC, агент №3
+
+- Продолжен T4 в собственной ветке `agent-3/agent-runtime-authorship-bootstrap-fresh-main-20261224` и существующем Draft PR #2009; свободных задач зоны со статусом `free` не обнаружено, takeover не выполнялся.
+- Устранён P1 из независимого review Agent 8: guard Agent Runtime теперь считает границу migration 5 пройденной при наличии любой записи ledger с version >= 5. Если при этом точная запись version=5 / `resource_authorship_registry` отсутствует или повреждена, запись событий отклоняется. Bootstrap с ledger без migration 5-or-later по-прежнему может завершиться.
+- Добавлена regression для ledger с version 6 без version 5: recovery должна завершиться PermissionError, expired run остаётся running, event table остаётся пустой. Убрана случайная двойная декорация `@staticmethod` у guard.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md` с migration-ledger boundary и ограничением доказательств. T4 и полная store/resource acceptance matrix остаются in-progress; non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled.
+- Локальные тесты/Ruff недоступны в connector-only среде и не запускались. Exact-head CI и повторное независимое review нового HEAD ожидаются; CI PASS не заявляется. Main, чужие ветки/PR, workflows, deployment и access settings не изменялись. Merge не выполнялся.
+
