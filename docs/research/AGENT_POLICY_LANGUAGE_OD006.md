@@ -75,7 +75,7 @@ Policy is not a sandbox. It cannot make an unsafe tool safe, isolate parser code
 
 ## Prototype self-check
 
-The checked-in prototype's eight cases cover: permitted researcher read, unknown shell tool denial, implicit invocation denial, oversized input denial, curator pending-memory proposal with an owner-review obligation, missing workspace denial, oversized output denial, and rejection of a truthy non-boolean invocation flag.
+The checked-in prototype's eight cases are intended to cover: permitted researcher read, unknown shell tool denial, implicit invocation denial, oversized input denial, curator pending-memory proposal with an owner-review obligation, missing workspace denial, oversized output denial, and rejection of a truthy non-boolean invocation flag.
 
 The prototype does not test concurrent policy updates, database-backed approval revocation, real runtime dispatch, or hostile process compromise.
 
@@ -86,7 +86,7 @@ OD-006 should remain **Open**. Evidence supports a narrow declarative policy rep
 ## Evidence and limitations
 
 - Static audit of `architecture/OPEN_DECISIONS.md`, `docs/AGENT_RUNTIME.md`, and `src/humanity_os/agent_runtime.py` on main snapshot `755aae97b98e2e255aa24067d5525b7155966f79`.
-- Prototype executed locally with eight self-check cases: 8/8 passed.
+- The original seven-case prototype self-check passed 7/7 locally. An eighth truthy-non-boolean invocation regression was added in the follow-up commit but has not yet been executed locally; exact-head CI is pending.
 - No production runtime, schema, API, auth/ACL, CI workflow, dependency, or test-suite changes.
 - No full pytest/Ruff/package/CI run or production load benchmark is claimed.
 - No policy activation, provider call, external side effect, merge, deployment, release, or publication performed.
