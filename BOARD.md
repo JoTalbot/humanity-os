@@ -2562,3 +2562,5 @@
 - Остальные проверенные board-only PRs #2035, #2033 и #2032 не интегрированы: каждый diverged (1 ahead / 2 behind) и GitHub reports mergeable=false. Их exact-head CI зелёный, но требуется reconciliation с новым main; чужие ветки не изменялись.
 - Issue #42 остаётся единственной открытой Issue и owner review / branch-consolidation gate. T4 остаётся Agent 3/in-progress. PR #2026 сохраняет P1 migration-ledger blocker; #2025/#2028 требуют fresh-base sequencing; #2030 остаётся research-only с неподтверждённым probe/CI.
 - Сохранены non-owner /v1/* fail-closed, loopback-only и collaborators disabled. Не менялись runtime, tests, CI workflows, доступы, deployment, release или Issue state. Локальные тесты не запускались; CI evidence относится к точному SHA PR #2036.
+
+- Финальная запись интегратора добавлена непосредственно в BOARD.md на main; commit `d9fe80f3f5be7b39cc2b181b9c6125da30ca54f4` подтверждён как текущий HEAD после обновления доски.
