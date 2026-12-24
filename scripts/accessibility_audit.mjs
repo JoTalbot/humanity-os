@@ -504,6 +504,44 @@ async function verifyNoteClipboard() {
   console.log("Browser Notes clipboard regression passed: exact content, permission denial and unavailable API.");
 }
 
+async function verifyWorkspaceExportDownload() {
+  const fixture = {
+    format: "humanity-os-workspace",
+    schema_version: "1.5.0",
+    exported_at: "2026-12-24T18:00:00Z",
+    integrity: { algorithm: "sha256", digest: "fixture-digest" },
+    knowledge: [{ id: "private-note", content: "Private workspace export fixture." }]
+  };
+  let requests = 0;
+  await page.route("**/v1/workspace/export", async route => {
+    requests += 1;
+    if (route.request().method() !== "GET") throw new Error("Workspace export must use GET.");
+    await route.fulfill({ status: 200, contentType: "application/json", headers: { "cache-control": "no-store" }, body: JSON.stringify(fixture) });
+  });
+  await page.evaluate(() => {
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      blob.text().then(value => { window.__workspaceExportPayload = value; });
+      return createObjectURL(blob);
+    };
+  });
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#export-workspace").click();
+  const download = await downloadPromise;
+  await page.waitForFunction(() => typeof window.__workspaceExportPayload === "string");
+  const payload = await page.evaluate(() => window.__workspaceExportPayload);
+  const parsed = JSON.parse(payload);
+  if (requests !== 1 || download.suggestedFilename() !== "humanity-os-workspace-export.json" ||
+      payload !== JSON.stringify(fixture, null, 2) + "\n" ||
+      parsed.integrity.digest !== fixture.integrity.digest ||
+      parsed.knowledge[0].content !== fixture.knowledge[0].content ||
+      !(await page.locator("#status-message").innerText()).includes("Workspace backup downloaded.")) {
+    throw new Error("Workspace export download changed the backup payload, filename, or success announcement.");
+  }
+  await page.unroute("**/v1/workspace/export");
+  console.log("Browser workspace export regression passed: authenticated endpoint, exact JSON payload, filename and status.");
+}
+
 async function verifyBinaryDocumentUpload() {
   const input = page.locator("#document-binary-file");
   const button = page.locator("#upload-binary-document");
@@ -576,6 +614,7 @@ try {
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
     if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); }
+    if (tab === "security") await verifyWorkspaceExportDownload();
   }
 
   await page.keyboard.press("Tab");
