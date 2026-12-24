@@ -115,6 +115,7 @@ This matrix is a release-control summary, not a claim that a partially implement
 | DocumentStore documents, chunks, and source files | **Pending** | PR #1830 proposes missing-registry parser preflight for binary creation; PR #1833 tests missing per-source authorship-row denial and byte preservation. Both are open, branch-local proposals based on older main. Require one coordinated current-main implementation/test stack, exact-head CI, and independent review. |
 | Export and import paths | **Pending** | A narrow workspace-export missing-registry guard is documented above, but no complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
 | Revision histories | **Pending** | A narrow KnowledgeStore revision-history missing-registry/authorship regression is documented above. Parent-resource checks alone are insufficient; validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility across all revision adapters. |
+| Agent Runtime run/event mutations | **Pending; branch-local proposal only** | PR #2009 contains a migration-ledger guard and later-version-with-missing-v5 regression, but it is not integrated on current main. Earlier exact-head CI for prior HEAD `dfd17f7` failed (47 failed / 456 passed); current PR HEAD and its exact-head CI/review must be revalidated after reconciliation. |
 | Audit / domain event reads and writes | **Pending** | No new acceptance evidence in this batch. Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
 | Cross-resource relationships (claims/evidence/attachments) | **Partial; not accepted** | Current `main` integrates ClaimGraphStore relation-read authorship enforcement (PR #1923), missing-registry relation-write denial (PR #1904), and claim-row authorship enforcement for `get_claim()` / `list_claims()` (PR #1930). These are narrow claim-graph slices; Evidence/Document attachment traversal, all direct-ID/parent-child/list paths, and full cross-resource isolation remain unaccepted. |
 
@@ -205,3 +206,32 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+
+## Agent Runtime event authorship — current-main acceptance boundary
+
+The Agent Runtime event-authorship guard is **not yet accepted on current main**.
+PR #2009 is an open draft on branch
+`agent-3/agent-runtime-authorship-bootstrap-fresh-main-20261224`; its latest
+reported HEAD is `d990ca4eecff4d4682ca908212a216caf46cd6f3`, based on an older
+main snapshot and reported 10 commits ahead / 2 behind. The branch-local change
+distinguishes a legitimate pre-v5 bootstrap ledger from a migrated database:
+once any migration version >= 5 exists, the exact
+`(version=5, name='resource_authorship_registry')` marker must exist and
+match, and the registry must be present. A later migration row must not mask
+deletion or corruption of the v5 marker.
+
+The branch adds a regression for a later-version-only ledger and checks that
+recovery is denied without changing the expired run or appending an event.
+However, exact-head CI for an earlier PR #2009 revision
+(`dfd17f774bb66def7f86d825b56850ee74b12126`, run `51633931031`) failed
+(47 failed / 456 passed), including AgentRuntimeStore._append_event call
+signature failures. That failure is not evidence about the newer reported
+HEAD, but neither is it cleared by it: the latest HEAD requires fresh-main
+reconciliation, full exact-head CI, and independent review. No CI pass is
+claimed here.
+
+Until that gate is satisfied and the implementation is integrated, treat this
+adapter as pending. Preserve the non-owner `/v1/*` deny gate, loopback-only
+network boundary, and disabled collaborator access. This section does not
+accept the audit/domain-event family or any other T4 resource adapter.
