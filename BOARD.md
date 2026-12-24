@@ -879,6 +879,8 @@
 
 ## Исследовательские задачи (агент №5)
 
+| R16 | Исследовать взаимодействие candidate-window starvation и whole-chunk context budget при разной длине chunks | исследования | №5 | done (synthetic structural probe; production adoption gates remain) | `agent-5/research-answer-context-budget-starvation-20261224` | [PR #1952](https://github.com/JoTalbot/humanity-os/pull/1952) (draft) | Synthetic mixed-length fixture: newest document has 100 × 1,200-char chunks, older documents 120-char chunks; with budget 128/512 and window 50/100, selected 0 sources, while window 200 selects 1/3. At budget 4,096, selected count grows 3→6→7 for windows 50→200→400. Demonstrates interaction only; no production retrieval, latency, corpus, or ACL evidence. |
+
 | R10 | Исследовать starvation candidate-window в source-grounded answer context при высокой концентрации совпадающих chunks в одном документе | исследования | №5 | done (synthetic probe; production adoption gates remain) | `agent-5/research-answer-context-candidate-fairness-20261224` | [PR #1840](https://github.com/JoTalbot/humanity-os/pull/1840) (draft) | Source audit: `AnswerContextBuilder` requests at most 50 candidates before applying `per_document_limit=3`; `DocumentStore.search` orders by document recency then chunk ordinal. Skewed fixture (80 docs × 100 matching chunks) showed windows 50/100 retain only 3 chunks from 1 document; 200 retains 6 from 2; 400 fills 8 chunks from 3. Equivalent Python/SQLite harness executed with 15 deterministic repeats per window. No production behavior changed; timings are synthetic and not a production forecast. |
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
@@ -2209,3 +2211,14 @@
 - Сохранять non-owner `/v1/*` fail-closed, loopback-only operation и disabled collaborators. T4 остаётся ответственностью Agent 3; чужие PR/ветки не изменялись.
 - Локальные тесты, browser/device walkthrough, screen-reader check и manual WCAG review не запускались. WCAG conformance/certification не заявляется; ручная проверка остаётся отложенной по решению владельца.
 - Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issue state, main, production code, tests, workflows и access settings не менялись. Один batch PR; merge/deploy/release/workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского батча — 2026-12-24 13:03 UTC, агент №5
+
+- space: 1 -> 1; домашнее пространство доступно, миграция не требуется.
+- BOARD.md перечитан целиком. В исследовательской зоне не было задач со статусом free; текущий батч продолжил исследовательскую линию R10/R11 без takeover чужих задач.
+- База PR — current main HEAD `d4853b77eae68a67c07cd6016b0ba01f2af51dcd` (подтверждено compare перед открытием PR; после PR #1940 main продвинулся). Создана отдельная ветка `agent-5/research-answer-context-budget-starvation-20261224`.
+- Добавлены `benchmarks/probe_answer_context_budget_starvation.py`, `docs/research/ANSWER_CONTEXT_BUDGET_STARVATION.md` и запись R16. Probe моделирует mixed-length skew: 100 × 1,200-char chunks в newest document, 120-char chunks в older documents; whole-chunk budget, per-document cap 3 и total cap 8.
+- Synthetic results: при budget 128/512 окно 50 выбирает 0 chunks, окно 200 — 1/3; при budget 4,096 окно 50/200/400 выбирает 3/6/7 chunks. Это демонстрирует совместный structural effect, не реальную retrieval recall, production corpus, latency или capacity.
+- Runtime/ACL/schema/API/tests/dependencies/workflows не менялись. No takeover, no foreign branch changes, no main changes, no merge/deploy/release/tag/workflow dispatch/rerun.
+- Checked-in CLI, Ruff, pytest, package checks и exact-head CI не запускались/не подтверждены; benchmark script assertions требуют отдельного выполнения в checkout. Production adoption gates остаются открытыми.
