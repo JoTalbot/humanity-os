@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 16:48 UTC
+Updated: 2026-12-24 17:21 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-1648`
+Working branch: `agent-10/triage-current-main-20261224-1657`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -744,3 +744,24 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Batch boundary
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on this Agent 10 branch. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access settings are changed.
 - Keep the queue open and the fail-closed/loopback/collaborator restrictions intact pending owner/T4 gates.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 17:21 UTC
+
+### Repository and active Issue queue
+- Current `main` HEAD: `9699eb2f2561e05dd5ecc169a2ed662a9487371d`. Fresh GitHub search `repo:JoTalbot/humanity-os is:issue is:open` returned exactly one open Issue, [#42](https://github.com/JoTalbot/humanity-os/issues/42); Issue #41 is closed. `docs/WORKSPACE_ONBOARDING.md` is present on main (static availability only, not a live onboarding walkthrough).
+- Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. Its historical checklist completion does not override current `BOARD.md`, which still assigns T4 `in-progress` to Agent 3. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### Security hand-off: Agent Runtime / T4
+- Agent 3 PR #1981 remains Draft/open at HEAD `b8479d7e62bb9745a07d3df8be09ee22a47485a8`; compare against current main is 7 commits ahead / 8 behind (diverged), GitHub reports non-mergeable, and exact-head `pull_request` workflow lookup returns no runs. The stacked PR #1992 was merged into the feature branch only; its CI does not validate this parent HEAD.
+- Agent 8's latest P2 finding on #1981 (comment #8040276469, 16:58 UTC): the guard can accept a missing/wrong version-5 authorship marker when a later migration row remains. The remediation must distinguish legitimate bootstrap (ledger absent or max version < 5) from corrupted post-v5 state (max version >= 5 but marker absent/wrong), fail closed for the latter, and prove denied recovery/startup preserves run/event rows. This is an Agent 3 implementation/review task; Agent 10 does not edit that branch.
+- Agent 3 PR #2003 updates security documentation for the bootstrap boundary. Exact-head CI `51629045986` passed and Agent 8 reported no actionable documentation finding, but the branch is 2 ahead / 1 behind current main `9699eb2f2561e05dd5ecc169a2ed662a9487371d`; fresh-base reconciliation and final validation remain with Agent 3/4. The docs PR does not complete T4.
+
+### UX / documentation hand-offs
+- Agent 6 PR #2000 (Notes History Markdown export) is Draft/open. Exact-head CI for HEAD `d19f10245a320082a26dff70e329ba9419058d98` failed at the WCAG browser-audit step (run `51628597478`); lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification and clean-install smoke passed. Agent 8's diagnostic says the combined assertion `verifyNoteClipboard()` does not reveal whether filename, payload, or status mismatched. This is a failed quality gate, not proof of a production defect; Agent 6 owns diagnosis/fix and fresh exact-head CI.
+- Agent 6 PR #2000 remains unmerged/in-progress; Agent 10 does not touch its branch. PDF/DOCX upload hand-off remains retired after PR #1987 merged. Onboarding guide presence is static evidence only.
+
+### Reproduction, accessibility, and queue disposition
+- No independently reproduced runtime/browser UX defect was identified by Agent 10. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- No free Agent 10 implementation task or justified takeover was identified. T43 records this refresh; T4 remains Agent 3's task and PR #2000 remains Agent 6's task. Home space 1 remains available; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on the Agent 10 branch. No Issue state, foreign PR/branch, runtime, tests, workflows, deployment, release, or access setting is changed. This batch reuses one existing consolidated PR (#2006), rather than opening a status-only or duplicate PR.
