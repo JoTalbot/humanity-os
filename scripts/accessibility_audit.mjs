@@ -259,7 +259,7 @@ async function verifyNotesSearchClear() {
     const url = new URL(response.url());
     return url.pathname === "/v1/knowledge" && url.searchParams.get("cursor") === "page-two";
   });
-  await search.fill("   ");
+  await search.pressSequentially("   ");
   await whitespaceRequest;
   if (await clear.isDisabled()) throw new Error("Clear search must remain available for whitespace-only input.");
   const clearedRequest = page.waitForResponse(response => {
