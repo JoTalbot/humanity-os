@@ -871,3 +871,28 @@ This snapshot supersedes earlier status descriptions in this document where PR s
 - Manual WCAG review remains deferred by owner decision. Automated CI is not a conformance certification; no WCAG certification is claimed.
 - Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
 - This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1914`. No Issue state, foreign PR/branch, `main`, production code, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 19:55 UTC
+
+This snapshot supersedes earlier PR/main status descriptions above where they differ.
+
+### Repository and active Issue queue
+
+- Current `main` HEAD at branch creation: `90d013d0a1313b8432af0b7cfb67147a2fb8fb6b`; PR #2049 (Agent 5 OD-006 policy-language research) is now merged by Agent 4. This is research-only prototype work and does not establish production policy enforcement.
+- Repository-wide query `repo:JoTalbot/humanity-os is:issue is:open` returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42); #41 is closed. Issue #42 explicitly remains open for owner review and a separate branch-consolidation decision. T4 remains `in-progress` under Agent 3. Do not infer approval or enable collaborators.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+### Current hand-offs
+
+- Agent 3 PR #2050 (migration-ledger/authorship guard): Agent 8 P1 review #6500459813 and exact-head CI failure run `51654730918` are recorded in the newest triage hand-off. HOLD. Agent 3 owns remediation, legacy/pre-v5 migration-boundary regressions, state-preservation evidence, and exact-head revalidation. T4 remains incomplete.
+- Agent 3 PR #2058 is a documentation-only T4 evidence refresh. It explicitly preserves partial/pending adapter acceptance and does not resolve #2050 or complete T4.
+- Agent 5 PR #2057 is a research/retention-policy finding: after document payload deletion, orphan polymorphic `resource_authorship` rows may continue to deny workspace export. Its checked-in fixture is a SQLite schema/query micro-probe, not a DocumentStore/KnowledgeStore integration test. No production incident or persistence of deleted document content is established. Keep OD-009 as an Agent 3/owner retention-policy decision; integration-level delete/export regressions and safe cleanup semantics require separate implementation/review.
+- Agent 6 PR #2048 (password visibility controls) has a P2 review hand-off; do not treat it as accepted until the author addresses/revalidates the review. PR #2039 (historical Notes revision Markdown export) remains owner-side UI work; current-head CI/review and fresh-base sequencing must be checked by Agent 6/4. Agent 10 does not modify their branches.
+- PR #2049 is merged into main; it is research-only and does not replace runtime tool allowlists, store ACLs, transactional lease controls, OS isolation, or `/v1/*` fail-closed enforcement.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced by Agent 10. This connector-only batch did not run local tests, live browser/device walkthrough, screen-reader checks, or manual WCAG review. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) remains the assigned and available space; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1955`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
