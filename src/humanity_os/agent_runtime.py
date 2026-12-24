@@ -224,30 +224,35 @@ class AgentRuntimeStore:
         return result.astimezone(UTC)
 
     @staticmethod
-    @staticmethod
     def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
-        """Reject unattributed Agent Runtime events after the authorship migration applies.
+        """Reject unattributed Agent Runtime events after migration 5 is applied.
 
-        The migration ledger is created before migration 5 runs, and app startup
-        constructs this store before the coordinated migration runner. Only the
-        exact applied migration marker proves that a missing registry is corruption.
+        The migration ledger exists before migration 5 runs during bootstrap.
+        A later ledger entry proves migration processing passed that boundary,
+        even if the version-5 row was subsequently deleted or corrupted.
         """
         ledger = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
         ).fetchone()
         applied = None
+        migration_boundary_passed = False
         if ledger is not None:
+            migration_boundary_passed = connection.execute(
+                "SELECT 1 FROM schema_migrations WHERE version >= 5 LIMIT 1"
+            ).fetchone() is not None
             applied = connection.execute(
                 "SELECT name FROM schema_migrations WHERE version = 5"
             ).fetchone()
-            if applied is not None and applied["name"] != "resource_authorship_registry":
+            if migration_boundary_passed and (
+                applied is None or applied["name"] != "resource_authorship_registry"
+            ):
                 raise PermissionError(
                     "Agent Runtime events require a valid resource authorship migration marker"
                 )
         registry = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
-        if applied is not None and registry is None:
+        if migration_boundary_passed and registry is None:
             raise PermissionError(
                 "Agent Runtime events require the resource authorship registry"
             )
