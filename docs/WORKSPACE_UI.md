@@ -66,3 +66,8 @@ The Notes search shortcut ignores key events that are already handled by another
 ## Keyboard navigation between workspace sections
 
 When focus is on a section button in the workspace navigation, Left/Right Arrow moves to and opens the previous/next section, wrapping at either end. Home and End move to and open the first or last section. Enter and Space continue to work through the native buttons. Modified shortcuts are left to the browser or assistive technology. This is a convenience layer over ordinary navigation buttons; the UI does not claim an ARIA tab-widget interaction model.
+
+
+## Clearing Notes search
+
+The Notes search field has a Clear control. It is disabled while the field is empty; activating it clears the raw input, resets the keyset cursor stack to the first page even when the entered text contains only whitespace, reloads the unfiltered first page through the normal input handler, and restores keyboard focus to the search field. This prevents a whitespace-only query from retaining a cursor from a later unfiltered page. The automated browser audit exercises the paginated whitespace-only case and verifies that the clearing request contains neither a search query nor a cursor.
