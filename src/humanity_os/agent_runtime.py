@@ -225,17 +225,43 @@ class AgentRuntimeStore:
 
     @staticmethod
     def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
-        """Reject event writes when workspace migrations require authorship metadata."""
+        """Reject event writes when workspace schema evidence requires authorship metadata."""
         ledger = connection.execute(
             """SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"""
         ).fetchone()
-        if ledger is None:
-            return
+        workspace_migration = (
+            connection.execute(
+                "SELECT 1 FROM schema_migrations WHERE version >= 5 LIMIT 1"
+            ).fetchone()
+            if ledger is not None else None
+        )
 
-        workspace_migration = connection.execute(
-            "SELECT 1 FROM schema_migrations WHERE version >= 5 LIMIT 1"
-        ).fetchone()
-        if workspace_migration is None:
+        # The ledger itself is mutable database state. If it was lost or emptied,
+        # durable workspace-era tables/columns still prove this is not a legacy
+        # owner-only database eligible for the pre-workspace fallback.
+        workspace_tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        workspace_schema_present = {
+            "principals", "workspaces", "workspace_memberships"
+        }.issubset(workspace_tables)
+        if workspace_schema_present and "knowledge" in workspace_tables:
+            knowledge_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(knowledge)"
+                )
+            }
+            workspace_schema_present = "workspace_id" in knowledge_columns
+        else:
+            workspace_schema_present = False
+
+        if ledger is None or workspace_migration is None:
+            if workspace_schema_present:
+                raise PermissionError(
+                    "Agent Runtime events require a valid resource authorship migration marker"
+                )
             return
 
         authorship_migration = connection.execute(
