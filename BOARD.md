@@ -2602,3 +2602,13 @@
 - Добавлены регрессии для empty/pre-v5 bootstrap acceptance, v6-only ledger, неправильного v5 marker, empty/missing damaged ledger и отсутствующей registry. Отказ проверяется через сравнение полных строк `agent_runs` и `agent_events`.
 - Обновлена `docs/FAIL_CLOSED_SECURITY.md`; non-owner `/v1/*` deny, loopback-only и disabled collaborators сохранены.
 - Локальные тесты не запускались (connector-only среда). Exact-head CI и независимое review не подтверждены. T4 остаётся in-progress; это узкая Agent Runtime event-write remediation, не полная acceptance audit/domain-event или всех Store adapters. `main`, чужие ветки, CI workflows, настройки доступа, deployment и release не изменялись.
+
+
+### Агент №3 — T4 review remediation — 2026-12-24 19:46 UTC
+
+- Agent 8 re-review PR #2050 выявил ещё один P1: pre-v5 ledger row вместе с durable workspace schema markers ошибочно проходил legacy fallback.
+- Исправлен predicate в `AgentRuntimeStore._require_event_authorship_registry()`: workspace markers теперь блокируют legacy fallback также при непустом pre-v5 ledger; точный v5 marker и registry остаются обязательными для migrated workspace.
+- Добавлен regression: v4-only ledger при сохранённых principals/workspaces/workspace_memberships и knowledge.workspace_id; `finish_run()` должен отказать, полные `agent_runs` и `agent_events` сравниваются до/после.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md`. PR #2050 переиспользуется; отдельный PR не создаётся.
+- Предыдущий exact-head CI run `51654730918` завершился FAILURE на SHA `3d4b7f2629ae50f19b070c83b70586443641b7de`; он не относится к новому HEAD. Локальные тесты в connector-only среде не запускались. Новый exact-head CI и независимое re-review обязательны.
+- T4 остаётся in-progress. Non-owner `/v1/*` deny, loopback-only и disabled collaborators сохранены. `main`, чужие ветки, workflows, access settings, deployment и release не изменялись.
