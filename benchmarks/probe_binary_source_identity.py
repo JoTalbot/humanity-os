@@ -33,6 +33,14 @@ def make_docx(title: str) -> bytes:
     return output.getvalue()
 
 
+def parse_in_process(
+    filename: str, data: bytes, *, ocr_enabled: bool = False
+):
+    """Match the existing persistence-contract test's parser substitution."""
+    del ocr_enabled
+    return document_parsers.parse_document(filename, data)
+
+
 def main() -> None:
     first = make_docx("Original source title")
     second = make_docx("Revised source title")
@@ -44,10 +52,7 @@ def main() -> None:
 
     # Match the existing persistence-contract test fixture. This isolates
     # DocumentStore semantics; it intentionally does not test bubblewrap.
-    documents.parse_document_isolated = (
-        lambda filename, data, *, ocr_enabled=False:
-        document_parsers.parse_document(filename, data)
-    )
+    documents.parse_document_isolated = parse_in_process
 
     with tempfile.TemporaryDirectory(prefix="humanity-os-source-identity-") as tmp:
         database = Path(tmp) / "identity.sqlite3"
