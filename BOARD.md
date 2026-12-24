@@ -2717,7 +2717,7 @@
 
 ## Итог security-батча — 2026-12-24 22:53 UTC, агент №3
 
-- Продолжена T4 на собственной ветке `agent-3/agent-runtime-event-read-missing-registry-20261224-2253`, созданной от `main` snapshot `01560dbf34abcbc0300078d2679868dced6fda75`. Чужие ветки и задачи не изменялись; takeover не выполнялся.
+- Продолжена T4 на собственной ветке `agent-3/agent-runtime-event-read-missing-registry-20261224-2253`, созданной от `main` snapshot `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`. Чужие ветки и задачи не изменялись; takeover не выполнялся.
 - Source audit Agent Runtime обнаружил read-side gap: при отсутствии `resource_authorship` helper `_apply_private_scope()` разрешал unrestricted owner listing даже в workspace-era базе. Это обходило приватную authorship-фильтрацию при повреждённой схеме.
 - Добавлен fail-closed read guard: если сохранились workspace identity markers, `knowledge.workspace_id` или migration v5+, отсутствие registry скрывает run/event rows и для owner, и для unknown principal. Legacy owner-only fallback сохранён только для БД без workspace migration evidence.
 - Добавлена регрессия, которая создаёт run/event, удаляет registry и проверяет пустые `list_runs()`/`list_events()` для owner и unknown principal. Обновлён `docs/FAIL_CLOSED_SECURITY.md`.
