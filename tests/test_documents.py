@@ -1211,3 +1211,72 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+
+def test_binary_source_file_is_hidden_when_source_authorship_row_is_missing(
+    tmp_path, monkeypatch,
+):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "missing-binary-source-authorship-row.sqlite3"
+    binary = b"%PDF-1.7 retained original bytes"
+    extracted = "Original binary source with a missing authorship row."
+
+    monkeypatch.setattr(
+        documents,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=extracted,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page",
+                "page": 1,
+                "start_offset": 0,
+                "end_offset": len(extracted),
+            }],
+        ),
+    )
+
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = DocumentStore(database)
+    document = store.create_binary("original.pdf", binary, "application/pdf")
+
+    retained = store.get_source_file(document["id"])
+    assert retained is not None
+    assert retained["content"] == binary
+    assert retained["sha256"] == hashlib.sha256(binary).hexdigest()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'document_sources'
+                 AND resource_id = ? AND workspace_id = ?""",
+            (document["id"], OWNER_WORKSPACE_ID),
+        )
+
+    # A valid registry table is not enough: the source itself must be attributed.
+    assert store.get_source_file(
+        document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    visible_document = store.get(
+        document["id"], principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert visible_document is not None
+    assert "source" not in visible_document
+
+    # Denial must not erase or mutate the retained original bytes.
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            """SELECT source_bytes_base64 FROM document_sources
+               WHERE document_id = ?""",
+            (document["id"],),
+        ).fetchone()
+        assert row is not None
+        assert base64.b64decode(row[0]) == binary
+
