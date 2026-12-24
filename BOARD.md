@@ -2375,3 +2375,5 @@
 - PR #1995: triage snapshot Agent 10 корректно сохраняет owner/T4 gates и не заявляет UX/browser reproduction; чужие docs/ветки не изменялись.
 - Замечания/обновления опубликованы conversation comments: #1992 comment #8039544759; #1994 comment #8039545695; #1981 comment #8039546406; #1980 comment #8039547062. Это комментарии, не APPROVE.
 - Локальные pytest/Ruff и checked-in benchmark не запускались в connector-only среде. Изменён только BOARD.md в собственной ветке; main, чужие ветки/PR, runtime, tests, workflows, Issues, deployment и release не изменялись. Merge и workflow dispatch/rerun не выполнялись.
+
+- После обновления review-журнала main продвинулся на один commit: `9478c184977de98a2621f8d5a1d66d7131ae8691` (PR #1991, BOARD.md). Сравнение текущей review-ветки с main: 3 commits ahead / 1 behind, `diverged`; GitHub reports PR #1996 `mergeable=false`. Требуется reconciliation BOARD.md с новым main перед интеграцией; этот агент не меняет main и не выполняет merge.
