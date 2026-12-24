@@ -45,6 +45,24 @@ def _create_private_record(store, principal_id):
     return record
 
 
+def test_workspace_export_fails_closed_when_current_schema_authorship_registry_is_missing(tmp_path):
+    database = tmp_path / "workspace-export-missing-authorship.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = KnowledgeStore(database)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
 def test_workspace_export_denies_owner_when_another_member_has_private_records(tmp_path):
     database = tmp_path / "workspace-export-private-owner.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
