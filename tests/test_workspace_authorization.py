@@ -580,6 +580,9 @@ def test_revision_history_fails_closed_when_authorship_registry_is_missing(tmp_p
     assert store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:unknown"
     ) == []
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+    ) == []
     with sqlite3.connect(database) as connection:
         after = connection.execute(
             "SELECT revision, payload FROM knowledge_revisions WHERE record_id = ?",
@@ -615,6 +618,9 @@ def test_private_revision_history_fails_closed_without_authorship_rows(tmp_path)
     ) == []
     assert store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:unknown"
+    ) == []
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) == []
     with sqlite3.connect(database) as connection:
         after = connection.execute(

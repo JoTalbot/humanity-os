@@ -112,9 +112,9 @@ This matrix is a release-control summary, not a claim that a partially implement
 | ClaimAssessmentStore | **Partial; not accepted** | PR #1734 describes missing-registry read/create denial. Its recorded branch evidence is stale and lacks confirmed exact-head CI; refresh the base and validate the final HEAD. |
 | EvidenceAssessmentStore | **Partial; not accepted** | PR #1760 covers anonymous-principal read/create cases on a stale branch; PR #1742 adds related owner/unknown-principal cases but its final HEAD lacks confirmed exact-head CI. Reconcile and validate both principal classes and mutation non-effects on one current base. |
 | MemoryStore and event history | **Partial; not accepted** | PR #1773 covers selected read and mutation paths, but the branch is stale/diverged and prior review identified an event-history assertion gap. Require full event-row/content preservation checks and fresh-base CI/review. |
-| DocumentStore documents, chunks, and source files | **Pending** | The current-main tree does not include an accepted missing-authorship guard/test stack. Overlapping proposals #1806/#1807 and test/docs follow-ups #1817/#1823 require one coordinated implementation, fresh-base CI, and independent review. |
+| DocumentStore documents, chunks, and source files | **Pending** | The current-main tree does not include an accepted missing-authorship guard/test stack. The overlapping proposals remain branch-local and must not be combined as if their evidence were cumulative: #1806/#1807 contain overlapping parser-preflight proposals; #1817 is a test-only binary-create denial regression; #1823 is documentation-only. The later fresh-main proposal #1830 adds a parser preflight before isolated parsing plus a write-boundary recheck; Agent 8 recorded no actionable code finding and exact-head CI run `51506700764` SUCCESS on the reviewed HEAD. PR #1833 separately tests a missing per-source authorship row while the registry table exists; Agent 8 recorded no actionable finding, but its latest known HEAD `3564c22be2a9649cd22cdc5cc551abcac4c68b4c` has a cancelled exact-head CI run `51507885467`. Both #1830 and #1833 were based on older main `de84efd890c52a52f520bb9820ba4789b60f9337` and are diverged from the current T4 base; their historical review/CI do not establish current-main acceptance. Require one coordinated fresh-base implementation/test stack, exact-head CI, and independent review. |
 | Export and import paths | **Pending** | No complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
-| Revision histories | **Pending** | Parent-resource checks alone are insufficient. Validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility. |
+| Revision histories | **Partial; not accepted** | PR #1854 is merged and adds missing-registry / missing-authorship-row denial tests for owner and unknown principals. Follow-up branch `agent-3/revisions-anonymous-principal-fail-closed-20261224` adds `principal_id=None` to both denial cases; exact-head CI and independent review are pending. Private/orphan-parent and broader revision-path acceptance remain separate gates. |
 | Audit / domain event reads and writes | **Pending** | Validate explicit workspace and actor attribution, missing-scope denial, and byte-for-byte or row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
 | Cross-resource relationships (claims/evidence/attachments) | **Pending** | Exercise direct-ID, parent/child, list, and relationship traversal independently; prove hidden/private endpoints cannot be reached through a visible neighbor. |
 
@@ -135,9 +135,19 @@ authorship rows must not turn that history into an owner-readable fallback.
 
 The current `KnowledgeStore.list_revisions()` query denies results when the
 registry is absent and requires matching human authorship for private records.
-The focused regressions in Agent 3's revision-history batch cover both a missing
-registry and missing parent/revision authorship rows. They also assert that
-denial does not mutate revision payloads.
+PR #1854 is merged into `main` (merge commit
+`3079275f0aef43afbd5bf565a2bf9e6d9181ed58`). Its regressions cover both a
+missing registry and missing parent/revision authorship rows for the owner and
+an unknown principal, and assert that denial does not mutate revision
+payloads. Exact-head CI run `51518283454` passed on the PR head
+`ecaf031499967a29d2104fb3ea3bdf1dde2f329b`.
+
+The review identified one remaining negative-principal case: neither test
+passed `principal_id=None`. The follow-up branch
+`agent-3/revisions-anonymous-principal-fail-closed-20261224` adds that case
+to both failure modes while retaining the payload-preservation assertions.
+That follow-up is branch-local pending exact-head CI and independent review;
+it does not change production authorization code.
 
 This is a narrow regression slice, not acceptance of all revision, export,
 event, or cross-resource paths. Keep the non-owner `/v1/*` gate enabled until
