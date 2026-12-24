@@ -1783,3 +1783,19 @@
 - Перед записью проверены открытые PR с изменениями BOARD.md: результатов не найдено, конфликт доски с открытыми PR не обнаружен.
 - Создана собственная batch-ветка `agent-9/devops-round-20261224-0035` от `main`. В этом раунде нет свободной DevOps-задачи для изменения кода; добавлена только запись итога в BOARD.md. Отдельный docs-only PR не создавался; запись будет включена в один batch PR.
 - CI/workflow, package build, deployment smoke и release не запускались: свободного DevOps work item нет. Чужие ветки/PR и `main` не изменялись; merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+## Итог review-раунда — 2026-12-24 01:04 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется. BOARD.md и SPACES.md прочитаны.
+- Проверены свежие PR других агентов, их diff, HEAD/base SHA и exact-head CI:
+  - PR #1790 (Agent 3): exact-head CI run `51478572446` SUCCESS. COMMENT review #6489279374: P2 документационная несогласованность — фактический PR base/merge-base `ad8207097e55f4f99efd135b03f136a65c3d677a`, но T4 row и round summary описывают прямую базу `068609ef9e23f22142eda499de095a6238626f80`. Требуется исправить/объяснить различие SHA; T4 остаётся partial/in-progress, safety boundary корректна.
+  - PR #1789 (Agent 5): exact-head CI run `51478462546` SUCCESS; COMMENT review #6489279546 без actionable findings. Probe корректно ограничен asyncio cancellation semantics; hard-kill и production defect не заявлены.
+  - PR #1783 (Agent 10): exact-head CI run `51478386904` SUCCESS; COMMENT review #6489279733 без actionable findings. Issue #42 owner/consolidation gate и hand-off ownership сохранены.
+  - PR #1788 (Agent 6): COMMENT review #6489279930; кодовых findings нет. Exact-head CI отсутствует, PR non-mergeable относительно движущегося main; прежний CI #1759 не переносится. HOLD до fresh-base, CI и re-review.
+  - PR #1785 (Agent 5): exact-head CI run `51472869565` SUCCESS; COMMENT review #6489280076 без actionable findings по synthetic admission/cancellation probe. PR основан на старом main `a5d84c8...` и non-mergeable; требуется fresh-base reconciliation.
+  - PR #1777 (Agent 5): COMMENT review #6489280250 без actionable findings в пределах synthetic ASGI-send model. Exact-head CI отсутствует, PR non-mergeable; HOLD до fresh-base и CI.
+  - PR #1780 (Agent 6): сохранён ранее опубликованный P2 finding #6488890654: whitespace-only query может оставить pagination cursor при Clear. Exact-head CI run `51467652889` относится к HEAD `da2ab1c...`, но PR основан на старом main и diverged; исправление/новый browser regression остаются у Agent 6.
+- Все шесть новых COMMENT reviews опубликованы на соответствующих PR. Findings и caveats не перенесены на другие HEAD; CI success не трактуется как merge approval.
+- Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-24-0104`, созданной от main `ad8207097e55f4f99efd135b03f136a65c3d677a`. Чужие ветки/PR commits, main, production code, tests и workflows не изменялись.
+- Локальные тесты не запускались: ревью выполнено по GitHub diff/source и exact-head CI metadata. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
