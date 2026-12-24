@@ -336,6 +336,24 @@ class ClaimGraphStore:
                       ))
                 )"""
                 clauses.extend((
+                    """EXISTS (
+                        SELECT 1 FROM resource_authorship relation_author
+                        WHERE relation_author.resource_type = 'claim_relations'
+                          AND relation_author.resource_id = r.id
+                          AND relation_author.workspace_id = r.workspace_id
+                    )""",
+                    """EXISTS (
+                        SELECT 1 FROM resource_authorship source_author
+                        WHERE source_author.resource_type = 'claims'
+                          AND source_author.resource_id = source.id
+                          AND source_author.workspace_id = source.workspace_id
+                    )""",
+                    """EXISTS (
+                        SELECT 1 FROM resource_authorship target_author
+                        WHERE target_author.resource_type = 'claims'
+                          AND target_author.resource_id = target.id
+                          AND target_author.workspace_id = target.workspace_id
+                    )""",
                     visibility.replace("c.", "source."),
                     visibility.replace("c.", "target."),
                 ))
