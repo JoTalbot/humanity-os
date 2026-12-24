@@ -90,3 +90,18 @@ python benchmarks/prototype_execution_envelope.py --benchmark
 ## Follow-up hardening — 2026-12-24
 
 The validator now rejects a requested-tool list longer than the complete read-only catalog before constructing the duplicate-detection set. This bounds the list cardinality at three, rather than relying only on the allowlist subset check (which would otherwise accept an arbitrarily long duplicate list only to reject it later). A dedicated negative self-test covers four requested entries. The checked-in self-test was added but has not been executed in this connector-only batch; the earlier isolated harness result remains 6/6 and does not include this new case. Exact-head CI must validate the updated source; CI does not execute the research self-test unless explicitly wired to do so.
+
+
+## Raw JSON parser hardening — 2026-12-24
+
+The CLI now reads input as bytes and passes it through `parse_envelope_json()` before envelope validation. This closes the parser-ambiguity gap that exists when a JSON parser silently collapses duplicate keys before the validator sees a mapping.
+
+The research parser now:
+- decodes UTF-8 strictly;
+- rejects duplicate keys at every object depth using `object_pairs_hook`;
+- rejects NaN and Infinity through `parse_constant`;
+- rejects escaped lone surrogates before projection;
+- rejects non-object roots and malformed JSON;
+- bounds the raw envelope to 256 KiB before parsing and converts excessive nesting into a fail-closed parse error.
+
+The checked-in self-test includes raw-byte cases for a valid canonical envelope, nested duplicate keys, non-finite numbers, a lone surrogate, invalid UTF-8, a non-object root, and an oversized payload. The expanded self-test has **not** been executed in this connector-only batch; no new PASS is claimed. The existing repository CI is not known to invoke this standalone research CLI. A future acceptance step must execute the checked-in self-test and add cross-language raw-byte vectors; this parser remains a Python-only research implementation, not a production protocol.
