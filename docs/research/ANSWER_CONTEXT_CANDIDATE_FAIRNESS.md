@@ -46,9 +46,9 @@ python benchmarks/probe_answer_context_candidate_fairness.py --repeats 30
 
 ## Expected structural result
 
-With 20 matching chunks per document and the newest document first:
+With 100 matching chunks per document and the newest document first:
 
-- - Windows 50 and 100: only the newest document is visible; the builder keeps
+- Windows 50 and 100: only the newest document is visible; the builder keeps
   3 chunks from 1 document.
 - Window 200: 3 chunks from each of 2 documents can be selected (6 total).
 - Window 400: the 8-chunk context ceiling is filled from 3 documents.
