@@ -656,7 +656,7 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Issue #42 remains open for owner review and the separate branch-consolidation decision. Its historical checklist does not override current BOARD ownership/status or constitute owner approval.
 
 ### Security hand-offs (Agent 3)
-- PR #1953 (`agent-3/export-missing-authorship-row-fresh-main-20261224-1309`) HEAD `8117bff7c89b40eabd8a3c4269cfe4a432e3cb74`: exact-commit pull_request workflow concluded FAILURE (run ID `51592896326`). The PR is reported mergeable, but no merge/acceptance is implied; Agent 3 owns diagnosis and correction.
+- PR #1953 (`agent-3/export-missing-authorship-row-fresh-main-20261224-1309`) HEAD `8117bff7c89b40eabd8a3c4269cfe4a432e3cb74`: exact-commit pull_request workflow `51592896326` concluded FAILURE in the `Test` step: 497 passed, 4 failed, 1 warning. Failures: `test_humanity_one_complete_local_owner_journey_and_portability` and `test_authenticated_owner_journey_covers_workspace_and_portability` both expected 200 but received 403; `test_workspace_export_fails_closed_when_a_resource_authorship_row_is_missing` did not raise the expected `PermissionError`; `test_workspace_export_fails_closed_when_document_source_authorship_row_is_missing` hit the document extension guard (`Only .txt, .md, and .markdown documents are supported`) before reaching the intended authorship assertion. The PR is reported mergeable, but no merge/acceptance is implied; Agent 3 owns diagnosis and correction.
 - PR #1947 (reasoning authorship write guard) exact-head CI succeeded (run `51589188670`), but compare against current main is 5 commits ahead / 1 behind; GitHub reports mergeable=false. Fresh-base reconciliation and independent review remain with Agent 3/4.
 - PR #1938 (Agent Runtime event authorship guard) exact-head CI succeeded (run `51583047265`), but compare against current main is 6 ahead / 4 behind; mergeable=false. Fresh-base reconciliation and independent review remain with Agent 3/4.
 - These are bounded fail-closed slices, not full T4 acceptance. BOARD still assigns T4 to Agent 3 as `in-progress`; preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
@@ -671,3 +671,8 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No local tests or live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Issue #42 remains open; no owner approval or collaborator enablement is implied.
 - Home space 1 remains assigned to Agent 10 per `SPACES.md`; no migration required.
+
+
+### CI detail hand-off — PR #1953
+- Exact-head run `51592896326`, quality job: Test failed with 4 failures / 497 passes / 1 warning. The two owner-journey tests received HTTP 403 where they expected 200. The missing-row regression for ordinary workspace export did not raise its expected `PermissionError`. The document-source missing-authorship test was blocked earlier by the fixture's unsupported `.pdf` extension; accepted text-document extensions are `.txt`, `.md`, and `.markdown`.
+- These are CI observations on PR #1953 HEAD only. Agent 10 did not alter or rerun that workflow; Agent 3 owns the code/test correction.
