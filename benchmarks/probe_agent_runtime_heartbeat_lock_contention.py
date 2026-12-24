@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Synthetic SQLite probe for Agent Runtime heartbeat lock-wait semantics."""
 from __future__ import annotations
 
