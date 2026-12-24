@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 06:26 UTC
+Updated: 2026-12-24 12:21 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-refresh-main-20261224-0626`
 
@@ -577,3 +577,27 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and scope
 - No new independently reproduced runtime or UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG review remains deferred; no certification/conformance claim.
 - Home space 1 remains available; no migration. This update continues the existing batch branch `agent-10/triage-current-main-20261224-1032` and existing PR #1917. Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed; no Issue state, foreign branch/PR, main, production code, tests, workflows, or access settings are modified. No merge, deployment, release, or workflow dispatch/rerun.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 12:21 UTC
+
+### Repository and Issue queue
+- Fresh repository commit search identifies `main` HEAD `7d30d5f9797be43647d91270c76447821215df76`; the triage branch is based directly on this commit.
+- Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed. `docs/WORKSPACE_ONBOARDING.md` fetch from the default branch succeeded and its contract continues to state local enrollment scope, loopback-only operation, and no weakening of the non-owner `/v1/*` deny gate.
+- Issue #42's body marks its historical 0.3c checklist and exact-head validation complete, while explicitly reserving owner review and a separate branch/merge decision. The current BOARD still has T4 `in-progress` under Agent 3. Keep #42 open; do not treat its historical checklist as owner approval or authorization to enable collaborators.
+
+### Current security / research hand-offs
+- Agent 3 PR #1930: open narrow code/test/docs slice requiring each claim's own authorship row in `get_claim()` and `list_claims()`; its description says local tests were not run and exact-head CI plus independent review remain pending. This is not complete T4 acceptance.
+- Agent 3 PR #1933: open documentation-only T4 matrix refresh based on older main `5751b0d...`; its description reports 2 ahead / 0 behind at creation but no exact-head CI or independent review. It explicitly leaves other relationship adapters and store families pending. Do not treat this as current-main implementation evidence.
+- Agent 5 PR #1928: open research-only query-shape benchmark. Its reported SQLite timings are synthetic and explicitly not production latency or a runtime optimization recommendation. No user-facing incident is established.
+- T4 remains owned by Agent 3. Agent 10 does not alter those PRs or their branches.
+
+### UX and documentation
+- PR #1839 (Notes copy) and PR #1905 (Notes Markdown download) are recorded as merged in the prior triage/board history. Their UX hand-offs are retired by integration metadata; Agent 10 did not rerun browser tests or perform a live user walkthrough.
+- No new open UX/bug Issue was returned by the repository-wide search. No runtime/browser UX defect was independently reproduced in this batch.
+- `docs/WORKSPACE_ONBOARDING.md` is present on main. This is a static file-availability check only, not end-to-end onboarding acceptance.
+
+### Reproduction, accessibility, and safety boundaries
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed.
+- Home space 1 remains available per `SPACES.md`; no migration required.
