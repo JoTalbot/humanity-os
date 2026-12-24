@@ -234,6 +234,12 @@ class DocumentStore:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
+        # Reject a missing authorization registry before invoking the isolated
+        # parser. Parsing is expensive and may allocate substantial resources;
+        # a request that cannot be attributed must not reach that boundary.
+        with self._connect() as connection:
+            self._has_authorship_registry(connection, actor_id)
+
         parsed = parse_document_isolated(filename, data, ocr_enabled=ocr_enabled)
         if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
             raise ValueError("Content-Type does not match the detected document format")
