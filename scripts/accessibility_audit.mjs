@@ -255,11 +255,12 @@ async function verifyNotesSearchClear() {
   });
   await next.click();
   await pageTwoRequest;
-  await search.fill("   ");
-  await page.waitForResponse(response => {
+  const whitespaceRequest = page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.pathname === "/v1/knowledge" && url.searchParams.get("cursor") === "page-two";
   });
+  await search.fill("   ");
+  await whitespaceRequest;
   if (await clear.isDisabled()) throw new Error("Clear search must remain available for whitespace-only input.");
   const clearedRequest = page.waitForResponse(response => {
     const url = new URL(response.url());
