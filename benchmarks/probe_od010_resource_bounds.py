@@ -19,8 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
 JS_RUNNER = ROOT / "probe_od010_json_conformance.mjs"
-DEPTHS = (64, 256, 1024, 2048, 4096)
+DEPTHS = (63, 64, 65, 256, 1024, 2048, 4096)
 PAYLOAD_BYTES = (64 * 1024, 256 * 1024, 1024 * 1024, 4 * 1024 * 1024)
+RAW_DOCUMENT_BOUNDARY_BYTES = (256 * 1024 - 1, 256 * 1024, 256 * 1024 + 1)
 
 
 def accepted_vector(raw_json: str, case_id: str) -> dict[str, object]:
@@ -71,6 +72,7 @@ def run_case(runtime: str, runner: Path, raw_json: str, case_id: str) -> dict[st
             return {
                 "runtime": runtime,
                 "case": case_id,
+                "wire_bytes": len(raw_json.encode("utf-8")),
                 "accepted": result.returncode == 0,
                 "elapsed_ms": round(elapsed_ms, 2),
                 "failure_tail": (
@@ -83,6 +85,7 @@ def run_case(runtime: str, runner: Path, raw_json: str, case_id: str) -> dict[st
             return {
                 "runtime": runtime,
                 "case": case_id,
+                "wire_bytes": len(raw_json.encode("utf-8")),
                 "accepted": False,
                 "elapsed_ms": 30000,
                 "failure_tail": "timeout after 30 seconds",
@@ -113,6 +116,22 @@ def main() -> int:
             separators=(",", ":"),
         )
         case_id = f"string-payload-{size}-bytes"
+        results.extend(
+            (
+                run_case("python", PYTHON_RUNNER, raw, case_id),
+                run_case("javascript", JS_RUNNER, raw, case_id),
+            )
+        )
+
+    # Probe the proposed 256 KiB *raw JSON document* boundary exactly.
+    # The JSON envelope overhead is included in wire_bytes, unlike the
+    # payload-size sweep above.
+    envelope_overhead = len(b'{"payload":""}')
+    for wire_bytes in RAW_DOCUMENT_BOUNDARY_BYTES:
+        payload_length = wire_bytes - envelope_overhead
+        raw = '{"payload":"' + ("x" * payload_length) + '"}'
+        assert len(raw.encode("utf-8")) == wire_bytes
+        case_id = f"raw-document-{wire_bytes}-bytes"
         results.extend(
             (
                 run_case("python", PYTHON_RUNNER, raw, case_id),
