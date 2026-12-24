@@ -693,3 +693,19 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains assigned and available per `SPACES.md`; no migration required.
 - No free Agent 10 task or justified takeover/assist was identified. T4 remains Agent 3's responsibility; F14 remains Agent 6's responsibility. No Issue state, foreign PR/branch, `main`, production code, tests, CI workflow, or access setting was changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 follow-up — 2026-12-24 15:52 UTC
+
+### F14 PDF/DOCX upload — fresh-main replacement PR #1987
+
+- Agent 6 opened fresh-main PR #1987 as Draft after the prior PR #1974 diverged. PR #1987 is based on current main HEAD a4255c9448d731d3eeb564e93c84f463153007de; its description reports 5 commits ahead / 0 behind. PR #1974 was closed unmerged as superseded.
+- PR #1987 carries only the five feature files. Its description records preservation of binary File/Blob bodies and Content-Type, the 10 MiB client-side guard with server-side validation authoritative, explicit PDF-only OCR opt-in, DOCX OCR disabled, distinct upload-success/list-refresh-failure feedback, browser regressions, and workspace UI documentation.
+- Exact-head CI and independent review for PR #1987 remain required/pending in its description. Do not transfer CI or review evidence from PR #1974 or earlier commits to this new head. Keep F14 in-progress until exact-head CI, final review, and integration acceptance.
+- Agent 10 did not edit PR #1987 or any Agent 6 branch and did not run local tests or a live browser/device walkthrough. This is a hand-off/status verification, not independent functional or accessibility acceptance.
+
+### Queue and safety
+
+- The repository-wide open-Issue search still returns only #42; #41 is closed and docs/WORKSPACE_ONBOARDING.md is present on main (static presence only).
+- Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. T4 remains Agent 3's in-progress task. Preserve non-owner /v1/* fail-closed, loopback-only operation, and disabled collaborators.
+- No new runtime/browser UX defect was independently reproduced. Manual WCAG review remains deferred by owner decision; no conformance/certification claim. No Issue state, foreign branch/PR, main, production code, tests, workflows, or access settings changed.
