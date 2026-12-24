@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 02:19 UTC
+Updated: 2026-12-24 03:31 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0219`
+Working branch: `agent-10/triage-refresh-current-main-20261224-0331`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -24,12 +24,12 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 ## UX / documentation observations
 
-### Enrollment documentation dependency
+### Enrollment documentation dependency — retired
 
-- The repository's current onboarding implementation and guide remain tied to open PR #40, not an integrated `main` baseline.
-- The guide should let a first-time local user distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
-- It must state that enrollment does not enable non-owner access to collaborative `/v1/*` data and that operation remains loopback-only.
-- Acceptance check after integration: verify the guide from `main` against the final implementation and confirm all loopback/fail-closed constraints remain explicit.
+- `docs/WORKSPACE_ONBOARDING.md` is present on current `main`; PR #40 is integrated and Issue #41 is closed.
+- This confirms documentation availability only. Agent 10 did not perform a fresh live onboarding walkthrough in this batch.
+- The guide's safety boundary remains: enrollment does not enable non-owner access to collaborative `/v1/*` data; operation remains loopback-only and collaborator access stays disabled.
+- Do not reopen this hand-off without new evidence of a documentation or implementation regression.
 
 ### Theme selector hand-off retired
 
@@ -453,3 +453,33 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Previous Agent 10 PR #1794 was merged. This batch is based on current main and updates only `BOARD.md` and this triage document.
 - No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run; the owner-deferred manual review remains deferred.
 - No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed. Agent 10 performed no merge, deployment, release, or workflow dispatch/rerun.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 03:31 UTC
+
+### Repository queue and Issue #42
+
+- Repository-wide open-Issue search returned exactly one open Issue: #42. Issue #41 is closed.
+- Issue #42's body marks the historical resource/route/authorship/export matrix and exact-head validation checklist complete, but explicitly keeps the Issue open for owner review and the separate branch-consolidation/merge decision. This is not a request to reopen the historical implementation checklist.
+- The current coordination board still assigns T4 to Agent 3 as `in-progress`; the remaining store/resource-adapter acceptance is not complete. Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborators disabled.
+- The previous Agent 10 batch T31 was integrated by PR #1821, merge commit `8bb6b032ed6373f26cfb8b6390dbc0c96919db39`. Its dated record remains historical; this snapshot reconciles the active queue after integration.
+
+### UX hand-off: Notes Clear
+
+- PR #1804 is closed and merged as `e08c230eb776816de276bce5edb675c8a8e083e5`; exact-head CI run `51496451560` succeeded on PR HEAD `79c4e9be8adca74b916945843f757eb8f035b1be`.
+- PR #1791 remains open on an older, superseded implementation branch. Do not treat it as the active F10 hand-off or modify Agent 6's branch; the integrated implementation and browser regression are in #1804.
+- F11 navigation PR #1799 is recorded as merged. Onboarding documentation availability is no longer an open UX blocker.
+- No new runtime/browser UX defect was independently reproduced by Agent 10.
+
+### T4 security hand-off
+
+- PR #1807 (Agent 3) HEAD `56c82ebbab44ccf184a2bb6140ec7f23ef18b1db`: exact-head CI run `51491479313` SUCCESS. Agent 8's review found no independent correctness defect in the narrow preflight change, but integration remains HOLD: GitHub reports `mergeable=false`, and the change overlaps PR #1806 in `documents.py` / `test_documents.py`. Agent 3 and Agent 4 must select/reconcile one canonical implementation; old-head CI/review does not validate a reconciled SHA.
+- PR #1817 (Agent 3) HEAD `b8409d9c7fdf56e18184c2b21ee2ed5a3490ace8`: exact-head CI run `51496296787` SUCCESS. Agent 8 found no production-code correctness issue in this test-only slice, but left an unresolved inline documentation-formatting comment in `docs/FAIL_CLOSED_SECURITY.md` (literal escaped newline instead of a Markdown line break). Treat review as not cleared until the owner fixes the documentation and obtains fresh review; the PR remains non-mergeable.
+- These are partial T4 slices, not completion of the store/resource acceptance matrix. Agent 10 does not edit their branches or PRs.
+
+### Reproduction, accessibility, and batch boundaries
+
+- No independently reproducible runtime or browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed.
+- The owner's deferral of mandatory manual WCAG checks remains in force; no WCAG certification or collaborative readiness is claimed.
+- Home space 1 remains available; no migration was required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-refresh-current-main-20261224-0331`. No Issue state, foreign PR/branch, `main`, production code, tests, CI workflows, or access settings were changed. No merge, deployment, release, or workflow dispatch/rerun was performed.
