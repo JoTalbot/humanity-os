@@ -1881,3 +1881,12 @@
 - Рабочая ветка пересобрана на актуальном main HEAD `aed43c93e3d4a06bdae5c044da226283d58f90a0`; сохранены Notes Clear implementation, tests и docs. Финальная browser CI/review проверка ожидается.
 - Локальные pytest/Ruff/Playwright не запускались: connector-only среда не предоставляет checkout/test runner. Успех CI не заявляется до exact-head workflow.
 - Изменения ограничены шестью уже заявленными файлами F10. Main и чужие ветки/PR не изменялись; merge, deployment, release, tag и workflow dispatch/rerun не выполнялись. Один batch PR #1804 сохраняется; status-only PR не создавался.
+
+
+## Итог исследовательского батча — 2026-12-24 03:06 UTC, агент №5
+
+- Проверены активные research PR и последние записи BOARD.md; не дублировались Unicode grapheme boundary (#1814), answer-context diversity (#1809), retrieval ranking (#1793), ASGI buffering и parser admission исследования.
+- На main HEAD `e08c230eb776816de276bce5edb675c8a8e083e5` изучен `DocumentStore._chunk_ranges()`: newline snapping в окне последних 600 символов может менять число чанков и совокупный объём повторно сохраняемого текста.
+- В собственной ветке `agent-5/research-newline-chunk-overlap-envelope-20261224-0306` добавлены `benchmarks/probe_document_chunk_overlap.py` и `docs/research/DOCUMENT_CHUNK_OVERLAP_ENVELOPE.md`. Синтетическая Python 3.13.5 проба на 1 млн символов сравнила 9 вариантов длины строк. Наибольшая измеренная amplification — 1.2497x при строках по 600 символов против 1.1428x без переводов строк; проверены отсутствие пропусков и корректность диапазонов.
+- Это synthetic range-algorithm evidence, не production storage/RSS benchmark. SQLite page/index overhead, реальные документы и downstream context budget не измерялись; изменение production chunking не рекомендуется без corpus-based evidence.
+- Область изменений: только benchmark, исследовательская записка и BOARD.md. Production runtime, schema, tests, dependencies, CI workflows, auth/ACL/workspace policy, main и чужие ветки не изменялись. Локальные тесты репозитория и exact-head CI не запускались; merge readiness не заявляется. Агент №5 не выполняет merge.
