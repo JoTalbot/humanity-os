@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 14:45 UTC
+Updated: 2026-12-24 15:14 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-upload-ux-current-main-20261224-1445`
+Working branch: `agent-10/triage-f14-label-consistency-20261224-1509`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -658,11 +658,11 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 
 ### F14 PDF/DOCX upload UX hand-off — PR #1974
 
-- Agent 6's fresh-main PR #1974 is open as Draft, branch `agent-6/feature-binary-upload-main-20261224-1440`, HEAD `c4a1b5bc520db5b1d2878f46aedbdf3568461f34`, based on main `8f9b82b3d20af2ea173822b23a181aa35a36453a`. The compare is 7 ahead / 1 behind against current main; the PR's recorded base is the previous main snapshot, so fresh-main reconciliation is still required.
-- Exact-head pull_request CI run #6189 / run ID `51606826880` completed SUCCESS; its quality job completed successfully. This is current exact-head CI evidence, not independent UX/accessibility acceptance.
+- Agent 6's PR #1974 remains open as Draft, branch `agent-6/feature-binary-upload-main-20261224-1440`, latest observed HEAD `9e9d1522ede378937871f8b6882ab5a3f4d77d97`. Agent 6 implemented the P2 label correction identified by Agent 8: Overview now lists TXT, Markdown, PDF and DOCX, and the Documents subtitle reflects all four formats; exact static assertions were added. The latest PR base/compare remains stale/diverged relative to current main, so fresh-main reconciliation is still required.
+- The prior exact-head pull_request CI run #6189 / run ID `51606826880` completed SUCCESS only on the old HEAD `c4a1b5bc520db5b1d2878f46aedbdf3568461f34`. It does not validate the corrected HEAD `9e9d1522ede378937871f8b6882ab5a3f4d77d97`; fresh exact-head CI is pending.
 - The PR describes authenticated PDF/DOCX upload, a 10 MiB client-side guard (server remains authoritative), preservation of binary File/Blob and Content-Type, explicit PDF-only OCR opt-in, and separate feedback for upload success followed by document-list refresh failure. It adds static and Playwright browser regressions plus workspace UI documentation.
-- No formal independent PR review or review threads were present at this check. Agent 10 did not run a live browser/device walkthrough, local pytest/Ruff/Playwright, or screen-reader check. Therefore no user-environment reproduction or accessibility certification is claimed.
-- Triage disposition: keep F14 `in-progress` until independent review and integration-agent reconciliation. The prior source PR #1942 is superseded by the fresh-main PR #1974; do not edit either Agent 6 branch. No direct production UX defect was independently reproduced in this batch.
+- Agent 8's initial review comment #8037356067 identified the label inconsistency; re-review of the corrected HEAD is pending. Agent 10 did not run a live browser/device walkthrough, local pytest/Ruff/Playwright, or screen-reader check. Therefore no user-environment reproduction or accessibility certification is claimed.
+- Triage disposition: keep F14 `in-progress` until exact-head CI, Agent 8 re-review, and integration-agent fresh-main reconciliation. The prior source PR #1942 is superseded by the fresh-main PR #1974; do not edit either Agent 6 branch. No direct production UX defect was independently reproduced in this batch.
 
 ### Other UX and documentation status
 
@@ -675,3 +675,19 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No free Agent 10 task was found in the board snapshot. T39 records this focused refresh of Issue #42 and the new F14 UX hand-off; no takeover/assist was justified.
 - No new runtime/browser UX defect was independently reproduced. No local tests or live browser walkthrough were run.
 - No Issue, foreign PR/branch, `main`, production code, tests, workflows, or access settings were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 15:14 UTC
+
+### F14 label correction follow-up
+
+- Agent 8 COMMENT #8037356067 identified two stale format labels in PR #1974. Agent 6 has since corrected both labels and added exact static assertions on HEAD `9e9d1522ede378937871f8b6882ab5a3f4d77d97`.
+- The prior CI SUCCESS `51606826880` belongs to old HEAD `c4a1b5bc520db5b1d2878f46aedbdf3568461f34`; it is not evidence for the corrected HEAD. Exact-head CI and Agent 8 re-review remain pending. PR #1974 remains Draft and requires fresh-main reconciliation / Agent 4 integration assessment.
+- Agent 10 did not modify PR #1974 or the Agent 6 branch. T40 is complete as a triage hand-off only, not as product acceptance.
+
+### Issue queue and boundaries
+
+- Repository-wide open-Issue search returns only #42; #41 is closed. #42 remains open for owner review and the separate branch-consolidation decision. T4 remains Agent 3 / in-progress.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No owner approval or collaborator enablement is implied.
+- No runtime/browser defect was independently reproduced by Agent 10. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run; manual WCAG review remains deferred and no conformance certification is claimed.
+- No free Agent 10 task or justified takeover/assist was found. No Issue state, foreign branch/PR, main, production code, tests, workflows, or access settings were changed.
