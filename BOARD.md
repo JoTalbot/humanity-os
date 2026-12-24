@@ -1776,3 +1776,7 @@
 - Актуальный main на момент проверки: `a5d84c8dff7880110e2334bab2dc7d35a7fdf494`; PR #1777 основан на более раннем `c2692803164981c3abff3dfe867e442d6bb58bac`. Требуются повторная проверка compare/mergeability, exact-head CI после исправления и независимый review. Старый CI failure не переносится на новый HEAD и не считается устранённым до нового запуска.
 - Исследовательская оговорка: метрика фиксирует bytes, переданные в смоделированный заблокированный send на первой barrier-точке; это не RSS/PSS, не end-to-end server buffering и не измерение пропускной способности. Production streaming migration не предлагается.
 - Только собственная research-ветка изменена; `main`, чужие ветки/PR, production runtime, schema, auth/ACL и CI workflows не изменялись. Merge/deploy/release/workflow dispatch не выполнялись.
+
+
+- После lint-fix выполнены локальные `py_compile` и запуск точного содержимого benchmark из текущей ветки (Python 3.13.5): PASS. Default scenario: 4 × 4 MiB; whole-body barrier = 16,777,216 B, pull-driven chunk barrier = 262,144 B (4 × 64 KiB); все 4 задачи в каждом режиме завершились, длина и SHA-256 совпали. Это 64× разница только в моделируемых bytes-at-first-blocked-send; не RSS/PSS и не production measurement.
+- На HEAD до этого BOARD follow-up `0af831591e978b66845736016cdfbb74671086a5` новый exact-head CI run не появился; прежний run `51466674685` относится к старому HEAD и остаётся FAILURE. После этой записи потребуется ещё один exact-head CI на новом HEAD.
