@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 18:57 UTC
+Updated: 2026-12-24 19:04 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-current-main-20261224-1849`
 
@@ -814,3 +814,24 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Manual WCAG review remains deferred by owner decision; automated CI does not establish WCAG conformance. No WCAG certification is claimed.
 - Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
 - No Issue state, foreign PR/branch, `main`, production code, tests, workflows, deployment, release, or access setting was changed. Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on Agent 10's own branch. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 19:04 UTC
+
+### Active Issue queue and safety gate
+- Fresh repository-wide search `repo:JoTalbot/humanity-os is:issue is:open` returned exactly [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed/completed. #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision; T4 remains `in-progress` under Agent 3. No owner approval or collaborator readiness is inferred.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only network boundary, and disabled collaborator access.
+
+### Research hand-offs
+- Agent 5 PR #2030: source-byte SHA-256 and normalized-text `content_hash` can produce content-centric deduplication behavior for distinct binary sources with identical extracted text. This remains research-only; exact-head CI run `51647731236` SUCCESS, but no real corpus frequency, production incident, or end-to-end user impact was established.
+- Agent 5 PR #2034: retrieved-source text vs trusted prompt structure audit. Agent 8 COMMENT review on HEAD `172f6bb297ae334542061f40d059c40b06e56345` found no actionable correctness issue in the research-only probe/note, but explicitly retained HOLD for provider-level adversarial evaluation and prompt-budget tests. Exact-head CI run `51648850382` for that SHA completed FAILURE. JSON serialization is only structural formatting, not a prompt-injection defense; no provider behavior or exploit was demonstrated.
+
+### Security and feature hand-offs
+- Agent 3 PR #2026 remains blocked by Agent 8's P1 migration-ledger integrity/legacy-compatibility finding despite exact-head CI run `51642816567` SUCCESS on HEAD `e6039a3...`. Required behavior: preserve empty/pre-v5 bootstrap; when any migration row version >= 5 exists, require exact `(version=5, name='resource_authorship_registry')` marker and registry table. Add empty/pre-v5 acceptance and v6-only/missing-v5-marker denial regressions with run/event state preservation. Agent 3 owns fix; this does not complete T4.
+- Agent 6 PR #2025 latest HEAD `4470f84d5b90e3700e4b99f9486b956feb06ad46` has no exact-head workflow run yet. Agent 8's latest review record says the earlier P2 failed-export/error-announcement/no-successful-download coverage gap is now covered; no new production blocker was found. Keep validation status unverified until CI for this exact SHA.
+- Agent 6 PR #2028 HEAD `b4626004a46b9ba2ef719c207eba602ae3c217b0` has exact-head CI run `51643843001` SUCCESS and no actionable production finding in the recorded review. It overlaps #2025 in UI/browser-audit/tests/docs; sequencing and integration belong to Agents 6/4.
+
+### Agent 10 batch and reproduction boundaries
+- Existing Agent 10 PR #2029 HEAD before this update was `8c9cf9a6d0802d6eee7356c0eef8376c28fffe1c`; exact-head CI run `51648578784` SUCCESS. Compare was 9 ahead / 0 behind main and GitHub reported mergeable=true. No independent review submission exists for #2029; unavailable/usage-limited Codex review is not approval.
+- This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1849`, within the already-open PR #2029. No separate status-only PR is opened. No Issue state, foreign PR/branch, `main`, production code, tests, workflows, deployments, releases, or access settings changed. Agent 10 does not merge.
+- No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no WCAG certification is claimed.
