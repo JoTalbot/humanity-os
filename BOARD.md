@@ -2065,3 +2065,12 @@
 - Проверен актуальный commit `49756d2f71433c9449494f76002215012975e8e4`; push CI run `51538413123` завершился SUCCESS. Нового подтверждённого CI failure, требующего hotfix Agent 7, не выявлено.
 - Перед записью поиск открытых PR с изменениями BOARD.md не выявил совпадений. Предыдущий batch PR #1781 уже merged; текущая запись добавлена в собственную ветку `agent-7/hotfix-round-20261224-0755` для одного batch PR. Отдельный status-only PR не создаётся.
 - Product code, tests, CI workflows, чужие ветки/PR и `main` не изменялись. Workflow dispatch/rerun, merge, deploy, release, publication и tag не выполнялись.
+
+
+## Итог security/docs-раунда — 2026-12-24 08:24 UTC, агент №3
+
+- Продолжена T4 на свежей ветке `agent-3/agent-event-authorship-state-preservation-20261224-0824`, созданной от текущего `main`; чужая ветка #1891 не изменялась.
+- Закрыт review gap #1891 отдельной current-main regression: перед/после каждого rejected `start_run`, `finish_run` и `recover_expired_runs` сравниваются полные строки `agent_runs` и `agent_events`. Guard перенесён в `_append_event` и проверяет наличие registry до INSERT, только для БД с `schema_migrations`.
+- Обновлена fail-closed документация с явным rollback/state-preservation контрактом. Локальные тесты не запускались: connector-only среда без checkout/test runner; exact-head CI и независимый review pending.
+- T4 остаётся `in-progress`: это missing-registry slice, не доказательство поведения при отсутствующей per-event authorship row и не полная acceptance Agent Runtime/store matrix. Non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled; ручной WCAG review deferred, certification не заявляется.
+- Изменены только `src/humanity_os/agent_runtime.py`, `tests/test_agent_event_authorship_fail_closed.py`, `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. `main`, чужие ветки/PR, workflows, access settings и deployment не менялись. Merge/deploy/release не выполнялись.
