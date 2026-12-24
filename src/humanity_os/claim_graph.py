@@ -227,9 +227,6 @@ class ClaimGraphStore:
             ).fetchone()[0]
             if scoped_claims == 0:
                 raise ValueError("Both related claims must belong to the same workspace")
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
             if has_authorship:
                 inaccessible = connection.execute(
                     """SELECT COUNT(*)
