@@ -521,7 +521,8 @@ async function verifyBinaryDocumentUpload() {
   });
   async function upload(name, mimeType, payload, ocr, failRefresh = false) {
     failNextRefresh = failRefresh;
-    const expectedBytes = Buffer.isBuffer(payload) ? payload : Buffer.from(payload);\n    await input.setInputFiles({ name, mimeType, buffer: expectedBytes });
+    const expectedBytes = Buffer.isBuffer(payload) ? payload : Buffer.from(payload);
+    await input.setInputFiles({ name, mimeType, buffer: expectedBytes });
     const ocrControl = page.locator("#document-ocr");
     if (name.endsWith(".pdf") && ocr) await ocrControl.check();
     if (name.endsWith(".docx") && await ocrControl.isChecked()) throw new Error("OCR remained selected for DOCX.");
