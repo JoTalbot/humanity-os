@@ -48,7 +48,7 @@ def validate_policy(policy: dict) -> None:
 
 def decide(policy: dict, *, profile_id: str, tool_name: str,
            explicit_invocation: bool, workspace_id: str | None,
-           input_bytes: int, approval_granted: bool = False) -> dict:
+           input_bytes: int, output_bytes: int = 0, approval_granted: bool = False) -> dict:
     validate_policy(policy)
     profile = policy["profiles"].get(profile_id)
     tool = policy["tools"].get(tool_name)
@@ -68,6 +68,10 @@ def decide(policy: dict, *, profile_id: str, tool_name: str,
         reason = "invalid_input_size"
     elif input_bytes > profile["max_input_bytes"]:
         reason = "input_limit_exceeded"
+    elif type(output_bytes) is not int or output_bytes < 0:
+        reason = "invalid_output_size"
+    elif output_bytes > profile["max_output_bytes"]:
+        reason = "output_limit_exceeded"
     elif RISK[tool["risk"]] > RISK[profile["max_risk"]]:
         reason = "risk_ceiling_exceeded"
     elif tool["approval_gate"] == "before_invoke" and not approval_granted:
@@ -98,6 +102,9 @@ def self_check(policy: dict) -> dict:
         ("oversized_input", dict(profile_id="researcher", tool_name="documents.search",
             explicit_invocation=True, workspace_id="workspace:local-owner", input_bytes=20001),
             "deny", "input_limit_exceeded"),
+        ("oversized_output", dict(profile_id="researcher", tool_name="documents.search",
+            explicit_invocation=True, workspace_id="workspace:local-owner", input_bytes=1,
+            output_bytes=20001), "deny", "output_limit_exceeded"),
         ("pending_memory", dict(profile_id="curator", tool_name="memory.propose",
             explicit_invocation=True, workspace_id="workspace:local-owner", input_bytes=512),
             "permit", "policy_permitted"),
