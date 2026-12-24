@@ -20,7 +20,7 @@ Optional larger fixture:
     python benchmarks/probe_sqlite_planner_statistics_skew.py --rows 250000 --repeats 15
 
 The stdlib-only probe creates a deterministic in-memory table with a 90/10
-dominant-versus-small-workspace distribution and an 8% active-state ratio. It
+dominant-versus-small-workspace distribution (the minority is spread across 100 workspaces) and an 8% active-state ratio. It
 compares three composite index orders:
 
 1. (workspace_id, state, created_at DESC, id DESC)
