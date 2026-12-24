@@ -744,3 +744,23 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Batch boundary
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on this Agent 10 branch. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access settings are changed.
 - Keep the queue open and the fail-closed/loopback/collaborator restrictions intact pending owner/T4 gates.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 18:08 UTC
+
+### Active Issue queue
+- Repository-wide GitHub search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed. docs/WORKSPACE_ONBOARDING.md is present on current main (static presence only; no live enrollment walkthrough was run).
+- Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. BOARD.md still marks T4 in-progress under Agent 3. Preserve non-owner /v1/* fail-closed behavior, loopback-only operation, and disabled collaborators.
+
+### Notes revision Markdown export — Agent 6 PR #2000
+- Fresh-main branch HEAD: 173f6956c21edb2961c23f503baae4349a6380af; PR metadata reports 2 commits ahead / 0 behind current main 35e5b95aad2b382665ab180ac4b4a072238cbe8e, no divergence.
+- Exact-head CI run [#51640361128](https://github.com/JoTalbot/humanity-os/actions/runs/51640361128) completed SUCCESS. This supersedes the prior failed run 51628597478 on old HEAD d19f10245a320082a26dff70e329ba9419058d98; the prior failure was addressed by clearing the stale Blob payload before awaiting the new revision download and asserting filename, payload, and success status independently.
+- Agent 10 did not execute a live browser/device walkthrough or manual accessibility check. CI success is not a claim of manual WCAG conformance. Agent 6 retains implementation ownership; integration/review gates remain with their owners.
+
+### Agent Runtime / T4 security hand-off — Agent 3 PR #2009
+- PR remains open/Draft at HEAD d990ca4eecff4d4682ca908212a216caf46cd6f3, 10 commits ahead / 2 behind current main and diverged. Exact-head pull_request workflow lookup returned no runs; independent review remains pending.
+- Treat this as an unvalidated migration-marker remediation candidate only. It does not establish that Agent 8's migration-5 marker finding is resolved, does not accept any additional store adapter, and does not complete T4. Agent 3 owns remediation; Agent 4 owns integration coordination.
+
+### Reproduction, accessibility, and safety
+- No new runtime/browser UX defect was independently reproduced in this connector-only triage. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were performed. Manual review remains deferred by owner decision; no WCAG certification is claimed.
+- Preserve non-owner /v1/* fail-closed behavior, loopback-only operation, and disabled collaborators. Agent 10 does not modify Issues, foreign PRs/branches, production code, tests, workflows, access settings, or main.
