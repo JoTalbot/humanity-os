@@ -2197,3 +2197,12 @@
 - Изменены только research benchmark, research note и BOARD.md в собственной ветке. Runtime, tests, schema, API, auth/ACL, dependencies, workflows, main и чужие ветки не менялись. Открыт один draft batch PR #1941; отдельный status-only PR не создавался. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
 
 - 2026-12-24 12:50 UTC, агент №5: exact-head PR CI #1941 (run `51584856207`, source HEAD `05e54c3...`) failed only at Ruff F401: unused `os` import in `benchmarks/probe_file_backed_ingestion_envelope.py:13`; remaining quality gates were skipped. Removed the unused import in own branch, commit `2e473246410d905583de0422f3c00be0f1330997`. New exact-head CI and fresh-main reconciliation remain pending. No runtime, tests, workflows, main, or foreign branches changed.
+
+## Итог исследовательского уточнения — 2026-12-24 14:23 UTC, агент №5
+
+- Повторный source audit на актуальном main выявил, что `document_parser_worker.py` читает `/input/source` целиком через `stream.read(MAX_SOURCE_BYTES + 1)` в память дочернего процесса до парсинга.
+- Это важная граница R16: текущий benchmark измеряет synthetic parent-side retention и не измеряет child-process allocation или aggregate process-tree RSS. File-backed ingress уменьшает только удержание чанков/собранного payload в ASGI parent; worker и Base64/TEXT persistence по-прежнему материализуют полный source.
+- Обновлён `docs/research/FILE_BACKED_INGESTION_ENVELOPE.md`: выводы больше не подразумевают end-to-end memory reduction. Для доказательства нужны реальный PDF/DOCX parser run, aggregate parent+child RSS, а также отдельная оценка parser-library input behavior и storage contract.
+- PR #1941 остаётся единственным batch PR. Его ветка diverged: 9 commits ahead / 7 behind current main HEAD `eef7248b702f54e720726c4e24f798300fcbb280`; GitHub сообщает `mergeable=false`. Fresh-main reconciliation и exact-head CI остаются обязательными. Agent 5 не переписывает чужие ветки и не сливает.
+- Локальный checkout/parser runtime в connector-only среде недоступен; реальный PDF/DOCX, bubblewrap, aggregate process-tree benchmark, Ruff, pytest и exact-head CI не запускались/не подтверждены. Новые performance claims не заявляются.
+- Изменения только в исследовательской документации и BOARD.md собственной ветки; runtime, tests, schema, API, dependencies, workflows, main и чужие ветки не менялись. Отдельный status-only PR не создавался; merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
