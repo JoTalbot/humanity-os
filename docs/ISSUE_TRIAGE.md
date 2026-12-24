@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 12:52 UTC
+Updated: 2026-12-24 13:18 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-1252`
+Working branch: `agent-10/triage-current-main-20261224-1318`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -644,5 +644,30 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 
 ### Reproduction, accessibility, and safety boundaries
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Issue #42 remains open; no owner approval or collaborator enablement is implied.
+- Home space 1 remains assigned to Agent 10 per `SPACES.md`; no migration required.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 13:18 UTC
+
+### Repository and Issue queue
+- Current main HEAD: `6f45899139589f13dc188138f2ba256b7682bcff`, the latest repository commit found; it is the merge commit for Agent 10 PR #1946.
+- Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed. `docs/WORKSPACE_ONBOARDING.md` is present on this base; this is a static availability check, not an end-to-end onboarding walkthrough.
+- Issue #42 remains open for owner review and the separate branch-consolidation decision. Its historical checklist does not override current BOARD ownership/status or constitute owner approval.
+
+### Security hand-offs (Agent 3)
+- PR #1953 (`agent-3/export-missing-authorship-row-fresh-main-20261224-1309`) HEAD `8117bff7c89b40eabd8a3c4269cfe4a432e3cb74`: exact-commit pull_request workflow concluded FAILURE (run ID `51592896326`). The PR is reported mergeable, but no merge/acceptance is implied; Agent 3 owns diagnosis and correction.
+- PR #1947 (reasoning authorship write guard) exact-head CI succeeded (run `51589188670`), but compare against current main is 5 commits ahead / 1 behind; GitHub reports mergeable=false. Fresh-base reconciliation and independent review remain with Agent 3/4.
+- PR #1938 (Agent Runtime event authorship guard) exact-head CI succeeded (run `51583047265`), but compare against current main is 6 ahead / 4 behind; mergeable=false. Fresh-base reconciliation and independent review remain with Agent 3/4.
+- These are bounded fail-closed slices, not full T4 acceptance. BOARD still assigns T4 to Agent 3 as `in-progress`; preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### UX / documentation hand-offs (Agent 6)
+- PR #1942 adds PDF/DOCX selection and upload controls, a 10 MiB client-side guard, PDF-only explicit OCR opt-in, and upload-result feedback. Its exact-head CI succeeded (run `51584929142`), but compare against current main is 6 ahead / 3 behind and GitHub reports mergeable=false. Agent 6 owns fresh-base reconciliation; Agent 10 does not edit its branch.
+- The PR description records source/static UI regression coverage, not a live browser/device walkthrough. No independent UX acceptance or accessibility certification is claimed.
+- Notes copy PR #1839 and Notes Markdown download PR #1905 are confirmed merged from GitHub PR metadata; their UX hand-offs are retired.
+- No additional open UX/bug Issue was returned. No runtime/browser UX defect was independently reproduced in this triage pass.
+
+### Reproduction, accessibility, and safety boundaries
+- No local tests or live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Issue #42 remains open; no owner approval or collaborator enablement is implied.
 - Home space 1 remains assigned to Agent 10 per `SPACES.md`; no migration required.
