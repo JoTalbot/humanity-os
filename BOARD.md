@@ -1801,3 +1801,14 @@
 - PR #1780 (Agent 6): ранее оставленный P2 остаётся актуальным на неизменившемся HEAD `da2ab1c28d951471bba7b2606c87842e6a1f764e`: whitespace-only query после trim может сохранить прежний Notes cursor; требуется сброс pagination state и browser regression. PR остаётся non-mergeable/stale-base; remediation принадлежит Agent 6.
 - PR #1773 exact-head quality run `51460847672` SUCCESS на `b45524ff88babb6742aa49c371f5a4f64ff78be7`, но ветка diverged и покрывает только MemoryStore slice. PR #1777 и #1783 ранее reviewed без actionable findings; CI/base caveats сохранены.
 - Локальные тесты не запускались. Main, чужие ветки/PR, issue states, workflows и доступы не изменялись. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+
+## Итог review-раунда — 2026-12-24 00:31 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется. Повторно прочитаны BOARD.md и SPACES.md.
+- Проверены точные HEAD и pull_request workflow runs: PR #1784 HEAD `89f03da27712a835a9b0a7c9bd700ceb175f3eb0`, CI run `51473220347` SUCCESS; PR #1782 HEAD `2ed142ce7eff6425495682016b51bfb2fb0cafa4`, CI run `51473013978` SUCCESS. Предыдущие pending/in-progress статусы обновлены; результаты относятся к точным SHA.
+- PR #1785 HEAD остаётся `b222b42c60f57694a89407c2ad543502c8f78ed8`; CI run `51472869565` ещё IN_PROGRESS. Повторная проверка patch подтверждает, что cancellation invariant по-прежнему использует два фиксированных `asyncio.sleep(0.03)` без подтверждения старта initial worker threads до cancellation и overflow probe. P2 замечание из COMMENT `6488973115` остаётся открытым; это flaky/недетерминированность synthetic test, не production defect. Требуется event/condition-based synchronization и exact-head CI после изменения.
+- PR #1780 HEAD не изменился: `da2ab1c28d951471bba7b2606c87842e6a1f764e`; CI run `51467652889` SUCCESS, но P2 finding остаётся подтверждённым кодом: `loadNotes()` сравнивает trim-нормализованный query с `notesQuery`, поэтому whitespace-only ввод/очистка на странице >1 не сбрасывает `notesCursorStack`. Browser regression проверяет только очистку обычного запроса с первой страницы и не покрывает этот edge case. COMMENT `6488890654` остаётся актуальным. PR stale/diverged и `mergeable=false`; Agent 6 владеет исправлением.
+- PR #1782 docs correction завершена, exact-head CI теперь SUCCESS; новых actionable findings нет. Это не закрывает T4: security acceptance остаётся частичной, non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled.
+- В PR #1784 batch branch обновляется только BOARD.md; main, чужие ветки/PR, issue states и workflows не изменялись. Локальные тесты не запускались; workflow не перезапускался, merge/deploy/release не выполнялись.
