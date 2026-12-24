@@ -124,7 +124,6 @@ def run_case(
                     time.sleep(0.001)
         except Exception as exc:  # surfaced after join, never silently ignored
             errors.append(f"{type(exc).__name__}: {exc}")
-        finally:
 
     worker: threading.Thread | None = None
     if name == "concurrent":
@@ -162,7 +161,7 @@ def run_case(
     encrypt_backup_file(snapshot, encrypted, PASSPHRASE)
     encrypt_ms = (time.perf_counter() - encrypt_started) * 1000
 
-    result = {
+    return {
         "scenario": name,
         "initial_rows": initial_rows,
         "source_rows_after_writer": source_rows,
@@ -181,7 +180,6 @@ def run_case(
         ),
         "integrity": "PASS",
     }
-    return result
 
 
 def main() -> int:
@@ -213,8 +211,7 @@ def main() -> int:
         "evidence_boundary": (
             "Synthetic file-backed SQLite workload using sqlite3 backup and the exact "
             "encrypted-envelope helper; not a production schema, multi-process "
-            "topology, "
-            "ASGI workload, restore test, or capacity/SLO estimate."
+            "topology, ASGI workload, restore test, or capacity/SLO estimate."
         ),
     }, indent=2))
     return 0
