@@ -61,3 +61,8 @@ The workspace remembers the last selected section (Overview, Notes, Documents, M
 ## Notes search shortcut event handling
 
 The Notes search shortcut ignores key events that are already handled by another listener, repeated while a key is held, or part of an active IME composition. This avoids competing with other browser/application shortcuts and preserves text composition workflows. The browser regression audit exercises all three cases in addition to editable-field and Alt-modifier guards.
+
+
+## Keyboard navigation between workspace sections
+
+When focus is on a section button in the workspace navigation, Left/Right Arrow moves to and opens the previous/next section, wrapping at either end. Home and End move to and open the first or last section. Enter and Space continue to work through the native buttons. Modified shortcuts are left to the browser or assistive technology. This is a convenience layer over ordinary navigation buttons; the UI does not claim an ARIA tab-widget interaction model.
