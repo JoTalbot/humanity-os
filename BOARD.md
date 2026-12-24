@@ -2252,3 +2252,12 @@
 - Новые commits: `1b9352198c6948bf7eece0cd686deff6aa58f269` (guard scope) и `0d04916e95a43b25c4e3c2cab58e37edd65c58df` (test corrections). Exact-head CI на новом HEAD ожидается; локальный pytest/Ruff недоступен в connector-only среде.
 - Независимое ревью отсутствует; Codex review завершилось failure из-за usage limit. PR #1953 остаётся open, merge не выполнялся. T4 остаётся in-progress, export/import adapter не принят до нового exact-head green CI и независимого review.
 - Main, чужие ветки, workflow, deployment и access settings не изменялись. Сохраняются non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
+
+
+## Итог Agent 3 — 2026-12-24, PR #1953 regression correction
+
+- Устранён блокирующий P1 из независимого ревью: тест больше не ожидает, что `KnowledgeStore.get()` покажет запись без authorship metadata. Это противоречило fail-closed read contract.
+- После отказа aggregate export сохранность payload проверяется read-only SQLite SELECT из `knowledge.payload`; отдельно подтверждается отсутствие удалённой строки в `resource_authorship`. Commit тестового исправления: `2b2133916a232899632f4e4e052fa2f8903a2828`.
+- Проверка актуального PR compare показывает ветку на 13 commits ahead / 5 behind `main`, merge-base `6f45899139589f13dc188138f2ba256b7682bcff`; ветка остаётся diverged. Требуется интеграционная сверка с текущим main, включая отдельный missing-`workspace_id` guard из PR #1963, без потери любого из двух fail-closed условий.
+- Для исправленного HEAD exact-head Actions lookup пока не вернул runs. Локальные pytest/Ruff в connector-only среде не запускались; тестовый проход и CI SUCCESS не заявляются.
+- PR #1953 остаётся open, T4 — in-progress; export/import и полная store/resource acceptance не закрыты. Main, чужие ветки, access settings, workflows, deployment и release не изменялись.
