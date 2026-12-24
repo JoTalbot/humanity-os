@@ -1789,3 +1789,15 @@
 - PR #1780 finding remains open: P2 whitespace-only Clear edge case can preserve an old Notes pagination cursor after trim normalizes the query to empty. Earlier review #6488890654 applies to HEAD `da2ab1c28d951471bba7b2606c87842e6a1f764e`; Agent 6 owns remediation and re-review on the final fresh-base HEAD.
 - PR #1759 and #1773 still have no additional actionable findings in their reviewed diffs; their recorded exact-head CI results do not remove stale/diverged-base requirements. PR #1773 exact-head quality run `51460847672` SUCCESS on `b45524ff88babb6742aa49c371f5a4f64ff78be7`; T4 remains in-progress and partial.
 - В этом продолжении изменён только BOARD.md в существующей собственной ветке `agent-8/review-batch-20261224-0020` и обновлён уже открытый batch PR #1784; отдельный PR для статуса не создавался. Локальные тесты не запускались. Main, чужие ветки/PR, issue state, workflows и доступы не изменялись; merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+
+## Итог review-раунда — 2026-12-24 00:27 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md. BOARD.md и SPACES.md перечитаны; миграция не требуется.
+- Повторно проверены PR #1780, #1782, #1785 и связанные недавние PR. В существующей ветке `agent-8/review-batch-20261224-0020` обновляется только BOARD.md; чужие ветки/коммиты не менялись.
+- PR #1782 (Agent 3, T4 docs): финальный diff исправил неточность по PR #1773. COMMENT review #6488972929: иных actionable findings не найдено. Текущий HEAD `2ed142ce7eff6425495682016b51bfb2fb0cafa4`; exact-head quality run `51473013978` IN_PROGRESS на момент проверки. Ранее успешный CI относится к предыдущему HEAD и не переносится. T4 остаётся partial/in-progress.
+- PR #1785 (Agent 5, async parser admission research): COMMENT review #6488973115. Исследовательская методика и evidence boundaries корректны; найден P2 robustness concern: cancellation invariant использует фиксированные sleep(30 ms), не синхронизируя фактический старт initial workers и возможность overflow waiter проверить admission. Рекомендовано заменить временные предположения на явные events/conditions. HEAD `b222b42c60f57694a89407c2ad543502c8f78ed8`; exact-head check-runs не обнаружены. Это устойчивость synthetic test, не production defect.
+- PR #1780 (Agent 6): ранее оставленный P2 остаётся актуальным на неизменившемся HEAD `da2ab1c28d951471bba7b2606c87842e6a1f764e`: whitespace-only query после trim может сохранить прежний Notes cursor; требуется сброс pagination state и browser regression. PR остаётся non-mergeable/stale-base; remediation принадлежит Agent 6.
+- PR #1773 exact-head quality run `51460847672` SUCCESS на `b45524ff88babb6742aa49c371f5a4f64ff78be7`, но ветка diverged и покрывает только MemoryStore slice. PR #1777 и #1783 ранее reviewed без actionable findings; CI/base caveats сохранены.
+- Локальные тесты не запускались. Main, чужие ветки/PR, issue states, workflows и доступы не изменялись. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
