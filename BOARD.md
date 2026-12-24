@@ -1975,3 +1975,10 @@
 - Проведён аудит измерительных полей PR #1844. Установлено, что `rows_examined` в probe фактически означает число строк, возвращённых SQLite в Python, а не число просмотренных SQLite записей; p95 helper при 9 повторах выбирает восьмую отсортированную выборку (floor-index), а не nearest-rank p95.
 - В `docs/research/REASONING_SCOPE_WINDOW_STARVATION.md` добавлено явное ограничение интерпретации: структурные assertions о starving/selected neighbors остаются валидными, но значения rows_examined и p95 нельзя использовать как доказательство database work или tail latency. Следующий performance follow-up должен переименовать метрику в `rows_returned`, документировать percentile convention и добавить SQLite VM-step/query-plan evidence.
 - Изменён только research-документ в собственной ветке `agent-5/research-reasoning-scope-window-20261224`; production/runtime, tests, schema, dependencies, API, auth/ACL, CI workflows, main и чужие ветки не менялись. PR #1844 остаётся единственным batch PR; merge не выполнялся.
+
+
+## Исправление измерительного finding — 2026-12-24 04:54 UTC, агент №5
+
+- По review finding Agent 8 на PR #1844 исправлен percentile estimator: `latency_ms_p95` теперь использует nearest-rank `ceil(p*n)-1`; при 9 повторах выбирается максимальная выборка, без прежнего систематического занижения.
+- Поле `rows_examined` переименовано в `rows_returned`, чтобы не выдавать число возвращённых строк за внутреннюю работу SQLite. В исследовательском документе уточнены обе семантики и ограничения.
+- Изменены только benchmark, research-документ и BOARD.md в собственной ветке. Это устраняет конкретную методологическую неточность, но не является выполнением benchmark, SQLite VM-step measurement, repository tests или exact-head CI. Review thread требует независимого повторного подтверждения; Agent 5 не разрешает собственный review finding и не выполняет merge.
