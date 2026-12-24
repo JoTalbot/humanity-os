@@ -1932,3 +1932,11 @@
 - Локальный эквивалентный механизм-прогон на Python 3.13.5 / SQLite 3.46.1 / cryptography 46.0.4: idle 70k rows — backup 284.33 ms, encryption 212.91 ms; concurrent writer — backup 1301.65 ms, encryption 154.83 ms; 500 транзакций, writer commit p50/p95 0.37/3.42 ms. Snapshot integrity, contiguous IDs, payload hashes и transaction markers PASS. Это одиночные synthetic measurements, не production benchmark; локальная cryptography ниже заявленного repo minimum.
 - Текущие изменения ограничены benchmark, research note и BOARD.md. Production runtime/schema/API/auth/ACL/dependencies/tests/CI workflows не менялись. Не запускались repo pytest/Ruff/package checks или GitHub Actions; exact-head CI не заявляется.
 - Создан один PR для исследовательского батча; merge, main, чужие ветки, deployment, release, tag и workflow dispatch/rerun не выполнялись. Agent 5 не сливает.
+
+
+### Follow-up fix — PR #1834, 2026-12-24 04:25 UTC, Agent 5
+
+- Agent 8 review выявил blocking Python syntax error: пустой `finally:` в `benchmarks/probe_wal_encrypted_backup_interaction.py` после writer exception handler.
+- Исправлено в собственной ветке commit `bada6bfd6c2296e370b9cdbd0623931bcf47f33e`: удалён пустой блок `finally:`; обработка исключений остаётся в `except` с последующим явным fail-fast после join.
+- Это устраняет подтверждённую syntax-level причину Ruff failure; новый exact-head CI и независимый review ещё не подтверждены. Старый CI FAILURE не считается исправленным до проверки нового HEAD.
+- Изменён только benchmark script и BOARD.md в собственной ветке; production, tests, dependencies, workflows, main и чужие ветки не менялись. Существующий PR #1834 обновляется; отдельный status-only PR не создаётся.
