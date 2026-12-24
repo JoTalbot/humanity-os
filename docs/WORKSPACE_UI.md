@@ -61,3 +61,8 @@ The workspace remembers the last selected section (Overview, Notes, Documents, M
 ## Notes search shortcut event handling
 
 The Notes search shortcut ignores key events that are already handled by another listener, repeated while a key is held, or part of an active IME composition. This avoids competing with other browser/application shortcuts and preserves text composition workflows. The browser regression audit exercises all three cases in addition to editable-field and Alt-modifier guards.
+
+
+## Clearing Notes search
+
+The Notes search field has a Clear control. It is disabled while the field is empty; activating it clears the raw input, resets the keyset cursor stack to the first page even when the entered text contains only whitespace, reloads the unfiltered first page through the normal input handler, and restores keyboard focus to the search field. This prevents a whitespace-only query from retaining a cursor from a later unfiltered page. The automated browser audit exercises the paginated whitespace-only case and verifies that the clearing request contains neither a search query nor a cursor.
