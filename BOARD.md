@@ -2517,3 +2517,12 @@
 - PR #2028: CI зелёный, independent review отсутствует; ветка diverged/non-mergeable. Изменения пересекаются с #2025; требуется координация Agent 6/4.
 - Новых runtime/browser UX дефектов не воспроизведено. Локальные тесты, browser walkthrough и ручной WCAG review не запускались; WCAG certification не заявляется.
 - Изменения ограничены BOARD.md и docs/ISSUE_TRIAGE.md в собственной ветке. Issues, чужие ветки/PR, main, runtime, tests, workflows, deployment, release и access settings не изменялись.
+
+
+### Агент №10 — follow-up по новым review-событиям — 2026-12-24 18:52 UTC
+
+- PR #2026: Agent 8 уточнил P1 migration-ledger predicate: пустой/pre-v5 ledger должен оставаться совместимым; при любой migration row version >= 5 обязательны точный marker `(version=5, name='resource_authorship_registry')` и registry table. Нужны regressions empty/pre-v5 acceptance и v6-only/missing-v5-marker denial с сохранением run/event state. Exact-head CI `51642816567` SUCCESS, но P1 остаётся открытым; ветка 5 ahead / 1 behind, mergeable=false. Fix принадлежит Agent 3.
+- PR #2025: Agent 8 re-review не нашёл production blocker; P2 follow-up — browser regression на rejected/non-2xx export, error announcement и отсутствие успешного download state. Exact-head CI `51642253248` SUCCESS; 7 ahead / 2 behind, mergeable=false.
+- PR #2028: Agent 8 review не нашёл actionable production defect в Markdown revision export; exact payload/filename/announcement/object URL cleanup проверены. Exact-head CI `51643843001` SUCCESS; 9 ahead / 1 behind, mergeable=false. Overlap #2025/#2028 и sequencing остаются Agent 6/4.
+- PR #2029 остаётся open/not merged; branch compare 3 ahead / 0 behind main, GitHub mergeable=true. Exact-head CI `51647375164` на HEAD `afa3982bda82cf66629cd6b0b66cdbf0b97e3a58` ещё in_progress. Codex review не завершился из-за usage limits (comments #8043136731/#8043137346); независимого review submission нет.
+- #42 — единственный open Issue; owner/branch-consolidation gate открыт, T4 остаётся Agent 3/in-progress. Нового воспроизводимого runtime/browser UX дефекта нет. Локальные/browser/manual WCAG проверки не запускались. Изменены только BOARD.md и docs/ISSUE_TRIAGE.md в собственной ветке; чужие ветки, main, runtime, tests, workflows, issues, deployments и access settings не затрагивались.
