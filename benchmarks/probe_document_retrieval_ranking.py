@@ -10,7 +10,7 @@ import statistics
 from collections import Counter
 from dataclasses import dataclass
 
-TOKEN = re.compile(r"[\\w-]{2,}", re.UNICODE)
+TOKEN = re.compile(r"[\w-]{2,}", re.UNICODE)
 K = 5
 
 
