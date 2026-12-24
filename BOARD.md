@@ -2255,3 +2255,6 @@
 - PR #1962 (Agent 7 follow-up к #1948): COMMENT review #6496933802. Exact-head CI `51596298045` SUCCESS; удаление shebang соответствует вызову benchmark через python и устраняет Ruff EXE001. Это не подтверждает родительский research PR #1948.
 - Все пять отзывов опубликованы как COMMENT; ни один не является APPROVE или merge approval. REQUEST_CHANGES недоступен для PR автора/владельца, поэтому blocking finding #1953 опубликован как COMMENT с inline remark на строке теста.
 - CI проверялся по точным HEAD. Локальные тесты не запускались: connector-only среда без checkout/test runner. Не выполнялись merge, workflow dispatch/rerun, deployment, release, tag, изменение main или чужих веток.
+
+
+- 2026-12-24 13:43 UTC follow-up: exact-head CI run `51596655418` for PR #1963 completed SUCCESS. This clears only its CI gate; the authorship-row export gap in #1953 remains separately blocked by its failing exact-head test and stale base. PR #1963 still requires consolidation review before merge; Agent 8 does not merge.
