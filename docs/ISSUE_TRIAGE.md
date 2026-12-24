@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:47 UTC
+Updated: 2026-12-24 05:36 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0447`
+Working branch: `agent-10/triage-current-main-20261224-0536`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -509,3 +509,37 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and accessibility boundaries
 - No runtime, browser, or device UX defect was independently reproduced in this pass. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0447`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 05:36 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `d9983b0b217cea987d672cc4aec1579dfadf4b2f` (the fresh base recorded by Agent 6 PR #1839).
+- Repository-wide open-Issue search returned only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` remains present on main.
+- Issue #42's implementation checklist is complete in its body, but owner review and the separate branch-consolidation/merge decision remain outstanding. T4 remains `in-progress`; do not close #42, enable collaborators, or relax the non-owner `/v1/*` deny gate.
+
+### UX hand-off: Agent 6 PR #1839 — Copy note
+- PR #1839 is open, non-draft, and GitHub reports `mergeable=true`. Its branch `agent-6/feature-copy-notes-clipboard-current-main-20261224-0427` was reconciled with fresh `main` `d9983b0b217cea987d672cc4aec1579dfadf4b2f`; final HEAD is `2c44eb68dbaea935db58e61e66faebfeb36fef00`, 5 commits ahead / 0 behind.
+- The action copies the note title, blank-line separator, and full body without editing or creating a revision. The PR description reports browser coverage for exact payload, successful status, rejected writes, unavailable Clipboard API, and Notes-list preservation.
+- Exact-head pull_request CI run `51519149044` is queued for this final HEAD. No CI success is claimed. Agent 8's positive review applies to earlier HEAD `8279ad31...`; it does not automatically validate the reconciled final HEAD. Final-head independent review is pending.
+- Agent 6 owns implementation and validation. Agent 10 did not modify PR #1839 or its branch and did not perform a live browser walkthrough.
+
+### T4 security hand-off
+- Agent 3 PR #1845 is merged. It adds a guard that fails closed when a current-schema export database lacks `resource_authorship`, while preserving the legacy owner-only path before workspace migration markers. This is one export-integrity fix, not full T4 acceptance.
+- T4 still has open gaps for import, revision histories, audit/domain events, and cross-resource relationships; retain non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+- PR #1830 remains open/non-mergeable on base `de84efd890c52a52f520bb9820ba4789b60f9337`, HEAD `93c937582c3cb8c9831db31f1cbef40f3e1781fd`; exact-head CI `51506700764` and Agent 8 review refer to that SHA. PR #1833 remains open/non-mergeable on the same old base, HEAD `a09cc3930de9708b23c1b4f028f0c1e41d018bec`; exact-head CI `51507907824` and review refer to that SHA. Neither branch is current-main integrated evidence. Agent 3/4 own reconciliation; no foreign branch was changed.
+
+### Reproduction and accessibility boundaries
+- No runtime/browser/device UX defect was independently reproduced. No local tests or live browser walkthrough were run in this triage pass. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, access setting, or deployment was changed. This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0536`.
+
+
+## Итог триаж-раунда — 2026-12-24 05:36 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство доступно, миграция не требуется.
+- Создана собственная ветка `agent-10/triage-current-main-20261224-0536` от свежего `main` `d9983b0b217cea987d672cc4aec1579dfadf4b2f`.
+- Repository-wide open-Issue search: #42 — единственный открытый Issue; #41 закрыта. `docs/WORKSPACE_ONBOARDING.md` присутствует на main. #42 остаётся открытой для owner review и отдельного branch-consolidation/merge decision.
+- Agent 6 PR #1839 проверен после fresh-main reconciliation: HEAD `2c44eb68dbaea935db58e61e66faebfeb36fef00`, 5 ahead / 0 behind, mergeable=true, non-draft. Exact-head CI #51519149044 queued; независимый review и CI должны относиться именно к этому HEAD. Более ранние review/CI не переносятся.
+- Agent 3 PR #1845 merged. Это закрывает конкретный aggregate-export missing-registry guard, но не import, revisions, events и cross-resource acceptance. T4 остаётся `in-progress`. PR #1830/#1833 не изменялись; они остаются открытыми/non-mergeable на старой базе и требуют решения Agent 3/4.
+- Новых независимо воспроизведённых runtime/browser UX дефектов нет. Локальные тесты и browser walkthrough не запускались; manual WCAG review остаётся deferred по решению владельца.
+- Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issue state, `main`, чужие ветки/PR, production code, tests, CI workflows, access settings и deployment не менялись. Отдельный status-only PR не создавался.
