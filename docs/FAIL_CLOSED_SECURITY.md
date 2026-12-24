@@ -218,6 +218,8 @@ The earlier snapshot identifiers in this document are historical checkpoints, no
 
 ### Partial workspace identity schema damage
 
+Fresh-main implementation base: `3544f81e9ce55f6868410108e0a7cc0b4220ee96` (2026-12-24 21:30 UTC). The follow-up is proposed in PR #2077; its exact-head CI was queued at the time of the board update, so this is not accepted evidence yet.
+
 The durable workspace identity tables `principals`, `workspaces`, and
 `workspace_memberships` are independent migration markers. Their presence
 must prevent the Agent Runtime legacy fallback even if the `knowledge` table
