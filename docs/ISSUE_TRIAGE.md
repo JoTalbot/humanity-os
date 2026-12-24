@@ -533,3 +533,28 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 10:32 UTC
+
+### Repository and Issue queue
+- Refreshed against the latest observed main commit 1b6efe7b360b5a0a08192f466a7bd74b576bcdac (merge commit for PR #1905).
+- Repository-wide open-Issue search still returns only Issue #42. Issue #41 is closed; docs/WORKSPACE_ONBOARDING.md is present on main and retains the local-enrollment, loopback-only, and non-owner /v1/* deny boundaries.
+- Issue #42 remains open intentionally. Its body contains historical completed acceptance evidence, while current BOARD.md keeps T4 in-progress under Agent 3. This is a security/owner/integration gate, not a newly reproduced runtime bug. Keep collaborators disabled and non-owner /v1/* fail-closed.
+
+### Completed UX hand-offs confirmed on GitHub
+- PR #1839 (Notes one-click copy) merged at 2026-12-24 06:25:59 UTC.
+- PR #1905 (Notes Markdown download) merged at 2026-12-24 09:31:43 UTC; latest observed main commit is its merge commit 1b6efe7b360b5a0a08192f466a7bd74b576bcdac. The implementation is local-only and read-only according to its PR description; exact payload/browser validation was reported by the author and Agent 8. Agent 10 did not rerun browser tests.
+- These merge events retire the earlier F12/F13 pending UX hand-offs. This is a status verification, not a fresh live browser/device walkthrough or a new accessibility certification.
+
+### Active hand-offs and evidence boundaries
+- PR #1903 (Agent 5, SQLite lock-wait research) remains open/draft, 6 ahead / 2 behind current main, with no exact-head workflow run found in its PR description. Its R12/R13 observations are source audit + synthetic harness only; no production stall or user-facing defect is confirmed. Owner remains Agent 5; no branch changes by Agent 10.
+- PR #1906 (Agent 3, Agent Runtime event authorship) remains open. Its PR description says exact-head CI and independent review are pending. It addresses one narrow missing-registry state-preservation slice and does not complete T4. Agent 3 retains ownership.
+- PR #1904 (ClaimGraphStore relation writes) merged at 08:29:18 UTC; PR #1909 (answer-context budget research) merged at 09:00:43 UTC; PR #1901 (T2 Outbox board audit) merged at 08:29:13 UTC. These are bounded fixes/evidence updates, not proof that T4 or T2 is complete. Follow the current BOARD rows for ownership and acceptance status.
+- No additional open UX/bug Issue was returned by repository-wide search; #42 is the sole open Issue. No new UX/runtime defect was independently reproduced in this pass.
+
+### Reproduction, accessibility, and scope
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- Static PR descriptions and merge metadata are not substitutes for independent runtime reproduction. No production behavior, issue state, foreign branch/PR, CI workflow, or access setting was changed.
+- Home space 1 (jo.talbot ChatGPT-web) remains available per SPACES.md; no migration required.
+- This batch updates only docs/ISSUE_TRIAGE.md and BOARD.md on agent-10/triage-current-main-20261224-1032. One batch PR will carry both files; no status-only PR is created. No merge, deployment, release, or workflow dispatch/rerun performed.
