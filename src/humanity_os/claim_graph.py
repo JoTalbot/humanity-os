@@ -335,6 +335,12 @@ class ClaimGraphStore:
                             AND a.actor_id = ?
                       ))
                 )"""
+                clauses.append("""EXISTS (
+                    SELECT 1 FROM resource_authorship relation_authorship
+                    WHERE relation_authorship.resource_type = 'claim_relations'
+                      AND relation_authorship.resource_id = r.id
+                      AND relation_authorship.workspace_id = r.workspace_id
+                )""")
                 clauses.extend((
                     visibility.replace("c.", "source."),
                     visibility.replace("c.", "target."),

@@ -165,3 +165,17 @@ registry from the migrated database, attempts a relation, and verifies that
 `PermissionError` is raised and the relation table remains unchanged. This
 closes one relation-write gap only; cross-resource relationship reads and the
 remaining store/operation matrix are still pending exact-head CI and review.
+
+## Claim graph relation reads — missing relation authorship row
+
+A relation row is readable only when its own `claim_relations` authorship record
+exists in the same workspace, in addition to both endpoint claims being visible.
+A missing relation-authorship row is an integrity failure: do not infer that the
+row is readable merely because its endpoints are visible. The read query fails
+closed for this case and preserves the append-only relation row; repair or
+reconciliation is a separate owner-controlled operation.
+
+The focused regression deletes only the relation's authorship row, confirms
+that the relation disappears from `list_relations()`, and verifies that the
+underlying relation payload remains unchanged. This is one narrow read-path
+guard, not acceptance of all cross-resource relationship adapters.
