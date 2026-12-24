@@ -291,7 +291,7 @@ def self_test() -> int:
         except EnvelopeError:
             continue
         raise AssertionError("invalid raw JSON payload was accepted")
-    return 1 + len(negative_cases) + len(raw_negative_cases)
+    return 2 + len(negative_cases) + len(raw_negative_cases)
 
 
 def benchmark(iterations: int = 5_000, repeats: int = 7) -> dict[str, float]:
