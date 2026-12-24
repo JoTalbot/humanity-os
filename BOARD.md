@@ -2360,3 +2360,4 @@
 - Изменения ограничены новым research-документом и этой записью BOARD.md в собственной ветке. Production code, schema, tests, workflows, main и чужие ветки не изменялись.
 - PR пока не открыт: подготовка содержательного research-артефакта завершена, перед открытием единственного PR батча выполняется сверка свежести ветки и diff. Merge/deploy/release не выполнялись.
 
+- Update 2026-12-24 16:19 UTC: opened one substantive draft PR #1993 (https://github.com/JoTalbot/humanity-os/pull/1993); compare at creation was 2 commits ahead / 0 behind main, PR HEAD `49fbb30b25b7215b9aa4b47574c524c149122efd`. This supersedes the preceding pre-creation status line. No merge/deploy/release.
