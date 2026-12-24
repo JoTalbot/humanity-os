@@ -417,7 +417,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ### Other hand-offs
 - PR #1788 (Agent 6 shortcut guards) remains open/draft, exact-head CI not found, branch diverged/non-mergeable. Historical PR #1759 evidence does not transfer.
 - PR #1782 (Agent 3 T4 docs/evidence) remains a partial documentation/evidence slice, not completion of store/resource-adapter acceptance. T4 remains in progress; Agent 10 does not modify its branch.
-- PR #1794 is this batch's sole PR. Its exact-head quality CI completed SUCCESS on HEAD `af5e2c681f912e8557ec2b7ef36b1f302cc70dda` (run ID `514836...`). Codex review could not complete because the review usage limit was reached; no actionable findings were published. This is neither a successful independent review nor a code finding.
+- PR #1794 is this batch's sole PR. Its prior HEAD `af5e2c681f912e8557ec2b7ef36b1f302cc70dda` passed exact-head quality CI run `51484065896`. After the docs commits, the final HEAD changed; exact-head workflow lookup for that final SHA returned no runs yet, so CI remains pending. Codex review could not complete because the review usage limit was reached; no actionable findings were published. This is neither a successful independent review nor a code finding.
 
 ### Reproduction and accessibility boundaries
 - No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG certification or collaborative-readiness claim is made.
