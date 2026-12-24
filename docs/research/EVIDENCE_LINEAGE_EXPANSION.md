@@ -52,7 +52,9 @@ collections can be quadratic in the number of sources **per record**, even
 though input source count is capped. The current limits make this a bounded
 resource envelope, not an unbounded graph traversal.
 
-A local algorithm-only model of the root/cluster loops (not the production engine) confirmed the structural expansion for five records × 100 sources: chain and star each emit 500 lineage-root references and 500 cluster-member references; the dense-DAG fixture emits 12,500 declared edges, 12,750 lineage-root references, 250 dependent clusters, and 12,750 cluster-member references. These are deterministic shape counts, not latency or memory claims. The repository benchmark itself calls the production engine and should be run in a checkout before quoting engine timings.\n\nThe probe is deliberately an in-memory engine benchmark. It excludes SQLite
+A local algorithm-only model of the root/cluster loops (not the production engine) confirmed the structural expansion for five records × 100 sources: chain and star each emit 500 lineage-root references and 500 cluster-member references; the dense-DAG fixture emits 12,500 declared edges, 12,750 lineage-root references, 250 dependent clusters, and 12,750 cluster-member references. These are deterministic shape counts, not latency or memory claims. The repository benchmark itself calls the production engine and should be run in a checkout before quoting engine timings.
+
+The probe is deliberately an in-memory engine benchmark. It excludes SQLite
 read/deserialization, HTTP middleware, response compression, concurrent
 requests, and real-world lineage distributions. `tracemalloc` measures Python
 allocations, not total process RSS or native allocator overhead. Timings are
