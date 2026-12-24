@@ -119,3 +119,9 @@ This matrix is a release-control summary, not a claim that a partially implement
 | Cross-resource relationships (claims/evidence/attachments) | **Pending** | Exercise direct-ID, parent/child, list, and relationship traversal independently; prove hidden/private endpoints cannot be reached through a visible neighbor. |
 
 Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
+
+
+
+## Workspace export requires intact authorship metadata
+
+A workspace export is an aggregate read across resource families. On a database with current-schema migration markers, the absence of `resource_authorship` is an integrity failure: export must raise `PermissionError` before reading domain rows rather than skip the private-author filter. The legacy owner-only export path remains available only for databases without the workspace identity migration schema. Regression coverage is in `tests/test_workspace_export_privacy.py::test_workspace_export_fails_closed_when_current_schema_authorship_registry_is_missing`. This narrow check does not complete export/import acceptance or authorize non-owner API access.
