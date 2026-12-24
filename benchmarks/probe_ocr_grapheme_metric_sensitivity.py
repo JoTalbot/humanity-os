@@ -1,4 +1,4 @@
-"""Research-only comparison of code-point CER and grapheme error rate.
+r"""Research-only comparison of code-point CER and grapheme error rate.
 
 Requires the optional third-party `regex` package for UAX #29-style \X
 segmentation. This is not a production evaluator and changes no dependencies.
