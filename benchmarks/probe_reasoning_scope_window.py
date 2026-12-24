@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+from math import ceil
 import statistics
 import time
 from dataclasses import dataclass
@@ -105,7 +106,7 @@ def run_query(
     # Root consumes one slot in the production max_nodes budget.
     selected = min(len(accepted), max_nodes - 1)
     return {
-        "rows_examined": len(rows),
+        "rows_returned": len(rows),
         "matching_candidates_seen": len(accepted),
         "selected_neighbors": selected,
         "elapsed_ms": elapsed_ms,
@@ -114,7 +115,10 @@ def run_query(
 
 def percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
-    return ordered[min(len(ordered) - 1, int((len(ordered) - 1) * fraction))]
+    # Nearest-rank percentile: rank = ceil(p * n), converted to zero-based index.
+    if not ordered or not 0 < fraction <= 1:
+        raise ValueError("percentile requires samples and a fraction in (0, 1]")
+    return ordered[min(len(ordered) - 1, ceil(fraction * len(ordered)) - 1)]
 
 
 def measure(
