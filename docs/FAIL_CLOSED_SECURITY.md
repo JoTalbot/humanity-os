@@ -88,3 +88,8 @@ The current incremental evidence is deliberately adapter-specific:
 - T22 documentation work is complete through merged PR #1741. Later documentation-only branches #1782/#1790 are not integration evidence for the current `main`; #1782 remains stale/diverged and must not be treated as current accepted documentation.
 
 These are partial adapter slices, not proof for all document/chunk/source-file paths, claims and evidence relationships, exports/imports, revision histories, audit events, or cross-resource relationship adapters. The full store/resource acceptance matrix remains open. Do not mark any adapter accepted without its own current-main regression coverage, exact-head CI, and review. Do not infer that a PR being open, reviewed, or green on an earlier HEAD authorizes collaboration.
+
+### Document binary-ingestion preflight
+
+`DocumentStore.create_binary()` checks that the authorship registry is available before invoking the isolated PDF/DOCX parser. A missing registry in a current-schema database is an integrity failure and must stop ingestion before parser work begins; the write-time check remains in place as a second guard before persistence. The regression test asserts that the parser is never called and that document, chunk, and source tables remain unchanged. This is a narrow DocumentStore preflight guarantee, not evidence that every resource adapter or upload-ingress buffering path is accepted.
+
