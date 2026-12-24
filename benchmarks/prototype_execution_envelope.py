@@ -25,6 +25,7 @@ HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_SUMMARY_CHARS = 2_000
 MAX_ARTIFACTS = 32
 MAX_ARTIFACT_BYTES = 10 * 1024 * 1024
+MAX_REQUESTED_TOOLS = len(READ_ONLY_TOOLS)
 
 ENVELOPE_KEYS = {"protocol", "producer", "execution", "request", "result", "integrity"}
 
@@ -101,6 +102,8 @@ def validate_envelope(envelope: Any) -> dict[str, Any]:
     tools = request["requested_tools"]
     if type(tools) is not list or any(type(tool) is not str for tool in tools):
         raise EnvelopeError("request.requested_tools must be a string list")
+    if len(tools) > MAX_REQUESTED_TOOLS:
+        raise EnvelopeError("request.requested_tools exceeds the bounded tool catalog")
     if len(tools) != len(set(tools)):
         raise EnvelopeError("request.requested_tools contains duplicates")
     if not set(tools).issubset(READ_ONLY_TOOLS):
@@ -191,6 +194,13 @@ def self_test() -> int:
     negative_cases = []
     bad = demo_envelope()
     bad["request"]["requested_tools"] = ["memory.propose"]
+    bad["integrity"]["payload_sha256"] = payload_digest(
+        {key: value for key, value in bad.items() if key != "integrity"}
+    )
+    negative_cases.append(bad)
+
+    bad = demo_envelope()
+    bad["request"]["requested_tools"] = ["documents.search"] * (MAX_REQUESTED_TOOLS + 1)
     bad["integrity"]["payload_sha256"] = payload_digest(
         {key: value for key, value in bad.items() if key != "integrity"}
     )
