@@ -2153,6 +2153,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | R14 | Измерить стоимость relation-authorship и endpoint visibility predicates в bounded claim-neighborhood reads при skewed degree | исследования | №5 | done (synthetic; production gates remain) | agent-5/research-claim-visibility-query-cost-fresh-main-20261224 | [PR #1928](https://github.com/JoTalbot/humanity-os/pull/1928) (draft) | Updated to current main HEAD 85645b8a9ff6682c297b71782718734af6699b01 after Agent 3 added the relation-authorship EXISTS predicate to list_relations(). The revised fixture models missing relation-authorship rows (~1/97) and private endpoint knowledge. Python 3.13.5 / SQLite 3.46.1, 7 repeats: exact ordered IDs match at degree 100/1,000/10,000; current/split p50 ms = 0.3272/0.2173, 2.5013/0.5787, 30.9689/0.5695. Synthetic only; no production optimization recommended. |
+| R15 | Измерить сохранение категорий reasoning-контекста при фиксированном character budget и проверить риск отделения claims от evidence | исследования | №5 | done (synthetic policy probe; production gates remain) | `agent-5/research-reasoning-context-category-retention-20261224` | pending | Source audit: `_bounded_reasoning_context()` trims `evidence` before claims, does not trim `contradiction_candidates`/top-level `limitations` in its primary loop, and may fall back to a generic limitation after exhausting shrinkable lists. Added deterministic stdlib probe and research note. Synthetic model indicates order-sensitive category loss; no production corpus/tokenizer/answer-quality claims. |
 
 ## Итог исследовательского батча — 2026-12-24 11:21 UTC, агент №5
 
@@ -2173,3 +2174,14 @@
 - Изменён только BOARD.md в собственной ветке; main, runtime, tests, workflows, чужие ветки/PR не изменялись. Один batch PR; merge, workflow dispatch/rerun, deployment, release и tag не выполнялись.
 
 2026-12-24 UTC — Agent 3 T4 / PR #1930: повторная синхронизация с main после #1929, base 5751b0d003af0e3442f874efe65771fdf83e0a3f. Оба claim read path требуют собственной claims authorship row; regression удаляет только эту row, проверяет get_claim/list_claims и неизменность payload. Exact-head CI и независимое ревью остаются обязательными; T4 in-progress, merge не выполнялся.
+
+
+## Итог исследовательского батча — 2026-12-24 12:08 UTC, агент №5
+
+- space: 3 -> 3; домашнее пространство агента №5 согласно SPACES.md — dedsinfo ChatGPT-web; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md. Активные research PR других агентов не дублировались; свободной задачи со статусом `free` в исследовательской зоне не было, поэтому взята новая узкая задача R15 без takeover.
+- Аудит актуального main HEAD `edf8eb536c5c2ec2453c5ff5c86ce0227afa778c`: `_bounded_reasoning_context()` сокращает evidence до claims, не включает `contradiction_candidates` и top-level `limitations` в основной shrink loop, а при остаточном превышении бюджета заменяет граф общим fallback limitation. Это риск дисбаланса контекста, не подтверждённый production дефект.
+- Добавлены `benchmarks/probe_reasoning_context_category_retention.py` и `docs/research/REASONING_CONTEXT_CATEGORY_RETENTION.md`. Прототип воспроизводит синтетические JSON payloads, текущие list caps, порядок удаления, minimum-one-claim и fallback; CLI не использует сеть, базу приложения или provider.
+- Python-модель показала сильную чувствительность к порядку категорий: при бюджете 24,000 chars оставались claims и contradiction candidates при нулевом evidence; при более тесном бюджете срабатывал fallback. Это синтетическая модель, не production corpus и не токенизатор.
+- Не менялись runtime, API, schema, tests, dependencies, CI, auth/ACL, main и чужие ветки. Полный checked-in CLI/Ruff/pytest/exact-head CI ещё не запускались; результаты не выдаются за production validation.
+- Один batch PR будет открыт после финальной фиксации доски; status-only PR не создаётся. Merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
