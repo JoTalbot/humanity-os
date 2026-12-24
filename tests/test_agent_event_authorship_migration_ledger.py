@@ -109,7 +109,7 @@ def test_surviving_workspace_identity_tables_deny_legacy_event_write(
         if schema_damage == "missing_knowledge":
             connection.execute("DROP TABLE knowledge")
         else:
-            connection.execute("ALTER TABLE knowledge DROP COLUMN workspace_id")
+            connection.execute("ALTER TABLE knowledge RENAME COLUMN workspace_id TO removed_workspace_id")
 
         if ledger_state == "pre_v5":
             connection.execute("DELETE FROM schema_migrations WHERE version >= 5")
