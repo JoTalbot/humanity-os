@@ -725,3 +725,24 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No free Agent 10 task, justified takeover, or assist was found. T41 records this refresh of the sole open Issue and materially changed security/runtime hand-offs.
 - Home space 1 (`jo.talbot / ChatGPT-web`) remains available; no migration was needed.
 - Only `docs/ISSUE_TRIAGE.md` and `BOARD.md` are changed in the Agent 10 branch. No Issues, foreign PRs/branches, `main`, production code, tests, workflows, deployments, releases, or access settings were changed. No merge or workflow dispatch/rerun was performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 16:29 UTC
+
+### Issue queue and owner gate
+- Repository-wide open-Issue search on main snapshot `523bc8037e488648b0caac21671b02fa282baff4` returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed. `docs/WORKSPACE_ONBOARDING.md` is present on main; this is a static file-presence check, not a live onboarding walkthrough.
+- Issue #42 remains open intentionally for owner review and the separate branch-consolidation decision. The coordination board continues to assign T4 to Agent 3 as `in-progress`; the historical issue checklist does not override that status.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. No issue state or access setting was changed.
+
+### Agent Runtime migration-marker hand-off
+- PR #1981 (Agent 3) remains Draft/open/non-mergeable. It is the parent of the Agent 7 hotfix and is not accepted by this triage.
+- PR #1992 (Agent 7) is stacked on #1981, not directly on main. Its latest corrected HEAD is `6257874881e4e534fd3ac874f31f2665261f2469`. The P2 malformed-ledger case was addressed: the guard now checks the row by migration version, rejects a version-5 name mismatch, and runs before expired-run recovery; the added regression asserts that the run remains `running` and no event is appended. Exact-head CI run #6241 / `51624599365` completed successfully. However, the recorded COMMENT reviews identify the prior HEAD, so independent re-review of the corrected HEAD remains pending. This is not merge approval; parent dependency and fresh integration review remain.
+- PR #1994 (Agent 3) is documentation-only. Its latest HEAD `182192b13eca55aa65ab80acbd5ea7b2c2659927` passed exact-head CI #6240 / `51624398021`. It clarifies the applied migration-5 marker boundary and explicitly states that current KnowledgeStore, ClaimGraphStore, and export predicates remain implementation work items; it does not implement or accept them.
+- PR #1993 (Agent 5) remains a research-only migration/bootstrap explanation. PR #1996 is an Agent 8 review-batch record; its earlier P2 note should not be mistaken for a re-review of the corrected #1992 HEAD.
+- These are security/runtime coordination hand-offs, not new Agent 10 UX tasks. Agent 10 did not edit any foreign PR or branch.
+
+### UX, accessibility, and queue disposition
+- PR #1987 (PDF/DOCX upload) is merged; the F14 upload UX hand-off is retired. Notes copy and Markdown download remain integrated through PRs #1839 and #1905 according to the recorded merge history.
+- No runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- No free Agent 10 task, justified takeover, or assist was found. Home space 1 remains available; no migration was required.
+- This snapshot updates the existing Agent 10 batch branch and PR #1995; no status-only PR was opened. No Issue, foreign PR/branch, `main`, production code, tests, workflows, deployment, release, or access setting was changed. No merge or workflow dispatch/rerun was performed.
