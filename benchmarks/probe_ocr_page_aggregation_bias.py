@@ -30,7 +30,9 @@ def edit_distance(reference: str, recognized: str) -> int:
     return previous[-1]
 
 
-def make_fixture(clean_pages: int, clean_chars: int, bad_pages: int, bad_chars: int) -> list[tuple[str, str]]:
+def make_fixture(
+    clean_pages: int, clean_chars: int, bad_pages: int, bad_chars: int
+) -> list[tuple[str, str]]:
     """Create clean long pages plus fully misrecognized short pages."""
     return [
         *[("a" * clean_chars, "a" * clean_chars) for _ in range(clean_pages)],
@@ -88,7 +90,7 @@ def main() -> None:
             "Synthetic deterministic fixtures, not OCR engine output.",
             "The bootstrap resamples pages and assumes pages are independent sampling units.",
             "No language, scanner, document-family, or within-document clustering is modeled.",
-            "Macro CER and page failure rate are supplementary diagnostics, not replacements for conventional corpus micro CER.",
+            "Macro CER and page failure rate supplement, but do not replace, conventional micro CER.",
         ],
     }, indent=2))
 
