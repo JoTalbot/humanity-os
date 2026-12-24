@@ -118,6 +118,8 @@ For each applicable item record **Pass**, **Fail**, **Not assessed**, or **Not a
 
 **Evidence required:** accessibility audit, owner-journey walkthrough, and approved governance decisions.
 
+**Accessibility scope decision:** the project owner has deferred mandatory manual keyboard-only and screen-reader review as a release gate. Record those checks as **Not assessed** until actually performed; do not mark them passed by inference from automated browser checks. Automated WCAG checks remain useful evidence but do not establish WCAG 2.2 A/AA conformance or certification. Revisit the manual scope only through an explicit owner decision.
+
 ## 10. Release decision
 
 - [ ] Internal security checklist items are assessed; critical/high findings are fixed and retested or explicitly accepted by the owner.
