@@ -33,8 +33,24 @@ Each runner should report 5 accepted and 15 rejected vectors. They are standalon
 - No PICKLANG or PROLEPSIS/WEAVE implementation is exercised; those runtimes require their own independent implementation and review.
 - No production code, API, schema, dependencies, CI workflow, ACL, runtime dispatch, or external side effect is changed.
 - Hashes detect accidental byte mismatch; they do not authenticate producers or protect against maliciously chosen payloads.
-- Fuzz/property tests and broader nested/array-order coverage remain follow-up gates.
+- The deterministic 1,000-case differential corpus is now documented below; broader property-based generation, grammar coverage, schema/auth/replay semantics, and independent security review remain follow-up gates.
 
 ## Current conclusion
 
 The shared vectors now have two independent executable implementations, including duplicate-key rejection at every object depth and strict raw UTF-8 decoding. This narrows several parser-boundary uncertainties but does not close OD-010. Treat the result as prototype-level conformance evidence only.
+
+
+## Deterministic differential corpus — 2026-12-24
+
+A new standalone probe, `benchmarks/probe_od010_deterministic_fuzz.py`, generates a fixed-seed corpus and runs the two checked-in raw-byte runners in isolated temporary directories:
+
+- 500 accepted nested values: ASCII-key objects, arrays, null/boolean values, non-negative safe integers, Unicode scalar strings, control characters, and escaped quotes/backslashes.
+- 300 rejected grammar/profile mutations: negative and fractional numbers, exponent notation, unsafe integers, non-ASCII keys, trailing values, malformed escapes, lone surrogates, invalid constants, leading zeros, and malformed structures.
+- 100 malformed UTF-8 byte sequences, represented as hex.
+- 100 duplicate-key cases, split between root and nested objects.
+
+The corpus is deterministic (`seed=20261224`) and reports a separate summary for each runtime. In the connector-only execution environment, local copies reconstructed from the fetched current-main Python/JavaScript runner sources both passed 500 accepted and 500 rejected cases (Python 3.13.5; Node 22.16.0). The original 5 accepted / 15 rejected vector set also passed in both local copies, including accepted canonical UTF-8/SHA-256 checks.
+
+**Evidence limitation:** the checked-in fuzz script was not executed from a full repository checkout in this batch; the local run used reconstructed copies of the current-main runner source. The checked-in script is intended to run the actual repository runner files in a full checkout. Exact-head CI for the new probe remains pending. The deterministic 1,000-case corpus is finite, not grammar-complete fuzzing, a property-based proof, a security audit, or production protocol acceptance.
+
+OD-010 remains open. No production runtime, envelope schema, authenticated principal/workspace binding, authorization, replay handling, dispatch, PICKLANG/WEAVE implementation, dependencies, CI workflow, or external action is changed or accepted by this research.
