@@ -69,6 +69,39 @@ def _sha256(value: Any, label: str) -> str:
     return value
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise EnvelopeError("JSON object contains a duplicate key")
+        result[key] = value
+    return result
+
+
+def _reject_non_finite(token: str) -> None:
+    raise EnvelopeError(f"non-finite JSON number is not permitted: {token}")
+
+
+def parse_envelope_json(raw: bytes) -> dict[str, Any]:
+    """Parse raw UTF-8 JSON without losing duplicate-key or numeric evidence."""
+    if type(raw) is not bytes:
+        raise EnvelopeError("wire payload must be UTF-8 bytes")
+    try:
+        text = raw.decode("utf-8", errors="strict")
+        value = json.loads(
+            text,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise EnvelopeError("wire payload is not valid UTF-8 JSON") from exc
+    if type(value) is not dict:
+        raise EnvelopeError("wire payload root must be a JSON object")
+    # Also rejects escaped lone surrogates before they can enter a projection.
+    canonical_json_bytes(value)
+    return value
+
+
 def validate_envelope(envelope: Any) -> dict[str, Any]:
     """Validate a metadata envelope; never treat it as authorization."""
     root = _exact_keys(envelope, ENVELOPE_KEYS, "envelope")
@@ -237,7 +270,22 @@ def self_test() -> int:
         except EnvelopeError:
             continue
         raise AssertionError("negative envelope was accepted")
-    return 1 + len(negative_cases)
+
+    raw_negative_cases = (
+        b'{"outer":{"a":1,"a":2}}',
+        b'{"number":NaN}',
+        b'{"number":Infinity}',
+        b'{"text":"\\ud800"}',
+        b'{"text":"\\xff"}',
+        b'[]',
+    )
+    for raw in raw_negative_cases:
+        try:
+            parse_envelope_json(raw)
+        except EnvelopeError:
+            continue
+        raise AssertionError("invalid raw JSON payload was accepted")
+    return 1 + len(negative_cases) + len(raw_negative_cases)
 
 
 def benchmark(iterations: int = 5_000, repeats: int = 7) -> dict[str, float]:
@@ -268,7 +316,7 @@ def main() -> int:
     if args.benchmark:
         print(json.dumps(benchmark(), sort_keys=True))
     if args.input:
-        envelope = json.loads(args.input.read_text(encoding="utf-8"))
+        envelope = parse_envelope_json(args.input.read_bytes())
         print(json.dumps(validate_envelope(envelope), ensure_ascii=False, sort_keys=True))
     if not (args.self_test or args.benchmark or args.input):
         parser.error("choose --self-test, --benchmark, or --input")
