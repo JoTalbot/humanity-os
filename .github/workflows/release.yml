@@ -84,13 +84,15 @@ jobs:
           python -m build
           python -m twine check dist/*
           (cd dist && sha256sum * > SHA256SUMS)
+      - name: Install and audit browser-audit dependencies
+        run: |
+          npm ci
+          npm audit --audit-level=high
       - name: WCAG 2.2 A/AA browser audit
         env:
           HUMANITY_OS_DB: ${{ runner.temp }}/humanity-os-a11y.sqlite3
           HUMANITY_OS_A11Y_PASSWORD: "CI-only accessibility audit password"
         run: |
-          npm ci
-          npm audit --audit-level=high
           npx playwright install --with-deps chromium
           python scripts/accessibility_server.py > "$RUNNER_TEMP/humanity-os-a11y-server.log" 2>&1 &
           SERVER_PID=$!
