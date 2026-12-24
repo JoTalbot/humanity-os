@@ -1215,6 +1215,8 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
 def test_binary_source_file_is_hidden_when_source_authorship_row_is_missing(
     tmp_path, monkeypatch,
 ):
+    import base64
+
     from humanity_os import documents
     from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
