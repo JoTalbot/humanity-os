@@ -84,7 +84,7 @@ def test_missing_knowledge_workspace_column_does_not_hide_surviving_identity_mar
     database, store, run_id = _workspace_database(tmp_path, "missing-workspace-column")
     with sqlite3.connect(database) as connection:
         connection.execute("ALTER TABLE knowledge DROP COLUMN workspace_id")
-        connection.execute("DELETE FROM schema_migrations WHERE version < 5")
+        connection.execute("DELETE FROM schema_migrations WHERE version >= 5")
     before = _history(database)
     with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
         store.finish_run(
