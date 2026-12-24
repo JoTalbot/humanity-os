@@ -501,7 +501,42 @@ async function verifyNoteClipboard() {
   if (!(await page.locator("#status-message").innerText()).includes("Clipboard access is unavailable in this browser context.") || !(await noteCard.isVisible())) {
     throw new Error("Unavailable Clipboard API did not preserve the Notes list.");
   }
-  console.log("Browser Notes clipboard regression passed: exact content, permission denial and unavailable API.");
+  await page.route("**/v1/knowledge/*/revisions?limit=100", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([{
+        revision: 3,
+        actor: "owner",
+        created_at: "2026-12-24T16:00:00Z",
+        change_reason: "Historical edit",
+        snapshot: { title: "Revision / snapshot", content: "Historical body, preserved exactly." }
+      }])
+    });
+  });
+  await noteCard.getByRole("button", { name: "History" }).click();
+  const revisionCard = page.locator("#note-history-list article").filter({ hasText: "Revision 3 · owner" });
+  await revisionCard.waitFor({ state: "visible" });
+  await page.evaluate(() => { window.__noteDownloadPayload = undefined; });
+  const revisionDownloadPromise = page.waitForEvent("download");
+  await revisionCard.getByRole("button", { name: "Download revision Markdown" }).click();
+  const revisionDownload = await revisionDownloadPromise;
+  await page.waitForFunction(() => typeof window.__noteDownloadPayload === "string");
+  const revisionText = await page.evaluate(() => window.__noteDownloadPayload);
+  const expectedRevisionText = "# Revision / snapshot\\n\\n- Revision: 3\\n- Actor: owner\\n- Created: 2026-12-24T16:00:00Z\\n- Change reason: Historical edit\\n\\nHistorical body, preserved exactly.\\n";
+  const revisionFilename = revisionDownload.suggestedFilename();
+  const revisionStatus = await page.locator("#status-message").innerText();
+  if (revisionFilename !== "Revision-snapshot-revision-3.md") {
+    throw new Error("Revision Markdown filename mismatch: " + revisionFilename);
+  }
+  if (revisionText !== expectedRevisionText) {
+    throw new Error("Revision Markdown payload did not match the exact historical snapshot and metadata.");
+  }
+  if (!revisionStatus.includes("Revision Markdown downloaded.")) {
+    throw new Error("Revision Markdown success announcement was missing.");
+  }
+  await page.unroute("**/v1/knowledge/*/revisions?limit=100");
+  console.log("Browser Notes clipboard and revision-export regression passed: exact snapshot payload, revision metadata, safe filename, and clipboard failure handling.");
 }
 
 async function verifyBinaryDocumentUpload() {
