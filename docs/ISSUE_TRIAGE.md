@@ -479,4 +479,4 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 
 ### Reproduction and change boundaries
 - No independently reproduced runtime/browser UX defect. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
-- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0406`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0406`. Batch PR [#1828](https://github.com/JoTalbot/humanity-os/pull/1828) is open; exact-head CI is pending. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
