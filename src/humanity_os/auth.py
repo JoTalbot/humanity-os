@@ -10,7 +10,12 @@ from pathlib import Path
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, run_schema_migrations
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    record_resource_authorship,
+    run_schema_migrations,
+)
 
 SESSION_TTL = timedelta(hours=12)
 LOGIN_WINDOW = timedelta(minutes=15)
@@ -99,16 +104,53 @@ class AuthStore:
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
+    @staticmethod
+    def _authorship_registry_state(connection: sqlite3.Connection) -> tuple[bool, bool]:
+        registry = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone() is not None
+        migrations_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone() is not None
+        migration = (
+            connection.execute("SELECT 1 FROM schema_migrations WHERE version = 5").fetchone()
+            if migrations_table else None
+        )
+        # Migration 5 may be waiting for the complete domain schema during first
+        # startup. Once it is recorded, a missing registry is corruption, not legacy.
+        return registry, migration is not None
+
     def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        occurred_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
-            connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
+            has_registry, migration_applied = self._authorship_registry_state(connection)
+            if migration_applied and not has_registry:
+                raise PermissionError(
+                    "Audit authorship registry is missing from a migrated database"
+                )
+            cursor = connection.execute(
+                """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
+                   VALUES (?, ?, ?, ?)""",
+                (occurred_at, event_type, subject, OWNER_WORKSPACE_ID),
             )
+            if has_registry:
+                recorded = record_resource_authorship(
+                    connection,
+                    resource_type="auth_audit_events",
+                    resource_id=str(cursor.lastrowid),
+                    workspace_id=OWNER_WORKSPACE_ID,
+                    actor_kind="system",
+                    actor_id=None,
+                    visibility="personal_private",
+                    created_at=occurred_at,
+                )
+                if not recorded:
+                    raise PermissionError("Audit authorship could not be recorded")
+
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
@@ -125,12 +167,24 @@ class AuthStore:
             }
             clauses: list[str] = []
             params: list[object] = []
+            has_registry, migration_applied = self._authorship_registry_state(connection)
+            if migration_applied and not has_registry:
+                raise PermissionError(
+                    "Audit authorship registry is missing from a migrated database"
+                )
             if before_id is not None:
                 clauses.append("id < ?")
                 params.append(before_id)
             if workspace_id is not None and "workspace_id" in columns:
                 clauses.append("workspace_id = ?")
                 params.append(workspace_id)
+            if has_registry:
+                clauses.append("""EXISTS (
+                    SELECT 1 FROM resource_authorship AS authorship
+                    WHERE authorship.resource_type = 'auth_audit_events'
+                      AND authorship.resource_id = CAST(auth_audit_events.id AS TEXT)
+                      AND authorship.workspace_id = auth_audit_events.workspace_id
+                )""")
             sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
