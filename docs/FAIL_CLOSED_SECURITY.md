@@ -141,3 +141,26 @@ denial does not mutate revision payloads.
 This is a narrow regression slice, not acceptance of all revision, export,
 event, or cross-resource paths. Keep the non-owner `/v1/*` gate enabled until
 each resource/operation has current-main coverage, exact-head CI, and review.
+
+
+## Agent Runtime event writes require intact authorship metadata
+
+Agent run lifecycle events are private operational history. On a database with
+workspace migration metadata, the event append path must refuse to insert an
+event when the `resource_authorship` registry is absent. The check occurs
+before the event row is inserted. Because run creation, completion, and
+expired-run recovery update run rows in the same SQLite transaction as their
+event append, a denied append must roll back both the run mutation and event
+history.
+
+The focused regression in
+`tests/test_agent_event_authorship_fail_closed.py` removes the registry from
+a current-schema database and compares the complete run and event rows before
+and after rejected start, finish, and recovery operations. This covers the
+missing-table case only; it does not prove behavior for a present registry
+with a missing per-event authorship row, nor does it complete Agent Runtime
+read/list/export or broader event acceptance.
+
+This remains one narrow T4 acceptance slice. Require exact-head CI and
+independent review before treating it as accepted. Keep non-owner `/v1/*`
+denied, loopback-only networking, and collaborator access disabled.

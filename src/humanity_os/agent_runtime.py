@@ -236,6 +236,17 @@ class AgentRuntimeStore:
         actor_id: str | None = None,
         initiating_principal_id: str | None = None,
     ) -> None:
+        migrations_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+        authorship_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if migrations_table is not None and authorship_table is None:
+            raise PermissionError(
+                "Agent event authorship registry is unavailable; "
+                "refusing an unattributed event write"
+            )
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO agent_events(
