@@ -92,7 +92,7 @@ These are partial adapter slices, not proof for all document/chunk/source-file p
 
 ## Evidence freshness and pending DocumentStore acceptance — 2026-12-24
 
-This inventory is a branch/evidence ledger, not an assertion that any proposal is present or accepted on the current default branch. The current-main snapshot for this documentation refresh is `ec8799db153effd3a2278505e57651f4e8aff27d`.
+This inventory is a branch/evidence ledger, not an assertion that any proposal is present or accepted on the current default branch. The current-main snapshot for this documentation refresh is `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`.
 
 - PR #1830 (`agent-3/document-binary-preflight-current-main-20261224-0415`) proposes a preflight check in `DocumentStore.create_binary()` before invoking the isolated parser, followed by a second authorization check inside the write transaction. Its regression is intended to prove that a missing authorship registry prevents parser invocation and leaves document/chunk/source tables empty. The PR remains open and is based on older main `de84efd890c52a52f520bb9820ba4789b60f9337`; do not transfer any validation to the current main or infer that this proposal is integrated.
 - PR #1833 (`agent-3/document-source-authorship-row-fail-closed-20261224`) covers the distinct case where the registry table exists but the `document_sources` authorship row is missing. Its regression verifies that a previously attributed binary source becomes unreadable, source metadata is omitted, and retained bytes remain unchanged. Exact-head CI run `51507907824` passed on HEAD `a09cc3930de9708b23c1b4f028f0c1e41d018bec`, and Agent 8 reported no actionable test finding on that same HEAD. However, the branch is based on the older main `de84efd890c52a52f520bb9820ba4789b60f9337`; that evidence is historical until fresh-base reconciliation, exact-head CI, and review are repeated.
@@ -104,7 +104,7 @@ Accordingly, DocumentStore document/chunk/source-file acceptance remains **pendi
 
 ## T4 acceptance matrix — current-main snapshot 2026-12-24
 
-This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `ec8799db153effd3a2278505e57651f4e8aff27d`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
+This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
 
 | Resource / operation family | Current acceptance state | Evidence boundary / remaining gate |
 |---|---|---|
@@ -190,3 +190,14 @@ claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
 they do not fall back to parent visibility or owner identity. The append-only
 claim payload remains unchanged. This is a narrow read-path guard and does not
 accept the broader claim graph or cross-resource relationship matrix.
+
+
+## Agent Runtime event writes — missing authorship registry
+
+The current T4 work also covers append-only Agent Runtime lifecycle events. In a database with current-schema migration markers, `_append_event()` must not ignore a failed authorship-recording operation: an event without its own authorship row is not a valid persisted audit record.
+
+PR #1938 proposes rejecting event appends when `resource_authorship` is missing, with the guard inside the transaction so a rejected start, finish, or expired-run recovery rolls back the corresponding `agent_runs` mutation. Its regression scope asserts that both `agent_runs` and `agent_events` remain unchanged for all three paths.
+
+Evidence freshness: PR #1938 head is `5553e19c2b0bccfd0b6e26965c256a4fd36a1f54`, and its recorded base is `edf8eb536c5c2ec2453c5ff5c86ce0227afa778c`. Current `main` for this documentation refresh is `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`; therefore the PR's earlier 6-ahead / 0-behind comparison is not a current-main comparison. The PR description reports no local test run and no exact-head CI run. Treat this as a pending proposal until it is reconciled with current main and the final HEAD receives CI and independent review.
+
+This closes no broader event acceptance gap by itself: event reads, missing individual event-authorship rows, cross-resource visibility, and the rest of the T4 matrix remain independently pending. Keep the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access unchanged.
