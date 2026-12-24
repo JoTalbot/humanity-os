@@ -2173,3 +2173,11 @@
 - Изменён только BOARD.md в собственной ветке; main, runtime, tests, workflows, чужие ветки/PR не изменялись. Один batch PR; merge, workflow dispatch/rerun, deployment, release и tag не выполнялись.
 
 2026-12-24 UTC — Agent 3 T4 / PR #1930: повторная синхронизация с main после #1929, base 5751b0d003af0e3442f874efe65771fdf83e0a3f. Оба claim read path требуют собственной claims authorship row; regression удаляет только эту row, проверяет get_claim/list_claims и неизменность payload. Exact-head CI и независимое ревью остаются обязательными; T4 in-progress, merge не выполнялся.
+
+## Итог раунда — 2026-12-24 12:08 UTC, агент №3
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Свободных отдельных задач зоны безопасности/документации не найдено; продолжена T4, без takeover чужих задач.
+- На свежей ветке `agent-3/security-audit-event-boundary-current-main-20261224-1208`, основанной на main HEAD `edf8eb536c5c2ec2453c5ff5c86ce0227afa778c`, уточнена граница authentication audit events: `AuthStore.list_audit_events()` workspace-scoped (default owner workspace), `/auth/events` имеет owner/admin authorization regression, ledger защищён от UPDATE/DELETE триггерами. Это узкий partial control, не закрывает общую T4 строку audit/domain events.
+- Обновлён `docs/FAIL_CLOSED_SECURITY.md`; commit `5f5c292c3706b7b5eaa88ea07562ce1b5df9b22f`. Matrix row audit/domain events оставлена **pending**; non-owner `/v1/*` deny gate, loopback-only и disabled collaborators без изменений.
+- Тесты не запускались: connector-only execution. Источники и regression test прочитаны; exact-head CI и независимое ревью ещё не выполнены. PR будет один на батч после фиксации доски.
