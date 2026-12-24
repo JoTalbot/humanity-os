@@ -2625,7 +2625,7 @@
 
 ## Agent 5 research batch — authorship export-guard index envelope (2026-12-24 19:54 UTC)
 
-- Branch: `agent-5/research-authorship-export-index-envelope-20261224`; based on current main snapshot `fcf9dbb3f948096f07ebd1a7c58a2d3fcd4541aa`.
+- Branch: `agent-5/research-authorship-export-index-envelope-20261224`; based on current main snapshot `90d013d0a1313b8432af0b7cfb67147a2fb8fb6b` (the intervening main commit changed BOARD/prototype files, not the inspected store/schema source).
 - Follow-up to PR #2057, deliberately distinct: measure index selectivity for the ordinary personal-private branch of `KnowledgeStore.export_workspace()`, not deletion/retention semantics.
 - Added `benchmarks/probe_authorship_export_index_envelope.py` and `docs/research/AUTHORSHIP_EXPORT_INDEX_ENVELOPE.md`.
 - Synthetic SQLite 3.46.1 / Python 3.13.5 results: for 300k rows with 1% private metadata, current-index p50 28.496 ms vs candidate partial-index 0.275 ms; at 10% private, 31.651 vs 3.473 ms; at 50%, 36.660 vs 18.512 ms. Fixture database footprint fell about 20–32%. All measurements use owner-only private rows so the query scans the eligible subset and returns no foreign-private match.
