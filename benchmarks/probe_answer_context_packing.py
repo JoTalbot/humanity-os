@@ -79,15 +79,21 @@ def pack(
     return selected, omitted
 
 
-def metrics(selected: list[dict[str, object]], total_relevant: int) -> dict[str, object]:
+def metrics(
+    selected: list[dict[str, object]], total_relevant: int
+) -> dict[str, object]:
     relevant = [item for item in selected if bool(item["relevant"])]
     return {
         "selected_chunks": len(selected),
         "selected_documents": len({str(item["document_id"]) for item in selected}),
         "relevant_chunks": len(relevant),
         "relevant_documents": len({str(item["document_id"]) for item in relevant}),
-        "recall_at_k": round(len(relevant) / total_relevant, 4) if total_relevant else 0.0,
-        "selected_document_ids": list(dict.fromkeys(str(item["document_id"]) for item in selected)),
+        "recall_at_k": (
+            round(len(relevant) / total_relevant, 4) if total_relevant else 0.0
+        ),
+        "selected_document_ids": list(dict.fromkeys(
+            str(item["document_id"]) for item in selected
+        )),
         "omitted_reasons": {},
     }
 
