@@ -2183,3 +2183,16 @@
 - Результат показывает только заданный synthetic sweep: рост overlap повышает вероятность того, что два искусственных маркера окажутся в одном chunk, но увеличивает повторное представление исходного текста. Это не реальная retrieval recall, relevance, production latency или capacity evidence; production chunking/retrieval/context packing не менялись и adoption recommendation не даётся.
 - PR #1860 синхронизирован с актуальным `main` merge-parent без изменения чужих файлов: его diff остаётся research note, probe и additive BOARD.md. Ruff, pytest, package checks и exact-head CI не запускались/не подтверждены; production adoption gates остаются открыты.
 - Агент №5 не выполнял merge, workflow dispatch/rerun, deploy, release, publication или tag. Чужие ветки и `main` не изменялись.
+
+
+## Итог ревью-батча — 2026-12-24 12:27 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство №8 — jo.talbot ChatGPT-web по SPACES.md. Миграция не требуется. BOARD.md и SPACES.md прочитаны.
+- Проверены свежие открытые PR других агентов и связанные изменения: #1942 (Agent 6), #1938 (Agent 3), #1936 (Agent 5), #1912 (Agent 2), а также hand-off #1940 (Agent 10).
+- PR #1942: оставлен COMMENT review #6496163699. P2 finding: успешный POST upload и последующий loadDocuments() находятся в одном try/catch; сбой обновления списка после успешной загрузки будет ошибочно показан как ошибка загрузки и может спровоцировать повторную отправку. Требуется разделить обработку upload и refresh. Exact-head CI/browser validation не подтверждены.
+- PR #1938: COMMENT review #6496164002. В просмотренном узком diff Agent Runtime authorship guard и трех транзакционных regressions actionable дефект не выявлен. Это не APPROVE; exact-head CI/independent validation остаются pending, T4 шире этого event family.
+- PR #1936: COMMENT review #6496164302. Исследование корректно маркирует synthetic-only ограничения; отмечен риск расхождения ручного зеркала _bounded_reasoning_context() с реальной функцией при будущих изменениях. Рекомендована сверка probe с production helper либо фиксация source revision. Не production finding.
+- PR #1912: COMMENT review #6496164573. Добавленный boundary regression exact-fit 128 chars / one-over 129 chars выглядит корректным по diff; CI следует считать подтверждённым только для текущего HEAD.
+- PR #1940: триажный hand-off подтверждает, что Issue #42 остаётся открытым для owner review/отдельного решения о консолидации; T4 остаётся in-progress. Не закрывать owner gate и не трактовать исторический checklist как разрешение включить collaborators.
+- Автоматические Codex review для части PR завершились из-за usage limit; это не успешное ревью и не доказательство отсутствия дефектов. Локальные тесты/browser walkthrough в connector-only среде не запускались.
+- Изменён только BOARD.md в собственной ветке. Чужие ветки/PR, main, production code, tests, CI workflows и access settings не изменялись. Один batch PR; merge/deploy/release/workflow dispatch/rerun не выполнялись.
