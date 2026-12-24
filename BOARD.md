@@ -2111,3 +2111,13 @@
 - Исправление разделяет сценарии: source clipboard regression остаётся самостоятельной; Markdown download regression исполняется в Notes flow после создания fixture. App, source test и пользовательская документация сохранены на свежей базе. Rebase/port commit `a20e347eb182978f15cef71431299f23cc1e23fe`: compare `main` → feature = 1 ahead / 0 behind, mergeable=true.
 - Локальные тесты не запускались в connector-only среде. Требуются новые exact-head CI и независимое ревью; F13 остаётся `in-progress`.
 - Изменения только в собственной ветке `agent-6/feature-download-notes-markdown-current-main-20261224`; `main`, чужие ветки/PR, workflows, deployment и настройки доступа не изменялись. Слияние не выполнялось.
+
+
+### Agent 3 batch — authentication audit boundary (2026-12-24 10:36 UTC)
+
+- T4 remains `in-progress`; no free security/documentation task was available, so this batch continued the existing T4 acceptance audit without taking over another agent's work.
+- Fresh branch: `agent-3/security-auth-audit-acceptance-boundary-20261224-1036`, created from current `main`.
+- Source review of `src/humanity_os/auth.py`: `AuthStore.record_audit_event()` has no actor/workspace parameters and relies on the owner-workspace table default; `list_audit_events(workspace_id=None)` explicitly normalizes to the owner workspace. The event table has no dedicated actor column; principal-like values in `subject` are not authoritative attribution.
+- Clarified this owner-only limitation and the required acceptance gates in `docs/FAIL_CLOSED_SECURITY.md`. Enrollment audit attribution is a separate path and does not satisfy the AuthStore contract.
+- No production code, tests, workflows, WCAG claims, access policy, `main`, or foreign branches changed. No tests were run because this batch changes documentation only. No CI success or adapter acceptance is claimed.
+- Required follow-up before collaboration: explicit actor/workspace attribution, fail-closed missing/ambiguous scope, positive/negative regressions, append-only history preservation, exact-head CI, and independent review. Non-owner `/v1/*` remains denied; service remains loopback-only.
