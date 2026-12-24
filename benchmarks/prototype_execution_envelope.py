@@ -271,12 +271,14 @@ def self_test() -> int:
             continue
         raise AssertionError("negative envelope was accepted")
 
+    raw_positive = parse_envelope_json(canonical_json_bytes(good))
+    validate_envelope(raw_positive)
     raw_negative_cases = (
         b'{"outer":{"a":1,"a":2}}',
         b'{"number":NaN}',
         b'{"number":Infinity}',
         b'{"text":"\\ud800"}',
-        b'{"text":"\\xff"}',
+        b'{"text":"' + bytes([0xff]) + b'"}',
         b'[]',
     )
     for raw in raw_negative_cases:
