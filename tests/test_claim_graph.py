@@ -444,7 +444,7 @@ def test_claim_relation_creation_fails_closed_without_current_schema_authorship_
 
 
 
-def test_claim_relation_reads_fail_closed_when_relation_or_endpoint_authorship_is_missing(tmp_path):
+def test_claim_relation_reads_fail_closed_when_authorship_is_missing(tmp_path):
     database = tmp_path / "claim-relation-orphan-authorship.sqlite3"
     client = TestClient(create_app(str(database)))
     record = _claim_record(client, "Workspace-visible source")
@@ -464,7 +464,8 @@ def test_claim_relation_reads_fail_closed_when_relation_or_endpoint_authorship_i
     # or endpoint-claim authorship row in a migrated workspace database.
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "DELETE FROM resource_authorship WHERE resource_type = 'claim_relations' AND resource_id = ?",
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'claim_relations' AND resource_id = ?""",
             (relation_id,),
         )
     assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
@@ -480,7 +481,8 @@ def test_claim_relation_reads_fail_closed_when_relation_or_endpoint_authorship_i
             (relation_id,),
         )
         connection.execute(
-            "DELETE FROM resource_authorship WHERE resource_type = 'claims' AND resource_id = ?",
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'claims' AND resource_id = ?""",
             (first["id"],),
         )
     assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
