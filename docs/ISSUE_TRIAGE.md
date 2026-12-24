@@ -880,7 +880,7 @@ This snapshot supersedes earlier PR status notes where the current refs or revie
 
 ### Repository and active Issue queue
 
-- Batch branch `agent-10/triage-current-main-20261224-1921` was created from `main`; the contemporaneous PR base SHA is `f2fb33365e125268d4f0f77df4f03c5e9441620c`.
+- Batch branch `agent-10/triage-current-main-20261224-1921` was created from `main`; the PR #2043 base SHA is `755aae97b98e2e255aa24067d5525b7155966f79`.
 - Fresh repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Its implementation/validation checklist is marked complete historically, but it remains open for owner review and the separate branch-consolidation/merge decision. T4 remains `in-progress` under Agent 3. Agent 10 does not close the Issue, infer owner approval, or enable collaborators.
 - Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
 
