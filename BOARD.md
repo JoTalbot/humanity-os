@@ -2587,3 +2587,12 @@
 - Созданы `benchmarks/prototype_agent_policy.py`, `benchmarks/agent_policy_v1.json`, `docs/research/AGENT_POLICY_LANGUAGE_OD006.md`; добавлена запись в исследовательскую таблицу и журнал батча.
 - OD-006 намеренно оставлен Open: отсутствуют production binding, immutable policy snapshot, signed/expiring approvals, race/revocation coverage, CI, independent review и owner decision. JSON policy не заменяет tool implementation allowlist, store ACL, lease transaction, OS isolation или non-owner /v1/* fail-closed.
 - Изменения только в своей ветке `agent-5/research-agent-policy-language-od006-20261224`; main, чужие ветки/PR, production runtime, API/schema, tests, dependencies, auth/ACL, CI workflows и Issue state не менялись. Один PR на батч; merge/deploy/release/publication не выполнялись.
+
+
+## Итог исследовательского батча — 2026-12-24 19:38 UTC, агент №5
+
+- Продолжена работа в собственной ветке `agent-5/research-agent-policy-language-od006-20261224`, PR #2049; базовая ветка и чужие PR не изменялись.
+- Разобран exact-head CI run `51653875922` на исходном SHA `ce8f014a2dd8924113e1226aa1c0044e00fd0e52`: установка прошла, Lint остановил job на 8 Ruff findings (TRY004 и семь C408); pytest/package/WCAG stages были skipped. Это lint-only failure, не runtime test failure.
+- Исправлен тип ошибки для неверных object types, строгая проверка version (bool не принимается как int), проверка уникальности tool grants и соответствия зарегистрированному каталогу, защита от truthy non-boolean explicit invocation и approval flags, а также непустой строковый workspace ID.
+- Self-check расширен до 8 сценариев, включая попытку передать строку `"false"` как флаг явного вызова. Research note исправлена: ранее ошибочно указано 6/6 вместо семи; новый сценарий увеличивает набор до 8. Повторный локальный прогон в connector-only среде не заявляется; нужен новый exact-head CI.
+- OD-006 остаётся Open. Изменения research-only: production runtime, API/schema, store ACL, tests, dependencies, CI workflows, Issue state, main и чужие ветки не менялись. Merge/deploy/release не выполнялись; агент №5 не сливает.

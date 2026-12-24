@@ -16,23 +16,27 @@ APPROVAL_GATES = {"none", "before_invoke", "after_proposal"}
 
 
 def validate_policy(policy: dict) -> None:
+    if not isinstance(policy, dict):
+        raise TypeError("policy must be an object")
     if set(policy) != TOP_KEYS:
         raise ValueError("policy has missing or unknown top-level fields")
-    if policy["version"] != 1 or policy["default_effect"] != "deny":
+    if type(policy["version"]) is not int or policy["version"] != 1 or policy["default_effect"] != "deny":
         raise ValueError("only policy version 1 with default_effect=deny is supported")
     if not isinstance(policy["profiles"], dict) or not isinstance(policy["tools"], dict):
-        raise ValueError("profiles and tools must be objects")
+        raise TypeError("profiles and tools must be objects")
     for name, profile in policy["profiles"].items():
         if (
-            not isinstance(name, str) or not isinstance(profile, dict)
+            not isinstance(name, str) or not name or not isinstance(profile, dict)
             or set(profile) != PROFILE_KEYS
         ):
             raise ValueError(f"invalid profile definition: {name!r}")
-        if not isinstance(profile["tools"], list) or not all(
-            isinstance(tool, str) for tool in profile["tools"]
+        if (
+            not isinstance(profile["tools"], list)
+            or not all(isinstance(tool, str) and tool for tool in profile["tools"])
+            or len(profile["tools"]) != len(set(profile["tools"]))
         ):
-            raise ValueError(f"profile {name!r} tools must be a string array")
-        if profile["max_risk"] not in RISK:
+            raise ValueError(f"profile {name!r} tools must be a unique string array")
+        if not isinstance(profile["max_risk"], str) or profile["max_risk"] not in RISK:
             raise ValueError(f"profile {name!r} has unknown max_risk")
         for key in ("max_input_bytes", "max_output_bytes"):
             if type(profile[key]) is not int or profile[key] <= 0:
@@ -42,10 +46,21 @@ def validate_policy(policy: dict) -> None:
         if profile["explicit_invocation_required"] is not True:
             raise ValueError("version 1 requires explicit invocation")
     for name, tool in policy["tools"].items():
-        if not isinstance(name, str) or not isinstance(tool, dict) or set(tool) != TOOL_KEYS:
+        if not isinstance(name, str) or not name or not isinstance(tool, dict) or set(tool) != TOOL_KEYS:
             raise ValueError(f"invalid tool definition: {name!r}")
-        if tool["risk"] not in RISK or tool["approval_gate"] not in APPROVAL_GATES:
+        if (
+            not isinstance(tool["risk"], str) or tool["risk"] not in RISK
+            or not isinstance(tool["approval_gate"], str)
+            or tool["approval_gate"] not in APPROVAL_GATES
+        ):
             raise ValueError(f"tool {name!r} has an unknown risk or approval gate")
+    registered_tools = set(policy["tools"])
+    for profile_id, profile in policy["profiles"].items():
+        unknown_grants = set(profile["tools"]) - registered_tools
+        if unknown_grants:
+            raise ValueError(
+                f"profile {profile_id!r} grants unregistered tools: {sorted(unknown_grants)!r}"
+            )
 
 
 def decide(policy: dict, *, profile_id: str, tool_name: str,
@@ -62,9 +77,11 @@ def decide(policy: dict, *, profile_id: str, tool_name: str,
         reason = "unknown_tool"
     elif tool_name not in profile["tools"]:
         reason = "tool_not_granted"
-    elif profile["explicit_invocation_required"] and not explicit_invocation:
+    elif profile["explicit_invocation_required"] and explicit_invocation is not True:
         reason = "explicit_invocation_required"
-    elif profile["workspace_scope"] == "selected" and not workspace_id:
+    elif profile["workspace_scope"] == "selected" and (
+        not isinstance(workspace_id, str) or not workspace_id.strip()
+    ):
         reason = "workspace_scope_required"
     elif type(input_bytes) is not int or input_bytes < 0:
         reason = "invalid_input_size"
@@ -76,7 +93,7 @@ def decide(policy: dict, *, profile_id: str, tool_name: str,
         reason = "output_limit_exceeded"
     elif RISK[tool["risk"]] > RISK[profile["max_risk"]]:
         reason = "risk_ceiling_exceeded"
-    elif tool["approval_gate"] == "before_invoke" and not approval_granted:
+    elif tool["approval_gate"] == "before_invoke" and approval_granted is not True:
         reason = "approval_required"
     elif tool["approval_gate"] == "after_proposal":
         obligations.append("owner_review_required_before_activation")
@@ -92,27 +109,31 @@ def decide(policy: dict, *, profile_id: str, tool_name: str,
 
 def self_check(policy: dict) -> dict:
     cases = [
-        ("research_read", dict(profile_id="researcher", tool_name="documents.search",
-            explicit_invocation=True, workspace_id="workspace:local-owner", input_bytes=128),
+        ("research_read", {"profile_id": "researcher", "tool_name": "documents.search",
+            "explicit_invocation": True, "workspace_id": "workspace:local-owner", "input_bytes": 128},
             "permit", "policy_permitted"),
-        ("unlisted_shell", dict(profile_id="researcher", tool_name="shell.exec",
-            explicit_invocation=True, workspace_id="workspace:local-owner", input_bytes=1),
+        ("unlisted_shell", {"profile_id": "researcher", "tool_name": "shell.exec",
+            "explicit_invocation": True, "workspace_id": "workspace:local-owner", "input_bytes": 1},
             "deny", "unknown_tool"),
-        ("implicit_call", dict(profile_id="researcher", tool_name="documents.search",
-            explicit_invocation=False, workspace_id="workspace:local-owner", input_bytes=1),
+        ("implicit_call", {"profile_id": "researcher", "tool_name": "documents.search",
+            "explicit_invocation": False, "workspace_id": "workspace:local-owner", "input_bytes": 1},
             "deny", "explicit_invocation_required"),
-        ("oversized_input", dict(profile_id="researcher", tool_name="documents.search",
-            explicit_invocation=True, workspace_id="workspace:local-owner", input_bytes=20001),
+        ("oversized_input", {"profile_id": "researcher", "tool_name": "documents.search",
+            "explicit_invocation": True, "workspace_id": "workspace:local-owner", "input_bytes": 20001},
             "deny", "input_limit_exceeded"),
-        ("oversized_output", dict(profile_id="researcher", tool_name="documents.search",
-            explicit_invocation=True, workspace_id="workspace:local-owner", input_bytes=1,
-            output_bytes=20001), "deny", "output_limit_exceeded"),
-        ("pending_memory", dict(profile_id="curator", tool_name="memory.propose",
-            explicit_invocation=True, workspace_id="workspace:local-owner", input_bytes=512),
+        ("oversized_output", {"profile_id": "researcher", "tool_name": "documents.search",
+            "explicit_invocation": True, "workspace_id": "workspace:local-owner", "input_bytes": 1,
+            "output_bytes": 20001}, "deny", "output_limit_exceeded"),
+        ("pending_memory", {"profile_id": "curator", "tool_name": "memory.propose",
+            "explicit_invocation": True, "workspace_id": "workspace:local-owner", "input_bytes": 512},
             "permit", "policy_permitted"),
-        ("missing_workspace", dict(profile_id="researcher", tool_name="documents.search",
-            explicit_invocation=True, workspace_id=None, input_bytes=1),
+        ("missing_workspace", {"profile_id": "researcher", "tool_name": "documents.search",
+            "explicit_invocation": True, "workspace_id": None, "input_bytes": 1},
             "deny", "workspace_scope_required"),
+        ("truthy_non_boolean_invocation", {"profile_id": "researcher",
+            "tool_name": "documents.search", "explicit_invocation": "false",
+            "workspace_id": "workspace:local-owner", "input_bytes": 1},
+            "deny", "explicit_invocation_required"),
     ]
     results = []
     for name, context, expected_effect, expected_reason in cases:
