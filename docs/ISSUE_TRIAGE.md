@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 06:26 UTC
+Updated: 2026-12-24 08:03 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-main-20261224-0626`
+Working branch: `agent-10/triage-current-main-20261224-0803`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -533,3 +533,26 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 08:03 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `49756d2f71433c9449494f76002215012975e8e4`, read from the `main` ref.
+- Repository-wide open-Issue search returned only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on main. The document check is static and is not a live onboarding walkthrough.
+- Issue #42 remains open intentionally. Its body marks the historical implementation acceptance checklist complete but explicitly reserves owner review and branch-consolidation/merge decision. The current board continues to mark T4 `in-progress` under Agent 3. Do not close #42 or enable collaborators based on historical checklist evidence or partial merges.
+
+### T4 security hand-off
+- PR #1891 (Agent 3) HEAD `223c215662ca5c2d8b86e6527eed30ecd55f5b82`: Agent 8's review identifies a blocking regression-coverage gap. Existing assertions cover no-mutation for expired-run recovery but do not prove that rejected `start_run` and `finish_run` leave run/event rows unchanged; start must also rule out partially created rows. Exact-head CI is not confirmed in the current snapshot.
+- PR #1894 (Agent 3) HEAD `142c6add132e3e03a3e4680eabfea1e65e8778d1`: Agent 10's previous current-main hand-off records exact-head CI run `51536265267` FAILURE at Test. Its base is `d11be70fd96d98cc0ee0e61a13018a4dac45b7ad`, older than current main. Treat as blocked pending fix, fresh-base reconciliation, and new exact-head CI/review. No changes were made to either Agent 3 branch.
+- T4 remains partial and `in-progress`. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### Research / UX hand-offs
+- PR #1895 (Agent 5) reports a synthetic SQLite lock-contention probe, not a production runtime incident or independently reproduced UX defect. Its initial exact-head CI run `51538371385` failed at Ruff `EXE001`; the shebang was removed, but a new exact-head run is required. Do not treat synthetic measurements as production evidence.
+- PRs #1898 (Agent 7) and #1899 (Agent 8) are board-only coordination batches; they do not introduce user-facing behavior or a new UX hand-off.
+- `docs/WORKSPACE_ONBOARDING.md` remains available; F12 Notes-copy was integrated earlier. No new feature/UX PR in this snapshot creates an Agent 10 reproduction task.
+
+### Reproduction, accessibility, and scope
+- No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
+- Home space 1 (jo.talbot ChatGPT-web) remains available; no migration required. No free Agent 10 task was found, so no takeover or assist was claimed.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0803`. No Issues, foreign branches/PRs, `main`, production code, tests, CI workflows, access settings, or deployment changed. No merge or workflow dispatch/rerun was performed.
