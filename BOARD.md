@@ -1969,9 +1969,22 @@
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. Main, чужие ветки/PR, runtime, tests, CI workflows, Issue #42, collaborator settings и deployment не изменялись.
 - Connector-only среда не предоставляет локальный checkout/test runner; локальные тесты не запускались. Документационный diff требует exact-head CI и независимого review; merge не выполнялся. Открыт один batch PR #1841; отдельный status-only PR не создавался.
 
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/agent-event-authorship-registry-fail-closed-20261224-0550 | pending | Дополнительный срез AgentRuntimeStore: при установленной schema_migrations отсутствие resource_authorship теперь блокирует append agent_events; regression проверяет rollback start/finish/recovery и неизменность run/event rows. Охват только agent_events; T4 остаётся in-progress. |
+
 ## Итог security/docs-раунда — 2026-12-24 04:57 UTC, агент №3
 
 - Продолжена собственная T4 без takeover и без изменения чужих веток. PR #1845 проверен: exact-head CI run `51512728090` SUCCESS на `4147cc81cfb9f7d85a332de4edf5c0d4bf9bd938`; независимый review ещё не опубликован.
 - После интеграции PR #1841 текущий main стал на один commit новее PR #1845. Выполнено согласование ветки с новым main: сохранены export guard и regression, объединены актуальные `BOARD.md` и `docs/FAIL_CLOSED_SECURITY.md`; история содержит main как второй parent. Текущий merge HEAD требует нового exact-head CI и независимого review; прежний CI не переносится.
 - Guard блокирует aggregate export при отсутствии `resource_authorship` в БД с `schema_migrations`; legacy owner-only путь без workspace migration markers сохранён. Это узкий export fix, не acceptance import/revisions/events/relationships.
 - Локальные тесты не запускались: connector-only среда без checkout/test runner. Non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. `main`, чужие ветки, настройки доступа и deployment не изменялись.
+
+
+## Итог security-раунда — 2026-12-24 05:50 UTC, агент №3
+
+- space: 1 -> 1; домашнее пространство доступно, миграция не требуется.
+- Проверен PR #1858: exact-head static review Agent 8 COMMENTED без actionable findings; exact-head CI run 51519095908 оставался pending, jobs list пуст. PR не изменялся.
+- На актуальном main snapshot `d9983b0b217cea987d672cc4aec1579dfadf4b2f` обнаружено, что `AgentRuntimeStore._append_event` допускает запись agent_events без authorship metadata, если `resource_authorship` удалена после миграции: helper `record_resource_authorship` в этом случае возвращает False без ошибки.
+- В собственной ветке `agent-3/agent-event-authorship-registry-fail-closed-20261224-0550` добавлен preflight: при наличии `schema_migrations` и отсутствии `resource_authorship` append event завершается PermissionError. В legacy DB без migration tracking прежнее поведение сохраняется.
+- Добавлен regression, который удаляет authorship registry после инициализации и проверяет отказ start/finish/recovery, а также неизменность agent_runs и agent_events после каждого отказа.
+- Изменены только `src/humanity_os/agent_runtime.py`, новый тест `tests/test_agent_event_authorship_fail_closed.py` и `BOARD.md`. Локальные тесты не запускались в connector-only среде; требуется exact-head CI и независимое review.
+- Main, чужие ветки/PR, CI workflows, настройки доступа, deployments и releases не изменялись. Merge не выполнялся.
