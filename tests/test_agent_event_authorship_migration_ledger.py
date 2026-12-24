@@ -125,3 +125,22 @@ def test_surviving_workspace_identity_tables_deny_legacy_event_write(
             now=datetime(2026, 1, 1, 0, 0, 2, tzinfo=UTC),
         )
     assert _history(database) == before
+
+
+
+def test_damaged_migration_schema_rejects_start_run_without_mutation(tmp_path):
+    database, store, _ = _database(tmp_path, "start-run-missing-registry")
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    before = _history(database)
+    with pytest.raises(PermissionError, match="resource authorship registry"):
+        store.start_run(
+            "researcher",
+            "documents.search",
+            "f" * 64,
+            workspace_id="workspace:local-owner",
+            principal_id=OWNER_PRINCIPAL_ID,
+            now=datetime(2026, 1, 1, 0, 0, 3, tzinfo=UTC),
+        )
+    assert _history(database) == before
