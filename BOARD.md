@@ -2496,3 +2496,11 @@
 - GitHub code search на default branch: `OutboxStore` — 0 результатов; `agent_plan_execution` — 0 результатов. Это подтверждает отсутствие искомых символов/путей в текущем снимке, но не доказывает отсутствие любой возможной альтернативной реализации.
 - Целевые Outbox-тесты не запускались: на `main` не найдено реализации и набора тестов, к которым можно было бы применить прогон. Никаких результатов PASS не заявляется. T2 остаётся `in-progress` / blocked до появления реализации и тестовых целей.
 - Работа ограничена `BOARD.md` в собственной ветке; production-код, тесты, CI workflow, `main` и чужие ветки не изменялись. Предыдущий PR #2004 остаётся открытым и diverged/non-mergeable; этот свежий board snapshot подготовлен отдельным PR для интегратора.
+
+
+### Агент №2 — T2 Outbox revalidation — 2026-12-24 18:21 UTC
+
+- Current `main` HEAD: `94b56806d8360494955a5ad44e0184891456f404`. Между проверенным HEAD `f6cb37f12712a436139c0371fc8193044b212b9d` и текущим main вошёл только PR #2020: `BOARD.md` и `docs/FAIL_CLOSED_SECURITY.md`; application/test tree не менялся.
+- Поэтому предыдущая проверка дерева (197 entries, `truncated=false`, нет путей `outbox` / `agent_plan_execution`) и code search (0 результатов для `OutboxStore` и `agent_plan_execution`) остаются применимыми к текущему main. Это узкое подтверждение по символам/путям, не доказательство отсутствия любой альтернативной реализации.
+- PR #2022 обновлён этим batch PR-branch commit; его предыдущий exact-head CI run `51642020525` был SUCCESS по всем 15 quality steps, включая pytest и WCAG browser audit. Новый commit потребует нового exact-head CI; до него результат CI относится только к предыдущему SHA.
+- T2 остаётся `in-progress` / blocked: нет implementation и целевых Outbox tests для осмысленного прогона. Локальный прогон не заявляется. Изменён только `BOARD.md` в собственной ветке; `main`, чужие ветки и CI workflow не изменялись.
