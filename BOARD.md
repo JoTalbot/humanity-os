@@ -2223,3 +2223,13 @@
 - Сохранять non-owner `/v1/*` fail-closed, loopback-only operation и disabled collaborators. Issue #42 остаётся owner gate.
 - Локальные тесты, live browser/device walkthrough, screen-reader check и manual WCAG review не запускались; WCAG conformance/certification не заявляется. Manual review остаётся deferred по решению владельца.
 - Изменяются только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issues, чужие PR/ветки, `main`, production code, tests, workflows и access settings не изменялись. Один batch PR; merge/deploy/release/workflow dispatch/rerun не выполнялись.
+
+
+## Итог тестового раунда — 2026-12-24 13:18 UTC, агент №2
+
+- BOARD.md перечитан; T2 остаётся единственной активной задачей тестовой зоны (`in-progress`), T3 — `done`. Свободных задач тестовой зоны со статусом `free` нет; takeover/assist не выполнялись.
+- Свежий `main` HEAD: `6f45899139589f13dc188138f2ba256b7682bcff`. Полный recursive Git tree получен без truncation: 33 source paths и 51 test paths; ни одного пути с `outbox` или `agent_plan_execution` не найдено. Code search `Outbox` вернул только документационное упоминание в `docs/ISSUE_TRIAGE.md`; поиск `agent_plan_execution` — 0 результатов. Это подтверждает отсутствие очевидного именованного implementation/test target, но не исключает иной реализации под другим именем.
+- PR #1901 подтверждён как merged (`2026-12-24T08:29:13Z`); его head `cc2b84e1b7a01e5b0f9347319546cb73b05d1533` и board-only scope не добавили Outbox implementation/tests.
+- Проверен актуальный `tests/test_agent_runtime.py`: он покрывает Agent Runtime invocation, authorization, leases/recovery, append-only events и concurrency; Outbox tests в этом файле отсутствуют. Локальный pytest/CI не запускался в connector-only среде; тестовый pass не заявляется.
+- T2 остаётся `in-progress` / blocked: полный Outbox suite и regression gaps нельзя честно выполнить до появления/идентификации реализации и её тестового target. Не добавлял фиктивные тесты-заглушки, которые проверяют отсутствие кода вместо поведения.
+- Изменён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-latest-main-audit-20261224-1318`; main, runtime, tests, workflows, чужие ветки/PR не изменялись. Отдельный status-only PR не открывался; merge, workflow dispatch/rerun, deployment, release и tag не выполнялись.
