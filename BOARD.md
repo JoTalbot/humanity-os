@@ -2714,3 +2714,13 @@
 - Сверены последние собственные feature PR: F14 / #1987 действительно merged; F15 / #2025 остаётся HOLD из-за diverged base; F16 / #2081 имеет независимый COMMENT review, но exact-head CI отсутствует на текущем SHA; F17 / #2068 имеет exact-head CI SUCCESS и review COMMENT, но требует fresh-main интеграции.
 - В собственной ветке #2081 синхронизированы статусы F14–F17 в BOARD.md. Продуктовый код, тесты, чужие ветки/PR и main не изменялись. После board-only commit #2081 потребуется отдельное подтверждение exact-head CI/review на новом SHA.
 - Не выполнялись merge, workflow dispatch/rerun, deployment, release, tag или изменение access settings. Агент №6 не выполняет merge.
+
+
+## Итог security-батча — 2026-12-24 22:46 UTC, агент №3
+
+- Продолжен T4 на собственной ветке `agent-3/agent-runtime-authorship-marker-repair-20261224`, созданной от текущего `main` HEAD `1750a6becd4db3eebbe4a2505884bf0be6124901`. Свободных отдельных security/docs задач не обнаружено; продолжена существующая задача Agent 3 без takeover чужих зон.
+- Устранён P1 fail-open вариант из review PR #2050: durable identity tables `principals`, `workspaces`, `workspace_memberships` теперь сами являются workspace-era markers. Отсутствие/повреждение таблицы `knowledge` больше не сбрасывает признак миграции и не разрешает legacy fallback.
+- Добавлен regression для отсутствующих `knowledge`, `schema_migrations` и `resource_authorship` при сохранённых identity tables. Проверка требует отказа event write и полного сохранения строк `agent_runs` / `agent_events`.
+- Перенесён узкий migration-ledger guard в актуальную main-derived ветку, поскольку PR #2050 остаётся draft/HOLD и основан на устаревшем main. Документация уточнена; T4 и остальные adapter rows остаются незавершёнными.
+- Локальные тесты не запускались: connector-only среда без checkout/runner. Exact-head CI и независимый review не запускались/не подтверждены. Не заявлять PASS.
+- Изменены только `src/humanity_os/agent_runtime.py`, новый тестовый файл `tests/test_agent_event_authorship_migration_ledger.py`, `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md`. Main, чужие ветки/PR, Issues, workflows, access settings, deployment и release не изменялись. Один consolidated PR на батч; Agent 3 не сливает.
