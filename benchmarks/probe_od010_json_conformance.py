@@ -109,7 +109,7 @@ def main() -> int:
     accepted = vectors["accepted"]
     rejected = vectors["rejected"]
     for vector in accepted:
-        raw = vector["canonical_utf8"].encode("utf-8")
+        raw = vector.get("raw_json", vector["canonical_utf8"]).encode("utf-8")
         parsed = parse_wire(raw)
         actual = canonical_bytes(parsed)
         digest = hashlib.sha256(actual).hexdigest()
