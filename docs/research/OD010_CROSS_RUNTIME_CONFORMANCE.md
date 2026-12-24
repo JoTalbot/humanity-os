@@ -82,3 +82,12 @@ This is a research finding and adoption recommendation only. The current runners
 Source-equivalent micro-probes on Python 3.13.5 and Node 22.16.0 accepted depths through 2,048; both failed at 4,096 with their runtime recursion/stack error. Both accepted a 4 MiB string payload (4,194,312 total JSON bytes). The new checked-in sweep itself has not yet been run from a full repository checkout. Its exact-head CI and local execution remain validation gates.
 
 The proposed 256 KiB payload and depth-64 limits remain owner-review candidates only. This probe measures current behavior; it does not change parser acceptance or define the OD-010 contract.
+
+
+### Negative-fixture category validation (consolidated)
+
+The deterministic generator now distinguishes two previously misclassified cases. The malformed-escape fixture is a syntactically invalid escape inside an otherwise correctly quoted JSON string; the lone-surrogate fixture is valid JSON whose decoded value contains U+D800. A stdlib preflight asserts those exact categories before corpus generation. The Python runner subprocess uses `sys.executable` so it cannot silently select a different interpreter through PATH. This source correction has not yet been exercised through the full checked-in generator from a full checkout; earlier 1,000-case outcomes do not transfer to this revision.
+
+### Exact resource-boundary and width cases (consolidated)
+
+The isolated subprocess sweep now probes nesting depths 63, 64, and 65 around the proposed depth-64 candidate, and exact UTF-8 raw JSON document sizes 262,143, 262,144, and 262,145 bytes around the proposed 256 KiB candidate. `wire_bytes` counts the complete JSON document including envelope syntax, not only the string payload. The sweep also includes shallow wide arrays and objects with 1,000, 10,000, and 50,000 immediate values/members, because depth and byte length alone do not characterize allocation pressure. These are observational cases only: they do not enforce a bound or establish a normative contract. The expanded sweep has not been executed on this consolidated branch.
