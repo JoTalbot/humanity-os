@@ -186,6 +186,24 @@ def test_notes_can_download_markdown_without_mutating_the_record(tmp_path):
     assert "URL.revokeObjectURL(url)" in script
 
 
+
+def test_note_revision_history_can_be_downloaded_as_markdown_without_mutation(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    assert "function downloadNoteRevisionAsMarkdown(revision)" in script
+    assert 'actionButton("Download revision Markdown",()=>downloadNoteRevisionAsMarkdown(revision))' in script
+    assert 'link.download=filenameBase+"-revision-"+safeRevision+".md"' in script
+    assert 'const safeRevision=Number.isSafeInteger(revisionNumber)&&revisionNumber>0?String(revisionNumber):"unknown"' in script
+    assert '"- Actor: "+singleLine(revision.actor)' in script
+    assert '"- Change reason: "+singleLine(revision.change_reason)' in script
+    assert 'String(snapshot.content??"")' in script
+    assert "Revision Markdown downloaded." in script
+    assert "URL.revokeObjectURL(url)" in script
+
+
 def test_notes_can_copy_content_with_graceful_clipboard_failure(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
