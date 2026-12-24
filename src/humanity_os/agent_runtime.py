@@ -527,8 +527,34 @@ class AgentRuntimeStore:
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
         if exists is None:
-            # Preserve legacy owner-local runtime databases, but never let a
-            # missing authorship registry broaden anonymous/member visibility.
+            # A missing registry is a legacy compatibility case only when no
+            # workspace identity schema or v5 authorship migration is present.
+            # A damaged workspace-era database must not expose private run/event
+            # rows to the owner merely because the registry disappeared.
+            tables = {
+                row["name"] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            identity_markers = {"principals", "workspaces", "workspace_memberships"}
+            workspace_schema_present = bool(identity_markers & tables)
+            if "knowledge" in tables:
+                knowledge_columns = {
+                    row["name"] for row in connection.execute("PRAGMA table_info(knowledge)")
+                }
+                workspace_schema_present = workspace_schema_present or (
+                    "workspace_id" in knowledge_columns
+                )
+            ledger_present = "schema_migrations" in tables
+            migration_rows = (
+                connection.execute("SELECT version, name FROM schema_migrations").fetchall()
+                if ledger_present else []
+            )
+            workspace_migration_reached = any(
+                int(row["version"]) >= 5 for row in migration_rows
+            )
+            if workspace_schema_present or workspace_migration_reached:
+                return sql + " AND 0 = 1"
             if principal_id != OWNER_PRINCIPAL_ID:
                 return sql + " AND 0 = 1"
             return sql
