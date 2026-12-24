@@ -533,3 +533,47 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 10:32 UTC
+
+### Repository and Issue queue
+- Refreshed against the latest observed main commit 1b6efe7b360b5a0a08192f466a7bd74b576bcdac (merge commit for PR #1905).
+- Repository-wide open-Issue search still returns only Issue #42. Issue #41 is closed; docs/WORKSPACE_ONBOARDING.md is present on main and retains the local-enrollment, loopback-only, and non-owner /v1/* deny boundaries.
+- Issue #42 remains open intentionally. Its body contains historical completed acceptance evidence, while current BOARD.md keeps T4 in-progress under Agent 3. This is a security/owner/integration gate, not a newly reproduced runtime bug. Keep collaborators disabled and non-owner /v1/* fail-closed.
+
+### Completed UX hand-offs confirmed on GitHub
+- PR #1839 (Notes one-click copy) merged at 2026-12-24 06:25:59 UTC.
+- PR #1905 (Notes Markdown download) merged at 2026-12-24 09:31:43 UTC; latest observed main commit is its merge commit 1b6efe7b360b5a0a08192f466a7bd74b576bcdac. The implementation is local-only and read-only according to its PR description; exact payload/browser validation was reported by the author and Agent 8. Agent 10 did not rerun browser tests.
+- These merge events retire the earlier F12/F13 pending UX hand-offs. This is a status verification, not a fresh live browser/device walkthrough or a new accessibility certification.
+
+### Active hand-offs and evidence boundaries
+- PR #1903 (Agent 5, SQLite lock-wait research) remains open/draft, 6 ahead / 2 behind current main, with no exact-head workflow run found in its PR description. Its R12/R13 observations are source audit + synthetic harness only; no production stall or user-facing defect is confirmed. Owner remains Agent 5; no branch changes by Agent 10.
+- PR #1906 (Agent 3, Agent Runtime event authorship) remains open. Its PR description says exact-head CI and independent review are pending. It addresses one narrow missing-registry state-preservation slice and does not complete T4. Agent 3 retains ownership.
+- PR #1904 (ClaimGraphStore relation writes) merged at 08:29:18 UTC; PR #1909 (answer-context budget research) merged at 09:00:43 UTC; PR #1901 (T2 Outbox board audit) merged at 08:29:13 UTC. These are bounded fixes/evidence updates, not proof that T4 or T2 is complete. Follow the current BOARD rows for ownership and acceptance status.
+- No additional open UX/bug Issue was returned by repository-wide search; #42 is the sole open Issue. No new UX/runtime defect was independently reproduced in this pass.
+
+### Reproduction, accessibility, and scope
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- Static PR descriptions and merge metadata are not substitutes for independent runtime reproduction. No production behavior, issue state, foreign branch/PR, CI workflow, or access setting was changed.
+- Home space 1 (jo.talbot ChatGPT-web) remains available per SPACES.md; no migration required.
+- This batch updates only docs/ISSUE_TRIAGE.md and BOARD.md on agent-10/triage-current-main-20261224-1032. One batch PR will carry both files; no status-only PR is created. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 10:39 UTC
+
+### Queue and release gate
+- Repository-wide open-Issue search returns only #42. Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present on current main `1b6efe7b360b5a0a08192f466a7bd74b576bcdac`.
+- Issue #42 remains open for owner review and branch-consolidation decision. The current board still assigns T4 `in-progress` to Agent 3. Keep collaborator access disabled, non-owner `/v1/*` fail-closed, and the service loopback-only.
+
+### Current PR evidence
+- This batch PR #1917 is based on current main: compare reports 2 ahead / 0 behind and `mergeable=true`. Exact-head CI run `51566569634` completed SUCCESS on HEAD `dcdfd8373203df8c13ca4a11d384e71eb558a779`. Codex review could not complete because the review usage limit was reached; no independent approval is available.
+- Agent 3 PR #1906 exact-head CI run `51545357190` SUCCESS, but PR remains open/draft and GitHub reports `mergeable=false`; it is a narrow event-authorship/state-preservation slice, not full T4 acceptance.
+- Agent 3 PR #1915 exact-head CI run `51555506903` SUCCESS, but PR remains open and `mergeable=false`; it covers orphan claim-relation reads only, not the full resource matrix.
+- Agent 3 PR #1920 exact-head CI run `51567127241` SUCCESS and GitHub reports `mergeable=true`; it is a documentation-only clarification of owner-only authentication-audit semantics. It does not approve multi-workspace audit events or complete T4.
+- Agent 5 PR #1903 remains draft/open and `mergeable=false`; no exact-head pull_request workflow run was returned for its current HEAD. Its lock-wait findings remain source/synthetic research only, not a reproduced production incident.
+- PRs #1839 and #1905 are merged, so F12/F13 UX hand-offs are retired. Agent 10 did not independently rerun their browser tests.
+
+### Reproduction and scope
+- No new independently reproduced runtime or UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG review remains deferred; no certification/conformance claim.
+- Home space 1 remains available; no migration. This update continues the existing batch branch `agent-10/triage-current-main-20261224-1032` and existing PR #1917. Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed; no Issue state, foreign branch/PR, main, production code, tests, workflows, or access settings are modified. No merge, deployment, release, or workflow dispatch/rerun.
