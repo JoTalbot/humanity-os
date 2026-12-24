@@ -1050,11 +1050,12 @@ class KnowledgeStore:
                     }
                     if "workspace_id" not in actual_columns:
                         continue
-                    resource_id = (
-                        "record_id || ':' || CAST(revision AS TEXT)"
+                    resource_id_expression = (
+                        "resource.record_id || ':' || CAST(resource.revision AS TEXT)"
                         if table == "knowledge_revisions"
-                        else "document_id" if table == "document_sources"
-                        else "id"
+                        else "resource.document_id"
+                        if table == "document_sources"
+                        else "resource.id"
                     )
                     missing_authorship = connection.execute(
                         f'''SELECT 1
