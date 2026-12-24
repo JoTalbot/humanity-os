@@ -441,3 +441,46 @@ def test_claim_relation_creation_fails_closed_without_current_schema_authorship_
 
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM claim_relations").fetchone()[0] == 0
+
+
+
+def test_claim_relation_reads_fail_closed_when_relation_or_endpoint_authorship_is_missing(tmp_path):
+    database = tmp_path / "claim-relation-orphan-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, "Workspace-visible source")
+    first = _create_claim(client, record["id"], "First public claim.").json()
+    second = _create_claim(client, record["id"], "Second public claim.").json()
+    relation_response = client.post("/v1/claim-relations", json={
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "Every graph resource needs its own authorship record.",
+    })
+    assert relation_response.status_code == 201
+    relation_id = relation_response.json()["id"]
+    graph = ClaimGraphStore(database)
+
+    # Public knowledge visibility must not compensate for a missing relation
+    # or endpoint-claim authorship row in a migrated workspace database.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'claim_relations' AND resource_id = ?",
+            (relation_id,),
+        )
+    assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
+
+    # Restore a valid edge, then remove one endpoint's authorship metadata.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES ('claim_relations', ?, 'workspace:local-owner',
+                         'system', NULL, 'workspace', '2026-12-24T00:00:00+00:00')""",
+            (relation_id,),
+        )
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'claims' AND resource_id = ?",
+            (first["id"],),
+        )
+    assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
