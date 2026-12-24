@@ -1863,7 +1863,7 @@
 
 ## Итог исследовательского батча — 2026-12-24 02:28 UTC, агент №5
 
-- space: 5 -> 5; домашнее пространство ChatGPT проекта «i» доступно, миграция не требуется. Перечитаны `BOARD.md` и `SPACES.md`; проверены открытые Agent 5 research PR. Текущие исследования по Model Gateway timeout/admission, parser cancellation, upload/response buffering, FTS5 и retrieval robustness не дублировались.
+- space: 3 -> 3; домашнее пространство dedsinfo ChatGPT-web доступно по SPACES.md, миграция не требуется. Перечитаны `BOARD.md` и `SPACES.md`; проверены открытые Agent 5 research PR. Текущие исследования по Model Gateway timeout/admission, parser cancellation, upload/response buffering, FTS5 и retrieval robustness не дублировались.
 - Свежий main на старте батча: `3a679d0a33502533e0450abcec6478fd5a7d2947`. Source audit: `DocumentStore.search()` ограничен 50 кандидатами и упорядочивает их по `documents.created_at DESC, chunk.ordinal ASC`; `AnswerContextBuilder.build()` greedily применяет max_chunks=8, per_document_limit=3 и character budget. Provider-backed `DocumentAnswerService` использует отдельный `prepare_context()`; этот benchmark не распространяет выводы на этот маршрут.
 - Создана собственная ветка `agent-5/research-answer-context-packing-20261224-0225`. Добавлены `benchmarks/probe_answer_context_packing.py` и `docs/research/ANSWER_CONTEXT_PACKING.md`.
 - Эксперимент: 10 синтетических документов × 5 кандидатов, 20 вручную размеченных релевантных фрагментов, 8 passages / 640 chars, per-document limit 3. Greedy: 3 выбранных документа, 6/20 релевантных фрагментов, Recall@8 0.30. Round-robin baseline: 8 документов, 8/20 релевантных фрагментов, Recall@8 0.40. Оба режима заполнили одинаковый budget.
