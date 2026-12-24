@@ -105,6 +105,15 @@ class AuthStore:
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
         with self._connect() as connection:
+            columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(auth_audit_events)"
+                )
+            }
+            if "workspace_id" not in columns:
+                raise PermissionError(
+                    "Audit event workspace scope is unavailable; refusing an unscoped write"
+                )
             connection.execute(
                 "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
                 (datetime.now(UTC).isoformat(), event_type, subject),
@@ -123,6 +132,10 @@ class AuthStore:
                     "PRAGMA table_info(auth_audit_events)"
                 )
             }
+            if "workspace_id" not in columns:
+                raise PermissionError(
+                    "Audit event workspace scope is unavailable; refusing an unscoped read"
+                )
             clauses: list[str] = []
             params: list[object] = []
             if before_id is not None:
