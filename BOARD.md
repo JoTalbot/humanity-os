@@ -2241,5 +2241,5 @@
 - Свежая рабочая ветка `agent-3/export-workspace-missing-scope-fail-closed-20261224` создана от текущего `main` на момент старта батча; base HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`.
 - Найден отдельный fail-closed пробел в `KnowledgeStore.export_workspace()`: если таблица текущей схемы теряла `workspace_id`, экспорт пропускал workspace-фильтр и мог читать строки вне выбранного workspace. Это касается и `auth_audit_events`: журнал не использует `resource_authorship`, но всё равно обязан быть workspace-scoped.
 - Добавлен preflight, который до чтения доменных строк требует `workspace_id` у каждой существующей экспортируемой таблицы в БД с `schema_migrations`. Добавлена regression на повреждённую таблицу `auth_audit_events` без workspace scope и документация.
-- Локальные pytest/Ruff не запускались: connector-only среда без checkout/test runner. Exact-head CI и независимое ревью обязательны; acceptance export/import и T4 не заявляются.
+- Локальные pytest/Ruff не запускались: connector-only среда без checkout/test runner. PR #1963 открыт; exact-head CI и независимое ревью обязательны; acceptance export/import и T4 не заявляются.
 - Изменения ограничены `store.py`, `tests/test_workspace_export_privacy.py`, `docs/FAIL_CLOSED_SECURITY.md`, `BOARD.md` в собственной ветке. `main`, чужие ветки, CI/workflows, доступы, deployment и merge не затрагивались.
