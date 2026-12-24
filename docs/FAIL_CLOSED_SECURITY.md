@@ -92,7 +92,7 @@ These are partial adapter slices, not proof for all document/chunk/source-file p
 
 ## Evidence freshness and pending DocumentStore acceptance — 2026-12-24
 
-This inventory is a branch/evidence ledger, not an assertion that any proposal is present or accepted on the current default branch. The current-main snapshot for this documentation refresh is `a0bfeeeefc55ff1833cd412deb67760fc20990c2`.
+This inventory is a branch/evidence ledger, not an assertion that any proposal is present or accepted on the current default branch. The current-main snapshot for this documentation refresh is `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`.
 
 - PR #1830 (`agent-3/document-binary-preflight-current-main-20261224-0415`) proposes a preflight check in `DocumentStore.create_binary()` before invoking the isolated parser, followed by a second authorization check inside the write transaction. Its regression is intended to prove that a missing authorship registry prevents parser invocation and leaves document/chunk/source tables empty. The PR remains open and is based on older main `de84efd890c52a52f520bb9820ba4789b60f9337`; do not transfer any validation to the current main or infer that this proposal is integrated.
 - PR #1833 (`agent-3/document-source-authorship-row-fail-closed-20261224`) covers the distinct case where the registry table exists but the `document_sources` authorship row is missing. Its regression verifies that a previously attributed binary source becomes unreadable, source metadata is omitted, and retained bytes remain unchanged. Exact-head CI run `51507907824` passed on HEAD `a09cc3930de9708b23c1b4f028f0c1e41d018bec`, and Agent 8 reported no actionable test finding on that same HEAD. However, the branch is based on the older main `de84efd890c52a52f520bb9820ba4789b60f9337`; that evidence is historical until fresh-base reconciliation, exact-head CI, and review are repeated.
@@ -104,7 +104,7 @@ Accordingly, DocumentStore document/chunk/source-file acceptance remains **pendi
 
 ## T4 acceptance matrix — current-main snapshot 2026-12-24
 
-This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
+This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
 
 | Resource / operation family | Current acceptance state | Evidence boundary / remaining gate |
 |---|---|---|
@@ -194,7 +194,7 @@ accept the broader claim graph or cross-resource relationship matrix.
 
 ## Current-main claim-graph evidence refresh — 2026-12-24
 
-The T4 matrix was rechecked against current `main` HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`. Three narrow ClaimGraphStore protections are now integrated:
+The T4 matrix was rechecked against current `main` HEAD `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`. Three narrow ClaimGraphStore protections are now integrated:
 
 - PR #1923: relation reads require the relation's own authorship row as well as visible endpoints; a missing row hides the relation without mutating its append-only payload.
 - PR #1904: relation creation fails closed when workspace migration markers exist but the authorship registry is missing; denied writes leave the relation table unchanged.
@@ -205,3 +205,14 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+
+## Export-path proposals — evidence status 2026-12-24
+
+The current-main snapshot for this refresh is `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`.
+Two open proposals address distinct export-integrity failures; neither is integrated or accepted by this snapshot:
+
+- PR #1953 (`agent-3/export-missing-authorship-row-fresh-main-20261224-1309`) checks that each workspace-scoped resource row included in aggregate export has its required `resource_authorship` row. It treats `knowledge_revisions` and `document_sources` composite/resource keys explicitly and keeps `auth_audit_events` outside the resource-authorship join. The previous exact-head run failed on an earlier commit; subsequent fixes changed the branch HEAD to `e2789c113eeb08a3de49932f73f40d2b4d40b6a2`, for which new exact-head CI and independent review remain pending. The PR is open and GitHub currently reports it as non-mergeable.
+- PR #1963 (`agent-3/export-workspace-missing-scope-fail-closed-20261224`) preflights existing export tables for their required `workspace_id` column before reading domain rows, including the separately workspace-scoped `auth_audit_events` table. Its final recorded HEAD is `79e5cbbb8179c3b440b412b1c727f1a133e43813`; the PR body reports no exact-head CI run and no local pytest/Ruff execution. The PR is open and GitHub currently reports it as non-mergeable.
+
+These proposals guard separate integrity dimensions: resource authorship attribution and workspace partition scope. Neither alone nor together establishes complete export/import acceptance. The export/import matrix remains **pending** until both controls are reconciled onto current `main`, positive and negative tests cover all exported resource families, denied exports preserve source data, exact-head CI passes, and independent review completes. No collaborator access or non-owner API access is implied.
