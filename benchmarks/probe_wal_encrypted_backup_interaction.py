@@ -46,7 +46,7 @@ def seed(path: Path, rows: int) -> None:
         db.commit()
 
 
-def validate_snapshot(path: Path) -> tuple[int, int]:
+def validate_snapshot(path: Path, initial_rows: int, batch_size: int) -> tuple[int, int]:
     with sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True) as db:
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         if integrity != "ok":
@@ -64,7 +64,7 @@ def validate_snapshot(path: Path) -> tuple[int, int]:
         commit_rows = db.execute(
             "SELECT batch, last_id FROM writer_commits ORDER BY batch"
         ).fetchall()
-        if any(batch != index or last_id > count for index, (batch, last_id) in enumerate(commit_rows, 1)):
+        if any(\n            batch != index or last_id != initial_rows + batch * batch_size\n            for index, (batch, last_id) in enumerate(commit_rows, 1)\n        ):
             raise RuntimeError("snapshot contains an inconsistent writer commit marker")
         return count, commits
 
@@ -168,7 +168,7 @@ def run_case(root: Path, name: str, initial_rows: int, writer_batches: int, batc
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rows", type=int, default=100_000)
-    parser.add_argument("--writer-batches", type=int, default=200)
+    parser.add_argument("--writer-batches", type=int, default=2_000)
     parser.add_argument("--batch-size", type=int, default=100)
     args = parser.parse_args()
     if args.rows < 1 or args.writer_batches < 1 or args.batch_size < 1:
