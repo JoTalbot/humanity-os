@@ -8,7 +8,7 @@ This follows the metadata-retention finding in Agent 5 PR #2057, but studies que
 
 ## Source audit
 
-On main snapshot `fcf9dbb3f948096f07ebd1a7c58a2d3fcd4541aa`:
+On main snapshot `90d013d0a1313b8432af0b7cfb67147a2fb8fb6b`:
 
 - Migration 5 creates `idx_resource_authorship_scope(workspace_id, actor_kind, actor_id, visibility)`.
 - The aggregate export guard filters the registry by `workspace_id` and contains an OR expression with personal-private resource checks plus system-authored event exceptions.
