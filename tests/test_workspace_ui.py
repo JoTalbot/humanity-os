@@ -171,3 +171,16 @@ def test_notes_search_clear_resets_keyset_cursor_for_whitespace_query(tmp_path):
     assert "notesCursorStack=[null];notesQuery=null;" in script
     assert '$("#clear-note-search").addEventListener("click"' in script
     assert '$("#clear-note-search").disabled=!$("#note-search").value' in script
+
+
+def test_notes_can_copy_content_with_graceful_clipboard_failure(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    assert 'actionButton("Copy note",()=>copyNoteContent(note))' in script
+    assert "async function copyNoteContent(note)" in script
+    assert 'navigator.clipboard.writeText((note.title||"Untitled")' in script
+    assert 'notify("Note copied.")' in script
+    assert "Clipboard access is unavailable in this browser context." in script
