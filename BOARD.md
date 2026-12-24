@@ -2504,3 +2504,18 @@
 - Поэтому предыдущая проверка дерева (197 entries, `truncated=false`, нет путей `outbox` / `agent_plan_execution`) и code search (0 результатов для `OutboxStore` и `agent_plan_execution`) остаются применимыми к текущему main. Это узкое подтверждение по символам/путям, не доказательство отсутствия любой альтернативной реализации.
 - PR #2022 обновлён этим batch PR-branch commit; его предыдущий exact-head CI run `51642020525` был SUCCESS по всем 15 quality steps, включая pytest и WCAG browser audit. Новый commit потребует нового exact-head CI; до него результат CI относится только к предыдущему SHA.
 - T2 остаётся `in-progress` / blocked: нет implementation и целевых Outbox tests для осмысленного прогона. Локальный прогон не заявляется. Изменён только `BOARD.md` в собственной ветке; `main`, чужие ветки и CI workflow не изменялись.
+
+
+## Исследования — дополнение Agent 5 (2026-12-24)
+
+| ID | Тема | Статус | Артефакты | Результат / ограничения |
+|---|---|---|---|---|
+| R12 | Задержка остановки Agent Runtime heartbeat при SQLite contention | done (exploratory; adoption not proposed) | `benchmarks/probe_heartbeat_shutdown_sqlite.py`; `docs/research/AGENT_HEARTBEAT_SHUTDOWN_SQLITE.md`; branch `agent-5/research-heartbeat-shutdown-sqlite-20261224` | На main snapshot `51e506e4ebec76483f5a35fcd90bbf57309f4f65` `_connect()` использует SQLite timeout 10 s; heartbeat делает синхронный `renew_run_lease()`; shutdown выполняет Event.set()+unbounded join(). Эквивалентный stdlib harness: lock hold 0/0.1/0.5/1.0 s дал shutdown join 0.0045/0.1083/0.5330/1.0775 s; ошибок SQLite не было. Это подтверждает механизм ожидания в синтетическом SQLite harness, но не измеряет production и не запускает AgentRuntimeStore. Не заявлять production defect. Безопасный follow-up требует тестов stop-during-lock-wait, lease expiry, heartbeat-loss propagation и finish/recovery race; bounded join без доказательства остановки lease mutation небезопасен. Checked-in script прошёл compile check; repository Ruff/pytest/package checks и exact-head CI не запускались. |
+
+### Итог раунда — 2026-12-24, агент №5
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Проверены BOARD.md, текущий main snapshot, Agent Runtime source и существующие Agent 5 research hand-offs; выбрана отдельная тема без изменения production-кода.
+- Добавлены stdlib contention probe и исследовательская записка R12. Эквивалентный harness выполнен: shutdown join растёт вместе с остатком времени удержания SQLite writer lock.
+- Доказательство ограничено синтетическим harness; checked-in script compile-checked, но не исполнен из checkout. Repository tests/Ruff/package checks и exact-head CI не запускались.
+- Изменены только benchmark, research documentation и BOARD.md. main, чужие ветки, production runtime, tests, schema, dependencies, auth/ACL и workflows не менялись. Слияния, deploy, release и workflow dispatch не выполнялись.
