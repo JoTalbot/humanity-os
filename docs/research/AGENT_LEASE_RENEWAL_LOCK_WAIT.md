@@ -26,6 +26,19 @@ The key metric is not whether UPDATE returned one affected row. It is the persis
 
 A possible production correction is to acquire the writer lock first and then compute the renewal timestamp and expiry, keeping the ownership predicate and update in the same transaction. That is a design candidate only; it needs focused tests for expiry boundaries, lock waits, recovery races, and side-effect transaction behavior before implementation. Do not change the lease policy or duration based on this synthetic probe.
 
+## Executed result (Python 3.13.5 / SQLite 3.46.1)
+
+The committed script was executed against the four configured lock-wait scenarios. All four UPDATEs affected one row:
+
+| Requested lock wait | Observed wait | Remaining lease | Expiry already past |
+|---:|---:|---:|---|
+| 0 s | 0.003 s | 5.997 s | no |
+| 1 s | 1.034 s | 4.965 s | no |
+| 4 s | 4.039 s | 1.961 s | no |
+| 7 s | 7.045 s | -1.045 s | yes |
+
+The over-lease scenario is the important counterexample: the SQL update succeeded, but the newly persisted expiry was already in the past when the worker read it back. These are single-run synthetic measurements, not stable latency estimates.
+
 ## Evidence limits
 
 - The script is an SQL-equivalent model and does not instantiate `AgentRuntimeStore`.
