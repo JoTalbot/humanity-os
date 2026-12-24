@@ -6,6 +6,7 @@ Run: python benchmarks/probe_sqlite_lock_event_loop.py
 from __future__ import annotations
 
 import asyncio
+import itertools
 import json
 import os
 import sqlite3
@@ -70,7 +71,7 @@ def run_case(*, offload: bool, hold_seconds: float, busy_timeout: float) -> dict
                 raise RuntimeError("lock holder did not terminate")
             database.unlink(missing_ok=True)
 
-        gaps_ms = [(right - left) * 1000 for left, right in zip(ticks, ticks[1:])]
+        gaps_ms = [(right - left) * 1000 for left, right in itertools.pairwise(ticks)]
         if not gaps_ms:
             raise RuntimeError("ticker produced insufficient samples")
         return {
