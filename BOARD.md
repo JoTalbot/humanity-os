@@ -2612,3 +2612,6 @@
 - Обновлена `docs/FAIL_CLOSED_SECURITY.md`. PR #2050 переиспользуется; отдельный PR не создаётся.
 - Предыдущий exact-head CI run `51654730918` завершился FAILURE на SHA `3d4b7f2629ae50f19b070c83b70586443641b7de`; он не относится к новому HEAD. Локальные тесты в connector-only среде не запускались. Новый exact-head CI и независимое re-review обязательны.
 - T4 остаётся in-progress. Non-owner `/v1/*` deny, loopback-only и disabled collaborators сохранены. `main`, чужие ветки, workflows, access settings, deployment и release не изменялись.
+
+
+- CI diagnosis follow-up: inspected failed run `51654730918` (SHA `3d4b7f2629ae50f19b070c83b70586443641b7de`): Ruff and JS syntax passed; pytest had 2 failures because the test attempted to INSERT migration version 6 although the fixture already contained version 6 (506 passed, 2 failed). Corrected the tests to reuse the existing v6 row and only remove the v5 row / corrupt its marker. This is a test-fixture defect, separate from the P1 predicate. Latest commit `4a037b45960bf895987152ee7544647c283e27f6`; exact-head CI has not yet been confirmed.
