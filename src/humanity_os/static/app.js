@@ -423,5 +423,23 @@ function setActiveWorkspaceTab(tab,{persist=true,loadContent=true}={}){
  if(tab==="members")loadPeopleAccess();
 }
 document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>setActiveWorkspaceTab(button.dataset.tab||button.dataset.openTab)));
+const workspaceTabNavigation=document.querySelector(".tabs");
+workspaceTabNavigation.addEventListener("keydown",event=>{
+ if(event.altKey||event.ctrlKey||event.metaKey)return;
+ const current=event.target instanceof Element?event.target.closest("[data-tab]"):null;
+ if(!current||!workspaceTabNavigation.contains(current))return;
+ const tabs=Array.from(workspaceTabNavigation.querySelectorAll("[data-tab]"));
+ const index=tabs.indexOf(current);
+ let nextIndex;
+ if(event.key==="ArrowRight")nextIndex=(index+1)%tabs.length;
+ else if(event.key==="ArrowLeft")nextIndex=(index-1+tabs.length)%tabs.length;
+ else if(event.key==="Home")nextIndex=0;
+ else if(event.key==="End")nextIndex=tabs.length-1;
+ else return;
+ event.preventDefault();
+ const next=tabs[nextIndex];
+ next.focus();
+ setActiveWorkspaceTab(next.dataset.tab);
+});
 setSignedIn(false);
 })();
