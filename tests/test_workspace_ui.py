@@ -210,6 +210,8 @@ def test_workspace_ui_supports_authenticated_pdf_docx_upload_and_opt_in_ocr(tmp_
     assert 'accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"' in html
     assert 'id="document-ocr" type="checkbox" disabled' in html
     assert "Maximum 10 MiB" in html
+    assert "TXT, Markdown, PDF and DOCX" in html
+    assert "Add text, Markdown, PDF, or DOCX source files." in html
     assert 'if(options.body!==undefined&&!(options.body instanceof Blob))' in script
     assert 'api("/v1/documents/file?"+params.toString()' in script
     assert 'headers:{"Content-Type":mediaType}' in script
