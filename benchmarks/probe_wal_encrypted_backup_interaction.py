@@ -69,7 +69,10 @@ def validate_snapshot(
         commit_rows = db.execute(
             "SELECT batch, last_id FROM writer_commits ORDER BY batch"
         ).fetchall()
-        if any(\n            batch != index or last_id != initial_rows + batch * batch_size\n            for index, (batch, last_id) in enumerate(commit_rows, 1)\n        ):
+        if any(
+            batch != index or last_id != initial_rows + batch * batch_size
+            for index, (batch, last_id) in enumerate(commit_rows, 1)
+        ):
             raise RuntimeError("snapshot contains an inconsistent writer commit marker")
         return count, commits
 
