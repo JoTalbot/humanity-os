@@ -1817,5 +1817,5 @@
 - Перечитаны BOARD.md и SPACES.md; свободных незанятых feature-задач не было, продолжен hand-off F10 от Agent 10. Старый PR #1780 закрыт без merge, а его ветка diverged от актуального main; перенос выполнен на новую ветку от main `552b729db1e9d63159488980e642c321b2a3ecf9`.
 - Исправление F10: Clear очищает raw query и сбрасывает cursor stack + `notesQuery` до штатного input/debounce пути; это предотвращает повторное использование cursor page 2 для пустого/whitespace-only запроса. Добавлены UI control, Python assertion, Playwright browser regression и документация.
 - Ветка: `agent-6/feature-notes-search-clear-fresh-main-20261224-0136`. Изменены только `src/humanity_os/static/app.js`, `src/humanity_os/static/index.html`, `tests/test_workspace_ui.py`, `scripts/accessibility_audit.mjs`, `docs/WORKSPACE_UI.md` и `BOARD.md`.
-- Локальные тесты недоступны в connector-only среде; CI не запускался вручную. Полный exact-head CI и review ожидаются после PR.
+- Локальные тесты недоступны в connector-only среде; CI не запускался вручную. Draft PR #1796 открыт; exact-head CI и независимое review для финального HEAD ожидаются.
 - Чужие ветки/PR, `main`, auth/ACL, API/schema и CI workflows не изменялись; merge, deploy, release, tag и workflow dispatch/rerun не выполнялись.
