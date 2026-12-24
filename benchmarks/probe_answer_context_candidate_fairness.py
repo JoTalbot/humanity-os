@@ -108,7 +108,8 @@ def build(connection: sqlite3.Connection, candidate_window: int) -> dict:
 
 def percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
-    index = max(0, min(len(ordered) - 1, int((len(ordered) * fraction) + 0.999999) - 1))
+    nearest_rank = int((len(ordered) * fraction) + 0.999999)
+    index = max(0, min(len(ordered) - 1, nearest_rank - 1))
     return ordered[index]
 
 
@@ -155,6 +156,7 @@ def main() -> None:
     assert results[3]["selected_documents"] == 3
     assert all(item["selected_chunks"] <= MAX_CHUNKS for item in results)
 
+    connection.close()
     print(
         json.dumps(
             {
