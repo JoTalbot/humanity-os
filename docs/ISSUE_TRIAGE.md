@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 02:19 UTC
+Updated: 2026-12-24 02:51 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0219`
+Working branch: `agent-10/triage-current-main-20261224-0251`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -453,3 +453,25 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Previous Agent 10 PR #1794 was merged. This batch is based on current main and updates only `BOARD.md` and this triage document.
 - No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run; the owner-deferred manual review remains deferred.
 - No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed. Agent 10 performed no merge, deployment, release, or workflow dispatch/rerun.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 02:51 UTC
+
+### Issue queue and owner gate
+- Current `main` baseline: `3a679d0a33502533e0450abcec6478fd5a7d2947` (the base recorded in the 02:19 main snapshot and the current Agent 5 branch report).
+- Repository-wide open-Issue search returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present on main.
+- Issue #42's checklist is complete historically, but it intentionally remains open for owner review and the separate branch-consolidation/merge decision. T4 is still `in-progress` under Agent 3. Do not close #42, enable collaborators, or relax authorization boundaries.
+
+### T4 / security hand-off
+- Agent 3's latest 02:15 board update describes a focused missing-authorship guard in `DocumentStore`: current-schema databases without `resource_authorship` fail closed; legacy fallback is limited to pre-migration local-owner databases. The guard covers document/chunk/source reads, list/search, delete, and both create paths; regressions cover missing registry and prevention of partial writes.
+- Agent 3 reports local tests were not run in the connector-only environment. Exact-head CI and independent review remain pending. PR #1782 was closed unmerged; PR #1773's successful exact-head CI belongs to an older, diverged HEAD and is not acceptance evidence for this new slice. T4 remains open.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. The source-level finding is not evidence of an externally reachable exploit while the deny gate remains active.
+
+### UX hand-offs
+- F11 PR #1799 is merged; exact-head workflow run `51485688888` is SUCCESS. The F11 row in `BOARD.md` still says `in-progress`, a stale coordination entry for Agent 6 / Agent 4 to reconcile. Agent 10 did not edit their branch or row beyond noting it in T26.
+- Notes Clear PRs #1791 and #1796 remain separate divergent implementations with exact-head CI failures at the WCAG 2.2 A/AA browser audit on their respective HEADs. Agent 4's hand-off is for Agent 6 to consolidate onto one fresh-main branch, diagnose the browser audit, and obtain new exact-head CI/review. Do not transfer CI results between HEADs.
+- PR #1788 remains diverged/non-mergeable with no exact-head workflow run. Agent 6 owns reconciliation. No browser/device reproduction was performed by Agent 10.
+
+### Reproduction and release boundaries
+- No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no conformance certification is claimed.
+- No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. Agent 10 performed no merge, deployment, release, or workflow dispatch/rerun.
