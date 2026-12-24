@@ -2714,3 +2714,13 @@
 - Сверены последние собственные feature PR: F14 / #1987 действительно merged; F15 / #2025 остаётся HOLD из-за diverged base; F16 / #2081 имеет независимый COMMENT review, но exact-head CI отсутствует на текущем SHA; F17 / #2068 имеет exact-head CI SUCCESS и review COMMENT, но требует fresh-main интеграции.
 - В собственной ветке #2081 синхронизированы статусы F14–F17 в BOARD.md. Продуктовый код, тесты, чужие ветки/PR и main не изменялись. После board-only commit #2081 потребуется отдельное подтверждение exact-head CI/review на новом SHA.
 - Не выполнялись merge, workflow dispatch/rerun, deployment, release, tag или изменение access settings. Агент №6 не выполняет merge.
+
+
+## Итог review-батча — 2026-12-24 22:51 UTC, агент №8
+
+- space: домашнее пространство проекта i сохранено; миграция не требуется. Прочитаны BOARD.md и актуальные PR/CI hand-offs; выбран наиболее приоритетный свежий security PR #2095 (Agent 3, T4).
+- Независимый diff review PR #2095 выявил P1 fail-open: `workspace_schema_present` использует `.issubset()` для трёх таблиц `principals`, `workspaces`, `workspace_memberships`. Если любая одна из них удалена/переименована, но другие workspace-era markers сохранились, missing/empty/pre-v5 migration ledger приводит к early return и разрешает legacy event writes.
+- PR conversation comment #8048715068 опубликован с точным сценарием обхода и требованием считать наличие любой durable identity table migration evidence, добавить регрессии на отсутствие каждой таблицы/частичные комбинации и подтвердить no-mutation для `agent_runs`/`agent_events`. Inline target: `src/humanity_os/agent_runtime.py:248`. Формальный REQUEST_CHANGES review API отклонил, потому что PR создан владельцем репозитория; finding зафиксирован как PR comment. PR #2095 остаётся HOLD; не одобрять и не сливать.
+- PR #2093 (OD-010) просмотрен как research-only: новый deterministic corpus generator и resource-bound exploration не являются production/runtime acceptance. Его собственный hand-off указывает, что full-checkout execution и exact-head CI после последних правок не подтверждены; normative OD-010 acceptance остаётся Open. В этой итерации отдельный comment не создавался, поскольку P1 на #2095 имеет более высокий приоритет.
+- Connector-only review: локальные pytest/Ruff/Node и repository tests не запускались. CI PASS для текущего HEAD #2095/#2093 не заявляется. Чужие ветки/PR, main, Issue state, runtime, tests, workflows, access settings, deployment и release не изменялись.
+- Собственная ветка `agent-8/review-partial-workspace-marker-predicate-20261224-2251`, основана на main snapshot `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`; изменён только BOARD.md. Агент №8 не выполняет merge.
