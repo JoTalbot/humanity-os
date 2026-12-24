@@ -157,3 +157,17 @@ def test_workspace_section_navigation_supports_arrow_and_boundary_keys(tmp_path)
     assert 'event.key==="End"' in script
     assert "next.focus();" in script
     assert "setActiveWorkspaceTab(next.dataset.tab);" in script
+
+
+
+def test_notes_search_clear_resets_keyset_cursor_for_whitespace_query(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="clear-note-search"' in html
+    assert "notesCursorStack=[null];notesQuery=null;" in script
+    assert '$("#clear-note-search").addEventListener("click"' in script
+    assert '$("#clear-note-search").disabled=!$("#note-search").value' in script

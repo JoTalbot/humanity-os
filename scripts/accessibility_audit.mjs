@@ -263,6 +263,64 @@ async function verifyNotesSearchShortcut() {
 }
 
 
+async function verifyNotesSearchClear() {
+  await page.route("**/v1/knowledge?*", async route => {
+    const url = new URL(route.request().url());
+    const cursor = url.searchParams.get("cursor");
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [], next_cursor: cursor ? "page-three" : "page-two" })
+    });
+  });
+  await page.locator('[data-tab="notes"]').click();
+  const search = page.locator("#note-search");
+  const clear = page.locator("#clear-note-search");
+  const next = page.locator("#notes-next");
+  if (!(await clear.isDisabled())) throw new Error("Clear search must start disabled when the query is empty.");
+  await page.waitForFunction(() => !document.querySelector("#notes-next")?.disabled);
+  const pageTwoRequest = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && url.searchParams.get("cursor") === "page-two";
+  });
+  await next.click();
+  await pageTwoRequest;
+  // Network response completion precedes the application render continuation.
+  // Wait for the rendered page boundary before typing to avoid racing that state update.
+  await page.waitForFunction(() =>
+    document.querySelector("#notes-page")?.textContent === "Page 2" &&
+    !document.querySelector("#notes-next")?.disabled
+  );
+  await search.fill("   ");
+  if (await search.inputValue() !== "   ") {
+    throw new Error("The browser did not preserve the whitespace-only search value.");
+  }
+  // Whitespace normalizes to the already-empty query, so it must not issue
+  // a redundant page-two request. Wait for the control state, not the network.
+  await page.waitForFunction(() =>
+    document.querySelector("#clear-note-search")?.disabled === false &&
+    document.querySelector("#notes-page")?.textContent === "Page 2"
+  );
+  if (await clear.isDisabled()) throw new Error("Clear search must remain available for whitespace-only input.");
+  const clearedRequest = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && response.request().method() === "GET" &&
+      !url.searchParams.has("q") && !url.searchParams.has("cursor");
+  });
+  await clear.click();
+  await clearedRequest;
+  // The response can arrive before loadNotes() finishes updating the DOM.
+  await page.waitForFunction(() => document.querySelector("#notes-page")?.textContent === "Page 1");
+  if (await search.inputValue() !== "" || !(await clear.isDisabled()) ||
+      !(await search.evaluate(element => document.activeElement === element)) ||
+      (await page.locator("#notes-page").textContent()) !== "Page 1") {
+    throw new Error("Clear search did not reset whitespace-only input, pagination, and keyboard focus.");
+  }
+  await page.unroute("**/v1/knowledge?*");
+  console.log("Browser Notes search regression passed: clear resets whitespace-only queries, keyset pagination, and keyboard focus.");
+}
+
+
 async function verifyRememberedWorkspaceTab() {
   await page.locator('[data-tab="documents"]').click();
   await page.locator("#tab-documents").waitFor({ state: "visible" });
@@ -403,6 +461,7 @@ try {
   await audit("overview");
   await verifyWorkspaceTabArrowNavigation();
   await verifyNotesSearchShortcut();
+  await verifyNotesSearchClear();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
