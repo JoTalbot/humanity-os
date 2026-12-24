@@ -10,6 +10,7 @@ import json
 import random
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -61,10 +62,22 @@ def build_vectors() -> dict[str, list[dict[str, str]]]:
             "sha256": hashlib.sha256(raw).hexdigest(),
         })
 
+    malformed_escape = r'{"x":"\x"}'
+    lone_surrogate = r'{"x":"\ud800"}'
+    try:
+        json.loads(malformed_escape)
+    except json.JSONDecodeError:
+        pass
+    else:
+        raise AssertionError("malformed-escape fixture is not malformed JSON")
+    decoded_surrogate = json.loads(lone_surrogate)
+    if ord(decoded_surrogate["x"]) != 0xD800:
+        raise AssertionError("lone-surrogate fixture does not decode to U+D800")
+
     invalid_bases = (
         '{"x":-1}', '{"x":-0}', '{"x":1.0}', '{"x":1e0}',
         '{"x":9007199254740992}', '{"ключ":1}', '{}{}',
-        r'{"x":"\x"}', r'{"x":"\ud800"}', '{"x":NaN}',
+        malformed_escape, lone_surrogate, '{"x":NaN}',
         '{"x":01}', '{"x":+1}', '{"x":true,}', '[1,]',
     )
     rejected = []
@@ -115,7 +128,7 @@ def main() -> int:
             json.dumps(vectors, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         python_result = subprocess.run(
-            ["python", str(target / PYTHON_RUNNER.name)], cwd=target,
+            [sys.executable, str(target / PYTHON_RUNNER.name)], cwd=target,
             check=True, capture_output=True, text=True,
         )
         node_result = subprocess.run(
