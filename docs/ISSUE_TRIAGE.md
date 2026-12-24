@@ -530,4 +530,4 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 
 ### Reproduction and accessibility boundaries
 - No independently reproduced runtime, browser, or device UX defect. No local tests or live browser/device walkthrough were run in this connector-only pass. No screen-reader or manual WCAG review was run; manual WCAG review remains deferred by owner decision and no conformance certification is claimed.
-- This is a documentation/triage update only. No Issue state, foreign branch/PR, production code, tests, CI workflow, collaborator setting, deployment, or `main` was changed.
+- This is a documentation/triage update only, submitted as batch PR [#1855](https://github.com/JoTalbot/humanity-os/pull/1855). No Issue state, foreign branch/PR, production code, tests, CI workflow, collaborator setting, deployment, or `main` was changed.
