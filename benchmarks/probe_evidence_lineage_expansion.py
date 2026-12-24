@@ -35,15 +35,16 @@ def make_records(shape: str, record_count: int, sources_per_record: int):
     for record_index in range(record_count):
         record_id = f"knowledge-{record_index}"
         sources = []
+        root_count = max(1, (sources_per_record + 1) // 2)
         for source_index in range(sources_per_record):
-            if source_index == 0:
+            if source_index == 0 or (shape == "dense-dag" and source_index < root_count):
                 parents = []
             elif shape == "chain":
                 parents = [f"source-{source_index - 1}"]
             elif shape == "star":
                 parents = ["source-0"]
             else:
-                parents = [f"source-{parent}" for parent in range(source_index)]
+                parents = [f"source-{parent}" for parent in range(root_count)]
             edge_count += len(parents)
             sources.append(SimpleNamespace(
                 id=f"source-{source_index}",
