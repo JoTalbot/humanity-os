@@ -45,7 +45,7 @@ The shared vectors now have two independent executable implementations, includin
 A new standalone probe, `benchmarks/probe_od010_deterministic_fuzz.py`, generates a fixed-seed corpus and runs the two checked-in raw-byte runners in isolated temporary directories:
 
 - 500 accepted nested values: ASCII-key objects, arrays, null/boolean values, non-negative safe integers, Unicode scalar strings, control characters, and escaped quotes/backslashes.
-- 300 rejected grammar/profile mutations: negative and fractional numbers, exponent notation, unsafe integers, non-ASCII keys, trailing values, malformed escapes, lone surrogates, invalid constants, leading zeros, and malformed structures.
+- 300 rejected grammar/profile mutations: negative and fractional numbers, exponent notation, unsafe integers, non-ASCII keys, trailing values, malformed escapes, lone surrogates, invalid constants, leading zeros, and malformed structures. Every third mutation is wrapped as a nested object value, preserving a valid outer JSON structure where the inner mutation itself is valid JSON.
 - 100 malformed UTF-8 byte sequences, represented as hex.
 - 100 duplicate-key cases, split between root and nested objects.
 
@@ -54,3 +54,8 @@ The corpus is deterministic (`seed=20261224`) and reports a separate summary for
 **Evidence limitation:** the checked-in fuzz script was not executed from a full repository checkout in this batch; the local run used reconstructed copies of the current-main runner source. The checked-in script is intended to run the actual repository runner files in a full checkout. Exact-head CI for the new probe remains pending. The deterministic 1,000-case corpus is finite, not grammar-complete fuzzing, a property-based proof, a security audit, or production protocol acceptance.
 
 OD-010 remains open. No production runtime, envelope schema, authenticated principal/workspace binding, authorization, replay handling, dispatch, PICKLANG/WEAVE implementation, dependencies, CI workflow, or external action is changed or accepted by this research.
+
+
+### Nested mutation coverage correction
+
+The deterministic generator wraps every third negative base document as `{"outer": <document>}`. This exercises profile violations beneath a valid parent object (for example, a nested non-ASCII key or negative integer) instead of accidentally manufacturing a malformed outer object by textual key replacement. Mutations that are themselves malformed JSON remain malformed after wrapping and continue to exercise parser rejection.
