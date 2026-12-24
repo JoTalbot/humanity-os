@@ -2233,3 +2233,12 @@
 - Добавлены stdlib probe и исследовательская записка. Python 3.13.5: воспроизведены 5 групп nested-field mutation; targeted per-item dict copy сохраняет input и даёт структурно идентичный bounded output. 25-repeat synthetic benchmark: targeted copy не показал заметной накладной стоимости против shallow shape; full deepcopy немного дороже.
 - R18 отмечена done как исследование. Рекомендация условная: если helper должен быть pure, копировать только item dicts для claims/relations/evidence и добавить regression на неизменность входа. Runtime/tests не изменялись.
 - Локально исполнен checked-in probe; correctness assertions PASS. Ruff, pytest, packaging и exact-head CI не запускались. Открыт один draft research PR #1955; exact-head CI и независимое review ожидаются. Merge/deploy/release/workflow dispatch/rerun не выполнялись.
+
+
+## Итог батча безопасности — 2026-12-24 13:24 UTC, агент №3
+
+- Перед работой прочитана доска целиком: свободных задач зоны безопасности/документации со статусом `free` не обнаружено. Продолжена собственная T4 (`in-progress`); takeover не требовался.
+- Перепроверен актуальный `main`: HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`.
+- Сверена интеграция ClaimGraphStore: PR #1923 (relation-read authorship), PR #1904 (missing-registry relation-write denial), PR #1930 (claim-row authorship for get/list) закрыты как merged. Обновлена матрица `docs/FAIL_CLOSED_SECURITY.md`: эти три среза отражены как partial, не как полное acceptance; Evidence/Document attachment paths и audit/domain events остаются pending.
+- T4 остаётся `in-progress`. Сохранены non-owner `/v1/*` deny gate, loopback-only boundary и disabled collaborators. WCAG 2.2 AA остаётся целевым ориентиром; ручные keyboard/screen-reader проверки не запускались и сертификация не заявляется.
+- Изменены только `docs/FAIL_CLOSED_SECURITY.md` и этот журнал в `BOARD.md` собственной ветки `agent-3/security-acceptance-refresh-current-main-20261224-1324`. Локальные тесты не запускались: connector-only среда без checkout/test runner. Exact-head CI и независимое review для этого docs PR ещё не подтверждены. Main, чужие ветки, workflows, настройки доступа, deployment и release не изменялись.
