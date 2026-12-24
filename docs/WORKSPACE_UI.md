@@ -8,6 +8,7 @@ The FastAPI application serves a responsive single-page interface at `/` and sta
 - Knowledge note creation, listing, lexical search, editing, and deletion from the Notes workspace.
 - Immutable revision history browsing for each knowledge record; edits preserve prior snapshots and expose revision number, actor, timestamp, and change reason.
 - Bounded TXT/Markdown document ingestion and source-chunk search.
+- Authenticated PDF/DOCX file upload through the Documents workspace, capped at 10 MiB. PDF OCR is a separate opt-in checkbox; DOCX and ordinary PDF parsing do not enable OCR. Binary parsing remains in the existing isolated local worker and fails closed when its required isolation environment is unavailable.
 - Source navigation from document-library entries, search matches, prepared-context citations, and generated-answer citations. The viewer opens the exact indexed chunk, shows its character range, and maps overlapping PDF pages / DOCX paragraphs / table rows from stored parser provenance.
 - Open original PDF files in the browser viewer or download original DOCX files through an authenticated, hash-verified, no-store endpoint.
 - Explicit document deletion with confirmation. If memory references the document, the UI explains that memory text remains while source links are detached and audited.
@@ -28,7 +29,7 @@ Session management is available only through an authenticated browser session, n
 The interface must conform to WCAG 2.2 AA. Current implementation includes semantic headings and labels, keyboard focus indicators, live status announcements, reduced-motion handling, responsive layouts, and text-only rendering of untrusted source content. These are implementation measures, not proof of conformance. Track the complete automated, keyboard-only, screen-reader, contrast, reflow, focus, and target-size verification in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ## Limitations
-This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, multi-user roles, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
+This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Binary PDF/DOCX upload is available from the Documents workspace; files are sent only to the loopback application and are limited to 10 MiB. Account recovery, MFA, multi-user roles, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
 
 ## Knowledge list pagination
 The Notes workspace requests 30 knowledge records per page and follows the API-provided opaque `next_cursor`. Previous-page navigation reuses the cursor stack held only in the current page session; changing the search query resets pagination. The UI does not fetch all records eagerly or synthesize cursors. The page indicator reports the current page, while the count is explicitly limited to records shown on that page.
@@ -79,3 +80,8 @@ Each Notes record exposes a Copy note action that writes its title, a blank-line
 ## Downloading knowledge notes
 
 Each Notes record offers a Download Markdown action. It saves a UTF-8 `.md` file containing the note title as a Markdown heading followed by the complete note body. The filename is derived from the title with filesystem-unsafe characters replaced, bounded to 80 ASCII characters, and falls back to `knowledge-note.md` when the title has no usable characters. Downloading is performed locally in the browser and does not call an API, change the note, or create a revision.
+
+
+## Uploading PDF and DOCX sources
+
+Use the Documents workspace's **Upload PDF / DOCX** control to select an original PDF or DOCX file. The browser sends the file bytes directly to the authenticated local binary-ingestion endpoint; it does not convert the file into a text form or call an external service. Files larger than 10 MiB and unsupported extensions are rejected before upload, and the server independently enforces its own size and parser validation. The **Run OCR for scanned PDF pages** option is disabled for DOCX and unchecked by default; OCR runs only when explicitly selected for a PDF. PDF/DOCX parsing continues to use the isolated worker and fails closed if the required isolation facilities are unavailable. A successful upload appears in the document library with its indexed chunks and provenance metadata.
