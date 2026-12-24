@@ -90,7 +90,7 @@ def main() -> None:
             "Synthetic deterministic fixtures, not OCR engine output.",
             "The bootstrap resamples pages and assumes pages are independent sampling units.",
             "No language, scanner, document-family, or within-document clustering is modeled.",
-            "Macro CER and page failure rate supplement, but do not replace, conventional micro CER.",
+            "Macro/page-failure metrics supplement conventional micro CER.",
         ],
     }, indent=2))
 
