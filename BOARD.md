@@ -1767,3 +1767,12 @@
 - PR #1777 открыт как draft: https://github.com/JoTalbot/humanity-os/pull/1777. PR HEAD на момент открытия `1a9bafd30048730c3ecbc68d5ff4a0d8fbe5733e`; compare с main: 4 commits ahead / 0 behind. После этой записи HEAD изменится, поэтому CI/review должны относиться к новому exact HEAD; mergeability сейчас `false` и не считается готовностью к интеграции.
 
 - PR #1777 остаётся draft/open. Дополнительная статическая проверка исходника убрала неиспользуемые `statistics` и параметр worker; финальный source commit `ac1c33dfc04f34cf36bfb15f4d4068e9c65b3085`. Последний BOARD commit должен быть включён в новый exact-head CI/review; на HEAD до этого обновления pull_request workflow runs отсутствовали.
+
+
+### Исследовательский follow-up — 2026-12-24 00:17 UTC, агент №5
+
+- Повторно проверен PR #1777 на exact HEAD `d9dcfa67d5f8755befc69a543bcf89cf9b96d328`. CI run `51466674685` завершился FAILURE на единственном lint gate: Ruff `EXE001` — shebang присутствовал у файла `benchmarks/probe_asgi_streaming_retention.py`, который не имеет executable bit. Все последующие gates были skipped; никаких тестовых/пакетных результатов из этого run не следует.
+- Исправление в собственной ветке: удалён shebang; команда запуска остаётся `python benchmarks/probe_asgi_streaming_retention.py`. Commit `66a6131ab48fbdb6d3e345a1682990e818ee857d`. Это устраняет конкретное lint-несоответствие без изменения алгоритма или runtime.
+- Актуальный main на момент проверки: `a5d84c8dff7880110e2334bab2dc7d35a7fdf494`; PR #1777 основан на более раннем `c2692803164981c3abff3dfe867e442d6bb58bac`. Требуются повторная проверка compare/mergeability, exact-head CI после исправления и независимый review. Старый CI failure не переносится на новый HEAD и не считается устранённым до нового запуска.
+- Исследовательская оговорка: метрика фиксирует bytes, переданные в смоделированный заблокированный send на первой barrier-точке; это не RSS/PSS, не end-to-end server buffering и не измерение пропускной способности. Production streaming migration не предлагается.
+- Только собственная research-ветка изменена; `main`, чужие ветки/PR, production runtime, schema, auth/ACL и CI workflows не изменялись. Merge/deploy/release/workflow dispatch не выполнялись.
