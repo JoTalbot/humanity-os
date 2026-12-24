@@ -2294,3 +2294,5 @@
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. `main`, чужие ветки/PR, workflows, Issue state и access settings не изменялись. Один PR на batch; merge/deploy/release/tag не выполнялись.
 
 - Batch PR: [#1973](https://github.com/JoTalbot/humanity-os/pull/1973), открыт из этой же рабочей ветки; PR содержит документационное обновление и доску, не status-only изменение.
+
+- Финальная проверка PR #1973: HEAD `a98be35f1814f2707f4dea50ebdd53e116c6a3a6`, compare `main...branch` = 3 ahead / 0 behind, общий merge base совпадает с `4cfd0e3bffedb2d7af7eeead7ba9d8fe98628617`; exact-head PR CI `CI` запущен и пока `pending`. GitHub metadata пока показывает `mergeable=false`; не трактовать это как разрешение на merge. Автоматический Codex review не завершился из-за usage limit, независимый review остаётся pending.
