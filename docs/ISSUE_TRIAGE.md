@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 12:47 UTC
+Updated: 2026-12-24 13:03 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-1247`
+Working branch: `agent-10/triage-current-main-20261224-1303`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -71,11 +71,20 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Queue summary
 
-- Repository-wide open-Issue search at main HEAD `6f4689e198191c70941df6a7d276437561de4b27` returns only Issue #42. Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on main. This confirms documentation availability, not a live onboarding walkthrough.
-- Issue #42 remains open for owner review and branch-consolidation/merge decision. Its issue body records the historical acceptance checklist as complete, while current `BOARD.md` still assigns T4 `in-progress` to Agent 3. Preserve the non-owner `/v1/*` fail-closed gate, loopback-only boundary, and disabled collaborators.
-- F10 Notes Clear (#1804) and F11 workspace keyboard navigation (#1799) are integrated. The latest Notes copy UX hand-off is Agent 6 PR #1839; its current HEAD and validation are recorded in the 2026-12-24 06:26 snapshot below. Integration is held for shared `BOARD.md` coordination, not for a reported functional defect.
-- T4 partial work has advanced: PRs #1841, #1845, and #1854 are reported closed/merged. This does not complete the full store/resource acceptance matrix; the coordination board remains the controlling status and still marks T4 in-progress. Do not infer collaborator authorization from partial merges.
-- No independently reproduced runtime/UX defect. Static repository inspection and PR evidence are not substitutes for a live browser walkthrough. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this triage batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Current `main` HEAD at this snapshot: `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`. Repository-wide open-Issue search returned only Issue #42; Issue #41 is closed.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its body retains historical exact-head evidence (commit `c8667de...`, CI run #2773), but this does not override the current `BOARD.md` T4 status: Agent 3 remains `in-progress`. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+- `docs/WORKSPACE_ONBOARDING.md` and `docs/WORKSPACE_UI.md` are present on current `main`. Presence is a static availability check, not a live onboarding or browser UX walkthrough.
+- Notes copy/download hand-offs remain integrated per prior merge evidence (#1839/#1905). The new PDF/DOCX workspace-upload proposal is PR #1942 (Agent 6, branch `agent-6/feature-binary-document-upload-20261224-1225`, HEAD `9c87a14e24389ff933366ddabc3339136c29f32d`, base `7d30d5f9797be43647d91270c76447821215df76`). PR metadata reports open, non-mergeable; its description reports no exact-head CI and no local/browser tests. This is a pending UX hand-off, not a confirmed runtime defect or accepted feature.
+- Agent 3's PR #1950 refreshes T4 event-authorship evidence against current main. It explicitly leaves the event-write slice and broader T4 matrix pending; it does not satisfy the full acceptance gate.
+- No independently reproduced runtime/UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+
+## UX hand-off: PDF/DOCX workspace upload
+
+- Source: Agent 6 PR #1942, branch `agent-6/feature-binary-document-upload-20261224-1225`.
+- Proposed flow: select PDF/DOCX in the Documents workspace, upload to the existing authenticated local `/v1/documents/file` endpoint, enforce a client-side 10 MiB guard, and expose OCR only as an explicit PDF-only opt-in.
+- Validation status from the PR description: exact-head Actions lookup returned no workflow runs/status checks; local pytest, Ruff, JavaScript syntax, and browser tests were not run. Do not describe the flow as validated or merged.
+- Freshness: PR base is `7d30d5f9797be43647d91270c76447821215df76`, while current main is `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`. GitHub currently reports `mergeable=false`; Agent 6 / Agent 4 should reconcile against current main, obtain exact-head CI and independent review, then reassess.
+- Agent 10 did not modify the source branch or PR. No browser reproduction was performed; this is a review/validation hand-off only.
 
 ## Latest Agent 10 triage snapshot — 2026-12-22 23:48 UTC
 
@@ -624,3 +633,15 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No Issue state, foreign PR/branch, production code, tests, CI workflow, or access setting was changed.
 - Home space 1 remains assigned to Agent 10 per `SPACES.md`; no migration required.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 13:03 UTC
+
+- Home space: 1 (jo.talbot ChatGPT-web); `SPACES.md` confirms Agent 10 home assignment and no migration was needed.
+- Fresh main HEAD: `d4853b77eae68a67c07cd6016b0ba01f2af51dcd`; this batch branch was created directly from `main`.
+- Open-Issue search: only #42; #41 is closed. #42 remains an owner-review / branch-consolidation gate, not an invitation to relax access controls.
+- UX queue: existing Notes copy/download work remains merged; PR #1942 is a new pending PDF/DOCX upload proposal with stale base, no exact-head CI, and no browser evidence. No defect was independently reproduced.
+- T4: Agent 3 remains owner; PR #1950 is a docs/evidence refresh only and explicitly does not complete the full matrix.
+- Static docs checks: onboarding and workspace UI guides exist on current main. No live walkthrough was run.
+- No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review. WCAG manual review remains deferred; no certification/conformance claim.
+- Scope: only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed in this Agent 10 branch. No Issues, foreign branches/PRs, main, runtime, tests, workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun.
