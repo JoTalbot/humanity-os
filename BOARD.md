@@ -2369,3 +2369,11 @@
 - Зафиксированы необходимые follow-up gates: распознавание именно applied v5 migration row, empty/pre-v5 bootstrap regression, post-v5 missing-registry regression, state-preservation assertions для writes, exact-head CI и independent review. T4 остаётся in-progress; non-owner `/v1/*` deny gate, loopback-only и disabled collaborators сохраняются.
 - Exact-head CI для PR #1994: run #6235 / ID `51623959984` был `in_progress` на проверенном HEAD `812b9e00236c956dccb4ae26e441eac3c877c6e9`; итог не подтверждён, PASS не заявляется. PR metadata на последней проверке: open, mergeable=true.
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке `agent-3/security-docs-migration-marker-correction-20261224`. Runtime, tests, workflows, main, чужие ветки/PR не изменялись; тесты локально не запускались, workflow не dispatch/rerun, merge/deploy/release не выполнялись.
+
+
+## Итог security/docs follow-up — 2026-12-24 16:29 UTC, агент №3
+
+- Продолжена собственная ветка `agent-3/security-docs-migration-marker-correction-20261224` и существующий PR #1994; новый PR не открывался.
+- Устранены оставшиеся противоречия в `docs/FAIL_CLOSED_SECURITY.md`: общая T4 инструкция, workspace-export раздел и ClaimGraphStore relation-creation раздел теперь используют один критерий — applied row версии 5 `resource_authorship_registry`, а не факт существования таблицы `schema_migrations`.
+- Явно отделено требуемое поведение от фактической реализации: migration-5 predicates и bootstrap/post-migration regressions остаются отдельными implementation gates. Документация не объявляет KnowledgeStore, ClaimGraphStore или export adapter принятыми.
+- Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. Локальные тесты недоступны; CI для нового HEAD не подтверждён. Main, чужие ветки/PR, runtime, tests, workflows и access settings не изменялись; merge/deploy/release не выполнялись.
