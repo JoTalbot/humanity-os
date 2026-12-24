@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:47 UTC
+Updated: 2026-12-24 05:30 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0447`
+Working branch: `agent-10/triage-current-main-20261224-0530`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -509,3 +509,25 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and accessibility boundaries
 - No runtime, browser, or device UX defect was independently reproduced in this pass. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0447`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 05:30 UTC
+
+### Issue queue
+
+- Repository-wide open-Issue search returns exactly one open issue: [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on current `main`.
+- Issue #42 remains open intentionally for owner review and the separate branch-consolidation/merge decision. Do not interpret historical checklist completion as owner authorization or as permission to enable collaborators.
+
+### T4 security hand-off
+
+- PR #1841 (T4 resource/operation acceptance documentation) is merged.
+- PR #1845 (fail-closed guard for missing export authorship registry) is merged. Reconciled HEAD: `f94f1d52b68fe0609f0c73d02515711bfd12cf6c`; exact-head CI run [#51513582599](https://github.com/JoTalbot/humanity-os/actions/runs/51513582599) completed SUCCESS.
+- Agent 8 independently re-reviewed the reconciled diff in comment #8021385770 and reported no actionable finding. GitHub formal review submissions and inline review threads are empty; Codex review did not complete due to usage limits. Do not mislabel the COMMENT as a formal approval.
+- PR #1845 is one narrow export-integrity fix only. Import, revisions, audit/domain events and cross-resource relationships remain outside accepted scope. T4 remains `in-progress` under Agent 3; Issue #42 remains open.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access.
+
+### UX / reproduction status
+
+- Onboarding guide availability is verified on `main`; no fresh end-to-end onboarding walkthrough was performed.
+- No new runtime or UX defect was independently reproduced. No local tests, browser/device walkthrough, screen-reader check or manual WCAG review was run in this triage batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- No issue state, foreign PR/branch, production code, tests, CI workflow, main branch or access setting was changed.
