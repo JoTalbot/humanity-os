@@ -226,12 +226,21 @@ class AgentRuntimeStore:
     @staticmethod
     def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
         """Reject unattributed Agent Runtime events in workspace-schema databases."""
-        authorship_migration = connection.execute(
-            """SELECT 1 FROM schema_migrations
-               WHERE version = 5 AND name = 'resource_authorship_registry'"""
-        ).fetchone() if connection.execute(
+        migration_ledger = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-        ).fetchone() is not None else None
+        ).fetchone()
+        authorship_migration = None
+        if migration_ledger is not None:
+            authorship_migration = connection.execute(
+                "SELECT name FROM schema_migrations WHERE version = 5"
+            ).fetchone()
+            if (
+                authorship_migration is not None
+                and authorship_migration["name"] != "resource_authorship_registry"
+            ):
+                raise PermissionError(
+                    "Agent Runtime events require a valid resource authorship migration marker"
+                )
         authorship = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
@@ -413,9 +422,8 @@ class AgentRuntimeStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            # Startup may run before the coordinated domain migrations install
-            # resource_authorship. Enforce the guard at the event append below,
-            # inside this transaction, so a denied recovery rolls back its row update.
+            # Check migration-history integrity before recovery can mutate run state.
+            self._require_event_authorship_registry(connection)
             candidates = connection.execute(
                 """SELECT id, workspace_id, initiating_principal_id FROM agent_runs
                    WHERE status = 'running'
