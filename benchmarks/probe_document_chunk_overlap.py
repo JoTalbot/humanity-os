@@ -22,7 +22,7 @@ def chunk_ranges(content: str) -> list[tuple[int, int]]:
     while start < length:
         end = min(start + CHUNK_SIZE, length)
         if end < length:
-            boundary = content.rfind("\\n", start + CHUNK_SIZE // 2, end)
+            boundary = content.rfind("\n", start + CHUNK_SIZE // 2, end)
             if boundary > start:
                 end = boundary + 1
         ranges.append((start, end))
@@ -37,7 +37,7 @@ def corpus(characters: int, line_width: int | None) -> str:
         return "x" * characters
     if line_width < 2:
         raise ValueError("line width must be at least 2")
-    return (("\\n" + "x" * (line_width - 1)) * (characters // line_width + 2))[:characters]
+    return (("\n" + "x" * (line_width - 1)) * (characters // line_width + 2))[:characters]
 
 
 def measure(characters: int, line_width: int | None) -> dict[str, int | float | str | None]:
