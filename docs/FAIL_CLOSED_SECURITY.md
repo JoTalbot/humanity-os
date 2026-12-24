@@ -190,3 +190,10 @@ claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
 they do not fall back to parent visibility or owner identity. The append-only
 claim payload remains unchanged. This is a narrow read-path guard and does not
 accept the broader claim graph or cross-resource relationship matrix.
+
+
+## Workspace export requires complete authorship rows
+
+A present resource_authorship registry is not sufficient if an individual attribution row has been deleted while its domain row remains. Before serializing an aggregate workspace export, the store now verifies that every workspace-scoped row in each exported resource table has a matching authorship row in the same workspace. Revision rows use the composite record_id:revision key; document-source rows use document_id. Missing attribution raises PermissionError. The check is read-only and does not repair or mutate source data.
+
+The focused regression removes the authorship row for an existing private knowledge record, verifies export denial, and confirms that both the source payload and missing-attribution state remain unchanged. This closes only this export gap; full export/import and T4 acceptance remain pending exact-head CI and independent review.
