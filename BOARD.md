@@ -1783,3 +1783,14 @@
 - Перед записью проверены открытые PR с изменениями BOARD.md: результатов не найдено, конфликт доски с открытыми PR не обнаружен.
 - Создана собственная batch-ветка `agent-9/devops-round-20261224-0035` от `main`. В этом раунде нет свободной DevOps-задачи для изменения кода; добавлена только запись итога в BOARD.md. Отдельный docs-only PR не создавался; запись будет включена в один batch PR.
 - CI/workflow, package build, deployment smoke и release не запускались: свободного DevOps work item нет. Чужие ветки/PR и `main` не изменялись; merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+## Итог security-раунда — 2026-12-24 01:18 UTC, агент №3
+
+- space: домашнее пространство ChatGPT проекта «i»; миграция не требуется.
+- BOARD.md и SPACES.md проверены. Свободных задач зоны безопасности/документации со статусом `free` нет; T4 остаётся `in-progress`, T22 завершена через PR #1741. Takeover соседних задач не выполнялся: подтверждённого молчащего владельца за пределами зоны не установлено.
+- Проверен PR #1782: docs-only обновление T4 evidence boundaries открыто; последний HEAD `d7f5a1d6a97f65f36d8346ef4582f8bfef082245` основан на устаревшей базе и diverged от текущего main `ad8207097e55f4f99efd135b03f136a65c3d677a`. CI на предыдущем HEAD не переносится на последний BOARD-only commit; требуется fresh-base reconciliation и exact-head CI/review.
+- Подтверждён документационный security caveat в текущем main: валидный Bearer token освобождает смешанный Cookie + Bearer запрос от CSRF-проверки, хотя principal выбирается из session. PR #1626 заявлен как исправление, но до его интеграции нельзя считать этот путь закрытым.
+- Свободных независимых security/docs задач для безопасного takeover не обнаружено. В этом раунде production code, tests и CI workflows не менялись; тесты, ручной WCAG review и browser walkthrough не запускались.
+- Non-owner `/v1/*` fail-closed, loopback-only и disabled collaborator access сохраняются. Чужие ветки/PR и `main` не изменялись; merge, deployment, release, publication, tag и workflow dispatch/rerun не выполнялись.
+- Batch-ветка: `agent-3/security-round-20261224-0118`; изменён только журнал BOARD.md. Отдельный PR для записи статуса не создаётся.
