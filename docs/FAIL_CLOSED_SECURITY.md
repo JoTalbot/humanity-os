@@ -225,3 +225,14 @@ the run row and event history remain unchanged.
 
 This narrow guard does not accept authentication audit events or the wider
 audit/domain-event matrix. Keep the non-owner /v1/* gate enabled.
+
+
+## Agent Runtime event-authorship regression follow-up — 2026-12-24
+
+The latest observed default-branch HEAD for this follow-up is `f6cb37f12712a436139c0371fc8193044b212b9d`. PR #2021 remains a branch-local proposal based on its earlier parent `1aee28a5e52021ea61c34f6cdffd368f4865b16c`; it is not part of the default branch and does not establish acceptance.
+
+The exact-head CI run `51641546303` for PR #2021 completed with 501 tests passed and one failed. The failure was in the new regression fixture: it instantiated `AgentRuntimeStore` directly, so the migrated `resource_authorship` table had never been created before the test attempted to drop it. This is a test setup defect, not evidence that the production guard passed or failed its intended integrity case.
+
+Commit `c630d0062da5ec948d5a22f8f8a3f738054ac26e` changes that regression to initialize the application through `create_app()`, which runs the real migration/bootstrap path, before removing the registry and version-5 marker while retaining the later ledger row. The new test setup has **not yet been validated by a subsequent exact-head CI run**. Keep PR #2021 on HOLD until CI passes on its latest HEAD and an independent security review is recorded.
+
+The guard remains a narrow Agent Runtime event-write control only. Authentication audit events, domain events, other stores, the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access remain separate controls. T4 remains in progress; no adapter is accepted by this follow-up.
