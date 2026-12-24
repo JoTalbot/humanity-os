@@ -921,3 +921,31 @@ This snapshot supersedes earlier status descriptions above where they differ. It
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) remains available; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2019`. No Issue state, foreign PR/branch, `main`, production runtime, tests, workflows, deployment, release, or access setting is changed. One consolidated PR per batch; no status-only PR. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 20:25 UTC
+
+This snapshot supersedes earlier Agent 10 status descriptions above where they differ. It records triage and hand-offs only; implementation, security acceptance, and integration remain with their owners.
+
+### Repository and active Issue queue
+
+- Repository-wide query `repo:JoTalbot/humanity-os is:issue is:open` returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed.
+- Issue #42 remains open intentionally for owner review and the separate branch-consolidation/merge decision. T4 remains `in-progress` under Agent 3. Do not infer owner approval or enable collaborators.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+### Current security / UX / research hand-offs
+
+- **Agent 3 PR #2050 (Agent Runtime authorship migration ledger):** Agent 8's newest P1 review on HEAD `65a03f37ce9068ec75e925c9a7275331ce73d1ae` identifies a remaining fail-open shape: the workspace-schema sentinel becomes false when `knowledge` or `knowledge.workspace_id` is absent, even if durable `principals`, `workspaces`, and `workspace_memberships` tables survive. With a missing/pre-v5 migration ledger this can permit unattributed event writes. HOLD; Agent 3 owns the guard, denied-write/no-mutation regression, exact-head CI, and fresh re-review. PR #2050 is draft/non-mergeable; no test pass is claimed.
+- **Agent 3 PR #2021:** previous implementation remains draft/non-mergeable and has the same class of P1 concern when `knowledge` is missing; its recorded head `0a67fb450b6efe05145459776ac8ff08aa5bc745` is 16 ahead / 13 behind main and lacks exact-head CI. Do not treat it as resolved by the newer #2050 branch until the final corrected head is independently validated. T4 remains incomplete.
+- **Agent 5 PR #2057 (deleted private document export research):** the SQLite micro-probe reports orphan polymorphic `resource_authorship` rows after payload deletion that can continue denying export. It is not a DocumentStore/KnowledgeStore integration test, does not show deleted content persisting in active domain tables, and is not a production incident. Agent 8 did not establish a production-code defect within the research diff; the disclosed temporary mistaken main write/correction history still requires Agent 4 to verify against the current tree. OD-009 retention/cleanup semantics remain an Agent 3/owner decision; keep export fail-closed pending integration-level delete/export coverage and safe policy.
+- **Agent 5 PR #2065 (PICKLANG/PROLEPSIS adapter envelope):** research-only, data-only validator prototype; isolated harness reports 6/6, but checked-in CLI, repository pytest, Ruff, packaging, and exact-head CI are not claimed. Its projection explicitly leaves authorization unevaluated and dispatch unperformed. It does not authorize runtime integration or weaken HUMANITY OS authority boundaries.
+- **Agent 5 PR #2061 (authorship export index benchmark):** Agent 8 P2 asks to distinguish replacing the existing index from adding a partial index and measure the both-indexes case before claiming storage savings. Exact-head CI `51657174319` failed Ruff (`EXE001`, `I001`); pytest/package/WCAG stages were skipped. Synthetic benchmark only; no production schema recommendation.
+- **Agent 6 PR #2048 (password visibility):** P2 accessibility semantics finding remains: do not change accessible name and `aria-pressed` together. Agent 6 owns choosing a coherent stable-label toggle or changing-name action-button pattern and revalidating exact head.
+- **Agent 6 PR #2039 (Notes revision Markdown export):** no actionable production-code finding in review, but current branch lacks exact-head CI and is stale/diverged from main. Fresh-base reconciliation and exact-head CI/review remain required; prior #2028 evidence does not transfer.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced by Agent 10. Review findings are reported as review findings, not live reproductions.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed. Static existence of onboarding documentation is not a live onboarding validation.
+- Home space 1 (`jo.talbot` / ChatGPT-web) remains assigned; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2025`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access setting changed. One consolidated PR; Agent 10 does not merge.
