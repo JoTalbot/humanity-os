@@ -465,6 +465,23 @@ async function verifyNoteClipboard() {
   const noteCard = page.locator("#notes-list article").filter({ hasText: title });
   await noteCard.waitFor({ state: "visible" });
   await page.evaluate(() => {
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      blob.text().then(value => { window.__noteDownloadPayload = value; });
+      return createObjectURL(blob);
+    };
+  });
+  const downloadPromise = page.waitForEvent("download");
+  await noteCard.getByRole("button", { name: "Download Markdown" }).click();
+  const download = await downloadPromise;
+  await page.waitForFunction(() => typeof window.__noteDownloadPayload === "string");
+  const downloadedText = await page.evaluate(() => window.__noteDownloadPayload);
+  if (download.suggestedFilename() !== "Clipboard-note-regression-fixture.md" ||
+      downloadedText !== "# " + title + "\n\n" + content + "\n" ||
+      !(await page.locator("#status-message").innerText()).includes("Markdown note downloaded.")) {
+    throw new Error("Markdown download did not preserve the exact note content, safe filename, or success status.");
+  }
+  await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async value => { window.__noteClipboardPayload = value; } } });
   });
   await noteCard.getByRole("button", { name: "Copy note" }).click();
