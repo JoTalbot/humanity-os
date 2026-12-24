@@ -1333,9 +1333,12 @@ def test_agent_runtime_event_write_rejects_missing_v5_marker_with_later_migratio
     tmp_path,
 ):
     database = tmp_path / "agent-event-v6-only-ledger.sqlite3"
-    store = AgentRuntimeStore(database)
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
     run_id = store.start_run(
         "researcher", "documents.search", "a" * 64,
+        workspace_id="workspace:local-owner",
+        principal_id=OWNER_PRINCIPAL_ID,
         now=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
