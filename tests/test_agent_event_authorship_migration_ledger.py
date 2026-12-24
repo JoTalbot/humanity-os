@@ -59,10 +59,6 @@ def test_damaged_workspace_migration_history_denies_event_write_without_mutation
         connection.execute("DROP TABLE resource_authorship")
         if ledger_state == "v6_only":
             connection.execute("DELETE FROM schema_migrations WHERE version = 5")
-            connection.execute(
-                "INSERT INTO schema_migrations(version, name, applied_at) "
-                "VALUES (6, 'later_workspace_migration', '2026-01-01T00:00:00+00:00')"
-            )
         elif ledger_state == "wrong_v5":
             connection.execute(
                 "UPDATE schema_migrations SET name = 'wrong_marker' WHERE version = 5"
