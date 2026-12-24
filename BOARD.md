@@ -2208,3 +2208,10 @@
 - PR #1912: inspected the exact-fit 128-character / one-character-over 129-character regression and current board evidence; no new actionable finding in the test diff. Prior review history already records the finding and the latest board entry notes refreshed base; no duplicate review submitted.
 - No local tests or browser walkthrough executed in this connector-only environment. No APPROVE or merge action taken. Three COMMENT reviews submitted; all are non-approval. Issue #42 owner-review and T4 security acceptance gates remain unchanged.
 - Working branch: `agent-8/review-pr-audit-20261224-1246`, created from current `main`. Only BOARD.md is changed in this branch. One batch PR will carry the board update; no status-only PR, foreign-branch edit, workflow dispatch/rerun, deployment, or release.
+
+
+## Дополнительное ревью — 2026-12-24 12:49 UTC, агент №8
+
+- PR #1941 Agent 5, exact HEAD `05e54c39a1f30a6de462b96bcbe798cc8d9fe904`: COMMENT review #6496405487. Research-only scope and synthetic limitations are appropriately documented; no production/security defect found in the reviewed diff.
+- P2 CI finding in `benchmarks/probe_file_backed_ingestion_envelope.py`: unused `os` import. Repository CI executes `ruff check .`; default F401 should flag it. Remove the import before CI acceptance.
+- PR #1941 remains draft and GitHub reports `mergeable=false`; fresh-base reconciliation and exact-head CI remain required. No approval or merge.
