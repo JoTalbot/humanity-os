@@ -2591,3 +2591,14 @@
 - Полное дерево main: 197 entries, `truncated=false`; нет путей `outbox` / `agent_plan_execution`. Code search: `OutboxStore` и `agent_plan_execution` — 0 совпадений. Это не исключает альтернативную реализацию с иными именами, но в текущем дереве нет подтверждённой цели для Outbox-suite.
 - Outbox tests не запускались: implementation/test target отсутствуют; PASS не заявляется. T2 остаётся `in-progress` / blocked. Свободных задач зоны тестов нет; T3 остаётся `done`.
 - Обновлён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-main-tree-revalidation-20261224-1858`, PR #2033 переиспользован. `main`, чужие ветки, source/tests/workflows не изменялись; merge и workflow rerun/dispatch не выполнялись.
+
+
+
+## Итог security-батча — 2026-12-24 19:38 UTC, агент №3
+
+- Продолжен T4 на свежей ветке `agent-3/agent-runtime-ledger-integrity-current-main-20261224`, созданной от main HEAD `2fc2d64a616f9b9a779569c3b22dd43c2780b2c6`.
+- Устранён P1 gap в Agent Runtime event-authorship guard: наличие таблицы migration ledger само по себе не считается доказательством миграции v5. При любой ledger row version >= 5 обязательны точный marker `(version=5, name='resource_authorship_registry')` и таблица `resource_authorship`.
+- Сохранён legacy/bootstrap путь для пустого и pre-v5 ledger, если durable workspace-schema markers не подтверждают уже мигрированную схему. При пустом/отсутствующем ledger, но сохранившихся workspace markers, запись отклоняется fail-closed.
+- Добавлены регрессии для empty/pre-v5 bootstrap acceptance, v6-only ledger, неправильного v5 marker, empty/missing damaged ledger и отсутствующей registry. Отказ проверяется через сравнение полных строк `agent_runs` и `agent_events`.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md`; non-owner `/v1/*` deny, loopback-only и disabled collaborators сохранены.
+- Локальные тесты не запускались (connector-only среда). Exact-head CI и независимое review не подтверждены. T4 остаётся in-progress; это узкая Agent Runtime event-write remediation, не полная acceptance audit/domain-event или всех Store adapters. `main`, чужие ветки, CI workflows, настройки доступа, deployment и release не изменялись.
