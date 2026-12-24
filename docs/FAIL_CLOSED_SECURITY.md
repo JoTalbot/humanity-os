@@ -214,3 +214,28 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## Agent Runtime event-authorship migration integrity — 2026-12-24
+
+Agent Runtime lifecycle-event writes must distinguish a genuine legacy/bootstrap
+database from a migrated workspace database with damaged authorship metadata.
+An empty or pre-v5 migration ledger remains eligible for the legacy path only
+when durable workspace-schema markers do not establish that workspace
+migrations were already applied. If any ledger row is version 5 or later, the
+ledger must contain the exact marker
+`(version=5, name='resource_authorship_registry')` and the
+`resource_authorship` table must exist. A later migration row cannot replace
+the v5 marker.
+
+If the ledger is empty but the principals, workspaces, workspace_memberships,
+and knowledge.workspace_id schema markers remain, event writes are denied.
+The guard runs before event insertion; lifecycle operations use a single
+SQLite transaction, so denial must preserve the complete run and event state.
+
+Focused regressions cover empty/pre-v5 bootstrap acceptance, v6-only and
+wrong/missing-v5 marker denial, missing registry denial, and damaged-ledger
+states with durable workspace markers. This is a narrow Agent Runtime event
+write control only. It does not accept authentication audit events, domain
+events, event read/list/export, or the wider T4 matrix. Preserve non-owner
+`/v1/*` denial, loopback-only networking, and disabled collaborator access.
