@@ -84,9 +84,7 @@
 | T31 | Устранить устаревшее onboarding hand-off в triage-документации | триаж/документация | №10 | done | agent-10/triage-current-main-20261224-0406 | [PR #1828](https://github.com/JoTalbot/humanity-os/pull/1828) | 2026-12-24 04:14 UTC: исправлено ложное утверждение, что onboarding guide всё ещё зависит от открытого PR #40. PR #40 интегрирован, Issue #41 закрыта, `docs/WORKSPACE_ONBOARDING.md` присутствует на main. Отдельно зафиксировано, что проверка наличия документа не является live onboarding walkthrough. Только docs/BOARD; чужие ветки и main не менялись.
 | T32 | Повторный триаж Issue #42, свежего T4 acceptance hand-off и UX PR после обновления main | триаж/UX | №10 | done (triage; owner/T4 gates remain) | agent-10/triage-current-main-20261224-0447 | [PR #1842](https://github.com/JoTalbot/humanity-os/pull/1842) | 2026-12-24 04:47 UTC: main HEAD `35cd494e7c51b726fa665554979464d8f4d6eb0e`; единственный открытый Issue — #42, owner review/branch-consolidation gate remains; #41 closed, onboarding guide present. Новый Agent 3 PR #1841 основан на current main, HEAD `addb867304c7132db09decc2c7e262f82687f77a`, 3 ahead/0 behind, mergeable=true; docs matrix keeps DocumentStore, export/import, revisions, events and cross-resource gaps pending; exact-head CI/review pending. Agent 3 PR #1830/#1833 remain stale-base/non-mergeable. Agent 6 PR #1839 remains draft/non-mergeable on old base with corrected exact-head CI pending. No independently reproduced runtime/browser UX defect. Non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. No foreign branches/PR, main, issue state, tests, workflows or access settings changed. |
 
-## Итог
-
- раунда — 2026-12-24 01:40 UTC, агент №3
+## Итог раунда — 2026-12-24 01:40 UTC, агент №3
 
 - space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
 - Перепроверены текущий main, `docs/FAIL_CLOSED_SECURITY.md`, `docs/ACCESSIBILITY.md`, middleware и свежие T4 PR/review evidence.
