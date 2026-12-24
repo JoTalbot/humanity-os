@@ -1371,3 +1371,28 @@ def test_agent_runtime_event_writes_fail_closed_without_current_authorship_regis
     assert runs == [(run_id, "running", None, None)]
     assert len(events) == 1
     assert store.list_events(run_id=run_id, principal_id=None) == []
+
+
+def test_agent_runtime_bootstrap_completes_before_authorship_migration(tmp_path):
+    database = tmp_path / "partially-migrated.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL
+            )"""
+        )
+
+    app = create_app(str(database), allow_unauthenticated_local=True)
+
+    assert app.state.agent_runtime is not None
+    with sqlite3.connect(database) as connection:
+        migration = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 5"
+        ).fetchone()
+        authorship = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+    assert migration == ("resource_authorship_registry",)
+    assert authorship is not None
