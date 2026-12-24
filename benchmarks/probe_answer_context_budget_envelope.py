@@ -68,7 +68,8 @@ def main() -> None:
         for profile, lengths in PROFILES.items()
     }
     assert results["full_chunks"]["128"]["selected_chunks"] == 0
-    assert results["full_chunks"]["1_200"]["selected_chunks"] == 1 if "1_200" in results["full_chunks"] else True
+    assert results["full_chunks"]["1200"]["selected_chunks"] == 1
+    assert results["short_chunks"]["128"]["selected_chunks"] == 1
     print(
         json.dumps(
             {
