@@ -26,6 +26,14 @@ def _rss_mib() -> float:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for part in iter(lambda: source.read(64 * 1024), b""):
+            digest.update(part)
+    return digest.hexdigest()
+
+
 def _worker(strategy: str, size_mib: int, concurrency: int, chunk_kib: int) -> dict:
     size = size_mib * 1024 * 1024
     chunk_size = chunk_kib * 1024
@@ -53,12 +61,11 @@ def _worker(strategy: str, size_mib: int, concurrency: int, chunk_kib: int) -> d
             with path.open("wb") as target:
                 target.write(data)
                 target.flush()
-            parser_digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            parser_digest = _sha256_file(path)
             encoded = base64.b64encode(data).decode("ascii")
             # Keep both the original chunk list and joined bytes alive until
             # all concurrent workers have reached the measurement barrier.
             retained = (pieces, data, encoded)
-            del parser_digest
         elif strategy == "file-backed":
             seed = bytes([index + 1])
             with path.open("wb") as target:
@@ -72,7 +79,7 @@ def _worker(strategy: str, size_mib: int, concurrency: int, chunk_kib: int) -> d
             # This models a parser receiving the upload path directly, then
             # the existing TEXT/base64 persistence contract materializing one
             # full source read. It intentionally does not claim streaming DB IO.
-            parser_digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            parser_digest = _sha256_file(path)
             data_for_persistence = path.read_bytes()
             encoded = base64.b64encode(data_for_persistence).decode("ascii")
             retained = (data_for_persistence, encoded)
@@ -80,7 +87,8 @@ def _worker(strategy: str, size_mib: int, concurrency: int, chunk_kib: int) -> d
             raise ValueError(f"unknown strategy: {strategy}")
 
         digest = expected.hexdigest()
-        if hashlib.sha256(data if strategy == "buffered-list-join" else data_for_persistence).hexdigest() != digest:
+        source_value = data if strategy == "buffered-list-join" else data_for_persistence
+        if len(source_value) != size or hashlib.sha256(source_value).hexdigest() != digest:
             errors.append(f"worker {index}: source digest mismatch")
         if parser_digest != digest:
             errors.append(f"worker {index}: parser-path digest mismatch")
