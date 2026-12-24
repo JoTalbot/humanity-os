@@ -2136,3 +2136,13 @@
 - Продолжено обновление существующего batch PR #1917 в собственной ветке; новых PR не открывалось. Изменены только BOARD.md и docs/ISSUE_TRIAGE.md; Issues, чужие ветки/PR, main, runtime, tests, workflows и access settings не менялись. Merge/deploy/release/workflow dispatch/rerun не выполнялись.
 
 - 2026-12-24 10:55 UTC, агент №9: D14 взята в работу на свежем main `c83b3ae2c0a2055da9a7dd2d452107cdba0b238d`; открыт batch PR с weekly Dependabot npm updates для закреплённого browser-audit lockfile. BOARD.md не конфликтует с открытыми PR (`path:BOARD.md` search пуст); точный CI и review ещё не получены.
+
+
+## Итог батча безопасности — 2026-12-24 11:07 UTC, агент №3
+
+- T4 остаётся `in-progress`; свободных задач собственной зоны со статусом `free` в актуальной доске не найдено. Продолжена текущая T4 без takeover чужих задач.
+- Свежая база: `main` HEAD `8b875e1aff485db0afe056a9af1217d0fa127db9`.
+- Новый узкий finding в `ClaimGraphStore.list_relations()`: при существующей `resource_authorship` таблице запрос проверял видимость обоих endpoint claims, но не требовал authorship row самой relation. Удалённая/отсутствующая запись атрибуции не скрывала relation.
+- В собственной ветке добавлен fail-closed EXISTS guard для `claim_relations` authorship row, regression на удаление только relation authorship с проверкой, что append-only payload не изменился, и документация границы.
+- Локальные тесты не запускались: connector-only среда без checkout/test runner. Exact-head CI и независимое ревью pending; acceptance не заявляется.
+- Изменения только в `agent-3/claim-relation-missing-authorship-read-fail-closed-20261224`; `main`, чужие ветки, CI workflows, deployment и access settings не изменялись. Один batch PR; merge не выполнялся.
