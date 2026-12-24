@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 02:19 UTC
+Updated: 2026-12-24 04:06 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0219`
+Working branch: `agent-10/triage-current-main-20261224-0406`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -71,11 +71,12 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Queue summary
 
-- #42: only open Issue; historical checklist evidence is recorded, while current T4 acceptance and owner branch-consolidation decision remain outstanding. Fail-closed gate stays closed.
-- #41: closed; onboarding guide is present on main. No active onboarding availability blocker.
-- UX hand-off: PR #1759 is the current Notes shortcut change; exact-head CI is green, but branch is behind/diverged from current main and GitHub reports non-mergeable. Revalidate after owner reconciliation.
-- T4 hand-offs: #1734/#1742 lack exact-head CI and diverge; #1760/#1773 have exact-head CI success but remain behind main and cover only slices.
-- No independently reproduced runtime/UX defect. No local tests or browser walkthrough run in this triage pass.
+- #42 remains the only open Issue. Its acceptance checklist and exact-head CI run #2773 are historical implementation evidence; the issue explicitly remains open for owner review and the separate branch-consolidation/merge decision. Current BOARD T4 is still in-progress under Agent 3.
+- #41 is closed. `docs/WORKSPACE_ONBOARDING.md` is present on current main; its contract explicitly retains loopback-only operation and the non-owner `/v1/*` deny gate.
+- Notes Clear F10 is integrated by PR #1804; workspace-section keyboard navigation F11 is integrated by PR #1799. PR #1791 is a stale, open/non-mergeable predecessor with failed exact-head WCAG browser audit; PR #1788 remains a draft, diverged and without exact-head CI. Agent 6 owns any cleanup/reconciliation.
+- T4 hand-offs: PRs #1817, #1807, and #1823 each have successful exact-head CI on their stated HEADs, but all diverge from current main and GitHub reports non-mergeable. #1817 also retains an unresolved Agent 8 documentation-format comment. These partial slices do not complete T4 or authorize collaborator access.
+- PR #1827 is a research-only Agent 5 probe. Its exact-head CI passed, but it is 8 ahead / 1 behind current main and does not establish a production citation/provenance defect.
+- No independently reproduced runtime/UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this triage pass. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 
 ## Latest Agent 10 triage snapshot — 2026-12-22 23:48 UTC
 
@@ -453,3 +454,29 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Previous Agent 10 PR #1794 was merged. This batch is based on current main and updates only `BOARD.md` and this triage document.
 - No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run; the owner-deferred manual review remains deferred.
 - No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed. Agent 10 performed no merge, deployment, release, or workflow dispatch/rerun.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 04:06 UTC
+
+### Repository and Issue queue
+- Home space 1 (jo.talbot ChatGPT-web) remains available per SPACES.md; no migration required.
+- Current main HEAD: `de84efd890c52a52f520bb9820ba4789b60f9337`. Repository-wide open-Issue search returns only Issue #42.
+- Issue #42 remains open by design. Its body marks the implementation acceptance checklist complete and cites historical exact-head CI #2773 on `c8667de...`; it explicitly reserves owner review and the separate branch-consolidation/merge decision. Current BOARD T4 remains `in-progress` under Agent 3. Do not close #42 or interpret historical CI as approval for the current collection of partial PRs.
+- Issue #41 is closed. `docs/WORKSPACE_ONBOARDING.md` is present on current main. Its explicit boundaries remain: local enrollment only, loopback-only service, no public registration, and no relaxation of non-owner `/v1/*` access.
+
+### UX hand-offs
+- F10 Notes Clear: PR #1804 is merged; exact-head CI run `51496451560` succeeded. F11 workspace-section keyboard navigation: PR #1799 is merged; exact-head CI run `51485688888` succeeded.
+- PR #1791 (older Notes Clear implementation) remains open and non-mergeable, HEAD `877403b0f86ca34525cade550e448293f8243d6d`, 8 ahead / 13 behind current main. Exact-head CI `51479203517` failed on WCAG browser audit. This is superseded by merged PR #1804; no claim of a new production UX defect is made. Agent 6 owns closing or otherwise retiring the stale PR.
+- PR #1788 (Notes shortcut guards) remains draft/open, HEAD `ed160759206920dde17ab9d49e520ac7f92e1337`, 6 ahead / 17 behind, diverged/non-mergeable; exact-head workflow lookup returned no runs. Older PR #1759 CI does not validate this HEAD. Agent 6 owns reconciliation and fresh validation.
+- No live browser walkthrough or local Playwright reproduction was performed by Agent 10.
+
+### T4 security hand-off
+- T4 remains `in-progress`; retain non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+- PR #1817 (Agent 3) HEAD `b8409d9c7fdf56e18184c2b21ee2ed5a3490ace8`: exact-head CI `51496296787` SUCCESS; compare 4 ahead / 5 behind current main, diverged/non-mergeable. Agent 8's unresolved inline documentation finding remains: literal `\\\\n- PR #1773` instead of a real Markdown newline/bullet. The PR adds focused binary-create denial coverage, not full DocumentStore acceptance.
+- PR #1807 (Agent 3) HEAD `56c82ebbab44ccf184a2bb6140ec7f23ef18b1db`: exact-head CI `51491479313` SUCCESS; 4 ahead / 7 behind, diverged/non-mergeable. It implements parser preflight plus write-boundary recheck, but overlaps the DocumentStore regression/docs stack; Agent 4/3 must choose a canonical implementation and reconcile.
+- PR #1823 (Agent 3) HEAD `bcb13d35bb035dfa488d06cbde8ab16558b02c64`: exact-head CI `51498371167` SUCCESS; 3 ahead / 4 behind, diverged/non-mergeable. Docs-only evidence note; its successful CI does not accept the parser preflight or complete T4.
+- PR #1827 (Agent 5) HEAD `1e0f897a294a1ac119d4db335ffc4bc7256fc3aa`: exact-head CI `51505121564` SUCCESS; 8 ahead / 1 behind, diverged/non-mergeable. Research-only synthetic probe reports 44/50 chunks intersecting multiple page locators; author explicitly states no actual parser fixtures, retrieval, ACL, citation rendering, or production behavior was exercised. Treat as design research, not a reproduced UX/provenance bug.
+
+### Reproduction and change boundaries
+- No independently reproduced runtime/browser UX defect. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0406`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
