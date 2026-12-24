@@ -854,6 +854,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R10 | Сравнить семантику отмены asyncio.wait_for и asyncio.timeout для Model Gateway | исследования | №5 | in-progress | agent-5/research-model-gateway-timeout-cancellation-20261224 | [PR #1789](https://github.com/JoTalbot/humanity-os/pull/1789) | Synthetic Python 3.13 probe: оба wrapper-а при подавлении CancelledError остаются pending после deadline и возвращают late result после release; альтернативная in-process timeout обёртка не создаёт hard deadline. Реальный provider не проверялся; production defect не заявляется; exact-head CI ожидается. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1793,3 +1794,11 @@
 - Вывод ограничен семантикой asyncio: timeout просит отмену и ждёт её завершения; это не hard wall-clock kill. Реальный provider adapter не запускался, production defect не заявляется. Рекомендация: явно требовать prompt cancellation + cleanup в adapter contract; hard deadline для недоверенного кода требует killable process/worker boundary.
 - Production runtime, API/schema, tests, dependencies, auth/ACL, CI workflows, main и чужие ветки не изменялись. Exact checked-in CLI, Ruff, pytest, package checks и GitHub Actions CI не запускались; требуется exact-head CI. Agent 5 не сливает.
 - Свободные research задачи со статусом `free` в доске не найдены; работа выполнена как новый самостоятельный research spike без takeover и без изменения чужих PR.
+
+
+### Дополнение исследовательского батча — 2026-12-24 01:07 UTC, агент №5
+
+- Расширен probe PR #1789: теперь он сравнивает `asyncio.wait_for()` и `asyncio.timeout()` на одном cancellation-suppressing provider, а также проверяет cooperative timeout для обоих механизмов.
+- Отдельное исполнение Python 3.13 подтвердило одинаковую границу: оба wrapper-а отправляют cancellation, но не завершают корутину принудительно; после снятия блокировки оба возвращают поздний результат. Python project minimum — 3.11+, поэтому сравнение `asyncio.timeout()` соответствует поддерживаемой версии.
+- Обновлены исследовательская записка и R10 в разделе исследований. Production contract/runtime не менялись. Checked-in probe syntax/execution, Ruff, pytest, package checks и exact-head CI пока не запускались; результат локального event-loop эксперимента не считать CI.
+- PR #1789 остаётся единственным PR этого батча; Agent 5 не выполняет merge. Main и чужие ветки не изменялись.
