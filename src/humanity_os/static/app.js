@@ -37,6 +37,25 @@ document.addEventListener("keydown",handleNotesSearchShortcut);
 function element(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
 function itemCard(title,copy,meta){const card=element("article","item");card.append(element("h4","item-title",title||"Untitled"));if(copy)card.append(element("p","item-copy",copy));if(meta)card.append(element("div","item-meta",meta));return card;}
 function actionButton(label,action,danger=false){const button=element("button","button "+(danger?"button-danger":"button-secondary"),label);button.type="button";button.addEventListener("click",action);return button;}
+function installPasswordVisibilityControls(){
+ document.querySelectorAll('input[type="password"]').forEach((input,index)=>{
+  if(!input.id)input.id="password-field-"+(index+1);
+  const button=element("button","button button-quiet password-visibility-toggle","Show password");
+  button.type="button";
+  button.setAttribute("aria-controls",input.id);
+  button.setAttribute("aria-label","Show password");
+  button.setAttribute("aria-pressed","false");
+  button.addEventListener("click",()=>{
+   const reveal=input.type==="password";
+   input.type=reveal?"text":"password";
+   button.textContent=reveal?"Hide password":"Show password";
+   button.setAttribute("aria-label",reveal?"Hide password":"Show password");
+   button.setAttribute("aria-pressed",String(reveal));
+  });
+  input.insertAdjacentElement("afterend",button);
+ });
+}
+installPasswordVisibilityControls();
 function renderList(target,items,emptyText,renderer){target.replaceChildren();if(!items.length){target.classList.add("empty-state");target.textContent=emptyText;return;}target.classList.remove("empty-state");for(const item of items)target.append(renderer(item));}
 async function copyNoteContent(note){try{if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");await navigator.clipboard.writeText((note.title||"Untitled")+"\n\n"+note.content);notify("Note copied.");}catch(error){notify(error.message||"Could not copy note.",true);}}
 function downloadNoteAsMarkdown(note){
