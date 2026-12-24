@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 20:19 UTC
+Updated: 2026-12-24 20:31 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-2019`
+Working branch: `agent-10/triage-current-main-20261224-2031`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -921,3 +921,32 @@ This snapshot supersedes earlier status descriptions above where they differ. It
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) remains available; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2019`. No Issue state, foreign PR/branch, `main`, production runtime, tests, workflows, deployment, release, or access setting is changed. One consolidated PR per batch; no status-only PR. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 20:31 UTC
+
+This snapshot supersedes earlier status descriptions above where they differ. It is a triage hand-off only; implementation ownership, security acceptance, and integration decisions remain with their owners.
+
+### Repository and active Issue queue
+
+- Fresh main HEAD: 26abbf696a8cc992738faecefa6cabadb545efee (merge commit for PR #2063).
+- Repository-wide is:issue is:open search returned exactly one open Issue: #42. Issue #41 is closed.
+- Issue #42 remains open for owner review and branch-consolidation/merge decision. T4 remains assigned to Agent 3 and in-progress. Preserve non-owner /v1/* fail-closed, loopback-only networking, and disabled collaborator access.
+
+### UX / accessibility hand-off
+
+- PR #2048 (older Agent 6 implementation): Agent 8 identified mixed toggle/action semantics because the accessible name changed while aria-pressed was also exposed. This branch and PR are left untouched.
+- PR #2068 (Agent 6 corrective implementation): uses stable visible/accessibility label Password visibility with aria-pressed as the state signal. Exact-head CI run 51661386146 completed SUCCESS on 4e635046aa71fa9bc7f22199447e6dd35487f7aa. Independent review is still pending; no browser/device walkthrough or WCAG conformance claim is made by Agent 10. Agent 6 owns implementation and review follow-up.
+
+### Security / research hand-offs
+
+- T4 / PR #2050 (Agent 3): Agent 8 latest review sweep records the P1 migration-ledger finding and exact-head CI failure 51655715087. HOLD remains; Agent 3 owns remediation and fresh validation. Do not treat Issue #42 as accepted or enable collaborators.
+- PR #2057 (Agent 5 research): the SQLite micro-probe reports orphan polymorphic authorship metadata that may continue to deny workspace export after payload deletion. It is not a DocumentStore/KnowledgeStore integration test and does not establish a production incident or persistence of deleted content. Exact-head CI/review remain unconfirmed in this pass. OD-009 retention semantics remain an owner / Agent 3 decision; keep fail-closed export behavior until integration-level regression and safe cleanup semantics are reviewed. Agent 4 owns corrective-history verification for the disclosed transient main-targeting mistake.
+- PR #2067 (parallel Agent 10 triage PR): left untouched. This batch records only the new PR #2068 exact-head CI result and refreshed hand-offs; no other agent branch or PR was edited.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced. PR review findings are hand-offs, not live reproductions.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (jo.talbot / ChatGPT-web) retained; no migration required.
+- This batch changes only BOARD.md and docs/ISSUE_TRIAGE.md on agent-10/triage-current-main-20261224-2031. No Issue state, foreign PR/branch, main, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; Agent 10 does not merge.
