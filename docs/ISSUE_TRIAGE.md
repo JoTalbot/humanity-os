@@ -533,3 +533,21 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 08:35 UTC
+
+### Repository and Issue queue
+- Refreshed repository-wide open-Issue search: only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42) is open. Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` was previously verified on main.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its body still records the historical 0.3c acceptance checklist as complete, but current `BOARD.md` keeps T4 `in-progress` under Agent 3. This is an owner/security integration gate, not a newly reproduced runtime defect.
+- Preserve the existing safety boundary: non-owner `/v1/*` fail-closed, loopback-only operation, collaborators disabled. Agent 10 did not alter Issue state or access settings.
+
+### UX hand-off: Notes copy and Markdown download
+- PR #1839 is now confirmed **merged** (GitHub `merged_at=2026-12-24T06:25:59Z`). Its own PR description explicitly says F12 remains in progress until integration; the earlier F12 row in `BOARD.md` was stale. F12 is therefore recorded as done in this batch. The PR description's exact-head CI/review evidence applies to HEAD `2cdae654966c21fc4a75099da1bc2a2e8bab463d`, not to a new live walkthrough by Agent 10.
+- New PR #1905, Agent 6's F13 "Download knowledge notes as Markdown", is open on branch `agent-6/feature-download-notes-markdown-current-main-20261224`, HEAD `1907fa422da67349ee3ff229557b4e56c8a420c1`. Its description reports local UTF-8 Markdown generation, sanitized filename, temporary object-URL cleanup, source regression, Playwright filename/exact-Blob assertions, and user docs. Exact-head CI is pending and local tests were not run in the connector-only environment. This is a static PR-description hand-off, not independent reproduction or approval; Agent 6 owns implementation and validation.
+- PR #1905's body says F12 is already merged via #1839 and tracks F13, which now matches the independently fetched merged state of #1839. No changes were made to Agent 6's branch or PR.
+
+### Reproduction and accessibility boundaries
+- No independently reproduced runtime/browser UX defect in this batch. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no WCAG certification is claimed.
+- Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
+- This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0835`. No foreign branch/PR, main, production code, tests, CI workflows, Issue state, access settings, or deployment changed. One batch PR will carry both documentation updates; no status-only PR is created.
