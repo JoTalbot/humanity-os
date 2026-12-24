@@ -56,6 +56,14 @@ The corpus is deterministic (`seed=20261224`) and reports a separate summary for
 OD-010 remains open. No production runtime, envelope schema, authenticated principal/workspace binding, authorization, replay handling, dispatch, PICKLANG/WEAVE implementation, dependencies, CI workflow, or external action is changed or accepted by this research.
 
 
+### Negative-fixture category validation
+
+A source audit found that the two intended malformed-string/lone-surrogate fixtures had escaped their JSON quotation marks in a raw Python string. Both were therefore rejected at the outer JSON grammar boundary and did not reach the intended string-token cases.
+
+The generator now uses raw JSON documents `{"x":"\\x"}` and `{"x":"\\ud800"}`. Before generating the corpus it verifies with Python's standard JSON decoder that the first is malformed JSON and that the second is valid JSON whose decoded string contains U+D800. This checks the fixture category, not just the final parser rejection. The Python subprocess is also launched with `sys.executable`, ensuring the runner uses the same interpreter as the generator.
+
+The corrected fixtures have not been executed through the checked-in full-checkout generator in this connector-only batch. Previous 1,000-case results do not transfer to this corrected generator revision.
+
 ### Nested mutation coverage correction
 
 The deterministic generator wraps every third negative base document as `{"outer": <document>}`. This exercises profile violations beneath a valid parent object (for example, a nested non-ASCII key or negative integer) instead of accidentally manufacturing a malformed outer object by textual key replacement. Mutations that are themselves malformed JSON remain malformed after wrapping and continue to exercise parser rejection.
