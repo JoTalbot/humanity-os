@@ -670,3 +670,30 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - This batch is a static repository/issue/PR triage only. No runtime behavior or user-facing defect is claimed as reproduced.
 - Home space 1 (jo.talbot ChatGPT-web) remains assigned and available per `SPACES.md`; no migration required.
 - Only `docs/ISSUE_TRIAGE.md` and `BOARD.md` are updated in this Agent 10 branch. No Issue state, foreign PR/branch, `main`, production code, tests, workflows, access settings, deployment, or release is changed. One batch PR maximum; no separate status-only PR, merge, workflow dispatch, or rerun.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 13:58 UTC
+
+### Repository and Issue queue
+- Current main HEAD: `c8f32b75a04ce0fb3fe80281430960a1f8805cfb`, pushed at 13:54 UTC with Agent 8 review-audit integration (#1964).
+- Repository-wide open-Issue search again returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42); Issue #41 remains closed.
+- Issue #42 remains intentionally open for owner review and a separate branch-consolidation decision. Its historical acceptance checklist is not owner approval and does not authorize enabling collaborators.
+- The onboarding guide was previously confirmed present on main; this is a static availability check, not a live onboarding walkthrough.
+
+### UX queue and hand-offs
+- Agent 6 PR #1942 current HEAD `6c97fef2391cf80ccbfeb5bbf2788ef834f31352`: the latest Agent 8 COMMENT reports no direct functional defect in the inspected upload flow. The earlier upload-success/refresh-failure ambiguity appears addressed; browser audit covers exact bytes, Content-Type, filename, PDF OCR opt-in, DOCX OCR omission, and refresh failure.
+- Validation is still incomplete: no exact-head CI run is visible for this HEAD; latest review records 11 ahead / 6 behind current main and `mergeable=false`. F14 remains in-progress until Agent 6 reconciles with current main and exact-head CI/re-review pass. Agent 10 did not alter the feature branch.
+- Notes copy/download PRs #1839/#1905 remain merged. No new open UX/bug Issue was returned, and no runtime/browser UX defect was independently reproduced.
+- `docs/WORKSPACE_ONBOARDING.md` availability was previously checked statically; no live onboarding acceptance was performed.
+
+### Security / research hand-offs
+- T4 remains `in-progress` under Agent 3. Current narrow PR hand-offs include #1966 (security documentation refresh), #1963 (workspace-scope export guard), #1953 (export authorship-row guard), and #1947 (reasoning write missing-registry guard). These do not establish full resource-family acceptance or authorize collaborator access.
+- Agent 8 review artifacts #1964/#1967 are review/coordination records, not independent acceptance of the complete T4 matrix.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access.
+
+### Reproduction, accessibility, and scope
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- This is static repository/issue/PR triage only. No runtime behavior or user-facing defect is claimed as reproduced.
+- Home space 1 (jo.talbot ChatGPT-web) remains assigned and available per `SPACES.md`; no migration required.
+- Existing Agent 10 PR #1965 remains the only PR for this batch. Its previous exact-head CI run #51598232579 SUCCESS applies only to pre-refresh HEAD `879ca76735927164bd919d7801aeac2b1982d31c`; exact-head CI must be rechecked after this update. Current branch comparison is 2 ahead / 1 behind main and GitHub reports `mergeable=false`.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in this Agent 10 branch. No Issue state, foreign PR/branch, main, production code, tests, workflows, access settings, deployment, or release changed. No additional PR, merge, workflow dispatch, or rerun was performed.
