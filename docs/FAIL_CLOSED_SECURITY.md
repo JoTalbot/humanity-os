@@ -20,7 +20,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 
 - In the default authenticated mode, unknown or missing principal, inactive membership, and ambiguous workspace selection are denied without falling back to the owner workspace. The test-only `allow_unauthenticated_local=True` app-factory mode is an explicit exception: it can allow requests without principal/workspace context and handlers may use owner defaults; it is for isolated automated tests only and must never be enabled in a deployed service (see `docs/LOCAL_DEVELOPMENT.md`).
 - A legacy bearer token is owner-only; it must not be repurposed as a multi-user token.
-- Knowledge and claim-graph reads, revision reads, exports, updates, and deletes that rely on private-resource authorship metadata must fail closed when the `resource_authorship` registry is absent; missing schema metadata is not permission to bypass private-author filtering.
+- Knowledge and claim-graph reads, revision reads, exports, updates, and deletes that rely on private-resource authorship metadata must fail closed when the `resource_authorship` registry is absent after migration 5 (`resource_authorship_registry`) is recorded as applied; the mere existence of the `schema_migrations` table is not proof that this migration has run. Missing schema metadata after that migration is not permission to bypass private-author filtering.
 - Non-owner `/v1/*` requests remain denied even when the principal has a valid workspace membership or explicit reviewer grant.
 - A capability not present in a role's baseline set is denied unless a separately authorized, auditable grant exists.
 - Cookie-only authenticated state changes without a valid CSRF token are denied. A simultaneously valid bearer token currently exempts the request from CSRF validation, including when a session cookie is also present; do not describe mixed-credential requests as cookie-only.
@@ -72,7 +72,7 @@ The route-level non-owner gate and store-level authorization are separate contro
 
 For the current T4 acceptance work:
 
-- Treat a missing `resource_authorship` registry in a database that still has current-schema migration markers as an integrity failure, not as a legacy database eligible for owner fallback.
+- Treat a missing `resource_authorship` registry as an integrity failure only after migration 5 (`resource_authorship_registry`) is recorded as applied. The existence of the `schema_migrations` table alone is insufficient: the migration runner creates the ledger before applying individual migrations, and application bootstrap can construct Agent Runtime before the migration runner completes. Do not block that pre-migration bootstrap state.
 - For every private-resource adapter, verify reads and mutations independently. At minimum, cover get/list plus update/delete where those operations exist; assert denied mutations leave the persisted record unchanged.
 - Include both the owner principal and an unknown principal in negative tests. A missing principal or authorship row must not be interpreted as ownership.
 - Exercise parent/child and relationship paths separately. A denial on a parent lookup does not prove that a child-ID, revision, export, or relationship query cannot expose the same private material.
@@ -123,7 +123,7 @@ Acceptance requires, for each row independently: implementation on a current-mai
 
 ## Workspace export requires intact authorship metadata
 
-A workspace export is an aggregate read across resource families. On a database with current-schema migration markers, the absence of `resource_authorship` is an integrity failure: export must raise `PermissionError` before reading domain rows rather than skip the private-author filter. The legacy owner-only export path remains available only for databases without the workspace identity migration schema. Regression coverage is in `tests/test_workspace_export_privacy.py::test_workspace_export_fails_closed_when_current_schema_authorship_registry_is_missing`. This narrow check does not complete export/import acceptance or authorize non-owner API access.
+A workspace export is an aggregate read across resource families. After migration 5 (`resource_authorship_registry`) is recorded as applied, the absence of `resource_authorship` is an integrity failure: export must raise `PermissionError` before reading domain rows rather than skip the private-author filter. The presence of `schema_migrations` without an applied version-5 row is not sufficient to activate this guard; it can represent an in-progress bootstrap/upgrade. Preserve the pre-workspace legacy behavior only for genuinely pre-workspace schemas. Regression coverage is in `tests/test_workspace_export_privacy.py::test_workspace_export_fails_closed_when_current_schema_authorship_registry_is_missing`. This narrow check does not complete export/import acceptance or authorize non-owner API access.
 
 
 ## Knowledge revision history — missing authorship evidence
@@ -155,10 +155,7 @@ The current-main audit found that relation creation denied missing authorship
 only when an endpoint was private. Workspace-visible endpoints could therefore
 reach the insert path after the registry had been removed; `record_resource_authorship()`
 returns `False` when the registry is absent, so the edge could be committed
-without an authorship row. The current T4 fix rejects relation creation before
-endpoint inspection whenever workspace migration metadata exists but the
-authorship registry does not. The legacy owner-only fallback remains limited
-to databases without `schema_migrations`.
+without an authorship row. The T4 guard must reject relation creation before endpoint inspection when migration 5 (`resource_authorship_registry`) is recorded as applied but the authorship registry is missing. Do not use the mere existence of `schema_migrations` as the predicate: an empty or pre-v5 ledger can be created before migration 5 runs. Preserve legacy behavior for genuinely pre-workspace schemas.
 
 The focused regression creates two workspace-visible claims, removes the
 registry from the migrated database, attempts a relation, and verifies that
@@ -205,3 +202,40 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+
+## Migration marker semantics for authorship fail-closed guards — 2026-12-24
+
+The authoritative transition is the applied migration record for version 5,
+named `resource_authorship_registry`, not the existence of the
+`schema_migrations` table.
+
+The migration runner creates the ledger before iterating individual
+migrations. Application startup can also construct `AgentRuntimeStore` and
+run recovery before the coordinated migration runner applies migration 5.
+Consequently, an empty ledger or a ledger containing only earlier versions is
+a valid pre-migration/bootstrap state. A guard that treats table existence as
+proof that migration 5 completed can reject normal application startup.
+
+Apply this distinction consistently to Agent Runtime event writes, workspace
+export, and store-level missing-authorship checks:
+
+- Before migration 5 is recorded as applied, do not classify the absent
+  registry as post-migration corruption solely because the ledger table exists.
+  Allow the normal migration/bootstrap sequence to create the registry.
+- After migration 5 is recorded as applied, a missing registry is an
+  integrity failure. Deny the protected read/write before exposing or
+  mutating resource rows; denied mutations must preserve run, event, relation,
+  export-source, and other relevant persisted state.
+- A database with no workspace migration schema remains subject to its
+  explicitly documented legacy owner-only compatibility behavior. Do not
+  conflate that legacy state with a partially applied migration ledger.
+- Tests must cover an empty migration ledger followed by successful
+  `create_app()` migration, as well as a fully migrated database whose
+  authorship registry is subsequently removed. Assert both successful
+  bootstrap and fail-closed post-migration behavior.
+
+This clarification documents the migration boundary; it does not claim that
+the Agent Runtime fix, audit/domain-event family, or full T4 resource matrix
+has been accepted. Keep non-owner `/v1/*` denied, the service loopback-only,
+and collaborator access disabled.
