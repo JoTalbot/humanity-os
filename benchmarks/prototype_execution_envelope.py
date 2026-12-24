@@ -283,6 +283,7 @@ def self_test() -> int:
         b'{"text":"\\ud800"}',
         b'{"text":"' + bytes([0xff]) + b'"}',
         b'[]',
+        b"[" * 1_100 + b"0" + b"]" * 1_100,
         b" " * (MAX_ENVELOPE_BYTES + 1),
     )
     for raw in raw_negative_cases:
