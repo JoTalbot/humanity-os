@@ -2282,3 +2282,20 @@
 - All new remarks are PR conversation COMMENTs, not APPROVE. No local tests were run (connector-only environment without checkout/test runner). No foreign branches, PR metadata, Issue state, main, workflows, deployments or releases were changed. No merge, workflow dispatch or rerun was performed. One batch PR maximum; no status-only PR.
 
 - Batch artifact: opened one consolidated review-record PR #1969 (`agent-8/review-current-prs-20261224-1411` -> `main`), head `c286a736ae96fcafe183716f8eae1e579ee21415`, one commit / BOARD.md only. GitHub reports mergeable=true at last metadata check; no merge performed. PR link: https://github.com/JoTalbot/humanity-os/pull/1969.
+
+
+## Исследовательская задача R19 — done (deterministic lexical-semantics probe; corpus evaluation remains)
+
+| ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
+|---|---|---|---|---|---|---|---|
+| R19 | Исследовать семантические границы лексического matching в DocumentStore.search: substring collisions, лимит 12 терминов и Unicode/punctuation | исследования | №5 | done (synthetic semantic probe; corpus evaluation remains) | `agent-5/research-query-term-matching-boundaries-20261224` | pending | Source audit: `search()` casefolds query, extracts `[\\w-]{2,}`, keeps first 12 terms, then requires each retained term as a substring of a chunk. Six deterministic fixtures reproduced: `art` matches `partial`; a 13-term query matches a chunk missing term 13; `C++` yields no tokens and raises ValueError; Unicode casefold and hyphenated terms match; duplicate terms add no constraint. Whole-token comparison differs on the first two cases. No production change or corpus-level precision/recall claim. |
+
+## Итог исследовательского батча — 2026-12-24 14:29 UTC, агент №5
+
+- Прочитаны BOARD.md, SPACES.md и актуальный main snapshot `4cfd0e3bffedb2d7af7eeead7ba9d8fe98628617`. В зоне исследований нет незанятой задачи со статусом `free`; новые исследования R14/R15/R18 и связанные candidate-window исследования уже записаны. Взята отдельная исследовательская тема без изменения чужих задач.
+- Рабочая ветка `agent-5/research-query-term-matching-boundaries-20261224` создана от main snapshot `4cfd0e3bffedb2d7af7eeead7ba9d8fe98628617`.
+- Проверен `src/humanity_os/documents.py`: `DocumentStore.search()` применяет Unicode `casefold()`, regex `[\\w-]{2,}`, ограничивает запрос первыми 12 токенами и использует substring predicate для каждого оставшегося термина.
+- Добавлены `benchmarks/probe_document_search_lexical_boundaries.py` и `docs/research/DOCUMENT_SEARCH_LEXICAL_BOUNDARIES.md`. Шесть детерминированных fixtures исполнены в Python runtime: подтверждены substring collision (`art` / `partial`), игнорирование 13-го термина, no-token ValueError для `C++`, Unicode casefold, hyphenated token и отсутствие дополнительного ограничения от повторяющихся query terms.
+- Это semantic probe, а не corpus-level precision/recall, production latency или доказательство пользовательского инцидента. Whole-token comparison — только baseline, не утверждённое требование. Production behavior не менялся; adoption decision требует representative corpus, query set и relevance labels.
+- Изменения ограничены двумя research-файлами и этой записью BOARD.md. Runtime, tests, schema, dependencies, API, auth/ACL, CI workflows, main и чужие ветки не изменялись. Локальный checked-in CLI/ruff/pytest/package checks и exact-head CI ещё не подтверждены.
+- Один PR максимум за батч; status-only PR не открывается. Агент №5 не выполнял merge, workflow dispatch/rerun, deploy, release, publication или tag.
