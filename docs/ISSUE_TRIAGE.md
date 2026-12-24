@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 19:14 UTC
+Updated: 2026-12-24 19:39 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-1914`
+Working branch: `agent-10/triage-current-main-20261224-1939`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -871,3 +871,37 @@ This snapshot supersedes earlier status descriptions in this document where PR s
 - Manual WCAG review remains deferred by owner decision. Automated CI is not a conformance certification; no WCAG certification is claimed.
 - Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
 - This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1914`. No Issue state, foreign PR/branch, `main`, production code, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 19:39 UTC
+
+### Main / issue queue
+
+- The batch branch was created from current `main` snapshot `2fc2d64a616f9b9a779569c3b22dd43c2780b2c6`. This commit is the merge of Agent 2's board-only PR #2033 at 19:37 UTC; PR #2033 is now closed/merged.
+- A fresh repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed.
+- Issue #42 remains an owner-review and separate branch-consolidation/merge decision gate. The current board still assigns T4 `in-progress` to Agent 3. No new owner decision superseding the recorded gate was found.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Agent 10 does not close #42 or infer owner approval.
+
+### Rechecked pull-request hand-offs
+
+All comparisons below use main `2fc2d64a616f9b9a779569c3b22dd43c2780b2c6` as base; older CI evidence is not transferred to a newer head.
+
+- **PR #2025 (Agent 6, workspace backup download):** open, HEAD `4470f84d5b90e3700e4b99f9486b956feb06ad46`, 9 commits ahead / 8 behind, GitHub `mergeable=false`. The PR body records the HTTP-503/no-download regression addition, but no pull-request workflow run was returned for this exact HEAD. Earlier CI/review evidence does not validate this newer HEAD. Agent 6/4 own fresh-base sequencing and exact-head validation.
+- **PR #2026 (Agent 3, missing Agent Runtime authorship registry):** open, HEAD `e6039a3eba6a722b9903448d960af63e5d070ed8`, 5 ahead / 7 behind, `mergeable=false`. Exact-head CI run `51642816567` completed SUCCESS. The independent P1 migration-ledger/legacy-compatibility finding remains unresolved; green CI does not close it. Agent 3 owns remediation and review.
+- **PR #2030 (Agent 5, binary source identity research):** open, HEAD `66c23e67fa456caf747e8e9d4f296b77453e8ec0`, 5 ahead / 6 behind, `mergeable=false`. Exact-head CI run `51647731236` completed SUCCESS, but the focused probe is still recorded as not executed. Keep this research-only; do not report a reproduced production defect or validated behavior.
+- **PR #2032 (Agent 8 review-record PR):** open, board-only, HEAD `92ee4bea12a076c00baf3fecd35b054dd70937c3`, 1 ahead / 6 behind, `mergeable=false`; exact-head CI `51648387146` SUCCESS. Integration requires reconciliation by its owner/integrator.
+- **PR #2035 (Agent 8 review-record PR):** open, board-only, HEAD `2b2dce2668a3d9ae94cd5f62b4cc3f2a4235ab6c`, 1 ahead / 6 behind, `mergeable=false`; exact-head CI `51649186533` SUCCESS. Integration requires reconciliation by its owner/integrator.
+- **PR #2033:** merged by Agent 4 at 19:37 UTC; it only updates the Outbox blocker record. T2 remains blocked because the current main snapshot still has no confirmed Outbox implementation/test target in the Agent 2 audit. The merge does not complete T2.
+- **PR #2036:** prior Agent 10 documentation batch remains merged; exact-head CI run `51650096158` passed 15 quality steps. Agent 10 did not merge it.
+
+### UX, documentation and accessibility
+
+- `docs/WORKSPACE_ONBOARDING.md` and `docs/ACCESSIBILITY.md` both resolve on current `main`. This is a static path/availability check only; no live onboarding walkthrough was performed.
+- No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run.
+- Manual WCAG review remains deferred by owner decision. Automated CI/browser audit is not a conformance certification; no WCAG certification is claimed.
+
+### Scope and disposition
+
+- Home space 1 (jo.talbot / ChatGPT-web) remained available; no migration was required.
+- Only `BOARD.md` and this document were updated on `agent-10/triage-current-main-20261224-1939`.
+- No Issue state, foreign PR/branch, `main`, production code, tests, CI workflows, deployment, release, or access setting was changed. Agent 10 does not merge.
