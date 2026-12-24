@@ -458,7 +458,7 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ## Latest Agent 10 triage snapshot — 2026-12-24 02:51 UTC
 
 ### Issue queue and owner gate
-- Current `main` baseline: `3a679d0a33502533e0450abcec6478fd5a7d2947` (the base recorded in the 02:19 main snapshot and the current Agent 5 branch report).
+- Current `main` baseline: `aed43c93e3d4a06bdae5c044da226283d58f90a0` (confirmed as the merge base for this batch immediately before PR creation; main had advanced since the 02:19 snapshot at `3a679d0a33502533e0450abcec6478fd5a7d2947`).
 - Repository-wide open-Issue search returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present on main.
 - Issue #42's checklist is complete historically, but it intentionally remains open for owner review and the separate branch-consolidation/merge decision. T4 is still `in-progress` under Agent 3. Do not close #42, enable collaborators, or relax authorization boundaries.
 
