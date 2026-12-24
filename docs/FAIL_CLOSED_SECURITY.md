@@ -155,7 +155,7 @@ The current-main audit found that relation creation denied missing authorship
 only when an endpoint was private. Workspace-visible endpoints could therefore
 reach the insert path after the registry had been removed; `record_resource_authorship()`
 returns `False` when the registry is absent, so the edge could be committed
-without an authorship row. The T4 guard must reject relation creation before endpoint inspection when migration 5 (`resource_authorship_registry`) is recorded as applied but the authorship registry is missing. Do not use the mere existence of `schema_migrations` as the predicate: an empty or pre-v5 ledger can be created before migration 5 runs. Preserve legacy behavior for genuinely pre-workspace schemas.
+without an authorship row. The required T4 guard must reject relation creation before endpoint inspection when migration 5 (`resource_authorship_registry`) is recorded as applied but the authorship registry is missing. Do not use the mere existence of `schema_migrations` as the predicate: an empty or pre-v5 ledger can be created before migration 5 runs. The implementation of that migration-5 predicate remains a separate work item, not a claim made by this documentation. Preserve legacy behavior for genuinely pre-workspace schemas.
 
 The focused regression creates two workspace-visible claims, removes the
 registry from the migrated database, attempts a relation, and verifies that
