@@ -224,6 +224,34 @@ class AgentRuntimeStore:
         return result.astimezone(UTC)
 
     @staticmethod
+    @staticmethod
+    def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
+        """Reject unattributed Agent Runtime events after the authorship migration applies.
+
+        The migration ledger is created before migration 5 runs, and app startup
+        constructs this store before the coordinated migration runner. Only the
+        exact applied migration marker proves that a missing registry is corruption.
+        """
+        ledger = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+        applied = None
+        if ledger is not None:
+            applied = connection.execute(
+                "SELECT name FROM schema_migrations WHERE version = 5"
+            ).fetchone()
+            if applied is not None and applied["name"] != "resource_authorship_registry":
+                raise PermissionError(
+                    "Agent Runtime events require a valid resource authorship migration marker"
+                )
+        registry = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if applied is not None and registry is None:
+            raise PermissionError(
+                "Agent Runtime events require the resource authorship registry"
+            )
+
     def _append_event(
         connection: sqlite3.Connection,
         run_id: str,
@@ -236,6 +264,7 @@ class AgentRuntimeStore:
         actor_id: str | None = None,
         initiating_principal_id: str | None = None,
     ) -> None:
+        AgentRuntimeStore._require_event_authorship_registry(connection)
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO agent_events(
@@ -298,6 +327,7 @@ class AgentRuntimeStore:
         ).isoformat()
         run_id = str(uuid4())
         with self._connect() as connection:
+            self._require_event_authorship_registry(connection)
             connection.execute(
                 """INSERT INTO agent_runs(
                     id, agent_id, tool_name, status, started_at, input_digest,
@@ -394,6 +424,7 @@ class AgentRuntimeStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            self._require_event_authorship_registry(connection)
             candidates = connection.execute(
                 """SELECT id, workspace_id, initiating_principal_id FROM agent_runs
                    WHERE status = 'running'
@@ -464,6 +495,7 @@ class AgentRuntimeStore:
         now: datetime | None = None,
         workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> None:
+        self._require_event_authorship_registry(connection)
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
         cursor = connection.execute(
