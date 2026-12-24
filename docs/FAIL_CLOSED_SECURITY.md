@@ -205,3 +205,18 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+
+## Agent Runtime events — missing authorship registry
+
+Agent Runtime event writes must fail closed when workspace migration markers
+exist but the `resource_authorship` registry is missing. The guard runs before
+run creation, lease-recovery state changes, completion state changes, and the
+event insert itself. Because event and run changes share the caller's SQLite
+transaction, an authorship-integrity denial must leave run rows and event
+history unchanged.
+
+Legacy databases without workspace migration markers retain the legacy
+owner-only compatibility path. This narrow guard does not accept the broader
+audit/domain-event matrix; authentication audit events and other domain stores
+remain separate acceptance items. Keep the non-owner `/v1/*` gate enabled.
