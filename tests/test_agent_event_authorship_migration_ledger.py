@@ -63,10 +63,8 @@ def test_damaged_workspace_migration_history_denies_event_write_without_mutation
             connection.execute(
                 "UPDATE schema_migrations SET name = 'wrong_marker' WHERE version = 5"
             )
-            connection.execute(
-                "INSERT INTO schema_migrations(version, name, applied_at) "
-                "VALUES (6, 'later_workspace_migration', '2026-01-01T00:00:00+00:00')"
-            )
+            # The migrated fixture already contains version 6. Keep it in place
+            # so this case isolates the invalid v5 marker.
         elif ledger_state == "empty_migrated":
             connection.execute("DELETE FROM schema_migrations")
         elif ledger_state == "missing_migrated":
@@ -93,14 +91,12 @@ def test_missing_registry_with_valid_v5_marker_denies_event_write_without_mutati
         )
     assert _history(database) == before
 
+
 def test_pre_v5_ledger_with_workspace_schema_markers_denies_event_write_without_mutation(tmp_path):
     database, store, run_id = _database(tmp_path, "pre-v5-migrated")
     with sqlite3.connect(database) as connection:
         connection.execute("DELETE FROM schema_migrations WHERE version >= 5")
-        connection.execute(
-            "INSERT INTO schema_migrations(version, name, applied_at) "
-            "VALUES (4, 'legacy_schema', '2026-01-01T00:00:00+00:00')"
-        )
+        # Reuse the fixture's existing version-4 row after removing workspace migrations.
 
     before = _history(database)
     with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
