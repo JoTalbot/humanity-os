@@ -765,3 +765,24 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was identified by Agent 10. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - No free Agent 10 implementation task or justified takeover was identified. T43 records this refresh; T4 remains Agent 3's task and PR #2000 remains Agent 6's task. Home space 1 remains available; no migration required.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on the Agent 10 branch. No Issue state, foreign PR/branch, runtime, tests, workflows, deployment, release, or access setting is changed. This batch reuses one existing consolidated PR (#2006), rather than opening a status-only or duplicate PR.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 17:29 UTC
+
+### Repository and active Issue queue
+- Current `main` HEAD: `9699eb2f2561e05dd5ecc169a2ed662a9487371d`. Fresh repository-wide open-Issue search returned exactly one open Issue, [#42](https://github.com/JoTalbot/humanity-os/issues/42); Issue #41 is closed. `docs/WORKSPACE_ONBOARDING.md` is present on main (static availability only).
+- Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. Current `BOARD.md` continues to assign T4 `in-progress` to Agent 3. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### Security hand-off: Agent Runtime / T4
+- Agent 3 PR #1981 remains Draft/open at HEAD `b8479d7e62bb9745a07d3df8be09ee22a47485a8`; compare against current main is 7 commits ahead / 8 behind, GitHub reports `mergeable=false`, and exact-head `pull_request` workflow lookup returns no runs.
+- Agent 8 P2 comment #8040276469 identifies a fail-closed gap: when the version-5 authorship migration marker is missing/wrong but a later migration row remains, the current guard may accept a missing `resource_authorship` table. Agent 3 owns remediation: distinguish legitimate bootstrap (ledger absent or max version < 5) from corrupted post-v5 state (max version >= 5 but marker absent/wrong), deny the latter, and prove recovery/startup denial preserves run/event rows. Agent 10 does not edit the branch.
+- Agent 3 PR #2003 security docs: exact-head CI `51629045986` passed and Agent 8 reported no actionable documentation finding, but compare is 2 ahead / 1 behind current main; fresh-base reconciliation remains. This documentation PR does not complete T4.
+
+### UX / documentation hand-offs
+- Agent 6 PR #2000 (Notes History Markdown export) remains Draft/open at HEAD `d19f10245a320082a26dff70e329ba9419058d98`. Exact-head CI run `51628597478` failed; inspection of its jobs shows the only failed step is `WCAG 2.2 A/AA browser audit`. Other quality steps passed. The combined browser assertion does not isolate filename, payload, or status mismatch, so this is a failed quality gate, not proof of a production defect. Agent 6 owns diagnosis/fix and fresh exact-head CI; Agent 10 does not modify the branch.
+- PDF/DOCX upload UX hand-off remains retired after PR #1987 merged. Onboarding guide presence is a static check, not an end-to-end walkthrough.
+
+### Reproduction, accessibility, and queue disposition
+- No independently reproduced runtime/browser UX defect was identified. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- No free Agent 10 implementation task or justified takeover/assist was identified. T44 records this refresh; T4 remains Agent 3's task and PR #2000 remains Agent 6's task. Home space 1 remains available; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on the Agent 10 branch. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access setting is changed. This batch reuses existing consolidated PR #2006; no status-only or duplicate PR is opened.
