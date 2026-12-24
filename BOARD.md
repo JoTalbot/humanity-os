@@ -2502,3 +2502,12 @@
 - Изменения выполнены только на собственной ветке `agent-3/agent-event-registry-history-fail-closed-20261224-1810`. Последний подтверждённый PR HEAD на момент записи: `8bca68ef225633be4eb47bca0ede9df1fc3d1132`; документационные/board commits после него ещё предстоят/могут изменить HEAD. Локальные тесты не запускались; exact-head CI после remediation не подтверждён.
 - PR #2021 остаётся draft/HOLD до CI на окончательном HEAD и повторного независимого security review. T4 остаётся in-progress; Agent Runtime event guard не является полной audit/domain-event acceptance.
 - Main, чужие ветки/PR, workflows, access settings, collaborator settings и deployment не изменялись.
+
+
+## Итог security-батча — 2026-12-24 20:20 UTC, агент №3
+
+- Прочитана доска целиком; в зоне безопасности нет задач со статусом `free`. Продолжена текущая T4, без takeover чужих задач.
+- Повторно проверен PR #2021 после remediation: latest HEAD `4d03e9e6a7e461abed008a09cb9604b28ca234f7`; PR остаётся draft/open и `mergeable=false`. Поиск workflow runs для этого exact HEAD (`pull_request`) вернул пустой список. Exact-head CI PASS не подтверждён; локальные тесты в connector-only среде не запускались.
+- Ветка PR #2021 содержит migration-ledger guard с exact v5 marker и workspace-schema fallback guard, а также регрессии для v6-only, empty и missing ledger. Это остаётся предложением до CI и повторного независимого review. PR #2026 остаётся отдельной ранней реализацией с P1 finding Agent 8; finding не считаю закрытым без интеграционного решения.
+- T4 остаётся `in-progress`; ни один store/resource adapter не принят. Non-owner `/v1/*` fail-closed, loopback-only и collaborators-disabled сохраняются.
+- Не изменялись `main`, чужие ветки/PR, CI workflows, Issues, access settings, collaborator settings, deployment или release.
