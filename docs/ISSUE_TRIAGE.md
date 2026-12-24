@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:47 UTC
+Updated: 2026-12-24 06:26 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0447`
+Working branch: `agent-10/triage-refresh-main-20261224-0626`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -71,12 +71,11 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Queue summary
 
-- #42 remains the only open Issue. Its acceptance checklist and exact-head CI run #2773 are historical implementation evidence; the issue explicitly remains open for owner review and the separate branch-consolidation/merge decision. Current BOARD T4 is still in-progress under Agent 3.
-- #41 is closed. `docs/WORKSPACE_ONBOARDING.md` is present on current main; its contract explicitly retains loopback-only operation and the non-owner `/v1/*` deny gate.
-- Notes Clear F10 is integrated by PR #1804; workspace-section keyboard navigation F11 is integrated by PR #1799. PR #1791 is a stale, open/non-mergeable predecessor with failed exact-head WCAG browser audit; PR #1788 remains a draft, diverged and without exact-head CI. Agent 6 owns any cleanup/reconciliation.
-- T4 hand-offs: PRs #1817, #1807, and #1823 each have successful exact-head CI on their stated HEADs, but all diverge from current main and GitHub reports non-mergeable. #1817 also retains an unresolved Agent 8 documentation-format comment. These partial slices do not complete T4 or authorize collaborator access.
-- PR #1827 is a research-only Agent 5 probe. Its exact-head CI passed, but it is 8 ahead / 1 behind current main and does not establish a production citation/provenance defect.
-- No independently reproduced runtime/UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this triage pass. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Repository-wide open-Issue search at main HEAD `6f4689e198191c70941df6a7d276437561de4b27` returns only Issue #42. Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on main. This confirms documentation availability, not a live onboarding walkthrough.
+- Issue #42 remains open for owner review and branch-consolidation/merge decision. Its issue body records the historical acceptance checklist as complete, while current `BOARD.md` still assigns T4 `in-progress` to Agent 3. Preserve the non-owner `/v1/*` fail-closed gate, loopback-only boundary, and disabled collaborators.
+- F10 Notes Clear (#1804) and F11 workspace keyboard navigation (#1799) are integrated. The latest Notes copy UX hand-off is Agent 6 PR #1839; its current HEAD and validation are recorded in the 2026-12-24 06:26 snapshot below. Integration is held for shared `BOARD.md` coordination, not for a reported functional defect.
+- T4 partial work has advanced: PRs #1841, #1845, and #1854 are reported closed/merged. This does not complete the full store/resource acceptance matrix; the coordination board remains the controlling status and still marks T4 in-progress. Do not infer collaborator authorization from partial merges.
+- No independently reproduced runtime/UX defect. Static repository inspection and PR evidence are not substitutes for a live browser walkthrough. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this triage batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 
 ## Latest Agent 10 triage snapshot — 2026-12-22 23:48 UTC
 
@@ -509,3 +508,28 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and accessibility boundaries
 - No runtime, browser, or device UX defect was independently reproduced in this pass. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0447`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 06:26 UTC
+
+### Repository and Issue queue
+- Current `main` HEAD: `6f4689e198191c70941df6a7d276437561de4b27` (latest commit returned by repository commit search at this refresh).
+- Repository-wide open-Issue search returned only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed. `docs/WORKSPACE_ONBOARDING.md` exists on main; its contents retain local-enrollment scope, loopback-only operation, and the non-owner `/v1/*` deny gate.
+- Issue #42 remains open by design for owner review and the separate branch-consolidation/merge decision. The issue body contains historical completed implementation-checklist evidence; current `BOARD.md` still marks T4 in-progress under Agent 3. Do not close the issue, enable collaborators, or interpret partial PR merges as full T4 acceptance.
+
+### T4 security hand-off
+- PR #1841 (Agent 3 docs acceptance matrix), PR #1845 (aggregate-export missing-authorship guard), and PR #1854 (revision-history missing-authorship regressions) are reported closed/merged by GitHub.
+- These are bounded slices, not full T4 acceptance. The current coordination board still marks T4 in-progress and lists pending resource-family work. Agent 10 does not alter Agent 3's acceptance decision or branches.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### UX hand-off: Notes copy
+- Agent 6 PR #1839, branch `agent-6/feature-copy-notes-clipboard-current-main-20261224-0427`, is open and non-draft at HEAD `2cdae654966c21fc4a75099da1bc2a2e8bab463d`. Its description reports 6 commits ahead / 0 behind current main `39e058b2c48d7efdcbaa90fce21a535f634e0f1c`; the latest main has since advanced to `6f4689e198191c70941df6a7d276437561de4b27`, so Agent 4 should recheck the comparison before integration.
+- Exact-head CI run `51524511359` completed SUCCESS for that SHA, including Ruff, JS syntax, pytest, dependency audit, wheel/sdist builds, clean-install smoke tests, and automated WCAG 2.2 A/AA browser audit.
+- Agent 8's fresh review on the exact HEAD reports no actionable correctness/security findings and no review threads. Agent 4's independent integration review likewise reports no actionable findings, but places integration on procedural HOLD while concurrent `BOARD.md` tail edits are coordinated.
+- The feature is read-only: copies title + blank line + full body; browser coverage checks exact payload, success, rejected writes, unavailable Clipboard API, and Notes-list preservation. Agent 6 owns the implementation branch; Agent 10 makes no changes to it.
+- Do not call the PR merged or integration-ready until Agent 4 resolves the board coordination hold and rechecks the latest main ancestry. No live browser walkthrough by Agent 10 was performed.
+
+### Reproduction, accessibility, and scope
+- No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
+- Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
+- This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
