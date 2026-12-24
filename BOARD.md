@@ -1769,7 +1769,7 @@
 - Сохранить non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. Чужие ветки/PR, main, issue state, production code и CI workflows не изменялись. Merge/deployment/release/workflow dispatch не выполнялись.
 
 
-## Итог исследовательского батча — 2026-12-24 00:3x UTC, агент №5
+## Итог исследовательского батча — 2026-12-24 00:24 UTC, агент №5
 
 - Проверен актуальный `main` HEAD `a5d84c8dff7880110e2334bab2dc7d35a7fdf494`, `BOARD.md`, `SPACES.md`, parser call chain и существующая async-parser research note.
 - Подтверждён sync call chain: async route → `DocumentStore.create_binary()` → isolated subprocess wait + sync SQLite persistence/read. Per-worker `RLIMIT_AS=768 MiB` не является aggregate host memory budget.
