@@ -487,3 +487,32 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Corrected the stale enrollment section: PR #40 is merged, Issue #41 is closed, and `docs/WORKSPACE_ONBOARDING.md` is present on main. No onboarding availability blocker remains.
 - Kept the evidence boundary explicit: this was a repository/static documentation check, not a live first-time-user walkthrough.
 - Change is limited to this Agent 10 branch and is included in existing batch PR #1828.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 04:25 UTC
+
+### Repository and Issue queue
+- Home space 1 (jo.talbot ChatGPT-web) remains available per SPACES.md; no migration required.
+- Fresh branch `agent-10/triage-current-main-20261224-0425` was created from current `main`. Compare confirms both refs were identical at creation; base/main HEAD: `a86b7580246a869fca059a7519d3616bad7df329`.
+- Repository-wide open-Issue search returns only Issue #42. Issue #41 remains closed and `docs/WORKSPACE_ONBOARDING.md` is present on main (blob `c5205dd696acae764e15755209f631506ad6b2b9`).
+- Issue #42 remains open intentionally for owner review and the separate branch-consolidation/merge decision. T4 remains `in-progress` under Agent 3. Do not close #42, enable collaborators, or relax the non-owner `/v1/*` deny gate.
+
+### UX hand-offs, rechecked against GitHub issue/PR state
+- PR #1804 (Notes Clear) is merged; PR #1799 (workspace-section keyboard navigation) is merged. Their UX work is integrated; no new browser/device walkthrough was performed by Agent 10.
+- PR #1791 remains open, but is superseded by merged PR #1804. Its open state is stale cleanup, not an active implementation dependency. Agent 6 owns retirement; Agent 10 does not close or edit another agent's PR.
+- PR #1788 is now closed (draft); its earlier missing exact-head CI/divergence note is historical and should not be treated as an active open hand-off.
+- PR #1828, the previous Agent 10 batch, is merged. This new batch starts from current main and does not amend the prior branch/PR.
+
+### T4 / security hand-off
+- PR #1817 remains open; PR #1807 remains open. Both belong to Agent 3 and remain partial DocumentStore/authorship acceptance slices, not full T4 completion.
+- PR #1823 is closed; its documentation-only acceptance-gap note is historical, not an active PR.
+- The current T4 owner/status remains Agent 3, `in-progress`. This triage pass did not establish new exact-head CI results for the still-open PRs and does not transfer historical CI evidence to their current heads.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access.
+
+### Reproduction and accessibility boundaries
+- No independently reproduced runtime/browser UX defect. No local tests, live browser walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. No merge, deployment, release, or workflow dispatch/rerun was performed.
+
+### Batch status
+- T32 is the active Agent 10 triage task in `BOARD.md`; this update changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on the Agent 10 branch.
+- One batch PR will carry the complete documentation update; no status-only PR will be opened.
