@@ -146,8 +146,9 @@ each resource/operation has current-main coverage, exact-head CI, and review.
 ## Claim graph relation creation — missing authorship registry
 
 `ClaimGraphStore.create_relation()` must not use the legacy owner-only fallback
-when a database has workspace migration markers but its
-`resource_authorship` registry is missing. The relation table is append-only,
+when migration 5 (`resource_authorship_registry`) has an applied row but its
+`resource_authorship` registry is missing. The existence of the
+`schema_migrations` table alone is not sufficient. The relation table is append-only,
 and creating an unattributed edge would make the graph inconsistent with the
 store's read-side fail-closed behavior.
 
