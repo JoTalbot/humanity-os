@@ -2642,6 +2642,6 @@
 - Прочитаны BOARD.md и SPACES.md; проверены активные research PR и открытые решения. OD-010 выбран как незакрытый архитектурный вопрос; существующие OD-009 / PR #2057 не дублировались.
 - Создана ветка `agent-5/research-picklang-prolepsis-adapter-20261224` от `main`.
 - Добавлены `benchmarks/prototype_execution_envelope.py` и `docs/research/PICKLANG_PROLEPSIS_ADAPTER_OD010.md`. Прототип строго валидирует metadata-only envelope и возвращает `authorization=NOT_EVALUATED`, `dispatch=NOT_PERFORMED`; не импортирует и не запускает внешние рантаймы.
-- Python self-test: 6/6 PASS; microbenchmark 5,000 × 7: p50 26.9 µs/envelope, observed range 21.6–46.0 µs. Только in-process synthetic evidence; full repository pytest/Ruff/package checks and exact-head CI not run in this connector-only environment.
+- Изолированный Python harness семантики валидатора: 6/6 PASS; microbenchmark 5,000 × 7: p50 18.8 µs/envelope, observed range 16.2–35.6 µs. Checked-in CLI не запускался; только in-process synthetic evidence. Full repository pytest/Ruff/package checks and exact-head CI not run in this connector-only environment.
 - Изменения research-only: production runtime, schema, API, tests, dependencies, auth/ACL, workflows, Issues, main и foreign branches не менялись. OD-010 остаётся Open до cross-runtime conformance, authenticated identity binding, failure/replay tests и security review.
 - Один consolidated PR будет открыт после проверки branch contents; Agent 5 не выполняет merge, workflow dispatch/rerun, deploy, release, publication или tag.
