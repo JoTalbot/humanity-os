@@ -9,6 +9,7 @@ Run: python benchmarks/benchmark_evidence_lineage_dag.py
 from __future__ import annotations
 
 import json
+import math
 import statistics
 import time
 import tracemalloc
@@ -122,7 +123,7 @@ def benchmark(shape: str) -> dict:
         **counters,
         "repeats": REPEATS,
         "median_ms": round(statistics.median(samples_ms), 3),
-        "p95_ms": round(ordered[int(0.95 * (len(ordered) - 1))], 3),
+        "p95_ms": round(ordered[math.ceil(0.95 * len(ordered)) - 1], 3),
         "median_tracemalloc_peak_bytes": int(statistics.median(peak_bytes)),
     }
 
