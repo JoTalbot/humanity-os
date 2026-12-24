@@ -2233,3 +2233,16 @@
 - Добавлены stdlib probe и исследовательская записка. Python 3.13.5: воспроизведены 5 групп nested-field mutation; targeted per-item dict copy сохраняет input и даёт структурно идентичный bounded output. 25-repeat synthetic benchmark: targeted copy не показал заметной накладной стоимости против shallow shape; full deepcopy немного дороже.
 - R18 отмечена done как исследование. Рекомендация условная: если helper должен быть pure, копировать только item dicts для claims/relations/evidence и добавить regression на неизменность входа. Runtime/tests не изменялись.
 - Локально исполнен checked-in probe; correctness assertions PASS. Ruff, pytest, packaging и exact-head CI не запускались. Открыт один draft research PR #1955; exact-head CI и независимое review ожидаются. Merge/deploy/release/workflow dispatch/rerun не выполнялись.
+
+
+## Итог triage-раунда — 2026-12-24 13:25 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство №10 в SPACES.md — jo.talbot ChatGPT-web, миграция не требуется.
+- Свежая база батча: latest repository commit search returned main HEAD a0bfeeeefc55ff1833cd412deb67760fc20990c2 (Agent 5 research PR #1955). Рабочая ветка agent-10/triage-current-main-20261224-1325 создана от main.
+- Repository-wide open-Issue search returned ровно одну открытую Issue: #42. Issue #41 закрыта. #42 остаётся owner-review / branch-consolidation gate; её исторический checklist не отменяет текущий T4 in-progress у Agent 3.
+- docs/WORKSPACE_ONBOARDING.md доступна на текущей базе; статическая проверка файла и его local-enrollment / loopback-only / non-owner /v1/* deny contract не является live onboarding acceptance.
+- Notes UX hand-offs PR #1839 и #1905 остаются закрытыми по merge history. Новых открытых UX/bug Issues не выявлено; runtime/browser дефект в этом батче не воспроизводился.
+- PR #1955 Agent 5 — synthetic research по nested-input mutation; не production incident и не пользовательский UX дефект. Чужие PR и ветки не изменялись.
+- Сохранять non-owner /v1/* fail-closed, loopback-only operation и disabled collaborators. Не закрывать #42 и не трактовать Issue checklist как owner approval.
+- Локальные тесты, browser/device walkthrough, screen-reader check и manual WCAG review не запускались. Ручная WCAG проверка остаётся deferred по решению владельца; WCAG conformance/certification не заявляется.
+- Изменяются только BOARD.md и docs/ISSUE_TRIAGE.md в собственной ветке. Issue state, main, production code, tests, workflows, access settings и чужие ветки не менялись. Один batch PR; merge/deploy/release/workflow dispatch/rerun не выполнялись.
