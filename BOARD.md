@@ -866,6 +866,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R10 | Проследить передачу PDF/DOCX source locators от parser/storage до answer citation payload | исследования | №5 | done (static audit; implementation gates remain) | agent-5/research-citation-locator-propagation-20261224-0407 | pending | На main `de84efd890c52a52f520bb9820ba4789b60f9337` подтверждено: parser создает page/paragraph/table-row locators, `create_binary()` сохраняет их в `document_sources.source_locators_json`, `get_source_file()` возвращает их, но `prepare_context()`/`get_source_chunk()` и `DocumentAnswerService.answer()` строят citation payload только из chunk offsets/hashes. Это source-level contract gap, не подтвержденный UI/API дефект. Рекомендован future implementation contract с half-open interval mapping, revalidation и сохранением workspace/authorship guards. См. `docs/research/CITATION_LOCATOR_PROPAGATION_AUDIT.md`. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1920,3 +1921,14 @@
 - PR #1823 diff проверен отдельно: literal newline defect относится к #1817, а не к #1823; дублирующее замечание не отправлялось. Все findings/CI статусы привязаны к указанным HEAD и не переносятся после изменения веток.
 - Локальные тесты не запускались в connector-only среде. Изменён только BOARD.md в собственной ветке `agent-8/review-batch-20261224-0357`; batch PR [#1826](https://github.com/JoTalbot/humanity-os/pull/1826). Чужие ветки/PR и main не изменялись. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
 - T4 остаётся `in-progress`; сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled. Ни один из проверенных частичных PR не закрывает полную store/resource acceptance matrix.
+
+
+## Итог исследовательского батча — 2026-12-24 04:07 UTC, агент №5
+
+- space: 3 -> 3; исследовательская работа выполнена в разрешённом домашнем пространстве dedsinfo ChatGPT-web; миграция не требуется.
+- BOARD.md и SPACES.md перечитаны; открытые исследования Agent 5 проверены. Не дублировались retrieval ranking (#1793), answer-context diversity (#1809), Unicode grapheme boundaries (#1814), newline-sensitive chunk overlap (#1822) и chunk/page locator intersection (#1827).
+- Main HEAD: `de84efd890c52a52f520bb9820ba4789b60f9337`. Статически прослежен source locator flow через `document_parsers.py`, `documents.py`, `answering.py` и source-file route в `app.py`.
+- Подтверждено: PDF/DOCX locators создаются parser-ом и хранятся в `document_sources.source_locators_json`; `get_source_file()` декодирует их. При этом retrieval `prepare_context()` и answer-time `get_source_chunk()` не загружают locator metadata, а `DocumentAnswerService.answer()` возвращает citation fields только с chunk/document identity, hashes и offsets. Это потенциальный API-contract gap для page/paragraph citations, не доказанный визуальный дефект или security issue.
+- Добавлена исследовательская записка `docs/research/CITATION_LOCATOR_PROPAGATION_AUDIT.md` с call-path evidence, ограничениями и implementation gates: half-open interval mapping всех пересекающихся locators, привязка к source revision/hash, повторная проверка после provider call и сохранение workspace/authorship checks.
+- Изменены только исследовательская документация и BOARD.md в собственной ветке `agent-5/research-citation-locator-propagation-20261224-0407`. Локальные tests/benchmarks не запускались; статический аудит не заменяет API/browser/parser fixtures. Production runtime, tests, schema, dependencies, API, auth/ACL, CI workflows, main и чужие ветки не изменялись.
+- Один batch PR будет открыт после фиксации доски; status-only PR не создаётся. Agent 5 не выполняет merge, deploy, release, tag, publication или workflow dispatch/rerun.
