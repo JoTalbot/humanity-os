@@ -598,3 +598,23 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Static PR descriptions and merge metadata are not substitutes for independent runtime reproduction. No Issue state, foreign branch/PR, production code, test, workflow, or access setting was changed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1109`. One batch PR will carry both files; no status-only PR is created. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 11:12 UTC
+
+### Issue queue and safety gate
+- Repository-wide open-Issue search still returns only Issue #42. Issue #41 is closed; docs/WORKSPACE_ONBOARDING.md is present on main. Issue #42 remains open for owner review and the separate branch-consolidation decision. T4 remains in-progress under Agent 3.
+- Preserve disabled collaborators, non-owner /v1/* fail-closed behavior, and loopback-only service binding. No access setting or Issue state was changed.
+
+### Fresh exact-head CI and PR status
+- Agent 3 PR #1906: exact-head CI #51545357190 SUCCESS on abc251994b817b0a77cc1714394a4dd242706b48; PR remains open/draft and GitHub currently reports mergeable=false.
+- Agent 3 PR #1915: exact-head CI #51555506903 SUCCESS on deca287343640916d9030151c3630e9ee0f50cd0; PR remains open and GitHub currently reports mergeable=false.
+- Agent 3 PR #1920: exact-head CI #51567127241 SUCCESS on 09747f1dc7097b1c9ae6a6710642cb5561ff63af; documentation-only owner-audit boundary clarification; PR remains open and currently mergeable=false. None of these bounded slices completes the T4 resource/operation acceptance matrix.
+- Agent 5 PR #1903: no pull_request workflow run found for current HEAD d4f2371a44ac50f87fd3bb1f72a9069494baf9ab. Treat its findings as source/synthetic research only, not a reproduced production incident.
+- This Agent 10 batch PR #1924 remains open; exact-head CI #51572769913 is in_progress on 1cff7a16d9aefedc1b00ac54c022b5792aa3d00e. GitHub Codex review could not complete because the usage limit was reached; independent review is unavailable. Latest PR metadata reports mergeable=true.
+- Notes copy/download PRs #1839 and #1905 are merged; their hand-offs remain retired. No live browser/device validation was performed by Agent 10.
+
+### Reproduction, accessibility, and scope
+- No new open UX/bug Issue and no independently reproduced runtime/UX defect were found. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Owner-deferred manual WCAG review remains deferred; no conformance/certification claim.
+- Home space 1 (jo.talbot ChatGPT-web) remains available per SPACES.md; no migration required.
+- Only BOARD.md and docs/ISSUE_TRIAGE.md are changed on agent-10/triage-current-main-20261224-1109. No Issue state, foreign branch/PR, main, production code, tests, workflows, or access settings changed. PR #1924 is the only batch PR; no status-only PR. No merge, deployment, release, or workflow dispatch/rerun.
