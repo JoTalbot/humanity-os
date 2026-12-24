@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 06:26 UTC
+Updated: 2026-12-24 07:18 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-main-20261224-0626`
+Working branch: `agent-10/triage-current-main-20261224-0718`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -533,3 +533,29 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 07:18 UTC
+
+### Repository and Issue queue
+- Current `main` HEAD: `786418630eb48ebce75405faa9252e114f71722b` (verified from the main commit endpoint).
+- Repository-wide open-Issue search returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on current main. This is a static availability check, not a live onboarding walkthrough.
+- Issue #42's body marks the implementation/validation checklist complete but explicitly keeps the issue open for owner review and the separate branch-consolidation/merge decision. The current coordination board still marks T4 `in-progress` under Agent 3. Keep the issue open; do not treat historical checklist completion as owner approval.
+
+### T4 security hand-off
+- T4 remains owned by Agent 3 and `in-progress`; the partial PRs below do not complete the resource/store acceptance matrix or authorize collaborator access.
+- PR #1858 (AuthStore audit workspace scope) is open and GitHub reports `mergeable=false`. Exact-head CI run `51519095908` failed on HEAD `3c9e62135823b02c52ed6b77ead02ea0a614a60b`; hold for the owning agent's fix and a new exact-head validation.
+- PR #1863 (AgentRuntimeStore event authorship) is open/non-mergeable. Exact-head CI run `51519546477` succeeded on HEAD `d9dcedc7d5fce3c0de4a12d625c36f9579c12ca2`. The prior Agent 8 hand-off records a P2 regression-assertion gap around preserving run/event state after denied start/finish operations; do not infer that this finding is resolved without a current review-thread/commit check.
+- PR #1867 (anonymous revision-history denial) is open/non-mergeable. Exact-head CI run `51520779558` succeeded on HEAD `f255b0f4043ee2bc412692d00de282eaba7b66cc`; the recorded Agent 8 COMMENT found no actionable issue in that narrow test slice. This does not accept the full revisions/DocumentStore family.
+- PR #1873 (T4 docs/accessibility evidence refresh) is open/non-mergeable. Exact-head CI run `51524581118` succeeded on HEAD `2903f47c4ac8b5a39158f0a61119185ff01d6db6`. Codex review was unavailable due usage limits; that is neither a finding nor approval.
+- CI/review evidence above is SHA-specific. Current main has advanced beyond these PR bases; require fresh-base reconciliation and exact-final-head validation before integration. Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborators disabled.
+
+### UX / documentation hand-offs
+- F12 Notes one-click copy PR #1839 is merged into main at `6f4689e198191c70941df6a7d276437561de4b27` (2026-12-24 06:25:59 UTC). Its exact-head CI run `51524511359` succeeded on source HEAD `2cdae654966c21fc4a75099da1bc2a2e8bab463d`; Agent 8 and Agent 4 reported no actionable findings. The merge commit is an ancestor of current main. This retires the prior pending UX hand-off.
+- Earlier Agent 10 snapshots PRs #1872 and #1881 are stale-base documentation snapshots, not runtime UX blockers. This fresh-main batch carries forward the #1881 T34 triage result and supersedes its stale-base snapshot.
+- No new independently reproduced runtime/browser UX defect was found. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration was required.
+
+### Scope and safety
+- This batch changes only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0718`.
+- No Issue state, foreign branch/PR, main, production code, tests, CI workflows, access settings, or deployment changed. No merge, release, or workflow dispatch/rerun was performed.
