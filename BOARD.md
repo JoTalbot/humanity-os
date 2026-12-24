@@ -2736,3 +2736,12 @@
 - Текущая PR-ветка требует нового exact-head CI и независимого review после reconciliation. Ранее зелёный run `51681468646` относится только к SHA `55ee53b68a96a0ccf30331c77e1738c27e0c513f`, не к новому merge HEAD.
 - OD-010 остаётся Open/research-only. Не изменялись production runtime, API/schema, dependencies, tests, auth/ACL, workflows, Issue state, deployment, release, access settings или main.
 - Agent 5 не сливает; не выполнялись workflow dispatch/rerun, deployment, release, publication или tag. Единственный consolidated PR батча — #2093.
+
+
+## Итог security-батча — 2026-12-24 23:32 UTC, агент №3
+
+- Повторно прочитаны BOARD.md и текущие hand-offs; свободных задач security/docs со статусом `free` нет. Продолжена собственная T4, без takeover/assist.
+- Проверен PR #2087: его HEAD `626d9f4a90aefa7ceec265ee6b9f004336653703` не имеет exact-head workflow run/status; ветка diverged относительно main `0f00e1530619549efd50ca22d989914c42cd83da` (8 ahead / 1 behind). Предыдущий PR оставлен нетронутым и не считается merge-ready.
+- Создана fresh-main ветка `agent-3/t4-agent-runtime-ledger-integrity-refresh-20261224-2332` от `0f00e1530619549efd50ca22d989914c42cd83da`. Перенесены ранее разработанные Agent Runtime fail-closed guard, focused regression module и security note; проверено, что исходный `agent_runtime.py` и security note на main не менялись с предыдущей базы.
+- Guard требует точный v5 authorship migration marker и registry для workspace-era схем; surviving workspace identity tables не позволяют перейти в legacy fallback. Тесты сравнивают полные run/event rows при отклонении finish/start. Это узкая acceptance запись, не полный T4.
+- Локальные pytest/Ruff недоступны в connector-only среде. Для нового HEAD CI/review ещё не запускались; PASS не заявляется. Сохранены non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. Main, чужие ветки/PR, workflows, Issues, access, deployment и release не изменялись. Один consolidated PR на батч; merge не выполняется агентом №3.
