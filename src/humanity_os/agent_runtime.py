@@ -244,7 +244,8 @@ class AgentRuntimeStore:
         ).fetchone()
         if migrations_table is not None and authorship_table is None:
             raise PermissionError(
-                "Agent event authorship registry is unavailable; refusing an unattributed event write"
+                "Agent event authorship registry is unavailable; "
+                "refusing an unattributed event write"
             )
         event_id = str(uuid4())
         connection.execute(
@@ -262,9 +263,6 @@ class AgentRuntimeStore:
                 initiating_principal_id,
             ),
         )
-        authorship_table = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-        ).fetchone()
         inherited = (
             connection.execute(
                 """SELECT actor_kind, actor_id, visibility FROM resource_authorship
