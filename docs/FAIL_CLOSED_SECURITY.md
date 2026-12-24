@@ -205,3 +205,12 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+
+## Agent Runtime event authorship guard — bootstrap boundary, refreshed 2026-12-24 17:32 UTC
+
+The Agent Runtime missing-authorship guard must distinguish an applied workspace migration from the migration runner's bootstrap phase. The existence of the `schema_migrations` table alone is not proof that migration 5 has completed: the runner creates its ledger before applying the resource-authorship migration, while application startup constructs the runtime store before the runner finishes.
+
+PR #1981 remains open/draft and contains the narrow Agent Runtime guard plus the follow-up applied-migration marker check from PR #1992. PR #1992 was merged into the Agent 3 feature branch, not into `main`. The current PR #1981 branch compares as 7 commits ahead / 8 behind `main` HEAD `9699eb2f2561e05dd5ecc169a2ed662a9487371d`; it is diverged and requires fresh-main reconciliation. Exact-head CI and independent review for its current HEAD are not confirmed. The earlier P1 bootstrap finding therefore remains an acceptance blocker until the final reconciled implementation proves both migration-pending startup and post-migration missing-registry denial with state preservation.
+
+This documentation refresh does not accept the Agent Runtime adapter, audit/domain-event resource family, or any other T4 adapter. Keep the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access unchanged. T4 remains in progress.
