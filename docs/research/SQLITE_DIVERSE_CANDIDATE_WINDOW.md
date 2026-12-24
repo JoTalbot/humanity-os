@@ -24,18 +24,18 @@ The fixture has 80 documents, workspace separation, an owner-authorship predicat
 
 Python 3.13.5 / SQLite 3.46.1. Values are medians across 15 repetitions.
 
-| Fixture | Strategy | Rows returned | Packed chunks | Documents represented | VM opcodes |
-|---|---|---:|---:|---:|---:|
-| 80 × 100, all eligible | Over-fetch + Python cap | 50 | 3 | 1 | 208,417 |
-| 80 × 100, all eligible | SQL window cap | 8 | 8 | 3 | 433,995 |
-| 80 × 100, 25% owner-authored | Over-fetch + Python cap | 50 | 3 | 1 | 170,017 |
-| 80 × 100, 25% owner-authored | SQL window cap | 8 | 8 | 3 | 226,107 |
-| 80 × 10, all eligible | Over-fetch + Python cap | 50 | 8 | 3 | 21,307 |
-| 80 × 10, all eligible | SQL window cap | 8 | 8 | 3 | 45,285 |
+| Fixture | Strategy | Rows returned | Packed chunks | Documents represented | VM opcodes | p50 ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 80 × 100, all eligible | Over-fetch + Python cap | 50 | 3 | 1 | 208,267 | 44.07 | 87.57 |
+| 80 × 100, all eligible | SQL window cap | 8 | 8 | 3 | 414,779 | 66.09 | 113.75 |
+| 80 × 100, 25% owner-authored | Over-fetch + Python cap | 50 | 3 | 1 | 169,867 | 26.31 | 35.75 |
+| 80 × 100, 25% owner-authored | SQL window cap | 8 | 8 | 3 | 221,291 | 29.53 | 36.40 |
+| 80 × 10, all eligible | Over-fetch + Python cap | 50 | 8 | 3 | 21,157 | 3.07 | 4.84 |
+| 80 × 10, all eligible | SQL window cap | 8 | 8 | 3 | 43,349 | 6.23 | 11.24 |
 
 The skewed cases expose the same structural failure: the current bounded window contains chunks from one document and packs only three. The SQL window prototype returns eight chunks from three documents. In the lower-skew 80 × 10 case, both approaches select eight chunks from three documents, so the SQL window adds work without improving the selected set.
 
-The SQL window query used about 2.08× VM opcodes in the fully eligible 80 × 100 fixture, 1.33× with the illustrative 25% authorship subset, and 2.13× in the 80 × 10 fixture. Median latency was also higher in all three synthetic cases. These ratios are not production estimates.
+The SQL window query used about 1.99× VM opcodes in the fully eligible 80 × 100 fixture, 1.30× with the illustrative 25% authorship subset, and 2.05× in the 80 × 10 fixture. Median latency was also higher in all three synthetic cases. The p95 values are noisy local measurements, not production estimates.
 
 ## Interpretation
 
