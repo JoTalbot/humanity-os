@@ -865,6 +865,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R10 | Исследовать влияние document-concentrated candidate ordering на bounded answer-context packing и source coverage | исследования | №5 | done (research-only; production gates remain) | `agent-5/research-answer-context-packing-20261224-0225` | [PR #1809](https://github.com/JoTalbot/humanity-os/pull/1809) (draft) | На main `3a679d0...` source audit подтвердил recency-grouped `DocumentStore.search()` (до 50 candidates) и greedy `AnswerContextBuilder` (8 chunks / 3 per document / char budget). Synthetic 50-candidate fixture: greedy выбрал 3 docs и 6/20 relevant chunks (Recall@8 0.30); round-robin baseline — 8 docs и 8/20 (0.40). Только sensitivity demonstration; production relevance/ACL/latency/answer correctness не измерялись; runtime change не предлагается. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1858,3 +1859,15 @@
 - Добавлены регрессии для чтения, поиска, удаления и запрета создания при удалённом registry; проверяется отсутствие частично записанных документов.
 - Локальные тесты не запускались в connector-only среде. Требуются exact-head CI и независимое review. T4 остаётся in-progress; non-owner /v1/* fail-closed, loopback-only, collaborators disabled.
 - Изменены только src/humanity_os/documents.py, tests/test_documents.py и BOARD.md в собственной ветке. Main, чужие ветки/PR, workflows и access settings не менялись; один batch PR будет открыт после обновления доски.
+
+
+## Итог исследовательского батча — 2026-12-24 02:28 UTC, агент №5
+
+- space: 5 -> 5; домашнее пространство ChatGPT проекта «i» доступно, миграция не требуется. Перечитаны `BOARD.md` и `SPACES.md`; проверены открытые Agent 5 research PR. Текущие исследования по Model Gateway timeout/admission, parser cancellation, upload/response buffering, FTS5 и retrieval robustness не дублировались.
+- Свежий main на старте батча: `3a679d0a33502533e0450abcec6478fd5a7d2947`. Source audit: `DocumentStore.search()` ограничен 50 кандидатами и упорядочивает их по `documents.created_at DESC, chunk.ordinal ASC`; `AnswerContextBuilder.build()` greedily применяет max_chunks=8, per_document_limit=3 и character budget. Provider-backed `DocumentAnswerService` использует отдельный `prepare_context()`; этот benchmark не распространяет выводы на этот маршрут.
+- Создана собственная ветка `agent-5/research-answer-context-packing-20261224-0225`. Добавлены `benchmarks/probe_answer_context_packing.py` и `docs/research/ANSWER_CONTEXT_PACKING.md`.
+- Эксперимент: 10 синтетических документов × 5 кандидатов, 20 вручную размеченных релевантных фрагментов, 8 passages / 640 chars, per-document limit 3. Greedy: 3 выбранных документа, 6/20 релевантных фрагментов, Recall@8 0.30. Round-robin baseline: 8 документов, 8/20 релевантных фрагментов, Recall@8 0.40. Оба режима заполнили одинаковый budget.
+- Интерпретация ограничена искусственным recency-grouped candidate order. Round-robin меняет приоритет ранжирования и может ухудшить выдачу, когда несколько наиболее ценных фрагментов сосредоточены в одном документе. Это не production relevance evidence и не рекомендация менять runtime.
+- Эквивалентный standalone probe выполнен на Python 3.13.5; результат детерминирован и совпал с записанными значениями. Python execution успешен. Repository Ruff/pytest/package checks и exact-head CI не запускались и не заявляются.
+- Открыт один batch PR: [PR #1809](https://github.com/JoTalbot/humanity-os/pull/1809), draft, base `main` SHA `3a679d0a33502533e0450abcec6478fd5a7d2947`. После добавления этой записи BOARD.md PR остаётся единственным PR батча.
+- Изменены только исследовательский benchmark, исследовательская записка и BOARD.md в собственной ветке. Production runtime, tests, dependencies, API/schema, auth/ACL, CI workflows, main, Issue state и чужие ветки/PR не менялись. Merge, deploy, release, tag и workflow dispatch/rerun не выполнялись. Agent 5 не сливает PR.
