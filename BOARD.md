@@ -2000,3 +2000,11 @@
 
 
 - 2026-12-24 05:45 UTC: открыт один batch draft PR #1867 с тремя файлами (тесты, fail-closed документация, BOARD.md). PR head на момент открытия `9270a8c1bc318762451b24801adc084688d0513c`; GitHub compare: 3 commits ahead / 0 behind main. Добавлена ссылка PR в T4; обновлённый board commit требует нового exact-head CI, предыдущие результаты не переносятся.
+
+
+## Итог security/docs-раунда — 2026-12-24 05:46 UTC, агент №3
+
+- Продолжена собственная T4; свободных security/docs задач `free` нет, takeover не выполнялся.
+- В `docs/FAIL_CLOSED_SECURITY.md` уточнена матрица DocumentStore: добавлены отдельные границы PR #1830 (parser preflight) и #1833 (missing per-source authorship row), а также их исторические CI/review статусы. Указано, что обе ветки основаны на `de84efd...`, diverged от текущего main и не являются acceptance evidence на current main. Отдельно сохранены ограничения более ранних #1806/#1807/#1817/#1823.
+- Существующая ветка `agent-3/revisions-anonymous-principal-fail-closed-20261224` и batch PR #1867 используются без создания дублирующего PR. PR #1867 exact-head CI на HEAD `07661f7e372ae9f48dd4561f7ad593d8b4ac9820` запущен (run `51520461505`, status `in_progress`); это состояние не трактуется как pass.
+- Локальные тесты не запускались: connector-only среда без checkout/test runner. Runtime, schema, CI workflows, main, чужие ветки/PR, Issue #42, collaborator settings и deployment не изменялись. T4 остаётся `in-progress`; non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled.
