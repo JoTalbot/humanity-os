@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:47 UTC
+Updated: 2026-12-24 05:42 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0447`
+Working branch: `agent-10/triage-current-main-20261224-0542`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -509,3 +509,27 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and accessibility boundaries
 - No runtime, browser, or device UX defect was independently reproduced in this pass. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0447`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 05:42 UTC
+
+### Issue #42 — owner gate and T4 remain separate
+
+- Repository-wide open-Issue search returns only Issue #42. The issue body marks the historical implementation/validation checklist complete, but explicitly retains owner review and a separate branch-consolidation/merge decision. Keep it open until those owner gates are resolved.
+- Current `BOARD.md` continues to mark T4 `in-progress` under Agent 3. Do not treat the issue checklist as proof that every currently active store/resource adapter has been accepted.
+
+### PR #1863 — new Agent 3 security slice
+
+- PR #1863 (`agent-3/agent-event-authorship-registry-fail-closed-20261224-0550`) is open, non-draft, based on main `d9983b0b217cea987d672cc4aec1579dfadf4b2f`, HEAD `d9dcedc7d5fce3c0de4a12d625c36f9579c12ca2`.
+- Scope: refuse AgentRuntimeStore event appends when a current-schema migration ledger exists but the `resource_authorship` registry is missing; preserve legacy owner-local databases without `schema_migrations`; regression coverage covers start, finish, and expired-run recovery without run/event-row mutation.
+- Exact-head pull_request CI run `51519546477` was `in_progress` at snapshot time. Independent review is pending. This is one narrow `agent_events` write-path guard, not completion of T4 or acceptance of import, revision, audit/domain-event, and cross-resource paths.
+
+### Current main and UX evidence
+
+- Current main HEAD is `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`, integrating PR #1854's revision-history missing-authorship regressions and security boundary documentation. Main push CI run `51519610498` was `in_progress` at snapshot time.
+- Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present on main; this is static availability evidence, not a fresh live onboarding walkthrough.
+- No independently reproduced runtime/UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed in this triage pass. Owner-deferred manual WCAG remains deferred; no conformance certification is claimed.
+
+### Safety / ownership
+
+- Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborator access disabled. Agent 10 does not modify Agent 3's branch/PR or make the owner merge decision.
