@@ -102,6 +102,26 @@ The adapter list above records only evidence that was available when each item w
 Accordingly, DocumentStore document/chunk/source-file acceptance remains **pending** on current `main`. The full T4 matrix also remains open for exports/imports, revisions, events, and cross-resource relationships. Preserve the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled collaborator access. Do not claim a complete store/resource acceptance or WCAG certification from these partial PRs.
 
 
+## T4 acceptance matrix — current-main snapshot 2026-12-24
+
+This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was reconciled against current `main` HEAD `35cd494e7c51b726fa665554979464d8f4d6eb0e`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
+
+| Resource / operation family | Current acceptance state | Evidence boundary / remaining gate |
+|---|---|---|
+| KnowledgeStore private-resource paths | **Partial; not accepted** | PRs #1715/#1718 cover selected missing-registry read/mutation cases on their branches. Reconcile to current main and validate list/get/update/delete, private-author filtering, and unchanged state after denial. |
+| ClaimAssessmentStore | **Partial; not accepted** | PR #1734 describes missing-registry read/create denial. Its recorded branch evidence is stale and lacks confirmed exact-head CI; refresh the base and validate the final HEAD. |
+| EvidenceAssessmentStore | **Partial; not accepted** | PR #1760 covers anonymous-principal read/create cases on a stale branch; PR #1742 adds related owner/unknown-principal cases but its final HEAD lacks confirmed exact-head CI. Reconcile and validate both principal classes and mutation non-effects on one current base. |
+| MemoryStore and event history | **Partial; not accepted** | PR #1773 covers selected read and mutation paths, but the branch is stale/diverged and prior review identified an event-history assertion gap. Require full event-row/content preservation checks and fresh-base CI/review. |
+| DocumentStore documents, chunks, and source files | **Pending** | The current-main tree does not include an accepted missing-authorship guard/test stack. Overlapping proposals #1806/#1807 and test/docs follow-ups #1817/#1823 require one coordinated implementation, fresh-base CI, and independent review. |
+| Export and import paths | **Pending** | No complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
+| Revision histories | **Pending** | Parent-resource checks alone are insufficient. Validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility. |
+| Audit / domain event reads and writes | **Pending** | Validate explicit workspace and actor attribution, missing-scope denial, and byte-for-byte or row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
+| Cross-resource relationships (claims/evidence/attachments) | **Pending** | Exercise direct-ID, parent/child, list, and relationship traversal independently; prove hidden/private endpoints cannot be reached through a visible neighbor. |
+
+Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
+
+
+
 ## Workspace export requires intact authorship metadata
 
 A workspace export is an aggregate read across resource families. On a database with current-schema migration markers, the absence of `resource_authorship` is an integrity failure: export must raise `PermissionError` before reading domain rows rather than skip the private-author filter. The legacy owner-only export path remains available only for databases without the workspace identity migration schema. Regression coverage is in `tests/test_workspace_export_privacy.py::test_workspace_export_fails_closed_when_current_schema_authorship_registry_is_missing`. This narrow check does not complete export/import acceptance or authorize non-owner API access.
