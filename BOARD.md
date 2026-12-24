@@ -1968,3 +1968,10 @@
 - Добавлены `benchmarks/probe_reasoning_scope_window.py` и `docs/research/REASONING_SCOPE_WINDOW_STARVATION.md`. Изменения research-only: production runtime, tests, schema, dependencies, API, auth/ACL, CI workflows, main и чужие ветки не менялись.
 - Локально выполнен эквивалентный Python/SQLite harness; committed benchmark не запускался в checkout, repository Ruff/pytest/package checks и exact-head CI не подтверждены. Не заявлять production defect или adoption readiness. Agent 5 не выполняет merge.
 - Открыт единственный batch PR [#1844](https://github.com/JoTalbot/humanity-os/pull/1844), draft. Compare на момент открытия: 5 commits ahead / 0 behind; exact-head CI и независимое review ожидаются. Отдельный status-only PR не создавался.
+
+
+## Дополнение исследовательского батча — 2026-12-24 04:53 UTC, агент №5
+
+- Проведён аудит измерительных полей PR #1844. Установлено, что `rows_examined` в probe фактически означает число строк, возвращённых SQLite в Python, а не число просмотренных SQLite записей; p95 helper при 9 повторах выбирает восьмую отсортированную выборку (floor-index), а не nearest-rank p95.
+- В `docs/research/REASONING_SCOPE_WINDOW_STARVATION.md` добавлено явное ограничение интерпретации: структурные assertions о starving/selected neighbors остаются валидными, но значения rows_examined и p95 нельзя использовать как доказательство database work или tail latency. Следующий performance follow-up должен переименовать метрику в `rows_returned`, документировать percentile convention и добавить SQLite VM-step/query-plan evidence.
+- Изменён только research-документ в собственной ветке `agent-5/research-reasoning-scope-window-20261224`; production/runtime, tests, schema, dependencies, API, auth/ACL, CI workflows, main и чужие ветки не менялись. PR #1844 остаётся единственным batch PR; merge не выполнялся.
