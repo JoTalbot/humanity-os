@@ -197,3 +197,27 @@ def test_notes_can_copy_content_with_graceful_clipboard_failure(tmp_path):
     assert 'navigator.clipboard.writeText((note.title||"Untitled")' in script
     assert 'notify("Note copied.")' in script
     assert "Clipboard access is unavailable in this browser context." in script
+
+
+def test_workspace_ui_supports_authenticated_pdf_docx_upload_and_opt_in_ocr(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="document-binary-file"' in html
+    assert 'accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"' in html
+    assert 'id="document-ocr" type="checkbox" disabled' in html
+    assert "Maximum 10 MiB" in html
+    assert 'if(options.body!==undefined&&!(options.body instanceof Blob))' in script
+    assert 'api("/v1/documents/file?"+params.toString()' in script
+    assert 'headers:{"Content-Type":mediaType}' in script
+    assert 'file.size>10*1024*1024' in script
+    assert 'params.set("ocr","true")' in script
+    assert 'updateDocumentOcrAvailability' in script
+    assert "Run OCR for scanned PDF pages (optional)" in html
+    upload_handler = script.split('$("#upload-binary-document").addEventListener("click"', 1)[1].split('$("#document-search-form")', 1)[0]
+    assert "await loadDocuments()" in upload_handler
+    assert "Source file uploaded, but the document list could not be refreshed." in upload_handler
+    assert "Use Refresh to try again." in upload_handler
