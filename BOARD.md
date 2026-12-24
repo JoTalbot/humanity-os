@@ -2148,4 +2148,4 @@
 - UX: PR #1839 и #1905 merged; соответствующие hand-offs retired. Live browser/device walkthrough, local tests, screen-reader check и manual WCAG review не выполнялись; ручная WCAG-приёмка остаётся deferred, conformance claim отсутствует.
 - Новых открытых UX/bug Issues нет, независимо воспроизведённых runtime/UX дефектов не установлено. Изменения этого батча ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issues, чужие ветки/PR, main, runtime, tests, workflows и access settings не менялись. Merge/deploy/release/workflow dispatch/rerun не выполнялись.
 
-- 2026-12-24 11:11 UTC: открыт единственный batch PR #1924; PR создан как non-draft, initial GitHub mergeability `false` (требует повторной проверки после CI/metadata refresh). Итоговый exact-head CI ещё не подтверждён.
+- 2026-12-24 11:11 UTC: открыт единственный batch PR #1924; PR создан как non-draft; начальная mergeability `false`, после metadata refresh GitHub вернул `mergeable=true`. Final exact-head CI пока не найден/не подтверждён.
