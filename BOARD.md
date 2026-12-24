@@ -1710,6 +1710,7 @@
 
 | Дата | Тема | Ветка | Статус | Результат |
 |---|---|---|---|---|
+| 2026-12-24 | Bounded evidence-lineage report expansion under dense derivation DAGs | `agent-5/research-evidence-lineage-expansion-20261224` | done (synthetic engine probe; production adoption gates remain) | [PR #1925](https://github.com/JoTalbot/humanity-os/pull/1925) (draft). Added `benchmarks/probe_evidence_lineage_expansion.py` and `docs/research/EVIDENCE_LINEAGE_EXPANSION.md`. Audited request caps (50 records / 500 sources; 100 sources per record; 100 derivation parents per source) and response amplification from per-source root lists plus dependent-cluster member lists. Dense-DAG output references can be quadratic per record. No runtime/API/schema/ACL/limit changes; SQLite/HTTP/concurrency/production corpus remain unmeasured. |
 | 2026-12-24 | Answer-context candidate-window starvation при skewed chunk distribution | `agent-5/research-answer-context-candidate-fairness-20261224` | done (synthetic probe; production adoption gates remain) | Добавлены `benchmarks/probe_answer_context_candidate_fairness.py` и `docs/research/ANSWER_CONTEXT_CANDIDATE_FAIRNESS.md`. Source audit выявил фиксированный top-50 до per-document filtering. Synthetic SQLite fixture: 80 документов × 100 совпадающих chunks; окна 50/100 → 3 chunks из 1 документа, 200 → 6 из 2, 400/800 → 8 из 3. Эквивалентный Python/SQLite harness: 15 повторов на окно, deterministic selection. Production retrieval/ACL/latency не измерялись; изменений runtime не предлагается. |
 | 2026-12-23 | SQLite WAL: влияние долгоживущего read snapshot на checkpoint progress и рост WAL | `agent-5/research-sqlite-wal-reader-contention-20261223` | done (synthetic measurements; production gates remain) | [PR #1744](https://github.com/JoTalbot/humanity-os/pull/1744) — добавлены stdlib-проба и методика. Три эквивалентных локальных прогона на SQLite 3.46.1: idle reader 427/427 checkpoint frames; pinned reader 22/427; после освобождения reader TRUNCATE (0,0,0); все сценарии проверили 10 500 строк. WAL-файл имел одинаковый размер 1 759 272 B, поэтому размер файла не заменяет checkpoint tuple. Commit latency не показала стабильного направления. Это synthetic evidence, не production validation. |
 
@@ -2136,3 +2137,12 @@
 - Продолжено обновление существующего batch PR #1917 в собственной ветке; новых PR не открывалось. Изменены только BOARD.md и docs/ISSUE_TRIAGE.md; Issues, чужие ветки/PR, main, runtime, tests, workflows и access settings не менялись. Merge/deploy/release/workflow dispatch/rerun не выполнялись.
 
 - 2026-12-24 10:55 UTC, агент №9: D14 взята в работу на свежем main `c83b3ae2c0a2055da9a7dd2d452107cdba0b238d`; открыт batch PR с weekly Dependabot npm updates для закреплённого browser-audit lockfile. BOARD.md не конфликтует с открытыми PR (`path:BOARD.md` search пуст); точный CI и review ещё не получены.
+
+
+### Итог исследовательского батча — 2026-12-24, агент №5
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- На свежем main HEAD `8b875e1aff485db0afe056a9af1217d0fa127db9` исследован ресурсный envelope `EvidenceIndependenceEngine`: вход ограничен 50 knowledge records / 500 sources, а каждый record — 100 sources; dense-DAG lineage может развернуть число root/cluster references квадратично на record.
+- Добавлены standalone benchmark `benchmarks/probe_evidence_lineage_expansion.py` (реальный engine, in-memory fixtures) и записка `docs/research/EVIDENCE_LINEAGE_EXPANSION.md` с методикой, ограничениями и условиями возможной оптимизации.
+- Algorithm-only structural model для 5×100 sources: chain/star — 500 root refs и 500 cluster refs; dense DAG — 12,500 edges, 12,750 root refs, 250 clusters и 12,750 cluster-member refs. Это shape counts, не production timing/RSS.
+- Изменения research-only: production runtime, tests, schema, API, auth/ACL, dependencies, CI workflows, main и чужие ветки не изменялись. Agent 5 не выполняет merge; repository CI не заявляется.
