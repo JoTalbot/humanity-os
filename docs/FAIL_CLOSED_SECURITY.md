@@ -104,7 +104,7 @@ Accordingly, DocumentStore document/chunk/source-file acceptance remains **pendi
 
 ## T4 acceptance matrix — current-main snapshot 2026-12-24
 
-This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `ec8799db153effd3a2278505e57651f4e8aff27d`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
+This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. This documentation refresh is based on current `main` HEAD `3491347ae6317f6acfbb8a96a263b74c269b257a` (2026-12-24 08:45 UTC). PR #1904 is integrated; PR #1906 remains branch-local. Other partial PR evidence remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
 
 | Resource / operation family | Current acceptance state | Evidence boundary / remaining gate |
 |---|---|---|
@@ -115,8 +115,8 @@ This matrix is a release-control summary, not a claim that a partially implement
 | DocumentStore documents, chunks, and source files | **Pending** | PR #1830 proposes missing-registry parser preflight for binary creation; PR #1833 tests missing per-source authorship-row denial and byte preservation. Both are open, branch-local proposals based on older main. Require one coordinated current-main implementation/test stack, exact-head CI, and independent review. |
 | Export and import paths | **Pending** | A narrow workspace-export missing-registry guard is documented above, but no complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
 | Revision histories | **Pending** | A narrow KnowledgeStore revision-history missing-registry/authorship regression is documented above. Parent-resource checks alone are insufficient; validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility across all revision adapters. |
-| Audit / domain event reads and writes | **Pending** | Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
-| Cross-resource relationships (claims/evidence/attachments) | **Pending** | Exercise direct-ID, parent/child, list, and relationship traversal independently; prove hidden/private endpoints cannot be reached through a visible neighbor. |
+| Audit / domain event reads and writes | **Partial; not accepted** | PR #1906 proposes an Agent Runtime missing-registry pre-insert guard and complete before/after row assertions for rejected `start_run`, `finish_run`, and `recover_expired_runs`; exact-head CI run `51545357190` passed and Agent 8 COMMENT review `6493426969` found no actionable issue. It remains open/branch-local, and missing individual authorship rows when the registry table exists remain untested. Broader audit/domain event reads and writes still require explicit workspace/actor attribution and row-preservation coverage. |
+| Cross-resource relationships (claims/evidence/attachments) | **Partial; not accepted** | PR #1904 is merged. On current `main`, `ClaimGraphStore.create_relation()` denies writes when workspace migration metadata exists but `resource_authorship` is missing; its regression verifies no relation row is inserted. Exact-head CI run `51545099834` passed and Agent 8 COMMENT review `6493426372` found no actionable issue. This covers one write path only. Exercise direct-ID, parent/child, list, and relationship traversal independently; prove hidden/private endpoints cannot be reached through a visible neighbor. |
 
 Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
 
@@ -151,17 +151,45 @@ when a database has workspace migration markers but its
 and creating an unattributed edge would make the graph inconsistent with the
 store's read-side fail-closed behavior.
 
-The current-main audit found that relation creation denied missing authorship
-only when an endpoint was private. Workspace-visible endpoints could therefore
-reach the insert path after the registry had been removed; `record_resource_authorship()`
-returns `False` when the registry is absent, so the edge could be committed
-without an authorship row. The current T4 fix rejects relation creation before
-endpoint inspection whenever workspace migration metadata exists but the
-authorship registry does not. The legacy owner-only fallback remains limited
-to databases without `schema_migrations`.
+The T4 audit identified a write-path gap: relation creation denied missing
+authorship only when an endpoint was private. Workspace-visible endpoints could
+therefore reach the insert path after the registry had been removed;
+`record_resource_authorship()` returns `False` when the registry is absent, so
+the edge could be committed without an authorship row.
 
-The focused regression creates two workspace-visible claims, removes the
-registry from the migrated database, attempts a relation, and verifies that
-`PermissionError` is raised and the relation table remains unchanged. This
-closes one relation-write gap only; cross-resource relationship reads and the
-remaining store/operation matrix are still pending exact-head CI and review.
+PR #1904 is merged. On current `main`, `ClaimGraphStore.create_relation()`
+starts its write transaction, checks for `resource_authorship`, and raises
+`PermissionError` before endpoint inspection/insertion when
+`schema_migrations` exists but the authorship registry is absent. The
+legacy owner-only fallback remains limited to databases without
+`schema_migrations`.
+
+The regression
+`tests/test_claim_graph.py::test_claim_relation_creation_fails_closed_without_current_schema_authorship_registry`
+creates two workspace-visible claims, removes the registry from the migrated
+database, attempts a relation, and verifies that `PermissionError` is raised
+and the relation table remains unchanged. Exact-head CI run `51545099834`
+passed on PR HEAD `768e28d88b28981867fc090cb156bbb599ae99b6`; Agent 8
+COMMENT review `6493426372` found no actionable correctness/security issue.
+This closes one relation-write gap only; relationship reads, traversal through
+visible neighbors, and the remaining store/operation matrix are still pending.
+Keep the non-owner `/v1/*` gate enabled.
+
+
+## Agent Runtime event writes — missing authorship registry (pending integration)
+
+PR #1906 (`agent-3/agent-event-authorship-state-preservation-20261224-0824`)
+proposes a pre-insert fail-closed check when workspace migration metadata is
+present but `resource_authorship` is missing. Its regression compares complete
+`agent_runs` and `agent_events` rows before and after rejected
+`start_run`, `finish_run`, and `recover_expired_runs` operations, proving
+that denied writes preserve persisted state.
+
+The PR remains open and branch-local in this snapshot. Exact-head CI run
+`51545357190` passed on HEAD
+`abc251994b817b0a77cc1714394a4dd242706b48`; Agent 8 COMMENT review
+`6493426969` found no actionable issue. These results do not establish
+current-main behavior. Missing individual authorship rows when the registry
+table exists remain a separate acceptance gate, as do broader event-read,
+workspace-attribution, and actor-attribution paths. Keep the non-owner
+`/v1/*` gate enabled until those cases are implemented and validated.
