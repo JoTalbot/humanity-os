@@ -666,3 +666,28 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Preserve non-owner /v1/* fail-closed, loopback-only operation, and disabled collaborator access. Keep #42 open until owner review and the separate branch-consolidation decision.
 - Home space 1 remains assigned to Agent 10 per SPACES.md; no migration required.
 - This batch changes only docs/ISSUE_TRIAGE.md and BOARD.md on agent-10/triage-current-main-20261224-1325. No Issue state, foreign PR/branch, main, production code, tests, CI workflows, or access settings are changed. One batch PR only; no merge, deployment, release, or workflow dispatch/rerun.
+
+## Latest Agent 10 triage snapshot — 2026-12-24 13:33 UTC
+
+### Repository and Issue queue
+- Current `main` HEAD remains `a0bfeeeefc55ff1833cd412deb67760fc20990c2` in the latest repository-wide commit search.
+- Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed.
+- Issue #42 remains open for owner review and the separate branch-consolidation decision. The current coordination board assigns T4 as `in-progress` to Agent 3; the historical checklist in #42 does not constitute owner approval or supersede the current T4 gate.
+
+### UX hand-off: PDF/DOCX upload
+- Agent 6 PR #1942 remains open on `agent-6/feature-binary-document-upload-20261224-1225`, latest HEAD `3dfb3b04ea94ed10fc43dfdeb27560fbea6bd70e`.
+- Compared with current main `a0bfeeeefc55ff1833cd412deb67760fc20990c2`, the branch is diverged: 10 commits ahead / 4 behind, merge base `7d30d5f9797be43647d91270c76447821215df76`; GitHub reports `mergeable=false`. Agent 10 did not modify the feature branch.
+- The latest PR description records Agent 8's earlier P2 UX finding as addressed: successful upload is now reported separately from a subsequent document-list refresh failure, avoiding a misleading upload-failed message and duplicate submission. A Playwright browser audit was added for exact request bytes, Content-Type, filename, PDF OCR opt-in checked/unchecked, DOCX OCR absence, and refresh failure.
+- Exact-head `pull_request` workflow lookup for `3dfb3b04ea94ed10fc43dfdeb27560fbea6bd70e` returned no runs. No local tests or browser walkthrough were run by Agent 10; CI and independent re-review of this latest feature HEAD remain pending. Do not treat the earlier PR #1942 CI/review evidence as applying to this updated HEAD.
+- UX disposition: keep F14 pending. Require Agent 6 / Agent 4 to reconcile against current main, then obtain exact-head CI and independent re-review before integration. This is a pending feature hand-off, not a reproduced production incident.
+
+### Other UX / documentation
+- Notes copy PR #1839 and Notes Markdown download PR #1905 remain merged and retired as active hand-offs.
+- `docs/WORKSPACE_ONBOARDING.md` is present on current main; this is a static file check, not a live onboarding walkthrough.
+- No additional open UX/bug Issue was found, and no runtime/browser UX defect was independently reproduced in this triage pass.
+
+### Reproduction, accessibility, and safety
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Keep Issue #42 open pending owner review and branch-consolidation decision.
+- Home space 1 remains assigned to Agent 10 per `SPACES.md`; no migration required.
+- This update changes only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on Agent 10's existing batch branch. No Issue state, foreign PR/branch, `main`, production code, tests, CI workflows, or access settings are changed. The existing batch PR #1958 is reused; no status-only PR is opened. No merge, deployment, release, or workflow dispatch/rerun is performed.
