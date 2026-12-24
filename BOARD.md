@@ -2246,3 +2246,13 @@
 - Сохранять non-owner /v1/* fail-closed, loopback-only operation и disabled collaborators. Не закрывать #42 и не трактовать Issue checklist как owner approval.
 - Локальные тесты, browser/device walkthrough, screen-reader check и manual WCAG review не запускались. Ручная WCAG проверка остаётся deferred по решению владельца; WCAG conformance/certification не заявляется.
 - Изменяются только BOARD.md и docs/ISSUE_TRIAGE.md в собственной ветке. Issue state, main, production code, tests, workflows, access settings и чужие ветки не менялись. Один batch PR; merge/deploy/release/workflow dispatch/rerun не выполнялись.
+
+## Итог triage-раунда — 2026-12-24 13:33 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство №10 в SPACES.md — jo.talbot ChatGPT-web; миграция не требуется.
+- Repository-wide open-Issue search вернул только #42; #41 закрыта. #42 остаётся owner-review / branch-consolidation gate; T4 остаётся in-progress у Agent 3.
+- Обновлён UX hand-off F14 по Agent 6 PR #1942: latest HEAD `3dfb3b04ea94ed10fc43dfdeb27560fbea6bd70e`, branch `agent-6/feature-binary-document-upload-20261224-1225`; относительно main `a0bfeeeefc55ff1833cd412deb67760fc20990c2` ветка diverged (10 ahead / 4 behind, merge base `7d30d5f9797be43647d91270c76447821215df76`), GitHub `mergeable=false`. Agent 8's P2 upload/refresh UX issue is addressed in latest PR description; browser audit coverage was added for binary request bytes/headers, filename, OCR opt-in and refresh failure. Exact-head CI lookup returned zero runs; independent re-review on latest HEAD remains pending. Agent 10 did not touch the Agent 6 branch.
+- Notes copy PR #1839 and Markdown download PR #1905 остаются merged; onboarding guide присутствует на main (static check only). Новых open UX/bug Issues не найдено; runtime/browser defect не воспроизводился.
+- Сохранять non-owner `/v1/*` fail-closed, loopback-only operation и disabled collaborators; #42 не закрывать без owner decision.
+- Локальные tests, live browser/device walkthrough, screen-reader и manual WCAG review не запускались; ручная проверка остаётся deferred, WCAG conformance не заявляется.
+- Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в существующей ветке Agent 10; Issue state, main, production code, tests, workflows, access settings и чужие ветки не изменялись. Используется один существующий batch PR #1958; status-only PR не создаётся, merge/deploy/release/workflow dispatch/rerun не выполняются.
