@@ -125,3 +125,20 @@ Acceptance requires, for each row independently: implementation on a current-mai
 ## Workspace export requires intact authorship metadata
 
 A workspace export is an aggregate read across resource families. On a database with current-schema migration markers, the absence of `resource_authorship` is an integrity failure: export must raise `PermissionError` before reading domain rows rather than skip the private-author filter. The legacy owner-only export path remains available only for databases without the workspace identity migration schema. Regression coverage is in `tests/test_workspace_export_privacy.py::test_workspace_export_fails_closed_when_current_schema_authorship_registry_is_missing`. This narrow check does not complete export/import acceptance or authorize non-owner API access.
+
+
+## Knowledge revision history — missing authorship evidence
+
+Revision history is private source material when its parent knowledge record has
+`visibility = 'private'`. A missing `resource_authorship` table or missing
+authorship rows must not turn that history into an owner-readable fallback.
+
+The current `KnowledgeStore.list_revisions()` query denies results when the
+registry is absent and requires matching human authorship for private records.
+The focused regressions in Agent 3's revision-history batch cover both a missing
+registry and missing parent/revision authorship rows. They also assert that
+denial does not mutate revision payloads.
+
+This is a narrow regression slice, not acceptance of all revision, export,
+event, or cross-resource paths. Keep the non-owner `/v1/*` gate enabled until
+each resource/operation has current-main coverage, exact-head CI, and review.
