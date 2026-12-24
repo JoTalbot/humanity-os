@@ -1375,3 +1375,51 @@ def test_agent_runtime_event_write_rejects_missing_v5_marker_with_later_migratio
 
     assert after_runs == before_runs
     assert after_events == before_events
+
+
+@pytest.mark.parametrize("ledger_damage", ["empty", "missing"])
+def test_agent_runtime_event_write_rejects_lost_migration_ledger_with_workspace_schema(
+    tmp_path, ledger_damage,
+):
+    database = tmp_path / f"agent-event-lost-ledger-{ledger_damage}.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher", "documents.search", "c" * 64,
+        workspace_id="workspace:local-owner",
+        principal_id=OWNER_PRINCIPAL_ID,
+        now=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+    with sqlite3.connect(database) as connection:
+        before_runs = connection.execute(
+            "SELECT id, status, finished_at, result_digest FROM agent_runs"
+        ).fetchall()
+        before_events = connection.execute(
+            "SELECT id, run_id, event_type, details FROM agent_events"
+        ).fetchall()
+        connection.execute("DROP TABLE resource_authorship")
+        if ledger_damage == "empty":
+            connection.execute("DELETE FROM schema_migrations")
+        else:
+            connection.execute("DROP TABLE schema_migrations")
+
+    with pytest.raises(
+        PermissionError, match="valid resource authorship migration marker"
+    ):
+        store.finish_run(
+            run_id,
+            result_digest="d" * 64,
+            now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+        )
+
+    with sqlite3.connect(database) as connection:
+        after_runs = connection.execute(
+            "SELECT id, status, finished_at, result_digest FROM agent_runs"
+        ).fetchall()
+        after_events = connection.execute(
+            "SELECT id, run_id, event_type, details FROM agent_events"
+        ).fetchall()
+
+    assert after_runs == before_runs
+    assert after_events == before_events
