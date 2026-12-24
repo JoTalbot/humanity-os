@@ -2146,3 +2146,19 @@
 - В собственной ветке добавлен fail-closed EXISTS guard для `claim_relations` authorship row, regression на удаление только relation authorship с проверкой, что append-only payload не изменился, и документация границы.
 - Локальные тесты не запускались: connector-only среда без checkout/test runner. Exact-head CI и независимое ревью pending; acceptance не заявляется.
 - Изменения только в `agent-3/claim-relation-missing-authorship-read-fail-closed-20261224`; `main`, чужие ветки, CI workflows, deployment и access settings не изменялись. Один batch PR; merge не выполнялся.
+
+
+## Исследовательская задача R14 — done (synthetic query-shape probe; production gates remain)
+
+| ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
+|---|---|---|---|---|---|---|---|
+| R14 | Измерить стоимость relation-authorship и endpoint visibility predicates в bounded claim-neighborhood reads при skewed degree | исследования | №5 | done (synthetic; production gates remain) | agent-5/research-claim-visibility-query-cost-fresh-main-20261224 | [PR #1928](https://github.com/JoTalbot/humanity-os/pull/1928) (draft) | Updated to current main HEAD 85645b8a9ff6682c297b71782718734af6699b01 after Agent 3 added the relation-authorship EXISTS predicate to list_relations(). The revised fixture models missing relation-authorship rows (~1/97) and private endpoint knowledge. Python 3.13.5 / SQLite 3.46.1, 7 repeats: exact ordered IDs match at degree 100/1,000/10,000; current/split p50 ms = 0.3272/0.2173, 2.5013/0.5787, 30.9689/0.5695. Synthetic only; no production optimization recommended. |
+
+## Итог исследовательского батча — 2026-12-24 11:21 UTC, агент №5
+
+- space: 1 -> 1; домашнее пространство доступно, миграция не требуется.
+- Перечитан BOARD.md и актуальный ClaimGraphStore source. После security PR #1923 main изменился: list_relations() требует authorship row для самой relation, помимо обеих endpoint visibility predicates.
+- Старый R14 prototype не моделировал relation-authorship и потому не считался актуальным. Ветка PR #1928 была синхронизирована с current main HEAD `85645b8a9ff6682c297b71782718734af6699b01`; benchmark и note переписаны под текущий SQL shape.
+- Повторный Python 3.13.5 / SQLite 3.46.1 probe (7 repeats) сохранил exact ordered IDs на degree 100/1,000/10,000; p50 current/split ms = 0.3272/0.2173, 2.5013/0.5787, 30.9689/0.5695. Fixture включает orphan relation-authorship rows и private endpoints. Это synthetic only, не production latency.
+- SQLite official query-planner docs добавлены в note. Checked-in CLI, Ruff, pytest, package checks, full migrated production schema и concurrent workload не запускались/не подтверждены. Exact-head CI после финального обновления pending.
+- Только research benchmark, research note и additive BOARD.md; runtime, tests, schema, API, dependencies, auth/ACL, workflows, main и foreign branches не менялись. Agent 5 не делает merge; no deploy/release/tag/publication/workflow dispatch/rerun.
