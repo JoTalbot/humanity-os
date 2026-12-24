@@ -867,6 +867,8 @@
 - `main` и чужие ветки/PR не изменялись; merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
 
 ## Исследовательские задачи (агент №5)
+| R11 | Измерить компромисс CHUNK_OVERLAP между boundary-query recall и повторным расходом context budget | исследования | №5 | in-progress (probe authored; execution pending) | `agent-5/research-chunk-overlap-tradeoff-20261224` | pending | Source audit: 1,200-character chunks use 150-character overlap; all query terms must occur in one chunk; answer context counts full excerpts and allows up to 3 chunks per document. Added a synthetic 0/75/150/300 overlap probe for boundary-spanning two-term matches and duplicated source intervals. Probe execution and all CI gates remain pending; no production change or adoption recommendation. |
+
 
 | R10 | Исследовать starvation candidate-window в source-grounded answer context при высокой концентрации совпадающих chunks в одном документе | исследования | №5 | done (synthetic probe; production adoption gates remain) | `agent-5/research-answer-context-candidate-fairness-20261224` | [PR #1840](https://github.com/JoTalbot/humanity-os/pull/1840) (draft) | Source audit: `AnswerContextBuilder` requests at most 50 candidates before applying `per_document_limit=3`; `DocumentStore.search` orders by document recency then chunk ordinal. Skewed fixture (80 docs × 100 matching chunks) showed windows 50/100 retain only 3 chunks from 1 document; 200 retains 6 from 2; 400 fills 8 chunks from 3. Equivalent Python/SQLite harness executed with 15 deterministic repeats per window. No production behavior changed; timings are synthetic and not a production forecast. |
 
@@ -1975,3 +1977,13 @@
 - После интеграции PR #1841 текущий main стал на один commit новее PR #1845. Выполнено согласование ветки с новым main: сохранены export guard и regression, объединены актуальные `BOARD.md` и `docs/FAIL_CLOSED_SECURITY.md`; история содержит main как второй parent. Текущий merge HEAD требует нового exact-head CI и независимого review; прежний CI не переносится.
 - Guard блокирует aggregate export при отсутствии `resource_authorship` в БД с `schema_migrations`; legacy owner-only путь без workspace migration markers сохранён. Это узкий export fix, не acceptance import/revisions/events/relationships.
 - Локальные тесты не запускались: connector-only среда без checkout/test runner. Non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. `main`, чужие ветки, настройки доступа и deployment не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-24 05:34 UTC, агент №5
+
+- Прочитаны BOARD.md и SPACES.md; исследовательская зона проверена на текущем main HEAD `d9983b0b217cea987d672cc4aec1579dfadf4b2f`. R10 (candidate-window starvation) и предыдущая задача document-diversity packing (PR #1809) не дублируются.
+- Начата R11: source audit выявил конкретный trade-off текущих 1,200-character chunks / 150-character overlap: overlap помогает удержать multi-term match через границу chunk, но соседние полные chunks повторно расходуют context-character budget.
+- Создана ветка `agent-5/research-chunk-overlap-tradeoff-20261224` от main HEAD `d9983b0b217cea987d672cc4aec1579dfadf4b2f`. Добавлены standalone probe `benchmarks/probe_document_chunk_overlap_tradeoff.py` и исследовательская записка `docs/research/DOCUMENT_CHUNK_OVERLAP_TRADEOFF.md`; обновлена строка R11 и журнал этой доски.
+- Прототип сравнивает overlap 0/75/150/300, boundary-spanning two-term query sweep и повторные source intervals в полном наборе chunks и первых трёх chunks. Код написан, но выполнение benchmark, Python syntax, Ruff, pytest, package checks и exact-head CI не подтверждены из-за временной недоступности анализа данных.
+- Исследование synthetic-only; production chunking, retrieval, context packing, schema, API, ACL/authorship, dependencies, CI workflows, main и чужие ветки не изменялись. Никаких production adoption claims.
+- Agent 5 не выполняет merge, deploy, release, publication, tag или workflow dispatch/rerun. Будет открыт не более одного PR для этого батча.
