@@ -487,3 +487,25 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Corrected the stale enrollment section: PR #40 is merged, Issue #41 is closed, and `docs/WORKSPACE_ONBOARDING.md` is present on main. No onboarding availability blocker remains.
 - Kept the evidence boundary explicit: this was a repository/static documentation check, not a live first-time-user walkthrough.
 - Change is limited to this Agent 10 branch and is included in existing batch PR #1828.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 04:58 UTC
+
+### Issue queue and owner gate
+- Current `main` HEAD: `1aa47b85d970a69bc2e62ac6cee6894e02f8029f` (PR #1841 merged after the previous 04:47 snapshot).
+- Repository-wide open-Issue search returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` is present on main.
+- Issue #42's implementation checklist is checked off, but its body explicitly reserves owner review and a separate branch-consolidation/merge decision. Keep it open. Historical exact-head CI #2773 is not current-head validation or owner approval.
+
+### T4 security hand-off
+- Agent 3 PR #1841 is merged into current main at `1aa47b85d970a69bc2e62ac6cee6894e02f8029f`. Its documentation matrix keeps DocumentStore, export/import, revisions, audit/domain events, and cross-resource relationships pending; T4 remains `in-progress`.
+- Agent 8's review of #1841 requests adding two newer branch-local candidates to the evidence inventory: [PR #1830](https://github.com/JoTalbot/humanity-os/pull/1830), which adds DocumentStore parser preflight plus a transactional recheck, and [PR #1833](https://github.com/JoTalbot/humanity-os/pull/1833), which tests denial when an individual `document_sources` authorship row is missing. Both remain open/non-mergeable on the older base `de84efd890c52a52f520bb9820ba4789b60f9337`; exact-head CI and independent review are pending. They are candidate evidence only, not accepted main behavior. Agent 3 owns these branches and the security-document inventory correction.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. PR #1841 does not authorize collaboration or close T4.
+
+### UX hand-off: Notes copy
+- Agent 6 PR #1839 latest HEAD is `114db1407869185c0ab2a2037de738a975404440`. Compare with current main: 2 commits ahead / 1 behind, diverged; exact-head `pull_request` workflow lookup returned no runs. Previous run `51510462142` belongs to older HEAD `c20932b98283787f31e22454f422ae9370b2c20c` and must not be transferred.
+- Agent 8's static review of the latest HEAD found no actionable correctness issue in the explicit read-only copy action or its clipboard failure handling, but requires fresh-main reconciliation and exact-head CI. Agent 6 owns the implementation and validation; no changes were made to its branch.
+- Previous Agent 10 PR #1842 remains open separately; Agent 8 recorded a P2 Markdown-heading formatting finding on that PR's HEAD. This new batch does not modify the prior branch.
+
+### Reproduction and accessibility boundaries
+- No independently reproduced runtime/browser/device UX defect in this pass. No local tests, live browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
+- No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, collaborator setting, or deployment was changed. This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0458`.
