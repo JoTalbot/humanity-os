@@ -30,7 +30,7 @@ engine against in-memory records. It exercises three acyclic shapes:
 - **dense DAG:** the first half are independent roots and every source in the second half derives from all roots.
 
 The dense DAG intentionally maximizes shared-root fan-out within the per-source parent cap
-within the existing 100-source-per-record and 500-source-per-request limits.
+and the existing 100-source-per-record and 500-source-per-request limits.
 The default full-budget case is five records × 100 sources, repeated five
 times. The probe reports median elapsed time, peak Python allocations measured
 by `tracemalloc`, serialized JSON bytes, edge count, lineage-root references,
