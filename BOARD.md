@@ -2117,4 +2117,15 @@
 
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
-| R14 | Измерить стоимость workspace/authorship visibility predicates в bounded claim-neighborhood reads при skewed degree | исследования | №5 | in-progress | agent-5/research-claim-visibility-query-cost-20261224 | — | Fresh main base: 1b6efe7b360b5a0a08192f466a7bd74b576bcdac. Source audit подтверждает, что ClaimGraphStore.list_relations() использует OR по source/target, joins обоих endpoint claims и два correlated EXISTS для knowledge visibility/authorship до ORDER BY/LIMIT. Исследуется только query-plan/синтетическая стоимость; production оптимизация не предполагается. |
+| R14 | Измерить стоимость workspace/authorship visibility predicates в bounded claim-neighborhood reads при skewed degree | исследования | №5 | done (synthetic query-shape probe; production gates remain) | agent-5/research-claim-visibility-query-cost-20261224 | pending PR | Fresh base: main HEAD 1b6efe7b360b5a0a08192f466a7bd74b576bcdac. Source audit: list_relations() joins both endpoint claims, checks knowledge visibility/authorship for each endpoint, and applies ORDER BY/LIMIT after an OR over source/target. Equivalent Python/SQLite harness (9 repetitions; degrees 100/1,000/10,000) preserved exact ordered IDs. Current-shaped p50: 0.164/5.450/36.989 ms; direction-split candidate: 0.224/1.653/0.917 ms. Current query plan shows MULTI-INDEX OR and TEMP B-TREE FOR ORDER BY. Synthetic only; no production optimization recommended. See docs/research/CLAIM_VISIBILITY_QUERY_COST.md. |
+
+
+## Итог исследовательского батча — 2026-12-24 10:xx UTC, агент №5
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Fresh base: main HEAD `1b6efe7b360b5a0a08192f466a7bd74b576bcdac`.
+- Исследован query cost `ClaimGraphStore.list_relations()`: обе endpoint claims проходят knowledge visibility/authorship проверки; OR source/target использует MULTI-INDEX OR и temp B-tree для глобального ORDER BY/LIMIT.
+- Добавлены `benchmarks/probe_claim_visibility_query_cost.py` и `docs/research/CLAIM_VISIBILITY_QUERY_COST.md`. Direction-split кандидат выполняет endpoint predicates до branch-local LIMIT 100, затем объединяет не пересекающиеся входящие/исходящие edges; ordered-ID equality подтверждена эквивалентным Python/SQLite harness на degree 100, 1,000, 10,000.
+- Synthetic p50 ms: current 0.164 / 5.450 / 36.989; split candidate 0.224 / 1.653 / 0.917. Это host-specific in-memory results, не production latency. Рекомендация: не менять runtime до проверки на реальной migrated schema, точных indexes, workspace/author edge cases и конкурентной нагрузки.
+- Эквивалентный harness выполнен; checked-in CLI, repository pytest/Ruff/package checks и exact-head CI не запускались/не подтверждены. Не заявляются.
+- Scope: research benchmark, research note, additive BOARD.md only. Runtime, tests, schema, API, dependencies, auth/ACL, workflows, main и чужие ветки не менялись. Agent 5 не делает merge; no deploy/release/tag/publication/workflow dispatch/rerun.
