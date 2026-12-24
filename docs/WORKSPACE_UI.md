@@ -80,3 +80,8 @@ Each Notes record exposes a Copy note action that writes its title, a blank-line
 ## Downloading knowledge notes
 
 Each Notes record offers a Download Markdown action. It saves a UTF-8 `.md` file containing the note title as a Markdown heading followed by the complete note body. The filename is derived from the title with filesystem-unsafe characters replaced, bounded to 80 ASCII characters, and falls back to `knowledge-note.md` when the title has no usable characters. Downloading is performed locally in the browser and does not call an API, change the note, or create a revision.
+
+
+## Password visibility controls
+
+Password fields on sign-in, invitation acceptance, and password-change forms expose a separate **Password visibility** toggle. Its accessible name remains stable while `aria-pressed` communicates whether the password is revealed; the input remains masked by default. The control does not submit the form or persist the password, and password autocomplete and authentication behavior remain unchanged.
