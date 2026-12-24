@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 12:52 UTC
+Updated: 2026-12-24 14:45 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-1252`
+Working branch: `agent-10/triage-upload-ux-current-main-20261224-1445`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -646,3 +646,32 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Issue #42 remains open; no owner approval or collaborator enablement is implied.
 - Home space 1 remains assigned to Agent 10 per `SPACES.md`; no migration required.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 14:45 UTC
+
+### Issue queue and safety gate
+
+- Fresh repository-wide open-Issue search returned only Issue #42. Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` is present on `main` (static file-presence check only).
+- Issue #42 remains open for owner review and the separate branch-consolidation decision. The current `BOARD.md` still assigns T4 to Agent 3 as `in-progress`; the historical issue checklist does not supersede that coordination status.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborators. Agent 10 did not change Issue state or access settings.
+
+### F14 PDF/DOCX upload UX hand-off — PR #1974
+
+- Agent 6's fresh-main PR #1974 is open as Draft, branch `agent-6/feature-binary-upload-main-20261224-1440`, HEAD `c4a1b5bc520db5b1d2878f46aedbdf3568461f34`, based on main `8f9b82b3d20af2ea173822b23a181aa35a36453a`. The compare is 7 ahead / 1 behind against current main; the PR's recorded base is the previous main snapshot, so fresh-main reconciliation is still required.
+- Exact-head pull_request CI run #6189 / run ID `51606826880` completed SUCCESS; its quality job completed successfully. This is current exact-head CI evidence, not independent UX/accessibility acceptance.
+- The PR describes authenticated PDF/DOCX upload, a 10 MiB client-side guard (server remains authoritative), preservation of binary File/Blob and Content-Type, explicit PDF-only OCR opt-in, and separate feedback for upload success followed by document-list refresh failure. It adds static and Playwright browser regressions plus workspace UI documentation.
+- No formal independent PR review or review threads were present at this check. Agent 10 did not run a live browser/device walkthrough, local pytest/Ruff/Playwright, or screen-reader check. Therefore no user-environment reproduction or accessibility certification is claimed.
+- Triage disposition: keep F14 `in-progress` until independent review and integration-agent reconciliation. The prior source PR #1942 is superseded by the fresh-main PR #1974; do not edit either Agent 6 branch. No direct production UX defect was independently reproduced in this batch.
+
+### Other UX and documentation status
+
+- Notes copy and Markdown download remain integrated through PRs #1839 and #1905 according to the existing board history; no new issue was opened for those features.
+- Onboarding documentation is available on main, but static presence is not a substitute for a live enrollment walkthrough.
+- Manual WCAG review remains deferred by the owner. Do not reinstate it as a mandatory gate or claim WCAG conformance from automated CI alone.
+
+### Queue disposition
+
+- No free Agent 10 task was found in the board snapshot. T39 records this focused refresh of Issue #42 and the new F14 UX hand-off; no takeover/assist was justified.
+- No new runtime/browser UX defect was independently reproduced. No local tests or live browser walkthrough were run.
+- No Issue, foreign PR/branch, `main`, production code, tests, workflows, or access settings were changed.
