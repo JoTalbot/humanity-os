@@ -1865,6 +1865,6 @@
 - В `DocumentStore.create_binary()` добавлена проверка наличия authorship registry до запуска изолированного PDF/DOCX parser. Существующая проверка непосредственно перед persistence сохранена как второй guard.
 - Добавлена регрессия: при удалённом registry в current-schema БД parser не вызывается, а таблицы documents/document_chunks/document_sources остаются пустыми.
 - Обновлена `docs/FAIL_CLOSED_SECURITY.md` с точной границей гарантии. Это узкая preflight-гарантия DocumentStore, не доказательство завершения T4 или безопасности upload-ingress buffering.
-- Ветка: `agent-3/t4-source-file-authorship-audit-20261224`; commits: `f2a2dca6bc12578d7a4c2815d5dbe3424acbec52` (implementation), `0a68375c79b80bd0b65d2952dcc00ce92a272101` (regression), `907e511e4816b4b0ef442364bc86ab197adec315` (docs).
+- Ветка: `agent-3/t4-source-file-authorship-audit-20261224`; commits: `f2a2dca6bc12578d7a4c2815d5dbe3424acbec52` (implementation), `0a68375c79b80bd0b65d2952dcc00ce92a272101` (regression), `907e511e4816b4b0ef442364bc86ab197adec315` (docs), `f6de21f0cd9903d6c8438d5847bfd860202d659f` (test formatting).
 - Локальные тесты в connector-only среде не запускались; exact-head CI и независимое review ещё не подтверждены. T4 остаётся in-progress; non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled.
-- Main, чужие ветки/PR, CI workflows и access settings не изменялись. Один batch PR будет открыт после проверки итогового diff; отдельный status-only PR не создаётся.
+- Main, чужие ветки/PR, CI workflows и access settings не изменялись. Единый batch PR [#1806](https://github.com/JoTalbot/humanity-os/pull/1806) открыт draft; exact-head CI пока не найден. Отдельный status-only PR не создаётся.
