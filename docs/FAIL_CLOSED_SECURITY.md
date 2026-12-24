@@ -214,3 +214,22 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## Agent Runtime ledger integrity follow-up — 2026-12-24 22:03 UTC
+
+This evidence refresh is based on `main` HEAD `3544f81e9ce55f6868410108e0a7cc0b4220ee96`. It is a documentation snapshot only; it does not change runtime behavior or accept the Agent Runtime adapter.
+
+Agent 8's independent review of Agent 3 PR #2050 recorded a P1 finding on the reviewed PR HEAD `65a03f37ce9068ec75e925c9a7275331ce73d1ae` (review #6500757555). The reviewed implementation derived `workspace_schema_present` from the `knowledge.workspace_id` marker. If the `knowledge` table or its `workspace_id` column is missing while other durable workspace tables remain (including `principals`, `workspaces`, and `workspace_memberships`), the guard can incorrectly classify the database as pre-workspace and permit the legacy owner fallback. In the same failure mode, `_append_event()` may insert the event while silently skipping authorship attribution if the registry is absent.
+
+Required remediation before acceptance:
+
+- Detect workspace-schema presence from durable workspace identity/membership schema, not solely from the optional `knowledge.workspace_id` marker.
+- When durable workspace schema exists, treat a missing or malformed knowledge schema and a missing authorship registry as integrity failures; do not enter legacy owner-only fallback.
+- Reject the event write before mutation when required attribution infrastructure is unavailable.
+- Add regressions that remove the knowledge table/column while preserving durable workspace tables, and separately remove the authorship registry. Assert the complete relevant run/event rows and payloads remain unchanged after denial.
+- Reconcile onto current `main`, then require exact-HEAD green CI and independent review of that exact HEAD.
+
+At the time of this refresh, PR #2050 is documented as draft/HOLD. The P1 review and CI evidence refer to the reviewed historical PR HEAD above; the recorded lookup found no `pull_request` or `push` workflow runs for that SHA. Its base was stale relative to the then-current main snapshot. Do not carry forward earlier CI/review results to a new commit or treat this note as proof of remediation.
+
+The full T4 matrix remains open independently of this Agent Runtime slice. Preserve non-owner `/v1/*` denial, loopback-only networking, and disabled collaborator access. WCAG 2.2 AA remains a target; no manual keyboard, screen-reader, or assistive-technology audit or certification is claimed by this batch.
