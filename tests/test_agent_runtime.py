@@ -1455,3 +1455,60 @@ def test_agent_runtime_recovery_fails_closed_on_mismatched_authorship_migration_
     assert run == ("running", None, None)
     assert events == []
 
+def test_agent_runtime_recovery_fails_closed_when_later_migration_exists_but_v5_marker_is_missing(
+    tmp_path,
+):
+    database = tmp_path / "missing-v5-with-later-migration.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (6, ?, ?)",
+            ("later_migration", "2026-12-24T00:00:00+00:00"),
+        )
+        connection.execute(
+            """CREATE TABLE agent_runs (
+                id TEXT PRIMARY KEY,
+                agent_id TEXT NOT NULL,
+                tool_name TEXT NOT NULL,
+                status TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                finished_at TEXT,
+                input_digest TEXT NOT NULL,
+                result_digest TEXT,
+                error_code TEXT,
+                workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
+                initiating_principal_id TEXT,
+                worker_id TEXT,
+                lease_expires_at TEXT
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO agent_runs(
+                   id, agent_id, tool_name, status, started_at, input_digest,
+                   workspace_id, worker_id, lease_expires_at
+               ) VALUES (
+                   'expired-run', 'researcher', 'documents.search', 'running',
+                   '2026-12-23T00:00:00+00:00', ?, 'workspace:local-owner',
+                   'worker:expired', '2020-01-01T00:00:00+00:00'
+               )""",
+            ("a" * 64,),
+        )
+
+    with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
+        AgentRuntimeStore(database)
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, finished_at, error_code FROM agent_runs WHERE id = 'expired-run'"
+        ).fetchone()
+        events = connection.execute("SELECT id, run_id FROM agent_events").fetchall()
+
+    assert run == ("running", None, None)
+    assert events == []
+
