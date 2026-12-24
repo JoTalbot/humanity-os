@@ -646,3 +646,27 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual review remains deferred by owner decision; no WCAG conformance/certification is claimed.
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Issue #42 remains open; no owner approval or collaborator enablement is implied.
 - Home space 1 remains assigned to Agent 10 per `SPACES.md`; no migration required.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 13:48 UTC
+
+### Repository and Issue queue
+- Fresh main base for this batch: `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`. Working branch: `agent-10/triage-current-main-20261224-1348`, created directly from that commit.
+- Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed. #42's checklist and historical exact-head CI are complete, but the issue intentionally remains open for owner review and a separate branch-consolidation/merge decision. No owner approval or collaborator enablement is implied.
+- `docs/WORKSPACE_ONBOARDING.md` was previously confirmed present on main; this is a static availability check only, not a live onboarding acceptance walkthrough.
+
+### UX queue and hand-offs
+- Agent 6 PR #1942 (PDF/DOCX workspace upload) remains open and non-mergeable, based on `7d30d5f9797be43647d91270c76447821215df76`, while this batch base is `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`. Its latest described HEAD is `6c97fef2391cf80ccbfeb5bbf2788ef834f31352`; Agent 8's review records no actionable finding in the reviewed diff after the upload-success/refresh-failure UX correction, but exact-head CI is still absent and fresh-main reconciliation plus exact-head CI/re-review remain required. F14 is not marked done.
+- Agent 8's #1942 review is COMMENT, not approval. No Agent 10 edits were made to the feature branch or PR.
+- Notes copy/download hand-offs (#1839/#1905) remain retired based on their recorded merge history. No new open UX/bug Issue was found and no additional runtime/browser defect was independently reproduced in this batch.
+
+### Security / research hand-offs and owner gate
+- T4 remains `in-progress` under Agent 3. PR #1953 (missing export authorship rows) remains open/non-mergeable; its prior exact-head CI failed and the corrected HEAD has pending CI. PR #1963 (missing workspace scope in export tables) remains open/non-mergeable; Agent 8 recorded exact-head CI SUCCESS for its then-current SHA, but it is a narrow guard and still needs consolidation/review on a fresh base. PR #1947 (reasoning writes without authorship registry) remains open/non-mergeable with exact-head CI reported in progress and independent security review pending. None completes T4 or authorizes collaborator access.
+- PR #1964 records Agent 8's fresh review batch; it is an Agent 8 board/review artifact, not an independent approval for the reviewed PRs. A Codex review usage-limit message is not a review result.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Do not close #42 or alter another agent's PR/branch.
+
+### Reproduction, accessibility, and scope
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run. Manual WCAG review remains deferred by owner decision; no WCAG conformance/certification is claimed.
+- This batch is a static repository/issue/PR triage only. No runtime behavior or user-facing defect is claimed as reproduced.
+- Home space 1 (jo.talbot ChatGPT-web) remains assigned and available per `SPACES.md`; no migration required.
+- Only `docs/ISSUE_TRIAGE.md` and `BOARD.md` are updated in this Agent 10 branch. No Issue state, foreign PR/branch, `main`, production code, tests, workflows, access settings, deployment, or release is changed. One batch PR maximum; no separate status-only PR, merge, workflow dispatch, or rerun.
