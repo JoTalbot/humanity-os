@@ -1211,3 +1211,40 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+def test_document_store_cannot_create_binary_without_authorship_registry(
+    tmp_path, monkeypatch,
+):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    database = tmp_path / "missing-authorship-binary.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    source_bytes = b"source bytes"
+    monkeypatch.setattr(
+        documents,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename="source.pdf",
+            media_type="application/pdf",
+            text="Parsed source",
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="test-parser",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        ),
+    )
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.create_binary("source.pdf", source_bytes, "application/pdf")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
