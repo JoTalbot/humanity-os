@@ -59,3 +59,17 @@ OD-010 remains open. No production runtime, envelope schema, authenticated princ
 ### Nested mutation coverage correction
 
 The deterministic generator wraps every third negative base document as `{"outer": <document>}`. This exercises profile violations beneath a valid parent object (for example, a nested non-ASCII key or negative integer) instead of accidentally manufacturing a malformed outer object by textual key replacement. Mutations that are themselves malformed JSON remain malformed after wrapping and continue to exercise parser rejection.
+## Resource-bound audit — 2026-12-24
+
+A source review of the Python and JavaScript raw-byte runners found that neither parser currently defines an explicit maximum wire-byte size or nesting depth. The deterministic corpus is intentionally shallow (generated values stop at depth 3), so its 1,000 cases do not exercise resource-exhaustion boundaries.
+
+A local Python micro-probe using the checked-in Python runner's current parse/validation shape (`json.loads` followed by the same recursive value validation) accepted nested-array depths through 2,048 in this environment; depth 4,096 and 8,192 raised `RecursionError`. This is a runtime implementation limit, not a deliberate protocol bound. No Node stack threshold was measured, and no full-checkout runner execution is claimed.
+
+Recommended pre-adoption contract:
+- Reject raw payloads larger than 256 KiB before UTF-8 decoding or string allocation.
+- Define a shared maximum nesting depth of 64, with an explicit rule for whether the root container counts as depth 1.
+- Enforce depth while scanning/parsing, not by recursively walking an already materialized object.
+- Test exact byte/depth boundaries (limit and limit + 1), mixed object/array nesting, braces and brackets inside escaped strings, malformed deep inputs, and invalid UTF-8 over the byte limit.
+- Keep the Python and JavaScript error category and accept/reject boundary identical.
+
+This is a research finding and adoption recommendation only. The current runners and protocol were not changed to impose these limits in this batch. The 256 KiB / depth-64 values are proposed defaults requiring owner approval and envelope-schema review, not existing OD-010 requirements.
