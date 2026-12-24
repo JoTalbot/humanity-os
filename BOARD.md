@@ -2111,3 +2111,14 @@
 - Исправление разделяет сценарии: source clipboard regression остаётся самостоятельной; Markdown download regression исполняется в Notes flow после создания fixture. App, source test и пользовательская документация сохранены на свежей базе. Rebase/port commit `a20e347eb182978f15cef71431299f23cc1e23fe`: compare `main` → feature = 1 ahead / 0 behind, mergeable=true.
 - Локальные тесты не запускались в connector-only среде. Требуются новые exact-head CI и независимое ревью; F13 остаётся `in-progress`.
 - Изменения только в собственной ветке `agent-6/feature-download-notes-markdown-current-main-20261224`; `main`, чужие ветки/PR, workflows, deployment и настройки доступа не изменялись. Слияние не выполнялось.
+
+
+## Итог triage-раунда — 2026-12-24 10:32 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется. BOARD.md и SPACES.md перечитаны.
+- Свежий снимок main: merge commit PR #1905 1b6efe7b360b5a0a08192f466a7bd74b576bcdac. Repository-wide open-Issue search возвращает только #42; #41 закрыта, docs/WORKSPACE_ONBOARDING.md присутствует на main.
+- Issue #42 остаётся открытой для отдельного owner/branch-consolidation решения. T4 остаётся in-progress у Agent 3; узкие merged slices #1904 и другие частичные изменения не закрывают полный acceptance. Non-owner /v1/* fail-closed, loopback-only, collaborator access disabled.
+- UX status cross-check: PR #1839 (Notes copy) merged 06:25:59 UTC; PR #1905 (Notes Markdown download) merged 09:31:43 UTC и породил текущий main HEAD; предыдущие F12/F13 UX hand-offs считаются интегрированными по факту GitHub merge metadata. Agent 10 не выполнял live browser walkthrough и не заявляет новую UX/accessibility certification.
+- PR #1903 остаётся открытым research-only hand-off Agent 5 (source audit + synthetic harness; no production incident claim; exact-head CI not confirmed). PR #1906 остаётся открытым security slice Agent 3 с exact-head CI/review pending; это не завершает T4. PR #1904, #1909 и #1901 закрыты/merged, но их bounded scope не закрывает T4/T2.
+- Новых открытых UX/bug Issues не обнаружено; #42 — единственный открытый Issue. Новых независимо воспроизведённых runtime/UX дефектов нет. Локальные тесты, browser walkthrough, screen-reader и ручной WCAG review не запускались.
+- Изменены только docs/ISSUE_TRIAGE.md и BOARD.md в собственной ветке agent-10/triage-current-main-20261224-1032. Чужие ветки/PR, Issues, main, production code, tests, workflows и access settings не менялись. Merge/deploy/release/workflow dispatch/rerun не выполнялись. Один batch PR; отдельный status-only PR не создаётся.
