@@ -2377,3 +2377,5 @@
 - Устранены оставшиеся противоречия в `docs/FAIL_CLOSED_SECURITY.md`: общая T4 инструкция, workspace-export раздел и ClaimGraphStore relation-creation раздел теперь используют один критерий — applied row версии 5 `resource_authorship_registry`, а не факт существования таблицы `schema_migrations`.
 - Явно отделено требуемое поведение от фактической реализации: migration-5 predicates и bootstrap/post-migration regressions остаются отдельными implementation gates. Документация не объявляет KnowledgeStore, ClaimGraphStore или export adapter принятыми.
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. Локальные тесты недоступны; CI для нового HEAD не подтверждён. Main, чужие ветки/PR, runtime, tests, workflows и access settings не изменялись; merge/deploy/release не выполнялись.
+
+- Дополнительная consistency-проверка выявила и исправила вводное предложение в ClaimGraphStore relation section: оно также теперь ссылается на applied migration-5 row, а не на общие workspace migration markers. Последний docs commit: `e18a06c01edc691f369dc02a897052a74985c76a`; exact-head CI для этого commit пока не найден.
