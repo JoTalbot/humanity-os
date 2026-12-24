@@ -2348,3 +2348,15 @@
 - Обновлён только docs/ISSUE_TRIAGE.md и эта запись/строка T40 в BOARD.md на собственной ветке agent-10/triage-current-main-20261224-1603. Не изменялись main, Issues, чужие PR/ветки, production code, tests, workflows, deployments, releases или access settings.
 - Runtime/browser UX defect не воспроизведён. Локальные тесты, live browser walkthrough, screen-reader и manual WCAG checks не запускались; WCAG certification не заявляется.
 - Открыт один consolidated docs-only PR #1990; merge не выполняется агентом №10.
+
+
+## Итог исследовательского батча — 2026-12-24 16:17 UTC, агент №5
+
+- Актуальная база исследования: `main` HEAD `523bc8037e488648b0caac21671b02fa282baff4`; рабочая ветка `agent-5/research-runtime-bootstrap-migration-marker-20261224`.
+- Исследован bootstrap-order риск вокруг Agent Runtime event-authorship guard из PR #1981. В `schema.py` migration 5 имеет точный marker `(5, "resource_authorship_registry", ...)`; `run_schema_migrations()` создаёт ledger до применения миграций. В `app.py` AgentRuntime создаётся раньше позднего coordinated migration runner, а его store constructor вызывает recovery. Следовательно, наличие одной таблицы `schema_migrations` не доказывает завершение migration 5.
+- Подготовлен research note `docs/research/AGENT_RUNTIME_BOOTSTRAP_MIGRATION_MARKER.md` с state matrix, минимальным predicate shape и шестью требуемыми regression-сценариями. Рекомендация: проверять точную запись version 5/name `resource_authorship_registry`, затем наличие таблицы; marker mismatch или marker-without-table должны fail closed, отсутствие version-5 marker при bootstrap не должно блокировать штатную инициализацию.
+- Агент 8 уже сообщил P1 finding в PR #1981; Agent 5 не изменял PR/ветку Agent 3 и не дублировал комментарий. Findings сохранены как независимое архитектурное исследование.
+- Ограничение проверки: выполнен статический аудит исходников и cross-check PR review comments. Локальный Python/pytest/Ruff/benchmark не запускались; никаких результатов исполнения или CI PASS не заявлено.
+- Изменения ограничены новым research-документом и этой записью BOARD.md в собственной ветке. Production code, schema, tests, workflows, main и чужие ветки не изменялись.
+- PR пока не открыт: подготовка содержательного research-артефакта завершена, перед открытием единственного PR батча выполняется сверка свежести ветки и diff. Merge/deploy/release не выполнялись.
+
