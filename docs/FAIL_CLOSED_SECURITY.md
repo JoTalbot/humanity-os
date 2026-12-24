@@ -214,3 +214,19 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+### Partial workspace identity schema damage
+
+The durable workspace identity tables `principals`, `workspaces`, and
+`workspace_memberships` are independent migration markers. Their presence
+must prevent the Agent Runtime legacy fallback even if the `knowledge` table
+is missing or its `workspace_id` column has been removed. Requiring the
+knowledge marker as a prerequisite would let partial schema damage erase all
+evidence of workspace migration and permit unattributed lifecycle-event writes.
+
+Regression coverage removes the knowledge table or its workspace column while
+retaining the identity tables, then exercises pre-v5, empty, and missing
+migration ledgers. Each rejected `finish_run()` compares complete
+`agent_runs` and `agent_events` rows before and after the attempt. Genuine
+pre-workspace bootstrap databases remain accepted.
