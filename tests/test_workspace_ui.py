@@ -21,6 +21,8 @@ def test_workspace_ui_and_assets_are_served_without_unlocking_api(tmp_path):
     assert 'id="agent-form"' in home.text
     assert 'id="notes-prev"' in home.text
     assert 'id="notes-next"' in home.text
+    assert 'id="export-workspace"' in home.text
+    assert "complete JSON backup" in home.text
     assert 'id="note-edit-form"' in home.text
     assert 'id="note-edit-id" type="hidden"' in home.text
     assert 'id="proposal-status-filter"' in home.text
@@ -197,6 +199,9 @@ def test_notes_can_copy_content_with_graceful_clipboard_failure(tmp_path):
     assert 'navigator.clipboard.writeText((note.title||"Untitled")' in script
     assert 'notify("Note copied.")' in script
     assert "Clipboard access is unavailable in this browser context." in script
+    assert 'api("/v1/workspace/export")' in script
+    assert 'link.download="humanity-os-workspace-export.json"' in script
+    assert 'notify("Workspace backup downloaded.")' in script
 
 
 def test_workspace_ui_supports_authenticated_pdf_docx_upload_and_opt_in_ocr(tmp_path):
