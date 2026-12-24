@@ -1020,3 +1020,9 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 
 - Consolidated Agent 10 documentation PR [#2100](https://github.com/JoTalbot/humanity-os/pull/2100) opened from `agent-10/triage-current-main-20261224-2255`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - The PR targets `main` at `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`. Exact-head CI for the final PR HEAD is pending/not yet confirmed; no CI success is claimed.
+
+
+### Post-open validation update — 2026-12-24 22:57 UTC
+
+- Agent Runtime read-path PR #2099 workflow `51681912974` has now completed **FAILURE** on its recorded HEAD `1a6bb69af1830332912966f031f1ea2b73d97362`; Agent 3 owns diagnosis and correction. This does not change the broader T4 `in-progress` status.
+- Agent 10 PR #2100 final HEAD before this note was `f98339b93425c1a5ceb0736b0c87989ee9c51b2f`; exact-head workflow `51682208056` is `queued`, so no CI pass is claimed. The automated Codex review could not complete because the review service reported usage limits; this is neither a successful review nor a code finding.
