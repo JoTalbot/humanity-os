@@ -96,3 +96,20 @@ def test_missing_registry_with_valid_v5_marker_denies_event_write_without_mutati
             now=datetime(2026, 1, 1, 0, 0, 2, tzinfo=UTC),
         )
     assert _history(database) == before
+
+def test_pre_v5_ledger_with_workspace_schema_markers_denies_event_write_without_mutation(tmp_path):
+    database, store, run_id = _database(tmp_path, "pre-v5-migrated")
+    with sqlite3.connect(database) as connection:
+        connection.execute("DELETE FROM schema_migrations WHERE version >= 5")
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) "
+            "VALUES (4, 'legacy_schema', '2026-01-01T00:00:00+00:00')"
+        )
+
+    before = _history(database)
+    with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
+        store.finish_run(
+            run_id, result_digest="e" * 64,
+            now=datetime(2026, 1, 1, 0, 0, 2, tzinfo=UTC),
+        )
+    assert _history(database) == before
