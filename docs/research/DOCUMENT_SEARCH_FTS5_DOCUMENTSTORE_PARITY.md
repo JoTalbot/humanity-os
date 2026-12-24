@@ -94,3 +94,17 @@ The checked-in probe asserts both paths against the actual `DocumentStore`. Thes
 ## Follow-up: exact-head Ruff closure
 
 The first CI run for the updated parity probe identified two Ruff B023 findings: validation lambdas captured the loop variable `invalid_limit` late. Both lambdas now bind the current value through a default argument, so each negative-limit assertion executes with its intended case (0 or 51). This is a narrow benchmark-only lint correction. The new HEAD still requires exact-head CI and execution of the parity probe; no PASS is implied by this source correction.
+
+
+## Follow-up: make the checked-in probe executable in CI
+
+Added `tests/test_document_search_fts5_parity.py`, a pytest adapter that
+executes the checked-in CLI probe via `runpy`, captures its JSON report, and
+asserts all 68 query/limit comparisons completed with parity. This closes the
+previous validation gap where the repository CI ran Ruff and pytest but never
+invoked the standalone research probe.
+
+The adapter does not change production search behavior, schema, or runtime
+configuration. An exact-head CI SUCCESS after this addition is required before
+the enumerated fixture parity can be reported as executed; it still does not
+establish corpus-wide recall or justify production FTS5 adoption.
