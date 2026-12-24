@@ -77,6 +77,11 @@ The Notes search field has a Clear control. It is disabled while the field is em
 
 Each Notes record exposes a Copy note action that writes its title, a blank-line separator, and the exact note body to the browser clipboard. The action is explicit and does not change the record or create a revision. If the Clipboard API is unavailable or permission is denied, the workspace announces the error and leaves the Notes list available. The browser regression checks exact copied text, rejected writes, and an unavailable Clipboard API.
 
+
+## Downloading knowledge revisions
+
+Each revision in a note's History panel offers a Download revision Markdown action. The UTF-8 file contains the historical snapshot title and body plus the revision number, actor, timestamp, and change reason. Metadata values are kept on one line, the filename is derived from the snapshot title and revision number, and the browser creates the file locally. This is read-only: it does not call an API, alter the note, or create another revision. The browser audit checks the exact historical payload, metadata, safe filename, and success announcement.
+
 ## Downloading knowledge notes
 
 Each Notes record offers a Download Markdown action. It saves a UTF-8 `.md` file containing the note title as a Markdown heading followed by the complete note body. The filename is derived from the title with filesystem-unsafe characters replaced, bounded to 80 ASCII characters, and falls back to `knowledge-note.md` when the title has no usable characters. Downloading is performed locally in the browser and does not call an API, change the note, or create a revision.
