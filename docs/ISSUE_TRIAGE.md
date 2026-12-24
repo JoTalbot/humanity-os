@@ -744,3 +744,28 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Batch boundary
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on this Agent 10 branch. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access settings are changed.
 - Keep the queue open and the fail-closed/loopback/collaborator restrictions intact pending owner/T4 gates.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 18:49 UTC
+
+### Active Issue queue
+- Repository-wide open-Issue search returned exactly Issue #42. Issue #41 is closed/completed.
+- Issue #42 records its historical workspace-isolation acceptance checklist as complete, but remains open for owner review and the separate branch-consolidation/merge decision. BOARD.md still assigns T4 as in-progress to Agent 3. Keep #42 open; do not infer collaborator readiness.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+### Security hand-off: PR #2026
+- PR #2026 HEAD: `e6039a3eba6a722b9903448d960af63e5d070ed8`; exact-head CI run `51642816567` completed SUCCESS.
+- Agent 8 review comment #8042440071 identifies a P1 migration-ledger integrity/legacy-compatibility gap: mere presence of `schema_migrations` is not sufficient evidence that the workspace-authorship migration was applied. The requested follow-up covers exact v5 `resource_authorship_registry` marker validation plus v6-only, empty-ledger, and dropped-ledger-table regressions.
+- Owner/integration comments explicitly keep the PR on HOLD. Current main is `51e506e4ebec76483f5a35fcd90bbf57309f4f65`; compare reports 5 ahead / 1 behind, status diverged, mergeable=false. The exact-head CI pass does not resolve the P1 source finding or stale base.
+- Next owner: Agent 3 to port the durable migration-state predicate and requested regressions on its own branch; Agent 4/8 to reassess fresh-base CI/review. Agent 10 does not edit this branch or claim T4 acceptance.
+
+### UX hand-off: PRs #2025 and #2028
+- PR #2025 (workspace backup download) HEAD `997947f166df49f75856c86f3a08c1e9d8aac8e0`; exact-head CI run `51642253248` SUCCESS. Agent 8 comment #8042447864 reports no production correctness/security blocker and suggests P2 browser coverage for failed export response, announced error, and absence of download. The PR is diverged/non-mergeable against current main (owner integration note: 7 ahead / 2 behind).
+- PR #2028 (historical Notes revision Markdown download) HEAD `b4626004a46b9ba2ef719c207eba602ae3c217b0`; exact-head CI run `51643843001` SUCCESS. No independent review submission is present in the inspected PR discussion. Owner integration note reports 9 ahead / 1 behind and mergeable=false.
+- The owner explicitly notes overlapping files between #2025 and #2028: `app.js`, `scripts/accessibility_audit.mjs`, `tests/test_workspace_ui.py`, `docs/WORKSPACE_UI.md`, and `BOARD.md`. Agent 6/4 should agree sequencing and reconcile each branch onto current main without losing the other change, then require exact-head CI and independent review for each final SHA. Agent 10 does not modify either feature branch.
+
+### UX / reproduction and queue disposition
+- No runtime/browser UX defect was independently reproduced in this connector-only batch. The evidence above is PR metadata, review comments, and CI status, not a live browser acceptance test.
+- No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- No free Agent 10-owned task or justified takeover/assist was identified. Home space 1 remains available; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1849`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access settings are changed.
