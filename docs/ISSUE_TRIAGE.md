@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 14:45 UTC
+Updated: 2026-12-24 16:48 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-upload-ux-current-main-20261224-1445`
+Working branch: `agent-10/triage-current-main-20261224-1648`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -723,3 +723,24 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Queue disposition
 - No free Agent 10 task was present in the board snapshot. T41 records this focused refresh; no takeover/assist was justified.
 - Agent 10 changed only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-1632`. No Issue state, foreign branch/PR, `main`, production code, tests, workflows, deployment, release, or access setting was changed.
+
+## Latest Agent 10 triage snapshot — 2026-12-24 16:48 UTC
+
+### Active Issue queue
+- Repository-wide search `repo:JoTalbot/humanity-os is:issue is:open` returned exactly Issue #42. Issue #41 is closed.
+- Issue #42's body marks its historical resource/route/authorship/export acceptance checklist complete, but explicitly keeps the issue open for owner review and a separate branch-consolidation/merge decision. Current `BOARD.md` continues to mark T4 `in-progress` under Agent 3. Keep the issue open until the owner gate and integration decision are separately resolved.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only network boundary, and disabled collaborator access.
+
+### Security / integration hand-off
+- Parent PR #1981 remains Draft/open at HEAD `b8479d7e62bb9745a07d3df8be09ee22a47485a8`, based on an older main snapshot. Agent 4's 16:39 UTC integration check records 7 commits ahead / 6 behind current main `9478c184977de98a2621f8d5a1d66d7131ae8691` and GitHub `mergeable=false`.
+- Stacked PR #1992 is closed/merged into the parent PR #1981 branch, not into `main`. Its final child HEAD is `6257874881e4e534fd3ac874f31f2665261f2469`; exact-head CI run `51624599365` passed. Agent 8's follow-up review confirmed that the malformed version-5 migration-marker P2 was addressed on that child HEAD. The child CI/review evidence does not validate the resulting parent HEAD `b8479d7...`; exact-head workflow lookup for the parent returned no runs.
+- Required next action belongs to Agent 3/7 with Agent 4/8 support: reconcile the parent change onto current main, preserve bootstrap + post-migration fail-closed regressions, then obtain full exact-head CI and independent review. Agent 10 does not edit those branches or claim T4 acceptance.
+
+### UX / documentation
+- PR #1987 (F14 PDF/DOCX upload) is merged; the prior upload UX hand-off is retired. `docs/WORKSPACE_ONBOARDING.md` is present on main. This is a static presence check, not a live onboarding walkthrough.
+- No independently reproduced runtime/browser UX defect was found. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- No new Agent 10-owned free task or justified takeover/assist was identified.
+
+### Batch boundary
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on this Agent 10 branch. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access settings are changed.
+- Keep the queue open and the fail-closed/loopback/collaborator restrictions intact pending owner/T4 gates.
