@@ -50,7 +50,7 @@ def batches(rows: Iterable[tuple[int, str, str, int, str]], size: int = 10_000):
 def generated_rows(count: int):
     rng = random.Random(20261224)
     for row_id in range(1, count + 1):
-        workspace = "owner" if row_id <= int(count * 0.9) else f"ws-{rng.randrange(1000):04d}"
+        workspace = "owner" if row_id <= int(count * 0.9) else f"ws-{rng.randrange(100):04d}"
         state = "active" if rng.random() < 0.08 else "archived"
         yield row_id, workspace, state, row_id, "x" * 40
 
