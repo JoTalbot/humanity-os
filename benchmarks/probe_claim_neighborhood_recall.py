@@ -157,10 +157,10 @@ def run() -> dict:
                     max(row[1] for row in stratified_order),
                 ],
                 "current_page_latency": measure(
-                    lambda: current_candidates(connection)
+                    lambda connection=connection: current_candidates(connection)
                 ),
                 "stratified_100_candidate_latency": measure(
-                    lambda: stratified_candidates(connection, degree)
+                    lambda connection=connection, degree=degree: stratified_candidates(connection, degree)
                 ),
                 "keyset_pages_for_full_coverage": keyset_page_count(
                     connection, degree
