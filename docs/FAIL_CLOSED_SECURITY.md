@@ -214,3 +214,12 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## Authentication audit events: authorship integrity boundary
+
+AuthStore audit rows are append-only resources in the resource_authorship registry. On databases where migration 5 is recorded, writes now fail before insertion if the registry is missing; successful writes record system authorship in the owner workspace. Reads require a matching authorship row in the same workspace, so an orphan audit row is omitted rather than treated as owner-readable.
+
+The migration-5-in-progress startup compatibility path remains narrow: when migration 5 has not yet been recorded because the complete domain schema is still being assembled, pre-migration audit rows may be written and are subsequently backfilled by migration 5. This is not permission to fall back after migration 5 has completed.
+
+The focused regressions cover missing-registry write/read denial with no appended row and orphan-row omission. This does not yet validate direct audit inserts in EnrollmentStore, actor-specific attribution for every authentication event, or the complete audit/domain-event family. Those paths remain pending; keep the non-owner /v1 gate, loopback-only boundary, and collaborator access disabled.
