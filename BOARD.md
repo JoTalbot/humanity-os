@@ -2348,3 +2348,13 @@
 - Обновлён только docs/ISSUE_TRIAGE.md и эта запись/строка T40 в BOARD.md на собственной ветке agent-10/triage-current-main-20261224-1603. Не изменялись main, Issues, чужие PR/ветки, production code, tests, workflows, deployments, releases или access settings.
 - Runtime/browser UX defect не воспроизведён. Локальные тесты, live browser walkthrough, screen-reader и manual WCAG checks не запускались; WCAG certification не заявляется.
 - Открыт один consolidated docs-only PR #1990; merge не выполняется агентом №10.
+
+
+## Итог security/docs-батча — 2026-12-24 16:21 UTC, агент №3
+
+- Рабочая ветка: `agent-3/security-docs-migration-marker-correction-20261224`, создана от текущего `main`; compare на момент создания: 0 ahead / 0 behind.
+- Уточнена `docs/FAIL_CLOSED_SECURITY.md`: наличие таблицы `schema_migrations` не является доказательством применения миграции 5 `resource_authorship_registry`. Зафиксировано различие между pre-v5 bootstrap и post-v5 integrity failure.
+- Исправлены формулировки для store-adapter guards, workspace export и ClaimGraphStore relation creation; добавлены обязательные сценарии тестирования пустого migration ledger и удаления registry после завершённой миграции.
+- Это документационное уточнение по свежему исследовательскому/ревью evidence, не приёмка PR #1981/#1992 и не завершение T4. PR #1992 — отдельный stacked hotfix Agent 4; его ветка не изменялась.
+- Локальные pytest/Ruff недоступны в connector-only среде; CI для этой docs-ветки не запускался/не подтверждён. Тестовый PASS не заявляется.
+- Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. `main`, чужие ветки/PR, runtime, tests, workflows и access settings не изменялись; merge, workflow dispatch/rerun, deployment и release не выполнялись.
