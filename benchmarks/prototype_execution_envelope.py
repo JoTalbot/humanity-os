@@ -26,6 +26,7 @@ MAX_SUMMARY_CHARS = 2_000
 MAX_ARTIFACTS = 32
 MAX_ARTIFACT_BYTES = 10 * 1024 * 1024
 MAX_REQUESTED_TOOLS = len(READ_ONLY_TOOLS)
+MAX_ENVELOPE_BYTES = 256 * 1024
 
 ENVELOPE_KEYS = {"protocol", "producer", "execution", "request", "result", "integrity"}
 
@@ -86,6 +87,8 @@ def parse_envelope_json(raw: bytes) -> dict[str, Any]:
     """Parse raw UTF-8 JSON without losing duplicate-key or numeric evidence."""
     if type(raw) is not bytes:
         raise EnvelopeError("wire payload must be UTF-8 bytes")
+    if len(raw) > MAX_ENVELOPE_BYTES:
+        raise EnvelopeError("wire payload exceeds the bounded envelope size")
     try:
         text = raw.decode("utf-8", errors="strict")
         value = json.loads(
@@ -93,7 +96,7 @@ def parse_envelope_json(raw: bytes) -> dict[str, Any]:
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_non_finite,
         )
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise EnvelopeError("wire payload is not valid UTF-8 JSON") from exc
     if type(value) is not dict:
         raise EnvelopeError("wire payload root must be a JSON object")
@@ -280,6 +283,7 @@ def self_test() -> int:
         b'{"text":"\\ud800"}',
         b'{"text":"' + bytes([0xff]) + b'"}',
         b'[]',
+        b" " * (MAX_ENVELOPE_BYTES + 1),
     )
     for raw in raw_negative_cases:
         try:
