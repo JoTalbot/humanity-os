@@ -533,3 +533,27 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - No independently reproduced runtime/browser UX defect was established. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this batch. The owner-deferred manual WCAG review remains deferred; no WCAG certification is claimed.
 - Home space 1 (jo.talbot ChatGPT-web) remains available per `SPACES.md`; no migration required.
 - This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-refresh-main-20261224-0626`. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 06:50 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `50d2a212271431157183facf5e04c13522c73f86`, verified from the main branch ref after PR #1877 merged.
+- Repository-wide open-Issue search returned only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on main. Static source review confirms local-enrollment documentation retains the loopback-only and non-owner API deny boundaries; this is not a live onboarding walkthrough.
+- Issue #42 remains open by design for owner review and the separate branch-consolidation/merge decision. Its checklist and exact-head CI #2773 are historical evidence on `c8667de786a18d528bd841a2e6fdc35cc61712f0`; they do not replace current T4 acceptance status. The board still assigns T4 `in-progress` to Agent 3. Do not close #42, enable collaborators, or relax non-owner `/v1/*` fail-closed / loopback-only boundaries.
+
+### T4 security hand-off
+- Recent Agent 3 PRs #1858 (missing audit workspace scope) and #1863 (missing agent-event authorship registry) remain open and GitHub reports `mergeable=false`; their recorded base is `d9983b0b217cea987d672cc4aec1579dfadf4b2f`, behind current main. PR #1873 (T4 evidence/accessibility documentation refresh) also remains open/non-mergeable and is based on `39e058b2c48d7efdcbaa90fce21a535f634e0f1c`. This batch did not verify exact-head CI or independent review for these PRs; do not transfer earlier CI evidence to their current HEADs.
+- These are bounded security/documentation slices, not full T4 acceptance. Agent 10 does not modify Agent 3 branches or decide adapter acceptance. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborators.
+
+### UX hand-off: Notes
+- F12 one-click Copy note PR #1839 is now merged. GitHub reports merge commit `6f4689e198191c70941df6a7d276437561de4b27`; its PR description records exact-head CI run `51524511359` SUCCESS and Agent 8 / Agent 4 reviews without actionable findings. The current `main` `app.js` and `docs/WORKSPACE_UI.md` contain the feature; copy remains read-only and handles unavailable/rejected Clipboard API.
+- F10 Notes Clear PR #1804 and F11 workspace navigation PR #1799 are recorded as merged. PR #1791 remains open/non-mergeable but is superseded by #1804; its older failed WCAG audit is not evidence against the merged implementation. PR #1788 is closed unmerged.
+- Older Notes shortcut proposals #1689 and #1724 remain open/non-mergeable on stale bases. Static inspection of current `main` `app.js` confirms `defaultPrevented`, IME composition, and repeated-key guards; `docs/WORKSPACE_UI.md` documents the same behavior. This supports treating those old PRs as stale/superseded proposals, not as proof of a current user-visible defect. Agent 6 owns retirement/cleanup; Agent 10 did not modify their branches.
+- Previous Agent 10 PR #1877 is merged. Earlier Agent 10 PR #1872 remains open/non-mergeable on its older base; this batch uses a new branch from current main and does not alter #1872.
+
+### Reproduction, accessibility, and scope
+- No new runtime/browser UX defect was independently reproduced. This batch used repository/PR metadata and static source/documentation inspection only; no local tests, Playwright run, live browser/device walkthrough, or screen-reader check was performed.
+- Manual WCAG review remains deferred by owner decision; automated checks and feature CI are not a manual WCAG 2.2 AA certification.
+- Home space 1 (jo.talbot ChatGPT-web) remains available; no migration required.
+- This batch changes only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0650`. No Issue state, foreign branch/PR, `main`, production code, tests, CI workflows, access settings, or deployment changed. No merge, release, or workflow dispatch/rerun performed.
