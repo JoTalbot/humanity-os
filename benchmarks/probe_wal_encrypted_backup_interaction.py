@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Probe SQLite WAL writes during online backup, then encrypt the snapshot.
 
 This is a synthetic mechanism probe. It does not instantiate KnowledgeStore or
@@ -35,18 +34,24 @@ def connect(path: Path) -> sqlite3.Connection:
 def seed(path: Path, rows: int) -> None:
     with connect(path) as db:
         db.execute(
-            "CREATE TABLE records (id INTEGER PRIMARY KEY, payload BLOB NOT NULL, digest TEXT NOT NULL)"
+            "CREATE TABLE records ("
+            "id INTEGER PRIMARY KEY, payload BLOB NOT NULL, digest TEXT NOT NULL)"
         )
         digest = hashlib.sha256(PAYLOAD).hexdigest()
         db.executemany(
             "INSERT INTO records(id, payload, digest) VALUES (?, ?, ?)",
             ((index, PAYLOAD, digest) for index in range(1, rows + 1)),
         )
-        db.execute("CREATE TABLE writer_commits (batch INTEGER PRIMARY KEY, last_id INTEGER NOT NULL)")
+        db.execute(
+            "CREATE TABLE writer_commits ("
+            "batch INTEGER PRIMARY KEY, last_id INTEGER NOT NULL)"
+        )
         db.commit()
 
 
-def validate_snapshot(path: Path, initial_rows: int, batch_size: int) -> tuple[int, int]:
+def validate_snapshot(
+    path: Path, initial_rows: int, batch_size: int
+) -> tuple[int, int]:
     with sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True) as db:
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         if integrity != "ok":
@@ -76,7 +81,9 @@ def percentile(values: list[float], fraction: float) -> float:
     return ordered[min(len(ordered) - 1, int((len(ordered) * fraction) + 0.999999) - 1)]
 
 
-def run_case(root: Path, name: str, initial_rows: int, writer_batches: int, batch_size: int) -> dict[str, object]:
+def run_case(
+    root: Path, name: str, initial_rows: int, writer_batches: int, batch_size: int
+) -> dict[str, object]:
     database = root / f"{name}.sqlite3"
     snapshot = root / f"{name}.snapshot.sqlite3"
     encrypted = root / f"{name}.hosb"
@@ -101,7 +108,8 @@ def run_case(root: Path, name: str, initial_rows: int, writer_batches: int, batc
                     begin = time.perf_counter()
                     db.execute("BEGIN IMMEDIATE")
                     db.executemany(
-                        "INSERT INTO records(id, payload, digest) VALUES (?, ?, ?)", values
+                        "INSERT INTO records(id, payload, digest) VALUES (?, ?, ?)",
+                        values,
                     )
                     batch += 1
                     db.execute(
@@ -142,7 +150,10 @@ def run_case(root: Path, name: str, initial_rows: int, writer_batches: int, batc
         raise RuntimeError("writer failed: " + "; ".join(errors))
 
     snapshot_rows, snapshot_commits = validate_snapshot(snapshot)
-    source_rows, = sqlite3.connect(database).execute("SELECT COUNT(*) FROM records").fetchone()
+    with sqlite3.connect(database) as source_db:
+        source_rows, = source_db.execute(
+            "SELECT COUNT(*) FROM records"
+        ).fetchone()
     encrypt_started = time.perf_counter()
     encrypt_backup_file(snapshot, encrypted, PASSPHRASE)
     encrypt_ms = (time.perf_counter() - encrypt_started) * 1000
@@ -158,8 +169,12 @@ def run_case(root: Path, name: str, initial_rows: int, writer_batches: int, batc
         "encrypt_ms": round(encrypt_ms, 3),
         "snapshot_bytes": snapshot.stat().st_size,
         "encrypted_bytes": encrypted.stat().st_size,
-        "writer_commit_p50_ms": round(statistics.median(latencies), 3) if latencies else None,
-        "writer_commit_p95_ms": round(percentile(latencies, 0.95), 3) if latencies else None,
+        "writer_commit_p50_ms": (
+            round(statistics.median(latencies), 3) if latencies else None
+        ),
+        "writer_commit_p95_ms": (
+            round(percentile(latencies, 0.95), 3) if latencies else None
+        ),
         "integrity": "PASS",
     }
     return result
@@ -175,11 +190,15 @@ def main() -> int:
         parser.error("rows, writer-batches and batch-size must be positive")
 
     rss_before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    with tempfile.TemporaryDirectory(prefix="humanity-os-wal-encrypted-backup-") as directory:
+    with tempfile.TemporaryDirectory(
+        prefix="humanity-os-wal-encrypted-backup-"
+    ) as directory:
         root = Path(directory)
         results = [
             run_case(root, "idle", args.rows, 0, args.batch_size),
-            run_case(root, "concurrent", args.rows, args.writer_batches, args.batch_size),
+            run_case(
+                root, "concurrent", args.rows, args.writer_batches, args.batch_size
+            ),
         ]
     rss_after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     print(json.dumps({
@@ -189,7 +208,8 @@ def main() -> int:
         "results": results,
         "evidence_boundary": (
             "Synthetic file-backed SQLite workload using sqlite3 backup and the exact "
-            "encrypted-envelope helper; not a production schema, multi-process topology, "
+            "encrypted-envelope helper; not a production schema, multi-process "
+            "topology, "
             "ASGI workload, restore test, or capacity/SLO estimate."
         ),
     }, indent=2))
