@@ -226,13 +226,16 @@ class AgentRuntimeStore:
     @staticmethod
     def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
         """Reject unattributed Agent Runtime events in workspace-schema databases."""
-        migrations = connection.execute(
+        authorship_migration = connection.execute(
+            """SELECT 1 FROM schema_migrations
+               WHERE version = 5 AND name = 'resource_authorship_registry'"""
+        ).fetchone() if connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-        ).fetchone()
+        ).fetchone() is not None else None
         authorship = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
-        if migrations is not None and authorship is None:
+        if authorship_migration is not None and authorship is None:
             raise PermissionError(
                 "Agent Runtime events require the resource authorship registry"
             )
