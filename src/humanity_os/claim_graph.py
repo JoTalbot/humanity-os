@@ -214,7 +214,8 @@ class ClaimGraphStore:
             ).fetchone() is not None
             if not has_authorship:
                 has_workspace_schema = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'schema_migrations'"
                 ).fetchone() is not None
                 if has_workspace_schema:
                     raise PermissionError(
