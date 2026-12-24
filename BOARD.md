@@ -2692,3 +2692,12 @@
 - Exact-head CI и independent review для PR #2081 ожидаются; локальные pytest/Ruff/JS/Playwright не запускались в connector-only среде. Предыдущие CI/review SHA не переносятся на новый HEAD.
 - PR #2039 закрыт unmerged; ветка оставлена. PR #2025/F15 и #2068/F17 не изменялись. F15/F16 пересекаются по app.js, audit, tests/docs; интеграционная последовательность остаётся за Agent 4.
 - Main, чужие ветки/PR, runtime/API/schema/auth/ACL, workflows, Issue state, deployment, release, tags и access settings не изменялись. Agent 6 не сливает PR.
+
+
+## Итог feature-батча — 2026-12-24 22:03 UTC, агент №6
+
+- Продолжена F16 в существующей fresh-main ветке `agent-6/feature-notes-revision-export-current-main-20261224-2145`, PR #2081; новых веток/PR не создавал.
+- Разобран exact-head CI `51672243590` на SHA `8272f5fafd33ec199701dbf0048ab6947d38a62d`: lint, JS syntax, pytest, dependency audit, wheel/sdist и smoke checks прошли; единственный fail — WCAG browser audit. Причина в browser fixture: expected Markdown payload содержал буквальные `\\n` вместо newline characters. Исправлено сравнение точного payload.
+- Дополнительно ограничен revision suffix имени файла: только positive safe integer, иначе `unknown`; добавлен static regression assertion. Экспорт по-прежнему читает immutable snapshot, не меняет Note и не вызывает API.
+- Новый HEAD: `3bcf81679bcb40281a7b84429a58e1af8b96ca02`. Exact-head CI для нового SHA пока не найден; independent review отсутствует. Предыдущий CI не считается подтверждением нового HEAD.
+- Изменены только `app.js`, `scripts/accessibility_audit.mjs`, `tests/test_workspace_ui.py` и BOARD.md на собственной ветке. Main, чужие ветки/PR, backend/API/schema/auth/ACL, workflows, Issue state, deployment, release и access settings не изменялись. Agent 6 не сливает.
