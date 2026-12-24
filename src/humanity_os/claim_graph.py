@@ -129,6 +129,12 @@ class ClaimGraphStore:
             ).fetchone() is not None
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
+                    SELECT 1 FROM resource_authorship claim_authorship
+                    WHERE claim_authorship.resource_type = 'claims'
+                      AND claim_authorship.resource_id = c.id
+                      AND claim_authorship.workspace_id = c.workspace_id
+                )""")
+                clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
                       AND (k.visibility != 'private' OR EXISTS (
@@ -171,6 +177,12 @@ class ClaimGraphStore:
             ).fetchone() is not None
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
+                    SELECT 1 FROM resource_authorship claim_authorship
+                    WHERE claim_authorship.resource_type = 'claims'
+                      AND claim_authorship.resource_id = c.id
+                      AND claim_authorship.workspace_id = c.workspace_id
+                )""")
+                clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
                       AND (k.visibility != 'private' OR EXISTS (
@@ -209,6 +221,18 @@ class ClaimGraphStore:
             # transaction. Otherwise two workers can validate opposite edges
             # against the same pre-insert graph and jointly create a cycle.
             connection.execute("BEGIN IMMEDIATE")
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                has_workspace_schema = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'schema_migrations'"
+                ).fetchone() is not None
+                if has_workspace_schema:
+                    raise PermissionError(
+                        "Cannot create claim relations without resource authorship metadata"
+                    )
             scoped_claims = connection.execute(
                 """SELECT COUNT(*) FROM claims
                    WHERE id IN (?, ?) AND workspace_id = ?""",
@@ -216,9 +240,6 @@ class ClaimGraphStore:
             ).fetchone()[0]
             if scoped_claims == 0:
                 raise ValueError("Both related claims must belong to the same workspace")
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
             if has_authorship:
                 inaccessible = connection.execute(
                     """SELECT COUNT(*)
@@ -326,6 +347,12 @@ class ClaimGraphStore:
                             AND a.actor_id = ?
                       ))
                 )"""
+                clauses.append("""EXISTS (
+                    SELECT 1 FROM resource_authorship relation_authorship
+                    WHERE relation_authorship.resource_type = 'claim_relations'
+                      AND relation_authorship.resource_id = r.id
+                      AND relation_authorship.workspace_id = r.workspace_id
+                )""")
                 clauses.extend((
                     visibility.replace("c.", "source."),
                     visibility.replace("c.", "target."),

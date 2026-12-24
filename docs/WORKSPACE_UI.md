@@ -71,3 +71,11 @@ When focus is on a section button in the workspace navigation, Left/Right Arrow 
 ## Clearing Notes search
 
 The Notes search field has a Clear control. It is disabled while the field is empty; activating it clears the raw input, resets the keyset cursor stack to the first page even when the entered text contains only whitespace, reloads the unfiltered first page through the normal input handler, and restores keyboard focus to the search field. This prevents a whitespace-only query from retaining a cursor from a later unfiltered page. The automated browser audit exercises the paginated whitespace-only case and verifies that the clearing request contains neither a search query nor a cursor.
+
+## Copying knowledge notes
+
+Each Notes record exposes a Copy note action that writes its title, a blank-line separator, and the exact note body to the browser clipboard. The action is explicit and does not change the record or create a revision. If the Clipboard API is unavailable or permission is denied, the workspace announces the error and leaves the Notes list available. The browser regression checks exact copied text, rejected writes, and an unavailable Clipboard API.
+
+## Downloading knowledge notes
+
+Each Notes record offers a Download Markdown action. It saves a UTF-8 `.md` file containing the note title as a Markdown heading followed by the complete note body. The filename is derived from the title with filesystem-unsafe characters replaced, bounded to 80 ASCII characters, and falls back to `knowledge-note.md` when the title has no usable characters. Downloading is performed locally in the browser and does not call an API, change the note, or create a revision.

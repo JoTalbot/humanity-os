@@ -66,9 +66,28 @@ while holding chunk size at 1,200. It reports:
   boundary-sensitive relevance labels, provenance checks, and end-to-end
   context evaluation.
 
+## Executed synthetic results
+
+The probe was executed in the available Python runtime. Results:
+
+| Overlap | Chunks | Materialized chars | Duplicate chars | Duplicate fraction | First-three duplicate chars | Boundary hits |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 5 | 5,863 | 0 | 0.00% | 0 | 0/300 (0.00%) |
+| 75 | 6 | 6,238 | 375 | 6.01% | 150 | 65/300 (21.67%) |
+| 150 | 6 | 6,613 | 750 | 11.34% | 300 | 140/300 (46.67%) |
+| 300 | 7 | 7,663 | 1,800 | 23.49% | 600 | 290/300 (96.67%) |
+
+For this constructed fixture, the recall-like boundary hit rate rises with
+overlap, while duplicated source characters also rise. The 150-character
+setting yields 140/300 hits and 750 duplicated characters over the synthetic
+5,863-character document. This is not evidence that 150 is optimal: the
+fixture has one boundary, fixed marker lengths/positions, no newlines, and no
+real corpus or query distribution.
+
 ## Research status
 
-The source audit is complete. The committed probe has been authored but has
-not yet been executed in this batch. Python syntax, repository tests, Ruff,
-package checks, and exact-head GitHub Actions are not claimed. This is
-research-only; production code and policy remain unchanged.
+The source audit and synthetic probe execution are complete. The probe ran
+successfully in the available Python runtime and emitted the table above.
+Repository Ruff, pytest, package checks, and exact-head GitHub Actions were
+not run or are not confirmed. This remains research-only; production code,
+chunking defaults, retrieval, context packing, and policy are unchanged.
