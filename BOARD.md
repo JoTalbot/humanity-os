@@ -2292,3 +2292,5 @@
 - T4 остаётся `in-progress`. Никакой adapter не принят по одному лишь наличию PR/исторического CI. Non-owner `/v1/*` остаётся fail-closed; сеть loopback-only; collaborators disabled. Ручной WCAG review не возобновлялся, WCAG certification не заявляется.
 - Локальные тесты не запускались: connector-only среда без repository checkout/test runner. Это docs/evidence refresh, а не code/test acceptance.
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. `main`, чужие ветки/PR, workflows, Issue state и access settings не изменялись. Один PR на batch; merge/deploy/release/tag не выполнялись.
+
+- Batch PR: [#1973](https://github.com/JoTalbot/humanity-os/pull/1973), открыт из этой же рабочей ветки; PR содержит документационное обновление и доску, не status-only изменение.
