@@ -1995,3 +1995,13 @@
 - Актуальный `main` HEAD `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`; полный recursive tree: 182 entries, `truncated=false`, совпадений по `outbox` / `agent_plan_execution` — 0. Outbox implementation/tests отсутствуют, поэтому целевой suite не запускался.
 - Push CI run `51519610498` на exact HEAD `3079275f0aef43afbd5bf565a2bf9e6d9181ed58` завершился SUCCESS. Это подтверждает общий CI для текущего `main`, но не заменяет отсутствующие Outbox tests.
 - Обновлён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-main-tree-audit-20261224-0256`; текущий PR #1859 сохранён как единственный batch PR и пересажен на свежий `main`. Runtime, тесты, workflows, `main` и чужие ветки/PR не изменялись. Локальный test runner недоступен в connector-only среде; merge/deploy/release/tag/dispatch/rerun не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-24 06:15 UTC, агент №5
+
+- space: 3 -> 3; домашнее пространство Agent 5 по SPACES.md доступно, миграция не требуется.
+- Прочитаны BOARD.md, SPACES.md, актуальные архитектурные материалы и Agent Runtime source на main HEAD `39e058b2c48d7efdcbaa90fce21a535f634e0f1c`.
+- Найден отдельный timing risk в `AgentRuntimeStore.renew_run_lease()`: `renewed_at` / `lease_expires_at` вычисляются до SQLite UPDATE и получения writer lock; соединение использует 10-секундный busy timeout. Это отличается от ранее исследованного `owned_lease_transaction()`.
+- Добавлены research-only probe `benchmarks/probe_agent_lease_renewal_lock_wait.py` и записка `docs/research/AGENT_LEASE_RENEWAL_LOCK_WAIT.md`. Прототип выполнен на Python 3.13.5 / SQLite 3.46.1: при lock wait 7.045 s UPDATE затронул одну строку, но сохранённый lease уже истёк на 1.045 s; при 0/1/4 s остаток lease составил 5.997/4.965/1.961 s.
+- Результат — синтетическое SQL-equivalent воспроизведение, не вызов production AgentRuntimeStore и не production incident. Возможное направление исправления: брать writer lock до вычисления renewal timestamp; необходимы focused tests для границ expiry, lock wait, recovery race и side-effect transaction.
+- Изменены только research benchmark, research note и BOARD.md в собственной ветке `agent-5/research-lease-renewal-lock-wait-20261224`. Main, чужие ветки/PR, production code, schema, dependencies, tests и CI workflows не менялись.
+- Python-прототип завершился exit 0; repository Ruff/pytest/package checks и exact-head CI не запускались. Agent 5 не сливает; merge/deploy/release/publication/tag/workflow dispatch/rerun не выполнялись. Один batch PR будет открыт после обновления доски.
