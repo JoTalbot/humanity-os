@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Iterable
 
 # Mirrors the current cap applied to each list in _bounded_reasoning_context.
 CATEGORY_CAPS = {
