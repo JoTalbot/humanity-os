@@ -113,12 +113,12 @@ For each applicable item record **Pass**, **Fail**, **Not assessed**, or **Not a
 
 The product design target remains WCAG 2.2 AA. Per the owner's release-scope decision, manual keyboard-only and screen-reader verification is deferred and is **not a mandatory release gate** at this time. Keep unperformed criteria marked not assessed; do not convert an automated axe result into a manual pass or WCAG conformance claim. Reproducible accessibility defects still require triage and correction.
 
-- [ ] Review keyboard navigation, focus order, labels, contrast, and screen-reader behavior against a selected WCAG target.
+- [ ] (Manual review deferred by owner; not a release gate) Review keyboard navigation, focus order, labels, contrast, and screen-reader behavior against the WCAG 2.2 AA design target when separately scheduled.
 - [ ] Verify consequential actions are distinguished from previews and require explicit owner approval.
 - [ ] Verify users can inspect, correct, export, and delete their data under documented rules.
 - [ ] Verify governance, contribution, ownership, and dispute-resolution language does not overstate authority or consensus.
 
-**Evidence required:** accessibility audit, owner-journey walkthrough, and approved governance decisions.
+**Evidence required:** automated accessibility audit results and any separately commissioned manual review; owner-journey walkthrough and approved governance decisions. Do not report deferred or unperformed manual checks as passed.
 
 ## 10. Release decision
 
