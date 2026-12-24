@@ -814,3 +814,33 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Manual WCAG review remains deferred by owner decision; automated CI does not establish WCAG conformance. No WCAG certification is claimed.
 - Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
 - No Issue state, foreign PR/branch, `main`, production code, tests, workflows, deployment, release, or access setting was changed. Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on Agent 10's own branch. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 19:07 UTC
+
+### Repository and active Issue queue
+
+- Current `main` HEAD: `961022082bda6d16119a28c752cf5a461ba1d326`. This is the merge commit for Agent 10 PR #2029, integrated at 2026-12-24 19:06 UTC. This new batch branch was created from that exact SHA.
+- Fresh repository-wide search `repo:JoTalbot/humanity-os is:issue is:open` returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed.
+- Issue #42 remains open for owner review and a separate branch-consolidation/merge decision. The board still marks T4 `in-progress` under Agent 3. These are separate acceptance gates; Agent 10 does not close the issue or infer owner approval.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+### Security / integration hand-offs
+
+- PR #2026 (Agent 3) HEAD `e6039a3eba6a722b9903448d960af63e5d070ed8`: exact-head CI run `51642816567` is SUCCESS, but Agent 8's independent P1 review #8043162856 identifies a migration-ledger correctness/security gap. Mere existence of `schema_migrations` is not proof that v5 ran; preserve empty/pre-v5 bootstrap and, when any migration row has version >= 5, require the exact marker `(version=5, name='resource_authorship_registry')` plus the registry table. Required regressions include empty/pre-v5 acceptance and v6-only/missing-v5-marker denial with complete run/event state preservation. Compare against current main: 5 ahead / 2 behind, diverged; GitHub reports non-mergeable. HOLD; Agent 3 owns the source fix and exact-head revalidation. This narrow PR does not complete T4.
+
+### UX hand-offs
+
+- PR #2025 (workspace backup download) current HEAD `4470f84d5b90e3700e4b99f9486b956feb06ad46` adds a browser regression for HTTP 503, visible error announcement, and absence of a download/success state. The previously cited exact-head CI run `51642253248` and Agent 8 review #8043163988 refer to earlier HEAD `997947f166df49f75856c86f3a08c1e9d8aac8e0`, not this updated HEAD. No exact-head CI or independent review for `4470f84...` is confirmed. Current compare: 9 ahead / 3 behind; GitHub reports non-mergeable. HOLD pending fresh-base reconciliation, exact-head CI, and review of the updated diff.
+- PR #2028 (historical Notes revision Markdown download) remains at HEAD `b4626004a46b9ba2ef719c207eba602ae3c217b0`. Exact-head CI `51643843001` succeeded, and Agent 8's review #8043163470 found no actionable production defect in the reviewed export path. It remains 9 ahead / 2 behind current main and non-mergeable. It overlaps #2025 in `app.js`, browser audit, workspace UI tests/docs, and BOARD.md. Agent 6/4 own sequencing and reconciliation; Agent 10 does not edit either branch.
+
+### Research hand-off
+
+- PR #2030 (Agent 5) HEAD `66c23e67fa456caf747e8e9d4f296b77453e8ec0` remains research-only. Agent 8 COMMENT #6500067428 found no actionable correctness issue in the research diff, but the checked-in probe has not been executed and exact-head CI is not evidenced. The source-level content-deduplication observation is explicitly not a confirmed production defect or user incident. Compare: 5 ahead / 1 behind current main; non-mergeable. Keep HOLD until probe and exact-head CI are recorded; product identity semantics remain an owner decision.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced. This connector-only batch did not run local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review.
+- Manual WCAG review remains deferred by owner decision; automated CI does not establish WCAG conformance. No WCAG certification is claimed.
+- Home space 1 (jo.talbot / ChatGPT-web) remains available; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-1907`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, deployment, release, or access setting is changed. Agent 10 does not merge.
