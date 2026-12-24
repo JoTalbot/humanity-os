@@ -104,7 +104,7 @@ Accordingly, DocumentStore document/chunk/source-file acceptance remains **pendi
 
 ## T4 acceptance matrix — current-main snapshot 2026-12-24
 
-This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `ec8799db153effd3a2278505e57651f4e8aff27d`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
+This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `5751b0d003af0e3442f874efe65771fdf83e0a3f` (2026-12-24 11:50 UTC). The ClaimGraphStore relation-read guard from PR #1923 is now integrated; other partial PR evidence remains branch-local unless explicitly identified below.
 
 | Resource / operation family | Current acceptance state | Evidence boundary / remaining gate |
 |---|---|---|
@@ -116,7 +116,7 @@ This matrix is a release-control summary, not a claim that a partially implement
 | Export and import paths | **Pending** | A narrow workspace-export missing-registry guard is documented above, but no complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
 | Revision histories | **Pending** | A narrow KnowledgeStore revision-history missing-registry/authorship regression is documented above. Parent-resource checks alone are insufficient; validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility across all revision adapters. |
 | Audit / domain event reads and writes | **Pending** | Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
-| Cross-resource relationships (claims/evidence/attachments) | **Pending** | Exercise direct-ID, parent/child, list, and relationship traversal independently; prove hidden/private endpoints cannot be reached through a visible neighbor. |
+| Cross-resource relationships (claims/evidence/attachments) | **Partial; not accepted** | ClaimGraphStore relation reads now require the relation's own `claim_relations` authorship row as well as visible endpoints (PR #1923, merged at `85645b8a9ff6682c297b71782718734af6699b01`); the regression deletes only that row and verifies the append-only payload is unchanged. Relation-write coverage and Evidence/Document attachment traversal remain separate gates; validate direct-ID, parent/child, list, and neighbor traversal on a current base. |
 
 Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
 
@@ -179,3 +179,7 @@ The focused regression deletes only the relation's authorship row, confirms
 that the relation disappears from `list_relations()`, and verifies that the
 underlying relation payload remains unchanged. This is one narrow read-path
 guard, not acceptance of all cross-resource relationship adapters.
+
+This read-path guard is integrated in current `main` by PR #1923 (commit
+`85645b8a9ff6682c297b71782718734af6699b01`). It does not validate relation
+creation, other relationship stores, or the complete T4 matrix.
