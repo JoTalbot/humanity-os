@@ -26,7 +26,7 @@ real-world workspace currently exhibits the pathological distribution.
 ## Probe
 
 `benchmarks/probe_answer_context_candidate_fairness.py` creates an in-memory
-SQLite fixture with 80 documents and 20 matching chunks per document. It
+SQLite fixture with 80 documents and 100 matching chunks per document. It
 preserves the production ordering and the current all-terms matching and
 selection rules, then compares candidate windows of 50, 100, 200, 400, and
 800. The output includes selected chunk/document counts, omitted candidates,
@@ -48,10 +48,10 @@ python benchmarks/probe_answer_context_candidate_fairness.py --repeats 30
 
 With 20 matching chunks per document and the newest document first:
 
-- Window 50: only the newest document is visible; per-document limit retains
-  3 chunks, so the context contains 3 chunks from 1 document.
-- Window 100: 3 chunks from each of 2 documents can be selected.
-- Window 200: the 8-chunk context ceiling is filled from 3 documents.
+- - Windows 50 and 100: only the newest document is visible; the builder keeps
+  3 chunks from 1 document.
+- Window 200: 3 chunks from each of 2 documents can be selected (6 total).
+- Window 400: the 8-chunk context ceiling is filled from 3 documents.
 - Larger windows cannot increase the selected count under this request budget.
 
 The checked-in probe asserts these structural outcomes and deterministic
