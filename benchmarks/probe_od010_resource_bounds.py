@@ -22,6 +22,7 @@ JS_RUNNER = ROOT / "probe_od010_json_conformance.mjs"
 DEPTHS = (63, 64, 65, 256, 1024, 2048, 4096)
 PAYLOAD_BYTES = (64 * 1024, 256 * 1024, 1024 * 1024, 4 * 1024 * 1024)
 RAW_DOCUMENT_BOUNDARY_BYTES = (256 * 1024 - 1, 256 * 1024, 256 * 1024 + 1)
+WIDE_NODE_COUNTS = (1_000, 10_000, 50_000)
 
 
 def accepted_vector(raw_json: str, case_id: str) -> dict[str, object]:
@@ -45,7 +46,9 @@ def make_vectors(raw_json: str, case_id: str) -> str:
     )
 
 
-def run_case(runtime: str, runner: Path, raw_json: str, case_id: str) -> dict[str, object]:
+def run_case(
+    runtime: str, runner: Path, raw_json: str, case_id: str, node_count: int | None = None
+) -> dict[str, object]:
     with tempfile.TemporaryDirectory(prefix="od010-resource-") as temporary:
         target = Path(temporary)
         runner_copy = target / runner.name
@@ -73,6 +76,7 @@ def run_case(runtime: str, runner: Path, raw_json: str, case_id: str) -> dict[st
                 "runtime": runtime,
                 "case": case_id,
                 "wire_bytes": len(raw_json.encode("utf-8")),
+                "node_count": node_count,
                 "accepted": result.returncode == 0,
                 "elapsed_ms": round(elapsed_ms, 2),
                 "failure_tail": (
@@ -86,6 +90,7 @@ def run_case(runtime: str, runner: Path, raw_json: str, case_id: str) -> dict[st
                 "runtime": runtime,
                 "case": case_id,
                 "wire_bytes": len(raw_json.encode("utf-8")),
+                "node_count": node_count,
                 "accepted": False,
                 "elapsed_ms": 30000,
                 "failure_tail": "timeout after 30 seconds",
@@ -138,6 +143,29 @@ def main() -> int:
                 run_case("javascript", JS_RUNNER, raw, case_id),
             )
         )
+
+    # Width probes complement depth/byte tests: shallow inputs can still
+    # materialize very large arrays or objects. The node count is the number
+    # of immediate scalar values/members, not a production schema metric.
+    for count in WIDE_NODE_COUNTS:
+        wide_cases = (
+            (json.dumps(list(range(count)), separators=(",", ":")), f"wide-array-{count}-nodes"),
+            (
+                json.dumps(
+                    {f"k{index:06d}": index for index in range(count)},
+                    separators=(",", ":"),
+                    sort_keys=True,
+                ),
+                f"wide-object-{count}-members",
+            ),
+        )
+        for raw, case_id in wide_cases:
+            results.extend(
+                (
+                    run_case("python", PYTHON_RUNNER, raw, case_id, count),
+                    run_case("javascript", JS_RUNNER, raw, case_id, count),
+                )
+            )
 
     for result in results:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
