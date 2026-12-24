@@ -87,7 +87,9 @@ def run_once(shape: str, record_count: int, sources_per_record: int):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--shape", choices=("chain", "star", "dense-dag"), default="dense-dag")
+    parser.add_argument(
+        "--shape", choices=("chain", "star", "dense-dag"), default="dense-dag"
+    )
     parser.add_argument("--records", type=int, default=5)
     parser.add_argument("--sources-per-record", type=int, default=100)
     parser.add_argument("--repeat", type=int, default=5)
