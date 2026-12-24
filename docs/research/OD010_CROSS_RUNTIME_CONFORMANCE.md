@@ -82,3 +82,8 @@ This is a research finding and adoption recommendation only. The current runners
 Source-equivalent micro-probes on Python 3.13.5 and Node 22.16.0 accepted depths through 2,048; both failed at 4,096 with their runtime recursion/stack error. Both accepted a 4 MiB string payload (4,194,312 total JSON bytes). The new checked-in sweep itself has not yet been run from a full repository checkout. Its exact-head CI and local execution remain validation gates.
 
 The proposed 256 KiB payload and depth-64 limits remain owner-review candidates only. This probe measures current behavior; it does not change parser acceptance or define the OD-010 contract.
+
+
+### Exact proposed-boundary cases — 2026-12-24
+
+The resource sweep now includes nesting depths 63, 64, and 65 around the proposed depth-64 value, plus exact raw-document byte sizes 262,143, 262,144, and 262,145 around the proposed 256 KiB value. Each result reports the actual UTF-8 wire-document byte count, including JSON envelope syntax; this avoids confusing string payload length with total bytes on the wire. These are observational boundary probes only: no limit is enforced, and the values remain owner-review proposals. The expanded checked-in sweep has not been executed in this batch; exact-head CI and full-checkout execution remain pending.
