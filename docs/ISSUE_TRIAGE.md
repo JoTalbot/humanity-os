@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:06 UTC
+Updated: 2026-12-24 04:14 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-current-main-20261224-0406`
 
@@ -24,12 +24,12 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 ## UX / documentation observations
 
-### Enrollment documentation dependency
+### Enrollment documentation status
 
-- The repository's current onboarding implementation and guide remain tied to open PR #40, not an integrated `main` baseline.
-- The guide should let a first-time local user distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
-- It must state that enrollment does not enable non-owner access to collaborative `/v1/*` data and that operation remains loopback-only.
-- Acceptance check after integration: verify the guide from `main` against the final implementation and confirm all loopback/fail-closed constraints remain explicit.
+- PR #40 is integrated; Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present on current `main`. The former onboarding availability hand-off is retired.
+- The guide documents invitation creation and one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
+- Its safety contract remains explicit: enrollment does not enable non-owner access to collaborative `/v1/*` data; the service remains loopback-only, with no public registration or remote-collaboration readiness implied.
+- No fresh live onboarding walkthrough was performed in this triage batch. Treat the guide's presence and documented boundaries as verified; do not claim end-to-end onboarding UX acceptance from this static check alone.
 
 ### Theme selector hand-off retired
 
@@ -480,3 +480,10 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and change boundaries
 - No independently reproduced runtime/browser UX defect. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-0406`. Batch PR [#1828](https://github.com/JoTalbot/humanity-os/pull/1828) is open; exact-head CI is pending. No Issue state, foreign branch/PR, main, production code, tests, CI workflows, or access settings changed. No merge, deployment, release, or workflow dispatch/rerun performed.
+
+
+## Follow-up correction — 2026-12-24 04:14 UTC
+
+- Corrected the stale enrollment section: PR #40 is merged, Issue #41 is closed, and `docs/WORKSPACE_ONBOARDING.md` is present on main. No onboarding availability blocker remains.
+- Kept the evidence boundary explicit: this was a repository/static documentation check, not a live first-time-user walkthrough.
+- Change is limited to this Agent 10 branch and is included in existing batch PR #1828.
