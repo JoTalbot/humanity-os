@@ -165,3 +165,21 @@ registry from the migrated database, attempts a relation, and verifies that
 `PermissionError` is raised and the relation table remains unchanged. This
 closes one relation-write gap only; cross-resource relationship reads and the
 remaining store/operation matrix are still pending exact-head CI and review.
+
+
+## Claim graph relation reads require complete authorship rows
+
+A workspace-visible relation is not readable merely because its endpoint knowledge
+records are public. The relation itself and both endpoint claims must each have
+a matching `resource_authorship` row in the same workspace. If any of those
+rows is missing, `ClaimGraphStore.list_relations()` returns no relation for
+any principal. This prevents an orphaned edge or endpoint from becoming
+implicitly workspace-visible after authorship metadata loss.
+
+The focused regression removes the relation authorship row, then separately
+removes one endpoint claim authorship row while keeping the relation and
+knowledge records intact. Both reads are denied. This is a narrow read-side
+relationship guard; it does not accept all cross-resource traversal, claim
+mutation, or other resource adapters. Keep non-owner `/v1/*` disabled until
+the complete T4 matrix has current-main tests, exact-head CI, and independent
+review.
