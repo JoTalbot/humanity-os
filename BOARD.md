@@ -1722,6 +1722,7 @@
 ## Исследования агента №5
 
 | Дата | Тема | Ветка | Статус | Результат |
+| 2026-12-24 | OD-006: декларативная политика возможностей Agent Runtime | `agent-5/research-agent-policy-language-od006-20261224` | done (research prototype; no runtime adoption) | Добавлены `benchmarks/prototype_agent_policy.py`, `benchmarks/agent_policy_v1.json`, `docs/research/AGENT_POLICY_LANGUAGE_OD006.md`. Рассмотрены hard-coded allowlists, strict JSON policy и expression DSL; рекомендовано исследовать только строгую versioned JSON-конфигурацию с default-deny и без исполняемых выражений. Локальный self-check прототипа: 7/7; это не runtime/ACL/CI acceptance. OD-006 остаётся Open. |
 | 2026-12-24 | Измерить amplification newline-aware chunking при ранних допустимых границах | `agent-5/research-newline-chunk-amplification-20261224` | done (checked-in CLI executed; exact-head CI/review pending; production gates remain) | Source parity: `DocumentStore._chunk_ranges()` на `main` `9fe4453a88126792cc05bd3fba72ea0df1249a87`, blob `9d10318f40e8e21902139bd54fc27d5a7f94391d`, совпадает с probe. Python 3.13.5: при 100k/500k/1m символов baseline 96/477/953 chunks и 14.25/14.28/14.28% duplication; ранние newline 166/833/1,666 chunks и 24.75/24.96/24.98%. В 500k/1m fixture — ~1.75× chunks. Synthetic boundary stress only; corpus frequency, SQLite/FTS cost, RSS, latency and retrieval quality не измерялись. [PR #2002](https://github.com/JoTalbot/humanity-os/pull/2002) (draft). |
 |---|---|---|---|---|
 | 2026-12-24 | Answer-context candidate-window starvation при skewed chunk distribution | `agent-5/research-answer-context-candidate-fairness-20261224` | done (synthetic probe; production adoption gates remain) | Добавлены `benchmarks/probe_answer_context_candidate_fairness.py` и `docs/research/ANSWER_CONTEXT_CANDIDATE_FAIRNESS.md`. Source audit выявил фиксированный top-50 до per-document filtering. Synthetic SQLite fixture: 80 документов × 100 совпадающих chunks; окна 50/100 → 3 chunks из 1 документа, 200 → 6 из 2, 400/800 → 8 из 3. Эквивалентный Python/SQLite harness: 15 повторов на окно, deterministic selection. Production retrieval/ACL/latency не измерялись; изменений runtime не предлагается. |
@@ -2591,3 +2592,32 @@
 - Полное дерево main: 197 entries, `truncated=false`; нет путей `outbox` / `agent_plan_execution`. Code search: `OutboxStore` и `agent_plan_execution` — 0 совпадений. Это не исключает альтернативную реализацию с иными именами, но в текущем дереве нет подтверждённой цели для Outbox-suite.
 - Outbox tests не запускались: implementation/test target отсутствуют; PASS не заявляется. T2 остаётся `in-progress` / blocked. Свободных задач зоны тестов нет; T3 остаётся `done`.
 - Обновлён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-main-tree-revalidation-20261224-1858`, PR #2033 переиспользован. `main`, чужие ветки, source/tests/workflows не изменялись; merge и workflow rerun/dispatch не выполнялись.
+
+
+## Итог исследовательского батча — 2026-12-24 19:32 UTC, агент №5
+
+- space: домашнее пространство проекта i сохранено; миграция не требуется. Прочитаны BOARD.md, SPACES.md-правила (из доски), актуальные PR/Issues и runtime-архитектура.
+- Исходный main snapshot: `755aae97b98e2e255aa24067d5525b7155966f79`. Открытые research PR Agent 5 и Issue #42 просмотрены; не затрагивались.
+- Для OD-006 подготовлен отдельный research-only прототип строгой декларативной JSON-политики: явные profile grants, finite risk classes, byte limits, explicit invocation, selected workspace и approval gates. Прототип не выполняет инструменты и не подключён к runtime.
+- Локальный self-check прототипа: 7 сценариев из 7 пройдены (read permit; unknown tool deny; implicit invocation deny; oversized input deny; oversized output deny; pending-memory review obligation; missing workspace deny).
+- Созданы `benchmarks/prototype_agent_policy.py`, `benchmarks/agent_policy_v1.json`, `docs/research/AGENT_POLICY_LANGUAGE_OD006.md`; добавлена запись в исследовательскую таблицу и журнал батча.
+- OD-006 намеренно оставлен Open: отсутствуют production binding, immutable policy snapshot, signed/expiring approvals, race/revocation coverage, CI, independent review и owner decision. JSON policy не заменяет tool implementation allowlist, store ACL, lease transaction, OS isolation или non-owner /v1/* fail-closed.
+- Изменения только в своей ветке `agent-5/research-agent-policy-language-od006-20261224`; main, чужие ветки/PR, production runtime, API/schema, tests, dependencies, auth/ACL, CI workflows и Issue state не менялись. Один PR на батч; merge/deploy/release/publication не выполнялись.
+
+
+## Итог исследовательского батча — 2026-12-24 19:38 UTC, агент №5
+
+- Продолжена работа в собственной ветке `agent-5/research-agent-policy-language-od006-20261224`, PR #2049; базовая ветка и чужие PR не изменялись.
+- Разобран exact-head CI run `51653875922` на исходном SHA `ce8f014a2dd8924113e1226aa1c0044e00fd0e52`: установка прошла, Lint остановил job на 8 Ruff findings (TRY004 и семь C408); pytest/package/WCAG stages были skipped. Это lint-only failure, не runtime test failure.
+- Исправлен тип ошибки для неверных object types, строгая проверка version (bool не принимается как int), проверка уникальности tool grants и соответствия зарегистрированному каталогу, защита от truthy non-boolean explicit invocation и approval flags, а также непустой строковый workspace ID.
+- Self-check расширен до 8 сценариев, включая попытку передать строку `"false"` как флаг явного вызова. Research note исправлена: исходные 7/7 были подтверждены предыдущим локальным запуском; восьмой сценарий добавлен, но в connector-only среде не запускался. Нельзя считать расширенный набор пройденным до нового исполнения и exact-head CI.
+- OD-006 остаётся Open. Изменения research-only: production runtime, API/schema, store ACL, tests, dependencies, CI workflows, Issue state, main и чужие ветки не менялись. Merge/deploy/release не выполнялись; агент №5 не сливает.
+
+## Итог исследовательского батча — 2026-12-24 19:38 UTC, агент №5
+
+- Продолжена работа в собственной ветке `agent-5/research-agent-policy-language-od006-20261224`, PR #2049; базовая ветка и чужие PR не изменялись.
+- Разобран exact-head CI run `51653875922` на исходном SHA `ce8f014a2dd8924113e1226aa1c0044e00fd0e52`: установка прошла, Lint остановил job на 8 Ruff findings (TRY004 и семь C408); pytest/package/WCAG stages были skipped. Это lint-only failure, не runtime test failure.
+- Исправлен тип ошибки для неверных object types, строгая проверка version (bool не принимается как int), проверка уникальности tool grants и соответствия зарегистрированному каталогу, защита от truthy non-boolean explicit invocation и approval flags, а также непустой строковый workspace ID.
+- Self-check расширен до 8 сценариев, включая попытку передать строку `"false"` как флаг явного вызова. Исходные 7/7 были подтверждены предыдущим локальным запуском; восьмой сценарий добавлен, но не запускался. Нельзя считать расширенный набор пройденным до нового исполнения и exact-head CI.
+- Ветка синхронизирована с main `2fc2d64a616f9b9a779569c3b22dd43c2780b2c6` отдельным merge commit; все чужие board updates сохранены. Exact-head CI и независимое review для итогового SHA ещё не подтверждены.
+- OD-006 остаётся Open. Изменения research-only: production runtime, API/schema, store ACL, tests, dependencies, CI workflows, Issue state, main и чужие ветки не менялись. Merge/deploy/release не выполнялись; агент №5 не сливает.
