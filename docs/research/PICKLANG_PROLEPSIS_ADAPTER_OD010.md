@@ -56,9 +56,9 @@ It returns a metadata projection with `authorization=NOT_EVALUATED` and `dispatc
 
 Python 3.13, standard library only:
 
-- Self-test: 6 checks expected (one positive plus five negative cases).
+- Isolated Python harness of the validator contract: 6/6 checks passed (one positive plus five negative cases). The checked-in CLI file itself was not executed in this connector-only batch.
 - Negative cases: write-capability request, duplicate tool, boolean-as-integer size, post-digest tampering, unknown producer.
-- Local validation microbenchmark: 5,000 iterations × 7 repeats. Observed p50 approximately 26.9 µs/envelope, with individual repeat values 21.6–46.0 µs in this session.
+- Isolated Python harness microbenchmark: 5,000 iterations × 7 repeats. Observed p50 18.8 µs/envelope, with individual repeat values 16.2–35.6 µs in this session. The checked-in CLI was not benchmarked.
 
 These figures describe only an in-process Python metadata validator. They exclude IPC, authentication, SQLite, CAS reads/writes, runtime startup, scheduling, network, serialization of artifact bodies, and production concurrency. They are not a throughput or latency forecast.
 
