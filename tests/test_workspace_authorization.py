@@ -553,6 +553,77 @@ def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_p
         assert event_count == 2
 
 
+
+def test_revision_history_fails_closed_when_authorship_registry_is_missing(tmp_path):
+    database = tmp_path / "revision-missing-authorship-registry.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    record = KnowledgeRecord(
+        kind="claim", title="Private revision", content="Private revision payload."
+    )
+    store.create(record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+
+    visible = store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert visible
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            "SELECT revision, payload FROM knowledge_revisions WHERE record_id = ?",
+            (record.id,),
+        ).fetchall()
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:unknown"
+    ) == []
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT revision, payload FROM knowledge_revisions WHERE record_id = ?",
+            (record.id,),
+        ).fetchall()
+    assert after == before
+
+
+def test_private_revision_history_fails_closed_without_authorship_rows(tmp_path):
+    database = tmp_path / "revision-missing-authorship-rows.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    record = KnowledgeRecord(
+        kind="claim", title="Unattributed revision", content="Must remain private."
+    )
+    store.create(record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE (resource_type = 'knowledge' AND resource_id = ?)
+                  OR (resource_type = 'knowledge_revisions'
+                      AND resource_id LIKE ? )""",
+            (record.id, f"{record.id}:%"),
+        )
+        before = connection.execute(
+            "SELECT revision, payload FROM knowledge_revisions WHERE record_id = ?",
+            (record.id,),
+        ).fetchall()
+
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:unknown"
+    ) == []
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT revision, payload FROM knowledge_revisions WHERE record_id = ?",
+            (record.id,),
+        ).fetchall()
+    assert after == before
+
+
 def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp_path):
     database = tmp_path / "knowledge-store-scope.sqlite3"
     app = create_app(str(database))
