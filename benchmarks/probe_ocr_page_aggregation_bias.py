@@ -61,7 +61,7 @@ def evaluate(pages: Sequence[tuple[str, str]]) -> dict:
     total_reference_chars = sum(len(reference) for reference, _ in pages)
     return {
         "page_count": len(pages),
-        "micro_cer": round(total_errors / max(total_reference_chars, 1), 6),
+        "micro_cer": round(total_errors / max(total_reference_chars, 1), 8),
         "macro_page_cer": round(statistics.mean(page_cers), 6),
         "pages_cer_at_least_50_percent": sum(cer >= 0.5 for cer in page_cers),
         "page_failure_fraction_at_50_percent": round(
