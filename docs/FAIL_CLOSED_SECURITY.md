@@ -190,3 +190,10 @@ claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
 they do not fall back to parent visibility or owner identity. The append-only
 claim payload remains unchanged. This is a narrow read-path guard and does not
 accept the broader claim graph or cross-resource relationship matrix.
+
+
+## Reasoning run writes — missing authorship registry
+
+A database with current-schema migration metadata must not persist a reasoning_runs row unless the resource_authorship registry is present. The reasoning engine checks this before source traversal and repeats the check at the persistence boundary. The second check protects against the registry disappearing while a result is being assembled.
+
+The guard raises PermissionError and leaves the append-only reasoning history unchanged. Legacy single-owner databases without schema_migrations retain their compatibility path. The focused regression drops the registry after initializing a current-schema database, invokes the reasoning engine, and verifies that no reasoning run is added. This is a narrow write-path guard; it does not accept the broader reasoning/store adapter matrix or complete T4.

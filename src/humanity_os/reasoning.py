@@ -232,6 +232,21 @@ class ReasoningEngine:
         return connection
 
     @staticmethod
+    def _require_authorship_registry(connection: sqlite3.Connection) -> None:
+        tables = {
+            row["name"]
+            for row in connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table'
+                     AND name IN ('schema_migrations', 'resource_authorship')"""
+            )
+        }
+        if "schema_migrations" in tables and "resource_authorship" not in tables:
+            raise PermissionError(
+                "Resource authorship registry is required for current-schema reasoning runs"
+            )
+
+    @staticmethod
     def _matches(claim: ClaimNode, request: ReasoningQuery) -> bool:
         if request.scope is not None and claim.scope != request.scope:
             return False
@@ -242,6 +257,9 @@ class ReasoningEngine:
         *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningRun:
+        # Reject a damaged current-schema database before reading source data.
+        with self._connect() as connection:
+            self._require_authorship_registry(connection)
         root = self.graph.get_claim(
             request.root_claim_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -491,6 +509,8 @@ class ReasoningEngine:
             actor=actor,
         )
         with self._connect() as connection:
+            # Re-check at persistence in case registry integrity changed mid-run.
+            self._require_authorship_registry(connection)
             connection.execute(
                 """INSERT INTO reasoning_runs(
                        id, created_at, payload, workspace_id

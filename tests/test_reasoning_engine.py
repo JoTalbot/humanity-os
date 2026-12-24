@@ -775,3 +775,33 @@ def test_reasoning_run_reads_default_and_explicit_none_are_owner_workspace_scope
     assert application.state.reasoning_engine.get(
         owner_run.id, workspace_id=None
     ).id == owner_run.id
+
+
+def test_reasoning_run_fails_closed_without_current_schema_authorship_registry(tmp_path):
+    database = tmp_path / "reasoning-missing-authorship-registry.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    record = _record(client, "Reasoning authorship boundary")
+    claim = _claim(client, record, "A source-backed claim")
+    engine = application.state.reasoning_engine
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+        before = connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0]
+
+    with pytest.raises(PermissionError, match="authorship registry"):
+        engine.run(
+            ReasoningQuery(
+                query="Explain the source-backed claim",
+                root_claim_id=claim["id"],
+            ),
+            actor="owner",
+        )
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0]
+    assert after == before
