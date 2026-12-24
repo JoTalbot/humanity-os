@@ -1925,8 +1925,8 @@
  
 ## Итог исследовательского батча — 2026-12-24 04:15 UTC, агент №5
 
-- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
-- Прочитаны BOARD.md, SPACES.md (пространство №5 закреплено за ChatGPT project «i»), актуальный main и открытые исследования. Пересечения с активными исследованиями по WAL checkpoint, encrypted streaming, restore durability, ASGI buffering и parser admission исключены.
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Прочитаны BOARD.md, SPACES.md (дом агента №5 — пространство 3), актуальный main и открытые исследования. Пересечения с активными исследованиями по WAL checkpoint, encrypted streaming, restore durability, ASGI buffering и parser admission исключены.
 - Main base на старте: `de84efd890c52a52f520bb9820ba4789b60f9337`. Создана только собственная ветка `agent-5/research-encrypted-backup-wal-interaction-20261224`.
 - Добавлены `benchmarks/probe_wal_encrypted_backup_interaction.py` и `docs/research/WAL_ENCRYPTED_BACKUP_INTERACTION.md`. Исследование связывает online SQLite backup с последующим AES-256-GCM envelope encryption, измеряет writer commit latency и проверяет transaction-consistent snapshot.
 - Локальный эквивалентный механизм-прогон на Python 3.13.5 / SQLite 3.46.1 / cryptography 46.0.4: idle 70k rows — backup 284.33 ms, encryption 212.91 ms; concurrent writer — backup 1301.65 ms, encryption 154.83 ms; 500 транзакций, writer commit p50/p95 0.37/3.42 ms. Snapshot integrity, contiguous IDs, payload hashes и transaction markers PASS. Это одиночные synthetic measurements, не production benchmark; локальная cryptography ниже заявленного repo minimum.
