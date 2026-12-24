@@ -18,6 +18,8 @@ class Scenario:
     name: str
     distractors: int
     matching: int
+    distractor_scope: str = "other-scope"
+    distractor_time: str = "other-time"
     match_scope: str = "target"
     match_time: str = "2026"
     requested_scope: str = "target"
@@ -46,8 +48,8 @@ def build_database(scenario: Scenario) -> sqlite3.Connection:
     for index in range(total):
         is_match = index >= scenario.distractors
         claim_id = f"claim-{index:05d}"
-        scope = scenario.match_scope if is_match else "other-scope"
-        temporal_scope = scenario.match_time if is_match else "other-time"
+        scope = scenario.match_scope if is_match else scenario.distractor_scope
+        temporal_scope = scenario.match_time if is_match else scenario.distractor_time
         rows.append((claim_id, scope, temporal_scope))
         # Newest distractors precede older matching edges, reproducing the
         # production created_at DESC / id DESC candidate-window shape.
@@ -156,10 +158,12 @@ def main() -> None:
     if args.repeats < 1 or not 2 <= args.max_nodes <= 50:
         parser.error("repeats must be positive and max-nodes must be 2..50")
     scenarios = (
-        Scenario("scope_skew", 100, 40),
-        Scenario("temporal_skew", 100, 40),
+        Scenario("scope_skew", 100, 40, distractor_scope="other-scope",
+                 distractor_time="2026"),
+        Scenario("temporal_skew", 100, 40, distractor_scope="target",
+                 distractor_time="other-time"),
         Scenario("scope_and_time_skew", 100, 40),
-        Scenario("balanced", 20, 40),
+        Scenario("balanced", 30, 30),
     )
     results: list[dict[str, object]] = []
     for scenario in scenarios:
