@@ -866,6 +866,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R10 | Исследовать взаимодействие SQLite WAL online backup с потоковым шифрованием encrypted backup | исследования | №5 | done (synthetic research; production gates remain) | agent-5/research-encrypted-backup-wal-interaction-20261224 | pending | Источник: `KnowledgeStore.backup()` использует `sqlite3.Connection.backup()` и integrity_check; `encrypt_backup_file()` затем шифрует готовый snapshot блоками 1 MiB. Добавлен stdlib probe с concurrent WAL writer, transaction markers, snapshot integrity/hash validation и точным production envelope helper. Эквивалентный локальный механизм-прогон: idle 70k rows backup/encrypt 284.33/212.91 ms; concurrent 70k rows 1301.65/154.83 ms, 500 writer commits, commit p50/p95 0.37/3.42 ms; все проверки целостности PASS. Single-run synthetic evidence only; cryptography 46.0.4 ниже repo minimum; production schema, sustained multi-process load, PSS, restore/crash и exact-head CI не проверялись. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1920,3 +1921,14 @@
 - PR #1823 diff проверен отдельно: literal newline defect относится к #1817, а не к #1823; дублирующее замечание не отправлялось. Все findings/CI статусы привязаны к указанным HEAD и не переносятся после изменения веток.
 - Локальные тесты не запускались в connector-only среде. Изменён только BOARD.md в собственной ветке `agent-8/review-batch-20261224-0357`; batch PR [#1826](https://github.com/JoTalbot/humanity-os/pull/1826). Чужие ветки/PR и main не изменялись. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
 - T4 остаётся `in-progress`; сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled. Ни один из проверенных частичных PR не закрывает полную store/resource acceptance matrix.
+
+ 
+## Итог исследовательского батча — 2026-12-24 04:15 UTC, агент №5
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Прочитаны BOARD.md, SPACES.md (пространство №5 закреплено за ChatGPT project «i»), актуальный main и открытые исследования. Пересечения с активными исследованиями по WAL checkpoint, encrypted streaming, restore durability, ASGI buffering и parser admission исключены.
+- Main base на старте: `de84efd890c52a52f520bb9820ba4789b60f9337`. Создана только собственная ветка `agent-5/research-encrypted-backup-wal-interaction-20261224`.
+- Добавлены `benchmarks/probe_wal_encrypted_backup_interaction.py` и `docs/research/WAL_ENCRYPTED_BACKUP_INTERACTION.md`. Исследование связывает online SQLite backup с последующим AES-256-GCM envelope encryption, измеряет writer commit latency и проверяет transaction-consistent snapshot.
+- Локальный эквивалентный механизм-прогон на Python 3.13.5 / SQLite 3.46.1 / cryptography 46.0.4: idle 70k rows — backup 284.33 ms, encryption 212.91 ms; concurrent writer — backup 1301.65 ms, encryption 154.83 ms; 500 транзакций, writer commit p50/p95 0.37/3.42 ms. Snapshot integrity, contiguous IDs, payload hashes и transaction markers PASS. Это одиночные synthetic measurements, не production benchmark; локальная cryptography ниже заявленного repo minimum.
+- Текущие изменения ограничены benchmark, research note и BOARD.md. Production runtime/schema/API/auth/ACL/dependencies/tests/CI workflows не менялись. Не запускались repo pytest/Ruff/package checks или GitHub Actions; exact-head CI не заявляется.
+- Создан один PR для исследовательского батча; merge, main, чужие ветки, deployment, release, tag и workflow dispatch/rerun не выполнялись. Agent 5 не сливает.
