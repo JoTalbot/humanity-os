@@ -15,7 +15,7 @@ PROFILES = {
     "cyrillic": "Ж",
     "cjk": "漢",
     "emoji": "😀",
-    "json-control": "\\x01",
+    "json-control": "\x01",
 }
 
 
