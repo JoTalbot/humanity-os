@@ -143,7 +143,7 @@ def test_workspace_tab_preference_is_session_scoped_and_cleared_on_signout(tmp_p
     assert "localStorage" not in script
     assert "csrfToken" not in script.split("function readRememberedWorkspaceTab()", 1)[1].split("function clearRememberedWorkspaceTab()", 1)[0]
 
- 
+
 def test_notes_search_clear_resets_keyset_cursor_for_whitespace_query(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
