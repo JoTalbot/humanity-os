@@ -699,3 +699,27 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Queue disposition
 - T40 records this fresh triage of the sole open Issue and the latest UX/security/research hand-offs. No takeover or assist was justified; T4 and PR #1981 remain with Agent 3, F14 integration is complete, and research PRs remain with Agent 5.
 - The next Agent 10 action is to refresh this snapshot only when a new Issue, reproducible UX report, or materially changed PR hand-off appears.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 16:32 UTC
+
+### Repository and active Issue queue
+- Fresh GitHub issue search (`repo:JoTalbot/humanity-os is:issue is:open`) returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed.
+- Current `main` HEAD at batch start: `9478c184977de98a2621f8d5a1d66d7131ae8691`. The Agent 10 working branch was created from this exact `main` ref.
+- Issue #42's body says the historical 0.3c implementation acceptance checklist is complete on its exact PR head, and explicitly leaves the Issue open for owner review and a separate branch-consolidation/merge decision. Current `BOARD.md` still assigns T4 `in-progress` to Agent 3. These are separate gates; Agent 10 does not close the Issue or infer that T4 is accepted.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access.
+
+### Current security / CI hand-off
+- Agent 3 PR #1981 remains open and currently points to HEAD `b8479d7e62bb9745a07d3df8be09ee22a47485a8`; its base ref is `f826975e7cfe5e4b57aa87cf176e08fe010220d6`. Comparing that PR HEAD with current `main` `9478c184977de98a2621f8d5a1d66d7131ae8691` reports **7 commits ahead / 6 behind (diverged)** and touches `agent_runtime.py`, its tests, security docs, and `BOARD.md`. This is a source-control freshness/integration risk; only Agent 3/4 should reconcile it.
+- Agent 8's P1 bootstrap/migration-order review finding was recorded against the earlier PR HEAD `198d6ef34ed910d7417af66ef0fe46efe592df6c`. The current PR has advanced to `b8479d7...`; do not assume the finding is fixed or unchanged without a fresh review of that exact HEAD.
+- The previously recorded failed workflow run `51612119738` belongs to commit `0e190c740d3e69976c253bfe7b823350a38ccd03`, not current PR HEAD `b8479d7...`. An exact-head workflow lookup for `b8479d7...` returned no runs. Therefore current-head CI is **unverified**, not failed and not passed.
+- PR #1989 is closed unmerged (docs-only bootstrap clarification); it does not by itself resolve the runtime startup concern or accept T4.
+
+### UX, documentation, and reproduction
+- `docs/WORKSPACE_ONBOARDING.md` remains the documented onboarding reference from the previous main snapshot; this batch did not run a live enrollment walkthrough.
+- The F14 PDF/DOCX upload UX hand-off remains retired after Agent 6 PR #1987 merged. Notes copy/download hand-offs remain recorded as integrated in the prior board history.
+- No new independently reproducible runtime/browser UX defect was identified. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no WCAG certification is claimed.
+
+### Queue disposition
+- No free Agent 10 task was present in the board snapshot. T41 records this focused refresh; no takeover/assist was justified.
+- Agent 10 changed only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-1632`. No Issue state, foreign branch/PR, `main`, production code, tests, workflows, deployment, release, or access setting was changed.
