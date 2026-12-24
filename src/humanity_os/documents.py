@@ -100,7 +100,6 @@ class DocumentStore:
         return connection
 
     @staticmethod
-    @staticmethod
     def _has_authorship_registry(
         connection: sqlite3.Connection, principal_id: str | None,
     ) -> bool:
@@ -120,6 +119,7 @@ class DocumentStore:
         # Compatibility is limited to pre-migration, local-owner databases.
         return False
 
+    @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
         safe_name = Path(filename.replace("\\", "/")).name.strip()
         suffix = Path(safe_name).suffix.lower()
