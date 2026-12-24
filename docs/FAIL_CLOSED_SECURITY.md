@@ -88,3 +88,15 @@ The current incremental evidence is deliberately adapter-specific:
 - T22 documentation work is complete through merged PR #1741. Later documentation-only branches #1782/#1790 are not integration evidence for the current `main`; #1782 remains stale/diverged and must not be treated as current accepted documentation.
 
 These are partial adapter slices, not proof for all document/chunk/source-file paths, claims and evidence relationships, exports/imports, revision histories, audit events, or cross-resource relationship adapters. The full store/resource acceptance matrix remains open. Do not mark any adapter accepted without its own current-main regression coverage, exact-head CI, and review. Do not infer that a PR being open, reviewed, or green on an earlier HEAD authorizes collaboration.
+
+
+## Evidence freshness and pending DocumentStore acceptance — 2026-12-24
+
+The adapter list above records only evidence that was available when each item was reviewed. The following newer work must not be mistaken for accepted coverage on `main`:
+
+- The Agent 3 branch `agent-3/document-store-missing-authorship-fail-closed-20261224` proposes a DocumentStore guard for a missing `resource_authorship` registry in a current-schema database, and denies the affected operations rather than treating missing metadata as ownership. Its proposed scope includes document/chunk/source reads, list/search, delete, and both create paths; its regressions cover denied reads/search/deletes and prevention of partial writes on denied creation. This branch is not evidence of merged or accepted behavior on `main`; require fresh-base reconciliation, exact-head CI, and independent review before counting it.
+- PR #1806/#1807 cover overlapping document/source preflight and write-boundary work. Their earlier exact-head CI results apply only to the recorded SHAs. The branches were reported diverged/non-mergeable and overlap each other; do not combine their results or treat either as an accepted current-main adapter.
+- PR #1817 is test-only evidence for denial and absence of document/chunk/source rows. Its recorded CI success applies only to HEAD `b8409d9c7fdf56e18184c2b21ee2ed5a3490ace8`; the branch is diverged and retains an unresolved Markdown formatting review comment. It does not establish production guard behavior on current `main`.
+- PR #1823 is documentation-only: it clarifies the distinction between a parser resource-consumption gap and a demonstrated data disclosure/write. Its recorded CI success does not validate parser runtime behavior or close any DocumentStore acceptance cell; the branch is diverged and held for reconciliation.
+
+Accordingly, DocumentStore document/chunk/source-file acceptance remains **pending** on current `main`. The full T4 matrix also remains open for exports/imports, revisions, events, and cross-resource relationships. Preserve the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled collaborator access. Do not claim a complete store/resource acceptance or WCAG certification from these partial PRs.
