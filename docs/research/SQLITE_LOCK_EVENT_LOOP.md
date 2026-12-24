@@ -86,3 +86,6 @@ This means a contended SQLite operation anywhere in the reasoning path can stall
 2. Cover both graph reads and the final `reasoning_runs` write, including denial/error paths and unchanged append-only semantics.
 3. Measure concurrent requests, worker-pool queue delay, and cancellation behavior before selecting any offload strategy.
 4. Keep authorization and workspace predicates inside the authoritative store methods; thread offload must not bypass or weaken them.
+
+
+The adjacent-route audit above was checked against current `main` HEAD `0a8e78d74ac0814c5aa5a04d9ae534412f77afd8`; inspected file blobs: `app.py` `6e7214fde3be2b3693f80c480fed98f1c5994a2a`, `reasoning.py` `5f1737df16a7795cca6c32a6106eb250e1133c12`, `claim_graph.py` `e753ab0ca0e158fef0c95f6d9a04c12a49af3d2a`, `claim_assessments.py` `3932fb36414b6e5e97b93b12c053c231d558f6c9`, and `evidence.py` `017283d5dad104297c37cdcad46edfd3967d1822`.
