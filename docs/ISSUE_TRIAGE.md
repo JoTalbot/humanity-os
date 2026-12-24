@@ -522,14 +522,21 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 
 - PR #1863 (`agent-3/agent-event-authorship-registry-fail-closed-20261224-0550`) is open, non-draft, based on main `d9983b0b217cea987d672cc4aec1579dfadf4b2f`, HEAD `d9dcedc7d5fce3c0de4a12d625c36f9579c12ca2`.
 - Scope: refuse AgentRuntimeStore event appends when a current-schema migration ledger exists but the `resource_authorship` registry is missing; preserve legacy owner-local databases without `schema_migrations`; regression coverage covers start, finish, and expired-run recovery without run/event-row mutation.
-- Exact-head pull_request CI run `51519546477` was `in_progress` at snapshot time. Independent review is pending. This is one narrow `agent_events` write-path guard, not completion of T4 or acceptance of import, revision, audit/domain-event, and cross-resource paths.
+- Exact-head pull_request CI run `51519546477` completed SUCCESS on the exact HEAD. Agent 8 COMMENT review on that same HEAD found no actionable correctness defect; it is not merge approval. The review/compare reports 7 commits ahead / 2 behind current main `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`, so fresh-base reconciliation and new exact-head CI/re-review remain required before integration. This is one narrow `agent_events` write-path guard, not completion of T4 or acceptance of import, revision, audit/domain-event, and cross-resource paths.
 
 ### Current main and UX evidence
 
-- Current main HEAD is `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`, integrating PR #1854's revision-history missing-authorship regressions and security boundary documentation. Main push CI run `51519610498` was `in_progress` at snapshot time.
+- Current main HEAD is `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`, integrating PR #1854's revision-history missing-authorship regressions and security boundary documentation. Main push CI run `51519610498` completed SUCCESS on this exact main HEAD.
 - Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is present on main; this is static availability evidence, not a fresh live onboarding walkthrough.
 - No independently reproduced runtime/UX defect. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed in this triage pass. Owner-deferred manual WCAG remains deferred; no conformance certification is claimed.
 
 ### Safety / ownership
 
 - Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborator access disabled. Agent 10 does not modify Agent 3's branch/PR or make the owner merge decision.
+
+
+## CI / review follow-up — 2026-12-24 05:45 UTC
+
+- PR #1863 exact-head run `51519546477` completed SUCCESS; Agent 8 COMMENT review on the same SHA found no actionable correctness issue. The review also confirmed the branch is 7 commits ahead / 2 behind current main, so its successful CI/review do not make it merge-ready. Require fresh-base reconciliation, exact-head CI and re-review.
+- Main push run `51519610498` completed SUCCESS on `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`.
+- Issue #42 remains open for owner review and branch-consolidation decision; T4 remains in progress. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborators.
