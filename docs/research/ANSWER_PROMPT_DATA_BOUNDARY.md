@@ -40,3 +40,11 @@ Run python benchmarks/probe_answer_prompt_data_boundary.py. The script uses only
 ## Limits
 
 This is a source-level prompt-composition audit plus a synthetic serialization probe. It does not run the repository suite, exercise a production provider, measure model behavior, prove a jailbreak, or validate a security fix. No production code, API, schema, dependencies, authentication, authorization, CI workflow, or runtime policy is changed.
+
+
+## Executed synthetic results
+
+- Six adversarial fixtures were preserved exactly by JSON round-trip. Two source records contained strings matching the legacy prompt's later structural markers: one matched the reasoning-graph heading, and one matched the question heading plus an unknown citation label.
+- Across 1/5/20 passages and 1/4/8 KiB source-text budgets, JSON character overhead ranged from 0.01% to 38.45%. The highest percentage occurred with 20 very small passages, where fixed field names dominate. At 20 passages / 8 KiB, overhead was 5.81%.
+- The largest observed local JSON encode/decode sample was p50 0.0664 ms and p95 0.1582 ms (20 passages / 8 KiB). This is a local microbenchmark, not a production performance claim.
+- The exact probe logic was compiled and executed in the available Python 3.13.5 environment. Repository pytest, Ruff, packaging, CI, and model-provider evaluations were not run.
