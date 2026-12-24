@@ -205,3 +205,17 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+## Agent Runtime authorship migration bootstrap — 2026-12-24
+
+The Agent Runtime store is constructed during application startup before the coordinated schema migration runner completes. Therefore, the existence of the `schema_migrations` ledger alone is not evidence that migration 5 has already been applied. A fail-closed check that treats an empty ledger as a completed migration would prevent a valid first-start or partially migrated database from reaching the migration runner.
+
+The current Agent 3 implementation proposal on branch `agent-3/agent-runtime-authorship-bootstrap-fresh-main-20261224` distinguishes these states:
+
+- Before migration 5 is recorded, startup/recovery may proceed so the coordinated runner can apply the migration.
+- If version 5 is recorded, its name must be exactly `resource_authorship_registry`; a mismatched marker is rejected.
+- If the expected version-5 marker is present but the `resource_authorship` table is absent, Agent Runtime event writes/recovery fail closed rather than silently accepting unattributed records.
+
+Branch-local regression coverage includes an application-startup case with an initially empty migration ledger (the app starts and the runner records version 5 and creates the registry) and a malformed version-5 marker case. The existing missing-registry recovery regression remains a separate integrity check. These tests are implementation evidence on that branch only; they are not evidence that the proposal is integrated into `main`.
+
+**Validation boundary:** the branch is based on current `main` and contains the focused implementation/tests, but exact-head CI and independent review for the final parent PR head are not established by this documentation refresh. The Agent 8 P1 finding on an earlier PR #1981 head must not be described as resolved solely from a later branch snapshot. PR #1992's child-branch CI result does not transfer to the parent PR #1981 head. Keep T4 in progress, keep non-owner `/v1/*` denied, and do not enable collaborators.
