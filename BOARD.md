@@ -2185,3 +2185,6 @@
 - Python-модель показала сильную чувствительность к порядку категорий: при бюджете 24,000 chars оставались claims и contradiction candidates при нулевом evidence; при более тесном бюджете срабатывал fallback. Это синтетическая модель, не production corpus и не токенизатор.
 - Не менялись runtime, API, schema, tests, dependencies, CI, auth/ACL, main и чужие ветки. Полный checked-in CLI/Ruff/pytest/exact-head CI ещё не запускались; результаты не выдаются за production validation.
 - Один batch PR будет открыт после финальной фиксации доски; status-only PR не создаётся. Merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
+
+
+- R15 measurement clarification: the deterministic synthetic fixture at 24,000 chars retains 4 claims, 50 contradiction candidates and 20 limitations but 0 evidence items; at 18,000 chars and below, all graph categories are removed and one fallback limitation remains. This is category-retention evidence for the mirrored policy only, not answer-quality or production-corpus evidence.
