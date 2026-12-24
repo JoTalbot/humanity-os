@@ -2100,3 +2100,16 @@
 - Эквивалентная модель на Python: full-size chunks 1,200 chars дают 0 выбранных источников при budget 128–1,024; 1 источник при 1,200; 3 при 4,096; 6 при 8,000. Короткие chunks по 120 chars помещаются в budget 128. Это синтетическая модель выбора, не production retrieval/corpus/latency evidence.
 - Checked-in CLI, Ruff, pytest, package checks и exact-head CI в этом connector-only batch не запускались; workflow runs для ветки пока отсутствуют.
 - Изменения только research benchmark, research note и BOARD.md. Runtime, tests, schema, API, auth/ACL, dependencies, CI workflows, main и чужие ветки не менялись. No merge, deploy, release, tag, publication, or workflow dispatch/rerun.
+
+
+| R12 | Исследовать полноту bounded claim-neighborhood traversal при high-degree skew | исследования | №5 | done (synthetic mechanism probe; API continuation design remains) | agent-5/research-claim-neighborhood-recall-20261224 | [PR #1916](https://github.com/JoTalbot/humanity-os/pull/1916) (draft) | Source audit: ReasoningEngine.run() requests newest-first 100 relations per visited claim, then stops adding claims at max_nodes (maximum 50). For a high-degree root with all unique/eligible neighbors, only the newest 49 are selected; existing limitation text exposes that omissions may exist. Added a synthetic SQLite probe comparing current-shaped newest-first selection with a research-only 10-decile stratified candidate sampler and keyset continuation. At degree 1,000 and 10,000, current first-hop selection covered 1/10 synthetic age bands versus 10/10 for stratified; stratified p50 was 0.8030 ms and 9.0697 ms versus 0.0474 ms and 0.0490 ms current-shaped. This is not semantic recall or production latency evidence; keep current behavior until product semantics choose recency vs coverage and a stable continuation contract is designed. |
+
+## Итог исследовательского батча — 2026-12-24, агент №5
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Fresh base: main HEAD 75fbd67f14bca5ce392ead152f527eff22221a33.
+- Исследован high-degree truncation в claim graph: per-node relation query ограничен 100 и сортируется newest-first; node budget ограничен 50. В худшем чистом star-сценарии run выбирает newest 49 из neighborhood.
+- Добавлены benchmarks/probe_claim_neighborhood_recall.py и docs/research/CLAIM_NEIGHBORHOOD_RECALL.md. Synthetic in-memory SQLite probe: 100/1,000/10,000 degree, 15 повторов; stratified decile sampler расширил возрастное покрытие 49 выбранных соседей с 5/10, 1/10, 1/10 до 10/10, но p50 query-model cost вырос с 0.0478/0.0474/0.0490 ms до 0.1211/0.8030/9.0697 ms.
+- Рекомендация: не менять production traversal без продуктового решения recency-vs-coverage; при необходимости полноты проектировать keyset continuation, привязанный к стабильному snapshot/version и workspace/filters.
+- Checked-in probe executed with Python 3.13 / SQLite 3.46.1: PASS (all cardinality/uniqueness assertions); Ruff, repository pytest, package checks and exact-head CI not run/confirmed in this connector-only batch.
+- Scope: research benchmark, research note, additive BOARD.md only. No runtime, tests, schema, API, dependencies, auth/ACL, CI workflows, main, or foreign branches changed. No merge, deploy, release, tag, publication, or workflow dispatch/rerun.
