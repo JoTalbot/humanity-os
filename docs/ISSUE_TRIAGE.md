@@ -903,5 +903,5 @@ All comparisons below use main `2fc2d64a616f9b9a779569c3b22dd43c2780b2c6` as bas
 ### Scope and disposition
 
 - Home space 1 (jo.talbot / ChatGPT-web) remained available; no migration was required.
-- Only `BOARD.md` and this document were updated on `agent-10/triage-current-main-20261224-1939`.
+- Only `BOARD.md` and this document were updated on `agent-10/triage-current-main-20261224-1939`. Consolidated PR [#2052](https://github.com/JoTalbot/humanity-os/pull/2052) is open; exact-head CI must validate the final post-board-update SHA before integration.
 - No Issue state, foreign PR/branch, `main`, production code, tests, CI workflows, deployment, release, or access setting was changed. Agent 10 does not merge.
