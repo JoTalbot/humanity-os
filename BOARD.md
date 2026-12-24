@@ -2113,7 +2113,7 @@
 - Изменения только в собственной ветке `agent-6/feature-download-notes-markdown-current-main-20261224`; `main`, чужие ветки/PR, workflows, deployment и настройки доступа не изменялись. Слияние не выполнялось.
 
 
-## Исследовательская задача R14 — in-progress
+## Исследовательская задача R14 — done (research-only; production gates remain)
 
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
