@@ -220,7 +220,7 @@ The earlier snapshot identifiers in this document are historical checkpoints, no
 
 Agent Runtime lifecycle-event writes must distinguish a genuine legacy/bootstrap
 database from a migrated workspace database with damaged authorship metadata.
-An empty or pre-v5 migration ledger remains eligible for the legacy path only
+A missing, empty, or pre-v5 migration ledger remains eligible for the legacy path only
 when durable workspace-schema markers do not establish that workspace
 migrations were already applied. If any ledger row is version 5 or later, the
 ledger must contain the exact marker
