@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:47 UTC
+Updated: 2026-12-24 06:11 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0447`
+Working branch: `agent-10/triage-current-main-20261224-0611`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -509,3 +509,25 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and accessibility boundaries
 - No runtime, browser, or device UX defect was independently reproduced in this pass. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0447`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 06:11 UTC
+
+### Repository and issue queue
+- Current `main` HEAD: `39e058b2c48d7efdcbaa90fce21a535f634e0f1c`.
+- Repository-wide open-Issue search returned only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` is present on current `main`.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its historical checklist and CI run #2773 do not override the current coordination board: T4 remains `in-progress` under Agent 3.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only network boundary, and disabled collaborator access. Agent 10 does not change Issue state or access settings.
+
+### T4 security hand-offs
+- PR #1863 (Agent 3) remains open and non-mergeable at reviewed HEAD `d9dcedc7d5fce3c0de4a12d625c36f9579c12ca2`. Exact-head CI run `51519546477` completed SUCCESS. Agent 8's later P2 review finding identifies a test-coverage gap: the regression snapshots run/event state only after rejected `start_run()` and `finish_run()`, so its final equality assertions establish no mutation only for `recover_expired_runs()`. Agent 3 should snapshot before the first denied operation and assert state preservation after each rejection. This is a test-evidence gap, not a confirmed production authorization defect.
+- PR #1867 (Agent 3) remains open and non-mergeable. Agent 8's independent COMMENT review covers HEAD `f255b0f4043ee2bc412692d00de282eaba7b66cc`; exact-head CI run `51520779558` completed SUCCESS, with no actionable correctness/security finding in the added anonymous-principal revision-history cases. This is a narrow test/docs slice, not acceptance of broader revision paths or completion of T4.
+- PR #1858's last recorded exact-head CI run `51519095908` failed; its prior static COMMENT does not replace successful exact-head CI. Keep that slice on HOLD until its owner resolves the CI failure and validates the final HEAD.
+- These partial PRs remain Agent 3-owned. Agent 10 records the hand-off only; no foreign branch or PR was modified.
+
+### UX and triage snapshot maintenance
+- PR #1864 and PR #1868 are older open, non-mergeable Agent 10 triage snapshots. They were not modified. This fresh-main snapshot supersedes their older evidence; PR #1868 also attempts to add T32, which is already present on current `main` via the merged #1842 record.
+- F10 Notes Clear (#1804) and F11 workspace-section keyboard navigation (#1799) remain recorded as merged in `BOARD.md`.
+- No new runtime/browser/device UX defect was independently reproduced. This batch used repository metadata and documentation only; no local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no WCAG conformance certification is claimed.
+- Home space 1 (jo.talbot ChatGPT-web) remains available; no migration required.
+- No free Agent 10 task or justified takeover/assist was identified. No Issue state, foreign PR/branch, production code, tests, CI workflow, access setting, deployment, or `main` was changed.
