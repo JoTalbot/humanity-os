@@ -2284,4 +2284,4 @@
 - Notes copy/download PR #1839/#1905 интегрированы. Новых open UX/bug Issues не обнаружено; независимо воспроизведённых runtime/browser дефектов нет.
 - Локальные тесты, live browser/device walkthrough, screen-reader и manual WCAG review не запускались; ручная WCAG проверка остаётся deferred по решению владельца, conformance/certification не заявляется.
 - Сохранить non-owner `/v1/*` fail-closed, loopback-only operation и disabled collaborator access. Не закрывать #42 и не менять чужие PR/ветки.
-- В этой ветке обновлены только `BOARD.md` и `docs/ISSUE_TRIAGE.md`. Один batch PR максимум; отдельный status-only PR не создаётся. Merge, workflow dispatch/rerun, deployment, release, tag и изменения main не выполнялись.
+- Batch PR #1970 открыт; в нём только `BOARD.md` и `docs/ISSUE_TRIAGE.md`. Отдельный status-only PR не создавался. Merge, workflow dispatch/rerun, deployment, release, tag и изменения main не выполнялись.
