@@ -1327,3 +1327,48 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
             "a" * 64,
             workspace_id=None,
         )
+
+
+def test_agent_runtime_event_write_rejects_missing_v5_marker_with_later_migration_row(
+    tmp_path,
+):
+    database = tmp_path / "agent-event-v6-only-ledger.sqlite3"
+    store = AgentRuntimeStore(database)
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+    with sqlite3.connect(database) as connection:
+        before_runs = connection.execute(
+            "SELECT id, status, finished_at, result_digest FROM agent_runs"
+        ).fetchall()
+        before_events = connection.execute(
+            "SELECT id, run_id, event_type, details FROM agent_events"
+        ).fetchall()
+        connection.execute("DROP TABLE resource_authorship")
+        connection.execute("DELETE FROM schema_migrations WHERE version = 5")
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (6, ?, ?)",
+            ("later_workspace_migration", "2026-01-01T00:00:00+00:00"),
+        )
+
+    with pytest.raises(
+        PermissionError, match="valid resource authorship migration marker"
+    ):
+        store.finish_run(
+            run_id,
+            result_digest="b" * 64,
+            now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+        )
+
+    with sqlite3.connect(database) as connection:
+        after_runs = connection.execute(
+            "SELECT id, status, finished_at, result_digest FROM agent_runs"
+        ).fetchall()
+        after_events = connection.execute(
+            "SELECT id, run_id, event_type, details FROM agent_events"
+        ).fetchall()
+
+    assert after_runs == before_runs
+    assert after_events == before_events

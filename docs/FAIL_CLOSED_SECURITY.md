@@ -205,3 +205,23 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+
+## Agent Runtime event writes — migration-ledger integrity
+
+Agent Runtime writes event rows in the same SQLite transaction that creates,
+recovers, or finishes a run. Before inserting an event, the store checks
+whether the migration ledger indicates that the workspace-authorship schema
+has been reached. If any migration row at version 5 or later exists, version 5
+must still identify "resource_authorship_registry", and the
+"resource_authorship" table must exist. A later ledger row does not make a
+missing version-5 marker a legacy database.
+
+The check runs before the event insert. If the write is rejected, the
+surrounding transaction rolls back the associated run-state mutation. A
+regression removes the version-5 marker and registry while retaining a
+version-6 ledger row, then verifies that finishing a run is denied and both
+the run row and event history remain unchanged.
+
+This narrow guard does not accept authentication audit events or the wider
+audit/domain-event matrix. Keep the non-owner /v1/* gate enabled.
