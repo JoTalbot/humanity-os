@@ -205,3 +205,13 @@ Together these establish only selected ClaimGraphStore read/write behavior. They
 The audit/domain-event row remains pending. Authentication audit events, Agent Runtime events, and domain events are distinct resource families and must be checked independently for explicit workspace/actor attribution, missing-registry behavior, and row-for-row state preservation on denied operations.
 
 Keep the non-owner `/v1/*` gate, loopback-only network boundary, and disabled collaborator access unchanged. T4 remains in progress; no adapter is accepted by this documentation refresh.
+
+## Bootstrap ordering and migrated-schema integrity boundary
+
+Fail-closed checks for a missing `resource_authorship` registry must distinguish an unmigrated database from a database whose workspace migrations have already been recorded. The absence of the registry is an integrity failure only when the schema-migration metadata establishes that the workspace/authorship schema should exist. Do not use a blanket “registry missing” check during application construction before the migration that creates the registry has run.
+
+Startup recovery that reads or mutates workspace-scoped resources must run after the required schema migrations, or must explicitly remain in a pre-workspace bootstrap mode that does not claim migrated-schema authorization. A security guard must not silently downgrade a migrated database to legacy owner-only behavior; equally, it must not reject a valid fresh database merely because initialization has not yet created its migration markers and registry.
+
+Regression coverage for this boundary should include both sides of the lifecycle: (1) fresh app creation follows the documented migration order and succeeds; (2) after workspace migration markers exist, removing `resource_authorship` causes the protected operation to fail closed before data access or mutation. The fixture for the second case must first create the real registry, then remove it. A fixture that drops a table which was never created does not prove the missing-registry case.
+
+This is a startup-ordering clarification, not acceptance of Agent Runtime recovery or any store adapter. Keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged until current-main implementation, focused regressions, exact-head CI, and independent review satisfy the T4 matrix.
