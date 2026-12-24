@@ -70,3 +70,29 @@ processes, sustained writes, realistic storage, restore + verification, and
 peak RSS/PSS. Preserve the existing authenticated envelope format and
 fail-closed restore behavior. Do not stream a live SQLite database file
 directly as a substitute for SQLite's online backup API.
+
+
+## Local exploratory run
+
+An equivalent local mechanism harness (not the checked-in CLI) ran on
+Python 3.13.5 / SQLite 3.46.1 / cryptography 46.0.4. Both arms used a
+70,000-row, 512-byte payload fixture and the same SQLite backup page settings:
+
+| Scenario | Snapshot rows | Backup ms | Encryption ms | Snapshot bytes | Envelope bytes |
+|---|---:|---:|---:|---:|---:|
+| Idle writer | 70,000 | 284.33 | 212.91 | 47,919,104 | 47,919,178 |
+| Concurrent writer | 70,000 | 1,301.65 | 154.83 | 47,927,296 | 47,927,370 |
+
+The concurrent arm began with 20,000 rows and committed 500 transactions of
+100 rows while backup ran. All 70,000 rows were present in the resulting
+snapshot; integrity_check, contiguous IDs, payload hashes, and transaction
+markers passed. Writer commit p50/p95 were 0.37 / 3.42 ms in that single run.
+The idle arm had no writer commits. Envelope overhead was 74 bytes in both
+cases.
+
+These are single exploratory observations. The concurrent arm's longer backup
+time is consistent with online-backup work overlapping active WAL writes, but
+the run does not establish causality, a stable slowdown factor, or a bound.
+Encryption times are noisy single samples and should not be compared as a
+throughput claim. The local cryptography version was below the repository's
+declared minimum, so exact-dependency CI remains necessary.
