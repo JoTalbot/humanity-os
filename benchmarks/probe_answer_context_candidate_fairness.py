@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Probe candidate-window starvation in bounded source-grounded answer contexts.
 
 This is a synthetic SQLite experiment, not a production benchmark. It mirrors
@@ -14,7 +13,7 @@ import statistics
 import time
 
 DOCUMENTS = 80
-CHUNKS_PER_DOCUMENT = 20
+CHUNKS_PER_DOCUMENT = 100
 MAX_CHUNKS = 8
 PER_DOCUMENT_LIMIT = 3
 MAX_CONTEXT_CHARS = 8_000
@@ -150,8 +149,10 @@ def main() -> None:
     baseline = results[0]
     assert baseline["selected_chunks"] == PER_DOCUMENT_LIMIT
     assert baseline["selected_documents"] == 1
-    assert results[2]["selected_chunks"] == MAX_CHUNKS
-    assert results[2]["selected_documents"] > baseline["selected_documents"]
+    assert results[2]["selected_chunks"] == 2 * PER_DOCUMENT_LIMIT
+    assert results[2]["selected_documents"] == 2
+    assert results[3]["selected_chunks"] == MAX_CHUNKS
+    assert results[3]["selected_documents"] == 3
     assert all(item["selected_chunks"] <= MAX_CHUNKS for item in results)
 
     print(
