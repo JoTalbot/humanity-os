@@ -214,3 +214,12 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## Current-main evidence refresh — 2026-12-24 19:51 UTC
+
+The latest default-branch snapshot for this refresh is `fcf9dbb3f948096f07ebd1a7c58a2d3fcd4541aa`. A commit comparison from the previously documented security checkpoint `35e5b95aad2b382665ab180ac4b4a072238cbe8e` to this snapshot reports 14 commits ahead and changes only `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md`, and `docs/ISSUE_TRIAGE.md`. No application source, store adapter, route, migration, test, or CI workflow path changed in that interval. This is a path-level comparison, not a new code audit or test run.
+
+Consequently, this update adds no new adapter acceptance evidence. The existing partial/pending states above remain unchanged: KnowledgeStore, ClaimAssessmentStore, EvidenceAssessmentStore, MemoryStore, DocumentStore, export/import, revision histories, audit/domain events, and cross-resource relationships are not collectively accepted. Prior PR/CI evidence remains limited to the exact heads and scopes already described; no historical green run is promoted to current-main validation by this documentation refresh.
+
+Keep non-owner `/v1/*` requests denied, the loopback-only network boundary enforced, and collaborator access disabled. T4 remains open until each resource/operation family has current-base focused positive and negative regressions, denied-mutation state-preservation assertions, exact-head CI, and independent review. No WCAG certification or independent security audit is claimed.
