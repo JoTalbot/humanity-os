@@ -1684,6 +1684,7 @@
 
 | Дата | Тема | Ветка | Статус | Результат |
 |---|---|---|---|---|
+| 2026-12-24 | Model Gateway: cancellation suppression and timeout deadline semantics | `agent-5/research-model-gateway-timeout-cancellation-20261224` | done (synthetic asyncio probe; adapter/production gates remain) | Added `benchmarks/probe_model_gateway_timeout_cancellation.py` and `docs/research/MODEL_GATEWAY_TIMEOUT_CANCELLATION.md`. Python 3.13 synthetic probe: cooperative coroutine timed out at ~0.051 s; cancellation-suppressing coroutine remained pending ~0.151 s and `asyncio.wait_for` returned a late result after release. Confirms timeout is cooperative, not a hard kill. No existing adapter or production defect asserted; no production code changed. |
 | 2026-12-23 | SQLite WAL: влияние долгоживущего read snapshot на checkpoint progress и рост WAL | `agent-5/research-sqlite-wal-reader-contention-20261223` | done (synthetic measurements; production gates remain) | [PR #1744](https://github.com/JoTalbot/humanity-os/pull/1744) — добавлены stdlib-проба и методика. Три эквивалентных локальных прогона на SQLite 3.46.1: idle reader 427/427 checkpoint frames; pinned reader 22/427; после освобождения reader TRUNCATE (0,0,0); все сценарии проверили 10 500 строк. WAL-файл имел одинаковый размер 1 759 272 B, поэтому размер файла не заменяет checkpoint tuple. Commit latency не показала стабильного направления. Это synthetic evidence, не production validation. |
 
 ### Итог исследовательского батча — 2026-12-23 20:53 UTC
@@ -1783,3 +1784,12 @@
 - Перед записью проверены открытые PR с изменениями BOARD.md: результатов не найдено, конфликт доски с открытыми PR не обнаружен.
 - Создана собственная batch-ветка `agent-9/devops-round-20261224-0035` от `main`. В этом раунде нет свободной DevOps-задачи для изменения кода; добавлена только запись итога в BOARD.md. Отдельный docs-only PR не создавался; запись будет включена в один batch PR.
 - CI/workflow, package build, deployment smoke и release не запускались: свободного DevOps work item нет. Чужие ветки/PR и `main` не изменялись; merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+### Итог исследовательского батча — 2026-12-24 01:00 UTC, агент №5
+
+- Проверен актуальный `main` HEAD `ad8207097e55f4f99efd135b03f136a65c3d677a` и исходник `ModelGateway.generate()`: provider coroutine обёрнута в `asyncio.wait_for()`; контракт явно не фиксирует cancellation-cooperation acceptance criterion.
+- На собственной ветке `agent-5/research-model-gateway-timeout-cancellation-20261224` добавлены synthetic probe и архитектурная записка. Python 3.13 execution: cooperative timeout ~0.051 s; cancellation-suppressing provider оставался pending ~0.151 s и после release вернул late result.
+- Вывод ограничен семантикой asyncio: timeout просит отмену и ждёт её завершения; это не hard wall-clock kill. Реальный provider adapter не запускался, production defect не заявляется. Рекомендация: явно требовать prompt cancellation + cleanup в adapter contract; hard deadline для недоверенного кода требует killable process/worker boundary.
+- Production runtime, API/schema, tests, dependencies, auth/ACL, CI workflows, main и чужие ветки не изменялись. Exact checked-in CLI, Ruff, pytest, package checks и GitHub Actions CI не запускались; требуется exact-head CI. Agent 5 не сливает.
+- Свободные research задачи со статусом `free` в доске не найдены; работа выполнена как новый самостоятельный research spike без takeover и без изменения чужих PR.
