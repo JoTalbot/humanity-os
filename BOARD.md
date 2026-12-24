@@ -2234,3 +2234,11 @@
 - Локальные pytest/Ruff не запускались: connector-only среда без checkout/test runner. CI не заявляется до появления exact-head workflow run; независимое ревью обязательно.
 - T4 остаётся `in-progress`; это один узкий export guard, не acceptance export/import и не всей resource matrix. Сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled. WCAG conformance не заявляется; ручная WCAG проверка остаётся отложенной по решению владельца.
 - Изменены только `src/humanity_os/store.py`, `tests/test_workspace_export_privacy.py`, `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. `main`, чужие ветки, доступы, workflows, deploy/release и merge не затрагивались.
+
+## Итог Agent 3 — 2026-12-24, export authorship row follow-up
+
+- Продолжена собственная ветка `agent-3/export-missing-authorship-row-fresh-main-20261224-1309`; база остаётся актуальной относительно main на момент проверки: 5 commits ahead / 0 behind.
+- Расширены регрессии missing-authorship export: помимо базовой строки knowledge проверяются composite key `knowledge_revisions(record_id:revision)` и `document_sources(document_id)`. Проверяется отказ экспорта и сохранность исходных revision/source payloads при отсутствии attribution row.
+- Изменения ограничены тестами, документацией и BOARD. Локальный pytest/Ruff не запускался; exact-head CI и независимое ревью для обновлённого HEAD обязательны.
+- Это закрывает только тестовое покрытие двух специальных ключей экспортного guard. Полный export/import adapter и T4 остаются unaccepted/in-progress.
+- Non-owner `/v1/*` остаётся fail-closed; loopback-only operation и disabled collaborator access не меняются. Main, чужие ветки, workflow, deployment и access settings не изменялись.
