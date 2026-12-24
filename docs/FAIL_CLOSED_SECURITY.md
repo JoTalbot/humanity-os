@@ -190,3 +190,11 @@ claim's row is missing, `get_claim()` and `list_claims()` omit that claim;
 they do not fall back to parent visibility or owner identity. The append-only
 claim payload remains unchanged. This is a narrow read-path guard and does not
 accept the broader claim graph or cross-resource relationship matrix.
+
+## Agent Runtime event writes — missing authorship registry
+
+On a database that has current-schema migration metadata, Agent Runtime must not append an event when the `resource_authorship` registry is missing. `record_resource_authorship()` deliberately returns `False` when the registry is absent; silently accepting that result would commit an unattributed `agent_events` row (and could also commit the corresponding run transition).
+
+The current T4 fix checks this integrity boundary inside the same SQLite transaction that appends the event. This covers start, completion/failure, and expired-run recovery events. A rejected append raises `PermissionError`; the transaction rolls back the preceding run insert/update, preserving both `agent_runs` and `agent_events`. Legacy databases without `schema_migrations` retain the pre-workspace compatibility path.
+
+The focused regressions in `tests/test_agent_event_authorship_fail_closed.py` cover all three write paths and compare persisted run/event rows before and after denial. This is a narrow write-path guard; it does not accept the broader Agent Runtime read/write matrix or the remaining T4 event families. Keep non-owner `/v1/*` access fail-closed pending exact-head CI, independent review, and the complete acceptance matrix.
