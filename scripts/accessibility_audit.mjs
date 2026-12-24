@@ -513,9 +513,14 @@ async function verifyWorkspaceExportDownload() {
     knowledge: [{ id: "private-note", content: "Private workspace export fixture." }]
   };
   let requests = 0;
+  let failExport = false;
   await page.route("**/v1/workspace/export", async route => {
     requests += 1;
     if (route.request().method() !== "GET") throw new Error("Workspace export must use GET.");
+    if (failExport) {
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Export temporarily unavailable." }) });
+      return;
+    }
     await route.fulfill({ status: 200, contentType: "application/json", headers: { "cache-control": "no-store" }, body: JSON.stringify(fixture) });
   });
   await page.evaluate(() => {
@@ -538,8 +543,18 @@ async function verifyWorkspaceExportDownload() {
       !(await page.locator("#status-message").innerText()).includes("Workspace backup downloaded.")) {
     throw new Error("Workspace export download changed the backup payload, filename, or success announcement.");
   }
+  failExport = true;
+  let unexpectedDownload = false;
+  page.once("download", () => { unexpectedDownload = true; });
+  await page.locator("#export-workspace").click();
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Export temporarily unavailable.");
+  await page.waitForTimeout(100);
+  if (unexpectedDownload || (await page.locator("#status-message").innerText()).includes("Workspace backup downloaded.")) {
+    throw new Error("A failed workspace export emitted a download or success announcement.");
+  }
+  if (requests !== 2) throw new Error("Workspace export did not make exactly one request per attempt.");
   await page.unroute("**/v1/workspace/export");
-  console.log("Browser workspace export regression passed: authenticated endpoint, exact JSON payload, filename and status.");
+  console.log("Browser workspace export regression passed: exact JSON payload, filename, success status, and failed-response/no-download handling.");
 }
 
 async function verifyBinaryDocumentUpload() {
