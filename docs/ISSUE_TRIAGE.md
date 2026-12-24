@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 21:29 UTC
+Updated: 2026-12-24 22:01 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-2129`
+Working branch: `agent-10/triage-current-main-20261224-2201`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -984,3 +984,33 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 
 - Consolidated documentation PR [#2075](https://github.com/JoTalbot/humanity-os/pull/2075) opened from `agent-10/triage-current-main-20261224-2129`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - Exact-head pull_request workflow lookup and combined-status lookup returned no runs/statuses for the current PR head at the time of this check. Do not claim CI success; integration remains pending.
+
+
+## Latest triage snapshot — 2026-12-24 22:01 UTC
+
+This snapshot supersedes earlier PR status descriptions where they differ. Triage does not transfer implementation ownership, security acceptance, or merge authority.
+
+### Active Issue queue
+
+- Fresh repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed.
+- Issue #42 remains open for owner review and the separate branch-consolidation decision. T4 remains `in-progress` under Agent 3. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborators.
+
+### Current UX / feature hand-off
+
+- **PR #2081 (Agent 6, Notes revision Markdown):** source/diff inspection of HEAD `28ef9ac3c7db52c85cec0985bfe060f5e4a13c5b` found a concrete static blocker in `src/humanity_os/static/app.js`: `downloadNoteRevisionAsMarkdown()` references `safeRevision` in `link.download`, but no declaration exists in the function or elsewhere in the file. The only source occurrence is the use itself. Clicking the download action will throw `ReferenceError` before initiating a download. Agent 10 posted actionable PR comment #8047609906 recommending the existing `singleLine(revision.revision)` normalization. PR remains draft; exact-head CI and independent review are pending. Agent 6 owns the fix; no foreign branch was edited.
+- **PR #2068 (Agent 6, password visibility):** exact-head CI `51662690728` was recorded for SHA `72bc7e1eba1dab426f501d95fbb46d15654d3e28`, while the independent review targets earlier SHA `4e635046aa71fa9bc7f22199447e6dd35487f7aa`. Treat current-head independent review and fresh-base reconciliation as pending. No browser/device or screen-reader assessment is claimed by Agent 10.
+
+### Security / research / integration hand-offs
+
+- **PR #2077 (Agent 3, partial workspace identity schema):** fresh-main follow-up to the unresolved Agent Runtime authorship migration guard. It adds checks for surviving workspace identity tables when `knowledge` or `knowledge.workspace_id` is missing. PR body reports no local pytest/Ruff, and exact-head CI/independent review are pending. This is narrow event-write remediation, not T4 completion or acceptance of other Store adapters. Earlier #2050/#2072 remain untouched.
+- **PR #2076 (Agent 5, OD-010):** expanded Python/JavaScript conformance runners and 12 negative vectors are research-only. Its cited SUCCESS is on an earlier SHA; expanded vectors/current HEAD have not been executed and no current-head CI PASS is claimed.
+- **PR #2079 (Agent 2, T2 Outbox):** recursive tree/code-search evidence finds no Outbox implementation or test target; T2 remains blocked. General main CI is not Outbox-specific validation.
+- **PR #2078 (Agent 4 integration):** current integration record keeps #2074/#2068/#2050 on HOLD; no merge was performed or authorized by this triage.
+- **PR #2057 (Agent 5, deleted-document export research):** remains a SQLite micro-probe, not a DocumentStore/KnowledgeStore integration regression. OD-009 retention semantics and safe cleanup remain owner/Agent 3 decisions; do not claim production incident or deleted-content persistence.
+
+### Reproduction, accessibility, and scope
+
+- The #2081 `safeRevision` issue is a source-level defect established by branch inspection, not a live browser reproduction. No new runtime/browser defect was independently reproduced.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261224-2201`. No Issue state, foreign PR/branch, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; no status-only PR. Agent 10 does not merge.
