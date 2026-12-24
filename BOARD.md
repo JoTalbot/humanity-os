@@ -2360,4 +2360,12 @@
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке. `main`, чужие ветки/PR, runtime, tests, workflows и access settings не изменялись; merge, workflow dispatch/rerun, deployment и release не выполнялись.
 
 
-- Batch PR: [#1994](https://github.com/JoTalbot/humanity-os/pull/1994), open. Exact-head CI lookup for `4b376abd111ecd0c5436cde5e4aecb37503764c0` returned no workflow runs; compare: 2 ahead / 0 behind main. Mergeability is not confirmed.
+- Batch PR: [#1994](https://github.com/JoTalbot/humanity-os/pull/1994), open. Exact-head CI run #6235 / ID `51623959984` was observed `in_progress` for PR head `812b9e00236c956dccb4ae26e441eac3c877c6e9`; no pass is claimed. PR metadata reports mergeable=true; compare against the current moving main still requires refresh.
+
+
+## Итог security/docs follow-up — 2026-12-24 16:25 UTC, агент №3
+
+- Ответил на review COMMENT PR #1994: `docs/FAIL_CLOSED_SECURITY.md` теперь явно отделяет целевой migration-5 контракт от фактической реализации. Указано, что текущие KnowledgeStore guards в `src/humanity_os/store.py`, ClaimGraphStore relation creation в `src/humanity_os/claim_graph.py`, связанные store predicates и workspace-export predicates остаются отдельными migration work items; документационный PR их не меняет и не принимает.
+- Зафиксированы необходимые follow-up gates: распознавание именно applied v5 migration row, empty/pre-v5 bootstrap regression, post-v5 missing-registry regression, state-preservation assertions для writes, exact-head CI и independent review. T4 остаётся in-progress; non-owner `/v1/*` deny gate, loopback-only и disabled collaborators сохраняются.
+- Exact-head CI для PR #1994: run #6235 / ID `51623959984` был `in_progress` на проверенном HEAD `812b9e00236c956dccb4ae26e441eac3c877c6e9`; итог не подтверждён, PASS не заявляется. PR metadata на последней проверке: open, mergeable=true.
+- Изменены только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` в собственной ветке `agent-3/security-docs-migration-marker-correction-20261224`. Runtime, tests, workflows, main, чужие ветки/PR не изменялись; тесты локально не запускались, workflow не dispatch/rerun, merge/deploy/release не выполнялись.
