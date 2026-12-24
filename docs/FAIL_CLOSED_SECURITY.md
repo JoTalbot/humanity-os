@@ -236,3 +236,10 @@ The exact-head CI run `51641546303` for PR #2021 completed with 501 tests passed
 Commit `c630d0062da5ec948d5a22f8f8a3f738054ac26e` changes that regression to initialize the application through `create_app()`, which runs the real migration/bootstrap path, before removing the registry and version-5 marker while retaining the later ledger row. The new test setup has **not yet been validated by a subsequent exact-head CI run**. Keep PR #2021 on HOLD until CI passes on its latest HEAD and an independent security review is recorded.
 
 The guard remains a narrow Agent Runtime event-write control only. Authentication audit events, domain events, other stores, the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access remain separate controls. T4 remains in progress; no adapter is accepted by this follow-up.
+
+
+### Follow-up to independent review: complete migration-ledger loss
+
+Agent 8 identified a second integrity case: deleting the entire `schema_migrations` table or emptying it could make the version-based guard mistake an already migrated database for a legacy one. The guard now also checks durable workspace-schema evidence: the `principals`, `workspaces`, and `workspace_memberships` tables together with the `workspace_id` column on `knowledge`. If that evidence remains while the migration ledger is absent or has no version-5-or-later row, Agent Runtime event writes are denied rather than taking the legacy fallback.
+
+A parameterized regression covers both an emptied ledger and a dropped ledger table after removing `resource_authorship`. It verifies that the rejected finish leaves both the run row and event history unchanged. This is a source/test change on the PR branch only; no local test execution or subsequent exact-head CI pass is claimed. PR #2021 remains on HOLD pending exact-head CI and independent review of the remediation.
