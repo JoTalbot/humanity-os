@@ -1995,3 +1995,13 @@
 - Актуальный `main` HEAD `3079275f0aef43afbd5bf565a2bf9e6d9181ed58`; полный recursive tree: 182 entries, `truncated=false`, совпадений по `outbox` / `agent_plan_execution` — 0. Outbox implementation/tests отсутствуют, поэтому целевой suite не запускался.
 - Push CI run `51519610498` на exact HEAD `3079275f0aef43afbd5bf565a2bf9e6d9181ed58` завершился SUCCESS. Это подтверждает общий CI для текущего `main`, но не заменяет отсутствующие Outbox tests.
 - Обновлён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-main-tree-audit-20261224-0256`; текущий PR #1859 сохранён как единственный batch PR и пересажен на свежий `main`. Runtime, тесты, workflows, `main` и чужие ветки/PR не изменялись. Локальный test runner недоступен в connector-only среде; merge/deploy/release/tag/dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского батча — 2026-12-24 06:23 UTC, агент №5
+
+- Актуальная база батча: `main` HEAD `39e058b2c48d7efdcbaa90fce21a535f634e0f1c`. Исследованы исходники `src/humanity_os/store.py`, функция `KnowledgeStore.verify_backup()`; существующие исследования по encrypted-backup streaming, SQLite WAL reader contention и restore crash windows не дублировались.
+- Source finding: функция вызывает `fetchall()` для девяти payload table families и удерживает все списки до завершения чтения/закрытия connection; Pydantic validation начинается после этого. Это memory-scaling concern по структуре кода, не подтверждённый production инцидент.
+- Добавлен stdlib-only benchmark `benchmarks/probe_backup_verification_memory.py` и исследовательский отчёт `docs/research/SQLITE_BACKUP_VERIFICATION_MEMORY.md`. Python 3.13.5 / SQLite 3.46.1; synthetic 9-table fixture: 12 / 48 / 96 MiB payload; fetchall peak RSS delta 14.8 / 61.2 / 122.7 MiB; cursor-at-a-time incremental high-water RSS delta 0 MiB на этих прогонах. Оба режима обработали одинаковое число строк.
+- Ограничения зафиксированы: JSON/SQLite fixture не является реальной production backup, не измеряет Pydantic allocation, real payload distribution, encrypted verification, restore, I/O или application peak RSS. Streaming предложен как кандидат на отдельное изменение после fixture-based tests, compatibility checks и exact-head CI; production code не менялся.
+- Локально выполнены benchmark probe и Python AST/syntax validation. Ruff, pytest, packaging и repository CI не запускались в connector-only среде; exact-head CI и независимое review ожидаются.
+- Изменены только benchmark, research report и эта запись BOARD.md в `agent-5/research-backup-verification-memory-20261224-0623`. Main, чужие ветки/PR, runtime, schema, API, auth/ACL, tests, dependencies и workflows не менялись. Agent 5 не выполняет merge/deploy/release/tag/workflow dispatch/rerun.
