@@ -2242,3 +2242,13 @@
 - Изменения ограничены тестами, документацией и BOARD. Локальный pytest/Ruff не запускался; exact-head CI и независимое ревью для обновлённого HEAD обязательны.
 - Это закрывает только тестовое покрытие двух специальных ключей экспортного guard. Полный export/import adapter и T4 остаются unaccepted/in-progress.
 - Non-owner `/v1/*` остаётся fail-closed; loopback-only operation и disabled collaborator access не меняются. Main, чужие ветки, workflow, deployment и access settings не изменялись.
+
+
+## Итог Agent 3 — 2026-12-24, PR #1953 CI failure follow-up
+
+- Exact-head CI run `51592896326` завершился failure: **497 passed, 4 failed**. Ruff и JavaScript syntax check прошли; pytest выявил два E2E export regressions (403 вместо 200) и два дефекта новых тестов.
+- Разобрана причина E2E: `auth_audit_events` workspace-scoped и экспортируется, но это append-only security log, а не resource-authorship-managed domain resource. Guard ошибочно требовал для него `resource_authorship` row. Исключена только эта таблица из per-resource completeness join; все domain resource families остаются под проверкой.
+- Исправлены два теста: сохранность knowledge payload после удаления attribution теперь проверяется напрямую в SQLite (read API закономерно скрывает запись); имя тестового документа изменено с неподдерживаемого `.bin` на `.txt`.
+- Новые commits: `1b9352198c6948bf7eece0cd686deff6aa58f269` (guard scope) и `0d04916e95a43b25c4e3c2cab58e37edd65c58df` (test corrections). Exact-head CI на новом HEAD ожидается; локальный pytest/Ruff недоступен в connector-only среде.
+- Независимое ревью отсутствует; Codex review завершилось failure из-за usage limit. PR #1953 остаётся open, merge не выполнялся. T4 остаётся in-progress, export/import adapter не принят до нового exact-head green CI и независимого review.
+- Main, чужие ветки, workflow, deployment и access settings не изменялись. Сохраняются non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
