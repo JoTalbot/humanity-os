@@ -25,7 +25,7 @@ def chunk_ranges(content: str) -> list[tuple[int, int]]:
     while start < len(content):
         end = min(start + CHUNK_SIZE, len(content))
         if end < len(content):
-            boundary = content.rfind("\\n", start + CHUNK_SIZE // 2, end)
+            boundary = content.rfind("\n", start + CHUNK_SIZE // 2, end)
             if boundary > start:
                 end = boundary + 1
         ranges.append((start, end))
@@ -40,13 +40,13 @@ def build_page_document(lengths: list[int]) -> tuple[str, list[Locator]]:
     locators: list[Locator] = []
     offset = 0
     for page, length in enumerate(lengths, start=1):
-        segment = f"[Page {page}]\\n" + (chr(64 + (page - 1) % 26 + 1) * length)
+        segment = f"[Page {page}]\n" + (chr(64 + (page - 1) % 26 + 1) * length)
         start = offset + (2 if segments else 0)
         end = start + len(segment)
         locators.append(Locator(page, start, end))
         segments.append(segment)
         offset = end
-    return "\\n\\n".join(segments), locators
+    return "\n\n".join(segments), locators
 
 
 def measure(lengths: list[int]) -> dict:
