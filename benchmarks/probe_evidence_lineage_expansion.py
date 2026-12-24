@@ -66,9 +66,9 @@ def run_once(shape: str, record_count: int, sources_per_record: int):
     started = time.perf_counter()
     report = engine.analyze(request)
     elapsed_ms = (time.perf_counter() - started) * 1_000
+    payload = report.model_dump_json()
     _, peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    payload = report.model_dump_json()
     lineage_root_refs = sum(len(item.lineage_roots) for item in report.sources)
     cluster_member_refs = sum(
         len(cluster.member_source_ids) for cluster in report.dependent_clusters
