@@ -406,3 +406,38 @@ def test_claim_graph_reads_fail_closed_without_authorship_registry(tmp_path):
     assert graph.get_claim(first.id, principal_id=OWNER_PRINCIPAL_ID) is None
     assert graph.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
     assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
+
+
+def test_claim_relation_creation_fails_closed_without_current_schema_authorship_registry(tmp_path):
+    database = tmp_path / "claim-relation-missing-authorship.sqlite3"
+    _create_app(str(database))
+    knowledge = KnowledgeStore(database)
+    graph = ClaimGraphStore(database)
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Workspace-visible source",
+        content="A workspace-visible source still requires intact authorship metadata.",
+        visibility="public",
+    )
+    knowledge.create(record)
+    first = ClaimNode(knowledge_id=record.id, statement="First public claim.", actor="system")
+    second = ClaimNode(knowledge_id=record.id, statement="Second public claim.", actor="system")
+    graph.create_claim(first)
+    graph.create_claim(second)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+        assert connection.execute("SELECT COUNT(*) FROM claim_relations").fetchone()[0] == 0
+
+    relation = ClaimRelation(
+        source_claim_id=first.id,
+        target_claim_id=second.id,
+        relation="supports",
+        rationale="The relation must not be persisted without current-schema authorship metadata.",
+        actor="system",
+    )
+    with pytest.raises(PermissionError, match="without resource authorship metadata"):
+        graph.create_relation(relation)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM claim_relations").fetchone()[0] == 0

@@ -141,3 +141,27 @@ denial does not mutate revision payloads.
 This is a narrow regression slice, not acceptance of all revision, export,
 event, or cross-resource paths. Keep the non-owner `/v1/*` gate enabled until
 each resource/operation has current-main coverage, exact-head CI, and review.
+
+
+## Claim graph relation creation — missing authorship registry
+
+`ClaimGraphStore.create_relation()` must not use the legacy owner-only fallback
+when a database has workspace migration markers but its
+`resource_authorship` registry is missing. The relation table is append-only,
+and creating an unattributed edge would make the graph inconsistent with the
+store's read-side fail-closed behavior.
+
+The current-main audit found that relation creation denied missing authorship
+only when an endpoint was private. Workspace-visible endpoints could therefore
+reach the insert path after the registry had been removed; `record_resource_authorship()`
+returns `False` when the registry is absent, so the edge could be committed
+without an authorship row. The current T4 fix rejects relation creation before
+endpoint inspection whenever workspace migration metadata exists but the
+authorship registry does not. The legacy owner-only fallback remains limited
+to databases without `schema_migrations`.
+
+The focused regression creates two workspace-visible claims, removes the
+registry from the migrated database, attempts a relation, and verifies that
+`PermissionError` is raised and the relation table remains unchanged. This
+closes one relation-write gap only; cross-resource relationship reads and the
+remaining store/operation matrix are still pending exact-head CI and review.
