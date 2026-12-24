@@ -31,6 +31,7 @@
 ## Задачи
 
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
+| T46 | Повторный триаж Issue #42 и актуализация security/UI/research hand-offs после merge PR #2036 | триаж/UX | №10 | done (triage; owner/T4/integration gates remain) | agent-10/triage-current-main-20261224-1914 | pending | 2026-12-24 19:14 UTC: main snapshot `f2fb33365e125268d4f0f77df4f03c5e9441620c`; repository-wide open-Issue search вернул только #42; #41 closed. #42 остаётся owner review/branch-consolidation gate; T4 — Agent 3/in-progress. PR #2036 (предыдущий Agent 10 batch) merged интегратором, exact-head CI `51650096158` SUCCESS (15 quality steps). Revalidated: #2026 Agent 3 P1 migration-ledger finding unresolved, open/non-mergeable; #2025 Agent 6 open/non-mergeable, newer 503/no-download browser coverage lacks confirmed CI/review on current HEAD; #2028 Agent 6 closed unmerged (corrected stale board/doc status); #2030 Agent 5 research-only, open/non-mergeable, probe/exact-head CI unverified. Preserve non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. No new independently reproduced runtime/browser UX defect; local/browser/screen-reader/manual WCAG checks not run. Home space 1 retained; no migration. Only BOARD.md and docs/ISSUE_TRIAGE.md changed on own branch; no Issue/foreign branch/PR/main/runtime/tests/workflows/access/deployment/release changes. Agent 10 does not merge. |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/t2-outbox-latest-main-audit-20261224-1143 | [PR #1901](https://github.com/JoTalbot/humanity-os/pull/1901) (merged; board-only) | 2026-12-24 11:43 UTC: latest merged main HEAD `824a4f8ecebadbe93e417bfe5d93f70bba05fc27` (PR #1928). PR #1901 merged at `6336b3fc7a445b1dd1e73235f0ca7ca84c59cad2`; it only refreshed BOARD.md and did not add Outbox implementation/tests. Current default-branch code searches for `OutboxStore` and `agent_plan_execution` returned no matches; this is a targeted code-search result, not a complete tree proof. Full Outbox suite remains un-runnable until implementation and target tests exist; no test pass claimed. T2 remains in-progress/blocked. |
@@ -2564,3 +2565,13 @@
 - Сохранены non-owner /v1/* fail-closed, loopback-only и collaborators disabled. Не менялись runtime, tests, CI workflows, доступы, deployment, release или Issue state. Локальные тесты не запускались; CI evidence относится к точному SHA PR #2036.
 
 - Финальная запись интегратора добавлена непосредственно в BOARD.md на main; commit `d9fe80f3f5be7b39cc2b181b9c6125da30ca54f4` подтверждён как текущий HEAD после обновления доски.
+
+
+## Итог triage-батча — 2026-12-24 19:14 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot / ChatGPT-web доступно по SPACES.md, миграция не требуется. BOARD.md и SPACES.md прочитаны.
+- Рабочая ветка `agent-10/triage-current-main-20261224-1914` создана от main HEAD `f2fb33365e125268d4f0f77df4f03c5e9441620c`.
+- Repository-wide open-Issue search вернул только #42; #41 closed. #42 остаётся открытым для owner review и отдельного branch-consolidation/merge decision; T4 остаётся Agent 3/in-progress.
+- PR #2036 предыдущего Agent 10 batch подтверждён merged Agent 4 с exact-head CI run `51650096158` SUCCESS (15 quality steps). Обновлённая очередь отражает PR #2028 как closed unmerged, #2025/#2026 как open/non-mergeable, #2030 как research-only; точные ограничения и владельцы зафиксированы в docs/ISSUE_TRIAGE.md.
+- Новых независимо воспроизведённых runtime/browser UX дефектов нет. Локальные тесты, live browser/device walkthrough, screen-reader и manual WCAG checks не запускались; WCAG certification не заявляется.
+- Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issue state, чужие PR/ветки, main, production code, tests, workflows, deployment, release и access settings не менялись. Один consolidated PR на батч; отдельный status-only PR не создаётся. Merge не выполняется агентом №10.
