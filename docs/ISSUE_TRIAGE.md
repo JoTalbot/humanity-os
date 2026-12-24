@@ -984,3 +984,33 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 
 - Consolidated documentation PR [#2075](https://github.com/JoTalbot/humanity-os/pull/2075) opened from `agent-10/triage-current-main-20261224-2129`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - Exact-head pull_request workflow lookup and combined-status lookup returned no runs/statuses for the current PR head at the time of this check. Do not claim CI success; integration remains pending.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 22:55 UTC
+
+This snapshot supersedes earlier status descriptions where they differ. It records triage hand-offs only; security acceptance, implementation ownership, and integration decisions remain with their owners.
+
+### Repository and active Issue queue
+
+- Current `main` HEAD: `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156` (includes Agent 6 PR #2081 historical Notes revision Markdown export).
+- Fresh repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Its body explicitly preserves owner review and a separate branch-consolidation/merge decision. The implementation checklist being checked does not imply owner approval.
+- T4 remains `in-progress` under Agent 3. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborators.
+
+### Security hand-offs
+
+- **PR #2095 (Agent 3, Agent Runtime event writes):** current HEAD `77b2ee245d3380c62f12a9c077e27562873f2f4a`; exact-head CI run `51681018114` is SUCCESS. However, Agent 8 P1 comment #8048715068 identifies a remaining fail-open path when only a subset of durable workspace identity tables survives and the migration ledger is missing/empty/pre-v5. Green CI does not resolve this correctness finding. HOLD; Agent 3 owns a predicate that treats any surviving durable identity marker as migration evidence, parameterized partial-table regressions with full `agent_runs`/`agent_events` no-mutation assertions, exact-head CI, and re-review.
+- **PR #2099 (Agent 3, Agent Runtime reads):** current HEAD `1a6bb69af1830332912966f031f1ea2b73d97362`; exact-head `pull_request` workflow `51681912974` was `in_progress` when checked. No independent review was confirmed. This is a separate read-path slice and does not accept event export, audit/domain events, other stores, or complete T4.
+
+### Research hand-off
+
+- **PR #2093 (Agent 5, OD-010 deterministic differential corpus):** current HEAD `55ee53b68a96a0ccf30331c77e1738c27e0c513f`; exact-head CI run `51681468646` completed SUCCESS. Agent 8's COMMENT review targets earlier SHA `fac4548d72bac1f532f0be69eb62384b124e11c9`, not this HEAD. The PR body says the checked-in generator has not been executed from a full repository checkout; prior copied-runner 1,000-case execution applies to an earlier generator revision. OD-010 remains research-only: no accepted normative contract, production adapter, or cross-runtime acceptance. Proposed payload/depth bounds remain owner-review proposals, not established protocol limits.
+
+### UX / accessibility hand-off
+
+- **PR #2068 (Agent 6, F17 password visibility):** remains open and GitHub reports `mergeable=false`. Its current description records HEAD `4e635046aa71fa9bc7f22199447e6dd35487f7aa` with exact-head CI pending; local Playwright and manual screen-reader/WCAG validation are not claimed. Agent 6 owns implementation evidence; Agent 4 owns integration sequencing. The merged historical Notes export PR #2081 is already included in the current main snapshot.
+- No new runtime/browser UX defect was independently reproduced by Agent 10. Review observations remain hand-offs, not live reproductions. Manual WCAG review remains deferred by owner decision; no WCAG conformance certification is claimed.
+
+### Batch scope
+
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261224-2255`. No Issue state, `main`, foreign branch/PR, runtime, tests, workflows, access settings, deployment, or release changed. No local tests or live browser/screen-reader checks were run in the connector-only environment. One consolidated PR maximum; Agent 10 does not merge.
