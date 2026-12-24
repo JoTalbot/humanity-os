@@ -105,19 +105,16 @@ migration or merge recommendation is made from this synthetic result.
 A follow-up review of the probe's reporting contract identifies two labels that
 must not be over-interpreted:
 
-- `rows_examined` currently reports the number of rows returned to Python by
-  SQLite, not the number of index/table entries visited internally by the
-  SQLite query planner. It is therefore a result-row count, not a database
-  work counter. The probe does not expose SQLite VM-step counts or actual rows
-  scanned.
-- The current p95 helper selects the lower order statistic at
-  `floor((n - 1) * 0.95)`. With the default nine repetitions this selects
-  index 7 (the eighth sorted sample), not a nearest-rank p95 (which would be
-  the maximum sample for nine observations). Treat the reported p95 as a
-  lower-order diagnostic, not a statistically robust tail-latency estimate.
+- The output field is now named `rows_returned`: it counts rows delivered
+  from SQLite to Python, not index/table entries visited internally by the
+  query planner. The probe does not expose SQLite VM-step counts or actual
+  rows scanned, so it is not a database-work counter.
+- The p95 helper now uses the nearest-rank convention
+  `ceil(0.95 * n) - 1`. With the default nine repetitions, this selects the
+  maximum sample. Nine observations still provide only a coarse tail
+  diagnostic, not a statistically robust latency distribution.
 
-These reporting limitations do not change the deterministic starvation
-assertions or selected-neighbor counts. They do limit interpretation of query
-work and tail latency. Any later performance comparison should rename the
-first metric to `rows_returned`, use a documented percentile convention, and
-collect SQLite VM-step/query-plan evidence before making query-cost claims.
+These semantics do not change the deterministic starvation assertions or
+selected-neighbor counts. They do limit interpretation of query work and
+tail latency. Any later performance comparison should collect SQLite VM-step
+or query-plan evidence before making database-work claims.
