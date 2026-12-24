@@ -140,3 +140,47 @@ def test_audit_event_reads_with_explicit_none_are_owner_workspace_scoped(tmp_pat
 
     events = auth.list_audit_events(workspace_id=None)
     assert [event["event_type"] for event in events] == ["owner_workspace_event"]
+
+
+
+def test_audit_event_writes_fail_closed_when_migrated_authorship_registry_is_missing(tmp_path):
+    import sqlite3
+    import pytest
+
+    database = tmp_path / "audit-missing-registry.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    with sqlite3.connect(database) as connection:
+        before = connection.execute("SELECT COUNT(*) FROM auth_audit_events").fetchone()[0]
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(PermissionError, match="authorship registry is missing"):
+        auth.record_audit_event("must_not_be_written")
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute("SELECT COUNT(*) FROM auth_audit_events").fetchone()[0]
+    assert after == before
+    with pytest.raises(PermissionError, match="authorship registry is missing"):
+        auth.list_audit_events()
+
+
+def test_audit_event_reads_hide_rows_without_matching_authorship(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "audit-orphan-authorship.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    auth.record_audit_event("attributed_event")
+    with sqlite3.connect(database) as connection:
+        event_id = connection.execute(
+            "SELECT id FROM auth_audit_events WHERE event_type = 'attributed_event'"
+        ).fetchone()[0]
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'auth_audit_events' AND resource_id = ?""",
+            (str(event_id),),
+        )
+
+    assert "attributed_event" not in {
+        event["event_type"] for event in auth.list_audit_events(limit=100)
+    }
