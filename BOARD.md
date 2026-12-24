@@ -2058,3 +2058,13 @@
 - Это SQL-shape reproduction, не вызов импортированного production `AgentRuntimeStore`; не доказывает stale result acceptance или production incident. `finish_run()` отдельно проверяет expiry. Возможный эффект — false-success heartbeat / лишняя работа после потери lease; нужны production-method тест и отдельная проверка recovery/finish гонок.
 - Изменены только benchmark, research doc и `BOARD.md` в собственной ветке. Production runtime, tests, dependencies, API/schema, auth/ACL, workflows, `main`, чужие ветки/PR не менялись. Локально выполнен точный скрипт из будущего коммита с `--repeats 5`; Ruff, repository pytest, package checks и exact-head CI пока не запускались/не подтверждены.
 - Agent 5 не выполняет merge, deploy, release, tag или workflow dispatch/rerun. Открыт один draft PR #1895 на весь batch; отдельный status-only PR не создавался.
+
+
+## Итог исследовательского батча — 2026-12-24 07:40 UTC, агент №5
+
+- Продолжено исследование SQLite writer contention для Agent Runtime heartbeat на актуальном main HEAD `d11be70fd96d98cc0ee0e61a13018a4dac45b7ad`; рабочая ветка `agent-5/research-heartbeat-lock-contention-20261224` находится на 6 commits ahead / 0 behind.
+- Повторно запущена synthetic SQL-shape матрица (5 повторов, lease 1.0 s, writer lock 0.2 / 0.8 / 1.35 s). Для current-shaped UPDATE при lock 1.35 s все 5/5 вызовов вернули rowcount=1 уже после expiry (median expiry margin около -0.433 s); lock-first control отклонил renewal во всех 5/5 случаях. При lock 0.2 / 0.8 s ложных успешных renewals не было.
+- В benchmark добавлен отдельный показатель `false_success_count`, чтобы не смешивать нулевые обновления и успешные UPDATE с уже истёкшим expiry.
+- Уточнена production boundary: heartbeat false-success не доказывает commit после expiry. Read-only tool completion повторно проверяет lease через `finish_run()`; memory proposal и finish фиксируются одной транзакцией, поэтому неуспешная fresh-time completion откатывает proposal. Подтверждённый риск — позднее обнаружение потери lease и лишняя read-only работа, а не доказанный обход финального commit guard.
+- Рекомендация: будущая коррекция должна брать SQLite write lock до чтения времени, ограничивать busy wait остатком lease budget и сохранять fresh-time `finish_run()` guard. До production adoption нужен multi-process regression против реального `AgentRuntimeStore`, включая rollback memory proposal. Runtime/tests/schema/API/auth/ACL/workflows не менялись.
+- Проверка выполнена локальным stdlib-only synthetic probe; результаты воспроизведены 5/5. Ruff, pytest, packaging и repository CI не запускались в connector-only среде. PR будет единственным research batch PR; merge/deploy/release/tag/dispatch не выполнялись.
