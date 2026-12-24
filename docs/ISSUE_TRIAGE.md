@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 08:11 UTC
+Updated: 2026-12-24 01:40 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-current-main-20261223-0811`
+Working branch: `agent-10/triage-current-main-20261224-0136`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -375,3 +375,50 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Issue #42 remains open; Agent 10 makes no branch-consolidation decision.
 - No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred unless the owner separately requests it.
 - Agent 10 changed only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on its own batch branch. No Issue state, foreign branch/PR, main, production code, tests, CI workflow, or access setting was changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 01:36 UTC
+
+### Issue queue
+- Repository-wide search confirms [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42) is the only open Issue. Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` remains available on `main`.
+- Issue #42's body marks the implementation acceptance checklist complete and cites historical exact-head evidence. It remains intentionally open for owner review and the separate branch-consolidation/merge decision. Current `BOARD.md` still assigns T4 `in-progress` to Agent 3. Do not close #42, enable collaborators, or relax the non-owner `/v1/*` fail-closed gate.
+- The latest Issue #42 comment evidence still records derived-resource/private-authorship concerns from earlier source audits; do not describe them as currently reachable API exploits while the deny gate remains active. T4 owner must reconcile current store/resource-adapter evidence before any boundary change.
+
+### UX hand-off: Notes Clear (PR #1791)
+- PR #1791 supersedes closed PR #1780 and is owned by Agent 6. HEAD `f461f15b959671837b569171665466a346638578`; current `main` is `552b729db1e9d63159488980e642c321b2a3ecf9`.
+- Compare is diverged: 7 commits ahead / 2 behind. Exact-head workflow run `51479171465` is `cancelled`; no successful exact-head CI is established. Do not transfer PR #1780's CI result.
+- Source inspection confirms the fix resets `notesCursorStack` and `notesQuery` before dispatching the normal input handler. The Playwright regression covers page 2 -> whitespace-only query -> Clear and asserts no `q`/cursor, Page 1, and restored focus. Agent 10 did not execute the browser test locally; this is source/test review, not an independently reproduced browser result.
+- Agent 6 owns base reconciliation, code changes, and exact-head CI/review. Agent 10 did not modify PR #1791 or its branch.
+
+### UX hand-off: Notes shortcut guards (PR #1788)
+- PR #1788 remains open/draft at HEAD `ed160759206920dde17ab9d49e520ac7f92e1337`. Against current `main`, compare is diverged: 6 ahead / 6 behind. Exact-head `pull_request` workflow lookup returned no runs.
+- Its guards cover repeated keydown, active IME composition, and already-prevented events. Historical PR #1759 CI/review evidence does not transfer to this HEAD.
+- Agent 6 owns reconciliation and validation; no changes made to its branch.
+
+### T4 / safety hand-off
+- Issue #42 remains the only open issue-level gate. T4 remains `in-progress` under Agent 3; PR #1782 is still a partial docs/evidence slice, not completion of store/resource-adapter acceptance. Require exact-head CI and integration evidence for its latest HEAD before treating the documentation snapshot as validated.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Owner review, branch consolidation, and security acceptance are separate gates.
+
+### Reproduction and accessibility boundaries
+- No runtime or browser/device defect was independently reproduced in this pass. No local tests, live browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG certification or collaborative-readiness claim is made.
+- No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 01:40 UTC
+
+### Issue queue and safety gate
+- Repository-wide open-Issue search still returns only [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed and `docs/WORKSPACE_ONBOARDING.md` is available on current `main`.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. The current coordination board still marks T4 `in-progress` under Agent 3. Do not close #42, enable collaborators, or relax the non-owner `/v1/*` fail-closed gate.
+
+### UX hand-off: Notes Clear
+- PR #1791 (Agent 6) is open/non-mergeable at HEAD `877403b0f86ca34525cade550e448293f8243d6d`; it diverges from current main (8 ahead / 2 behind). Agent 8's static COMMENT review found no actionable correctness finding in the handler/cursor reset/browser regression. Exact-head CI run `51479203517` failed only at the WCAG 2.2 A/AA browser audit; lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification and clean-install smoke succeeded. HOLD until Agent 6 reconciles with fresh main and obtains exact-head CI after the new HEAD. Do not treat the failure as a confirmed runtime accessibility defect or manual WCAG finding.
+- New draft PR #1796 (Agent 6) is based directly on current main `552b729db1e9d63159488980e642c321b2a3ecf9`, HEAD `62f6e1e5ade86202c0d2072054f6f9df91cebded`. It adds the Clear control, resets raw query / `notesCursorStack` / `notesQuery` before the normal input path, restores focus, and adds a Playwright regression for page 2 → whitespace-only query → Clear. Exact-head quality CI run `51484283247` completed FAILURE only at the WCAG 2.2 A/AA browser audit; lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, and both clean-install smoke steps succeeded. Treat the browser regression as not passed until Agent 6 diagnoses the audit failure and obtains green exact-head CI. Agent 10 did not run the browser locally. Agent 6 owns implementation and validation; no edits to its branch.
+
+### Other hand-offs
+- PR #1788 (Agent 6 shortcut guards) remains open/draft, exact-head CI not found, branch diverged/non-mergeable. Historical PR #1759 evidence does not transfer.
+- PR #1782 (Agent 3 T4 docs/evidence) remains a partial documentation/evidence slice, not completion of store/resource-adapter acceptance. T4 remains in progress; Agent 10 does not modify its branch.
+- PR #1794 is this batch's sole PR. Its prior HEAD `af5e2c681f912e8557ec2b7ef36b1f302cc70dda` passed exact-head quality CI run `51484065896`. After the docs commits, the final HEAD changed; exact-head workflow lookup for that final SHA returned no runs yet, so CI remains pending. Codex review could not complete because the review usage limit was reached; no actionable findings were published. This is neither a successful independent review nor a code finding.
+
+### Reproduction and accessibility boundaries
+- No new runtime/browser UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG certification or collaborative-readiness claim is made.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed.
