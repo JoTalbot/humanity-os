@@ -87,6 +87,10 @@ def summarize(values: list[dict[str, object]]) -> dict[str, object]:
         "runs": len(values),
         "successful": len(successful),
         "rowcount_zero": sum(item["rowcount"] == 0 for item in successful),
+        "false_success_count": sum(
+            item["rowcount"] == 1 and bool(item["expired_on_return"])
+            for item in successful
+        ),
         "expired_on_return": sum(bool(item["expired_on_return"]) for item in successful),
         "median_expiry_margin_seconds": margins[mid],
         "median_total_wait_seconds": waits[mid],
