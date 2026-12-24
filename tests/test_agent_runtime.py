@@ -1371,3 +1371,87 @@ def test_agent_runtime_event_writes_fail_closed_without_current_authorship_regis
     assert runs == [(run_id, "running", None, None)]
     assert len(events) == 1
     assert store.list_events(run_id=run_id, principal_id=None) == []
+
+
+def test_agent_runtime_bootstrap_completes_before_authorship_migration(tmp_path):
+    database = tmp_path / "partially-migrated.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL
+            )"""
+        )
+
+    app = create_app(str(database), allow_unauthenticated_local=True)
+
+    assert app.state.agent_runtime is not None
+    with sqlite3.connect(database) as connection:
+        migration = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 5"
+        ).fetchone()
+        authorship = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+    assert migration == ("resource_authorship_registry",)
+    assert authorship is not None
+
+
+def test_agent_runtime_recovery_fails_closed_on_mismatched_authorship_migration_marker(
+    tmp_path,
+):
+    database = tmp_path / "malformed-authorship-migration.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (5, ?, ?)",
+            ("unexpected_registry_name", "2026-12-24T00:00:00+00:00"),
+        )
+        connection.execute(
+            """CREATE TABLE agent_runs (
+                id TEXT PRIMARY KEY,
+                agent_id TEXT NOT NULL,
+                tool_name TEXT NOT NULL,
+                status TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                finished_at TEXT,
+                input_digest TEXT NOT NULL,
+                result_digest TEXT,
+                error_code TEXT,
+                workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
+                initiating_principal_id TEXT,
+                worker_id TEXT,
+                lease_expires_at TEXT
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO agent_runs(
+                   id, agent_id, tool_name, status, started_at, input_digest,
+                   workspace_id, worker_id, lease_expires_at
+               ) VALUES (
+                   'expired-run', 'researcher', 'documents.search', 'running',
+                   '2026-12-23T00:00:00+00:00', ?, 'workspace:local-owner',
+                   'worker:expired', '2020-01-01T00:00:00+00:00'
+               )""",
+            ("a" * 64,),
+        )
+
+    with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
+        AgentRuntimeStore(database)
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, finished_at, error_code FROM agent_runs WHERE id = 'expired-run'"
+        ).fetchone()
+        events = connection.execute("SELECT id, run_id FROM agent_events").fetchall()
+
+    assert run == ("running", None, None)
+    assert events == []
+
