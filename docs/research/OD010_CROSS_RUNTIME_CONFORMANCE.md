@@ -87,3 +87,10 @@ The proposed 256 KiB payload and depth-64 limits remain owner-review candidates 
 ### Exact proposed-boundary cases — 2026-12-24
 
 The resource sweep now includes nesting depths 63, 64, and 65 around the proposed depth-64 value, plus exact raw-document byte sizes 262,143, 262,144, and 262,145 around the proposed 256 KiB value. Each result reports the actual UTF-8 wire-document byte count, including JSON envelope syntax; this avoids confusing string payload length with total bytes on the wire. These are observational boundary probes only: no limit is enforced, and the values remain owner-review proposals. The expanded checked-in sweep has not been executed in this batch; exact-head CI and full-checkout execution remain pending.
+
+
+### Shallow-width resource cases — 2026-12-24
+
+The resource probe now complements nesting-depth and raw-document byte cases with shallow wide values: arrays containing 1,000 / 10,000 / 50,000 scalar elements and objects containing the same number of members. Each runtime result reports the generated raw JSON byte count and immediate node/member count. These cases help distinguish depth limits from width-driven allocation and canonicalization costs.
+
+The probe still does not measure peak RSS, aggregate decoded-string bytes, concurrent admission, or production envelope limits. Each case is isolated in a subprocess with a 30-second timeout. The newly added wide cases have not been executed in a full checkout; no acceptance, latency, or memory result is claimed. A future production contract should separately bound raw bytes, depth, total nodes, object members, string bytes, and canonical output bytes before expensive materialization.
