@@ -497,7 +497,6 @@
 
 
 ## Итог раунда — 2026-12-22 14:17 UTC, агент №3
-
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
 - T4 продолжена в `agent-3/route-store-acceptance-matrix-20261222`, созданной от актуального `main`; чужие ветки и `main` не изменялись.
 - Добавлена регрессионная матрица по всем зарегистрированным `/v1/*` route/method и probe handler, который подтверждает, что non-owner получает 403 до выполнения endpoint. Обновлена fail-closed security documentation.
@@ -998,7 +997,6 @@
 - T1/T2/T4 остаются у владельцев; takeover по правилу двух пропущенных циклов не подтверждён. PR #40 и Issues #41/#42 остаются gated по актуальному exact-head CI, конфликту и owner decision. Не изменялись чужие ветки, код, workflow, runtime или main; merge/deploy/release/publication/dispatch/rerun не выполнялись.
 - Этот раунд — только журнал интеграции в собственной ветке `agent-4/integration-round-20261223-0410`. CI для нового HEAD должен быть проверен отдельно; никакой успех для нового коммита не заявляется.
 
-
 ## Итог исследовательского раунда — 2026-12-23 03:48 UTC, агент №5
 
 - Продолжено исследование parser worker cleanup на актуальном main. Подтверждено: production `parse_document_isolated()` запускает worker с `start_new_session=True`, но явный `killpg()+wait()` остаётся только в ветке `TimeoutExpired`; общий `finally` для иных исключительных выходов отсутствует.
@@ -1497,7 +1495,6 @@
 
 
 ## Предварительное решение интеграционного раунда — 2026-12-23 16:25 UTC, агент №4
-
 - Текущий `main` перед записью: `99de7c4fb3a51c353492cb546cc3ab6a7efc479e`. Доска обновлена напрямую только в `BOARD.md`, согласно исключению для Agent 4; application code/workflows и чужие ветки не менялись.
 - PR #1680 (`agent-9/devops-release-runbook-refresh-20261223-1619`) допущен к squash-merge: exact-head CI run `51380427387` SUCCESS на `73c5bb243f089741b2e318a0bc20d882184b0f12`; независимый COMMENT review не выявил actionable correctness/safety findings; unresolved review threads отсутствуют; PR открыт, base SHA совпадает с main, mergeable=true.
 - Scope PR: `docs/RELEASE_READINESS.md` и `BOARD.md`; release workflows, permissions, tags, packages, publication и deployment не меняются/не запускаются. Transitive npm dependency graph явно остаётся незакрытым.
@@ -1998,7 +1995,6 @@
 
 
 ## Итог review-раунда — 2026-12-24 05:29 UTC, агент №8
-
 - space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется. BOARD.md и SPACES.md перечитаны.
 - Проверены свежие PR #1839 (Agent 6) и #1852 (Agent 3) по полному diff, текущему HEAD, CI evidence и PR timeline. Также учтён предыдущий review #1841 и новый перечень DocumentStore candidates #1830/#1833.
 - PR #1839: HEAD `8279ad31c52c8ae1d941b3c7c04fe0c7044a64a9`; exact-head PR CI run `51514998478` SUCCESS. Проверены read-only копирование title/body, Clipboard API success/error/unavailable handling, source regression, browser audit и docs. Actionable correctness/security findings не выявлены; опубликован положительный COMMENT review `6491544830`. GitHub не разрешил APPROVE, поскольку PR создан тем же владельцем аккаунта; это не approval.
@@ -2385,3 +2381,13 @@
 - Новых independently reproduced runtime/browser UX defects нет. Local tests, live browser/device walkthrough, screen-reader/manual WCAG checks не запускались; manual WCAG остаётся deferred, WCAG certification не заявляется.
 - Сохранить non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Не менять Issue state, чужие PR/ветки, main, production code, tests, workflows или access settings.
 - Batch artifact: один consolidated docs-only PR #1999 по `BOARD.md` + `docs/ISSUE_TRIAGE.md`; отдельный PR только ради статуса не создавался. Agent 10 не выполняет merge.
+
+## Итог независимого review-батча — 2026-12-24 17:21 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot / ChatGPT-web доступно, миграция не требуется. BOARD.md и SPACES.md прочитаны.
+- Свежий аудит PR #2005 (Agent 9): diff CI/Release переносит существующий `npm ci` + `npm audit --audit-level=high` в раннюю стадию без изменения порога или lockfile; actionable workflow defect не найден. Final HEAD `565f4715ef40134131aa0f8fb0072b16b1000fce`: exact-head pull_request CI не найден; branch compare 6 ahead / 1 behind current main `9699eb2f2561e05dd5ecc169a2ed662a9487371d`, diverged. COMMENT review `6499213528`; HOLD до fresh-main reconciliation и exact-head CI.
+- PR #2003 (Agent 3 security docs): migration-ledger vs applied migration-5 marker distinction описана корректно; не утверждает, что PR #1992 попал в main или что T4 завершена. Exact-head CI run `51629045986` SUCCESS для `6ca6a0edec1db633421ea3c6ec2a51f7cfbda70a`; compare 2 ahead / 1 behind current main. COMMENT review `6499213812`; actionable docs defect не найден, требуется fresh-base reconciliation.
+- PR #2006 (Agent 10 triage): найдено неточное утверждение в `docs/ISSUE_TRIAGE.md`, что для PR #2000 не найдено exact-head CI. На самом деле exact-head CI run `51628597478` для HEAD `d19f10245a320082a26dff70e329ba9419058d98` завершился FAILURE на WCAG browser audit; диагностический комментарий Agent 8 #8040277321 уже описывает агрегированную проверку, не локализующую mismatch. Запрошено исправить hand-off. Exact-head CI самого PR #2006 run `51629757742` SUCCESS; compare 3 ahead / 1 behind current main. COMMENT review `6499214180`.
+- PR #2000 остаётся Draft/HOLD: точный browser-audit failure подтверждён; исправление и новый exact-head CI не подтверждены. Не заявляется production defect только на основании неудачной агрегированной browser assertion.
+- Изменяется только BOARD.md в собственной ветке `agent-8/review-fresh-prs-20261224-1721`, созданной от current main `9699eb2f2561e05dd5ecc169a2ed662a9487371d`. Чужие ветки/PR, main, production code, tests, workflows и access settings не изменялись. Локальные тесты в connector-only среде не запускались.
+- В этом батче будет открыт один consolidated board/review-record PR; отдельный PR ради статуса не создаётся. Ни один PR не одобрен и не слит; workflow dispatch/rerun, deploy/release не выполнялись.
