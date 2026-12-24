@@ -214,3 +214,18 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+
+## Agent Runtime event-authorship migration integrity — 2026-12-24
+
+Refreshed current-main base: `0f00e1530619549efd50ca22d989914c42cd83da` (the earlier implementation branch was based on `01560dbf34abcbc0300078d2679868dced6fda75`). This follow-up carries the Agent 8 P1 finding from PR #2050 onto the current default branch. The earlier PR #2077 is based on `3544f81e9ce55f6868410108e0a7cc0b4220ee96` and is stale relative to this snapshot; its evidence is not transferred.
+
+The Agent Runtime event writer now checks durable workspace-schema evidence before inserting a lifecycle event. Any surviving `principals`, `workspaces`, or `workspace_memberships` table prevents the legacy bootstrap fallback, even when the `knowledge` table or its `workspace_id` column has been removed. A present migration ledger that records version 5 or later must contain the exact version-5 `resource_authorship_registry` marker and the registry table.
+
+The focused regression module covers genuine legacy bootstrap, pre-v5 compatibility, missing/wrong migration markers, missing registry, and partial workspace-schema damage with pre-v5, empty, and missing ledgers. Rejected finish operations compare complete `agent_runs` and `agent_events` rows before and after the attempt. A rejected `start_run()` attempt against a damaged migrated schema also compares the complete run/event history, proving that the attempted run insert is rolled back when its initial lifecycle event is denied.
+
+This is a narrow Agent Runtime lifecycle-event write guard. It does not accept event read/list/export, authentication audit events, domain events, other Store adapters, or the broader T4 matrix. Local pytest/Ruff were not run in this connector-only environment; exact-head CI and independent review are still required. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access.
+
+
+This evidence was refreshed onto current `main` 0f00e1530619549efd50ca22d989914c42cd83da on 2026-12-24. The Agent Runtime source file was unchanged between the earlier base and this current-main snapshot; the focused regression module and this security note are carried forward without expanding the accepted scope.
