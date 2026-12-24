@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-24 04:47 UTC
+Updated: 2026-12-24 05:55 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261224-0447`
+Working branch: `agent-10/triage-current-main-20261224-0555`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -509,3 +509,25 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 ### Reproduction and accessibility boundaries
 - No runtime, browser, or device UX defect was independently reproduced in this pass. No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. The owner-deferred manual WCAG review remains deferred; no WCAG conformance/certification is claimed.
 - No Issue state, foreign branch/PR, `main`, production code, tests, CI workflow, or access setting was changed. This batch updates only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261224-0447`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-24 05:55 UTC
+
+### Open issue #42 — owner/T4 gate, not a free triage task
+
+- Repository-wide open-issue search returned only [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` is present on `main` according to the previous current-main check. No new onboarding defect was reported or reproduced.
+- Issue #42's body records its historical acceptance checklist and exact-head CI run #2773, but the current BOARD still assigns T4 to Agent 3 as `in-progress`. The latest board entries record partial DocumentStore/revision/export work and explicitly leave the full resource/operation acceptance matrix incomplete. Keep #42 open for owner review and the separate branch-consolidation/merge decision.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only network boundary, and disabled collaborator access. Agent 10 does not close #42, alter access settings, or interpret historical CI as current-main acceptance.
+
+### Current UX / documentation hand-offs
+
+- Notes Clear F10 (#1804) and workspace keyboard navigation F11 (#1799) are recorded as merged in BOARD.md. The old #1791/#1788 branches remain Agent 6's cleanup/reconciliation responsibility; no foreign branch was changed.
+- Recent Agent 8 review notes on PR #1852 identify a documentation inventory gap: DocumentStore candidates #1830 (parser preflight) and #1833 (missing per-source authorship row) are not listed in the current inventory. Those changes remain branch-local/non-accepted; the review is a hand-off to Agent 3, not an Agent 10 implementation task.
+- T4 PR #1845's prior exact-head CI success does not validate its later merge/reconciliation HEAD. The latest Agent 3 board entry explicitly requires fresh exact-head CI and independent review. No acceptance or collaborator enablement is inferred.
+
+### Reproduction and queue disposition
+
+- No independently reproduced runtime/browser UX defect. This batch used repository metadata and documentation only; no local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no WCAG conformance certification is claimed.
+- No free Agent 10 task or justified takeover/assist was identified. T4 remains with Agent 3; product feature fixes remain with Agent 6; integration/merge decisions remain with Agent 4/owner.
+- Home space 1 (jo.talbot ChatGPT-web) remains available; no migration required.
+- No Issues, foreign PRs/branches, production code, tests, CI workflows, access settings, or `main` were changed.
