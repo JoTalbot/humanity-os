@@ -232,3 +232,20 @@ authentication audit/domain-event family or any other T4 adapter. Exact-head CI
 and independent review remain required. Keep non-owner `/v1/*` access
 fail-closed, the loopback-only network boundary, and collaborator access
 disabled until the complete resource/operation matrix is accepted.
+
+## Agent Runtime migration-ledger integrity
+
+The Agent Runtime event guard distinguishes an in-progress bootstrap from a damaged
+migration ledger. A ledger with no migration at version 5 or later may still be
+waiting for the coordinated migration runner, so startup can complete. Once any
+version 5-or-later entry exists, the exact version-5 marker
+`resource_authorship_registry` must also exist and match; a later migration row
+does not excuse a missing or malformed version-5 marker. After that boundary,
+the `resource_authorship` table is mandatory. Missing or inconsistent metadata
+denies run/event mutations before state changes or event insertion.
+
+The regression `tests/test_agent_runtime.py::test_agent_runtime_recovery_fails_closed_when_later_migration_exists_but_v5_marker_is_missing`
+covers a later-version-only ledger and verifies the expired run remains unchanged
+and no event is appended. This is a narrow Agent Runtime integrity guard, not
+acceptance of the broader audit/domain-event or T4 resource matrix.
+
