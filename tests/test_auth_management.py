@@ -140,3 +140,31 @@ def test_audit_event_reads_with_explicit_none_are_owner_workspace_scoped(tmp_pat
 
     events = auth.list_audit_events(workspace_id=None)
     assert [event["event_type"] for event in events] == ["owner_workspace_event"]
+
+
+def test_audit_event_reads_and_writes_fail_closed_without_workspace_scope(tmp_path):
+    import sqlite3
+
+    import pytest
+
+    database = tmp_path / "audit-missing-workspace-scope.sqlite3"
+    auth = AuthStore(database)
+    create_app(str(database))
+    auth.record_audit_event("before_scope_loss", "sentinel")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("ALTER TABLE auth_audit_events DROP COLUMN workspace_id")
+        before = connection.execute(
+            "SELECT id, occurred_at, event_type, subject FROM auth_audit_events ORDER BY id"
+        ).fetchall()
+
+    with pytest.raises(PermissionError, match="workspace scope is unavailable"):
+        auth.list_audit_events(workspace_id="workspace:local-owner")
+    with pytest.raises(PermissionError, match="workspace scope is unavailable"):
+        auth.record_audit_event("must_not_be_written", "sentinel")
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT id, occurred_at, event_type, subject FROM auth_audit_events ORDER BY id"
+        ).fetchall()
+    assert after == before
