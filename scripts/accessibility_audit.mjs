@@ -449,6 +449,44 @@ async function verifySourceClipboard() {
   console.log("Browser clipboard regression passed: provenance copy, permission denial and unavailable API.");
 }
 
+async function verifyNoteClipboard() {
+  const title = "Clipboard note regression fixture";
+  const content = "Copying a note should preserve its exact title and body.";
+  await page.locator('[data-tab="notes"]').click();
+  await page.locator("#tab-notes").waitFor({ state: "visible" });
+  await page.locator("#note-form").waitFor({ state: "visible" });
+  await page.locator("#note-title").fill(title);
+  await page.locator("#note-content").fill(content);
+  const createResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/v1/knowledge") && response.request().method() === "POST"
+  );
+  await page.locator("#note-form button[type='submit']").click();
+  await createResponsePromise;
+  const noteCard = page.locator("#notes-list article").filter({ hasText: title });
+  await noteCard.waitFor({ state: "visible" });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async value => { window.__noteClipboardPayload = value; } } });
+  });
+  await noteCard.getByRole("button", { name: "Copy note" }).click();
+  const copied = await page.evaluate(() => window.__noteClipboardPayload);
+  if (copied !== title + "\n\n" + content || !(await page.locator("#status-message").innerText()).includes("Note copied.")) {
+    throw new Error("Copy note did not preserve the exact title and body or announce success.");
+  }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("Clipboard permission denied by test."); } } });
+  });
+  await noteCard.getByRole("button", { name: "Copy note" }).click();
+  if (!(await page.locator("#status-message").innerText()).includes("Clipboard permission denied by test.") || !(await noteCard.isVisible())) {
+    throw new Error("Clipboard denial did not preserve the Notes list.");
+  }
+  await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }); });
+  await noteCard.getByRole("button", { name: "Copy note" }).click();
+  if (!(await page.locator("#status-message").innerText()).includes("Clipboard access is unavailable in this browser context.") || !(await noteCard.isVisible())) {
+    throw new Error("Unavailable Clipboard API did not preserve the Notes list.");
+  }
+  console.log("Browser Notes clipboard regression passed: exact content, permission denial and unavailable API.");
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
@@ -465,6 +503,7 @@ try {
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
+  await verifyNoteClipboard();
 
   for (const [tab, label] of [
     ["notes", "notes"],
