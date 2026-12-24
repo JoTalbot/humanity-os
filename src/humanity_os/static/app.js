@@ -44,8 +44,10 @@ function downloadNoteRevisionAsMarkdown(revision){
  const title=snapshot.title||"Untitled";
  const filenameBase=title.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,80)||"knowledge-note";
  const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
+ const revisionNumber=Number(revision.revision);
+ const safeRevision=Number.isSafeInteger(revisionNumber)&&revisionNumber>0?String(revisionNumber):"unknown";
  const markdown="# "+title+"\n\n"+
-  "- Revision: "+singleLine(revision.revision)+"\n"+
+  "- Revision: "+singleLine(safeRevision)+"\n"+
   "- Actor: "+singleLine(revision.actor)+"\n"+
   "- Created: "+singleLine(revision.created_at)+"\n"+
   "- Change reason: "+singleLine(revision.change_reason)+"\n\n"+
