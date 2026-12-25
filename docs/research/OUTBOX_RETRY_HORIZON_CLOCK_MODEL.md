@@ -14,7 +14,7 @@ For each immutable Outbox operation, persist:
 
 - `first_submission_at_utc`: allocated and committed before the first network attempt. Recording it before send is intentionally conservative: a crash before transmission consumes some of the retention budget rather than extending it.
 - `automatic_retry_deadline_utc`: immutable deadline, no later than `first_submission_at_utc + retention_lower_bound - safety_margin`.
-- `last_observed_utc`: durable high-water mark updated transactionally when evaluating or scheduling a retry.
+- `last_observed_utc`: durable high-water mark updated transactionally when evaluating or scheduling a retry. This value is mandatory; missing evidence must stop automatic retries.
 - `max_clock_skew`: an explicit, operationally bounded clock-error assumption for the worker fleet.
 - Exact capability provenance: provider, API version, endpoint, account/merchant, region, side-effect type, documented retention lower bound, safety margin, source/version, and verification state.
 
@@ -26,12 +26,12 @@ Let:
 
 - `D` be the persisted retry deadline;
 - `N` be the worker's current timezone-aware UTC wall-clock reading;
-- `H` be the persisted maximum previously observed UTC reading;
+- `H` be the mandatory persisted maximum previously observed UTC reading;
 - `S` be the maximum permitted worker clock skew.
 
 Compute `effective_now_upper_bound = max(N, H) + S`. Permit an automatic retry only when all capability and identity evidence is present, the persisted deadline is no later than the calculated provider horizon, no clock rollback exceeds the configured bound, and `effective_now_upper_bound < D`.
 
-Fail closed when the deadline/capability is missing, timestamps are naive or invalid, the configured retention does not exceed its safety margin, the stored deadline exceeds the capability-derived limit, or the clock moves backward beyond its bound. A forward jump may stop retries early; that is an availability cost, not a duplicate-side-effect risk.
+Fail closed when the deadline, capability, or high-water mark is missing; timestamps are naive or invalid; the configured retention does not exceed its safety margin; the stored deadline exceeds the capability-derived limit; or the clock moves backward beyond its bound. A forward jump may stop retries early; that is an availability cost, not a duplicate-side-effect risk.
 
 The high-water mark must be shared and durable across workers. A process-local cache is insufficient. The production implementation must update/read it under the same coordination discipline as the retry claim, and must never lower it.
 
@@ -46,7 +46,7 @@ The high-water mark must be shared and durable across workers. A process-local c
 
 ## Prototype
 
-`benchmarks/probe_outbox_retry_clock.py` is a standard-library-only decision model. It exercises ten deterministic cases: normal in-window retry, conservative expiry boundary, unknown retention, missing deadline, excessive backward clock jump, forward clock jump, naive timestamp, and a persisted deadline later than the provider capability permits.
+`benchmarks/probe_outbox_retry_clock.py` is a standard-library-only decision model. It exercises eleven deterministic cases, including missing high-water evidence, normal in-window retry, conservative expiry boundary, unknown retention, missing deadline, excessive backward clock jump, forward clock jump, naive timestamp, a persisted deadline later than the provider capability permits, and invalid negative clock-skew/safety-margin configuration.
 
 Run with `python benchmarks/probe_outbox_retry_clock.py`. The probe is not wired into the application and does not model SQLite transaction races, NTP/VM clock behavior, provider requests, or a real worker fleet.
 
@@ -65,7 +65,7 @@ Before this policy can be used by a real adapter:
 ## Evidence and limits
 
 - The provider matrix is documentation-backed, not sandbox-verified.
-- This prototype was executed locally and its ten deterministic assertions passed.
+- The original prototype was executed locally and its ten deterministic assertions passed; the added missing-high-water regression is included in this assist branch and still requires CI execution.
 - No repository checkout, repository pytest/Ruff, SQLite multi-process test, provider sandbox/live call, load benchmark, runtime, or delivery was performed.
 - No production source, schema, tests, workflow, Issue, access policy, deployment, release, or `main` branch is changed by this research.
 - Agent 5 does not merge.
