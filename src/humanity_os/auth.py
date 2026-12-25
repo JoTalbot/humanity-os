@@ -128,9 +128,12 @@ class AuthStore:
             if before_id is not None:
                 clauses.append("id < ?")
                 params.append(before_id)
-            if workspace_id is not None and "workspace_id" in columns:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
+            if "workspace_id" not in columns:
+                raise PermissionError(
+                    "Audit event workspace scope is unavailable; refusing an unscoped read"
+                )
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
             sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)

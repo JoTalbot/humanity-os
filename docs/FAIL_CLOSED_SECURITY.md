@@ -257,3 +257,20 @@ The current default-branch HEAD for this refresh is `231c70ada005f86333130746c85
 Validation is specific to PR #2122's exact HEAD: CI run `51698489523` completed SUCCESS. Its quality job passed lint, JavaScript syntax, tests, dependency audit, wheel/source builds, distribution verification, packaged-app smoke tests, and the automated WCAG 2.2 A/AA browser audit. Agent 8 left COMMENT review `6502901055` on the same HEAD and reported no new actionable defect. Local tests and manual keyboard/screen-reader review were not performed in this connector-only batch; the automated audit is not a WCAG conformance certification.
 
 PR #2118 remains a separate open proposal and must not inherit PR #2122's CI/review evidence. The merged guard is one narrow Agent Runtime lifecycle-write integrity slice only. Agent Runtime read/list/export, authentication audit, domain events, other Store adapters, and the broader resource/operation matrix remain pending or partial. Do not mark T4 complete or relax the non-owner `/v1/*` deny gate, loopback-only networking, or disabled collaborator access based on this change.
+
+## Authentication audit reads require an intact workspace scope — 2026-12-25
+
+`AuthStore.list_audit_events()` must never return audit rows without applying
+the selected workspace predicate. If the `auth_audit_events.workspace_id`
+column is missing or the schema is damaged after initialization, the read
+raises `PermissionError` instead of silently omitting the scope filter. The
+normal `workspace_id=None` call remains scoped to `OWNER_WORKSPACE_ID`; it is
+not interpreted as permission to issue an unscoped query.
+
+The focused regression seeds owner and foreign-workspace audit rows, removes
+the scope column after store initialization, and asserts that listing is
+denied. This protects the authentication-audit read boundary only; it does
+not accept audit writes, other audit consumers, or the full T4 resource/
+operation matrix. Keep non-owner `/v1/*` access fail-closed, networking
+loopback-only, and collaborator access disabled until the complete acceptance
+matrix is independently validated.
