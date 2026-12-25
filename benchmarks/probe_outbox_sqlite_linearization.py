@@ -147,8 +147,8 @@ def _attempt_cleanup(action, errors):
         return False, None
 
 
-def _cleanup_processes(workers, result_reader, result_writer) -> None:
-    """Bound child cleanup and close both pipe ends without a feeder thread."""
+def _cleanup_processes(workers, result_pipes) -> None:
+    """Bound child cleanup and close every per-worker pipe endpoint."""
     cleanup_errors = []
     unreaped = []
     started = []
@@ -196,8 +196,9 @@ def _cleanup_processes(workers, result_reader, result_writer) -> None:
 
     # multiprocessing.Queue has an unbounded feeder-thread join. A one-round
     # diagnostic pipe has no feeder thread and therefore no hidden join wait.
-    for connection in (result_reader, result_writer):
-        _attempt_cleanup(connection.close, cleanup_errors)
+    for result_reader, result_writer in result_pipes:
+        _attempt_cleanup(result_reader.close, cleanup_errors)
+        _attempt_cleanup(result_writer.close, cleanup_errors)
 
     if unreaped:
         cleanup_errors.append(
@@ -226,22 +227,23 @@ def run_contention(
             database = str(pathlib.Path(directory) / f"race-{index}.sqlite")
             initialize(database)
             start = context.Event()
-            result_reader, result_writer = context.Pipe(duplex=False)
             actions = ("claim", "revoke") if index % 2 == 0 else ("revoke", "claim")
+            result_pipes = [context.Pipe(duplex=False) for _ in actions]
             workers = [
                 context.Process(
                     target=process_target,
-                    args=(database, action, start, result_writer),
+                    args=(database, action, start, result_pipes[position][1]),
                 )
-                for action in actions
+                for position, action in enumerate(actions)
             ]
             try:
                 for worker in workers:
                     worker.start()
-                result_writer.close()
+                for _, result_writer in result_pipes:
+                    result_writer.close()
                 start.set()
                 outcomes = []
-                for _ in workers:
+                for result_reader, _ in result_pipes:
                     if not result_reader.poll(result_timeout):
                         raise Empty
                     outcomes.append(result_reader.recv())
@@ -288,7 +290,7 @@ def run_contention(
                 else:
                     raise AssertionError(f"unsafe terminal state after race: {state}")
             finally:
-                _cleanup_processes(workers, result_reader, result_writer)
+                _cleanup_processes(workers, result_pipes)
     return {"rounds": rounds, "claim_wins": claim_wins, "revoke_wins": revoke_wins}
 
 
