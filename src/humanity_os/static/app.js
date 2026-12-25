@@ -449,6 +449,7 @@ $("#proposal-next").addEventListener("click",()=>{if(proposalNextCursor){proposa
 $("#memory-prev").addEventListener("click",()=>{if(memoryCursorStack.length>1){memoryCursorStack.pop();loadMemory().catch(error=>notify(error.message,true));}});
 $("#memory-next").addEventListener("click",()=>{if(memoryNextCursor){memoryCursorStack.push(memoryNextCursor);loadMemory().catch(error=>notify(error.message,true));}});
 $("#refresh-security").addEventListener("click",()=>loadSecurity().catch(error=>notify(error.message,true)));
+$("#export-workspace").addEventListener("click",()=>downloadWorkspaceExport());
 $("#revoke-other-sessions").addEventListener("click",async()=>{
  if(!window.confirm("Sign out every other active browser session? This browser will remain signed in."))return;
  try{const result=await api("/auth/sessions/others",{method:"DELETE"});notify("Revoked "+result.revoked+" other session(s).");await loadSecurity();}catch(error){notify(error.message,true);}

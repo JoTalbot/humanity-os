@@ -254,6 +254,7 @@ def test_workspace_export_download_is_available_and_preserves_the_export_respons
     assert 'id="export-workspace"' in html
     assert "complete JSON backup" in html
     assert 'api("/v1/workspace/export")' in script
+    assert '$("#export-workspace").addEventListener("click",()=>downloadWorkspaceExport());' in script
     assert 'link.download="humanity-os-workspace-export.json"' in script
     assert 'notify("Workspace backup downloaded.")' in script
     assert "URL.revokeObjectURL(url)" in script
