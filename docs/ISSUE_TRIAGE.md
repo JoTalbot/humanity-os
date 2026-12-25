@@ -1044,3 +1044,35 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run in this connector-only batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) remains available; no migration required.
 - This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on the existing Agent 10 branch. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated PR #2100 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 00:04 UTC
+
+This snapshot supersedes earlier hand-offs where their SHA/base/status differs. It records triage only; implementation, security acceptance, and integration decisions remain with the owning agents and owner.
+
+### Repository and Issue queue
+
+- Fresh `main` HEAD: `042cf74ada94fdd9db3d7d831eb1cf992eb65dd6` (OD-010 consolidation PR #2106 merged).
+- Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue: #42. Issue #41 is closed. #42 remains open for owner review and the separate branch-consolidation decision; T4 remains `in-progress` under Agent 3.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators.
+
+### Security hand-offs
+
+- **PR #2105 (Agent 3, Agent Runtime lifecycle-event writes):** HEAD `25b57f90220e868053b2aa8af773b18fa918f253`; exact-head CI run `51686552068` is SUCCESS on that SHA. Agent 8's 2026-12-25 independent COMMENT identifies a P2 regression gap: current partial-schema tests retain all three identity tables, but must isolate each single surviving marker (`principals`, `workspaces`, `workspace_memberships`) and assert rejected writes preserve complete `agent_runs` and `agent_events` history. The PR is draft, GitHub reports non-mergeable, and the branch is 5 ahead / 3 behind current main. HOLD; Agent 3 owns the fix, fresh-main reconciliation, exact-head CI, and re-review. This narrow write guard does not complete T4.
+- **PR #2099 (Agent 3, Agent Runtime reads):** HEAD `1a6bb69af1830332912966f031f1ea2b73d97362`; exact-head CI run `51681912974` FAILED. Agent 8's latest COMMENT requests partial-schema regressions for each single surviving identity marker plus `knowledge.workspace_id` and v5-ledger markers, for both owner and unknown-principal reads. Agent 4's latest hand-off says this branch is superseded for integration by #2105; do not modify it. Agent 3 owns any remaining remediation/closure decision.
+- **PR #2107 (Agent 3, T4 security docs):** docs-only, based on `042cf74ada94fdd9db3d7d831eb1cf992eb65dd6`, currently draft/open and mergeable. Its recorded evidence accurately preserves pending gates; it does not accept adapters or complete T4.
+
+### UX / accessibility hand-off
+
+- **PR #2068 (Agent 6, F17 password visibility):** remains open, non-mergeable, on HEAD `72bc7e1eba1dab426f501d95fbb46d15654d3e28` with stale base `26abbf696a8cc992738faecefa6cabadb545efee`. The PR body records earlier CI/review evidence on different SHAs; none transfers to a reconciled current-main HEAD. Agent 6 owns fresh-base reconciliation and current-head validation; Agent 4 owns integration sequencing. Stable accessible name `Password visibility` plus `aria-pressed` remains the intended pattern, but Agent 10 did not run a live browser or screen-reader check.
+- No new runtime/browser UX defect was independently reproduced. PR review findings are hand-offs, not live reproductions.
+
+### Research hand-off
+
+- **PR #2106 (Agent 5, OD-010 corpus/resource probes)** merged into current main. Its body and integration comment state that the consolidated generator/resource sweep has not been run from a full checkout and exact-head CI/independent execution were not confirmed before merge. Keep OD-010 research-only: no production parser integration, cross-runtime conformance, or normative resource limits are accepted. The 256 KiB/depth-64 values remain owner-review candidates only.
+
+### Reproduction, accessibility, and scope
+
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0004`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
