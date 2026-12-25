@@ -51,6 +51,39 @@ async function audit(label) {
   }
 }
 
+async function verifyPasswordVisibility(fieldId) {
+  const input = page.locator("#" + fieldId);
+  const toggle = page.locator('button[aria-controls="' + fieldId + '"]');
+  if (await input.getAttribute("type") !== "password" ||
+      await toggle.count() !== 1 ||
+      await toggle.getAttribute("aria-pressed") !== "false" ||
+      await toggle.getAttribute("aria-label") !== "Password visibility" ||
+      await toggle.innerText() !== "Password visibility") {
+    throw new Error("Password visibility control is missing or has an invalid initial state for " + fieldId + ".");
+  }
+  await toggle.click();
+  if (await input.getAttribute("type") !== "text" ||
+      await toggle.getAttribute("aria-pressed") !== "true" ||
+      await toggle.getAttribute("aria-label") !== "Password visibility" ||
+      await toggle.innerText() !== "Password visibility") {
+    throw new Error("Password visibility toggle did not reveal the field with a stable accessible name for " + fieldId + ".");
+  }
+  await toggle.click();
+  if (await input.getAttribute("type") !== "password" ||
+      await toggle.getAttribute("aria-pressed") !== "false" ||
+      await toggle.getAttribute("aria-label") !== "Password visibility") {
+    throw new Error("Password visibility toggle did not restore masking for " + fieldId + ".");
+  }
+}
+
+async function verifyPasswordVisibilityControls() {
+  await verifyPasswordVisibility("password");
+  await page.locator("#invite-accept-panel").evaluate(element => element.classList.remove("hidden"));
+  await verifyPasswordVisibility("invite-password");
+  await page.locator("#invite-accept-panel").evaluate(element => element.classList.add("hidden"));
+  console.log("Browser password visibility regression passed: stable toggle name and pressed state across sign-in and invitation fields.");
+}
+
 async function verifyThemeModes() {
   const theme = page.locator("#theme-mode");
   const background = () => page.locator("body").evaluate(
@@ -637,6 +670,7 @@ async function verifyBinaryDocumentUpload() {
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
+  await verifyPasswordVisibilityControls();
   await page.addScriptTag({ content: axeSource });
   await audit("login");
   await page.locator("#password").fill(password);
@@ -664,7 +698,12 @@ try {
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
     if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); }
-    if (tab === "security") await verifyWorkspaceExportDownload();
+    if (tab === "security") {
+      await verifyPasswordVisibility("current-password");
+      await verifyPasswordVisibility("new-password");
+      await verifyPasswordVisibility("confirm-new-password");
+      await verifyWorkspaceExportDownload();
+    }
   }
 
   await page.keyboard.press("Tab");
