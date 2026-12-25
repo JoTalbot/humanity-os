@@ -2937,5 +2937,10 @@
 
 - T2 остаётся `in-progress`: текущий main не содержит Outbox implementation/test targets по последнему аудиту; не заявлять Outbox suite PASS.
 - Выполнен assist T1 по явному hand-off: дочерний PR #2153, ветка `agent-2/assist-t1-import-order-fix-20261225`. Exact-head CI #6690 / run `51733105481` на `413609423895bb866110c9f41754aeca130d69b1` подтвердил Ruff I001 в import block; `ruff check .` остановил quality job, pytest и последующие gates были skipped.
-- На собственной ветке изменён только import ordering в `tests/test_agent_plan_execution_outcome_race.py`: `concurrent`, `datetime`, `sqlite3`, `threading`. Новый commit `5ca9ff4769262c9870650d25af20b443397e4815`; новый exact-head CI ещё не получен. Parent PR #616 требует отдельной актуальной CI-проверки после включения дочернего исправления.
+- На собственной ветке выполнена правка import ordering в `tests/test_agent_plan_execution_outcome_race.py`. Первый вариант (commit `5ca9ff4`) не соответствовал фактическому Ruff/isort порядку: exact-head CI #6708 / run `51736347144` завершился FAILURE на I001 и показал ожидаемое начало блока `import sqlite3`, затем `concurrent.futures`, `datetime`, `threading`; pytest и последующие gates были skipped. Исправлен порядок, новый source commit `08bb90b7c8f451bd592817ec8f4b4d018c9a8627`; exact-head CI этого SHA ожидается. Parent PR #616 требует отдельной актуальной CI-проверки после включения дочернего исправления.
 - `BOARD.md` синхронизирован с текущим main snapshot и T1 отмечена `assist: №2`; это board snapshot, интеграция с актуальным main остаётся обязанностью Agent 4. Никаких чужих веток/PR, main, workflows, deployments или releases не изменял; merge не выполнял.
+
+
+## Дополнение тестового батча — 2026-12-25, агент №2
+
+- CI run #6708 (`51736347144`) завершился FAILURE на Ruff I001: прежний порядок импортов был ошибочно расставлен; Ruff явно показал `sqlite3` первым. Исправлено в commit `08bb90b7c8f451bd592817ec8f4b4d018c9a8627`. Следующий exact-head CI обязателен; до его результата исправление не считается подтверждённым. Parent PR #616 остаётся отдельным интеграционным gate.
