@@ -21,7 +21,7 @@ The script prints JSON Lines containing:
 - environment and commit provenance;
 - a separately measured interpreter/process startup baseline (never subtracted);
 - repeated isolated raw-input samples for a small object, a near-256-KiB string document, and a 10,000-element shallow array;
-- median and p95 end-to-end wall time and child `ru_maxrss`;
+- median and nearest-rank p95 end-to-end wall time and child `ru_maxrss`;
 - concurrent worker completion counts, wall time, and available cgroup-v2 memory telemetry.
 
 ## Measurement semantics and caveats
@@ -31,8 +31,9 @@ The script prints JSON Lines containing:
 3. Parent wall time includes process startup and child execution. The baseline is reported independently; subtracting it would be statistically unsound for these short, variable workloads.
 4. The cgroup-v2 `memory.peak` value is a cgroup-lifetime high-water mark. The prototype does not reset it, because reset permissions and cgroup ownership are environment-dependent. The before/after delta is therefore explicitly marked **not attributable** to this run; it must not be represented as aggregate concurrent peak memory.
 5. The concurrency phase launches all children before waiting. The result reports completed/failed workers and elapsed time, not throughput under a representative service workload.
-6. The corpus is synthetic and intentionally small. It does not represent production payload distributions, ASGI/HTTP buffering, queueing, authentication, persistence, or application-level concurrency.
-7. A sample count of five is a starting point, not a statistical confidence guarantee. Retain raw JSONL output, host details, commit SHA, and runtime versions for any later comparison.
+6. Each concurrency worker wave shares one wall-clock timeout budget from the launch of the first child; the timeout is not multiplied by the number of workers. The p95 uses the nearest-rank definition, `ceil(0.95 × n)`, rather than selecting the maximum for some small sample sizes.
+7. The corpus is synthetic and intentionally small. It does not represent production payload distributions, ASGI/HTTP buffering, queueing, authentication, persistence, or application-level concurrency.
+8. A sample count of five is a starting point, not a statistical confidence guarantee. Retain raw JSONL output, host details, commit SHA, and runtime versions for any later comparison.
 
 ## Follow-up gates
 
