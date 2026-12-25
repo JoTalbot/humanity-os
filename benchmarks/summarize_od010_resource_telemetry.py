@@ -62,6 +62,24 @@ def _read_jsonl(text: str) -> list[dict[str, Any]]:
     return rows
 
 
+def _valid_attributable_sample(item: dict[str, Any]) -> bool:
+    peak_before = item.get("cgroup_memory_peak_before_bytes")
+    current_before = item.get("cgroup_memory_current_before_bytes")
+    reset_value = item.get("cgroup_peak_reset_value_bytes")
+    peak_after = item.get("cgroup_memory_peak_bytes")
+    current_after = item.get("cgroup_memory_current_after_bytes")
+    return (
+        item.get("cgroup_peak_reset_succeeded") is True
+        and item.get("cgroup_peak_scope") == "dedicated-cgroup-experiment"
+        and item.get("cgroup_attribution_preflight") == VERIFIED_PREFLIGHT
+        and all(_number(value) for value in (peak_before, current_before, reset_value, peak_after))
+        and reset_value <= current_before
+        and reset_value < peak_before
+        and peak_after >= reset_value
+        and (not _number(current_after) or peak_after >= current_after)
+    )
+
+
 def summarize(text: str) -> dict[str, Any]:
     rows = _read_jsonl(text)
     environments = [row["environment"] for row in rows if isinstance(row.get("environment"), dict)]
@@ -87,7 +105,14 @@ def summarize(text: str) -> dict[str, Any]:
         if isinstance(row.get("concurrency"), dict):
             item = row["concurrency"]
             runtime, workers, repeat = item.get("runtime"), item.get("workers"), item.get("repeat")
-            if runtime not in RUNTIMES or workers not in WORKERS or not isinstance(repeat, int):
+            if (
+                runtime not in RUNTIMES
+                or workers not in WORKERS
+                or isinstance(workers, bool)
+                or not isinstance(repeat, int)
+                or isinstance(repeat, bool)
+                or repeat not in range(REPEATS)
+            ):
                 raise ValueError("invalid concurrency record identity")
             key = (runtime, workers)
             if repeat in concurrency[key]:
@@ -95,7 +120,7 @@ def summarize(text: str) -> dict[str, Any]:
             concurrency[key][repeat] = item
             continue
         runtime, case, repeat = row.get("runtime"), row.get("case"), row.get("repeat")
-        if runtime in RUNTIMES and case in CASES and isinstance(repeat, int):
+        if runtime in RUNTIMES and case in CASES and isinstance(repeat, int) and not isinstance(repeat, bool) and repeat in range(REPEATS):
             key = (runtime, case)
             if repeat in isolated[key]:
                 raise ValueError(f"duplicate isolated record: {key}, repeat {repeat}")
@@ -128,18 +153,11 @@ def summarize(text: str) -> dict[str, Any]:
         for workers in WORKERS:
             samples = concurrency.get((runtime, workers), {})
             ordered = [samples[index] for index in sorted(samples)]
-            attributable = [
-                item for item in ordered
-                if item.get("cgroup_peak_reset_succeeded") is True
-                and item.get("cgroup_peak_scope") == "dedicated-cgroup-experiment"
-                and item.get("cgroup_attribution_preflight") == VERIFIED_PREFLIGHT
-                and _number(item.get("cgroup_memory_peak_bytes"))
-                and _number(item.get("cgroup_peak_reset_value_bytes"))
-            ]
+            attributable = [item for item in ordered if _valid_attributable_sample(item)]
             process_rss = [
                 value["peak_rss_bytes"]
                 for item in ordered
-                for value in item.get("process_peak_rss", [])
+                for value in (item.get("process_peak_rss") if isinstance(item.get("process_peak_rss"), list) else [])
                 if isinstance(value, dict) and _number(value.get("peak_rss_bytes"))
             ]
             concurrency_summary.append({
