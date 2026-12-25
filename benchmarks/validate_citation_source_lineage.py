@@ -260,14 +260,27 @@ def validate_lineage(
     }
 
 
+def _read_bounded(path: Path) -> bytes:
+    try:
+        size = path.stat().st_size
+    except OSError:
+        raise
+    if size > MAX_INPUT_BYTES:
+        raise LineageError(f"{path} exceeds {MAX_INPUT_BYTES} bytes")
+    raw = path.read_bytes()
+    if len(raw) > MAX_INPUT_BYTES:
+        raise LineageError(f"{path} exceeds {MAX_INPUT_BYTES} bytes")
+    return raw
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path, help="curator-maintained lineage JSON")
     parser.add_argument("dataset", type=Path, help="citation-eval JSONL dataset")
     args = parser.parse_args()
     try:
-        manifest = parse_json_bytes(args.manifest.read_bytes())
-        records = parse_jsonl_bytes(args.dataset.read_bytes())
+        manifest = parse_json_bytes(_read_bounded(args.manifest))
+        records = parse_jsonl_bytes(_read_bounded(args.dataset))
     except (OSError, LineageError) as exc:
         print(json.dumps({"valid": False, "errors": [str(exc)]}, indent=2))
         return 1
