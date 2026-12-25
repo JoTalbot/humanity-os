@@ -15,6 +15,7 @@ REQUIRED = {"case_id", "gold_label", "predicted_label", "method_version"}
 # Keep this offline helper bounded when pointed at an accidental or hostile file.
 MAX_DATASET_BYTES = 16 * 1024 * 1024
 MAX_RECORDS = 100_000
+MAX_BOOTSTRAP_ROW_VISITS = 20_000_000
 
 
 class _InvalidJSON(ValueError):
@@ -110,7 +111,9 @@ def safe_ratio(numerator: float, denominator: float) -> float | None:
     return numerator / denominator if denominator else None
 
 
-def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def score(
+    rows: list[dict[str, Any]], *, macro_labels: set[str] | None = None
+) -> dict[str, Any]:
     matrix = {gold: {pred: 0 for pred in ALL_LABELS} for gold in LABELS}
     for row in rows:
         matrix[row["gold_label"]][row["predicted_label"]] += 1
@@ -132,6 +135,10 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
             if precision is not None and recall is not None and precision + recall
             else (0.0 if precision == 0 or recall == 0 else None)
         )
+        if macro_labels is not None and label in macro_labels and not actual and not predicted:
+            # Keep the bootstrap estimand fixed when a rare class is absent
+            # from one resampled replicate.
+            precision = recall = f1 = 0.0
         per_class[label] = {
             "support": actual,
             "predicted": predicted,
@@ -229,7 +236,15 @@ def cluster_bootstrap(
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise TypeError("seed must be an integer")
 
+    if len(rows) > MAX_RECORDS:
+        raise ValueError(f"bootstrap exceeds {MAX_RECORDS} record limit")
     score(rows)  # Validate the complete frozen method set before resampling.
+    macro_labels = {
+        row[label_key]
+        for row in rows
+        for label_key in ("gold_label", "predicted_label")
+        if row[label_key] != "not_assessed"
+    }
     groups: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
         group_id = row.get("source_group_id")
@@ -246,11 +261,19 @@ def cluster_bootstrap(
         "coverage", "abstention_rate", "selective_risk",
     )
     samples: dict[str, list[float]] = {name: [] for name in metric_names}
+    row_visits = 0
     for _ in range(replicates):
         resampled: list[dict[str, Any]] = []
         for _ in group_ids:
-            resampled.extend(groups[rng.choice(group_ids)])
-        report = score(resampled)
+            selected_group = groups[rng.choice(group_ids)]
+            row_visits += len(selected_group)
+            if row_visits > MAX_BOOTSTRAP_ROW_VISITS:
+                raise ValueError(
+                    "bootstrap exceeds "
+                    f"{MAX_BOOTSTRAP_ROW_VISITS} sampled-row work limit"
+                )
+            resampled.extend(selected_group)
+        report = score(resampled, macro_labels=macro_labels)
         for name in metric_names:
             value = report[name]
             if isinstance(value, (int, float)) and not isinstance(value, bool):
