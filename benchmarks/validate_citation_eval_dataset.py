@@ -149,7 +149,7 @@ def validate_record(record: dict[str, Any]) -> list[str]:
         else:
             annotator_ids.add(annotator_id)
         label = annotation["label"]
-        if label not in LABELS:
+        if not isinstance(label, str) or label not in LABELS:
             errors.append(f"{prefix}.label is invalid")
         else:
             annotation_labels.append(label)
@@ -157,7 +157,7 @@ def validate_record(record: dict[str, Any]) -> list[str]:
             errors.append(f"{prefix}.rationale must contain 10..500 characters")
 
     adjudicated = record.get("adjudicated_label")
-    if adjudicated is not None and adjudicated not in LABELS:
+    if adjudicated is not None and (not isinstance(adjudicated, str) or adjudicated not in LABELS):
         errors.append("adjudicated_label is invalid")
     if len(annotation_labels) == len(annotations) and annotation_labels:
         disagreement = len(set(annotation_labels)) > 1
@@ -178,6 +178,8 @@ def validate_record(record: dict[str, Any]) -> list[str]:
 
 def validate_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     errors: list[str] = []
+    if not records:
+        errors.append("dataset must contain at least one record")
     seen_ids: set[str] = set()
     counts: Counter[str] = Counter()
     for index, record in enumerate(records, start=1):
