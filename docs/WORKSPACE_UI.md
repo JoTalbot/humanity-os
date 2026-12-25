@@ -101,3 +101,6 @@ The Notes workspace offers **Export all Markdown**. It follows the authenticated
 ## Preventing stale Notes search responses
 
 Notes list requests are guarded by a monotonically increasing request generation and a snapshot of the query, cursor, page, selected workspace, and workspace-selection epoch. A response or error is ignored if a newer request has started or any part of that snapshot has changed. This prevents a slow earlier search from replacing newer results, pagination state, or current status with a stale failure. Browser regression coverage deliberately resolves overlapping requests out of order and verifies that neither stale successful responses nor stale errors replace the latest search results.
+
+
+Notes History requests are generation-guarded. A response is ignored after a newer History request, editor navigation, note deletion, or workspace change; stale failures are ignored as well.
