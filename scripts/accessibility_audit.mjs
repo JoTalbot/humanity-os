@@ -627,6 +627,66 @@ async function verifyWorkspaceExportDownload() {
   console.log("Browser workspace export regression passed: exact response-body bytes, filename, success status, and failed-response/no-download handling.");
 }
 
+async function verifyNotesSearchRace() {
+  await page.locator('[data-tab="notes"]').click();
+  await page.waitForFunction(() => document.querySelector("#notes-page")?.textContent === "Page 1");
+  async function capturePair(firstQuery, secondQuery, firstFailure = false) {
+    const captured = [];
+    const releases = new Map();
+    const waitForCaptured = count => new Promise(resolve => {
+      const poll = () => captured.length >= count ? resolve() : setTimeout(poll, 10);
+      poll();
+    });
+    await page.route("**/v1/knowledge?*", async route => {
+      const query = new URL(route.request().url()).searchParams.get("q");
+      if (query !== firstQuery && query !== secondQuery) return route.continue();
+      captured.push(query);
+      await new Promise(resolve => releases.set(query, resolve));
+      if (query === firstQuery && firstFailure) {
+        await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Stale search request failed." }) });
+        return;
+      }
+      const title = query === firstQuery ? "Alpha stale result" : "Beta current result";
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [{ id: query, title, content: "Body for " + query, kind: "observation", visibility: "private", revision: 1 }],
+          next_cursor: null
+        })
+      });
+    });
+    const search = page.locator("#note-search");
+    await search.fill(firstQuery);
+    await waitForCaptured(1);
+    await search.fill(secondQuery);
+    await waitForCaptured(2);
+    const notesList = page.locator("#notes-list");
+    releases.get(secondQuery)();
+    await notesList.getByText("Beta current result", { exact: true }).waitFor();
+    const staleResponsePromise = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === firstQuery;
+    });
+    releases.get(firstQuery)();
+    const staleResponse = await staleResponsePromise;
+    await staleResponse.finished();
+    // Let the fetch continuation and its render/status updates drain before asserting.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const currentVisible = await notesList.getByText("Beta current result", { exact: true }).count();
+    const staleVisible = await notesList.getByText("Alpha stale result", { exact: true }).count();
+    if (!currentVisible || staleVisible) throw new Error("Out-of-order Notes search response replaced the latest query.");
+    if (firstFailure && (await page.locator("#status-message").textContent()).includes("Stale search request failed.")) {
+      throw new Error("Stale Notes search failure replaced the current results.");
+    }
+    await page.unroute("**/v1/knowledge?*");
+  }
+  await capturePair("alpha", "beta");
+  await capturePair("gamma", "delta", true);
+  console.log("Browser Notes search race regression passed: stale success and stale failure responses cannot replace the latest query.");
+}
+
+
 async function verifyNotesBulkExport() {
   const filteredNotesResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
@@ -805,6 +865,7 @@ try {
   await verifyWorkspaceTabArrowNavigation();
   await verifyNotesSearchShortcut();
   await verifyNotesSearchClear();
+  await verifyNotesSearchRace();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
