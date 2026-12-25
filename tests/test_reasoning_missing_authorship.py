@@ -33,11 +33,27 @@ def test_reasoning_writes_fail_closed_when_authorship_history_is_damaged(
             "kind": "claim",
             "title": title,
             "content": "A source-backed proposition.",
+            "sources": [{
+                "id": "source-1",
+                "uri": "https://example.org/" + title.lower().replace(" ", "-"),
+                "title": "Primary source",
+                "publisher": "Example publisher",
+            }],
+            "evidence": [{
+                "id": "evidence-1",
+                "source_id": "source-1",
+                "relation": "supports",
+                "excerpt": "A short supporting excerpt.",
+                "locator": "page 2",
+            }],
         })
         assert created.status_code == 201
         claim = client.post("/v1/claims", json={
             "knowledge_id": created.json()["id"],
             "statement": f"{title} proposition",
+            "scope": "test-scope",
+            "temporal_scope": "2026",
+            "evidence_ids": ["evidence-1"],
         })
         assert claim.status_code == 201
         claims.append(claim.json()["id"])
