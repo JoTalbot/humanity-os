@@ -168,3 +168,19 @@ def test_cgroup_preflight_unescapes_mountinfo_paths(tmp_path):
         str(peak), cgroup_text="0::/job\n", mountinfo_text=mountinfo
     )
     assert result["eligible"] is True
+
+
+def test_cgroup_preflight_rejects_memory_current_symlink_escape(tmp_path):
+    peak, cgroup, mountinfo = _fixture(tmp_path)
+    current = peak.with_name("memory.current")
+    current.unlink()
+    outside = tmp_path / "outside.current"
+    outside.write_text("4096")
+    current.symlink_to(outside)
+    result = MODULE.cgroup_peak_preflight(
+        str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo
+    )
+    assert result["eligible"] is False
+    assert result["reason"] == (
+        "memory.current-does-not-match-current-process-cgroup"
+    )
