@@ -40,8 +40,8 @@ def fixture_text(*, omit_one=False, attributable=False, invalid_reset=False):
                     "process_peak_rss": [{"peak_rss_bytes": 5000 + i} for i in range(workers)],
                     "cgroup_memory_peak_bytes": 9500,
                     "cgroup_memory_peak_before_bytes": 12000,
-                    "cgroup_memory_current_before_bytes": 8000,
-                    "cgroup_memory_current_after_bytes": 6000,
+                    "cgroup_memory_current_before_bytes": "8000",
+                    "cgroup_memory_current_after_bytes": "6000",
                     "cgroup_peak_reset_succeeded": attributable,
                     "cgroup_peak_scope": (
                         "dedicated-cgroup-experiment"
