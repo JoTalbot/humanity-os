@@ -20,8 +20,8 @@ _unescape_mountinfo_path = _PROBE._unescape_mountinfo_path
 
 
 def test_mountinfo_octal_backslash_decodes_to_one_character() -> None:
-    decoded = _unescape_mountinfo_path(r"/sys/fs/cgroup/team\\134worker")
-    assert decoded == "/sys/fs/cgroup/team\\\\worker"
+    decoded = _unescape_mountinfo_path(r"/sys/fs/cgroup/team\134worker")
+    assert decoded == "/sys/fs/cgroup/team\\worker"
 
 
 def test_membership_at_visible_mount_root_is_not_a_leaf(tmp_path: Path) -> None:
