@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Research-only SQLite model for plan-step / transactional-outbox lifecycle gates.
 
 This is a deterministic design probe. It performs no network I/O, starts no
@@ -112,7 +111,8 @@ def claim_operation(path: Path, op_id: str, token: str) -> bool:
             return False
         c.execute(
             "INSERT INTO lifecycle_events(execution_id,step_id,operation_id,event_type) "
-            "VALUES('exec-1','step-1',?,'operation_claimed')", (op_id,)
+            "SELECT execution_id,step_id,id,'operation_claimed' "
+            "FROM operations WHERE id=?", (op_id,)
         )
         c.commit()
         return True
