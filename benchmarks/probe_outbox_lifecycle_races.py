@@ -12,8 +12,8 @@ import json
 import sqlite3
 import tempfile
 import threading
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
