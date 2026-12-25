@@ -393,9 +393,12 @@ source-file retrieval, citation-source verification, and deletion use the
 same migration-integrity check before exposing or mutating document state.
 
 Focused regressions rename or remove the v5 marker while leaving the
-authorship table intact, then verify that creation and representative reads
-are denied and the complete document, chunk, and authorship rows remain
-unchanged. This is a DocumentStore migration-history boundary only; it does
+authorship table intact, then verify that text creation and representative
+reads are denied and the complete document, chunk, and authorship rows remain
+unchanged. Binary creation has an additional pre-parser preflight: the isolated
+parser is not invoked for damaged migration history, and a parametrized
+renamed/missing-marker regression compares complete document, chunk, source,
+and authorship snapshots before and after denial. This is a DocumentStore migration-history boundary only; it does
 not accept export/import, every document attachment consumer, revisions, or
 the full T4 resource/operation matrix. Keep non-owner `/v1/*` access
 fail-closed, networking loopback-only, and collaborator access disabled.
