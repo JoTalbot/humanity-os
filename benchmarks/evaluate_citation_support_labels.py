@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import random
 from pathlib import Path
 from typing import Any
 
@@ -204,11 +206,92 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+
+def _percentile(values: list[float], probability: float) -> float:
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * probability
+    lower = math.floor(position)
+    upper = min(lower + 1, len(ordered) - 1)
+    fraction = position - lower
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
+
+
+def cluster_bootstrap(
+    rows: list[dict[str, Any]], *, replicates: int = 2_000, seed: int = 0
+) -> dict[str, Any]:
+    """Estimate percentile intervals by resampling independent source-lineage groups."""
+    if isinstance(replicates, bool) or not isinstance(replicates, int):
+        raise TypeError("replicates must be an integer")
+    if not 100 <= replicates <= 10_000:
+        raise ValueError("replicates must be between 100 and 10000")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise TypeError("seed must be an integer")
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        group_id = row.get("source_group_id")
+        if not isinstance(group_id, str) or not group_id.strip():
+            raise ValueError("every row must have a non-empty source_group_id")
+        groups.setdefault(group_id, []).append(row)
+    if len(groups) < 10:
+        raise ValueError("cluster bootstrap requires at least 10 independent source groups")
+
+    group_ids = sorted(groups)
+    rng = random.Random(seed)
+    metric_names = (
+        "macro_f1", "false_support_rate", "contradiction_miss_rate",
+        "coverage", "abstention_rate", "selective_risk",
+    )
+    samples: dict[str, list[float]] = {name: [] for name in metric_names}
+    for _ in range(replicates):
+        resampled: list[dict[str, Any]] = []
+        for _ in group_ids:
+            resampled.extend(groups[rng.choice(group_ids)])
+        report = score(resampled)
+        for name in metric_names:
+            value = report[name]
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                samples[name].append(float(value))
+
+    minimum_valid = math.ceil(replicates * 0.8)
+    intervals: dict[str, dict[str, float | int | None]] = {}
+    for name, values in samples.items():
+        enough = len(values) >= minimum_valid
+        intervals[name] = {
+            "lower_95": _percentile(values, 0.025) if enough else None,
+            "upper_95": _percentile(values, 0.975) if enough else None,
+            "valid_replicates": len(values),
+        }
+    return {
+        "resampling_unit": "source_group_id",
+        "independent_source_groups": len(groups),
+        "replicates_requested": replicates,
+        "minimum_valid_replicates": minimum_valid,
+        "seed": seed,
+        "confidence_level": 0.95,
+        "intervals": intervals,
+        "limitations": [
+            "Intervals quantify sampling variation across source groups, not truth.",
+            "Copied or derivative sources must share one source_group_id.",
+            "Ten groups are only a minimum guard and provide weak tail resolution.",
+            "The bootstrap does not model annotation disagreement or dataset shift.",
+            "Undefined metrics are omitted; intervals require at least 80% valid replicates.",
+        ],
+    }
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, help="JSONL file of frozen labelled predictions")
+    parser.add_argument("--bootstrap-replicates", type=int, default=0)
+    parser.add_argument("--bootstrap-seed", type=int, default=0)
     args = parser.parse_args()
-    print(json.dumps(score(load_rows(args.dataset)), indent=2, sort_keys=True))
+    rows = load_rows(args.dataset)
+    report = score(rows)
+    if args.bootstrap_replicates:
+        report["cluster_bootstrap_95ci"] = cluster_bootstrap(
+            rows, replicates=args.bootstrap_replicates, seed=args.bootstrap_seed
+        )
+    print(json.dumps(report, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":
