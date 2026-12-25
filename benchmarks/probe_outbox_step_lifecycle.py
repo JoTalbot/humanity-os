@@ -133,8 +133,8 @@ def reconcile(path: Path, op_id: str, outcome: str) -> None:
             raise RuntimeError("operation is not reconcilable")
         c.execute(
             "INSERT INTO lifecycle_events(execution_id,step_id,operation_id,event_type) "
-            "VALUES('exec-1','step-1',?,?)",
-            (op_id, "operation_" + outcome),
+            "SELECT execution_id,step_id,id,? FROM operations WHERE id=?",
+            ("operation_" + outcome, op_id),
         )
         c.commit()
 
@@ -224,6 +224,33 @@ def run_probe() -> dict:
             c.execute("UPDATE executions SET status='running' WHERE id='exec-1'")
         assertions["dead_letter_requires_explicit_reconciliation"] = (
             not complete_step_for(path, "step-5")
+        )
+
+        # Explicit cancellation before dispatch is a reconciled terminal state.
+        with connect(path) as c:
+            c.execute("INSERT INTO steps VALUES('step-6','exec-1','leased')")
+            c.execute("INSERT INTO operations VALUES('op-cancel-before-claim','exec-1',"
+                      "'step-6','pending',NULL)")
+        reconcile(path, "op-cancel-before-claim", "cancelled")
+        assertions["pre_dispatch_cancellation_allows_completion"] = (
+            complete_step_for(path, "step-6")
+        )
+
+        # Cancellation after claim cannot prove that the remote effect did not happen.
+        with connect(path) as c:
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("INSERT INTO steps VALUES('step-7','exec-1','leased')")
+            c.execute("INSERT INTO operations VALUES('op-cancel-after-claim','exec-1',"
+                      "'step-7','claimed','token-in-flight')")
+            c.execute("UPDATE operations SET status='unknown',claim_token=NULL "
+                      "WHERE id='op-cancel-after-claim'")
+            c.execute(
+                "INSERT INTO lifecycle_events(execution_id,step_id,operation_id,event_type) "
+                "VALUES('exec-1','step-7','op-cancel-after-claim','operation_outcome_unknown')"
+            )
+            c.commit()
+        assertions["post_claim_cancellation_remains_unknown_and_blocks_completion"] = (
+            not complete_step_for(path, "step-7")
         )
 
         result = snapshot(path)
