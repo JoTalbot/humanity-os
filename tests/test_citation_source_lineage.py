@@ -42,7 +42,6 @@ def manifest(artifacts=None, bindings=None):
     }
 
 
-
 def test_canonical_artifact_and_binding_are_valid():
     result = MODULE.validate_lineage(manifest(), [record()])
     assert result["valid"], result["errors"]
