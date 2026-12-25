@@ -460,6 +460,7 @@ $("#note-edit-cancel").addEventListener("click",()=>$("#note-editor").classList.
 $("#note-history-close").addEventListener("click",()=>$("#note-history-panel").classList.add("hidden"));
 $("#note-search").addEventListener("input",()=>{$("#clear-note-search").disabled=!$("#note-search").value;window.clearTimeout(statusTimeout);statusTimeout=window.setTimeout(()=>loadNotes().catch(error=>notify(error.message,true)),220);});
 $("#clear-note-search").addEventListener("click",()=>{$("#note-search").value="";notesCursorStack=[null];notesQuery=null;$("#note-search").dispatchEvent(new Event("input",{bubbles:true}));$("#note-search").focus();});
+$("#export-notes").addEventListener("click",()=>exportNotesAsMarkdown());
 $("#refresh-notes").addEventListener("click",()=>loadNotes().catch(error=>notify(error.message,true)));
 $("#notes-prev").addEventListener("click",()=>{if(notesCursorStack.length>1){notesCursorStack.pop();loadNotes().catch(error=>notify(error.message,true));}});
 $("#notes-next").addEventListener("click",()=>{if(notesNextCursor){notesCursorStack.push(notesNextCursor);loadNotes().catch(error=>notify(error.message,true));}});
