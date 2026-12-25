@@ -241,3 +241,19 @@ def test_workspace_ui_supports_authenticated_pdf_docx_upload_and_opt_in_ocr(tmp_
     assert "await loadDocuments()" in upload_handler
     assert "Source file uploaded, but the document list could not be refreshed." in upload_handler
     assert "Use Refresh to try again." in upload_handler
+
+
+
+def test_workspace_export_download_is_available_and_preserves_the_export_response(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="export-workspace"' in html
+    assert "complete JSON backup" in html
+    assert 'api("/v1/workspace/export")' in script
+    assert 'link.download="humanity-os-workspace-export.json"' in script
+    assert 'notify("Workspace backup downloaded.")' in script
+    assert "URL.revokeObjectURL(url)" in script
