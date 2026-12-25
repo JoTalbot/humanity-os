@@ -15,7 +15,7 @@ The research-only helper `_resolve_cgroup_v2_leaf(membership, mountinfo)` now se
 - requires an absolute mount root and mount point;
 - maps membership relative to the mount root, including non-root bind-mounted subtree roots;
 - resolves the mount point and candidate leaf, then verifies the resolved leaf remains beneath the resolved mount point;
-- rejects host-root membership as non-dedicated and returns no attribution when mapping fails.
+- rejects membership equal to any visible mount root, including delegated subtree roots, and returns no attribution when mapping fails.
 
 The host-facing `_current_cgroup_v2_leaf()` remains responsible for reading procfs and delegates to the pure resolver.
 
@@ -23,7 +23,7 @@ The host-facing `_current_cgroup_v2_leaf()` remains responsible for reading proc
 
 The added tests cover successful mapping through a non-root mount root, membership outside the visible mount root, parent traversal, mount-point names containing a literal backslash and whitespace encoded with mountinfo octal escapes, and symlink redirection from inside the mount point to a directory outside it.
 
-The tests use temporary directories and synthetic mountinfo records. They do not mutate host cgroups.
+The tests use temporary directories and synthetic mountinfo records. They include global-root and delegated-root equality denials, and do not mutate host cgroups.
 
 ## Evidence limits and next gate
 
