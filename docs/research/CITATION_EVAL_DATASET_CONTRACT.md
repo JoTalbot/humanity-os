@@ -6,7 +6,7 @@ R90 established that citation provenance and semantic support are separate prope
 
 ## Dataset record
 
-The JSONL contract `citation-eval/v1` stores one atomic claim per record, exact source excerpts with character offsets for the quoted span, and at least two independent annotations. Labels are limited to `supported`, `contradicted`, `insufficient`, and `mixed`. A disagreement requires an explicit adjudicated label. Unanimous annotations may omit adjudication. The effective label is therefore reproducible from the annotations rather than supplied as an unverified aggregate.
+The JSONL contract `citation-eval/v2` stores one atomic claim per record, exact source excerpts with character offsets for the quoted span, and at least two independent annotations. Labels are limited to `supported`, `contradicted`, `insufficient`, and `mixed`. A disagreement requires an explicit adjudicated label. Unanimous annotations may omit adjudication. The effective label is therefore reproducible from the annotations rather than supplied as an unverified aggregate.
 
 Each annotation includes a pseudonymous annotator ID and a short rationale. The record-level rationale captures fixture provenance or a concise adjudication note. Citation IDs and source_family_id values are opaque local identifiers; the latter groups mirrors, copied passages, and multiple citations derived from the same underlying source. No URL, account identifier, personal data, or full document is required by the format. Every record also carries an opaque claim_template_id and a split (train, dev, or test).
 
