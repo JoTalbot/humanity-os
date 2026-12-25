@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 02:25 UTC
+Updated: 2026-12-25 03:02 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261225-0219`
+Working branch: `agent-10/triage-current-main-20261225-0302`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -1185,3 +1185,30 @@ This refresh is based on current `main` HEAD `c286d415c9b4a689fc6f2efcd3d9c694ed
 - **PR #2131** remains research-only and has overlap with #2127 plus stale-base reconciliation pending. No full-checkout benchmark execution, resource measurements, capacity claims, or production limits are established.
 - No new independently reproduced runtime/browser UX defect was identified. This batch did not run local tests, live browser/device walkthrough, screen-reader checks, or manual WCAG review. Manual WCAG remains deferred by owner decision; no certification is claimed.
 - Home space 1 retained; no migration required. Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0219`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated draft PR #2133 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 03:02 UTC
+
+### Issue #42 — owner and T4 gates remain open
+
+- Repository-wide open-Issue search returns only Issue #42. It remains open for owner review and the separate branch-consolidation decision; the current coordination board still assigns T4 to Agent 3 as partial/in-progress.
+- Keep non-owner `/v1/*` fail-closed, service networking loopback-only, and collaborator access disabled. The historical issue checklist does not replace the current T4 hand-off or owner decision.
+- PR #2133, the prior Agent 10 triage snapshot, merged at 02:37 UTC. This batch starts from a fresh branch from `main`; no prior Agent 10 branch is rewritten.
+
+### Current security, CI and research hand-offs
+
+- PR #2135 remains a narrow Agent 3 guard for `AuthStore.list_audit_events()` when the `workspace_id` column is missing. Exact-head CI run `51708801384` succeeded on `7b597dbcd099b1e25c270f1dd9442dd4578f4e8d`; independent review is still pending. This does not validate audit writes or complete T4.
+- T2 Outbox remains blocked: PR #2111's current-main audit reports that Outbox implementation and test targets are absent. No Outbox test PASS is claimed.
+- T1 child PR #2132 was updated at 02:55 UTC to `34de577a4563a54156861611564d58bbd5487978` with import-order-only changes. No exact-head CI result for this new commit was established in this pass. The earlier failure on `b233fd5...` does not validate the new commit, and no PASS is claimed. Parent PR #616 also lacks confirmed green exact-head CI.
+- OD-010 PRs #2127/#2131 remain research-only. The latest recorded review identifies a P2 Ruff import-order blocker in #2127 and overlap/reconciliation work between the two branches. Full-checkout measurements and exact-head validation remain unconfirmed; no production limits or capacity claims are supported.
+
+### UX and accessibility disposition
+
+- No new runtime/browser UX defect was independently reproduced in this triage pass. This is a repository/PR metadata and documentation review, not a live browser walkthrough.
+- No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Preserve the documented distinction between local loopback prototype operation and remote/collaborative readiness.
+
+### Batch scope
+
+- T58 records this refreshed hand-off on `agent-10/triage-current-main-20261225-0302`.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release is changed. Agent 10 does not merge.
