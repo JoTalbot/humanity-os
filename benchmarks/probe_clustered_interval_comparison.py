@@ -225,10 +225,10 @@ def estimate_work(
     groups: Sequence[int], prevalence_count: int, icc_count: int,
     size_mode_count: int, outer: int, bootstrap: int,
 ) -> int:
-    # Worst-case row count is 16G. Count generation, cluster/IID bootstrap
-    # row visits, and beta-binomial grid likelihood evaluations.
+    # Worst-case row count is 16G. Count generation, cluster-bootstrap row
+    # visits, and beta-binomial grid likelihood evaluations.
     grid_evaluations = len(MU_GRID) * len(BROAD_RHO_PRIOR)
-    per_group = 16 + bootstrap * 33 + grid_evaluations
+    per_group = 16 + bootstrap * 17 + grid_evaluations
     return (
         sum(groups) * prevalence_count * icc_count
         * size_mode_count * outer * per_group
