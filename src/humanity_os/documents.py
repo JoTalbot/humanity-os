@@ -188,6 +188,7 @@ class DocumentStore:
             )
         try:
             with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
                 self._has_authorship_registry(connection, actor_id)
                 connection.execute(
                     """INSERT INTO documents(
