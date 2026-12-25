@@ -714,7 +714,10 @@ async function verifyNotesBulkExport() {
   let switchDownloads = 0;
   const onSwitchDownload = () => { switchDownloads += 1; };
   page.on("download", onSwitchDownload);
+  let switchRequestCount = 0;
   await page.route(/\/v1\/knowledge\?/, async route => {
+    switchRequestCount += 1;
+    if (switchRequestCount > 1) { await route.continue(); return; }
     signalRequest();
     await pendingPage;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
