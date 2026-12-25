@@ -84,7 +84,7 @@ def test_load_rows_rejects_duplicate_json_keys_at_any_depth(tmp_path):
 def test_load_rows_preserves_unicode_line_separator_inside_json_string(tmp_path):
     path = tmp_path / "labels.jsonl"
     row = _row("1", "supported", "supported")
-    row["note"] = "first line\\u2028second line"
+    row["note"] = "first line\u2028second line"
     path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
 
     loaded = load_rows(path)
