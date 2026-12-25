@@ -4,7 +4,6 @@ import pathlib
 import runpy
 import tempfile
 
-
 PROBE = runpy.run_path(
     str(pathlib.Path(__file__).parents[1] / "benchmarks" / "probe_outbox_sqlite_linearization.py")
 )
