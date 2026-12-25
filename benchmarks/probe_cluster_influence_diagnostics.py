@@ -58,7 +58,7 @@ def summarize_clusters(rows: Sequence[tuple[int, int]]) -> dict[str, object]:
         "warnings": [
             warning
             for warning, triggered in (
-                ("few_effective_clusters", effective_cluster_count < 10),
+                ("few_effective_clusters", effective_cluster_count < 10.0 - 1e-9),
                 ("dominant_cluster_weight", max(weights) > 0.20),
             )
             if triggered
