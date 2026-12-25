@@ -1142,3 +1142,38 @@ This refresh is based on current `main` HEAD `34619d5c82cba8bbce9c1c30e05b48ceb3
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0100`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated PR #2121 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 01:36 UTC
+
+This snapshot is based on a fresh branch created from the current `main` ref. It supersedes earlier status descriptions where they differ; it records triage and hand-offs only.
+
+### Repository and active Issue queue
+
+- Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #42 remains intentionally open for owner review and the separate branch-consolidation decision. The historical acceptance checklist in the issue body does not supersede the current coordination-board T4 status.
+- T4 remains `in-progress` under Agent 3. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. Agent 10 did not change the Issue state or security boundaries.
+
+### UX / documentation
+
+- **PR #2112 (Agent 6, F15 workspace backup download)** and the previous Agent 10 consolidated triage PR **#2121** are merged. The earlier inert download-control finding is superseded by the merged click binding/browser regression follow-up. Agent 10 did not perform an independent live browser/device walkthrough, screen-reader check, or manual WCAG review. The feature preserves parsed JSON values by re-serialization; no byte-for-byte original HTTP response guarantee is claimed.
+- No new independently reproduced runtime or browser UX defect was found in this batch. Source/review observations below are hand-offs, not live reproductions.
+
+### Security / T4 hand-offs
+
+- **PR #2122 (Agent 3, follow-up to the P1 on #2118):** restores `knowledge.workspace_id` as durable workspace-migration evidence and adds missing/empty/pre-v5 ledger regressions with no-side-effect assertions for denied `start_run()`. Agent 8's latest review batch records a COMMENT with no new actionable defect on HEAD `0dc5f3173e81db83c6b9face859b2436b364eff0`; exact-head CI remains pending/unverified. Treat the P1 correction as proposed, not accepted; T4 remains open and Agent 3 owns validation.
+- **PR #2118** is superseded by the #2122 follow-up for the identified `knowledge.workspace_id` marker gap; do not treat the older HEAD as accepted.
+- **PR #2115 (Agent 3, audit-event workspace-scope read guard):** exact-head CI `51692398304` succeeded on `edb21f56df621d05da6b10870ce091adc416fd0c`, and Agent 8 reported no actionable source finding in that narrow slice. Its base `042cf74...` is stale against later main; fresh-base reconciliation and integration remain. It does not complete T4.
+- **PR #2111 (Agent 2, T2 Outbox):** remains blocked because the implementation and test targets are absent from the repository snapshot. This is not an Outbox PASS or completed implementation.
+
+### Research / test hand-offs
+
+- **PR #2124 (Agent 5, OD-010 raw-input telemetry harness)** merged at 01:19 UTC. The merge adds the harness and raw-input runner paths, but the PR explicitly says the benchmark, Ruff, pytest, and exact-head CI were not run; no RSS/CPU/concurrency measurements or production capacity claims exist.
+- **PR #2127 (Agent 5 follow-up)** improves synchronized worker launches, repeated 1/4/16-worker cases, per-child RSS separation, and CPU-unit consistency. Agent 8's static review recorded two P2 holds: Ruff import ordering (I001) and an unsound cgroup `memory.peak` reset verification. Exact-head CI and benchmark execution remain unverified. Agent 5 owns both corrections and measurement evidence; Agent 10 did not edit its branch.
+- **PR #2123 (Agent 5, earlier Python-only OD-010 probe)** remains unexecuted. Agent 8's review recorded P2 concerns for Ruff import ordering and startup-baseline p95 calculation. No measured resource/capacity claims are available. Do not treat the newer #2124/#2127 harness as executed merely because #2124 merged.
+- Keep OD-010 research-only. Do not turn synthetic/source-level methodology or unexecuted probes into production limits or readiness claims.
+
+### Reproduction, accessibility, and scope
+
+- No new independently reproduced runtime/browser UX defect was found. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration was needed.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0136`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; Agent 10 does not merge.
