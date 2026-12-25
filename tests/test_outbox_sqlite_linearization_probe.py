@@ -107,6 +107,10 @@ class _CleanupConnection:
         self.closed = True
 
 
+def _cleanup_pipe_pairs():
+    return [(_CleanupConnection(), _CleanupConnection()) for _ in range(2)]
+
+
 class _CleanupWorker:
     def __init__(
         self, pid, *, terminate_error=False, join_error=False, join_error_dead=False
@@ -146,11 +150,10 @@ class _CleanupWorker:
 def test_cleanup_failure_for_one_worker_does_not_skip_siblings():
     first = _CleanupWorker(101, terminate_error=True)
     second = _CleanupWorker(102)
-    reader = _CleanupConnection()
-    writer = _CleanupConnection()
+    result_pipes = _cleanup_pipe_pairs()
 
     with pytest.raises(RuntimeError, match="cleanup had"):
-        PROBE["_cleanup_processes"]([first, second], [(reader, writer)])
+        PROBE["_cleanup_processes"]([first, second], result_pipes)
 
     assert first.terminate_calls == 1
     assert first.kill_calls == 1
@@ -160,37 +163,35 @@ def test_cleanup_failure_for_one_worker_does_not_skip_siblings():
     assert not second.alive
     assert first.join_calls == 2
     assert second.join_calls == 1
-    assert reader.closed and writer.closed
+    assert all(connection.closed for pair in result_pipes for connection in pair)
 
 
 def test_cleanup_escalates_after_join_error_and_closes_pipe_endpoints():
     first = _CleanupWorker(201, join_error=True)
     second = _CleanupWorker(202)
-    reader = _CleanupConnection()
-    writer = _CleanupConnection()
+    result_pipes = _cleanup_pipe_pairs()
 
     with pytest.raises(RuntimeError, match="cleanup had"):
-        PROBE["_cleanup_processes"]([first, second], [(reader, writer)])
+        PROBE["_cleanup_processes"]([first, second], result_pipes)
 
     assert first.kill_calls == 1
     assert not first.alive
     assert second.terminate_calls == 1
     assert not second.alive
-    assert reader.closed and writer.closed
+    assert all(connection.closed for pair in result_pipes for connection in pair)
 
 
 def test_cleanup_retries_reap_after_join_error_on_already_dead_worker():
     first = _CleanupWorker(301, join_error=True, join_error_dead=True)
     second = _CleanupWorker(302)
-    reader = _CleanupConnection()
-    writer = _CleanupConnection()
+    result_pipes = _cleanup_pipe_pairs()
 
     with pytest.raises(RuntimeError, match="cleanup had"):
-        PROBE["_cleanup_processes"]([first, second], [(reader, writer)])
+        PROBE["_cleanup_processes"]([first, second], result_pipes)
 
     assert not first.alive
     assert first.kill_calls == 0
     assert first.join_calls == 2
     assert second.terminate_calls == 1
     assert not second.alive
-    assert reader.closed and writer.closed
+    assert all(connection.closed for pair in result_pipes for connection in pair)
