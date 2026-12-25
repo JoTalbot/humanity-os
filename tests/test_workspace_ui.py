@@ -361,3 +361,24 @@ def test_notes_can_export_all_filtered_pages_as_markdown_without_mutation(tmp_pa
     assert "Notes page unavailable" in browser_audit
     assert "Workspace changed during export." in browser_audit
 
+
+def test_note_history_ignores_out_of_order_responses_after_selection_changes(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    history_loader = script.split("async function openNoteHistory(recordId)", 1)[1].split(
+        "function describeSourceLocator", 1
+    )[0]
+    assert "let notesHistoryLoadGeneration=0;" in script
+    assert "const requestId=++notesHistoryLoadGeneration;" in history_loader
+    assert "const workspaceId=selectedWorkspaceId;" in history_loader
+    assert "const workspaceEpoch=workspaceSelectionEpoch;" in history_loader
+    assert "if(!isCurrent())return;" in history_loader
+    assert "if(isCurrent())notify(error.message,true);" in history_loader
+    browser_audit = (
+        Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
+    ).read_text()
+    assert "async function verifyNotesHistoryRace()" in browser_audit
+    assert "History response for the earlier note replaced the selected note history." in browser_audit
