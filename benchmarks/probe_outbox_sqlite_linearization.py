@@ -188,6 +188,11 @@ def run_contention(rounds: int = 12) -> dict[str, int]:
                     raise AssertionError(f"claim-first invariant failed: {state}")
                 if dict(outcomes)["claim"] is not True:
                     raise AssertionError(f"claim-first result missing: {outcomes}")
+                if claim(database) is not False:
+                    raise AssertionError("post-revocation replay unexpectedly claimed")
+                replay_state = snapshot(database)
+                if replay_state["attempts"] != state["attempts"] or replay_state["events"] != state["events"]:
+                    raise AssertionError(f"post-revocation replay mutated state: {replay_state}")
                 claim_wins += 1
             else:
                 raise AssertionError(f"unsafe terminal state after race: {state}")
