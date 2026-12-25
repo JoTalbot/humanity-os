@@ -99,12 +99,32 @@ def startup_baseline(runtime: str) -> dict[str, object]:
 
 
 def _unescape_mountinfo_path(value: str) -> str:
+    # mountinfo encodes a literal backslash as octal \134; decode it to
+    # exactly one character, not two (which would change the mount path).
     return (
         value.replace("\\040", " ")
         .replace("\\011", "\t")
         .replace("\\012", "\n")
-        .replace("\\134", "\\\\")
+        .replace("\\134", "\\")
     )
+
+
+def _resolve_cgroup_mount_leaf(
+    membership: str, mount_root: str, mount_point: str
+) -> tuple[Path | None, str]:
+    """Map membership into one cgroup2 mount, rejecting its visible root."""
+    member_path = Path(membership)
+    root_path = Path(mount_root)
+    try:
+        relative = member_path.relative_to(root_path)
+    except ValueError:
+        return None, "membership-outside-visible-cgroup-mount-root"
+    if not relative.parts:
+        return None, "membership-is-visible-cgroup-mount-root"
+    leaf = Path(mount_point).joinpath(*relative.parts).resolve(strict=True)
+    if not leaf.is_dir():
+        return None, "resolved-cgroup-membership-is-not-a-directory"
+    return leaf, "resolved-current-process-cgroup-v2-leaf"
 
 
 def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
@@ -122,8 +142,8 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
         if not membership or not membership.startswith("/"):
             return None, "unified-cgroup-v2-membership-unavailable"
 
-        member_path = Path(membership)
         mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
+        visible_root_match = False
         for line in mountinfo.splitlines():
             fields = line.split()
             try:
@@ -134,15 +154,16 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
                 continue
             mount_root = Path(_unescape_mountinfo_path(fields[3]))
             mount_point = Path(_unescape_mountinfo_path(fields[4]))
-            try:
-                relative = member_path.relative_to(mount_root)
-            except ValueError:
+            leaf, mapping_status = _resolve_cgroup_mount_leaf(
+                membership, str(mount_root), str(mount_point)
+            )
+            if mapping_status == "membership-is-visible-cgroup-mount-root":
+                visible_root_match = True
                 continue
-            if member_path == mount_root and mount_root == Path("/"):
-                return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
-            leaf = mount_point.joinpath(*relative.parts).resolve(strict=True)
-            if leaf.is_dir():
-                return leaf, "resolved-current-process-cgroup-v2-leaf"
+            if leaf is not None:
+                return leaf, mapping_status
+        if visible_root_match:
+            return None, "current-process-is-at-visible-cgroup-mount-root"
         return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
     except (OSError, RuntimeError, StopIteration, ValueError) as exc:
         return None, f"cgroup-v2-membership-preflight-error:{type(exc).__name__}"

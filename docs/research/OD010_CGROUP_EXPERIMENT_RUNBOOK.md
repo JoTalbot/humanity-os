@@ -29,6 +29,10 @@ The telemetry harness currently verifies reset readback against pre-reset `memor
 
 The telemetry consolidation was merged by PR #2140 at `8e120cbea6814f7b24bb2aed043f36abc385646b`. At the time of this note, exact-main CI run #51714689023 was still in progress. No full-checkout telemetry execution, JSONL dataset, verified dedicated-cgroup experiment, or production capacity measurement is claimed here.
 
-## Follow-up implementation gate
+## Follow-up implementation and validation gate
 
-Before treating cgroup aggregate measurements as attributable, add a fail-closed preflight that proves the configured `memory.peak` belongs to the current process's cgroup-v2 leaf (including mount-root translation). If the mapping cannot be established, the harness should skip reset and mark aggregate memory unattributable rather than relying on the operator's path assertion alone.
+The fail-closed preflight is now implemented in `benchmarks/probe_od010_resource_telemetry.py`. It resolves the unified membership through the cgroup2 mount root, rejects the visible mount root (there is no child path proving a dedicated leaf), and accepts an explicit peak path only when it matches the resolved process leaf and its sibling `memory.current` is readable.
+
+A follow-up review also corrected mountinfo octal `\\134` decoding to produce exactly one literal backslash. Focused regressions cover this decoding, visible-root rejection, mount-root-relative mapping, and membership outside the visible mount.
+
+The PR-head CI for the initial preflight change passed, but the post-merge push workflow was cancelled. The follow-up edge-case tests must pass on their exact PR head before this code is treated as validated. No full-checkout telemetry run, dedicated-cgroup reset, JSONL dataset, aggregate-memory measurement, or production capacity claim is asserted.
