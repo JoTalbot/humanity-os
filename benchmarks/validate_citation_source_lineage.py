@@ -133,7 +133,7 @@ def validate_lineage(
             errors.append(f"{prefix}.parent_artifact_ids contains duplicates")
         if relation == "canonical" and parents:
             errors.append(f"{prefix}: canonical artifact cannot have parents")
-        if relation in RELATIONS - {"canonical"} and not parents:
+        if isinstance(relation, str) and relation in RELATIONS - {"canonical"} and not parents:
             errors.append(f"{prefix}: derived artifact requires at least one parent")
         if relation == "canonical" and _opaque(family_id):
             family_roots[family_id].append(artifact_id)
@@ -261,17 +261,11 @@ def validate_lineage(
 
 
 def _read_bounded(path: Path) -> bytes:
-    try:
-        size = path.stat().st_size
-    except OSError:
-        raise
-    if size > MAX_INPUT_BYTES:
-        raise LineageError(f"{path} exceeds {MAX_INPUT_BYTES} bytes")
-    raw = path.read_bytes()
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_INPUT_BYTES + 1)
     if len(raw) > MAX_INPUT_BYTES:
         raise LineageError(f"{path} exceeds {MAX_INPUT_BYTES} bytes")
     return raw
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
