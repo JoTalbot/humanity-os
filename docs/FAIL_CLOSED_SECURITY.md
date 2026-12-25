@@ -227,3 +227,23 @@ Agent Runtime evidence remains deliberately narrow and branch-local:
 - PR #2095 (`agent-3/agent-runtime-authorship-marker-repair-20261224`, HEAD `77b2ee245d3380c62f12a9c077e27562873f2f4a`) retains the Agent 8 P1 partial-identity-schema finding (#8048709413). Its previously recorded green CI does not resolve the security finding; it remains HOLD and is not superseded by treating the lifecycle-write PR as broader coverage.
 
 No Agent Runtime read/list/export, authentication audit, domain-event, or other Store/resource family is accepted by these narrow lifecycle-write changes. The resource/operation matrix above remains partial/pending. Do not transfer CI or review evidence between different HEADs or PRs. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. T4 remains in progress; no adapter acceptance or WCAG certification is claimed.
+
+
+## Agent Runtime damaged-schema marker: knowledge.workspace_id
+
+The Agent Runtime lifecycle-write integrity guard treats the `knowledge.workspace_id`
+column as durable evidence that workspace migration has begun. This marker
+remains meaningful when the identity tables (`principals`, `workspaces`,
+and `workspace_memberships`) have been removed from a damaged database.
+
+Accordingly, a database that retains `knowledge.workspace_id` but has a
+missing, empty, or pre-v5 migration ledger must not take the legacy owner-only
+bootstrap path. The guard checks both surviving identity tables and the
+`knowledge` table's columns before allowing the legacy return. A true pre-v5
+runtime database with no workspace identity markers retains compatibility.
+
+The focused regression covers all three damaged-ledger states and verifies
+that rejected `start_run()` leaves both `agent_runs` and `agent_events`
+unchanged. This remains a narrow Agent Runtime lifecycle-write guard; it does
+not accept read/list/export or other resource families. Keep non-owner
+`/v1/*` fail-closed, loopback-only networking, and collaborators disabled.
