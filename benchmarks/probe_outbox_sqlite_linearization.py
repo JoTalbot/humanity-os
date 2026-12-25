@@ -144,27 +144,77 @@ def _cleanup_processes(
     terminate_timeout: float = 0.5,
     kill_timeout: float = 1.0,
 ) -> None:
-    """Bound child cleanup: TERM, bounded wait, KILL, bounded final wait."""
-    started = [worker for worker in workers if worker.pid is not None]
+    """Bound child cleanup and continue even if one worker cleanup call fails."""
+    started = []
+    cleanup_errors = []
     unreaped = []
-    try:
-        for worker in started:
+
+    for worker in workers:
+        try:
+            if worker.pid is not None:
+                started.append(worker)
+        except Exception as error:
+            cleanup_errors.append(error)
+
+    # First signal every live child. A failure for one child must not skip siblings.
+    for worker in started:
+        try:
             if worker.is_alive():
                 worker.terminate()
-        for worker in started:
+        except Exception as error:
+            cleanup_errors.append(error)
+
+    for worker in started:
+        try:
             worker.join(timeout=terminate_timeout)
+        except Exception as error:
+            cleanup_errors.append(error)
+
+    survivors = []
+    for worker in started:
+        try:
             if worker.is_alive():
-                worker.kill()
-                worker.join(timeout=kill_timeout)
+                survivors.append(worker)
+        except Exception as error:
+            cleanup_errors.append(error)
+            # If liveness cannot be established, attempt the stronger stop.
+            survivors.append(worker)
+
+    for worker in survivors:
+        try:
+            worker.kill()
+        except Exception as error:
+            cleanup_errors.append(error)
+
+    for worker in survivors:
+        try:
+            worker.join(timeout=kill_timeout)
+        except Exception as error:
+            cleanup_errors.append(error)
+        try:
             if worker.is_alive():
                 unreaped.append(worker.pid)
-    finally:
+        except Exception as error:
+            cleanup_errors.append(error)
+            unreaped.append(worker.pid)
+
+    try:
         results.close()
+    except Exception as error:
+        cleanup_errors.append(error)
+    try:
         results.join_thread()
+    except Exception as error:
+        cleanup_errors.append(error)
+
     if unreaped:
-        raise RuntimeError(
-            f"contention workers survived terminate/kill cleanup: {unreaped}"
+        cleanup_errors.append(
+            RuntimeError(f"contention workers survived terminate/kill cleanup: {unreaped}")
         )
+    if cleanup_errors:
+        raise RuntimeError(
+            f"contention worker cleanup had {len(cleanup_errors)} error(s)"
+        ) from cleanup_errors[0]
 
 
 def run_contention(

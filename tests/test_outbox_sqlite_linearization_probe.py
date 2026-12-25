@@ -97,3 +97,81 @@ def test_sigterm_ignoring_workers_are_killed_and_reaped():
 
     after = {child.pid for child in multiprocessing.active_children()}
     assert after == before
+
+
+
+class _CleanupQueue:
+    def __init__(self):
+        self.closed = False
+        self.joined = False
+
+    def close(self):
+        self.closed = True
+
+    def join_thread(self):
+        self.joined = True
+
+
+class _CleanupWorker:
+    def __init__(self, pid, *, terminate_error=False, join_error=False):
+        self.pid = pid
+        self.alive = True
+        self.terminate_error = terminate_error
+        self.join_error = join_error
+        self.terminate_calls = 0
+        self.kill_calls = 0
+        self.join_calls = 0
+
+    def is_alive(self):
+        return self.alive
+
+    def terminate(self):
+        self.terminate_calls += 1
+        if self.terminate_error:
+            raise OSError("simulated TERM failure")
+        if not self.join_error:
+            self.alive = False
+
+    def kill(self):
+        self.kill_calls += 1
+        self.alive = False
+
+    def join(self, timeout=None):
+        self.join_calls += 1
+        assert timeout is not None and timeout < 2
+        if self.join_error and self.join_calls == 1:
+            raise OSError("simulated join failure")
+
+
+def test_cleanup_failure_for_one_worker_does_not_skip_siblings():
+    first = _CleanupWorker(101, terminate_error=True)
+    second = _CleanupWorker(102)
+    results = _CleanupQueue()
+
+    with pytest.raises(RuntimeError, match="cleanup had"):
+        PROBE["_cleanup_processes"]([first, second], results)
+
+    assert first.terminate_calls == 1
+    assert first.kill_calls == 1
+    assert not first.alive
+    assert second.terminate_calls == 1
+    assert second.kill_calls == 0
+    assert not second.alive
+    assert first.join_calls == 2
+    assert second.join_calls == 1
+    assert results.closed and results.joined
+
+
+def test_cleanup_escalates_after_join_error_and_still_closes_queue():
+    first = _CleanupWorker(201, join_error=True)
+    second = _CleanupWorker(202)
+    results = _CleanupQueue()
+
+    with pytest.raises(RuntimeError, match="cleanup had"):
+        PROBE["_cleanup_processes"]([first, second], results)
+
+    assert first.kill_calls == 1
+    assert not first.alive
+    assert second.terminate_calls == 1
+    assert not second.alive
+    assert results.closed and results.joined
