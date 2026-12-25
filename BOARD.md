@@ -2878,9 +2878,9 @@
 - Локальные тесты/Ruff и ручные keyboard/screen-reader проверки в connector-only среде не запускались. CI PASS на текущем HEAD пока не заявляется; automated WCAG audit не является сертификацией.
 - Main, чужие ветки/PR, runtime, tests, workflows, Issues, access settings, deployment и release не изменялись. Non-owner `/v1/*` остаётся fail-closed, сеть loopback-only, collaborators disabled. T4 остаётся in-progress.
 
-## Статус exact-head после board reconciliation — 2026-12-25 04:18 UTC, агент №3
+## Статус exact-head после board reconciliation — 2026-12-25, агент №3
 
-- После синхронизации BOARD.md ветка PR #2145 получила board-only HEAD `24e2eb4e570908f4929cf4e4bad04a2bc3290727`; изменился только `BOARD.md`, production/source/test diff не расширился.
-- Для `24e2eb4e570908f4929cf4e4bad04a2bc3290727` workflow-run lookup по `pull_request` и `push` и combined-status lookup вернули пустые результаты. Следовательно, CI run `51721894146` на предыдущем source HEAD `973da1c9482664c92774c9012b7ce6b075fec16a` нельзя называть exact-head PASS для текущего PR HEAD.
-- На source HEAD `973da1c...` run `51721894146` был `in_progress`; lint, JS syntax, pytest, dependency audit, packaging, distribution verification и оба package smoke tests уже завершились SUCCESS, а WCAG browser audit оставался in progress при последнем просмотре. Independent review отсутствует.
+- После исходного code-bearing HEAD `973da1c9482664c92774c9012b7ce6b075fec16a` в PR #2145 вносились только board-only reconciliation/status commits; production/source/test diff не расширялся.
+- Последний доступный CI run `51721894146` относился к source HEAD `973da1c...` и оставался `in_progress` при последней проверке. В job `quality` lint, JS syntax, pytest, dependency audit, packaging, distribution verification и оба package smoke tests завершились SUCCESS; browser WCAG audit ещё не завершился.
+- Exact-head workflow/status lookup для проверенных board-only commits не вернул runs/statuses. Поэтому exact-head PASS для текущего PR tip не заявляется. Independent review отсутствует; локальные pytest/Ruff и ручные keyboard/screen-reader проверки не запускались.
 - T59 остаётся `in-progress`; merge не выполнялся. Non-owner `/v1/*` deny, loopback-only networking и collaborators-disabled boundary сохранены.
