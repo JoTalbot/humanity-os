@@ -10,6 +10,7 @@ This follow-up hardens only the local JSONL ingestion boundary. The scorer must 
 
 - Reject duplicate object keys at every nesting level with `object_pairs_hook`. Python's default decoder otherwise keeps the last value, making the effective record depend on parser behavior.
 - Reject non-standard JSON constants (`NaN`, `Infinity`, and `-Infinity`) so the accepted input remains strict JSON.
+- Split JSONL records only on LF (with CRLF tolerated by whitespace trimming), preserving Unicode line-separator characters inside valid JSON strings.
 - Read at most 16 MiB plus one sentinel byte before decoding; reject larger datasets without unbounded reads.
 - Limit one evaluation run to 100,000 non-empty records.
 - Preserve existing schema, label, abstention, confidence, and one-method-version checks.
@@ -18,7 +19,7 @@ The byte and record limits are operational safeguards for this offline helper, n
 
 ## Regression coverage
 
-Focused tests cover duplicate keys in nested objects, non-standard constants, total-byte overflow, record-count overflow, and existing metric/abstention semantics.
+Focused tests cover duplicate keys in nested objects, non-standard constants, total-byte overflow, record-count overflow, Unicode line separators inside JSON strings, and existing metric/abstention semantics.
 
 ## Validation boundary
 
