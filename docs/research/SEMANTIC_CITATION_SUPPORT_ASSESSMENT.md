@@ -71,6 +71,20 @@ The probe was executed with the Python tool against the exact 18-case fixture. I
 6. Keep the verifier read-only, bounded, auditable, and unable to invoke tools, change permissions, write memory, or mutate knowledge.
 7. Add adversarial and regression fixtures before any UI/API label implies semantic support.
 
+## Offline labelled-set scoring prototype
+
+A second dependency-free utility, `benchmarks/evaluate_citation_support_predictions.py`, defines the evaluation boundary for a future human-labelled set. It consumes JSONL records with `id`, `expected`, and `predicted`; expected labels must be human-assigned, while predicted labels may include `not_assessed`.
+
+Run:
+
+```sh
+python benchmarks/evaluate_citation_support_predictions.py /path/to/labelled-predictions.jsonl
+```
+
+It reports per-class precision/recall/F1, macro-F1 over classes present in the reference labels, a confusion matrix, false-support rate (predicted supported among all reference non-supported cases), contradiction-miss rate (including abstentions), abstention rate, and assessment coverage. It rejects malformed JSONL, missing fields, duplicate IDs, empty input, and unknown labels. The tool deliberately does not compute a truth probability, calibration score, or confidence interval: those require a suitable independently labelled dataset and a defensible sampling design. Scores are descriptive of the supplied sample only.
+
+The evaluator is an offline research utility. It does not load production data, call a provider, alter answer state, or change any runtime/API contract.
+
 ## Decision
 
 Do not implement a semantic "verified" flag, auto-reject answers, or introduce a model dependency based on this synthetic probe. Preserve the current provenance-only contract. The next useful milestone is a human-labelled evaluation set and verifier interface prototype with explicit abstention, followed by independent review of false-support failure modes.
