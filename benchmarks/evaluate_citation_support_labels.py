@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -31,9 +30,9 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
         if not isinstance(case_id, str) or not case_id.strip() or case_id in seen:
             raise ValueError(f"line {line_number}: case_id must be non-empty and unique")
         seen.add(case_id)
-        if row["gold_label"] not in LABELS:
+        if not isinstance(row["gold_label"], str) or row["gold_label"] not in LABELS:
             raise ValueError(f"line {line_number}: invalid gold_label")
-        if row["predicted_label"] not in ALL_LABELS:
+        if not isinstance(row["predicted_label"], str) or row["predicted_label"] not in ALL_LABELS:
             raise ValueError(f"line {line_number}: invalid predicted_label")
         if not isinstance(row["method_version"], str) or not row["method_version"].strip():
             raise ValueError(f"line {line_number}: method_version must be non-empty")
@@ -42,12 +41,15 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
             if confidence is not None:
                 raise ValueError(f"line {line_number}: abstentions must omit confidence")
         elif confidence is not None and (
-            isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+            isinstance(confidence, bool)
+            or not isinstance(confidence, (int, float))
             or not 0 <= confidence <= 1
         ):
             raise ValueError(f"line {line_number}: confidence must be in [0, 1]")
         evidence_ids = row.get("evidence_ids", [])
-        if not isinstance(evidence_ids, list) or any(not isinstance(item, str) for item in evidence_ids):
+        if not isinstance(evidence_ids, list) or any(
+            not isinstance(item, str) for item in evidence_ids
+        ):
             raise ValueError(f"line {line_number}: evidence_ids must be a list of strings")
         rows.append(row)
     if not rows:
@@ -67,15 +69,24 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
     per_class: dict[str, dict[str, float | int | None]] = {}
     f1_values: list[float] = []
     for label in LABELS:
-        tp = matrix[label][label]
+        true_positive = matrix[label][label]
         actual = sum(matrix[label].values())
         predicted = sum(matrix[gold][label] for gold in LABELS)
-        precision = safe_ratio(tp, predicted)
-        recall = safe_ratio(tp, actual)
-        f1 = safe_ratio(2 * precision * recall, precision + recall) if precision is not None and recall is not None and precision + recall else (0.0 if precision == 0 or recall == 0 else None)
+        precision = safe_ratio(true_positive, predicted)
+        recall = safe_ratio(true_positive, actual)
+        if predicted == 0 and actual:
+            precision = 0.0
+        f1 = (
+            safe_ratio(2 * precision * recall, precision + recall)
+            if precision is not None and recall is not None and precision + recall
+            else (0.0 if precision == 0 or recall == 0 else None)
+        )
         per_class[label] = {
-            "support": actual, "predicted": predicted, "precision": precision,
-            "recall": recall, "f1": f1,
+            "support": actual,
+            "predicted": predicted,
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
         }
         if f1 is not None:
             f1_values.append(f1)
@@ -106,12 +117,17 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 or (bin_index == bin_count - 1 and row["confidence"] == 1)
             ]
             if bucket:
-                accuracy = sum(row["gold_label"] == row["predicted_label"] for row in bucket) / len(bucket)
+                accuracy = sum(
+                    row["gold_label"] == row["predicted_label"] for row in bucket
+                ) / len(bucket)
                 confidence = sum(row["confidence"] for row in bucket) / len(bucket)
-                weighted_error += len(bucket) / len(confidence_rows) * abs(accuracy - confidence)
-        ece = weighted_error
+                weighted_error += len(bucket) / len(confidence_rows) * abs(
+                    accuracy - confidence
+                )
 
     methods = sorted({row["method_version"] for row in rows})
+    if len(methods) != 1:
+        raise ValueError("evaluate one frozen method_version per run")
     return {
         "case_count": total,
         "method_versions": methods,
