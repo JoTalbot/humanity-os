@@ -85,6 +85,10 @@ Each revision in a note's History panel offers a Download revision Markdown acti
 
 Each Notes record offers a Download Markdown action. It saves a UTF-8 `.md` file containing the note title as a Markdown heading followed by the complete note body. The filename is derived from the title with filesystem-unsafe characters replaced, bounded to 80 ASCII characters, and falls back to `knowledge-note.md` when the title has no usable characters. Downloading is performed locally in the browser and does not call an API, change the note, or create a revision.
 
+## Password visibility controls
+
+Password fields on sign-in, invitation acceptance, and password-change forms expose a separate **Password visibility** toggle. Its accessible name remains stable while `aria-pressed` communicates whether the password is revealed; the input remains masked by default. The control does not submit the form or persist the password, and password autocomplete and authentication behavior remain unchanged. The browser audit verifies reveal and re-mask behavior for all five password fields.
+
 ## Downloading a complete workspace backup
 
 The Security section exposes a Download workspace backup action backed by the authenticated GET /v1/workspace/export endpoint. The browser downloads the returned versioned JSON document as humanity-os-workspace-export.json by re-serializing the parsed JSON value with stable pretty-printing, and announces success or the API error. JSON values are preserved; the original HTTP response byte representation is not. The export contains private workspace data and should be stored securely. The browser does not cache the response or write a copy to browser storage. A browser regression verifies the serialized JSON value, filename, success announcement, and that failed exports do not trigger a download.
