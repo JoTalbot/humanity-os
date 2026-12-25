@@ -34,7 +34,7 @@ The scorer intentionally does not read raw claim/evidence text, call a model, ac
 
 ## Required metrics
 
-Report counts and the full gold-by-predicted confusion matrix before aggregate scores. For each adjudicated class, report precision, recall, and F1; report macro-F1 across the four adjudicated classes (`supported`, `contradicted`, `insufficient`, `mixed`). Also report:
+Report counts and the full gold-by-predicted confusion matrix before aggregate scores. For each adjudicated class, report precision, recall, and F1; report macro-F1 over adjudicated classes with gold support or at least one prediction (`supported`, `contradicted`, `insufficient`, `mixed`); classes absent from both gold and predictions remain null and are not averaged. Also report:
 
 - **False-support rate:** predicted `supported` cases whose gold label is not `supported`, divided by all predicted `supported` cases. If there are no predicted-support cases, report null, not zero.
 - **Contradiction miss rate:** gold `contradicted` cases not predicted `contradicted`, divided by all gold contradictions.
