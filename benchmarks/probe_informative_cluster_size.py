@@ -276,8 +276,10 @@ def main() -> None:
                 "limitations": [
                     "Synthetic beta-binomial clusters; no human-labelled or private data.",
                     "Source clusters are assumed correctly identified and independent.",
-                    "Informative sizes are induced by rank assignment, not estimated from real data.",
-                    "Coverage targets the finite-population row-weighted latent prevalence per scenario.",
+                    "Informative sizes are induced by rank assignment, not estimated "
+                    "from real data.",
+                    "Coverage targets the finite-population row-weighted latent "
+                    "prevalence per scenario.",
                     "Percentile intervals are not guaranteed to have nominal coverage.",
                     "Monte Carlo standard errors describe simulation noise only.",
                     "This study does not validate semantic entailment or production behavior.",
