@@ -447,3 +447,23 @@ def test_note_revision_restore_uses_current_history_context_and_preserves_immuta
     assert "This creates a new revision; existing history is preserved." in restore
     assert "This revision does not contain a complete restorable snapshot." in restore
     assert "Revision restored as a new immutable revision." in restore
+
+
+def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guards(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+
+    assert 'id="overview-documents"' in home.text
+    assert 'id="overview-agent-runs"' in home.text
+    assert 'data-open-tab="documents"' in home.text
+    assert 'data-open-tab="agents"' in home.text
+    assert "overviewDocumentsLoadGeneration" in script
+    assert "overviewAgentRunsLoadGeneration" in script
+    assert 'renderList($("#overview-documents"),items.slice(0,4),"No documents yet."' in script
+    assert 'renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet."' in script
+    assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
+    assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
