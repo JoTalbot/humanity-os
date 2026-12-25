@@ -904,28 +904,105 @@ class KnowledgeStore:
             result = connection.execute(sql, params)
         return updated if result.rowcount else None
 
+    @staticmethod
+    def _has_workspace_identity(connection: sqlite3.Connection) -> bool:
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        identity_tables = {
+            "principals", "workspaces", "workspace_memberships",
+            "service_identities", "principal_credentials",
+            "workspace_capability_grants", "workspace_invitations",
+            "resource_authorship",
+        }
+        if tables & identity_tables:
+            return True
+        if "knowledge" in tables:
+            return "workspace_id" in {
+                row["name"] for row in connection.execute("PRAGMA table_info(knowledge)")
+            }
+        return False
+
+    @staticmethod
+    def _require_decision_authorship_registry(connection: sqlite3.Connection) -> None:
+        """Reject damaged workspace identity history while retaining true legacy support."""
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        migration_rows = (
+            connection.execute("SELECT version, name FROM schema_migrations").fetchall()
+            if "schema_migrations" in tables else []
+        )
+        marker = next(
+            (row for row in migration_rows if int(row["version"]) == 5),
+            None,
+        )
+        workspace_migration_reached = any(
+            int(row["version"]) >= 5 for row in migration_rows
+        )
+        identity_tables = {
+            "principals", "workspaces", "workspace_memberships",
+            "service_identities", "principal_credentials",
+            "workspace_capability_grants", "workspace_invitations",
+            "resource_authorship",
+        }
+        has_identity_marker = bool(tables & identity_tables)
+        if "knowledge" in tables:
+            knowledge_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(knowledge)")
+            }
+            has_identity_marker = has_identity_marker or "workspace_id" in knowledge_columns
+
+        if not workspace_migration_reached and has_identity_marker:
+            raise PermissionError(
+                "Decisions require a valid resource authorship migration marker"
+            )
+        if not workspace_migration_reached:
+            return
+        if marker is None or marker["name"] != "resource_authorship_registry":
+            raise PermissionError(
+                "Decisions require a valid resource authorship migration marker"
+            )
+        registry = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if registry is None:
+            raise PermissionError("Decisions require the resource authorship registry")
+
     def create_decision(
         self, decision: DecisionRecord, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord:
+        # Check before resolving source IDs so damaged metadata cannot be hidden
+        # behind a visibility result, then recheck under the write transaction.
+        with self._connect() as connection:
+            self._require_decision_authorship_registry(connection)
         if not self._derived_knowledge_visible(
             decision.related_knowledge_ids,
             workspace_id=workspace_id, principal_id=actor_id,
         ):
             raise PermissionError("Decision sources must be visible to the creating principal")
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._require_decision_authorship_registry(connection)
             connection.execute(
                 "INSERT INTO decisions(id, created_at, payload, workspace_id) VALUES (?, ?, ?, ?)",
                 (decision.id, decision.created_at.isoformat(), decision.model_dump_json(), workspace_id),
             )
-            record_resource_authorship(
+            recorded = record_resource_authorship(
                 connection, resource_type="decisions", resource_id=decision.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
                 visibility="workspace", created_at=decision.created_at.isoformat(),
             )
+            if not recorded and self._has_workspace_identity(connection):
+                raise PermissionError("Decision authorship metadata is unavailable")
         return decision
 
     def get_decision(
