@@ -13,7 +13,7 @@ The existing lifecycle model describes the required state predicates, but sequen
 1. **Claim versus cancellation.** If cancellation obtains the write reservation first, the pending operation becomes `cancelled` and the claim predicate must reject it. If claim wins first, cancellation must convert the claimed operation to `unknown`, clear its claim token, and cancel the parent. A claimed remote effect is not reported as cancelled.
 2. **Step completion versus claim.** A pending operation must make successful step completion fail, regardless of which contender obtains the write reservation first. The claim may then proceed while the parent is still active, leaving the step leased and operation claimed.
 
-Every trial checks the terminal snapshot and `PRAGMA integrity_check`. The script reports which legal cancellation ordering occurred; it does not require both orderings to appear in a finite run.
+Every cancellation trial retains the claim contender's boolean result and checks it against the terminal operation state, cleared claim token, and ordered event sequence. A claim result of `true` must produce `unknown` plus `claimed` → `cancel_reconciled_unknown`; `false` must produce `cancelled` plus `cancel_reconciled_cancelled`. This prevents an always-failing claim implementation from passing as a claim-first trial. The completion/claim scenario also checks its exact event sequence. Each trial checks the terminal snapshot and `PRAGMA integrity_check`; it does not require both cancellation orderings to appear in a finite run.
 
 ## Run
 
