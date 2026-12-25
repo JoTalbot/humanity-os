@@ -803,12 +803,12 @@ async function verifyNotesHistoryRace() {
     const url = new URL(response.url());
     return url.pathname === "/v1/knowledge/history-alpha" && response.request().method() === "DELETE";
   });
-  await cards.nth(0).getByRole("button", { name: "Delete" }).click();
-  if (!(await deleteResponse).ok()) throw new Error("Could not delete the selected Notes history fixture.");
   const refreshedNotes = page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "history race fixture";
   });
+  await cards.nth(0).getByRole("button", { name: "Delete" }).click();
+  if (!(await deleteResponse).ok()) throw new Error("Could not delete the selected Notes history fixture.");
   await refreshedNotes;
   const deletedHistoryResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
