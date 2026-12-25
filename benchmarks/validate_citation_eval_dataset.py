@@ -18,6 +18,8 @@ REQUIRED_KEYS = {
     "annotations", "adjudicated_label", "rationale",
 }
 CASE_ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]{2,63}\Z")
+OPAQUE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{2,127}\Z")
+SPLITS = {"train", "dev", "test"}
 LANGUAGE_RE = re.compile(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\Z")
 
 
