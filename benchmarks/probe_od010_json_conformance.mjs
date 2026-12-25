@@ -150,6 +150,16 @@ function canonicalString(value) {
   throw new ProfileError("unsupported value type");
 }
 
+function peakRssMeasurement() {
+  // Node documents process.resourceUsage().maxRSS in KiB.
+  const raw = process.resourceUsage().maxRSS;
+  return {
+    peak_rss_raw: raw,
+    peak_rss_raw_unit: "kibibytes",
+    peak_rss_bytes: raw * 1024,
+  };
+}
+
 async function main() {
   if (process.argv.length === 4 && process.argv[2] === "--raw-input") {
     const raw = await readFile(process.argv[3]);
@@ -161,7 +171,7 @@ async function main() {
       input_bytes: raw.length,
       canonical_bytes: canonicalBytes.length,
       sha256: createHash("sha256").update(canonicalBytes).digest("hex"),
-      peak_rss_kib: process.resourceUsage().maxRSS,
+      ...peakRssMeasurement(),
       cpu_user_microseconds: process.resourceUsage().userCPUTime,
       cpu_system_microseconds: process.resourceUsage().systemCPUTime,
     }));

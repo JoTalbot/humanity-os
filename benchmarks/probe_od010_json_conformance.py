@@ -106,6 +106,18 @@ def canonical_bytes(value: Any) -> bytes:
     return encoded
 
 
+def peak_rss_measurement() -> dict[str, int | str]:
+    """Normalize ru_maxrss while preserving its platform-specific raw unit."""
+    raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # Python documents bytes on macOS and KiB on Linux and the BSDs.
+    raw_unit = "bytes" if sys.platform == "darwin" else "kibibytes"
+    return {
+        "peak_rss_raw": raw,
+        "peak_rss_raw_unit": raw_unit,
+        "peak_rss_bytes": raw if raw_unit == "bytes" else raw * 1024,
+    }
+
+
 def main() -> int:
     if len(sys.argv) == 3 and sys.argv[1] == "--raw-input":
         raw = Path(sys.argv[2]).read_bytes()
@@ -116,7 +128,7 @@ def main() -> int:
             "input_bytes": len(raw),
             "canonical_bytes": len(canonical),
             "sha256": hashlib.sha256(canonical).hexdigest(),
-            "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+            **peak_rss_measurement(),
             "cpu_user_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_utime,
             "cpu_system_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_stime,
         }, sort_keys=True))
