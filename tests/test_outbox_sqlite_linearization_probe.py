@@ -129,7 +129,8 @@ class _CleanupWorker:
         self.terminate_calls += 1
         if self.terminate_error:
             raise OSError("simulated TERM failure")
-        self.alive = False
+        if not self.join_error:
+            self.alive = False
 
     def kill(self):
         self.kill_calls += 1
