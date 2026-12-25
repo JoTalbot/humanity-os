@@ -95,10 +95,7 @@ def test_load_rows_rejects_non_standard_json_constants(tmp_path):
 def test_load_rows_bounds_total_input_bytes(tmp_path, monkeypatch):
     path = tmp_path / "labels.jsonl"
     path.write_bytes(b"x" * 33)
-    monkeypatch.setattr(
-        EVALUATOR.MAX_DATASET_BYTES,
-        32,
-    )
+    monkeypatch.setattr(EVALUATOR, "MAX_DATASET_BYTES", 32)
 
     with pytest.raises(ValueError, match="byte limit"):
         load_rows(path)
@@ -108,10 +105,7 @@ def test_load_rows_bounds_record_count(tmp_path, monkeypatch):
     path = tmp_path / "labels.jsonl"
     row = _row("1", "supported", "supported")
     path.write_text(json.dumps(row) + "\n" + json.dumps(row | {"case_id": "2"}))
-    monkeypatch.setattr(
-        EVALUATOR.MAX_RECORDS,
-        1,
-    )
+    monkeypatch.setattr(EVALUATOR, "MAX_RECORDS", 1)
 
     with pytest.raises(ValueError, match="record limit"):
         load_rows(path)
