@@ -109,6 +109,24 @@ def test_source_viewer_can_copy_passage_with_source_provenance(tmp_path):
     assert "describeSourceLocator" in script
     assert "Clipboard access is unavailable" in script
 
+
+def test_notes_search_ignores_stale_out_of_order_responses(tmp_path):
+    from pathlib import Path
+
+    script = (Path(__file__).resolve().parents[1] / "src" / "humanity_os" / "static" / "app.js").read_text()
+    browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text()
+
+    assert "let notesLoadGeneration=0" in script
+    assert "requestId===notesLoadGeneration" in script
+    assert "workspaceSelectionEpoch===workspaceEpoch" in script
+    assert "notesCursorStack.length===page" in script
+    assert "if(!isCurrent())return" in script
+    assert "async function verifyNotesSearchRace()" in browser_audit
+    assert "Out-of-order Notes search response replaced the latest query." in browser_audit
+    assert "Stale Notes search failure replaced the current results." in browser_audit
+
+
+
 def test_notes_search_keyboard_shortcut_is_discoverable_and_ignores_editable_controls(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
