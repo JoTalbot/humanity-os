@@ -70,3 +70,29 @@ A dedicated child harness can be introduced as a research-only follow-up without
 - No 256 KiB, depth-64, node-count, member-count, string-size, canonical-output, CPU, or concurrency limit is selected here.
 - No production parser, envelope schema, authorization, identity binding, persistence, dispatch, or CI workflow is changed.
 - OD-010 remains research-only. Owner approval and representative workload measurements are still required before normative limits are adopted.
+
+## Raw-input telemetry follow-up (implemented, not executed)
+
+The follow-up harness is now checked in:
+
+- `benchmarks/probe_od010_resource_telemetry.py`
+- `benchmarks/probe_od010_json_conformance.py --raw-input <path>`
+- `benchmarks/probe_od010_json_conformance.mjs --raw-input <path>`
+
+The raw-input mode reads the wire document directly from a file and bypasses the JSON-vector wrapper. It reports input/canonical byte counts, SHA-256, child-process peak RSS, and CPU time. Python uses `resource.getrusage(RUSAGE_SELF).ru_maxrss` (KiB on Linux); Node uses `process.resourceUsage().maxRSS` (KiB). The parent still reports end-to-end elapsed time, which includes process startup and file I/O. The separate startup baseline is reported rather than subtracted.
+
+The telemetry driver runs 18 independent input shapes (depth 63/64/65/256/1024; 64 KiB/256 KiB/1 MiB/4 MiB string payloads; exact raw-document sizes around 256 KiB; wide arrays and objects at 1k/10k/50k) five times per runtime. It then runs a 50k-member object at concurrency 1/4/16 for each runtime. This is a measurement plan, not a claim that the measurements have run.
+
+### Concurrency memory caveat
+
+The driver reads cgroup-v2 `memory.current` and `memory.peak` when available. It **never resets an ambient/root cgroup high-water mark**. To obtain an attributable aggregate peak, run it inside a dedicated disposable cgroup and explicitly set `OD010_CGROUP_MEMORY_PEAK_PATH` to that cgroup's `memory.peak` file; the harness then resets only that explicitly selected file before each concurrency sample. Without this opt-in, the reported peak is an ambient lifetime high-water mark and must not be attributed to the experiment. If the cgroup files are inaccessible, aggregate peak memory is unavailable. Per-process RSS maxima must not be summed and described as simultaneous aggregate RSS.
+
+### Execution and interpretation
+
+From a full checkout, run:
+
+```sh
+python benchmarks/probe_od010_resource_telemetry.py > od010-resource-telemetry.jsonl
+```
+
+Retain the complete JSONL output with commit SHA, OS/architecture, Python/Node versions, cgroup configuration, and command. The harness has not been executed in this connector-only batch; no RSS, CPU, concurrency, latency, or capacity result is claimed. Its output is research evidence only and does not select or enforce any OD-010 production limit.
