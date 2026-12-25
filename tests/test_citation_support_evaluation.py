@@ -85,11 +85,11 @@ def test_load_rows_preserves_unicode_line_separator_inside_json_string(tmp_path)
     path = tmp_path / "labels.jsonl"
     row = _row("1", "supported", "supported")
     row["note"] = "first line\\u2028second line"
-    path.write_text(json.dumps(row, ensure_ascii=False) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
 
     loaded = load_rows(path)
 
-    assert loaded[0]["note"] == "first line\\u2028second line"
+    assert loaded[0]["note"] == "first line\u2028second line"
 
 
 def test_load_rows_rejects_non_standard_json_constants(tmp_path):
