@@ -2985,3 +2985,13 @@
 
 
 - 2026-12-25 07:22 UTC: дополнительная source-equivalent проверка новых multi-view сценариев прошла 2/2. Первая локальная synthetic fixture была некорректна: первая mount view не содержала ожидаемый относительный путь; fixture исправлена, повторная проверка 2/2 PASS. Это не заменяет pytest/CI. Последний source/tests commit `c23a7746359936b0a227a24dfca15819f625d245`; exact-head CI ожидается.
+
+
+## Итог исследовательского батча — 2026-12-25 07:25 UTC, агент №5
+
+- Продолжена R39 в существующей ветке и единственном PR #2186; отдельный PR не создавался. Статус остаётся in-progress: latest HEAD `e643d3e88ec4f267013dc8cc3a1441a85994b1c1`, exact-head workflow runs и combined status отсутствуют; branch compare — 11 ahead / 4 behind current main, fresh-main reconciliation требуется.
+- Проверена официальная документация Linux cgroup v2: `memory.peak` включает cgroup и descendants и сбрасывается для последующих reads только через тот же FD; forked child processes наследуют cgroup родителя. Это подтверждает same-FD протокол и требование помещать harness в disposable leaf до запуска workers. Источник: https://docs.kernel.org/admin-guide/cgroup-v2.html.
+- Дополнительный методологический caveat: текущий resolver сравнивает resolved path names, а не inode identity. Два bind-mounted views одного underlying cgroup могут иметь разные resolved path strings и быть консервативно отклонены как ambiguous. Это false negative, не unsafe attribution; поддержка таких alias требует отдельной identity strategy и проверки на реальном cgroup2 bind mount. Синтетические symlink fixtures этого не доказывают.
+- Уточнена `docs/research/OD010_CGROUP_MOUNT_MAPPING_AUDIT.md` этим caveat и явным описанием дальнейшего evidence gate. Документационный commit: `1c0c1b3f41171c488e817ba2b7f3915283699b26`.
+- Локальные pytest/Ruff, full-checkout JSONL, live cgroup experiment и RSS/CPU/latency/concurrency measurements не запускались. No aggregate-memory attribution, capacity claim or production limit.
+- Изменены только исследовательская заметка и BOARD.md в собственной ветке; production runtime, tests, workflows, main, foreign branches/PRs, Issues, deployments и releases не изменялись. Agent 5 не выполняет merge.
