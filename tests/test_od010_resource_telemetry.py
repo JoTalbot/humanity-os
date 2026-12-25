@@ -26,3 +26,117 @@ def test_mountinfo_unescapes_linux_path_whitespace_and_backslash_sequences():
 def test_mountinfo_does_not_expand_backslash_sequences_twice():
     encoded = r"/sys/fs/cgroup/tenant\134040blue"
     assert _unescape_mountinfo_path(encoded) == "/sys/fs/cgroup/tenant\\040blue"
+
+
+def _mountinfo_line(root: str, mount_point: Path) -> str:
+    slash = chr(92)
+    encoded = str(mount_point).replace(slash, slash + "134").replace(" ", slash + "040")
+    return f"29 23 0:26 {root} {encoded} rw - cgroup2 cgroup rw"
+
+
+def test_cgroup_membership_maps_through_non_root_mount_root(tmp_path):
+    mount_point = tmp_path / ("cgroup" + chr(92) + "blue team")
+    leaf = mount_point / "worker"
+    leaf.mkdir(parents=True)
+    mountinfo = _mountinfo_line("/delegated/tenant", mount_point)
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf(
+        "/delegated/tenant/worker", mountinfo
+    )
+
+    assert resolved == leaf.resolve()
+    assert status == "resolved-current-process-cgroup-v2-leaf"
+
+
+def test_cgroup_membership_outside_mount_root_is_not_attributed(tmp_path):
+    mount_point = tmp_path / "cgroup"
+    mount_point.mkdir()
+    mountinfo = _mountinfo_line("/delegated/tenant", mount_point)
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf(
+        "/delegated/other/worker", mountinfo
+    )
+
+    assert resolved is None
+    assert status == "cgroup-v2-membership-does-not-map-to-visible-mount"
+
+
+def test_cgroup_membership_rejects_parent_traversal(tmp_path):
+    mount_point = tmp_path / "cgroup"
+    mount_point.mkdir()
+    mountinfo = _mountinfo_line("/", mount_point)
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf(
+        "/tenant/../outside", mountinfo
+    )
+
+    assert resolved is None
+    assert status == "cgroup-v2-membership-path-invalid"
+
+
+def test_cgroup_membership_rejects_symlink_escape_from_mount(tmp_path):
+    mount_point = tmp_path / "cgroup"
+    outside = tmp_path / "outside"
+    (outside / "worker").mkdir(parents=True)
+    mount_point.mkdir()
+    (mount_point / "tenant").symlink_to(outside, target_is_directory=True)
+    mountinfo = _mountinfo_line("/", mount_point)
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf(
+        "/tenant/worker", mountinfo
+    )
+
+    assert resolved is None
+    assert status == "cgroup-v2-membership-does-not-map-to-visible-mount"
+
+
+
+class _FakePeakHandle:
+    def __init__(self, peak: int, current: int, *, no_op_write: bool = False):
+        self.peak = peak
+        self.current = current
+        self.no_op_write = no_op_write
+        self.seek_calls = 0
+        self.write_calls = 0
+
+    def seek(self, offset: int):
+        assert offset == 0
+        self.seek_calls += 1
+
+    def read(self) -> str:
+        return str(self.peak) + chr(10)
+
+    def write(self, value: str) -> int:
+        self.write_calls += 1
+        if not self.no_op_write:
+            self.peak = self.current
+        return len(value)
+
+    def flush(self):
+        return None
+
+
+def test_memory_peak_reset_is_verified_through_same_file_descriptor():
+    handle = _FakePeakHandle(peak=200, current=100)
+
+    peak_before, reset_value, reset = _MODULE._reset_cgroup_peak_handle(
+        handle, before_current=100
+    )
+
+    assert peak_before == 200
+    assert reset_value == 100
+    assert reset is True
+    assert handle.seek_calls == 3
+    assert handle.write_calls == 1
+
+
+def test_memory_peak_no_op_reset_is_not_accepted():
+    handle = _FakePeakHandle(peak=200, current=100, no_op_write=True)
+
+    peak_before, reset_value, reset = _MODULE._reset_cgroup_peak_handle(
+        handle, before_current=100
+    )
+
+    assert peak_before == 200
+    assert reset_value == 200
+    assert reset is False

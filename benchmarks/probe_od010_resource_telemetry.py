@@ -20,6 +20,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import TextIO
 
 ROOT = Path(__file__).resolve().parent
 PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
@@ -107,6 +108,52 @@ def _unescape_mountinfo_path(value: str) -> str:
     )
 
 
+def _resolve_cgroup_v2_leaf(
+    membership: str, mountinfo: str
+) -> tuple[Path | None, str]:
+    """Map a unified membership path to a visible cgroup2 mount leaf."""
+    if not membership.startswith("/") or ".." in Path(membership).parts:
+        return None, "cgroup-v2-membership-path-invalid"
+
+    member_path = Path(membership)
+    for line in mountinfo.splitlines():
+        fields = line.split()
+        try:
+            separator = fields.index("-")
+        except ValueError:
+            continue
+        if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
+            continue
+
+        mount_root = Path(_unescape_mountinfo_path(fields[3]))
+        mount_point = Path(_unescape_mountinfo_path(fields[4]))
+        if (
+            not mount_root.is_absolute()
+            or not mount_point.is_absolute()
+            or ".." in mount_root.parts
+        ):
+            continue
+        try:
+            relative = member_path.relative_to(mount_root)
+        except ValueError:
+            continue
+        if member_path == mount_root and mount_root == Path("/"):
+            return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
+
+        try:
+            resolved_mount = mount_point.resolve(strict=True)
+            leaf = resolved_mount.joinpath(*relative.parts).resolve(strict=True)
+            # Resolve before checking containment: a symlink beneath the mount
+            # must not redirect an apparently valid membership outside it.
+            leaf.relative_to(resolved_mount)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if leaf.is_dir():
+            return leaf, "resolved-current-process-cgroup-v2-leaf"
+
+    return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
+
+
 def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
     """Resolve this process's unified membership through its cgroup2 mount."""
     try:
@@ -119,31 +166,10 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
             ),
             None,
         )
-        if not membership or not membership.startswith("/"):
+        if not membership:
             return None, "unified-cgroup-v2-membership-unavailable"
-
-        member_path = Path(membership)
         mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
-        for line in mountinfo.splitlines():
-            fields = line.split()
-            try:
-                separator = fields.index("-")
-            except ValueError:
-                continue
-            if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
-                continue
-            mount_root = Path(_unescape_mountinfo_path(fields[3]))
-            mount_point = Path(_unescape_mountinfo_path(fields[4]))
-            try:
-                relative = member_path.relative_to(mount_root)
-            except ValueError:
-                continue
-            if member_path == mount_root and mount_root == Path("/"):
-                return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
-            leaf = mount_point.joinpath(*relative.parts).resolve(strict=True)
-            if leaf.is_dir():
-                return leaf, "resolved-current-process-cgroup-v2-leaf"
-        return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
+        return _resolve_cgroup_v2_leaf(membership, mountinfo)
     except (OSError, RuntimeError, StopIteration, ValueError) as exc:
         return None, f"cgroup-v2-membership-preflight-error:{type(exc).__name__}"
 
@@ -177,36 +203,61 @@ def cgroup_peak_file() -> tuple[Path | None, str]:
         return None, f"configured-cgroup-preflight-error:{type(exc).__name__}"
 
 
+def _reset_cgroup_peak_handle(
+    handle: TextIO, before_current: int | None
+) -> tuple[int | None, int | None, bool]:
+    """Reset and verify memory.peak using the same open file descriptor."""
+    try:
+        handle.seek(0)
+        peak_before = int(handle.read().strip())
+        if before_current is None:
+            return peak_before, None, False
+
+        handle.seek(0)
+        handle.write("0")
+        handle.flush()
+        handle.seek(0)
+        reset_value = int(handle.read().strip())
+        verified = reset_value <= before_current and reset_value < peak_before
+        return peak_before, reset_value, verified
+    except (OSError, ValueError):
+        return None, None, False
+
+
 def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict[str, object]:
     peak_file, attribution_preflight = cgroup_peak_file()
     before_current = None
     peak_reset = False
     peak_reset_value = None
     peak_before = None
+    peak_handle: TextIO | None = None
     if peak_file:
         current_file = peak_file.with_name("memory.current")
         if current_file.exists():
-            before_current = current_file.read_text().strip()
-        try:
-            peak_before = int(peak_file.read_text().strip())
-        except (OSError, ValueError):
-            pass
-        # Reset only an explicitly supplied dedicated cgroup, never the
-        # ambient/root cgroup used by other workloads. Read back the value so
-        # a successful write alone is not mistaken for a verified reset.
-        if os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"):
             try:
-                # A successful write and a value <= the old high-water mark
-                # are not proof of reset: a no-op could return the old peak.
-                # Require the readback to be bounded by the pre-reset live
-                # usage sample and strictly below the prior high-water mark.
-                if peak_before is not None and before_current is not None:
-                    peak_file.write_text("0")
-                    peak_reset_value = int(peak_file.read_text().strip())
-                    peak_reset = (
-                        peak_reset_value <= int(before_current)
-                        and peak_reset_value < peak_before
+                before_current = current_file.read_text().strip()
+            except OSError:
+                pass
+        if os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"):
+            # memory.peak reset semantics are per open file descriptor. Keep
+            # this descriptor alive through the experiment and read the final
+            # peak through it; reopening the path would observe another FD's
+            # high-water mark rather than this experiment's reset window.
+            try:
+                peak_handle = peak_file.open("r+")
+                peak_before, peak_reset_value, peak_reset = (
+                    _reset_cgroup_peak_handle(
+                        peak_handle,
+                        int(before_current) if before_current is not None else None,
                     )
+                )
+            except (OSError, ValueError):
+                if peak_handle is not None:
+                    peak_handle.close()
+                    peak_handle = None
+        else:
+            try:
+                peak_before = int(peak_file.read_text().strip())
             except (OSError, ValueError):
                 pass
 
@@ -233,12 +284,19 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
     after_current = None
     if peak_file:
         try:
-            peak = int(peak_file.read_text().strip())
+            if peak_handle is not None:
+                peak_handle.seek(0)
+                peak = int(peak_handle.read().strip())
+            else:
+                peak = int(peak_file.read_text().strip())
             current_file = peak_file.with_name("memory.current")
             if current_file.exists():
                 after_current = current_file.read_text().strip()
         except (OSError, ValueError):
             pass
+        finally:
+            if peak_handle is not None:
+                peak_handle.close()
     process_peaks = [
         {
             "peak_rss_bytes": int(item["peak_rss_bytes"]),

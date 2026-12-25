@@ -32,3 +32,10 @@ The telemetry consolidation was merged by PR #2140 at `8e120cbea6814f7b24bb2aed0
 ## Follow-up implementation gate
 
 Before treating cgroup aggregate measurements as attributable, add a fail-closed preflight that proves the configured `memory.peak` belongs to the current process's cgroup-v2 leaf (including mount-root translation). If the mapping cannot be established, the harness should skip reset and mark aggregate memory unattributable rather than relying on the operator's path assertion alone.
+
+
+## Mount mapping hardening follow-up
+
+The R38 mountinfo decoder fix is merged. A follow-up research branch extracts membership-to-mount translation into a deterministic helper so it can be tested without relying on the host's /proc or cgroup namespace. The resolver rejects non-absolute membership/mount paths and parent traversal, and verifies that the resolved leaf remains beneath the resolved mount point after symlink resolution. Deterministic tests cover non-root mount-root translation, an unmappable membership, escaped mount-point names, and a symlink escape.
+
+These tests validate path-mapping logic only. They do not prove that a real host cgroup namespace is delegated correctly, that a cgroup is disposable, or that aggregate memory measurements are attributable. The dedicated-cgroup experiment and full-checkout JSONL run remain pending.
