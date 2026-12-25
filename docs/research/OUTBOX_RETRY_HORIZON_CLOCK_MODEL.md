@@ -13,8 +13,8 @@ A process-local monotonic clock is appropriate for measuring an in-process timeo
 For each immutable Outbox operation, persist:
 
 - `first_submission_at_utc`: allocated and committed before the first network attempt. Recording it before send is intentionally conservative: a crash before transmission consumes some of the retention budget rather than extending it.
-- `automatic_retry_deadline_utc`: immutable deadline, no later than `first_submission_at_utc + retention_lower_bound - safety_margin`.
-- `last_observed_utc`: durable high-water mark updated transactionally when evaluating or scheduling a retry.
+- `automatic_retry_deadline_utc`: immutable deadline, no later than `first_submission_at_utc + retention_lower_bound - safety_margin - max_clock_skew`. The skew subtraction protects against the submitting host's clock being ahead of true UTC.
+- `last_observed_utc`: durable high-water mark updated transactionally when evaluating or scheduling a retry. This value is mandatory; missing evidence must stop automatic retries.
 - `max_clock_skew`: an explicit, operationally bounded clock-error assumption for the worker fleet.
 - Exact capability provenance: provider, API version, endpoint, account/merchant, region, side-effect type, documented retention lower bound, safety margin, source/version, and verification state.
 
@@ -26,12 +26,20 @@ Let:
 
 - `D` be the persisted retry deadline;
 - `N` be the worker's current timezone-aware UTC wall-clock reading;
-- `H` be the persisted maximum previously observed UTC reading;
-- `S` be the maximum permitted worker clock skew.
+- `H` be the mandatory persisted maximum previously observed UTC reading;
+- `S` be the maximum permitted worker clock skew;
+- `R` be the endpoint's minimum guaranteed idempotency retention;
+- `M` be the explicit safety margin.
 
-Compute `effective_now_upper_bound = max(N, H) + S`. Permit an automatic retry only when all capability and identity evidence is present, the persisted deadline is no later than the calculated provider horizon, no clock rollback exceeds the configured bound, and `effective_now_upper_bound < D`.
+The submitting host may have been ahead of true UTC by `S`, so the earliest possible true submission instant is `first_submission_at_utc - S`. Persist a deadline no later than:
 
-Fail closed when the deadline/capability is missing, timestamps are naive or invalid, the configured retention does not exceed its safety margin, the stored deadline exceeds the capability-derived limit, or the clock moves backward beyond its bound. A forward jump may stop retries early; that is an availability cost, not a duplicate-side-effect risk.
+`D <= first_submission_at_utc + R - M - S`.
+
+At retry time, the retrying host may be behind true UTC by `S`. Compute `effective_now_upper_bound = max(N, H) + S`. Permit an automatic retry only when all capability and identity evidence is present, the persisted deadline satisfies the skew-adjusted provider horizon, no clock rollback exceeds the configured bound, and `effective_now_upper_bound < D`.
+
+Both ends of the clock uncertainty matter: subtract `S` once when deriving the immutable deadline from the first-submission timestamp, and add `S` when bounding the current time. Do not treat the latter as a substitute for the former.
+
+Fail closed when the deadline, capability, or high-water mark is missing; timestamps are naive or invalid; retention does not exceed the combined safety margin and skew bound; the stored deadline exceeds the skew-adjusted capability horizon; or the clock moves backward beyond its bound. A forward jump may stop retries early; that is an availability cost, not a duplicate-side-effect risk.
 
 The high-water mark must be shared and durable across workers. A process-local cache is insufficient. The production implementation must update/read it under the same coordination discipline as the retry claim, and must never lower it.
 
@@ -46,7 +54,7 @@ The high-water mark must be shared and durable across workers. A process-local c
 
 ## Prototype
 
-`benchmarks/probe_outbox_retry_clock.py` is a standard-library-only decision model. It exercises ten deterministic cases: normal in-window retry, conservative expiry boundary, unknown retention, missing deadline, excessive backward clock jump, forward clock jump, naive timestamp, and a persisted deadline later than the provider capability permits.
+`benchmarks/probe_outbox_retry_clock.py` is a standard-library-only decision model. It exercises thirteen deterministic cases, including missing high-water evidence, maximum positive submission-clock skew, a deadline beyond the skew-adjusted provider horizon, normal in-window retry, conservative expiry boundary, unknown retention, missing deadline, excessive backward clock jump, forward clock jump, naive timestamp, and invalid negative clock-skew/safety-margin configuration.
 
 Run with `python benchmarks/probe_outbox_retry_clock.py`. The probe is not wired into the application and does not model SQLite transaction races, NTP/VM clock behavior, provider requests, or a real worker fleet.
 
@@ -54,7 +62,7 @@ Run with `python benchmarks/probe_outbox_retry_clock.py`. The probe is not wired
 
 Before this policy can be used by a real adapter:
 
-1. Persist the operation identity, first-submission timestamp, capability snapshot, and retry deadline atomically before the first send.
+1. Persist the operation identity, first-submission timestamp, capability snapshot, and skew-adjusted retry deadline atomically before the first send.
 2. Prove across independent processes that the high-water mark never decreases and that claim-vs-deadline evaluation is serialized.
 3. Inject forward/backward wall-clock steps, host skew at both configured bounds, reboot, and stale-worker scenarios.
 4. Prove a retry is denied at and after the conservative boundary, including when a worker's clock is behind.
@@ -65,7 +73,7 @@ Before this policy can be used by a real adapter:
 ## Evidence and limits
 
 - The provider matrix is documentation-backed, not sandbox-verified.
-- This prototype was executed locally and its ten deterministic assertions passed.
+- The original prototype was executed locally and its ten deterministic assertions passed; the missing-high-water and skew-boundary regressions are included in this assist branch and require exact-head CI validation.
 - No repository checkout, repository pytest/Ruff, SQLite multi-process test, provider sandbox/live call, load benchmark, runtime, or delivery was performed.
 - No production source, schema, tests, workflow, Issue, access policy, deployment, release, or `main` branch is changed by this research.
 - Agent 5 does not merge.
