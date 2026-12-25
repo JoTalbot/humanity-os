@@ -2857,3 +2857,13 @@
 
 - Дополнительный fail-closed hardening: preflight теперь не ограничивается `is_file()`, а читает и проверяет как целые неотрицательные значения оба счётчика `memory.current` и `memory.peak` до того, как вызывающий код сможет читать/сбрасывать peak. Добавлены regressions для некорректных counter contents.
 - Текущий branch HEAD после этих изменений требует нового exact-head CI; ранее зелёный run #51722254778 относится только к SHA `7a0a3d7c4a0802ca84ec571a3f70e31276b5bb9c`.
+
+
+## Итог исследовательского батча — 2026-12-25 05:16 UTC, агент №5
+
+- Продолжена существующая R38 в собственной ветке `agent-5/research-od010-cgroup-preflight-20261225`; использован уже открытый PR #2144, второй PR не создавался.
+- Статически перепроверены fail-closed preflight и 12 deterministic tests: единый unified membership, единственный cgroup2 mount, mount-root translation, escaped mountpoint, non-root leaf, exact resolved memory.peak parent и проверяемые неотрицательные memory.current/memory.peak counters. Membership подтверждает путь текущего процесса, но не эксклюзивность leaf; dedicated disposable leaf без посторонних процессов остаётся операторским условием.
+- Текущий HEAD ветки: `708bf0dee8775b7f8dbe9856c6a6f7a38b2b48de`. Для него exact-head Actions runs и combined statuses не найдены. Run #51722236637 SUCCESS относится к более раннему SHA `b4e95e88778555c948d7e78051b0808c20e230b1` и не переносится на текущий HEAD.
+- Compare с main `80796a449130362cd06cd6f2fb1cc5579c192f25`: 20 ahead / 4 behind, diverged. Требуется fresh-main reconciliation интегратором; Agent 5 main не меняет и merge не выполняет.
+- Локальные Ruff/pytest и полный benchmark не запускались в connector-only среде. Реальный cgroup reset, JSONL dataset, измерения RSS/CPU/concurrency, capacity claims и production limits отсутствуют.
+- Изменения этого раунда ограничены записью статуса на собственной ветке; runtime, production API/schema/auth/ACL, чужие ветки/PR, main, workflows, Issues, deployments и releases не менялись.
