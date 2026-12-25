@@ -374,3 +374,25 @@ This closes only the derived `reasoning_runs` write boundary. It does not
 accept every derived-resource producer, store adapter, event consumer, API
 route, or the full T4 matrix. Keep non-owner `/v1/*` access fail-closed,
 networking loopback-only, and collaborator access disabled.
+
+
+## Claim and evidence assessment reads validate authorship history — 2026-12-25
+
+All four direct assessment-history readers now run the shared migration-integrity
+preflight before querying rows: claim history, latest claim assessments,
+evidence history, and latest evidence assessments. A workspace-era database
+with a missing resource_authorship table or an absent/renamed version-5
+resource_authorship_registry marker is rejected with PermissionError;
+the adapters do not silently return partial history or continue under a
+damaged migration state.
+
+The focused regression seeds both assessment stores, damages the registry
+history in two ways, and asserts that every read entry point fails closed while
+the existing assessment rows remain unchanged. The guard retains the helper's
+legacy behavior for genuinely pre-workspace databases without workspace
+identity markers.
+
+This closes only these four assessment read entry points. It does not accept
+all assessment consumers, other derived-resource readers, every Store
+adapter, or the complete T4 matrix. Keep non-owner /v1/* access fail-closed,
+networking loopback-only, and collaborator access disabled.
