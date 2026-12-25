@@ -35,9 +35,15 @@ def _rss_kib() -> int | None:
 
 def _cgroup_memory() -> dict[str, Any]:
     """Read cgroup-v2 telemetry without assuming reset permissions."""
-    root = Path("/sys/fs/cgroup")
+    mount = Path("/sys/fs/cgroup")
     result: dict[str, Any] = {"available": False, "attributable_peak": False}
     try:
+        membership = next(
+            line.split(":", 2)[2]
+            for line in Path("/proc/self/cgroup").read_text().splitlines()
+            if line.startswith("0::")
+        )
+        root = mount / membership.lstrip("/")
         if (root / "cgroup.controllers").exists():
             current = (root / "memory.current").read_text().strip()
             peak = (root / "memory.peak").read_text().strip()
