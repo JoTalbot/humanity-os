@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-
 PROBE = runpy.run_path(
     str(
         Path(__file__).resolve().parents[1]
