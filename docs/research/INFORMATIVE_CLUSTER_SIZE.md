@@ -54,3 +54,13 @@ Default configuration: 18 scenarios, 100 outer replicates, 200 bootstrap replica
 This design assumes source identities are correct and independent, beta-binomial outcomes, a fixed number of groups, and a deterministic rank association between latent prevalence and cluster size. It does not model source-lineage graph errors, repeated annotators, missing-not-at-random labels, multiclass macro-F1, rare-class behavior, or evaluator selection effects. It does not validate semantic entailment, production citation quality, the optional evaluator's minimum-group threshold, or Outbox acceptance. No private or human-labelled corpus is read.
 
 The earlier non-informative-size study and this conditional finite-population study answer different questions. Their coverage figures should not be pooled or compared without accounting for their different target estimands and data-generating processes.
+
+## Literature context
+
+The estimand distinction is established in cluster-randomized-trial methodology: participant-average and cluster-average targets can diverge when outcomes depend on cluster size, and the weighting scheme must be selected to match the intended population. This probe applies that general lesson to row-weighted source-level evaluation metrics; it does not transplant a treatment-effect estimator into the citation evaluator.
+
+- Harhay et al., *Estimands in cluster-randomized trials: choosing analyses that answer the right question* (2023): https://pmc.ncbi.nlm.nih.gov/articles/PMC9908044/.
+- Blette et al., *Evaluating Informative Cluster Size in Cluster Randomized Trials* (2026): https://pubmed.ncbi.nlm.nih.gov/42852959/.
+- Huang & Leroux, *Informative Cluster Sizes for Sub-Cluster Level Covariates and Weighted Generalized Estimating Equations* (2011): https://pmc.ncbi.nlm.nih.gov/articles/PMC3137732/.
+
+These references motivate explicit estimand definition and sensitivity analysis. They do not validate this probe's rank-based data-generating process or imply that percentile cluster bootstrap has nominal coverage under informative cluster size.
