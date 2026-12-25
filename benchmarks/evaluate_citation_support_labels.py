@@ -135,7 +135,12 @@ def score(
             if precision is not None and recall is not None and precision + recall
             else (0.0 if precision == 0 or recall == 0 else None)
         )
-        if macro_labels is not None and label in macro_labels and not actual and not predicted:
+        if (
+            macro_labels is not None
+            and label in macro_labels
+            and not actual
+            and not predicted
+        ):
             # Keep the bootstrap estimand fixed when a rare class is absent
             # from one resampled replicate.
             precision = recall = f1 = 0.0
