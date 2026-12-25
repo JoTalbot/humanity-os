@@ -32,3 +32,12 @@ The telemetry consolidation was merged by PR #2140 at `8e120cbea6814f7b24bb2aed0
 ## Follow-up implementation gate
 
 Before treating cgroup aggregate measurements as attributable, add a fail-closed preflight that proves the configured `memory.peak` belongs to the current process's cgroup-v2 leaf (including mount-root translation). If the mapping cannot be established, the harness should skip reset and mark aggregate memory unattributable rather than relying on the operator's path assertion alone.
+
+
+## Fail-closed attribution preflight implementation (2026-12-25)
+
+The telemetry harness now requires an explicit absolute `OD010_CGROUP_MEMORY_PEAK_PATH`. Before reading or resetting it, the harness parses exactly one unified `0::` membership and exactly one cgroup-v2 mount from proc metadata, translates the membership through the mount's reported root, resolves the resulting leaf, and verifies that the configured `memory.peak` and readable `memory.current` are files in that exact non-root leaf. Symlink resolution must remain beneath the cgroup2 mount. Missing, malformed, ambiguous, inaccessible, mismatched, root, or escaped paths fail closed: no aggregate peak is read or reset.
+
+JSONL now separates the raw peak observation from `cgroup_memory_peak_attributable_bytes`, which is populated only after a verified reset. A preflight success without a verified reset is not promoted to an attributable sample.
+
+Deterministic tests cover matching and mismatched leaves, unconfigured and relative paths, root rejection, ambiguous membership, missing mount/current file, membership outside a mount root, wrong filename, mount-root translation, and mountinfo escaped spaces. These tests are added but have not been executed in a full checkout in this connector-only environment.
