@@ -20,6 +20,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import TextIO
 
 ROOT = Path(__file__).resolve().parent
 PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
@@ -202,36 +203,61 @@ def cgroup_peak_file() -> tuple[Path | None, str]:
         return None, f"configured-cgroup-preflight-error:{type(exc).__name__}"
 
 
+def _reset_cgroup_peak_handle(
+    handle: TextIO, before_current: int | None
+) -> tuple[int | None, int | None, bool]:
+    """Reset and verify memory.peak using the same open file descriptor."""
+    try:
+        handle.seek(0)
+        peak_before = int(handle.read().strip())
+        if before_current is None:
+            return peak_before, None, False
+
+        handle.seek(0)
+        handle.write("0")
+        handle.flush()
+        handle.seek(0)
+        reset_value = int(handle.read().strip())
+        verified = reset_value <= before_current and reset_value < peak_before
+        return peak_before, reset_value, verified
+    except (OSError, ValueError):
+        return None, None, False
+
+
 def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict[str, object]:
     peak_file, attribution_preflight = cgroup_peak_file()
     before_current = None
     peak_reset = False
     peak_reset_value = None
     peak_before = None
+    peak_handle: TextIO | None = None
     if peak_file:
         current_file = peak_file.with_name("memory.current")
         if current_file.exists():
-            before_current = current_file.read_text().strip()
-        try:
-            peak_before = int(peak_file.read_text().strip())
-        except (OSError, ValueError):
-            pass
-        # Reset only an explicitly supplied dedicated cgroup, never the
-        # ambient/root cgroup used by other workloads. Read back the value so
-        # a successful write alone is not mistaken for a verified reset.
-        if os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"):
             try:
-                # A successful write and a value <= the old high-water mark
-                # are not proof of reset: a no-op could return the old peak.
-                # Require the readback to be bounded by the pre-reset live
-                # usage sample and strictly below the prior high-water mark.
-                if peak_before is not None and before_current is not None:
-                    peak_file.write_text("0")
-                    peak_reset_value = int(peak_file.read_text().strip())
-                    peak_reset = (
-                        peak_reset_value <= int(before_current)
-                        and peak_reset_value < peak_before
+                before_current = current_file.read_text().strip()
+            except OSError:
+                pass
+        if os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"):
+            # memory.peak reset semantics are per open file descriptor. Keep
+            # this descriptor alive through the experiment and read the final
+            # peak through it; reopening the path would observe another FD's
+            # high-water mark rather than this experiment's reset window.
+            try:
+                peak_handle = peak_file.open("r+")
+                peak_before, peak_reset_value, peak_reset = (
+                    _reset_cgroup_peak_handle(
+                        peak_handle,
+                        int(before_current) if before_current is not None else None,
                     )
+                )
+            except (OSError, ValueError):
+                if peak_handle is not None:
+                    peak_handle.close()
+                    peak_handle = None
+        else:
+            try:
+                peak_before = int(peak_file.read_text().strip())
             except (OSError, ValueError):
                 pass
 
@@ -258,12 +284,19 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
     after_current = None
     if peak_file:
         try:
-            peak = int(peak_file.read_text().strip())
+            if peak_handle is not None:
+                peak_handle.seek(0)
+                peak = int(peak_handle.read().strip())
+            else:
+                peak = int(peak_file.read_text().strip())
             current_file = peak_file.with_name("memory.current")
             if current_file.exists():
                 after_current = current_file.read_text().strip()
         except (OSError, ValueError):
             pass
+        finally:
+            if peak_handle is not None:
+                peak_handle.close()
     process_peaks = [
         {
             "peak_rss_bytes": int(item["peak_rss_bytes"]),
