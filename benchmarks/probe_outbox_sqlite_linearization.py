@@ -9,6 +9,7 @@ import multiprocessing
 import pathlib
 import sqlite3
 import tempfile
+from queue import Empty
 
 SCHEMA = """
 CREATE TABLE capability (
@@ -131,81 +132,62 @@ def snapshot(database: str | pathlib.Path) -> dict[str, object]:
 def _contender(database: str, action: str, start, results) -> None:
     start.wait()
     if action == "claim":
-        results.put(("claim", claim(database)))
+        results.send(("claim", claim(database)))
     else:
         revoke(database)
-        results.put(("revoke", True))
+        results.send(("revoke", True))
 
 
-def _cleanup_processes(
-    workers,
-    results,
-    *,
-    terminate_timeout: float = 0.5,
-    kill_timeout: float = 1.0,
-) -> None:
-    """Bound child cleanup and continue even if one worker cleanup call fails."""
-    started = []
+def _attempt_cleanup(action, errors):
+    """Run one cleanup action without preventing later sibling cleanup."""
+    try:
+        return True, action()
+    except Exception as error:  # noqa: BLE001 - cleanup must isolate arbitrary per-child failures
+        errors.append(error)
+        return False, None
+
+
+def _cleanup_processes(workers, result_reader, result_writer) -> None:
+    """Bound child cleanup and close both pipe ends without a feeder thread."""
     cleanup_errors = []
     unreaped = []
+    started = []
 
     for worker in workers:
-        try:
-            if worker.pid is not None:
-                started.append(worker)
-        except Exception as error:
-            cleanup_errors.append(error)
+        succeeded, pid = _attempt_cleanup(lambda: worker.pid, cleanup_errors)
+        if succeeded and pid is not None:
+            started.append(worker)
 
     # First signal every live child. A failure for one child must not skip siblings.
     for worker in started:
-        try:
-            if worker.is_alive():
-                worker.terminate()
-        except Exception as error:
-            cleanup_errors.append(error)
+        succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
+        if not succeeded or alive:
+            _attempt_cleanup(worker.terminate, cleanup_errors)
 
     for worker in started:
-        try:
-            worker.join(timeout=terminate_timeout)
-        except Exception as error:
-            cleanup_errors.append(error)
+        _attempt_cleanup(lambda: worker.join(timeout=0.5), cleanup_errors)
 
     survivors = []
     for worker in started:
-        try:
-            if worker.is_alive():
-                survivors.append(worker)
-        except Exception as error:
-            cleanup_errors.append(error)
+        succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
+        if not succeeded or alive:
             # If liveness cannot be established, attempt the stronger stop.
             survivors.append(worker)
 
     for worker in survivors:
-        try:
-            worker.kill()
-        except Exception as error:
-            cleanup_errors.append(error)
+        _attempt_cleanup(worker.kill, cleanup_errors)
 
     for worker in survivors:
-        try:
-            worker.join(timeout=kill_timeout)
-        except Exception as error:
-            cleanup_errors.append(error)
-        try:
-            if worker.is_alive():
-                unreaped.append(worker.pid)
-        except Exception as error:
-            cleanup_errors.append(error)
-            unreaped.append(worker.pid)
+        _attempt_cleanup(lambda: worker.join(timeout=1.0), cleanup_errors)
+        succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
+        if not succeeded or alive:
+            pid_ok, pid = _attempt_cleanup(lambda: worker.pid, cleanup_errors)
+            unreaped.append(pid if pid_ok else "<unknown>")
 
-    try:
-        results.close()
-    except Exception as error:
-        cleanup_errors.append(error)
-    try:
-        results.join_thread()
-    except Exception as error:
-        cleanup_errors.append(error)
+    # multiprocessing.Queue has an unbounded feeder-thread join. A one-round
+    # diagnostic pipe has no feeder thread and therefore no hidden join wait.
+    for connection in (result_reader, result_writer):
+        _attempt_cleanup(connection.close, cleanup_errors)
 
     if unreaped:
         cleanup_errors.append(
@@ -234,20 +216,25 @@ def run_contention(
             database = str(pathlib.Path(directory) / f"race-{index}.sqlite")
             initialize(database)
             start = context.Event()
-            results = context.Queue()
+            result_reader, result_writer = context.Pipe(duplex=False)
             actions = ("claim", "revoke") if index % 2 == 0 else ("revoke", "claim")
             workers = [
                 context.Process(
                     target=process_target,
-                    args=(database, action, start, results),
+                    args=(database, action, start, result_writer),
                 )
                 for action in actions
             ]
             try:
                 for worker in workers:
                     worker.start()
+                result_writer.close()
                 start.set()
-                outcomes = [results.get(timeout=result_timeout) for _ in workers]
+                outcomes = []
+                for _ in workers:
+                    if not result_reader.poll(result_timeout):
+                        raise Empty
+                    outcomes.append(result_reader.recv())
                 for worker in workers:
                     worker.join(timeout=result_timeout)
                     if worker.is_alive():
@@ -291,7 +278,7 @@ def run_contention(
                 else:
                     raise AssertionError(f"unsafe terminal state after race: {state}")
             finally:
-                _cleanup_processes(workers, results)
+                _cleanup_processes(workers, result_reader, result_writer)
     return {"rounds": rounds, "claim_wins": claim_wins, "revoke_wins": revoke_wins}
 
 
