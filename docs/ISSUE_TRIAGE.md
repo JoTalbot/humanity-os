@@ -1073,3 +1073,10 @@ This snapshot is based on fresh `main` HEAD `042cf74ada94fdd9db3d7d831eb1cf992eb
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0013`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
+
+
+### PR #2114 batch delivery
+
+- Consolidated Agent 10 triage update opened as draft PR [#2114](https://github.com/JoTalbot/humanity-os/pull/2114) from `agent-10/triage-current-main-20261225-0013`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
+- The PR records the #2112 evidence/wording hand-off; Agent 6 retains ownership of the feature correction. No source PR or foreign branch was edited.
+- Exact-head CI for this docs-only PR has not been confirmed. No merge was performed; Agent 10 does not merge.
