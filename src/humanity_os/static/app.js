@@ -135,6 +135,7 @@ async function exportNotesAsMarkdown(){
  button.disabled=true;
  try{
   while(true){
+   if(pages>=10000)throw new Error("Notes export exceeded the pagination safety limit.");
    if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)throw new Error("Workspace changed during export. No file was downloaded; retry from the selected workspace.");
    if(cursor)params.set("cursor",cursor);else params.delete("cursor");
    const result=await api("/v1/knowledge?"+params.toString());
@@ -145,7 +146,6 @@ async function exportNotesAsMarkdown(){
    if(!nextCursor)break;
    if(seenCursors.has(nextCursor))throw new Error("Notes export stopped because pagination returned a repeated cursor.");
    seenCursors.add(nextCursor);cursor=nextCursor;pages+=1;
-   if(pages>10000)throw new Error("Notes export exceeded the pagination safety limit.");
   }
   if(!notes.length)throw new Error("No notes match the current search.");
   const metadata=value=>String(value??"").replace(/[\r\n]+/g," ").trim();
