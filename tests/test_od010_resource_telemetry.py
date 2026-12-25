@@ -88,3 +88,55 @@ def test_cgroup_membership_rejects_symlink_escape_from_mount(tmp_path):
 
     assert resolved is None
     assert status == "cgroup-v2-membership-does-not-map-to-visible-mount"
+
+
+
+class _FakePeakHandle:
+    def __init__(self, peak: int, current: int, *, no_op_write: bool = False):
+        self.peak = peak
+        self.current = current
+        self.no_op_write = no_op_write
+        self.seek_calls = 0
+        self.write_calls = 0
+
+    def seek(self, offset: int):
+        assert offset == 0
+        self.seek_calls += 1
+
+    def read(self) -> str:
+        return f"{self.peak}\\n"
+
+    def write(self, value: str) -> int:
+        self.write_calls += 1
+        if not self.no_op_write:
+            self.peak = self.current
+        return len(value)
+
+    def flush(self):
+        return None
+
+
+def test_memory_peak_reset_is_verified_through_same_file_descriptor():
+    handle = _FakePeakHandle(peak=200, current=100)
+
+    peak_before, reset_value, reset = _MODULE._reset_cgroup_peak_handle(
+        handle, before_current=100
+    )
+
+    assert peak_before == 200
+    assert reset_value == 100
+    assert reset is True
+    assert handle.seek_calls == 3
+    assert handle.write_calls == 1
+
+
+def test_memory_peak_no_op_reset_is_not_accepted():
+    handle = _FakePeakHandle(peak=200, current=100, no_op_write=True)
+
+    peak_before, reset_value, reset = _MODULE._reset_cgroup_peak_handle(
+        handle, before_current=100
+    )
+
+    assert peak_before == 200
+    assert reset_value == 200
+    assert reset is False
