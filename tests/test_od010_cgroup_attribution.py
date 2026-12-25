@@ -122,3 +122,23 @@ def test_cgroup_preflight_rejects_ambiguous_cgroup2_mounts(tmp_path):
     )
     assert result["eligible"] is False
     assert result["reason"] == "cgroup2-mount-missing-or-ambiguous"
+
+
+def test_cgroup_preflight_rejects_non_numeric_memory_current(tmp_path):
+    peak, cgroup, mountinfo = _fixture(tmp_path)
+    (peak.parent / "memory.current").write_text("unavailable")
+    result = MODULE.cgroup_peak_preflight(
+        str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo
+    )
+    assert result["eligible"] is False
+    assert result["reason"] == "cgroup-memory-counters-unreadable-or-invalid"
+
+
+def test_cgroup_preflight_rejects_non_numeric_memory_peak(tmp_path):
+    peak, cgroup, mountinfo = _fixture(tmp_path)
+    peak.write_text("unavailable")
+    result = MODULE.cgroup_peak_preflight(
+        str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo
+    )
+    assert result["eligible"] is False
+    assert result["reason"] == "cgroup-memory-counters-unreadable-or-invalid"
