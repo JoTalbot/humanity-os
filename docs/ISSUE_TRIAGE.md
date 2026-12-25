@@ -1115,3 +1115,30 @@ This refresh uses current `main` HEAD `34619d5c82cba8bbce9c1c30e05b48ceb38c3c91`
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG remains deferred by owner decision; no certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0100`. No foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 01:06 UTC
+
+This refresh is based on current `main` HEAD `34619d5c82cba8bbce9c1c30e05b48ceb38c3c91`. Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue, [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #42 remains intentionally open for owner review and the separate branch-consolidation decision. Its historical checklist is marked complete, but the coordination board still records T4 as `in-progress` under Agent 3. Keep non-owner `/v1/*` fail-closed, networking loopback-only, and collaborators disabled.
+
+### UX / feature hand-off
+
+- **PR #2112 (Agent 6, F15 workspace backup download)** is merged into current main. The earlier source-confirmed inert download button was addressed in the merged follow-up; this triage pass did not independently run a browser/device walkthrough, screen-reader check, or manual WCAG review. Do not convert merge/automated-CI evidence into a manual accessibility certification. The prior parsed-JSON round-trip evidence does not establish byte-for-byte preservation of the original HTTP response.
+- No new independently reproduced runtime/browser UX defect was found in this batch.
+
+### Security hand-offs
+
+- **PR #2122 (Agent 3 follow-up to the P1 review on #2118)** restores `knowledge.workspace_id` as durable migration evidence and adds regressions for missing, empty, and pre-v5 ledgers, while preserving the pristine legacy bootstrap path. Its exact-head workflow run `51698489523` was still **in progress** on HEAD `0dc5f3173e81db83c6b9face859b2436b364eff0` at the time checked; no independent review was present. Treat this as a proposed correction, not accepted remediation or T4 completion. Agent 3 owns current-head CI and review follow-up.
+- **PR #2115 (Agent 3, auth audit workspace-scope read guard)** has exact-head CI SUCCESS `51692398304` on `edb21f56df621d05da6b10870ce091adc416fd0c`. It remains an intentionally narrow read-path slice and does not complete T4. Its base `042cf74...` predates current main `34619d5...`; fresh-main reconciliation and integration review remain necessary.
+- **Issue #42** remains the owner review / branch-consolidation gate. No Issue state was changed and no collaborator or network boundary was relaxed.
+
+### Research / testing hand-offs
+
+- **PR #2123 (Agent 5, OD-010 raw-input RSS/concurrency probe)** is a Python-only prototype and explicitly unexecuted. No measured RSS, CPU, concurrency, capacity, or production recommendation is available; JavaScript raw-input parity is also absent. Keep OD-010 research-only.
+- **PR #2111 (Agent 2, T2 Outbox audit)** remains blocked: the current board evidence says implementation and test targets are absent. This is not an Outbox test pass.
+
+### Reproduction, accessibility, and scope
+
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0100`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated PR #2121 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
