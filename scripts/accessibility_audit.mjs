@@ -687,6 +687,59 @@ async function verifyNotesSearchRace() {
 }
 
 
+async function verifyNotesHistoryDeleteRace() {
+  await page.locator('[data-tab="notes"]').click();
+  const query = "history-race-fixture";
+  await page.route("**/v1/knowledge?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("q") !== query) return route.continue();
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      items: [{ id: "history-race-note", title: "History race fixture", content: "Synthetic browser fixture.", kind: "observation", visibility: "private", revision: 1 }],
+      next_cursor: null
+    }) });
+  });
+  await page.locator("#note-search").fill(query);
+  const note = page.locator("#notes-list article").filter({ hasText: "History race fixture" });
+  await note.waitFor();
+
+  let releaseHistory;
+  let capturedHistoryResolve;
+  const capturedHistory = new Promise(resolve => { capturedHistoryResolve = resolve; });
+  await page.route("**/v1/knowledge/history-race-note/revisions?*", async route => {
+    capturedHistoryResolve();
+    await new Promise(resolve => { releaseHistory = resolve; });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([
+      { revision: 1, actor: "fixture", created_at: "2026-12-25T00:00:00Z", change_reason: "fixture", snapshot: { title: "Deleted note", content: "Stale history payload." } }
+    ]) });
+  });
+  await note.getByRole("button", { name: "History" }).click();
+  await capturedHistory;
+
+  await page.route("**/v1/knowledge/history-race-note", async route => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    await route.fulfill({ status: 204, body: "" });
+  });
+  page.once("dialog", dialog => dialog.accept());
+  await note.getByRole("button", { name: "Delete" }).click();
+  await page.locator("#notes-list").getByText("No matching notes.", { exact: true }).waitFor();
+  if (!(await page.locator("#note-history-panel").evaluate(element => element.classList.contains("hidden")))) {
+    throw new Error("Notes History panel stayed visible after deletion.");
+  }
+
+  const historyResponse = page.waitForResponse(response => response.url().includes("/v1/knowledge/history-race-note/revisions"));
+  releaseHistory();
+  await historyResponse;
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if (!(await page.locator("#note-history-panel").evaluate(element => element.classList.contains("hidden"))) ||
+      await page.locator("#note-history-list").getByText("Stale history payload.", { exact: true }).count()) {
+    throw new Error("Deleted note history response reopened the panel.");
+  }
+  await page.unroute("**/v1/knowledge?*");
+  await page.unroute("**/v1/knowledge/history-race-note/revisions?*");
+  await page.unroute("**/v1/knowledge/history-race-note");
+  console.log("Browser Notes History deletion race regression passed: stale revision responses cannot reopen a deleted note panel.");
+}
+
 async function verifyNotesBulkExport() {
   const filteredNotesResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
@@ -866,6 +919,7 @@ try {
   await verifyNotesSearchShortcut();
   await verifyNotesSearchClear();
   await verifyNotesSearchRace();
+  await verifyNotesHistoryDeleteRace();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
