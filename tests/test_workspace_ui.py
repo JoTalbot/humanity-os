@@ -244,7 +244,7 @@ def test_workspace_ui_supports_authenticated_pdf_docx_upload_and_opt_in_ocr(tmp_
 
 
 
-def test_workspace_export_download_uses_authenticated_response_blob(tmp_path):
+def test_workspace_export_download_preserves_authenticated_response_body_bytes(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
@@ -255,24 +255,6 @@ def test_workspace_export_download_uses_authenticated_response_blob(tmp_path):
     assert "complete JSON backup" in html
     assert 'fetch("/v1/workspace/export",{method:"GET",headers,credentials:"same-origin",cache:"no-store"})' in script
     assert "const responseBlob=await response.blob();" in script
-    assert 'JSON.stringify(exported,null,2)' not in script
-    assert '$("#export-workspace").addEventListener("click",()=>downloadWorkspaceExport());' in script
-    assert 'link.download="humanity-os-workspace-export.json"' in script
-    assert 'notify("Workspace backup downloaded.")' in script
-    assert "URL.revokeObjectURL(url)" in script
-
-
-def test_workspace_export_download_preserves_response_body_bytes(tmp_path):
-    client = TestClient(
-        create_app(str(tmp_path / "workspace.sqlite3")),
-        client=("127.0.0.1", 50000),
-    )
-    html = client.get("/").text
-    script = client.get("/static/app.js").text
-    assert 'id="export-workspace"' in html
-    assert "complete JSON backup" in html
-    assert 'fetch("/v1/workspace/export",{method:"GET",headers,credentials:"same-origin",cache:"no-store"})' in script
-    assert 'const responseBlob=await response.blob();' in script
     assert 'JSON.stringify(exported,null,2)' not in script
     assert '$("#export-workspace").addEventListener("click",()=>downloadWorkspaceExport());' in script
     assert 'link.download="humanity-os-workspace-export.json"' in script
