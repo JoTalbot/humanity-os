@@ -27,7 +27,9 @@ The prototype:
 - uses a deterministic seed and 95% percentile intervals;
 - reports valid-replicate counts and withholds an interval if fewer than 80% of
   requested replicates define that metric;
-- limits the run to 100–10,000 replicates.
+- limits the run to 100–10,000 replicates;
+- caps cumulative sampled-row work at 20 million visits and rejects oversized in-memory inputs;
+- fixes the macro-F1 class set to labels present in the original dataset, counting a class absent from a replicate as zero rather than silently dropping it.
 
 Run it with:
 
