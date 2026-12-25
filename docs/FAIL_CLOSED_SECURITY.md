@@ -274,3 +274,22 @@ not accept audit writes, other audit consumers, or the full T4 resource/
 operation matrix. Keep non-owner `/v1/*` access fail-closed, networking
 loopback-only, and collaborator access disabled until the complete acceptance
 matrix is independently validated.
+
+## Authentication audit writes require an intact workspace scope — 2026-12-25
+
+`AuthStore.record_audit_event()` must refuse to append an event when the
+`auth_audit_events.workspace_id` column is missing or the table schema is
+damaged after initialization. The owner-only API currently relies on the
+schema's owner-workspace default; that default is not a substitute for the
+scope column itself. A missing column therefore raises `PermissionError`
+before any audit row is inserted.
+
+The focused regression seeds owner and foreign-workspace audit rows, removes
+the scope column after store initialization, attempts a new write, and
+compares the complete remaining event tuples before and after the denied
+operation. Together with the read-side guard above, this protects the narrow
+authentication-audit missing-scope boundary for both append and listing.
+It does not establish typed actor attribution, audit-write coverage across
+other consumers, domain-event acceptance, or the full T4 resource/operation
+matrix. Keep non-owner `/v1/*` access fail-closed, networking loopback-only,
+and collaborator access disabled.
