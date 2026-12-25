@@ -160,6 +160,15 @@ def cgroup_peak_preflight(
         current_path = expected_leaf / "memory.current"
         if not current_path.is_file():
             return {"eligible": False, "reason": "memory.current-missing"}
+        # Validate readability and numeric cgroup-v2 counters before the caller
+        # attempts a reset. A path that merely exists is not sufficient.
+        try:
+            current_value = int(current_path.read_text().strip())
+            peak_value = int(peak_path.read_text().strip())
+        except (OSError, ValueError):
+            return {"eligible": False, "reason": "cgroup-memory-counters-unreadable-or-invalid"}
+        if current_value < 0 or peak_value < 0:
+            return {"eligible": False, "reason": "cgroup-memory-counters-unreadable-or-invalid"}
 
         return {
             "eligible": True,
