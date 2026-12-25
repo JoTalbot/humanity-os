@@ -26,7 +26,7 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
         except json.JSONDecodeError as exc:
             raise ValueError(f"line {line_number}: invalid JSON: {exc.msg}") from exc
         if not isinstance(row, dict):
-            raise ValueError(f"line {line_number}: each JSONL value must be an object")
+            raise TypeError(f"line {line_number}: each JSONL value must be an object")
         for key in ("id", "expected", "predicted"):
             if key not in row:
                 raise ValueError(f"line {line_number}: missing required field {key!r}")
@@ -107,7 +107,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         result = score(load_rows(args.predictions))
-    except (OSError, ValueError) as exc:
+    except (OSError, TypeError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2, sort_keys=True))
 
