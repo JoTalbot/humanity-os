@@ -137,8 +137,10 @@ def _resolve_cgroup_v2_leaf(
             relative = member_path.relative_to(mount_root)
         except ValueError:
             continue
-        if member_path == mount_root and mount_root == Path("/"):
-            return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
+        # A visible mount root is not an attributable experiment leaf.
+        # This includes delegated/bind-mounted subtrees, not only global /.
+        if member_path == mount_root:
+            return None, "current-process-is-in-visible-cgroup-root-not-a-dedicated-leaf"
 
         try:
             resolved_mount = mount_point.resolve(strict=True)
