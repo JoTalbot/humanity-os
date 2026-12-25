@@ -593,3 +593,56 @@ def test_memory_workspace_pagination_keeps_rows_counts_and_events_scoped(tmp_pat
     assert store.list_events(
         workspace_id="workspace:memory-pagination-unknown"
     ) == []
+
+
+
+def test_memory_event_writes_fail_closed_when_workspace_authorship_registry_is_missing(tmp_path):
+    database = tmp_path / "damaged-memory-events.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    pending_approval = store.create_proposal(
+        title="Approval rollback",
+        content="Approval must remain pending when event authorship is unavailable.",
+        rationale="Fail-closed regression.",
+    )
+    pending_rejection = store.create_proposal(
+        title="Rejection rollback",
+        content="Rejection must remain pending when event authorship is unavailable.",
+        rationale="Fail-closed regression.",
+    )
+    active_proposal = store.create_proposal(
+        title="Archive rollback",
+        content="Archive must remain active when event authorship is unavailable.",
+        rationale="Fail-closed regression.",
+    )
+    active_memory = store.approve(active_proposal["id"])
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    tables = ("memory_proposals", "memory_items", "memory_events")
+
+    def snapshot():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(
+                    f"SELECT * FROM {table} ORDER BY rowid"
+                ).fetchall()
+                for table in tables
+            }
+
+    before = snapshot()
+    denied_operations = (
+        lambda: store.create_proposal(
+            title="Unattributed proposal",
+            content="This write must be rejected.",
+            rationale="The authorship registry is missing.",
+        ),
+        lambda: store.approve(pending_approval["id"]),
+        lambda: store.reject(pending_rejection["id"]),
+        lambda: store.set_archived(active_memory["id"], True),
+    )
+    for operation in denied_operations:
+        with pytest.raises(PermissionError, match="Memory events require"):
+            operation()
+        assert snapshot() == before
