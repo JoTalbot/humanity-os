@@ -101,3 +101,13 @@ Before enabling an adapter, record and review per endpoint: side-effect type; ke
 The safe product contract is durable local intent, bounded dispatch attempts, stable receiver idempotency where explicitly verified, and visible `unknown` reconciliation when the remote outcome cannot be proven. Any adapter without an adequate receiver contract must remain disabled for automatic replay.
 
 No local tests, benchmarks, provider calls, live delivery, or target-system experiments were performed. No production source, tests, schema, runtime, workflow, Issue, access setting, worker, deployment, or release was changed. T2 remains blocked; current-main absence of Outbox targets is unchanged.
+
+
+## External protocol references and limits
+
+- IETF HTTPAPI, [The Idempotency-Key HTTP Header Field, draft-ietf-httpapi-idempotency-key-header-09](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header), published 2026-11-21 and expiring 2027-05-25. It is an active Internet-Draft, not an RFC or finalized standard. It requires that a key not be reused with a different request payload, describes optional request fingerprints and published key-expiry policy, and distinguishes completed duplicate retries from concurrent duplicates. Treat it as work in progress, not a universal provider contract.
+- AWS Builders' Library, [Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/). Its design discussion emphasizes caller-supplied request identity, atomic persistence of the idempotency token with the side effect, semantically equivalent retry responses, and retention against late-arriving requests. These are useful design principles, not evidence that an arbitrary provider endpoint implements them.
+
+## Abstract crash-window model check (not production evidence)
+
+A small Python state-space model was executed locally. It enumerated 9 ordered pairs of first-attempt/second-attempt crash outcomes across: before-send, after receiver commit but before local commit, and after local commit. Under an atomic durable receiver ledger keyed by (scope, operation_version, request_digest), the maximum number of remote effects across the stable-key cases was 1. A separate counterexample rotated the key from op:v1 to op:v2 after an ambiguous receiver commit; the receiver applied the same semantic request twice (2 effects). This validates the model's core invariant only. It does not exercise the candidate Outbox store, HTTP stack, SQLite transactions, provider behavior, process restarts, or filesystem durability; those remain real-store acceptance gates.
