@@ -693,7 +693,7 @@ async function verifyNotesBulkExport() {
       items: [{ id: "note-repeat", title: "Repeated cursor", kind: "observation", visibility: "private", revision: 1, content: "No file." }],
       next_cursor: "repeat-cursor"
     }) });
-  }, "repeated cursor", 1);
+  }, "repeated cursor", 2);
   await expectNoDownload(async route => {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: "malformed", next_cursor: null }) });
   }, "response was invalid", 1);
@@ -707,7 +707,39 @@ async function verifyNotesBulkExport() {
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Notes page unavailable." }) });
     }
   }, "Notes page unavailable", 2);
-  console.log("Browser Notes bulk-export regression passed: filtered two-page export, exact note content/metadata, repeated-cursor, malformed-page, and later-page failure/no-download cases.");
+  let releasePage;
+  let signalRequest;
+  const pendingPage = new Promise(resolve => { releasePage = resolve; });
+  const requestStarted = new Promise(resolve => { signalRequest = resolve; });
+  let switchDownloads = 0;
+  const onSwitchDownload = () => { switchDownloads += 1; };
+  page.on("download", onSwitchDownload);
+  await page.route(/\/v1\/knowledge\?/, async route => {
+    signalRequest();
+    await pendingPage;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      items: [{ id: "note-switch", title: "Workspace switch", kind: "observation", visibility: "private", revision: 1, content: "Must not download after reselection." }],
+      next_cursor: null
+    }) });
+  });
+  await page.locator("#export-notes").click();
+  await requestStarted;
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  if (await page.locator("#workspace-select-view").isVisible()) {
+    await page.locator("#workspace-select-form button[type='submit']").click();
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  releasePage();
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent.includes("Workspace changed during export."));
+  await page.waitForTimeout(100);
+  await page.unroute(/\/v1\/knowledge\?/);
+  page.off("download", onSwitchDownload);
+  if (switchDownloads !== 0) throw new Error("A workspace switch-away-and-back emitted a partial Notes export.");
+  console.log("Browser Notes bulk-export regression passed: filtered two-page export, exact note content/metadata, repeated-cursor, malformed-page, and later-page failure and workspace-reselection/no-download cases.");
 }
 
 async function verifyBinaryDocumentUpload() {
