@@ -165,6 +165,23 @@ def test_audit_event_reads_fail_closed_when_workspace_scope_column_is_missing(tm
         auth.list_audit_events(workspace_id=None)
 
 
+def test_audit_event_writes_explicit_owner_workspace_scope(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "audit-write-owner-scope.sqlite3"
+    auth = AuthStore(database)
+    auth.record_audit_event("explicit_owner_scope", "owner")
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT workspace_id FROM auth_audit_events WHERE event_type = ?",
+            ("explicit_owner_scope",),
+        ).fetchone()
+    assert row == (OWNER_WORKSPACE_ID,)
+
+
 def test_audit_event_writes_fail_closed_when_workspace_scope_column_is_missing(tmp_path):
     import sqlite3
 
