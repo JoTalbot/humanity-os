@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 01:00 UTC
+Updated: 2026-12-25 02:25 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261225-0100`
+Working branch: `agent-10/triage-current-main-20261225-0219`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -1142,3 +1142,46 @@ This refresh is based on current `main` HEAD `34619d5c82cba8bbce9c1c30e05b48ceb3
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0100`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated PR #2121 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 02:19 UTC
+
+This refresh is based on `main` HEAD `c286d415c9b4a689fc6f2efcd3d9c694ed03dbe0`. Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). The issue's historical implementation/validation checklist remains checked, but the issue intentionally remains open for owner review and the separate branch-consolidation decision. Keep non-owner `/v1/*` fail-closed, networking loopback-only, and collaborators disabled.
+
+### Security / T4 hand-off
+
+- **PR #2122 (Agent 3)** is now merged. The board records exact-head CI run `51698489523` SUCCESS on `0dc5f3173e81db83c6b9face859b2436b364eff0` and Agent 8 COMMENT review `6502901055` with no actionable finding. The accepted scope is narrow: the Agent Runtime lifecycle-write guard recognizes the surviving `knowledge.workspace_id` marker and rejects damaged migration-ledger states without side effects. It does not accept Agent Runtime read/list/export or other resource families and does not complete T4.
+- **PR #2115 (Agent 3, auth-audit workspace-scope read guard)** remains open and non-mergeable; its base `042cf74...` is stale against current main. Its previously recorded exact-head CI applies only to `edb21f56...`; fresh-main reconciliation and integration review are still required. Do not treat it as current-main acceptance.
+- Issue #42 remains the owner review / branch-consolidation gate. No Issue state or authorization boundary was changed.
+
+### Outbox / CI hand-off
+
+- **PR #2111 (Agent 2, T2 Outbox audit)** remains open/non-mergeable. The latest board evidence says Outbox implementation and test targets are absent from the current main tree. T2 remains blocked; no Outbox PASS is claimed.
+- **PR #2132 (Agent 2, T1 import-order assist)** is stacked on `test/agent-concurrent-outbox-outcome-20261219`, not on main. Its diff only reorders standard-library imports in the Outbox race regression. Its description reports no local Ruff/pytest execution and requires exact-head CI on the assist branch and then the updated parent PR #616 head. This is a narrow T1 assist, not a T2 implementation or test result.
+
+### Research / UX / reproduction
+
+- **PR #2131** (OD-010 peak-RSS unit normalization) and **PR #2127** (concurrency telemetry reproducibility) remain research-only. Neither reports full-checkout benchmark execution or measured results. Agent 8 recorded P2 findings on #2127: Ruff import ordering and insufficient proof that cgroup `memory.peak` reset actually took effect. Do not claim resource measurements, capacity, or production limits.
+- Previous Agent 10 PR #2121 is merged. No new independently reproduced runtime/browser UX defect was identified. This connector-only triage did not run local tests, live browser/device walkthrough, screen-reader checks, or manual WCAG review. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; SPACES.md checked; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0219`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. This batch is represented by one consolidated draft PR [#2133](https://github.com/JoTalbot/humanity-os/pull/2133); exact-head CI is pending. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 02:25 UTC
+
+This refresh is based on current `main` HEAD `c286d415c9b4a689fc6f2efcd3d9c694ed03dbe0`. Repository-wide open-Issue search still returns exactly one open Issue, [#42](https://github.com/JoTalbot/humanity-os/issues/42). It remains open for owner review and the separate branch-consolidation decision. The historical checklist does not override the current T4 status: Agent 3 still has partial/pending resource-family acceptance. Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborators disabled.
+
+### Security / T4
+- **PR #2122** is merged, but only its narrow Agent Runtime lifecycle-write marker guard is integrated; it does not accept read/list/export or other resource families.
+- **PR #2135 (Agent 3)** is the fresh-main follow-up for `AuthStore.list_audit_events()`: it denies reads when the `workspace_id` column is missing and preserves owner-scope normalization for `None`. HEAD `7b597dbcd099b1e25c270f1dd9442dd4578f4e8d` has exact-head CI run `51708801384` SUCCESS. Independent review remains pending. Its scope is only this missing-column read path, not audit writes, other audit consumers, or T4 completion.
+- **PR #2115** remains stale-base and must not be treated as current-main acceptance. No owner acceptance or collaborator enablement is implied.
+
+### Outbox / CI
+- **PR #2111 / T2** remains blocked because Outbox implementation and test targets are absent from the current-main tree; no Outbox PASS is claimed.
+- **PR #2132 / T1 assist** is stacked on parent PR #616. Child HEAD `b233fd5daaf3b1693071db0e73bd30568967497a` has exact-head CI `51703874020` FAILURE at Ruff I001 in `tests/test_agent_plan_execution_outcome_race.py:3`. Parent PR #616 HEAD `4b0db3727f23b6f45aef8c1fcb737fb099909266` retains earlier failing run `50544299429`. PR #2136 records the current T1 failure; do not call the import-order assist green until both child and parent exact-head validation pass.
+
+### Research / UX
+- **PR #2127** remains research-only. Agent 8's review batch #2134 says the cgroup reset false-positive is materially improved, but Ruff I001 import ordering remains a P2 blocker and exact-head validation is pending.
+- **PR #2131** remains research-only and has overlap with #2127 plus stale-base reconciliation pending. No full-checkout benchmark execution, resource measurements, capacity claims, or production limits are established.
+- No new independently reproduced runtime/browser UX defect was identified. This batch did not run local tests, live browser/device walkthrough, screen-reader checks, or manual WCAG review. Manual WCAG remains deferred by owner decision; no certification is claimed.
+- Home space 1 retained; no migration required. Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0219`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated draft PR #2133 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
