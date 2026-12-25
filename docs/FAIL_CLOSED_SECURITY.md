@@ -426,3 +426,10 @@ boundaries. It does not accept assessment reads, other derived-resource
 producers, all Store adapters, or the complete T4 matrix. Keep non-owner
 `/v1/*` access fail-closed, networking loopback-only, and collaborator
 access disabled.
+
+
+## Claim and evidence assessment writes — integration evidence
+
+The ClaimAssessmentStore and EvidenceAssessmentStore authorship-integrity guards described above were integrated through PR #2163 on 2026-12-25. The PR's exact source HEAD was `e245c6682c098a1c9be2311451ba4ec39e9da4cc`; exact-head CI run `51742830972` completed successfully. Both create paths check the exact version-5 migration marker and authorship registry before parent lookup, then hold an immediate SQLite write transaction across the assessment and authorship inserts. A missing or invalid marker, missing registry, or unsuccessful authorship insert prevents the write from committing. Four focused regressions cover both stores against missing-registry and invalid-marker states and compare complete assessment/authorship snapshots before and after denial.
+
+This integration evidence applies only to the two assessment create/write boundaries. It does not accept assessment reads, other derived-resource producers, all Store adapters, or the complete T4 matrix. The connector-only batch did not run local pytest or Ruff. Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and collaborator access disabled.
