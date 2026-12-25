@@ -164,20 +164,30 @@ def _cleanup_processes(workers, result_reader, result_writer) -> None:
         if not succeeded or alive:
             _attempt_cleanup(worker.terminate, cleanup_errors)
 
+    join_failures = set()
     for worker in started:
-        _attempt_cleanup(lambda: worker.join(timeout=0.5), cleanup_errors)
+        succeeded, _ = _attempt_cleanup(
+            lambda: worker.join(timeout=0.5), cleanup_errors
+        )
+        if not succeeded:
+            join_failures.add(id(worker))
 
     survivors = []
+    final_join_targets = []
     for worker in started:
         succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
         if not succeeded or alive:
             # If liveness cannot be established, attempt the stronger stop.
             survivors.append(worker)
+            final_join_targets.append(worker)
+        elif id(worker) in join_failures:
+            # A failed first join still needs a second reap attempt if already dead.
+            final_join_targets.append(worker)
 
     for worker in survivors:
         _attempt_cleanup(worker.kill, cleanup_errors)
 
-    for worker in survivors:
+    for worker in final_join_targets:
         _attempt_cleanup(lambda: worker.join(timeout=1.0), cleanup_errors)
         succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
         if not succeeded or alive:
