@@ -148,10 +148,33 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
         return None, f"cgroup-v2-membership-preflight-error:{type(exc).__name__}"
 
 
+def _dedicated_cgroup_leaf_preflight(leaf: Path) -> tuple[bool, str]:
+    """Reject shared leaves and visible descendants before resetting memory.peak."""
+    try:
+        members = {
+            int(value)
+            for value in (leaf / "cgroup.procs").read_text(encoding="ascii").splitlines()
+            if value.strip()
+        }
+        stats: dict[str, int] = {}
+        for line in (leaf / "cgroup.stat").read_text(encoding="ascii").splitlines():
+            key, value = line.split(maxsplit=1)
+            stats[key] = int(value)
+        if members != {os.getpid()}:
+            return False, "cgroup-leaf-is-not-exclusive-to-harness-pid"
+        if stats.get("nr_descendants") != 0:
+            return False, "cgroup-leaf-has-visible-descendant-cgroups-or-stat-unavailable"
+        if stats.get("nr_dying_descendants") != 0:
+            return False, "cgroup-leaf-has-dying-descendant-cgroups-or-stat-unavailable"
+        return True, "cgroup-leaf-has-only-harness-pid-and-no-descendants"
+    except (OSError, UnicodeError, ValueError) as exc:
+        return False, f"cgroup-leaf-isolation-preflight-error:{type(exc).__name__}"
+
+
 def cgroup_peak_file() -> tuple[Path | None, str]:
     # Ambient/root telemetry may be observed but is never attributable and is
-    # never reset. Explicit opt-in is accepted only when /proc membership and
-    # cgroup2 mount-root translation prove the configured leaf is ours.
+    # never reset. Explicit opt-in requires membership, exact-path matching,
+    # and a best-effort exclusive-leaf check before any reset.
     configured = os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
     if not configured:
         candidate = Path("/sys/fs/cgroup/memory.peak")
@@ -172,7 +195,13 @@ def cgroup_peak_file() -> tuple[Path | None, str]:
             return None, "current-process-cgroup-memory-current-unavailable"
         if not candidate.is_file():
             return None, "current-process-cgroup-memory-peak-unavailable"
-        return candidate, "verified-configured-path-matches-current-process-cgroup-v2-leaf"
+        isolated, isolation_status = _dedicated_cgroup_leaf_preflight(leaf)
+        if not isolated:
+            return None, isolation_status
+        return candidate, (
+            "verified-configured-path-matches-current-process-cgroup-v2-leaf;"
+            + isolation_status
+        )
     except (OSError, RuntimeError, ValueError) as exc:
         return None, f"configured-cgroup-preflight-error:{type(exc).__name__}"
 
