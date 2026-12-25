@@ -11,8 +11,9 @@ import math
 import statistics
 import sys
 from collections import defaultdict
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 RUNTIMES = ("python", "javascript")
 CASES = tuple(
@@ -69,7 +70,7 @@ def _read_jsonl(text: str) -> list[dict[str, Any]]:
         except json.JSONDecodeError as exc:
             raise ValueError(f"line {line_number}: invalid JSON: {exc.msg}") from exc
         if not isinstance(row, dict):
-            raise ValueError(f"line {line_number}: expected a JSON object")
+            raise TypeError(f"line {line_number}: expected a JSON object")
         rows.append(row)
     return rows
 
