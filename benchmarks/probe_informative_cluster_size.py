@@ -187,8 +187,9 @@ def estimate_work(
     outer_replicates: int,
     bootstrap_replicates: int,
 ) -> int:
-    # Mean cluster size is 10; each bootstrap draws G clusters and about 10G rows.
-    per_group = 10 + bootstrap_replicates * 11
+    # Bound cost using the maximum cluster size (16), not its expected size.
+    # Each bootstrap draws G clusters and at most 16G row outcomes.
+    per_group = 16 + bootstrap_replicates * 17
     return sum(groups_values) * icc_count * outer_replicates * per_group
 
 
