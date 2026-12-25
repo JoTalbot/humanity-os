@@ -527,6 +527,7 @@ def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monke
 
 
 def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp_path):
+    import base64
     import hashlib
     import io
 
@@ -892,6 +893,8 @@ def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path)
 def test_document_reads_and_original_source_are_personal_private_to_the_author(tmp_path):
     import base64
     import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
     database = tmp_path / "private-documents.sqlite3"
@@ -1277,13 +1280,11 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
 def test_document_writes_fail_closed_on_invalid_marker_and_unconfirmed_authorship(
     tmp_path, monkeypatch,
 ):
-    import base64
     import hashlib
     import sqlite3
 
     from humanity_os import documents as documents_module
     from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
-    from humanity_os.schema import OWNER_PRINCIPAL_ID
 
     database = tmp_path / "document-authorship-atomic.sqlite3"
     TestClient(
