@@ -2960,3 +2960,6 @@
 - Предыдущий CI SUCCESS #51737545526 относится к HEAD до этих regressions и не переносится на обновлённый HEAD. Exact-head CI/review остаются pending.
 - Connector-only работа через GitHub API; локальные pytest/Ruff и live cgroup experiment не запускались. Измерений, capacity claims и production limits нет.
 - Main, чужие ветки/PR, workflows, Issues, deployments и releases не изменялись. Agent 5 не выполняет merge.
+
+
+- 2026-12-25 06:58 UTC: aligned the pre-existing global-root denial assertion with the clarified fail-closed reason string; final branch head `fa63896936bf388c96575b4ad73530cacb9d1274`. Exact-head CI lookup is pending; prior SUCCESS does not cover these commits. Branch compare to main is 23 ahead / 5 behind, so fresh-main reconciliation remains an integration prerequisite.
