@@ -21,11 +21,21 @@ def test_valid_exact_scope_claim_is_accepted():
 def test_runtime_scope_mismatches_fail_closed():
     model, scope = MODULE.build_valid_model()
     mismatches = (
-        MODULE.Scope("provider-b", scope.api_version, scope.endpoint, scope.account, scope.region, scope.side_effect),
-        MODULE.Scope(scope.provider, scope.api_version, scope.endpoint, "merchant-2", scope.region, scope.side_effect),
-        MODULE.Scope(scope.provider, scope.api_version, scope.endpoint, scope.account, "us-east", scope.side_effect),
-        MODULE.Scope(scope.provider, scope.api_version, "/refund", scope.account, scope.region, scope.side_effect),
-        MODULE.Scope(scope.provider, scope.api_version, scope.endpoint, scope.account, scope.region, "refund"),
+        MODULE.Scope(
+            "provider-b", scope.api_version, scope.endpoint, scope.account, scope.region, scope.side_effect
+        ),
+        MODULE.Scope(
+            scope.provider, scope.api_version, scope.endpoint, "merchant-2", scope.region, scope.side_effect
+        ),
+        MODULE.Scope(
+            scope.provider, scope.api_version, scope.endpoint, scope.account, "us-east", scope.side_effect
+        ),
+        MODULE.Scope(
+            scope.provider, scope.api_version, "/refund", scope.account, scope.region, scope.side_effect
+        ),
+        MODULE.Scope(
+            scope.provider, scope.api_version, scope.endpoint, scope.account, scope.region, "refund"
+        ),
     )
     for candidate in mismatches:
         assert not model.claim("attempt-1", 150, candidate)
@@ -33,7 +43,6 @@ def test_runtime_scope_mismatches_fail_closed():
 
 
 def test_evidence_and_approval_use_half_open_validity_intervals():
-    model, scope = MODULE.build_valid_model()
     for now in (99, 100, 109, 110, 189, 190, 199, 200):
         candidate, candidate_scope = MODULE.build_valid_model()
         assert candidate.claim("attempt-1", now, candidate_scope) is (110 <= now < 190)
@@ -72,7 +81,9 @@ def test_late_outcome_requires_original_attempt_and_exact_claimed_scope():
     model, scope = MODULE.build_valid_model()
     assert model.claim("attempt-1", 150, scope)
     model.revoke()
-    wrong_scope = MODULE.Scope(scope.provider, scope.api_version, scope.endpoint, "other", scope.region, scope.side_effect)
+    wrong_scope = MODULE.Scope(
+        scope.provider, scope.api_version, scope.endpoint, "other", scope.region, scope.side_effect
+    )
     assert not model.record_late_outcome("attempt-1", wrong_scope, delivered=True)
     assert model.operation is MODULE.Operation.UNKNOWN
     assert not model.record_late_outcome("attempt-2", scope, delivered=True)
