@@ -206,6 +206,21 @@ def test_note_revision_history_can_be_downloaded_as_markdown_without_mutation(tm
     assert "URL.revokeObjectURL(url)" in script
 
 
+def test_note_revision_restore_creates_a_new_revision_and_guards_workspace_context(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    assert "async function restoreNoteRevision(recordId,revision,historyEpoch)" in script
+    assert 'actionButton("Restore this revision",()=>restoreNoteRevision(recordId,revision,historyEpoch))' in script
+    assert 'method:"PUT",body:JSON.stringify({kind:snapshot.kind,title:snapshot.title,content:snapshot.content,visibility:snapshot.visibility})' in script
+    assert "This creates a new revision; existing history is preserved." in script
+    assert "Revision restored as a new immutable revision." in script
+    assert "historyEpoch!==workspaceSelectionEpoch" in script
+    assert "This revision does not contain a complete restorable snapshot." in script
+
+
 def test_notes_can_copy_content_with_graceful_clipboard_failure(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),

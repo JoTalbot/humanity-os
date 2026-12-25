@@ -167,7 +167,36 @@ async function exportNotesAsMarkdown(){
 }
 let notesQuery=null;let notesCursorStack=[null];let notesNextCursor=null;async function loadNotes(){const query=$("#note-search").value.trim();if(query!==notesQuery){notesQuery=query;notesCursorStack=[null];}const cursor=notesCursorStack[notesCursorStack.length-1];const params=new URLSearchParams({limit:"30"});if(query)params.set("q",query);if(cursor)params.set("cursor",cursor);const result=await api("/v1/knowledge?"+params.toString());const items=result.items||[];notesNextCursor=result.next_cursor||null;$("#note-count").textContent=items.length+" shown";$("#notes-page").textContent="Page "+notesCursorStack.length;$("#notes-prev").disabled=notesCursorStack.length===1;$("#notes-next").disabled=!notesNextCursor;renderList($("#notes-list"),items,"No matching notes.",note=>{const card=itemCard(note.title,note.content,note.kind+" · "+note.visibility+" · revision "+note.revision+" · "+note.id);const actions=element("div","item-actions");actions.append(actionButton("Copy note",()=>copyNoteContent(note)));actions.append(actionButton("Download Markdown",()=>downloadNoteAsMarkdown(note)));actions.append(actionButton("Edit",()=>openNoteEditor(note)));actions.append(actionButton("History",()=>openNoteHistory(note.id)));actions.append(actionButton("Delete",async()=>{if(!window.confirm("Permanently delete this knowledge record? Its immutable revision history will be removed with it."))return;try{await api("/v1/knowledge/"+encodeURIComponent(note.id),{method:"DELETE"});notify("Knowledge record deleted.");$("#note-editor").classList.add("hidden");$("#note-history-panel").classList.add("hidden");await loadNotes();}catch(error){notify(error.message,true);}},true));card.append(actions);return card;});if(notesCursorStack.length===1)renderList($("#overview-notes"),items.slice(0,4),"No notes yet.",note=>itemCard(note.title,note.content.slice(0,160),note.kind+" · "+note.id));}
 function openNoteEditor(note){$("#note-editor-title").textContent="Edit knowledge record";$("#note-edit-id").value=note.id;$("#note-edit-kind").value=note.kind;$("#note-edit-title").value=note.title;$("#note-edit-content").value=note.content;$("#note-edit-visibility").value=note.visibility;$("#note-editor").classList.remove("hidden");$("#note-history-panel").classList.add("hidden");$("#note-editor").scrollIntoView({behavior:"auto",block:"start"});$("#note-edit-title").focus();}
-async function openNoteHistory(recordId){try{const revisions=await api("/v1/knowledge/"+encodeURIComponent(recordId)+"/revisions?limit=100");renderList($("#note-history-list"),revisions,"No revision history available.",revision=>{const snap=revision.snapshot;const card=itemCard("Revision "+revision.revision+" · "+revision.actor,snap.title+"\n"+snap.content,revision.created_at+" · "+revision.change_reason);card.append(actionButton("Download revision Markdown",()=>downloadNoteRevisionAsMarkdown(revision)));return card;});$("#note-history-panel").classList.remove("hidden");$("#note-editor").classList.add("hidden");$("#note-history-panel").scrollIntoView({behavior:"auto",block:"start"});}catch(error){notify(error.message,true);}}
+async function restoreNoteRevision(recordId,revision,historyEpoch){
+ if(historyEpoch!==workspaceSelectionEpoch){notify("Workspace changed. Reopen revision history before restoring.",true);return;}
+ const snapshot=revision.snapshot||{};
+ if(!snapshot.kind||typeof snapshot.title!=="string"||typeof snapshot.content!=="string"||!["private","shared","public"].includes(snapshot.visibility)){
+  notify("This revision does not contain a complete restorable snapshot.",true);return;
+ }
+ if(!window.confirm("Restore revision "+revision.revision+"? This creates a new revision; existing history is preserved."))return;
+ if(historyEpoch!==workspaceSelectionEpoch){notify("Workspace changed. Reopen revision history before restoring.",true);return;}
+ try{
+  await api("/v1/knowledge/"+encodeURIComponent(recordId),{method:"PUT",body:JSON.stringify({kind:snapshot.kind,title:snapshot.title,content:snapshot.content,visibility:snapshot.visibility})});
+  $("#note-history-panel").classList.add("hidden");
+  notify("Revision restored as a new immutable revision.");
+  await loadNotes();
+ }catch(error){notify(error.message,true);}
+}
+async function openNoteHistory(recordId){
+ const historyEpoch=workspaceSelectionEpoch;
+ try{
+  const revisions=await api("/v1/knowledge/"+encodeURIComponent(recordId)+"/revisions?limit=100");
+  if(historyEpoch!==workspaceSelectionEpoch){notify("Workspace changed while loading revision history. Reopen it to continue.",true);return;}
+  renderList($("#note-history-list"),revisions,"No revision history available.",revision=>{
+   const snap=revision.snapshot;
+   const card=itemCard("Revision "+revision.revision+" · "+revision.actor,snap.title+"\n"+snap.content,revision.created_at+" · "+revision.change_reason);
+   card.append(actionButton("Download revision Markdown",()=>downloadNoteRevisionAsMarkdown(revision)));
+   card.append(actionButton("Restore this revision",()=>restoreNoteRevision(recordId,revision,historyEpoch)));
+   return card;
+  });
+  $("#note-history-panel").classList.remove("hidden");$("#note-editor").classList.add("hidden");$("#note-history-panel").scrollIntoView({behavior:"auto",block:"start"});
+ }catch(error){notify(error.message,true);}
+}
 function describeSourceLocator(locator){
  if(locator.kind==="pdf_page_ocr")return "PDF page "+locator.page+" · OCR · mean word confidence "+Number(locator.ocr_confidence).toFixed(1)+"%";
  if(locator.kind==="pdf_page")return "PDF page "+locator.page;
