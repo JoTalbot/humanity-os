@@ -97,6 +97,66 @@ class MemoryStore:
         return connection
 
     @staticmethod
+    def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
+        """Reject damaged workspace identity history while preserving true legacy DBs."""
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        migration_rows = (
+            connection.execute("SELECT version, name FROM schema_migrations").fetchall()
+            if "schema_migrations" in tables else []
+        )
+        marker = next(
+            (row for row in migration_rows if int(row["version"]) == 5),
+            None,
+        )
+        workspace_migration_reached = any(
+            int(row["version"]) >= 5 for row in migration_rows
+        )
+
+        # Any surviving workspace identity primitive proves this is not a
+        # pristine legacy database, even if most identity tables were dropped.
+        identity_tables = {
+            "principals",
+            "workspaces",
+            "workspace_memberships",
+            "service_identities",
+            "principal_credentials",
+            "workspace_capability_grants",
+            "workspace_invitations",
+            "resource_authorship",
+        }
+        has_identity_marker = bool(tables & identity_tables)
+        if "knowledge" in tables:
+            knowledge_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(knowledge)")
+            }
+            has_identity_marker = has_identity_marker or "workspace_id" in knowledge_columns
+
+        if not workspace_migration_reached and has_identity_marker:
+            raise PermissionError(
+                "Memory events require a valid resource authorship migration marker"
+            )
+
+        if not workspace_migration_reached:
+            return
+
+        if marker is None or marker["name"] != "resource_authorship_registry":
+            raise PermissionError(
+                "Memory events require a valid resource authorship migration marker"
+            )
+
+        registry = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if registry is None:
+            raise PermissionError(
+                "Memory events require the resource authorship registry"
+            )
+
+    @staticmethod
     def _event(
         connection: sqlite3.Connection,
         *,
@@ -111,6 +171,7 @@ class MemoryStore:
         actor_id: str | None = None,
         visibility: str | None = None,
     ) -> None:
+        MemoryStore._require_event_authorship_registry(connection)
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO memory_events(
