@@ -44,22 +44,18 @@ def test_repeated_revocation_is_idempotent():
 
 def test_result_timeout_reaps_every_started_child():
     before = {child.pid for child in multiprocessing.active_children()}
-    original_contender = PROBE["_contender"]
-
     def stalled_contender(database, action, start, results):
         start.wait()
         time.sleep(5)
 
-    PROBE["_contender"] = stalled_contender
     try:
-        try:
-            PROBE["run_contention"](rounds=1, result_timeout=0.1)
-        except Empty:
-            pass
-        else:
-            raise AssertionError("stalled contender did not trigger result timeout")
-    finally:
-        PROBE["_contender"] = original_contender
+        PROBE["run_contention"](
+            rounds=1, result_timeout=0.1, contender=stalled_contender
+        )
+    except Empty:
+        pass
+    else:
+        raise AssertionError("stalled contender did not trigger result timeout")
 
     after = {child.pid for child in multiprocessing.active_children()}
     assert after == before
@@ -67,23 +63,19 @@ def test_result_timeout_reaps_every_started_child():
 
 def test_worker_exit_failure_reaps_every_started_child():
     before = {child.pid for child in multiprocessing.active_children()}
-    original_contender = PROBE["_contender"]
-
     def stalled_after_result(database, action, start, results):
         start.wait()
         results.put((action, True))
         time.sleep(5)
 
-    PROBE["_contender"] = stalled_after_result
     try:
-        try:
-            PROBE["run_contention"](rounds=1, result_timeout=0.1)
-        except RuntimeError as error:
-            assert "did not exit" in str(error)
-        else:
-            raise AssertionError("stalled worker did not trigger exit failure")
-    finally:
-        PROBE["_contender"] = original_contender
+        PROBE["run_contention"](
+            rounds=1, result_timeout=0.1, contender=stalled_after_result
+        )
+    except RuntimeError as error:
+        assert "did not exit" in str(error)
+    else:
+        raise AssertionError("stalled worker did not trigger exit failure")
 
     after = {child.pid for child in multiprocessing.active_children()}
     assert after == before
@@ -92,20 +84,16 @@ def test_worker_exit_failure_reaps_every_started_child():
 @pytest.mark.skipif(os.name != "posix", reason="SIGTERM signal semantics are POSIX-specific")
 def test_sigterm_ignoring_workers_are_killed_and_reaped():
     before = {child.pid for child in multiprocessing.active_children()}
-    original_contender = PROBE["_contender"]
-
     def ignore_terminate(database, action, start, results):
         start.wait()
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         results.put((action, "ready"))
         time.sleep(30)
 
-    PROBE["_contender"] = ignore_terminate
-    try:
-        with pytest.raises(RuntimeError, match="did not exit"):
-            PROBE["run_contention"](rounds=1, result_timeout=0.1)
-    finally:
-        PROBE["_contender"] = original_contender
+    with pytest.raises(RuntimeError, match="did not exit"):
+        PROBE["run_contention"](
+            rounds=1, result_timeout=0.1, contender=ignore_terminate
+        )
 
     after = {child.pid for child in multiprocessing.active_children()}
     assert after == before
