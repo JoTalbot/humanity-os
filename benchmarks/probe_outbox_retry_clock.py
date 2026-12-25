@@ -48,7 +48,11 @@ def decide_retry(capability: Capability, evidence: Evidence, now_utc: datetime) 
         or evidence.persisted_deadline is None
     ):
         return Decision.STOP_UNKNOWN
-    if capability.retention_lower_bound <= capability.safety_margin:
+    if (
+        capability.safety_margin < timedelta(0)
+        or capability.max_clock_skew < timedelta(0)
+        or capability.retention_lower_bound <= capability.safety_margin
+    ):
         return Decision.STOP_UNKNOWN
 
     timestamps = (
@@ -123,6 +127,18 @@ def self_test() -> None:
         "deadline_later_than_capability": (
             capability,
             Evidence(first, first + timedelta(hours=24), first),
+            first + timedelta(hours=1),
+            Decision.STOP_UNKNOWN,
+        ),
+        "negative_clock_skew_rejected": (
+            Capability(capability.retention_lower_bound, capability.safety_margin, -timedelta(seconds=1)),
+            evidence,
+            first + timedelta(hours=1),
+            Decision.STOP_UNKNOWN,
+        ),
+        "negative_safety_margin_rejected": (
+            Capability(capability.retention_lower_bound, -timedelta(seconds=1), capability.max_clock_skew),
+            evidence,
             first + timedelta(hours=1),
             Decision.STOP_UNKNOWN,
         ),
