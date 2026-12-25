@@ -47,6 +47,7 @@ No transition from delivered to pending is automatic. Manual replay should creat
 5. Delivery occurs outside the SQLite write transaction. Holding a database lock across network I/O would turn provider latency into write contention and could stall unrelated local work.
 6. Acknowledge, renew, retry, and dead-letter updates require status=leased, matching worker ID, matching token, and an unexpired lease. A stale worker cannot finalize a reclaimed event.
 7. Keep attempt count and bounded error class/message metadata. Apply capped exponential backoff with jitter in a real worker; the probe uses deterministic backoff only for reproducibility.
+8. The retry budget must also cover worker crashes that happen before a worker can call the retry path. On every claim/reaper pass, atomically move expired leases whose claim-attempt count has reached the limit to dead-letter; otherwise repeated claim-expire-crash cycles can run forever despite a nominal retry budget.
 8. If per-aggregate ordering is required, persist an aggregate sequence and claim only the earliest undelivered event for that aggregate. Global FIFO should not be promised by a simple queue ordered by created_at.
 
 ## Idempotency and delivery guarantee
@@ -86,13 +87,17 @@ The standard-library-only synthetic probe exercises:
 - crash after receiver commit but before sender acknowledgement;
 - receiver-side idempotency versus a non-idempotent duplicate;
 - stale lease-token fencing;
-- delayed retry and bounded dead-letter transition.
+- delayed retry and bounded dead-letter transition;
+- repeated worker crashes before retry/ack and lease-expiry dead-lettering;
+- rollback of the domain mutation when outbox dedupe rejects the enqueue.
 
 Observed in the research Python run:
 
-- all seven protocol assertions passed;
+- all nine protocol assertions passed;
 - after simulated crash/reclaim, the idempotent receiver applied one effect while the non-idempotent receiver recorded two delivery effects;
-- the retry fixture reached dead after its configured second attempt.
+- the retry fixture reached dead after its configured second attempt;
+- a second crash-window fixture showed that two expired claim attempts are followed by dead-letter on the next poll even when neither worker calls retry();
+- duplicate enqueue rejection rolled back its paired domain mutation.
 
 These are deterministic synthetic SQLite observations, not production measurements, network delivery tests, multi-process stress results, or proof of a real external adapter's behavior. The checked-in CLI should be executed from a full repository checkout and covered by CI before relying on it.
 
