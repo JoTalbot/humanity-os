@@ -142,7 +142,6 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
         if not membership or not membership.startswith("/"):
             return None, "unified-cgroup-v2-membership-unavailable"
 
-        member_path = Path(membership)
         mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
         for line in mountinfo.splitlines():
             fields = line.split()
