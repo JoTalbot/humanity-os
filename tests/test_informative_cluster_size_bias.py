@@ -8,7 +8,11 @@ import pytest
 
 
 PROBE = runpy.run_path(
-    str(Path(__file__).resolve().parents[1] / "benchmarks" / "probe_informative_cluster_size_bias.py")
+    str(
+        Path(__file__).resolve().parents[1]
+        / "benchmarks"
+        / "probe_informative_cluster_size_bias.py"
+    )
 )
 summarize_estimands = PROBE["summarize_estimands"]
 
