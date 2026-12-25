@@ -38,3 +38,15 @@ def test_late_result_reconciles_only_original_attempt():
     assert model.operation is MODULE.Operation.DELIVERED
     assert model.claim("attempt-2") is False
     assert model.revoked is True
+
+    
+def test_late_definitive_failure_reconciles_only_original_attempt():
+    model = MODULE.Model()
+    assert model.claim("attempt-1") is True
+    model.revoke()
+    assert model.record_late_failure("wrong-attempt") is False
+    assert model.operation is MODULE.Operation.UNKNOWN
+    assert model.record_late_failure("attempt-1") is True
+    assert model.operation is MODULE.Operation.FAILED
+    assert model.claim("attempt-2") is False
+    assert model.revoked is True
