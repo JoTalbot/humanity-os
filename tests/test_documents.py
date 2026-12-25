@@ -1274,3 +1274,44 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+
+
+
+@pytest.mark.parametrize("marker_damage", ["renamed", "missing"])
+def test_document_store_rejects_damaged_authorship_migration_before_reads_and_writes(
+    tmp_path, marker_damage,
+):
+    database = tmp_path / "damaged-document-authorship.sqlite3"
+    KnowledgeStore(database)
+    store = DocumentStore(database)
+    original = store.create("original.txt", "A document whose authorship must remain intact.")
+
+    def snapshot():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
+                for table in ("documents", "document_chunks", "resource_authorship")
+            }
+
+    before = snapshot()
+    with sqlite3.connect(database) as connection:
+        if marker_damage == "renamed":
+            connection.execute(
+                "UPDATE schema_migrations SET name = ? WHERE version = 5",
+                ("damaged_resource_authorship_marker",),
+            )
+        else:
+            connection.execute("DELETE FROM schema_migrations WHERE version = 5")
+
+    with pytest.raises(PermissionError, match="authorship"):
+        store.create("blocked.txt", "This write must not be committed.")
+    with pytest.raises(PermissionError, match="authorship"):
+        store.get(original["id"])
+    with pytest.raises(PermissionError, match="authorship"):
+        store.list()
+    with pytest.raises(PermissionError, match="authorship"):
+        store.search("document")
+    with pytest.raises(PermissionError, match="authorship"):
+        store.get_source_file(original["id"])
+
+    assert snapshot() == before

@@ -374,3 +374,28 @@ This closes only the derived `reasoning_runs` write boundary. It does not
 accept every derived-resource producer, store adapter, event consumer, API
 route, or the full T4 matrix. Keep non-owner `/v1/*` access fail-closed,
 networking loopback-only, and collaborator access disabled.
+
+
+## DocumentStore requires intact authorship migration history — 2026-12-25
+
+DocumentStore read and write paths must validate the exact version-5
+`resource_authorship_registry` migration marker, not merely check whether the
+`resource_authorship` table happens to exist. A damaged workspace-era
+database with a renamed or missing marker is denied even if the registry
+table remains present. The check reuses the MemoryStore migration-integrity
+predicate, which preserves compatibility only for genuine pre-workspace
+owner-only databases with no surviving workspace identity markers.
+
+Text and binary document creation acquire an immediate write transaction
+before the preflight. Every required document, chunk, and source authorship
+insert must succeed before the transaction can commit. Read/list/search,
+source-file retrieval, citation-source verification, and deletion use the
+same migration-integrity check before exposing or mutating document state.
+
+Focused regressions rename or remove the v5 marker while leaving the
+authorship table intact, then verify that creation and representative reads
+are denied and the complete document, chunk, and authorship rows remain
+unchanged. This is a DocumentStore migration-history boundary only; it does
+not accept export/import, every document attachment consumer, revisions, or
+the full T4 resource/operation matrix. Keep non-owner `/v1/*` access
+fail-closed, networking loopback-only, and collaborator access disabled.
