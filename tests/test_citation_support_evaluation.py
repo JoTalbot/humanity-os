@@ -202,3 +202,46 @@ def test_cluster_bootstrap_rejects_invalid_replicate_count():
 
     with pytest.raises(ValueError, match="100 and 10000"):
         EVALUATOR.cluster_bootstrap(rows, replicates=99)
+
+
+def test_cluster_bootstrap_keeps_macro_f1_class_set_when_rare_class_is_absent():
+    rows = []
+    for index in range(9):
+        rows.append(
+            _row(f"common-{index}", "supported", "supported")
+            | {"source_group_id": f"lineage-{index}"}
+        )
+    rows.append(
+        _row("rare", "contradicted", "supported")
+        | {"source_group_id": "lineage-rare"}
+    )
+
+    result = EVALUATOR.cluster_bootstrap(rows, replicates=200, seed=0)
+
+    interval = result["intervals"]["macro_f1"]
+    assert interval["lower_95"] == pytest.approx(0.5)
+    assert interval["upper_95"] == pytest.approx(0.5)
+
+
+def test_cluster_bootstrap_stops_at_sampled_row_work_limit(monkeypatch):
+    rows = [
+        _row(str(index), "supported", "supported")
+        | {"source_group_id": f"lineage-{index}"}
+        for index in range(10)
+    ]
+    monkeypatch.setattr(EVALUATOR, "MAX_BOOTSTRAP_ROW_VISITS", 10)
+
+    with pytest.raises(ValueError, match="sampled-row work limit"):
+        EVALUATOR.cluster_bootstrap(rows, replicates=100, seed=0)
+
+
+def test_cluster_bootstrap_rejects_oversized_in_memory_rows(monkeypatch):
+    rows = [
+        _row(str(index), "supported", "supported")
+        | {"source_group_id": f"lineage-{index}"}
+        for index in range(10)
+    ]
+    monkeypatch.setattr(EVALUATOR, "MAX_RECORDS", 9)
+
+    with pytest.raises(ValueError, match="record limit"):
+        EVALUATOR.cluster_bootstrap(rows, replicates=100)
