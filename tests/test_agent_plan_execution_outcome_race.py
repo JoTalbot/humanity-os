@@ -60,12 +60,12 @@ def test_concurrent_duplicate_outbox_outcomes_commit_once(tmp_path):
     )
     claim = store.claim_outbox_operation(
         worker_id="dispatcher", workspace_id=WORKSPACE,
-        principal_id=OWNER_PRINCIPAL_ID, now=now + datetime.timedelta(seconds=2),
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
     )
     assert claim["id"] == operation["id"]
 
     barrier = Barrier(2)
-    action_time = now + datetime.timedelta(seconds=3)
+    action_time = now + timedelta(seconds=3)
 
     def record_outcome():
         barrier.wait()
@@ -110,7 +110,7 @@ def test_concurrent_duplicate_outbox_outcomes_commit_once(tmp_path):
     assert event_types.count("outbox_delivery_unknown") == 0
     assert store.claim_outbox_operation(
         worker_id="dispatcher-after-outcome", workspace_id=WORKSPACE,
-        principal_id=OWNER_PRINCIPAL_ID, now=action_time + datetime.timedelta(seconds=1),
+        principal_id=OWNER_PRINCIPAL_ID, now=action_time + timedelta(seconds=1),
     ) is None
     with sqlite3.connect(database) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
