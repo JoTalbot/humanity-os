@@ -176,15 +176,13 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
     peak_before = None
     if peak_file:
         current_file = peak_file.with_name("memory.current")
-        if current_file.exists():
-            before_current = current_file.read_text().strip()
         try:
+            before_current = current_file.read_text().strip()
             peak_before = int(peak_file.read_text().strip())
         except (OSError, ValueError):
             pass
-        # Reset only an explicitly supplied dedicated cgroup, never the
-        # ambient/root cgroup used by other workloads. Read back the value so
-        # a successful write alone is not mistaken for a verified reset.
+        # Reset only after the process-membership and mount-root preflight.
+        # This still requires an operator-created disposable, exclusive leaf.
         if peak_file:
             try:
                 # A successful write and a value <= the old high-water mark
