@@ -19,11 +19,23 @@ def test_revoke_before_claim_rejects_new_attempt():
     assert model.claim_count == 0
 
 
-def test_revoke_after_claim_preserves_ambiguous_attempt_and_fences_replay():
+def test_revoke_after_claim_before_send_is_stopped_by_final_fence():
     model = MODULE.Model()
     assert model.claim("attempt-1") is True
     model.revoke()
+    assert model.begin_send() is False
+    assert model.operation is MODULE.Operation.CANCELLED
+    assert model.claim("attempt-2") is False
+    assert model.claim_count == 1
+
+
+def test_revoke_after_send_fence_preserves_ambiguity_and_fences_replay():
+    model = MODULE.Model()
+    assert model.claim("attempt-1") is True
+    assert model.begin_send() is True
+    model.revoke()
     assert model.operation is MODULE.Operation.UNKNOWN
+    assert model.begin_send() is False
     assert model.claim("attempt-2") is False
     assert model.claim_count == 1
 
@@ -31,6 +43,7 @@ def test_revoke_after_claim_preserves_ambiguous_attempt_and_fences_replay():
 def test_late_result_reconciles_only_original_attempt():
     model = MODULE.Model()
     assert model.claim("attempt-1") is True
+    assert model.begin_send() is True
     model.revoke()
     assert model.record_late_success("wrong-attempt") is False
     assert model.operation is MODULE.Operation.UNKNOWN
@@ -43,6 +56,7 @@ def test_late_result_reconciles_only_original_attempt():
 def test_late_definitive_failure_reconciles_only_original_attempt():
     model = MODULE.Model()
     assert model.claim("attempt-1") is True
+    assert model.begin_send() is True
     model.revoke()
     assert model.record_late_failure("wrong-attempt") is False
     assert model.operation is MODULE.Operation.UNKNOWN
