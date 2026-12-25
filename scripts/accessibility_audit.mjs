@@ -687,6 +687,228 @@ async function verifyNotesSearchRace() {
 }
 
 
+async function verifyNotesHistoryRace() {
+  const search = page.locator("#note-search");
+  await page.route("**/v1/knowledge?*", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [
+          { id: "history-alpha", title: "History alpha fixture", content: "Alpha body", kind: "observation", visibility: "private", revision: 1 },
+          { id: "history-beta", title: "History beta fixture", content: "Beta body", kind: "observation", visibility: "private", revision: 1 }
+        ],
+        next_cursor: null
+      })
+    });
+  });
+  // Set the query without scheduling the debounced input handler, then re-enter
+  // Notes to invoke loadNotes() synchronously and establish deterministic fixtures.
+  await search.evaluate(element => { element.value = "history race fixture"; });
+  const listResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "history race fixture";
+  });
+  await page.locator('[data-tab="notes"]').click();
+  if (!(await listResponse).ok()) throw new Error("Could not establish Notes history race fixtures.");
+
+  const captured = [];
+  const capturedWorkspaceIds = [];
+  const releases = [];
+  const waitForCaptured = count => new Promise((resolve, reject) => {
+    const deadline = Date.now() + 5000;
+    const poll = () => {
+      if (captured.length >= count) { resolve(); return; }
+      if (Date.now() >= deadline) {
+        reject(new Error("Timed out waiting for Notes history request " + count + "; captured " + captured.length + "."));
+        return;
+      }
+      setTimeout(poll, 10);
+    };
+    poll();
+  });
+  await page.route("**/v1/knowledge/*/revisions?limit=100", async route => {
+    const recordId = new URL(route.request().url()).pathname.split("/")[3];
+    const requestIndex = captured.length;
+    captured.push(recordId);
+    capturedWorkspaceIds.push(route.request().headers()["x-humanity-workspace"] || null);
+    await new Promise(resolve => { releases[requestIndex] = resolve; });
+    const staleError = requestIndex === 2 && recordId === "history-alpha";
+    const isBeta = recordId === "history-beta";
+    await route.fulfill({
+      status: staleError ? 503 : 200,
+      contentType: "application/json",
+      body: JSON.stringify(staleError ? { error: "Stale history fixture failure" } : [{
+        revision: isBeta ? 7 : 3,
+        actor: isBeta ? "beta-owner" : "alpha-owner",
+        created_at: "2026-12-25T12:00:00Z",
+        change_reason: "Race fixture",
+        snapshot: { title: isBeta ? "Beta history selected" : "Alpha history stale", content: isBeta ? "Beta history body" : "Alpha history body" }
+      }])
+    });
+  });
+
+  const cards = page.locator("#notes-list article");
+  const historyList = page.locator("#note-history-list");
+  const historyPanel = page.locator("#note-history-panel");
+  await cards.nth(0).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(1);
+  await cards.nth(1).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(2);
+  const firstSelectedResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-beta/revisions" && response.status() === 200;
+  });
+  releases[1]();
+  await firstSelectedResponse;
+  await historyList.getByText("Revision 7 · beta-owner", { exact: true }).waitFor();
+  const firstStaleResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 200;
+  });
+  releases[0]();
+  await firstStaleResponse;
+  let selectedHistory = await historyList.getByText("Revision 7 · beta-owner", { exact: true }).count();
+  let staleHistory = await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count();
+  if (!selectedHistory || staleHistory) {
+    throw new Error("History response for the earlier note replaced the selected note history.");
+  }
+
+  await cards.nth(0).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(3);
+  await cards.nth(1).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(4);
+  const statusBox = page.locator("#status-message");
+  const statusBeforeStaleError = await statusBox.textContent();
+  const secondSelectedResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-beta/revisions" && response.status() === 200;
+  });
+  releases[3]();
+  await secondSelectedResponse;
+  await historyList.getByText("Revision 7 · beta-owner", { exact: true }).waitFor();
+  const staleErrorResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 503;
+  });
+  releases[2]();
+  await staleErrorResponse;
+  selectedHistory = await historyList.getByText("Revision 7 · beta-owner", { exact: true }).count();
+  staleHistory = await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count();
+  const statusAfterStaleError = await statusBox.textContent();
+  if (!selectedHistory || staleHistory || statusAfterStaleError !== statusBeforeStaleError) {
+    throw new Error("A stale history error changed the selected history or displayed an obsolete error.");
+  }
+
+  // Closing History while its request is pending must invalidate that response.
+  const historyBeforeClose = await historyList.textContent();
+  await cards.nth(0).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(5);
+  const closeResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 200;
+  });
+  await page.locator("#note-history-close").click();
+  releases[4]();
+  await closeResponse;
+  if (await historyPanel.isVisible() || await historyList.textContent() !== historyBeforeClose) {
+    throw new Error("A pending history response changed the list after the History panel was closed.");
+  }
+
+  // Leaving a workspace invalidates its pending History response. If the
+  // account has multiple memberships, choose a different one; otherwise prove
+  // the sole workspace is reselected after the epoch-changing sign-out.
+  await cards.nth(0).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(6);
+  const historyBeforeWorkspaceSwitch = await historyList.textContent();
+  const previousWorkspaceId = capturedWorkspaceIds[5] || await page.evaluate(async () => {
+    const response = await fetch("/auth/session");
+    return response.ok ? (await response.json()).workspace_id : null;
+  });
+  if (!previousWorkspaceId) throw new Error("Could not identify the workspace for the Notes history race fixture.");
+  const workspaceStaleResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 200;
+  });
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  releases[5]();
+  await workspaceStaleResponse;
+  if (await historyList.textContent() !== historyBeforeWorkspaceSwitch ||
+      await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
+    throw new Error("A history response from the signed-out workspace changed its retained History content.");
+  }
+  const signInSessionResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/auth/session");
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const firstSessionResponse = await signInSessionResponse;
+  let selectedWorkspaceId = null;
+  let switchedToAlternateWorkspace = false;
+  if (firstSessionResponse.ok()) {
+    selectedWorkspaceId = (await firstSessionResponse.json()).workspace_id;
+  } else {
+    await page.locator("#workspace-select-view").waitFor({ state: "visible" });
+    const alternateWorkspaceId = await page.locator("#workspace-choice option").evaluateAll(options => {
+      const alternate = options.find(option => option.value !== previousWorkspaceId);
+      return alternate ? alternate.value : null;
+    });
+    if (!alternateWorkspaceId) {
+      throw new Error("Multiple-workspace login did not offer an alternate workspace.");
+    }
+    await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
+    const selectedSessionResponse = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/auth/session" && response.ok();
+    });
+    await page.locator("#workspace-select-form button[type='submit']").click();
+    const selectedSession = await selectedSessionResponse;
+    if (!selectedSession.ok()) throw new Error("The selected alternate workspace could not be unlocked.");
+    selectedWorkspaceId = (await selectedSession.json()).workspace_id;
+    switchedToAlternateWorkspace = true;
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  if (!selectedWorkspaceId) throw new Error("The login flow did not resolve a selected workspace.");
+  if (switchedToAlternateWorkspace && selectedWorkspaceId === previousWorkspaceId) {
+    throw new Error("The workspace chooser did not switch to a distinct workspace.");
+  }
+  if (!switchedToAlternateWorkspace && selectedWorkspaceId !== previousWorkspaceId) {
+    throw new Error("The single-workspace login did not reselect the original workspace.");
+  }
+  if (await historyList.textContent() !== historyBeforeWorkspaceSwitch ||
+      await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
+    throw new Error("A history response from the signed-out workspace changed its retained History content.");
+  }
+  // Deleting the selected note must invalidate its in-flight history request.
+  await cards.nth(0).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(7);
+  page.once("dialog", dialog => dialog.accept());
+  await page.route("**/v1/knowledge/history-alpha", route => route.fulfill({ status: 204, body: "" }));
+  const deleteResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha" && response.request().method() === "DELETE";
+  });
+  const refreshedNotes = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "history race fixture";
+  });
+  await cards.nth(0).getByRole("button", { name: "Delete" }).click();
+  if (!(await deleteResponse).ok()) throw new Error("Could not delete the selected Notes history fixture.");
+  await refreshedNotes;
+  const deletedHistoryResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 200;
+  });
+  releases[6]();
+  await deletedHistoryResponse;
+  if (await historyPanel.isVisible()) {
+    throw new Error("A pending history response reopened the panel after its selected note was deleted.");
+  }
+  await page.unroute("**/v1/knowledge/history-alpha");
+  await page.unroute("**/v1/knowledge/*/revisions?limit=100");
+  await page.unroute("**/v1/knowledge?*");
+  console.log("Browser Notes history regression passed: stale success/error, History close, workspace-change, and selected-note deletion invalidation.");
+}
 async function verifyNotesBulkExport() {
   const filteredNotesResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
@@ -883,7 +1105,7 @@ try {
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
     if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); }
-    if (tab === "notes") await verifyNotesBulkExport();
+    if (tab === "notes") { await verifyNotesBulkExport(); await verifyNotesHistoryRace(); }
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");
       await verifyPasswordVisibility("new-password");
