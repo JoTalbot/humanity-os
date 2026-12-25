@@ -36,6 +36,7 @@ def test_score_reports_false_support_contradiction_misses_and_abstention():
     assert result["abstention_rate"] == 0.2
     assert result["selective_risk"] == 0.5
     assert result["case_count"] == 5
+    assert result["calibration_ece"] == pytest.approx(0.45)
 
 
 def test_load_rows_rejects_duplicate_case_ids(tmp_path):
