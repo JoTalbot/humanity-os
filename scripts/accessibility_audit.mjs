@@ -801,7 +801,7 @@ async function verifyNotesHistoryRace() {
   }
 
   // Closing History while its request is pending must invalidate that response.
-  const historyBeforeClose = await historyList.innerText();
+  const historyBeforeClose = await historyList.textContent();
   await cards.nth(0).getByRole("button", { name: "History" }).click();
   await waitForCaptured(5);
   const closeResponse = page.waitForResponse(response => {
@@ -811,7 +811,7 @@ async function verifyNotesHistoryRace() {
   await page.locator("#note-history-close").click();
   releases[4]();
   await closeResponse;
-  if (await historyPanel.isVisible() || await historyList.innerText() !== historyBeforeClose) {
+  if (await historyPanel.isVisible() || await historyList.textContent() !== historyBeforeClose) {
     throw new Error("A pending history response changed the list after the History panel was closed.");
   }
 
@@ -819,7 +819,7 @@ async function verifyNotesHistoryRace() {
   // remains mounted while the owner signs out and selects the workspace again.
   await cards.nth(0).getByRole("button", { name: "History" }).click();
   await waitForCaptured(6);
-  const historyBeforeWorkspaceSwitch = await historyList.innerText();
+  const historyBeforeWorkspaceSwitch = await historyList.textContent();
   const workspaceStaleResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 200;
@@ -849,7 +849,7 @@ async function verifyNotesHistoryRace() {
   await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
   releases[5]();
   await workspaceStaleResponse;
-  if (await historyList.innerText() !== historyBeforeWorkspaceSwitch ||
+  if (await historyList.textContent() !== historyBeforeWorkspaceSwitch ||
       await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
     throw new Error("A history response from the previous workspace changed the selected workspace history.");
   }
