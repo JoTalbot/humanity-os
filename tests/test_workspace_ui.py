@@ -308,3 +308,22 @@ def test_password_fields_have_stable_accessible_visibility_toggle_controls(tmp_p
     assert 'input.type=reveal?"text":"password"' in script
     assert 'button.type="button"' in script
     assert 'button.setAttribute("aria-label",reveal?' not in script
+
+
+def test_notes_can_export_all_filtered_pages_as_markdown_without_mutation(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="export-notes"' in html
+    assert "async function exportNotesAsMarkdown()" in script
+    assert 'api("/v1/knowledge?"+params.toString())' in script
+    assert 'params.set("q",query)' in script
+    assert "seenCursors.has(nextCursor)" in script
+    assert "selectedWorkspaceId!==workspaceId" in script
+    assert 'new Blob([markdown],{type:"text/markdown;charset=utf-8"})' in script
+    assert 'link.download="humanity-os-notes-"+new Date().toISOString().slice(0,10)+".md"' in script
+    assert "Notes Markdown export downloaded (" in script
+    assert '$("#export-notes").addEventListener("click",()=>exportNotesAsMarkdown())' in script
