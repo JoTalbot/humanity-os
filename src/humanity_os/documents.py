@@ -102,7 +102,7 @@ class DocumentStore:
 
     @staticmethod
     def _has_authorship_registry(
-        connection: sqlite3.Connection, principal_id: str | None,
+        connection: sqlite3.Connection, _principal_id: str | None,
     ) -> bool:
         """Validate migration history before allowing any authorship fallback."""
         MemoryStore._require_event_authorship_registry(connection)
