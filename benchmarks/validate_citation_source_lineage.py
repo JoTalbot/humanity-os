@@ -221,18 +221,27 @@ def validate_lineage(
             errors.append(f"{prefix} references unknown artifact {artifact_id}")
 
     used_bindings: set[tuple[str, str]] = set()
+    seen_case_ids: set[str] = set()
     for record_index, record in enumerate(records):
         case_id = record.get("case_id") if isinstance(record, dict) else None
         evidence = record.get("evidence") if isinstance(record, dict) else None
         if not _opaque(case_id) or not isinstance(evidence, list):
             errors.append(f"dataset record {record_index} has no valid case_id/evidence list")
             continue
+        if case_id in seen_case_ids:
+            errors.append(f"dataset contains duplicate case_id {case_id}")
+        seen_case_ids.add(case_id)
+        seen_citations: set[str] = set()
         for evidence_index, item in enumerate(evidence):
             if not isinstance(item, dict):
                 errors.append(f"dataset {case_id} evidence[{evidence_index}] is invalid")
                 continue
             citation_id = item.get("citation_id")
             family_id = item.get("source_family_id")
+            if _opaque(citation_id):
+                if citation_id in seen_citations:
+                    errors.append(f"dataset {case_id} contains duplicate citation_id {citation_id}")
+                seen_citations.add(citation_id)
             key = (case_id, citation_id) if _opaque(citation_id) else None
             if key is None or key not in bindings:
                 errors.append(f"dataset {case_id} citation {citation_id!r} has no lineage binding")
