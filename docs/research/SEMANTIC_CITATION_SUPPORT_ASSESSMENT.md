@@ -71,6 +71,34 @@ The probe was executed with the Python tool against the exact 18-case fixture. I
 6. Keep the verifier read-only, bounded, auditable, and unable to invoke tools, change permissions, write memory, or mutate knowledge.
 7. Add adversarial and regression fixtures before any UI/API label implies semantic support.
 
+## Offline labelled-set scoring prototype
+
+A second dependency-free utility, `benchmarks/evaluate_citation_support_predictions.py`, defines the evaluation boundary for a future human-labelled set. It consumes JSONL records with `id`, `expected`, and `predicted`; expected labels must be human-assigned, while predicted labels may include `not_assessed`.
+
+Run:
+
+```sh
+python benchmarks/evaluate_citation_support_predictions.py /path/to/labelled-predictions.jsonl
+```
+
+It reports per-class precision/recall/F1, macro-F1 over classes present in the reference labels, a confusion matrix, false-support rate (predicted supported among all reference non-supported cases), contradiction-miss rate (including abstentions), abstention rate, and assessment coverage. It rejects malformed JSONL, missing fields, duplicate IDs, empty input, and unknown labels. The tool deliberately does not compute a truth probability, calibration score, or confidence interval: those require a suitable independently labelled dataset and a defensible sampling design. Scores are descriptive of the supplied sample only.
+
+The evaluator is an offline research utility. It does not load production data, call a provider, alter answer state, or change any runtime/API contract.
+
+## Evaluation design findings from selective-prediction research
+
+The current scoring utility reports one operating point. That is useful for a fixed deployment threshold, but it is not enough to compare abstaining verifiers whose coverage thresholds differ. Selective-classification research treats accepted-case risk and coverage as a curve over thresholds; recent work also documents methodological flaws in common selective-classification summaries and proposes the Area under the Generalized Risk-Coverage curve (AUGRC) as a more informative multi-threshold metric. Therefore a future verifier benchmark should retain per-example confidence/routing scores and report risk-coverage curves (and a justified aggregate such as AUGRC), not just one macro-F1 number.
+
+Abstention must also be audited by domain, language, and relevant user/data groups. Selective prediction can magnify disparities even when overall selective accuracy improves; a single global coverage number can conceal groups that are disproportionately deferred. This is a measurement requirement, not a proposal to collect sensitive attributes indiscriminately: use only lawful, consented, purpose-limited evaluation slices and suppress small cells.
+
+Natural-language-inference datasets are useful sources of task patterns, not drop-in proof of production performance. SNLI defines entailment/contradiction/neutral over human-written sentence pairs, but published analysis found annotation artifacts that allow label prediction from the hypothesis alone, without reading the premise. A project-specific set therefore needs adversarial controls, premise/evidence swaps, hypothesis-only baselines, and independent adjudication; importing a benchmark score would not validate HUMANITY OS citation support.
+
+References:
+- Traub et al., "Overcoming Common Flaws in the Evaluation of Selective Classification Systems" (2024): https://arxiv.org/abs/2407.01032
+- Jones et al., "Selective Classification Can Magnify Disparities Across Groups" (2020): https://arxiv.org/abs/2010.14134
+- Gururangan et al., "Annotation Artifacts in Natural Language Inference Data" (2018): https://aclanthology.org/N18-2017/
+- Stanford Natural Language Inference (SNLI) corpus description: https://nlp.stanford.edu/projects/snli/
+
 ## Decision
 
 Do not implement a semantic "verified" flag, auto-reject answers, or introduce a model dependency based on this synthetic probe. Preserve the current provenance-only contract. The next useful milestone is a human-labelled evaluation set and verifier interface prototype with explicit abstention, followed by independent review of false-support failure modes.
