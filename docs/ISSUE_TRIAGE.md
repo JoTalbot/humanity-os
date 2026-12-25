@@ -1255,7 +1255,7 @@ This refresh reuses the existing consolidated Agent 10 branch/PR and is based on
 
 ## Latest Agent 10 triage snapshot — 2026-12-25 06:39 UTC
 
-This refresh reuses the existing consolidated Agent 10 branch/PR and carries forward the current-main snapshot recorded by PR #2171 (`955bf6a0cd0fcc48bbf149741aedfa3aa695bd74`). Repository-wide open-Issue search still returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Keep it open for the separate owner review / branch-consolidation decision. The issue's historical checklist is not permission to enable collaborators. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, disabled collaborators, and disabled public registration.
+This refresh reuses the existing consolidated Agent 10 branch/PR and rechecks the branch against the latest main ref `77fd3620842195bfea17a9d5755a469e942a44be`. The Agent 10 branch is 11 commits ahead / 2 behind, with merge base `955bf6a0cd0fcc48bbf149741aedfa3aa695bd74`; it must be reconciled by integration before merge. Repository-wide open-Issue search still returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Keep it open for the separate owner review / branch-consolidation decision. The issue's historical checklist is not permission to enable collaborators. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, disabled collaborators, and disabled public registration.
 
 ### Security / T4 hand-off
 
