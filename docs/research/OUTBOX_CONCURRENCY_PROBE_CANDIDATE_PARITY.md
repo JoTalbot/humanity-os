@@ -4,7 +4,7 @@ Status: research-only static parity audit. This note does not validate current `
 
 ## Snapshot and sources
 
-- Current `main` at audit: `ae2160a88dbc14c3f106a1f3d3cc4b224ab4ee52`.
+- Current `main` at final revalidation (2026-12-25 11:54 UTC): `71da64fa6a1e50b5b16751f5fbca08e144d3a0d8`.
 - Candidate implementation: PR [#616](https://github.com/JoTalbot/humanity-os/pull/616), branch `test/agent-concurrent-outbox-outcome-20261219`, inspected HEAD `6d6af91aea630d411f0042dfd59f4f73262eca51`.
 - Synthetic lifecycle race probe: PR [#2262](https://github.com/JoTalbot/humanity-os/pull/2262), inspected HEAD `6e4c1361fe00ca1304719ea65e9b63a911e23ebe`.
 - Probe-validation follow-up: PR [#2261](https://github.com/JoTalbot/humanity-os/pull/2261), inspected HEAD `2d90cd19aa3a0f8136b9bdfe68dfb79e5940e99d`.
@@ -21,7 +21,7 @@ PR #2262 adds a standalone SQLite state-machine model with independent connectio
 
 This closes the earlier probe-level evidence gap where the claim contender result was discarded. The probe is still a synthetic model: one execution, one step, one operation, fixed claim credentials, no lease-expiry/recovery path, no workspace authorization, and no call into `AgentPlanExecutionStore`. Its use of threads and local temporary SQLite files is not process-isolation or target-filesystem evidence.
 
-PR #2261 is a separate probe-validation/concurrency follow-up. Its branch compare against the audited main is ahead-only, but connector check-run/status lookup returned no checks for either #2261 or #2262 at the time of this audit. No exact-head CI PASS is asserted here.
+PR #2261 is a separate probe-validation/concurrency follow-up. At the original audit time, check-run lookup had not returned results. Follow-up exact-head lookup found CI FAILURE on #2261 HEAD `2d90cd19aa3a0f8136b9bdfe68dfb79e5940e99d` (Ruff BLE001: broad `except Exception` in the probe worker); #2262 HEAD `6e4c1361fe00ca1304719ea65e9b63a911e23ebe` also failed Ruff (EXE001 non-executable shebang file, UP035 `Callable` import, BLE001 broad `except BaseException`). These are validation failures, not evidence that the race assertions passed in CI.
 
 ## Candidate implementation parity
 
@@ -60,5 +60,14 @@ For every rejected operation, assert the complete execution, step, outbox, and a
 - The #2262 probe is useful evidence that the proposed abstract transition rules can be expressed and checked under SQLite writer serialization.
 - It is not a test of PR #616's `AgentPlanExecutionStore`; passing it cannot close the candidate implementation gaps above.
 - PR #616 is unmerged and candidate-only. No finding here is a defect claim against current `main` or a deployed system.
-- Current `main` has no Outbox implementation/test target in the inspected paths. T2 remains blocked.
+- Final revalidation against current `main` `71da64fa6a1e50b5b16751f5fbca08e144d3a0d8` again returned 404 for `src/humanity_os/agent_plan_execution.py` and `tests/test_agent_plan_execution.py`; the candidate remains absent from main. T2 remains blocked.
 - No local pytest/Ruff, full-checkout candidate test, multiprocess test, provider call, live delivery, deployment, or release was performed. No production worker, scheduler, adapter, replay, or external side effect was enabled.
+
+## Revalidation and transaction guard detail (2026-12-25 11:54 UTC)
+
+- Current `main` is `71da64fa6a1e50b5b16751f5fbca08e144d3a0d8`; both candidate source/test paths still return 404 on that exact ref. PR #616 remains open/draft at candidate HEAD `6d6af91aea630d411f0042dfd59f4f73262eca51`; its existing quality run is FAILURE and must not be treated as acceptance evidence.
+- PR #2261 exact-head quality run `51778015566` failed Ruff BLE001 on `benchmarks/probe_outbox_lifecycle_races.py:159` (`except Exception`). PR #2262 exact-head quality run `51778151043` failed Ruff EXE001, UP035, and BLE001. Neither has exact-head CI PASS evidence.
+- This research batch PR #2266 exact-head quality run `51779603565` completed SUCCESS on `ee1caf290cfbc3ce7e57145b1334845706489a1e`. That validates the research-doc/BOARD branch only; it does not execute candidate #616 or validate #2261/#2262.
+- Stronger completion invariant: a step may transition to `completed` only when every associated outbox operation is `delivered`. `pending`, `claimed`, `unknown`, `failed`, and `cancelled` must all block successful completion; failed/cancelled outcomes require an explicit failure/cancellation path, not silent success. Owner reconciliation may clear `unknown` only into a documented terminal result.
+- Stronger claim invariant: a pending row is claimable only if its joined parent execution is `running`, its exact parent step is `leased`, the step lease is still live at claim time, and execution/outbox/step workspace IDs agree. Re-check these predicates in the conditional UPDATE inside the same `BEGIN IMMEDIATE`; append the claim event only after exactly one row is updated.
+- The writer reservation serializes competing SQLite writers, but it does not invent missing business predicates. Preserve race assertions for both outcomes: claim-first must be fenced by cancellation into `unknown` with credentials cleared; cancellation-first must make claim return `None`; completion must never win while a pending/claimed/unknown/failed/cancelled operation remains.
