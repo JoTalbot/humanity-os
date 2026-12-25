@@ -29,7 +29,7 @@ def _fixture(tmp_path: Path):
 
 def test_cgroup_preflight_accepts_matching_non_root_leaf(tmp_path):
     peak, cgroup, mountinfo = _fixture(tmp_path)
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo\n    )
     assert result["eligible"] is True
     assert result["reason"] == "current-process-cgroup-v2-leaf-verified"
 
@@ -40,20 +40,20 @@ def test_cgroup_preflight_rejects_unconfigured_path():
 
 def test_cgroup_preflight_rejects_relative_path(tmp_path):
     _, cgroup, mountinfo = _fixture(tmp_path)
-    result = MODULE.cgroup_peak_preflight("cg/job/memory.peak", cgroup_text=cgroup, mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        "cg/job/memory.peak", cgroup_text=cgroup, mountinfo_text=mountinfo\n    )
     assert result["reason"] == "configured-path-must-be-absolute"
 
 
 def test_cgroup_preflight_rejects_other_leaf(tmp_path):
     peak, _, mountinfo = _fixture(tmp_path)
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/other\\n", mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text="0::/other\\n", mountinfo_text=mountinfo\n    )
     assert result["eligible"] is False
     assert result["reason"] == "configured-peak-does-not-match-current-process-cgroup"
 
 
 def test_cgroup_preflight_rejects_missing_membership_directory(tmp_path):
     peak, _, mountinfo = _fixture(tmp_path)
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/missing\\n", mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text="0::/missing\\n", mountinfo_text=mountinfo\n    )
     assert result["eligible"] is False
     assert result["reason"] == "cgroup-preflight-unavailable-or-invalid"
 
@@ -65,21 +65,21 @@ def test_cgroup_preflight_rejects_root_cgroup(tmp_path):
     peak = mount / "memory.peak"
     peak.write_text("2")
     mountinfo = f"29 23 0:26 / {mount} rw - cgroup2 cgroup rw\\n"
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/\\n", mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text="0::/\\n", mountinfo_text=mountinfo\n    )
     assert result["eligible"] is False
     assert result["reason"] == "root-cgroup-is-not-an-isolated-leaf"
 
 
 def test_cgroup_preflight_rejects_ambiguous_membership(tmp_path):
     peak, _, mountinfo = _fixture(tmp_path)
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/job\\n0::/other\\n", mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text="0::/job\\n0::/other\\n", mountinfo_text=mountinfo\n    )
     assert result["eligible"] is False
     assert result["reason"] == "unified-cgroup-membership-missing-or-ambiguous"
 
 
 def test_cgroup_preflight_rejects_missing_cgroup2_mount(tmp_path):
     peak, cgroup, _ = _fixture(tmp_path)
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text=cgroup, mountinfo_text="1 2 0:1 / /sys rw - tmpfs tmpfs rw\\n")
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text=cgroup,\n        mountinfo_text="1 2 0:1 / /sys rw - tmpfs tmpfs rw\\n",\n    )
     assert result["eligible"] is False
     assert result["reason"] == "cgroup2-mount-missing-or-ambiguous"
 
@@ -87,7 +87,7 @@ def test_cgroup_preflight_rejects_missing_cgroup2_mount(tmp_path):
 def test_cgroup_preflight_rejects_membership_outside_mount_root(tmp_path):
     peak, _, _ = _fixture(tmp_path)
     mountinfo = f"29 23 0:26 /slice {peak.parent.parent} rw - cgroup2 cgroup rw\\n"
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/other/job\\n", mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text="0::/other/job\\n", mountinfo_text=mountinfo\n    )
     assert result["eligible"] is False
     assert result["reason"] == "membership-outside-cgroup2-mount-root"
 
@@ -95,7 +95,7 @@ def test_cgroup_preflight_rejects_membership_outside_mount_root(tmp_path):
 def test_cgroup_preflight_rejects_missing_memory_current(tmp_path):
     peak, cgroup, mountinfo = _fixture(tmp_path)
     peak.with_name("memory.current").unlink()
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo\n    )
     assert result["eligible"] is False
     assert result["reason"] == "memory.current-missing"
 
@@ -104,7 +104,7 @@ def test_cgroup_preflight_rejects_non_peak_file(tmp_path):
     peak, cgroup, mountinfo = _fixture(tmp_path)
     other = peak.with_name("memory.max")
     other.write_text("max")
-    result = MODULE.cgroup_peak_preflight(str(other), cgroup_text=cgroup, mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(other), cgroup_text=cgroup, mountinfo_text=mountinfo\n    )
     assert result["eligible"] is False
     assert result["reason"] == "configured-path-is-not-memory.peak"
 
@@ -117,7 +117,7 @@ def test_cgroup_preflight_translates_mount_root(tmp_path):
     peak = leaf / "memory.peak"
     peak.write_text("10")
     mountinfo = f"29 23 0:26 /slice {mount} rw - cgroup2 cgroup rw\\n"
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/slice/nested/job\\n", mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text="0::/slice/nested/job\\n", mountinfo_text=mountinfo\n    )
     assert result["eligible"] is True
 
 
@@ -130,5 +130,5 @@ def test_cgroup_preflight_unescapes_mountinfo_paths(tmp_path):
     peak.write_text("10")
     escaped_mount = str(mount).replace(" ", "\\040")
     mountinfo = f"29 23 0:26 / {escaped_mount} rw - cgroup2 cgroup rw\\n"
-    result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/job\\n", mountinfo_text=mountinfo)
+    result = MODULE.cgroup_peak_preflight(\n        str(peak), cgroup_text="0::/job\\n", mountinfo_text=mountinfo\n    )
     assert result["eligible"] is True
