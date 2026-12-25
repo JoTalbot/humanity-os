@@ -324,6 +324,8 @@ def test_notes_can_export_all_filtered_pages_as_markdown_without_mutation(tmp_pa
     assert 'api("/v1/knowledge?"+params.toString())' in script
     assert 'params.set("q",query)' in script
     assert "seenCursors.has(nextCursor)" in script
+    assert "if(pages>=10000)" in script
+    assert script.index("if(pages>=10000)") < script.index("const result=await api")
     assert "selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch" in script
     assert "function setSelectedWorkspaceId(workspaceId)" in script
     assert "setSelectedWorkspaceId($(\"#workspace-choice\").value)" in script
