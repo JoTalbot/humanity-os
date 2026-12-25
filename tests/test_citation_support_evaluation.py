@@ -42,7 +42,6 @@ def test_score_returns_none_for_undefined_rates():
     ("payload", "message"),
     [
         ('{"id":"x","expected":"supported","predicted":"supported"', "invalid JSON"),
-        ('[]', "must be an object"),
         ('{"expected":"supported","predicted":"supported"}', "missing required field"),
         ('{"id":" ","expected":"supported","predicted":"supported"}', "non-empty string"),
         ('{"id":"x","expected":"unknown","predicted":"supported"}', "invalid expected label"),
@@ -67,4 +66,12 @@ def test_load_rows_rejects_duplicate_ids_and_empty_input(tmp_path):
 
     path.write_text(" \n\n", encoding="utf-8")
     with pytest.raises(ValueError, match="no labelled rows"):
+        load_rows(path)
+
+
+def test_load_rows_rejects_non_object_jsonl_values_with_type_error(tmp_path):
+    path = tmp_path / "predictions.jsonl"
+    path.write_text("[]\\n", encoding="utf-8")
+
+    with pytest.raises(TypeError, match="must be an object"):
         load_rows(path)
