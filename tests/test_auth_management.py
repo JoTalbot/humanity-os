@@ -163,3 +163,53 @@ def test_audit_event_reads_fail_closed_when_workspace_scope_column_is_missing(tm
 
     with pytest.raises(PermissionError, match="workspace scope is unavailable"):
         auth.list_audit_events(workspace_id=None)
+
+
+def test_audit_event_writes_explicit_owner_workspace_scope(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "audit-write-owner-scope.sqlite3"
+    auth = AuthStore(database)
+    auth.record_audit_event("explicit_owner_scope", "owner")
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT workspace_id FROM auth_audit_events WHERE event_type = ?",
+            ("explicit_owner_scope",),
+        ).fetchone()
+    assert row == (OWNER_WORKSPACE_ID,)
+
+
+def test_audit_event_writes_fail_closed_when_workspace_scope_column_is_missing(tmp_path):
+    import sqlite3
+
+    import pytest
+
+    database = tmp_path / "damaged-audit-write-scope.sqlite3"
+    auth = AuthStore(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
+               VALUES ('2026-12-25T00:00:00+00:00', 'owner_event', 'owner',
+                       'workspace:local-owner')"""
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
+               VALUES ('2026-12-25T00:00:01+00:00', 'foreign_event', 'foreign',
+                       'workspace:foreign')"""
+        )
+        connection.execute("ALTER TABLE auth_audit_events DROP COLUMN workspace_id")
+        before = connection.execute(
+            "SELECT id, occurred_at, event_type, subject FROM auth_audit_events ORDER BY id"
+        ).fetchall()
+
+    with pytest.raises(PermissionError, match="workspace scope is unavailable"):
+        auth.record_audit_event("must_not_be_written", "owner")
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT id, occurred_at, event_type, subject FROM auth_audit_events ORDER BY id"
+        ).fetchall()
+    assert after == before

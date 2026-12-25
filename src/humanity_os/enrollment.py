@@ -85,6 +85,26 @@ class EnrollmentStore:
         if row is None:
             raise PermissionError("An active workspace owner is required")
 
+    @staticmethod
+    def _record_audit_event(
+        connection: sqlite3.Connection,
+        occurred_at: str,
+        event_type: str,
+        workspace_id: str,
+    ) -> None:
+        columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(auth_audit_events)")
+        }
+        if "workspace_id" not in columns:
+            raise PermissionError("Authentication audit workspace scope is unavailable")
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (?, ?, ?, ?)""",
+            (occurred_at, event_type, workspace_id, workspace_id),
+        )
+
     def create_invitation(
         self,
         workspace_id: str,
@@ -112,10 +132,8 @@ class EnrollmentStore:
                 (invitation_id, self._digest(token), workspace_id, role,
                  invited_by_principal_id, now.isoformat(), expires_at.isoformat()),
             )
-            connection.execute(
-                """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
-                   VALUES (?, 'workspace_invitation_created', ?, ?)""",
-                (now.isoformat(), workspace_id, workspace_id),
+            self._record_audit_event(
+                connection, now.isoformat(), "workspace_invitation_created", workspace_id
             )
         # The raw token is returned exactly once; only its SHA-256 digest is stored.
         return {"id": invitation_id, "token": token, "expires_at": expires_at.isoformat()}
@@ -201,10 +219,9 @@ class EnrollmentStore:
             )
             if consumed.rowcount != 1:
                 raise EnrollmentError("Invitation has already been used")
-            connection.execute(
-                """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
-                   VALUES (?, 'workspace_invitation_accepted', ?, ?)""",
-                (now.isoformat(), invitation["workspace_id"], invitation["workspace_id"]),
+            self._record_audit_event(
+                connection, now.isoformat(), "workspace_invitation_accepted",
+                invitation["workspace_id"],
             )
         return {"principal_id": principal_id, "handle": normalized,
                 "workspace_id": invitation["workspace_id"], "role": invitation["role"]}
@@ -262,10 +279,8 @@ class EnrollmentStore:
                 (now, invitation_id, workspace_id),
             )
             if cursor.rowcount:
-                connection.execute(
-                    """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
-                       VALUES (?, 'workspace_invitation_revoked', ?, ?)""",
-                    (now, workspace_id, workspace_id),
+                self._record_audit_event(
+                    connection, now, "workspace_invitation_revoked", workspace_id
                 )
             return cursor.rowcount == 1
 
@@ -337,10 +352,8 @@ class EnrollmentStore:
                 )
             except sqlite3.IntegrityError as exc:
                 raise EnrollmentError("This reviewer capability is already active") from exc
-            connection.execute(
-                """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
-                   VALUES (?, 'reviewer_capability_granted', ?, ?)""",
-                (now, workspace_id, workspace_id),
+            self._record_audit_event(
+                connection, now, "reviewer_capability_granted", workspace_id
             )
         return grant_id
 
@@ -360,10 +373,8 @@ class EnrollmentStore:
                 (now, actor_id, grant_id, workspace_id, target_principal_id),
             )
             if cursor.rowcount:
-                connection.execute(
-                    """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
-                       VALUES (?, 'reviewer_capability_revoked', ?, ?)""",
-                    (now, workspace_id, workspace_id),
+                self._record_audit_event(
+                    connection, now, "reviewer_capability_revoked", workspace_id
                 )
         return cursor.rowcount == 1
 
@@ -430,15 +441,12 @@ class EnrollmentStore:
                         (now, actor_id, workspace_id, target_principal_id),
                     ).rowcount
                 if revoked:
-                    connection.execute(
-                        """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
-                           VALUES (?, 'reviewer_capabilities_revoked_on_membership_change', ?, ?)""",
-                        (now, workspace_id, workspace_id),
+                    self._record_audit_event(
+                        connection, now,
+                        "reviewer_capabilities_revoked_on_membership_change", workspace_id,
                     )
-            connection.execute(
-                """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
-                   VALUES (?, 'workspace_membership_updated', ?, ?)""",
-                (now, workspace_id, workspace_id),
+            self._record_audit_event(
+                connection, now, "workspace_membership_updated", workspace_id
             )
         return True
 

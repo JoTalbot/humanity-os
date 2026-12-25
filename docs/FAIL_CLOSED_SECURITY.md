@@ -274,3 +274,38 @@ not accept audit writes, other audit consumers, or the full T4 resource/
 operation matrix. Keep non-owner `/v1/*` access fail-closed, networking
 loopback-only, and collaborator access disabled until the complete acceptance
 matrix is independently validated.
+
+## Authentication audit writes require an intact workspace scope — 2026-12-25
+
+`AuthStore.record_audit_event()` must refuse to append an event when the
+`auth_audit_events.workspace_id` column is missing or the table schema is
+damaged after initialization. The writer supplies `OWNER_WORKSPACE_ID` explicitly rather than relying on
+a database default. A missing scope column raises `PermissionError` before
+any audit row is inserted, and a present-but-defaultless column still receives
+the explicit owner workspace value.
+
+The focused regression seeds owner and foreign-workspace audit rows, removes
+the scope column after store initialization, attempts a new write, and
+compares the complete remaining event tuples before and after the denied
+operation. Together with the read-side guard above, this protects the narrow
+authentication-audit missing-scope boundary for both append and listing.
+It does not establish typed actor attribution, audit-write coverage across
+other consumers, domain-event acceptance, or the full T4 resource/operation
+matrix. Keep non-owner `/v1/*` access fail-closed, networking loopback-only,
+and collaborator access disabled.
+
+
+## Enrollment audit writers require an intact workspace scope — 2026-12-25
+
+The EnrollmentStore writes workspace invitation, membership, and reviewer-capability
+audit events inside the same SQLite transaction as the corresponding state
+transition. All such writes now pass through one scope-checking helper. If
+auth_audit_events.workspace_id is absent, the helper raises PermissionError
+and the enclosing transaction rolls back the invitation or membership change.
+The focused regression removes the scope column, attempts invitation creation,
+and verifies both invitation and audit rows remain unchanged.
+
+This covers the centralized EnrollmentStore audit writer path only. It does
+not establish typed actor attribution or acceptance of every audit/domain-event
+producer, consumer, or resource adapter in T4. Keep non-owner /v1/* access
+fail-closed, networking loopback-only, and collaborator access disabled.
