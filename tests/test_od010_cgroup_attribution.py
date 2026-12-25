@@ -209,3 +209,52 @@ def test_preflight_requires_current_pid_membership(tmp_path):
     )
     assert path is None
     assert reason == "current-process-not-listed-in-cgroup-leaf"
+
+
+class _PeakFileDescriptor:
+    """Model one FD's resettable memory.peak view for deterministic unit tests."""
+
+    def __init__(self, initial: int, reset_value: int):
+        self.value = str(initial)
+        self.reset_value = reset_value
+        self.position = 0
+        self.write_count = 0
+
+    def seek(self, offset: int):
+        self.position = offset
+
+    def read(self) -> str:
+        value = self.value[self.position :]
+        self.position = len(self.value)
+        return value
+
+    def write(self, value: str) -> int:
+        self.value = str(self.reset_value)
+        self.position = len(self.value)
+        self.write_count += 1
+        return len(value)
+
+    def flush(self):
+        pass
+
+
+def test_memory_peak_reset_reads_back_through_same_descriptor():
+    handle = _PeakFileDescriptor(initial=8192, reset_value=4096)
+    peak_before, reset_value, verified = MODULE._reset_peak_fd(
+        handle, before_current=4096
+    )
+    assert peak_before == 8192
+    assert reset_value == 4096
+    assert verified is True
+    assert handle.write_count == 1
+
+
+def test_memory_peak_noop_reset_is_not_verified():
+    handle = _PeakFileDescriptor(initial=8192, reset_value=8192)
+    peak_before, reset_value, verified = MODULE._reset_peak_fd(
+        handle, before_current=4096
+    )
+    assert peak_before == 8192
+    assert reset_value == 8192
+    assert verified is False
+    assert handle.write_count == 1
