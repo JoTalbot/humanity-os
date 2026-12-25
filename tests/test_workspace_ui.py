@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
@@ -330,3 +332,11 @@ def test_notes_can_export_all_filtered_pages_as_markdown_without_mutation(tmp_pa
     assert 'link.download="humanity-os-notes-"+new Date().toISOString().slice(0,10)+".md"' in script
     assert "Notes Markdown export downloaded (" in script
     assert '$("#export-notes").addEventListener("click",()=>exportNotesAsMarkdown())' in script
+    browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text()
+    assert "async function verifyNotesBulkExport()" in browser_audit
+    assert 'requests[1].cursor !== "cursor-page-two"' in browser_audit
+    assert "repeated cursor" in browser_audit
+    assert "response was invalid" in browser_audit
+    assert "Notes page unavailable" in browser_audit
+    assert "Workspace changed during export." in browser_audit
+
