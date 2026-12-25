@@ -1,9 +1,9 @@
 """Concurrency regression for duplicate Agent Runtime Outbox outcomes."""
 
+import concurrent.futures
+import datetime
 import sqlite3
-from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
-from threading import Barrier
+import threading
 
 from humanity_os.agent_plan_execution import (
     AgentPlanExecutionLeaseLost,
@@ -42,7 +42,7 @@ def test_concurrent_duplicate_outbox_outcomes_commit_once(tmp_path):
     database = tmp_path / "duplicate-outbox-outcome.sqlite3"
     plan = _approved_plan(database)
     store = AgentPlanExecutionStore(database, lease_duration_seconds=10)
-    now = datetime(2026, 12, 19, tzinfo=UTC)
+    now = datetime.datetime(2026, 12, 19, tzinfo=datetime.UTC)
     execution = store.create_execution(
         plan["id"], workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now,
@@ -56,16 +56,16 @@ def test_concurrent_duplicate_outbox_outcomes_commit_once(tmp_path):
         payload={"kind": "single-delivery"},
         lease_token=step_token, worker_id="step-worker",
         workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
-        now=now + timedelta(seconds=1),
+        now=now + datetime.timedelta(seconds=1),
     )
     claim = store.claim_outbox_operation(
         worker_id="dispatcher", workspace_id=WORKSPACE,
-        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+        principal_id=OWNER_PRINCIPAL_ID, now=now + datetime.timedelta(seconds=2),
     )
     assert claim["id"] == operation["id"]
 
-    barrier = Barrier(2)
-    action_time = now + timedelta(seconds=3)
+    barrier = threading.Barrier(2)
+    action_time = now + datetime.timedelta(seconds=3)
 
     def record_outcome():
         barrier.wait()
@@ -79,7 +79,7 @@ def test_concurrent_duplicate_outbox_outcomes_commit_once(tmp_path):
         except AgentPlanExecutionLeaseLost as exc:
             return exc
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(record_outcome) for _ in range(2)]
         results = [future.result(timeout=10) for future in futures]
 
@@ -110,7 +110,7 @@ def test_concurrent_duplicate_outbox_outcomes_commit_once(tmp_path):
     assert event_types.count("outbox_delivery_unknown") == 0
     assert store.claim_outbox_operation(
         worker_id="dispatcher-after-outcome", workspace_id=WORKSPACE,
-        principal_id=OWNER_PRINCIPAL_ID, now=action_time + timedelta(seconds=1),
+        principal_id=OWNER_PRINCIPAL_ID, now=action_time + datetime.timedelta(seconds=1),
     ) is None
     with sqlite3.connect(database) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
