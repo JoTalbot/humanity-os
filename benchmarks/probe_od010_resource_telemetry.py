@@ -103,7 +103,7 @@ def _unescape_mountinfo_path(value: str) -> str:
         value.replace("\\040", " ")
         .replace("\\011", "\t")
         .replace("\\012", "\n")
-        .replace("\\134", "\\\\")
+        .replace("\\134", "\\")
     )
 
 
@@ -138,8 +138,10 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
                 relative = member_path.relative_to(mount_root)
             except ValueError:
                 continue
-            if member_path == mount_root and mount_root == Path("/"):
-                return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
+            # The visible cgroup2 mount root is not evidence of a dedicated
+            # experiment leaf, even when the mount exposes a delegated subtree.
+            if member_path == mount_root:
+                return None, "current-process-is-at-visible-cgroup2-mount-root-not-a-dedicated-leaf"
             leaf = mount_point.joinpath(*relative.parts).resolve(strict=True)
             if leaf.is_dir():
                 return leaf, "resolved-current-process-cgroup-v2-leaf"
