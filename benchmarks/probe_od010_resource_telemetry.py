@@ -80,7 +80,7 @@ def run_one(
     except threading.BrokenBarrierError:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "elapsed_ms": 0, "error_tail": "concurrency start barrier broken"}
-    except (OSError, ValueError, UnicodeError) as exc:
+    except (OSError, ValueError, UnicodeError, IndexError) as exc:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "elapsed_ms": 0, "error_tail": f"harness error: {exc}"}
     finally:
@@ -127,7 +127,7 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
             try:
                 peak_file.write_text("0")
                 peak_reset_value = int(peak_file.read_text().strip())
-                peak_reset = True
+                peak_reset = peak_before is not None and peak_reset_value <= peak_before
             except (OSError, ValueError):
                 pass
 
