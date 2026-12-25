@@ -345,6 +345,14 @@ function sourceAction(documentId,chunkId){
  return actionButton("Open source passage",()=>openDocumentSource(documentId,chunkId));
 }
 async function loadDocuments(){const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewDocumentsLoadGeneration;let result;try{result=await api("/v1/documents?limit=50");}catch(error){if(requestId===overviewDocumentsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}if(requestId!==overviewDocumentsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;const items=result.items||[];$("#document-count").textContent=String(items.length);renderList($("#overview-documents"),items.slice(0,4),"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type);card.append(actionButton("Open source",()=>{setActiveWorkspaceTab("documents");openDocumentSource(doc.id);}));return card;});renderList($("#documents-list"),items,"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type+" · SHA-256 "+doc.content_hash);const actions=element("div","item-actions");actions.append(actionButton("Open source",()=>openDocumentSource(doc.id)));actions.append(actionButton("Delete document",async()=>{if(!window.confirm("Delete this document and its original file? Linked memory will remain, but its source citations will be detached and recorded in memory history."))return;try{await api("/v1/documents/"+encodeURIComponent(doc.id)+"?detach_memory_sources=true",{method:"DELETE"});notify("Document and original source deleted. Linked memory provenance detached.");$("#document-source-view").classList.add("hidden");await loadDocuments();}catch(error){notify(error.message,true);}},true));card.append(actions);return card;});}
+async function loadModelCapabilities(){
+ const capabilities=await api("/v1/models/capabilities");
+ const configured=capabilities.provider_configured;
+ $("#answer-submit").disabled=!configured;
+ $("#provider-status").textContent=configured
+  ?"Configured provider: "+capabilities.provider_id+" / "+capabilities.model_id+". Source passages are sent only after your per-request approval."
+  :"No model provider is configured. Local source context remains available; answer generation is disabled.";
+}
 function defaultToolArguments(toolName){
  if(toolName==="memory.propose")return JSON.stringify({title:"Memory title",content:"Content to propose",rationale:"Why this should be remembered"},null,2);
  if(toolName==="documents.context")return JSON.stringify({query:"source search",passage_limit:5,max_context_chars:4000},null,2);
@@ -377,15 +385,37 @@ async function loadAgents(){
  await loadAgentRuns();
 }
 async function loadAgentRuns(){
-  const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewAgentRunsLoadGeneration;
-  let result;try{result=await api("/v1/agents/runs?limit=30");}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
-  if(requestId!==overviewAgentRunsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
-  const items=result.items||[];
-  renderList($("#agent-runs"),items,"No agent runs yet.",run=>
-   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
-  renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet.",run=>
-   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id));
- }});
+ const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewAgentRunsLoadGeneration;
+ let result;try{result=await api("/v1/agents/runs?limit=30");}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
+ if(requestId!==overviewAgentRunsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
+ const items=result.items||[];
+ renderList($("#agent-runs"),items,"No agent runs yet.",run=>
+  itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
+ renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet.",run=>
+  itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id));
+}
+let proposalCursorStack=[null];let proposalNextCursor=null;let memoryCursorStack=[null];let memoryNextCursor=null;
+async function loadMemory(){
+ const proposalStatus=$("#proposal-status-filter").value;const memoryStatus=$("#memory-status-filter").value;
+ const proposalParams=new URLSearchParams({status:proposalStatus,limit:"30"});const proposalCursor=proposalCursorStack[proposalCursorStack.length-1];if(proposalCursor)proposalParams.set("cursor",proposalCursor);
+ const memoryParams=new URLSearchParams({status:memoryStatus,limit:"30"});const memoryCursor=memoryCursorStack[memoryCursorStack.length-1];if(memoryCursor)memoryParams.set("cursor",memoryCursor);
+ const values=await Promise.all([api("/v1/memory/proposals?"+proposalParams.toString()),api("/v1/memories?"+memoryParams.toString()),api("/v1/memory/events")]);
+ const proposals=values[0].items||[];const memories=values[1].items||[];const events=values[2].items||[];proposalNextCursor=values[0].next_cursor||null;memoryNextCursor=values[1].next_cursor||null;
+ $("#proposal-page").textContent="Page "+proposalCursorStack.length;$("#proposal-prev").disabled=proposalCursorStack.length===1;$("#proposal-next").disabled=!proposalNextCursor;
+ $("#memory-page").textContent="Page "+memoryCursorStack.length;$("#memory-prev").disabled=memoryCursorStack.length===1;$("#memory-next").disabled=!memoryNextCursor;
+ $("#proposal-count").textContent=String(values[0].pending_count??"—");
+ renderList($("#overview-memory"),proposalStatus==="pending_review"?proposals.slice(0,3):[],"No pending proposals.",p=>itemCard(p.title,p.content.slice(0,140),"Pending review · "+p.id));
+ renderList($("#proposals-list"),proposals,"No pending proposals.",proposal=>{
+  const card=itemCard(proposal.title,proposal.content,proposal.rationale);
+  if(proposal.source_document_id)card.append(element("div","item-meta","Source: "+proposal.source_document_id+" · chunk "+proposal.source_chunk_id));
+  const actions=element("div","item-actions");
+  if(proposal.source_document_id&&proposal.source_chunk_id)actions.append(sourceAction(proposal.source_document_id,proposal.source_chunk_id));
+  if(proposal.status==="pending_review"){
+   actions.append(actionButton("Approve memory",async()=>{try{await api("/v1/memory/proposals/"+encodeURIComponent(proposal.id)+"/approve",{method:"POST"});notify("Memory approved.");await loadMemory();}catch(error){notify(error.message,true);}}));
+   actions.append(actionButton("Reject",async()=>{try{await api("/v1/memory/proposals/"+encodeURIComponent(proposal.id)+"/reject",{method:"POST"});notify("Proposal rejected.");await loadMemory();}catch(error){notify(error.message,true);}},true));
+  }
+  card.append(actions);return card;
+ });
  renderList($("#memories-list"),memories,"No approved memories yet.",memory=>{
   const card=itemCard(memory.title,memory.content,memory.status+" · "+memory.content_hash);const actions=element("div","item-actions");const archived=memory.status==="archived";
   actions.append(actionButton(archived?"Restore":"Archive",async()=>{try{await api("/v1/memories/"+encodeURIComponent(memory.id)+"/"+(archived?"restore":"archive"),{method:"POST"});notify(archived?"Memory restored.":"Memory archived.");await loadMemory();}catch(error){notify(error.message,true);}}));
