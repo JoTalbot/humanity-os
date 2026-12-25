@@ -107,6 +107,48 @@ def _unescape_mountinfo_path(value: str) -> str:
     )
 
 
+def _resolve_cgroup_v2_leaf(
+    membership: str, mountinfo: str
+) -> tuple[Path | None, str]:
+    """Map a unified membership path to a visible cgroup2 mount leaf."""
+    if not membership.startswith("/") or ".." in Path(membership).parts:
+        return None, "cgroup-v2-membership-path-invalid"
+
+    member_path = Path(membership)
+    for line in mountinfo.splitlines():
+        fields = line.split()
+        try:
+            separator = fields.index("-")
+        except ValueError:
+            continue
+        if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
+            continue
+
+        mount_root = Path(_unescape_mountinfo_path(fields[3]))
+        mount_point = Path(_unescape_mountinfo_path(fields[4]))
+        if not mount_root.is_absolute() or ".." in mount_root.parts:
+            continue
+        try:
+            relative = member_path.relative_to(mount_root)
+        except ValueError:
+            continue
+        if member_path == mount_root and mount_root == Path("/"):
+            return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
+
+        try:
+            resolved_mount = mount_point.resolve(strict=True)
+            leaf = resolved_mount.joinpath(*relative.parts).resolve(strict=True)
+            # Resolve before checking containment: a symlink beneath the mount
+            # must not redirect an apparently valid membership outside it.
+            leaf.relative_to(resolved_mount)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if leaf.is_dir():
+            return leaf, "resolved-current-process-cgroup-v2-leaf"
+
+    return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
+
+
 def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
     """Resolve this process's unified membership through its cgroup2 mount."""
     try:
@@ -119,31 +161,10 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
             ),
             None,
         )
-        if not membership or not membership.startswith("/"):
+        if not membership:
             return None, "unified-cgroup-v2-membership-unavailable"
-
-        member_path = Path(membership)
         mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
-        for line in mountinfo.splitlines():
-            fields = line.split()
-            try:
-                separator = fields.index("-")
-            except ValueError:
-                continue
-            if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
-                continue
-            mount_root = Path(_unescape_mountinfo_path(fields[3]))
-            mount_point = Path(_unescape_mountinfo_path(fields[4]))
-            try:
-                relative = member_path.relative_to(mount_root)
-            except ValueError:
-                continue
-            if member_path == mount_root and mount_root == Path("/"):
-                return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
-            leaf = mount_point.joinpath(*relative.parts).resolve(strict=True)
-            if leaf.is_dir():
-                return leaf, "resolved-current-process-cgroup-v2-leaf"
-        return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
+        return _resolve_cgroup_v2_leaf(membership, mountinfo)
     except (OSError, RuntimeError, StopIteration, ValueError) as exc:
         return None, f"cgroup-v2-membership-preflight-error:{type(exc).__name__}"
 
