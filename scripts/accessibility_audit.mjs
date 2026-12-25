@@ -681,11 +681,11 @@ async function verifyNotesHistoryRace() {
   await waitForCaptured(1);
   await cards.nth(1).getByRole("button", { name: "History" }).click();
   await waitForCaptured(2);
-  releases[1]();
   const firstSelectedResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.pathname === "/v1/knowledge/history-beta/revisions" && response.status() === 200;
   });
+  releases[1]();
   await firstSelectedResponse;
   await historyList.getByText("Revision 7 · beta-owner", { exact: true }).waitFor();
   const firstStaleResponse = page.waitForResponse(response => {
