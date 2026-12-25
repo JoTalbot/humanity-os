@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import multiprocessing
+from queue import Empty
 import pathlib
 import runpy
 import tempfile
@@ -49,10 +50,34 @@ def test_result_timeout_reaps_every_started_child():
     try:
         try:
             PROBE["run_contention"](rounds=1, result_timeout=0.1)
-        except Exception as error:
-            assert error.__class__.__name__ == "Empty"
+        except Empty:
+            pass
         else:
             raise AssertionError("stalled contender did not trigger result timeout")
+    finally:
+        PROBE["_contender"] = original_contender
+
+    after = {child.pid for child in multiprocessing.active_children()}
+    assert after == before
+
+
+def test_worker_exit_failure_reaps_every_started_child():
+    before = {child.pid for child in multiprocessing.active_children()}
+    original_contender = PROBE["_contender"]
+
+    def stalled_after_result(database, action, start, results):
+        start.wait()
+        results.put((action, True))
+        time.sleep(5)
+
+    PROBE["_contender"] = stalled_after_result
+    try:
+        try:
+            PROBE["run_contention"](rounds=1, result_timeout=0.1)
+        except RuntimeError as error:
+            assert "did not exit" in str(error)
+        else:
+            raise AssertionError("stalled worker did not trigger exit failure")
     finally:
         PROBE["_contender"] = original_contender
 
