@@ -627,6 +627,71 @@ async function verifyWorkspaceExportDownload() {
   console.log("Browser workspace export regression passed: exact response-body bytes, filename, success status, and failed-response/no-download handling.");
 }
 
+async function verifyNotesHistoryRace() {
+  const search = page.locator("#note-search");
+  await page.route("**/v1/knowledge?*", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [
+          { id: "history-alpha", title: "History alpha fixture", content: "Alpha body", kind: "observation", visibility: "private", revision: 1 },
+          { id: "history-beta", title: "History beta fixture", content: "Beta body", kind: "observation", visibility: "private", revision: 1 }
+        ],
+        next_cursor: null
+      })
+    });
+  });
+  const listResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "history race fixture";
+  });
+  await search.fill("history race fixture");
+  if (!(await listResponse).ok()) throw new Error("Could not establish Notes history race fixtures.");
+
+  const captured = [];
+  const releases = new Map();
+  const waitForCaptured = count => new Promise(resolve => {
+    const poll = () => captured.length >= count ? resolve() : setTimeout(poll, 10);
+    poll();
+  });
+  await page.route("**/v1/knowledge/*/revisions?limit=100", async route => {
+    const recordId = new URL(route.request().url()).pathname.split("/")[3];
+    captured.push(recordId);
+    await new Promise(resolve => releases.set(recordId, resolve));
+    const isBeta = recordId === "history-beta";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([{
+        revision: isBeta ? 7 : 3,
+        actor: isBeta ? "beta-owner" : "alpha-owner",
+        created_at: "2026-12-25T12:00:00Z",
+        change_reason: "Race fixture",
+        snapshot: { title: isBeta ? "Beta history selected" : "Alpha history stale", content: isBeta ? "Beta history body" : "Alpha history body" }
+      }])
+    });
+  });
+
+  const cards = page.locator("#notes-list article");
+  await cards.nth(0).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(1);
+  await cards.nth(1).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(2);
+  releases.get("history-beta")();
+  await page.locator("#note-history-list").getByText("Revision 7 · beta-owner", { exact: true }).waitFor();
+  releases.get("history-alpha")();
+  await page.waitForTimeout(50);
+  const selectedHistory = await page.locator("#note-history-list").getByText("Revision 7 · beta-owner", { exact: true }).count();
+  const staleHistory = await page.locator("#note-history-list").getByText("Revision 3 · alpha-owner", { exact: true }).count();
+  if (!selectedHistory || staleHistory) {
+    throw new Error("History response for the earlier note replaced the selected note history.");
+  }
+  await page.unroute("**/v1/knowledge/*/revisions?limit=100");
+  await page.unroute("**/v1/knowledge?*");
+  console.log("Browser Notes history race regression passed: an older history response cannot replace the selected note.");
+}
+
 async function verifyNotesBulkExport() {
   const filteredNotesResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
@@ -822,7 +887,7 @@ try {
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
     if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); }
-    if (tab === "notes") await verifyNotesBulkExport();
+    if (tab === "notes") { await verifyNotesBulkExport(); await verifyNotesHistoryRace(); }
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");
       await verifyPasswordVisibility("new-password");
