@@ -65,7 +65,7 @@ def test_worker_exit_failure_reaps_every_started_child():
     before = {child.pid for child in multiprocessing.active_children()}
     def stalled_after_result(database, action, start, results):
         start.wait()
-        results.put((action, True))
+        results.send((action, True))
         time.sleep(5)
 
     try:
@@ -87,7 +87,7 @@ def test_sigterm_ignoring_workers_are_killed_and_reaped():
     def ignore_terminate(database, action, start, results):
         start.wait()
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        results.put((action, "ready"))
+        results.send((action, "ready"))
         time.sleep(30)
 
     with pytest.raises(RuntimeError, match="did not exit"):
