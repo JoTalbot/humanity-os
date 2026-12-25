@@ -377,6 +377,9 @@ def test_note_history_ignores_out_of_order_responses_after_selection_changes(tmp
     assert "const workspaceEpoch=workspaceSelectionEpoch;" in history_loader
     assert "if(!isCurrent())return;" in history_loader
     assert "if(isCurrent())notify(error.message,true);" in history_loader
+    assert 'notesHistoryLoadGeneration+=1;notify("Knowledge record deleted.")' in script
+    assert 'function openNoteEditor(note){notesHistoryLoadGeneration+=1;' in script
+    assert '$("#note-history-close").addEventListener("click",()=>{notesHistoryLoadGeneration+=1;' in script
     browser_audit = (
         Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
     ).read_text()
