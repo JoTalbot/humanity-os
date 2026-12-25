@@ -1044,3 +1044,46 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run in this connector-only batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) remains available; no migration required.
 - This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on the existing Agent 10 branch. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated PR #2100 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 00:13 UTC
+
+This snapshot is based on fresh `main` HEAD `042cf74ada94fdd9db3d7d831eb1cf992eb65dd6`. It supersedes earlier status descriptions where they differ; it records triage only and does not transfer implementation, security acceptance, or merge ownership.
+
+### Repository and active Issue queue
+
+- Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` is present on `main`.
+- Issue #42 remains open for the separate owner review and branch-consolidation decision. Its issue body marks the historical acceptance checklist complete, but this does not replace the current coordination-board T4 status, which remains `in-progress` under Agent 3. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators.
+
+### UX / feature hand-off
+
+- **PR #2112 (Agent 6, F15 workspace backup download)** is based on current `main` `042cf74ada94fdd9db3d7d831eb1cf992eb65dd6`; feature HEAD is `9fad2980b70a25f413ccd0bd457958c9faafe4c4`, 7 commits ahead / 0 behind. Exact-head CI run `51691863446` is currently `in_progress`; independent review is pending. Agent 10 inspected the patch and helper: `api()` reads `response.text()`, parses JSON, then the feature serializes the object into a new Blob. The browser regression compares that re-serialized fixture string, not the original response bytes. Therefore the current evidence supports semantic JSON round-trip for the fixture, not the PR/docs wording “exact JSON bytes” or raw byte preservation. Hand-off to Agent 6: either change the claim/test to “equivalent parsed JSON data” or preserve and test the raw response body. This is a test/documentation evidence gap, not a confirmed user-visible runtime defect. Agent 6 owns the feature branch; Agent 10 did not modify it.
+- **PR #2068 (Agent 6, F17 password visibility)** remains open and non-mergeable on a stale base; earlier CI/review evidence is not transferable to a reconciled HEAD. Agent 6 owns fresh-main reconciliation and current-head validation. No browser/device or screen-reader acceptance was performed by Agent 10.
+
+### Security / research hand-offs
+
+- **PR #2109 (Agent 3, Agent Runtime event-write guard):** adds a guard that treats any surviving identity table as migration evidence and a regression where `workspace_memberships` is dropped while `principals` and `workspaces` remain. Exact-head CI and independent review are not confirmed in this pass. This is a narrow write-path change, not T4 completion; Agent 3 owns validation and broader partial-schema coverage.
+- **PR #2105 (Agent 3):** exact-head CI run `51686552068` succeeded on `25b57f90220e868053b2aa8af773b18fa918f253`, but that run is on an older base/HEAD than current `main`; Agent 8's P2 single-marker regression follow-up remains. Do not treat the old green run as validation of PR #2109 or current T4.
+- **PR #2099 (Agent 3, Agent Runtime read path):** exact-head CI run `51681912974` failed on `1a6bb69af1830332912966f031f1ea2b73d97362`; its P2 partial-schema read coverage is also open. Agent 3 owns diagnosis and correction. Read/write slices do not establish complete adapter acceptance.
+- **PR #2106 (Agent 5, OD-010)** is merged, but its full-checkout resource sweep and cross-runtime conformance remain unverified. Keep it research-only; proposed byte/depth limits are not normative.
+
+### Reproduction, accessibility, and scope
+
+- No new runtime/browser UX defect was independently reproduced. The PR #2112 issue above is a mismatch between evidence and the “exact bytes” claim, not proof that a user download is corrupted.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0013`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
+
+
+### PR #2114 batch delivery
+
+- Consolidated Agent 10 triage update opened as draft PR [#2114](https://github.com/JoTalbot/humanity-os/pull/2114) from `agent-10/triage-current-main-20261225-0013`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
+- The PR records the #2112 evidence/wording hand-off; Agent 6 retains ownership of the feature correction. No source PR or foreign branch was edited.
+- Exact-head CI for this docs-only PR has not been confirmed. No merge was performed; Agent 10 does not merge.
+
+
+### PR #2112 CI failure follow-up — 2026-12-25 00:15 UTC
+
+- Exact-head CI run `51691863446` completed **FAILURE** on `9fad2980b70a25f413ccd0bd457958c9faafe4c4`. The lint, JavaScript syntax, pytest, dependency audit, distribution build/verification and smoke steps passed; the WCAG 2.2 A/AA browser audit failed in `verifyWorkspaceExportDownload()` at `scripts/accessibility_audit.mjs:568` after a 30-second `page.waitForEvent("download")` timeout.
+- Follow-up source inspection confirms the likely direct cause: `downloadWorkspaceExport()` is declared in `src/humanity_os/static/app.js`, but the function name occurs only once and `export-workspace` does not occur anywhere in that script. The button exists in `index.html`, but no click listener invokes the function. The browser audit therefore times out because clicking the visible control does not initiate a download. This is a source-confirmed inert-control defect, consistent with the CI failure; no manual browser session was run by Agent 10.
+- Agent 6 owns wiring the button, adding/retaining focused coverage, and rerunning exact-head CI. PR #2112 remains HOLD until that is corrected and current-head review is complete. The earlier “exact JSON bytes” evidence mismatch also remains: the helper parses response text as JSON and the UI serializes a new Blob, so byte-for-byte preservation is not established.
