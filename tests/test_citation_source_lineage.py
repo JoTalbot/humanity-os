@@ -133,3 +133,20 @@ def test_non_finite_json_numbers_are_rejected():
         assert "non-finite" in str(exc)
     else:
         raise AssertionError("NaN was accepted")
+
+def test_malformed_relation_fails_closed_without_crashing():
+    root = artifact()
+    root["relation"] = []
+    result = MODULE.validate_lineage(manifest([root]), [record()])
+    assert any("relation is invalid" in error for error in result["errors"])
+
+
+def test_bounded_file_reader_rejects_oversized_file(tmp_path):
+    path = tmp_path / "oversized.json"
+    path.write_bytes(b"x" * (MODULE.MAX_INPUT_BYTES + 1))
+    try:
+        MODULE._read_bounded(path)
+    except MODULE.LineageError as exc:
+        assert "exceeds" in str(exc)
+    else:
+        raise AssertionError("oversized file was read")
