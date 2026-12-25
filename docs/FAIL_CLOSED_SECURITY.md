@@ -116,7 +116,7 @@ This matrix is a release-control summary, not a claim that a partially implement
 | Export and import paths | **Pending** | A narrow workspace-export missing-registry guard is documented above, but no complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
 | Revision histories | **Pending** | A narrow KnowledgeStore revision-history missing-registry/authorship regression is documented above. Parent-resource checks alone are insufficient; validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility across all revision adapters. |
 | Agent Runtime lifecycle writes | **Partial; one narrow guard integrated** | PR #2122 adds fail-closed detection of the surviving `knowledge.workspace_id` marker and preserves genuine pre-v5 legacy bootstrap. Exact-head CI and review are recorded below. This does not accept event reads/list/export, audit/domain events, or other resource families. |
-| Audit / domain event reads and writes | **Pending** | No new acceptance evidence in this batch. Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
+| Authentication audit reads | **Partial; one narrow guard integrated** | PR #2135 makes `AuthStore.list_audit_events()` deny when `auth_audit_events.workspace_id` is absent; `workspace_id=None` remains owner-scoped. Exact-head CI run `51708801384` passed on `7b597dbcd099b1e25c270f1dd9442dd4578f4e8d`; PR merged. This does not accept audit writes or other audit consumers. |\n| Domain event reads and writes | **Pending** | Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
 | Cross-resource relationships (claims/evidence/attachments) | **Partial; not accepted** | Current `main` integrates ClaimGraphStore relation-read authorship enforcement (PR #1923), missing-registry relation-write denial (PR #1904), and claim-row authorship enforcement for `get_claim()` / `list_claims()` (PR #1930). These are narrow claim-graph slices; Evidence/Document attachment traversal, all direct-ID/parent-child/list paths, and full cross-resource isolation remain unaccepted. |
 
 Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
@@ -274,3 +274,29 @@ not accept audit writes, other audit consumers, or the full T4 resource/
 operation matrix. Keep non-owner `/v1/*` access fail-closed, networking
 loopback-only, and collaborator access disabled until the complete acceptance
 matrix is independently validated.
+
+
+## Authentication-audit scope guard — current-main evidence refresh, 2026-12-25
+
+PR #2135 was merged into the default branch (merge commit
+`83ab1c2114673e88d01f2879b4d5188019c72c64`). Its exact-head CI run
+`51708801384` completed successfully on
+`7b597dbcd099b1e25c270f1dd9442dd4578f4e8d`. The change makes
+`AuthStore.list_audit_events()` raise `PermissionError` when the
+`auth_audit_events.workspace_id` column is unavailable, rather than silently
+dropping the workspace predicate. An explicit `workspace_id=None` remains
+normalized to the owner workspace before the query.
+
+The regression seeds owner and foreign-workspace audit rows, removes the scope
+column after initialization, and verifies denial. This evidence is specific
+to authentication-audit reads and that exact PR HEAD. It does not establish
+audit-write attribution, domain-event isolation, other audit consumers, or
+the complete T4 matrix. The current-main snapshot used for this refresh is
+`0ce5948a43b147acb934b06da144c3225c227da2`; its push CI run
+`51716687977` completed successfully, but that general run is not a substitute
+for the focused security matrix.
+
+The remaining domain-event, Agent Runtime read/list/export, and Store/resource
+acceptance rows remain pending or partial. Keep non-owner `/v1/*` requests
+denied, networking loopback-only, and collaborator access disabled. No
+manual keyboard/screen-reader WCAG review or WCAG certification is claimed.
