@@ -426,3 +426,28 @@ boundaries. It does not accept assessment reads, other derived-resource
 producers, all Store adapters, or the complete T4 matrix. Keep non-owner
 `/v1/*` access fail-closed, networking loopback-only, and collaborator
 access disabled.
+
+## T4 current integration hand-off — 2026-12-25
+
+The latest reviewed repository snapshot for this documentation batch is
+`6863fa9ef5a173989772572b5e0492292546bfe4`. The narrow write-side slices
+recorded above remain separate pieces of evidence; none should be interpreted
+as completion of the workspace-isolation acceptance matrix.
+
+DocumentStore PR #2169 remains an open draft on
+`agent-3/document-store-migration-marker-fail-closed-20261225`. Its recorded
+comparison is 13 commits ahead / 3 behind main, so it must be reconciled onto
+a fresh main before integration. The latest PR description reports no exact-head
+pull-request workflow run; cancelled or older-head runs are not validation.
+Agent 8's review follow-up specifically requires binary-create denial coverage
+and complete document/chunk/source/authorship state-preservation evidence on
+the reconciled head. The PR description mentions a binary parser guard, but
+that statement alone is not proof that the requested regression exists or
+passes. Keep this point open until the test diff and exact-head CI are checked.
+
+The only open repository issue remains #42, which is an owner review and
+branch-consolidation gate. It is not evidence that the remaining T4 technical
+matrix has been accepted. Do not enable collaborators or relax the non-owner
+`/v1/*` fail-closed boundary. Networking remains loopback-only. Automated
+CI evidence does not substitute for the manual keyboard/screen-reader WCAG
+review, which remains deferred by owner decision.
