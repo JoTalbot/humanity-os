@@ -32,7 +32,36 @@ VERIFIED_PREFLIGHT = "verified-configured-path-matches-current-process-cgroup-v2
 
 
 def _number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    """Accept only finite, non-negative measurements (not bools)."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value >= 0
+    )
+
+
+_MEASUREMENT_KEYS = {
+    "elapsed_ms",
+    "peak_rss_bytes",
+    "cpu_user_microseconds",
+    "cpu_system_microseconds",
+    "median_ms",
+}
+
+
+def _negative_measurement(value: Any, key: str | None = None) -> bool:
+    if isinstance(value, dict):
+        return any(_negative_measurement(child, child_key) for child_key, child in value.items())
+    if isinstance(value, list):
+        return any(_negative_measurement(child, key) for child in value)
+    return (
+        key in _MEASUREMENT_KEYS
+        and isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value < 0
+    )
 
 
 def _byte_count(value: Any) -> int | None:
@@ -110,6 +139,7 @@ def summarize(text: str) -> dict[str, Any]:
     isolated: dict[tuple[str, str], dict[int, dict[str, Any]]] = defaultdict(dict)
     concurrency: dict[tuple[str, int], dict[int, dict[str, Any]]] = defaultdict(dict)
     unclassified = 0
+    invalid_metric_records = sum(_negative_measurement(row) for row in rows)
 
     for row in rows:
         if "environment" in row:
@@ -224,6 +254,7 @@ def summarize(text: str) -> dict[str, Any]:
         and all(item["complete"] for item in isolated_summary)
         and all(item["complete"] for item in concurrency_summary)
         and unclassified == 0
+        and invalid_metric_records == 0
     )
     return {
         "schema": "od010-resource-telemetry-summary-v1",
@@ -246,6 +277,7 @@ def summarize(text: str) -> dict[str, Any]:
         "isolated_cases": isolated_summary,
         "concurrency": concurrency_summary,
         "unclassified_records": unclassified,
+        "invalid_metric_records": invalid_metric_records,
         "interpretation": {
             "rss": "Process-wide child high-water marks; not parser-only allocation.",
             "per_child_rss": "Per-process maxima are summarized separately and never summed.",
