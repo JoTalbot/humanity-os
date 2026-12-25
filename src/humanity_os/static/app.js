@@ -2,6 +2,8 @@
 "use strict";
 let csrfToken = null;
 let selectedWorkspaceId = null;
+let workspaceSelectionEpoch = 0;
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -121,6 +123,47 @@ function downloadNoteAsMarkdown(note){
  link.remove();
  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
  notify("Markdown note downloaded.");
+}
+async function exportNotesAsMarkdown(){
+ const button=$("#export-notes");
+ const query=$("#note-search").value.trim();
+ const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
+ const params=new URLSearchParams({limit:"30"});
+ if(query)params.set("q",query);
+ const notes=[];const seenCursors=new Set();let cursor=null;let pages=0;
+ button.disabled=true;
+ try{
+  while(true){
+   if(pages>=10000)throw new Error("Notes export exceeded the pagination safety limit.");
+   if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)throw new Error("Workspace changed during export. No file was downloaded; retry from the selected workspace.");
+   if(cursor)params.set("cursor",cursor);else params.delete("cursor");
+   const result=await api("/v1/knowledge?"+params.toString());
+   if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)throw new Error("Workspace changed during export. No file was downloaded; retry from the selected workspace.");
+   if(!result||!Array.isArray(result.items))throw new Error("The notes export response was invalid.");
+   notes.push(...result.items);
+   const nextCursor=result.next_cursor||null;
+   if(!nextCursor)break;
+   if(seenCursors.has(nextCursor))throw new Error("Notes export stopped because pagination returned a repeated cursor.");
+   seenCursors.add(nextCursor);cursor=nextCursor;pages+=1;
+  }
+  if(!notes.length)throw new Error("No notes match the current search.");
+  const metadata=value=>String(value??"").replace(/[\r\n]+/g," ").trim();
+  const sections=notes.map(note=>{
+   const title=metadata(note.title)||"Untitled";
+   const id=metadata(note.id);const kind=metadata(note.kind)||"unknown";
+   const visibility=metadata(note.visibility)||"unknown";const revision=metadata(note.revision)||"unknown";
+   const content=String(note.content??"");
+   return "## "+title+"\n\n- ID: "+id+"\n- Kind: "+kind+"\n- Visibility: "+visibility+"\n- Revision: "+revision+"\n\n"+content+"\n";
+  });
+  const markdown="# HUMANITY ONE Notes export\n\n- Exported: "+new Date().toISOString()+"\n- Records: "+notes.length+"\n- Search: "+(query||"All notes")+"\n\n> This export may contain private workspace data. Store it securely.\n\n---\n\n"+sections.join("\n---\n\n");
+  const blob=new Blob([markdown],{type:"text/markdown;charset=utf-8"});
+  const url=URL.createObjectURL(blob);const link=document.createElement("a");
+  link.href=url;link.download="humanity-os-notes-"+new Date().toISOString().slice(0,10)+".md";link.hidden=true;
+  document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notify("Notes Markdown export downloaded ("+notes.length+" records).");
+ }catch(error){notify(error.message||"Could not export notes.",true);}
+ finally{button.disabled=false;}
 }
 let notesQuery=null;let notesCursorStack=[null];let notesNextCursor=null;async function loadNotes(){const query=$("#note-search").value.trim();if(query!==notesQuery){notesQuery=query;notesCursorStack=[null];}const cursor=notesCursorStack[notesCursorStack.length-1];const params=new URLSearchParams({limit:"30"});if(query)params.set("q",query);if(cursor)params.set("cursor",cursor);const result=await api("/v1/knowledge?"+params.toString());const items=result.items||[];notesNextCursor=result.next_cursor||null;$("#note-count").textContent=items.length+" shown";$("#notes-page").textContent="Page "+notesCursorStack.length;$("#notes-prev").disabled=notesCursorStack.length===1;$("#notes-next").disabled=!notesNextCursor;renderList($("#notes-list"),items,"No matching notes.",note=>{const card=itemCard(note.title,note.content,note.kind+" · "+note.visibility+" · revision "+note.revision+" · "+note.id);const actions=element("div","item-actions");actions.append(actionButton("Copy note",()=>copyNoteContent(note)));actions.append(actionButton("Download Markdown",()=>downloadNoteAsMarkdown(note)));actions.append(actionButton("Edit",()=>openNoteEditor(note)));actions.append(actionButton("History",()=>openNoteHistory(note.id)));actions.append(actionButton("Delete",async()=>{if(!window.confirm("Permanently delete this knowledge record? Its immutable revision history will be removed with it."))return;try{await api("/v1/knowledge/"+encodeURIComponent(note.id),{method:"DELETE"});notify("Knowledge record deleted.");$("#note-editor").classList.add("hidden");$("#note-history-panel").classList.add("hidden");await loadNotes();}catch(error){notify(error.message,true);}},true));card.append(actions);return card;});if(notesCursorStack.length===1)renderList($("#overview-notes"),items.slice(0,4),"No notes yet.",note=>itemCard(note.title,note.content.slice(0,160),note.kind+" · "+note.id));}
 function openNoteEditor(note){$("#note-editor-title").textContent="Edit knowledge record";$("#note-edit-id").value=note.id;$("#note-edit-kind").value=note.kind;$("#note-edit-title").value=note.title;$("#note-edit-content").value=note.content;$("#note-edit-visibility").value=note.visibility;$("#note-editor").classList.remove("hidden");$("#note-history-panel").classList.add("hidden");$("#note-editor").scrollIntoView({behavior:"auto",block:"start"});$("#note-edit-title").focus();}
@@ -381,7 +424,7 @@ async function routeAuthenticatedSession(session){
 $("#login-form").addEventListener("submit",async event=>{
  event.preventDefault();
  try{
-  selectedWorkspaceId=null;
+  setSelectedWorkspaceId(null);
   const handle=$("#login-handle").value.trim();
   const result=handle
    ?await api("/auth/login/account",{method:"POST",body:JSON.stringify({handle:handle,password:$("#password").value})})
@@ -408,18 +451,19 @@ $("#login-form").addEventListener("submit",async event=>{
 });
 $("#workspace-select-form").addEventListener("submit",async event=>{
  event.preventDefault();
- selectedWorkspaceId=$("#workspace-choice").value;
+ setSelectedWorkspaceId($("#workspace-choice").value);
  try{const session=await api("/auth/session");await routeAuthenticatedSession(session);}
- catch(error){selectedWorkspaceId=null;notify(error.message,true);}
+ catch(error){setSelectedWorkspaceId(null);notify(error.message,true);}
 });
-$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
-logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-form").addEventListener("submit",async event=>{event.preventDefault();const id=$("#note-edit-id").value;try{await api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({kind:$("#note-edit-kind").value,title:$("#note-edit-title").value,content:$("#note-edit-content").value,visibility:$("#note-edit-visibility").value})});$("#note-editor").classList.add("hidden");notify("Knowledge record updated. A new immutable revision was recorded.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-cancel").addEventListener("click",()=>$("#note-editor").classList.add("hidden"));
 $("#note-history-close").addEventListener("click",()=>$("#note-history-panel").classList.add("hidden"));
 $("#note-search").addEventListener("input",()=>{$("#clear-note-search").disabled=!$("#note-search").value;window.clearTimeout(statusTimeout);statusTimeout=window.setTimeout(()=>loadNotes().catch(error=>notify(error.message,true)),220);});
 $("#clear-note-search").addEventListener("click",()=>{$("#note-search").value="";notesCursorStack=[null];notesQuery=null;$("#note-search").dispatchEvent(new Event("input",{bubbles:true}));$("#note-search").focus();});
+$("#export-notes").addEventListener("click",()=>exportNotesAsMarkdown());
 $("#refresh-notes").addEventListener("click",()=>loadNotes().catch(error=>notify(error.message,true)));
 $("#notes-prev").addEventListener("click",()=>{if(notesCursorStack.length>1){notesCursorStack.pop();loadNotes().catch(error=>notify(error.message,true));}});
 $("#notes-next").addEventListener("click",()=>{if(notesNextCursor){notesCursorStack.push(notesNextCursor);loadNotes().catch(error=>notify(error.message,true));}});
