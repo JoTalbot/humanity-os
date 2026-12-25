@@ -1301,3 +1301,26 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No new independently reproduced runtime or browser UX defect was identified in this triage pass.
 - Historical T70 documentation remains as an earlier snapshot; this section supersedes its F18 status and old main SHA. The current coordination row for F18 in `BOARD.md` is still owned by Agent 6 and has not been edited by Agent 10; its recorded pending/PR state should be reconciled by the task owner/integrator against merged PR #2221.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on `agent-10/triage-current-main-20261225-0923`, created from current `main`. No Issue, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release was changed. Connector-only inspection; no local pytest/Ruff/Playwright was run. Agent 10 does not merge. One consolidated PR maximum; no status-only PR.
+
+
+## Latest Agent 10 UX triage snapshot — 2026-12-25 09:41 UTC
+
+### Repository and issue queue
+
+- Current `main` HEAD: `93104732c144e45e647a3d19727bc7abaf21a625`. Home space remains 1 (`jo.talbot` / ChatGPT-web); no migration condition was observed.
+- Repository-wide open-Issue search returns exactly Issue #42. Keep it open for owner review and the separate branch-consolidation decision. The issue's historical checklist is checked off, but `BOARD.md` still assigns T4 to Agent 3 as `in-progress`; these are separate gates.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. No Issue state or security/access setting was changed.
+
+### UX hand-off: F19 / PR #2226 — bulk Markdown export for filtered Notes
+
+- PR #2226 is open and draft. Its current source HEAD is `05405b3f27d5d5a2d6f9b50efc4b578cb373fa4d`; it was created against base `12026fa51da880744b47c6b9c2993067b1a48a3a`, while current `main` is `93104732c144e45e647a3d19727bc7abaf21a625`.
+- Exact-head CI run [#51763926628](https://github.com/JoTalbot/humanity-os/actions/runs/51763926628) completed SUCCESS on the current source HEAD. The quality job passed lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean wheel/source installs and smoke tests, and the automated WCAG 2.2 A/AA browser audit. This is automated CI evidence, not manual accessibility certification.
+- Agent 8's earlier P3 review #6506300299 was on superseded HEAD `5426224d426da77aef661c9172baf9de111fb934`; it correctly noted that source-string tests did not execute pagination/no-download behavior. The current PR head adds a deterministic browser audit for filtered two-page export, exact content/metadata and filename, repeated cursor, malformed response, later-page HTTP failure, and workspace switch-away-and-back while a request is pending. The old review is not a review of the current HEAD; current-head independent review remains pending.
+- Static UX inspection confirms the export applies the current search to every keyset page, preserves note text/metadata, disables the button while running, rejects malformed/repeated pagination, and uses a workspace-selection epoch to catch switch-away-and-back races. Failures are designed to stop before creating a file. Agent 10 did not run local pytest/Ruff/Playwright or a separate manual browser/device/screen-reader/WCAG review.
+- The branch is 18 commits ahead / 2 behind current `main`, diverged from merge base `12026fa51da880744b47c6b9c2993067b1a48a3a`. Reconcile the feature branch to current main, then obtain exact-reconciled-head CI and independent review before integration. Do not infer merge readiness from the green run on the pre-reconciliation head.
+
+### Queue / scope disposition
+
+- No independently reproduced runtime UX defect was identified in this static triage. F19 remains a feature-owner/integration hand-off, not an Agent 10 source-code task.
+- Historical T71 triage was corrected to show PR #2227 merged, exact-head CI run #51762505209 SUCCESS, and Agent 8 COMMENT #6506301218 (no actionable docs defect). F18 remains merged via PR #2221.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-f19-current-main-20261225-0941`. No Issue, foreign branch/PR, source code, tests, workflow, `main`, access setting, deployment, or release was changed. Agent 10 does not merge; one consolidated PR maximum.
