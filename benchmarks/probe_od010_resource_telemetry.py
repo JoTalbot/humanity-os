@@ -14,9 +14,9 @@ import os
 import platform
 import shutil
 import statistics
-import threading
 import subprocess
 import sys
+import threading
 import tempfile
 import time
 from pathlib import Path
