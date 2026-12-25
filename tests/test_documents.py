@@ -1274,3 +1274,70 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+
+
+def test_document_writes_fail_closed_on_invalid_marker_and_unconfirmed_authorship(
+    tmp_path, monkeypatch,
+):
+    import base64
+    import hashlib
+    import sqlite3
+
+    from humanity_os import documents as documents_module
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "document-authorship-atomic.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE schema_migrations SET name = 'damaged_marker' WHERE version = 5"
+        )
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.create("invalid-marker.md", "Must not persist.")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE schema_migrations SET name = 'resource_authorship_registry' WHERE version = 5"
+        )
+
+    def snapshot():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
+                for table in ("documents", "document_chunks", "document_sources", "resource_authorship")
+            }
+
+    before = snapshot()
+    monkeypatch.setattr(documents_module, "record_resource_authorship", lambda *args, **kwargs: False)
+    with pytest.raises(PermissionError, match="authorship insertion was not confirmed"):
+        store.create("unattributed.md", "Must roll back all rows.")
+    assert snapshot() == before
+
+    binary = b"%PDF-1.7 source bytes"
+    extracted = "Extracted text that must not persist."
+    monkeypatch.setattr(
+        documents_module,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=extracted,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="fixture",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        ),
+    )
+    with pytest.raises(PermissionError, match="authorship insertion was not confirmed"):
+        store.create_binary("unattributed.pdf", binary, "application/pdf")
+    assert snapshot() == before
