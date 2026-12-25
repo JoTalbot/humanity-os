@@ -72,10 +72,11 @@ A worker-side check immediately before the HTTP call is useful defense in depth,
 - revoke-first cannot create a claim;
 - claim-first followed by revoke cannot create a second claim;
 - an in-flight attempt is represented as `unknown`;
-- a late result can reconcile only that original attempt;
-- a late result never restores capability authorization.
+- a late success or definitive failure can reconcile only that original attempt;
+- a wrong-attempt result is rejected without changing `unknown`;
+- neither outcome restores capability authorization or permits retry.
 
-The probe is deliberately abstract. It does not use SQLite, processes, the repository's Outbox store, provider HTTP, real credentials, or a concurrent scheduler. It validates the written transition model only. Passing it is not implementation acceptance.
+The probe models both definitive late outcomes (`delivered` and `failed`) as terminal reconciliation of the same original attempt. A wrong-attempt result is rejected, and neither outcome restores capability authorization or permits retry. The probe is deliberately abstract. It does not use SQLite, processes, the repository's Outbox store, provider HTTP, real credentials, or a concurrent scheduler. It validates the written transition model only. Passing it is not implementation acceptance.
 
 ## Required real-store acceptance matrix
 
