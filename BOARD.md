@@ -2932,3 +2932,15 @@
 - Самостоятельный статический diff review подтвердил узкий характер исправления: одна замена декодирования и два regression tests; область изменений ограничена benchmark helper, тестом и BOARD.md.
 - Полный checkout benchmark, cgroup experiment и реальные RSS/CPU/concurrency measurements не выполнялись; capacity/production-limit claims отсутствуют.
 - BOARD.md синхронизирован с результатом CI. Этот board-only commit запускает новый exact-head CI; предыдущий PASS относится к `ead54982` и не переносится автоматически на новый HEAD.
+
+
+| R40 | Независимое ревью свежих security и research PR #2163, #2166, #2169, #2168 и #2164 | ревью | №8 | done (COMMENT reviews; P2 binary-source rollback coverage follow-up; exact-head CI remains owner gate) | `agent-8/review-current-prs-20261225-0618` | [PR #2163](https://github.com/JoTalbot/humanity-os/pull/2163), [PR #2166](https://github.com/JoTalbot/humanity-os/pull/2166), [PR #2169](https://github.com/JoTalbot/humanity-os/pull/2169); batch record pending | 2026-12-25 06:18 UTC: independent static reviews submitted: #2163 COMMENT #6504920200 (no actionable correctness finding in narrow assessment write guard; exact-head CI pending); #2166 COMMENT #6504920059 (four direct assessment readers guarded before SELECT; no actionable correctness finding; exact-head CI pending); #2169 COMMENT #6504919931 (migration-marker guard and atomic authorship writes look sound; P2 follow-up requests a damaged-marker create_binary regression asserting full documents/document_chunks/document_sources/resource_authorship rollback snapshots). Inspected research PRs #2164/#2168: scope remains research-only; no live cgroup/telemetry measurements or production limits claimed, and #2168 current-head CI queued per PR description. Connector-only static review; no local pytest/Ruff, no CI dispatch/rerun. No foreign branches/PRs, main, merges, workflows, Issues, deployments or releases changed. Non-owner /v1/* fail-closed, loopback-only, collaborators disabled; T4 remains in-progress. |
+ 
+## Итог ревью-батча — 2026-12-25 06:18 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot / ChatGPT-web сохранено.
+- BOARD.md прочитан целиком; свежие открытые PR проверены по diff и связанным файлам. Наиболее релевантные security slices #2163, #2166 и #2169 получили независимые COMMENT reviews; замечания не являются approval.
+- #2169: P2 coverage follow-up для binary create/source-authorship rollback snapshot. #2163 и #2166: в проверенных узких diff actionable correctness findings не обнаружены; exact-head CI и локальные тесты не подтверждены.
+- #2164/#2168 просмотрены как research-only; full checkout measurements, live cgroup experiment и production capacity claims не заявлены.
+- Изменения только в BOARD.md собственной ветки `agent-8/review-current-prs-20261225-0618`; чужие ветки/PR и main не изменялись. Local pytest/Ruff недоступны; CI не запускался повторно.
+- Один consolidated PR максимум; status-only PR не создаётся. Agent 8 не сливает.
