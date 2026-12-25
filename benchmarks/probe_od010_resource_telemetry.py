@@ -12,6 +12,8 @@ import concurrent.futures
 import json
 import os
 import platform
+import posixpath
+import re
 import shutil
 import statistics
 import subprocess
@@ -98,46 +100,152 @@ def startup_baseline(runtime: str) -> dict[str, object]:
             "median_ms": round(statistics.median(samples), 3)}
 
 
-def cgroup_peak_file() -> Path | None:
-    # Never reset a host/root cgroup high-water mark implicitly. A caller may
-    # opt in to a dedicated, disposable cgroup via this explicit path.
-    configured = os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
-    candidate = Path(configured) if configured else Path("/sys/fs/cgroup/memory.peak")
-    return candidate if candidate.is_file() else None
+def cgroup_peak_preflight(
+    configured_path: str | None,
+    *,
+    cgroup_text: str | None = None,
+    mountinfo_text: str | None = None,
+) -> dict[str, object]:
+    """Prove the configured memory.peak belongs to this process's cgroup-v2 leaf.
 
+    Any missing, ambiguous, inaccessible, or mismatched mapping fails closed.
+    Optional text arguments make the mount/cgroup mapping deterministic in tests.
+    """
+    if not configured_path:
+        return {"eligible": False, "reason": "not-configured"}
+    try:
+        configured = Path(configured_path)
+        if not configured.is_absolute():
+            return {"eligible": False, "reason": "configured-path-must-be-absolute"}
+        if cgroup_text is None:
+            cgroup_text = Path("/proc/self/cgroup").read_text()
+        if mountinfo_text is None:
+            mountinfo_text = Path("/proc/self/mountinfo").read_text()
+
+        memberships = [
+            line[3:] for line in cgroup_text.splitlines() if line.startswith("0::")
+        ]
+        if len(memberships) != 1 or not memberships[0].startswith("/"):
+            return {
+                "eligible": False,
+                "reason": "unified-cgroup-membership-missing-or-ambiguous",
+            }
+        membership = posixpath.normpath(memberships[0])
+        if membership != memberships[0] or ".." in Path(membership).parts:
+            return {"eligible": False, "reason": "invalid-unified-cgroup-membership"}
+
+        mounts: list[tuple[str, str]] = []
+        for line in mountinfo_text.splitlines():
+            sections = line.split(" - ", 1)
+            if len(sections) != 2:
+                continue
+            post_fields = sections[1].split()
+            if not post_fields or post_fields[0] != "cgroup2":
+                continue
+            fields = sections[0].split()
+            if len(fields) < 5:
+                continue
+
+            def unescape_mountinfo(value: str) -> str:
+                return re.sub(
+                    r"\\([0-7]{3})",
+                    lambda match: chr(int(match.group(1), 8)),
+                    value,
+                )
+
+            mounts.append((unescape_mountinfo(fields[3]), unescape_mountinfo(fields[4])))
+        if len(mounts) != 1:
+            return {"eligible": False, "reason": "cgroup2-mount-missing-or-ambiguous"}
+
+        mount_root, mount_point = mounts[0]
+        if not mount_root.startswith("/") or not mount_point.startswith("/"):
+            return {"eligible": False, "reason": "invalid-cgroup2-mount-path"}
+        mount_root = posixpath.normpath(mount_root)
+        mount_point = posixpath.normpath(mount_point)
+        try:
+            if posixpath.commonpath((membership, mount_root)) != mount_root:
+                return {
+                    "eligible": False,
+                    "reason": "membership-outside-cgroup2-mount-root",
+                }
+        except ValueError:
+            return {"eligible": False, "reason": "invalid-cgroup2-mount-path"}
+
+        relative = posixpath.relpath(membership, mount_root)
+        expected_leaf = (
+            Path(mount_point) if relative == "." else Path(mount_point, relative)
+        ).resolve(strict=True)
+        resolved_mount = Path(mount_point).resolve(strict=True)
+        try:
+            expected_leaf.relative_to(resolved_mount)
+        except ValueError:
+            return {"eligible": False, "reason": "resolved-leaf-escapes-cgroup2-mount"}
+        if expected_leaf == resolved_mount:
+            return {
+                "eligible": False,
+                "reason": "root-cgroup-is-not-an-isolated-leaf",
+            }
+
+        peak_path = configured.resolve(strict=True)
+        if peak_path.name != "memory.peak" or not peak_path.is_file():
+            return {"eligible": False, "reason": "configured-path-is-not-memory.peak"}
+        if peak_path.parent != expected_leaf:
+            return {
+                "eligible": False,
+                "reason": "configured-peak-does-not-match-current-process-cgroup",
+            }
+        current_path = expected_leaf / "memory.current"
+        if not current_path.is_file():
+            return {"eligible": False, "reason": "memory.current-missing"}
+        int(current_path.read_text().strip())
+        int(peak_path.read_text().strip())
+
+        return {
+            "eligible": True,
+            "reason": "current-process-cgroup-v2-leaf-verified",
+            "cgroup_leaf": str(expected_leaf),
+            "memory_current_path": str(current_path),
+            "memory_peak_path": str(peak_path),
+            "membership": membership,
+            "mount_root": mount_root,
+            "mount_point": str(resolved_mount),
+        }
+    except (OSError, ValueError, IndexError):
+        return {"eligible": False, "reason": "cgroup-preflight-unavailable-or-invalid"}
+
+
+def cgroup_peak_file() -> Path | None:
+    # Never infer an ambient/root cgroup. Explicit opt-in is still insufficient
+    # until /proc membership and cgroup2 mount-root translation match the file.
+    result = cgroup_peak_preflight(os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"))
+    return Path(str(result["memory_peak_path"])) if result.get("eligible") else None
 
 def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict[str, object]:
-    peak_file = cgroup_peak_file()
+    attribution = cgroup_peak_preflight(os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"))
+    peak_file = (
+        Path(str(attribution["memory_peak_path"]))
+        if attribution.get("eligible")
+        else None
+    )
     before_current = None
     peak_reset = False
     peak_reset_value = None
     peak_before = None
     if peak_file:
         current_file = peak_file.with_name("memory.current")
-        if current_file.exists():
-            before_current = current_file.read_text().strip()
         try:
+            before_current = int(current_file.read_text().strip())
             peak_before = int(peak_file.read_text().strip())
+            # A successful write and a value <= the old high-water mark are
+            # not proof of reset: a no-op could return the old peak. Require
+            # readback <= pre-reset live usage and strictly below old peak.
+            peak_file.write_text("0")
+            peak_reset_value = int(peak_file.read_text().strip())
+            peak_reset = (
+                peak_reset_value <= before_current and peak_reset_value < peak_before
+            )
         except (OSError, ValueError):
             pass
-        # Reset only an explicitly supplied dedicated cgroup, never the
-        # ambient/root cgroup used by other workloads. Read back the value so
-        # a successful write alone is not mistaken for a verified reset.
-        if os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"):
-            try:
-                # A successful write and a value <= the old high-water mark
-                # are not proof of reset: a no-op could return the old peak.
-                # Require the readback to be bounded by the pre-reset live
-                # usage sample and strictly below the prior high-water mark.
-                if peak_before is not None and before_current is not None:
-                    peak_file.write_text("0")
-                    peak_reset_value = int(peak_file.read_text().strip())
-                    peak_reset = (
-                        peak_reset_value <= int(before_current)
-                        and peak_reset_value < peak_before
-                    )
-            except (OSError, ValueError):
-                pass
 
     started = time.perf_counter()
     start_barrier = threading.Barrier(workers + 1)
@@ -163,9 +271,7 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
     if peak_file:
         try:
             peak = int(peak_file.read_text().strip())
-            current_file = peak_file.with_name("memory.current")
-            if current_file.exists():
-                after_current = current_file.read_text().strip()
+            after_current = int(peak_file.with_name("memory.current").read_text().strip())
         except (OSError, ValueError):
             pass
     process_peaks = [
@@ -179,6 +285,15 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         and isinstance(item.get("peak_rss_raw"), (int, float))
         and isinstance(item.get("peak_rss_raw_unit"), str)
     ]
+    reset_reason = (
+        "verified-reset-readback-below-prior-peak-and-pre-reset-current"
+        if peak_reset
+        else (
+            str(attribution["reason"])
+            if not attribution.get("eligible")
+            else "reset-unverified-or-permission-denied"
+        )
+    )
     return {
         "runtime": runtime,
         "workers": workers,
@@ -188,18 +303,17 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         "completed": len(results),
         "process_peak_rss": process_peaks,
         "cgroup_memory_peak_bytes": peak,
+        "cgroup_memory_peak_attributable_bytes": peak if peak_reset else None,
         "cgroup_memory_peak_before_bytes": peak_before,
         "cgroup_peak_reset_succeeded": peak_reset,
         "cgroup_peak_reset_value_bytes": peak_reset_value,
-        "cgroup_peak_reset_reason": (
-            "verified-reset-readback-below-prior-peak-and-pre-reset-current"
-            if peak_reset else (
-                "reset-not-requested" if not os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
-                else "reset-unverified-or-baseline-unavailable"
-            )
-        ),
+        "cgroup_peak_reset_reason": reset_reason,
+        "cgroup_peak_attribution_eligible": bool(attribution.get("eligible")),
+        "cgroup_peak_attribution_reason": str(attribution["reason"]),
+        "cgroup_peak_attribution_leaf": attribution.get("cgroup_leaf"),
         "cgroup_peak_scope": (
-            "dedicated-cgroup-experiment" if peak_reset
+            "dedicated-cgroup-experiment"
+            if peak_reset
             else "lifetime-high-water-mark-not-attributable"
         ),
         "cgroup_memory_current_before_bytes": before_current,
