@@ -142,7 +142,8 @@ def cgroup_peak_preflight() -> tuple[Path | None, str]:
             except ValueError:
                 continue
 
-            leaf = (mount_point / Path(*relative.parts)).resolve(strict=True)
+            relative_path = Path(*relative.parts) if relative.parts else Path(".")
+            leaf = (mount_point / relative_path).resolve(strict=True)
             resolved_mount = mount_point.resolve(strict=True)
             if leaf == resolved_mount:
                 return None, "refusing-cgroup-mount-root"
