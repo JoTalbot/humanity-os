@@ -879,6 +879,13 @@ async function verifyNotesHistoryRace() {
       await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
     throw new Error("A history response from the signed-out workspace changed its retained History content.");
   }
+  const reloadedNotes = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "history race fixture";
+  });
+  await page.locator('[data-tab="notes"]').click();
+  await reloadedNotes;
+  await cards.nth(0).waitFor({ state: "visible" });
   // Deleting the selected note must invalidate its in-flight history request.
   await cards.nth(0).getByRole("button", { name: "History" }).click();
   await waitForCaptured(7);
