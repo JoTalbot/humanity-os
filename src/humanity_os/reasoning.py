@@ -20,6 +20,7 @@ from humanity_os.independence import (
     IndependenceQuery,
 )
 from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, EvidenceAssessment
+from humanity_os.memory import MemoryStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, record_resource_authorship
 from humanity_os.store import KnowledgeStore
 
@@ -232,6 +233,16 @@ class ReasoningEngine:
         return connection
 
     @staticmethod
+    def _require_authorship_registry(connection: sqlite3.Connection) -> None:
+        """Reuse the strict workspace-era migration boundary for derived runs."""
+        try:
+            MemoryStore._require_event_authorship_registry(connection)
+        except PermissionError as exc:
+            raise PermissionError(
+                "Reasoning runs require an intact resource authorship migration"
+            ) from exc
+
+    @staticmethod
     def _matches(claim: ClaimNode, request: ReasoningQuery) -> bool:
         if request.scope is not None and claim.scope != request.scope:
             return False
@@ -242,6 +253,10 @@ class ReasoningEngine:
         *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningRun:
+        # Deny before graph reads so damaged identity metadata is not reported
+        # as a missing root and cannot reach the persistence path.
+        with self._connect() as connection:
+            self._require_authorship_registry(connection)
         root = self.graph.get_claim(
             request.root_claim_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -491,6 +506,8 @@ class ReasoningEngine:
             actor=actor,
         )
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._require_authorship_registry(connection)
             connection.execute(
                 """INSERT INTO reasoning_runs(
                        id, created_at, payload, workspace_id
@@ -513,6 +530,8 @@ class ReasoningEngine:
         workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningComparison:
+        with self._connect() as connection:
+            self._require_authorship_registry(connection)
         roots = []
         for claim_id in request.root_claim_ids:
             claim = self.graph.get_claim(
