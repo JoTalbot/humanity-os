@@ -628,8 +628,12 @@ async function verifyWorkspaceExportDownload() {
 }
 
 async function verifyNotesBulkExport() {
+  const filteredNotesResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "filtered phrase";
+  });
   await page.locator("#note-search").fill("filtered phrase");
-  await page.waitForTimeout(300);
+  if (!(await filteredNotesResponse).ok()) throw new Error("Could not establish the filtered Notes search fixture.");
   const requests = [];
   await page.route(/\/v1\/knowledge\?/, async route => {
     const url = new URL(route.request().url());
