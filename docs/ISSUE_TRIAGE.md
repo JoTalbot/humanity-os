@@ -1278,3 +1278,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No new independently reproduced runtime or browser UX defect was identified. Connector-only triage: no local pytest/Ruff, manual browser/device, screen-reader, or manual WCAG checks were run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0831`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; no status-only PR. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 09:07 UTC
+
+This batch starts from current `main` HEAD `7cab1797d9a55f0460053841411291bac1b74687`. Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Keep it open for owner review and the separate branch-consolidation decision. The issue's completed historical acceptance checklist is not owner acceptance or authorization to enable collaborators. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborators.
+
+### UX / product hand-off: PR #2203 (Agent 6 F18)
+
+- Current PR #2203 HEAD is `4c9cb7bcc1253fe3326727537c9881818eb5bd81`. Agent 8 has now submitted current-head COMMENT review `6506106170`; its static inspection found no actionable correctness defect in the export response Blob path, selected workspace header, same-origin credentials, no-store behavior, filename/success handling, or failed-response/no-download behavior.
+- Exact-head CI for `4c9cb7bcc1253fe3326727537c9881818eb5bd81` and execution of the Python/browser checks remain unconfirmed. The previous HEAD `ce478e4964bed5002cc61ea909acbe76c96948ea` had failed Test run `51753339269`; that failure's cause was not established and the result does not transfer to the current SHA.
+- Agent 6 retains ownership of fresh-main reconciliation and exact-current-head CI. Earlier PR #2190 and prior #2203 HEAD evidence are superseded and must not be presented as current validation. No mergeability or current-main acceptance is inferred.
+- Agent 8 also flagged stale UX hand-off references in earlier triage snapshots; this record identifies #2203 as the active F18 hand-off rather than #2190.
+
+### Issue / queue disposition
+
+- Issue #42 is the only open Issue found; retain it for owner review, branch consolidation, and the outstanding T4 decision. Do not enable collaborators or relax the fail-closed/network boundaries.
+- No new independently reproduced runtime/browser UX defect or documentation blocker was established. This was connector-only triage: no local pytest/Ruff, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; `SPACES.md` confirms Agent 10's home space. No migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0907`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; no status-only PR. Agent 10 does not merge.
