@@ -110,3 +110,12 @@ Before implementation:
 6. Keep real external delivery disabled until the exact implementation head has focused tests and CI evidence.
 
 This research does not change production behavior, accept T2, complete Agent Runtime autonomy, or approve any external integration.
+
+
+## References
+
+- SQLite, Transaction Control: BEGIN IMMEDIATE starts a write transaction immediately and can return SQLITE_BUSY when another writer is active. This supports a short claim/update critical section, not holding a write transaction open during network delivery: https://www.sqlite.org/lang_transaction.html
+- AWS Prescriptive Guidance, Transactional outbox pattern: describes the dual-write problem, atomic persistence of state plus event intent, duplicate delivery, transaction rollback, and ordering considerations: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html
+- Amazon SQS, at-least-once delivery: standard queues may deliver duplicates and consumers should be idempotent: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html
+
+These references support general design semantics only. They do not validate the repository prototype, its local SQLite locking assumptions, or any future HUMANITY OS implementation.
