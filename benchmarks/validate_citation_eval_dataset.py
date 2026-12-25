@@ -84,8 +84,8 @@ def validate_record(record: dict[str, Any]) -> list[str]:
         if extra:
             errors.append(f"unexpected keys: {', '.join(extra)}")
 
-    if record.get("schema_version") != "citation-eval/v1":
-        errors.append("schema_version must be citation-eval/v1")
+    if record.get("schema_version") != "citation-eval/v2":
+        errors.append("schema_version must be citation-eval/v2")
     case_id = record.get("case_id")
     if not isinstance(case_id, str) or not CASE_ID_RE.fullmatch(case_id):
         errors.append("case_id must match [a-z0-9][a-z0-9._-]{2,63}")
