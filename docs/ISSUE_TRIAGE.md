@@ -1229,7 +1229,7 @@ This refresh is based on current `main` HEAD `78358b752b8a82ebbbd60fc5d01b69d802
 - Issue #42 is the only open Issue. Keep it open for owner review and branch consolidation; preserve all fail-closed and loopback boundaries.
 - No free Agent 10 implementation/UX task or justified takeover was identified. T67 records this triage refresh.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
-- This batch is submitted as one consolidated draft PR [#2189](https://github.com/JoTalbot/humanity-os/pull/2189); exact-head CI is pending. It changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0703`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; no status-only PR. Agent 10 does not merge.
+- This batch is submitted as one consolidated draft PR [#2189](https://github.com/JoTalbot/humanity-os/pull/2189); exact-head CI is pending. It changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0703`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated draft PR [#2219](https://github.com/JoTalbot/humanity-os/pull/2219); no status-only or duplicate PR. Agent 10 does not merge.
 
 
 ## Latest Agent 10 triage snapshot — 2026-12-25 07:23 UTC
