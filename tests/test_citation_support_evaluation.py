@@ -245,3 +245,13 @@ def test_cluster_bootstrap_rejects_oversized_in_memory_rows(monkeypatch):
 
     with pytest.raises(ValueError, match="record limit"):
         EVALUATOR.cluster_bootstrap(rows, replicates=100)
+
+
+
+def test_point_score_limitations_describe_point_estimates():
+    result = score([_row("1", "supported", "supported")])
+
+    assert any(
+        "Point estimates do not include confidence intervals" in item
+        for item in result["limitations"]
+    )
