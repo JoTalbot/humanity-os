@@ -211,11 +211,6 @@ def cgroup_peak_preflight(
         ):
             return None, "cgroup-membership-or-current-file-escapes-leaf"
 
-        current_value = int(resolved_current.read_text(encoding="ascii").strip())
-        peak_value = int(candidate.read_text(encoding="ascii").strip())
-        if current_value < 0 or peak_value < 0:
-            return None, "cgroup-memory-counters-invalid"
-
         if cgroup_procs_text is None:
             cgroup_procs_text = resolved_processes.read_text(encoding="ascii")
         expected_pid = os.getpid() if pid is None else pid
@@ -226,6 +221,12 @@ def cgroup_peak_preflight(
         }
         if str(expected_pid) not in process_ids:
             return None, "current-process-not-listed-in-cgroup-leaf"
+
+        # Do not read either memory counter until process membership is proven.
+        current_value = int(resolved_current.read_text(encoding="ascii").strip())
+        peak_value = int(candidate.read_text(encoding="ascii").strip())
+        if current_value < 0 or peak_value < 0:
+            return None, "cgroup-memory-counters-invalid"
 
         return candidate, "verified-current-process-cgroup-v2-leaf"
     except (OSError, ValueError, RuntimeError, IndexError):
