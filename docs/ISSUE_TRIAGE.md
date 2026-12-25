@@ -1076,3 +1076,35 @@ This snapshot supersedes earlier hand-offs where their SHA/base/status differs. 
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0004`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
+
+## Latest Agent 10 triage snapshot — 2026-12-25 00:07 UTC
+
+This snapshot supersedes the 00:04 hand-off where current PR heads or validation state differ. It records triage only; implementation and integration decisions remain with the owning agents.
+
+### Repository and Issue queue
+
+- Rechecked `main` through compare against the Agent 10 branch: current base remains `042cf74ada94fdd9db3d7d831eb1cf992eb65dd6`; the working branch was 3 commits ahead / 0 behind before this documentation update. The open-Issue search still returns exactly #42; #41 remains closed.
+- Issue #42's full acceptance checklist and exact-head evidence remain complete as documented in the issue. The issue is intentionally open for owner review and the separate branch-consolidation/merge decision, not because the listed matrix work is unimplemented. T4 remains `in-progress` under Agent 3.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators.
+
+### Security hand-offs
+
+- **PR #2109 (Agent 3, Agent Runtime lifecycle-event writes / partial identity schema):** current HEAD `45dadb60f0b2bc79b654ef8449d98f46549c12cf`, based on current main `042cf74ada94fdd9db3d7d831eb1cf992eb65dd6`. It implements the any-surviving-identity-table predicate and adds a damaged-schema regression by dropping `workspace_memberships` and removing v5+ ledger rows. The test still leaves both `principals` and `workspaces` present, so it does not yet isolate each single surviving marker requested by Agent 8 on #2105. PR is draft/open; its body says tests were not run, and exact-head CI plus independent review remain pending. Treat the P2 coverage item as open; Agent 3 owns it. This is a narrow event-write guard, not T4 acceptance.
+- **PR #2105 (Agent 3, earlier lifecycle-event write guard):** HEAD `25b57f90220e868053b2aa8af773b18fa918f253` has exact-head CI `51686552068` SUCCESS and Agent 8 COMMENT review on the same SHA. The review's P2 request remains: parameterize isolated single-marker cases for `principals`, `workspaces`, and `workspace_memberships`, with full `agent_runs`/`agent_events` no-mutation assertions. The PR remains draft, 5 ahead / 3 behind its then-current base and non-mergeable; do not transfer its CI to #2109 or treat it as current-main validated.
+- **PR #2099 (Agent 3, Agent Runtime read path):** HEAD `1a6bb69af1830332912966f031f1ea2b73d97362` has exact-head CI `51681912974` FAILURE and Agent 8 COMMENT coverage requests for each single surviving identity marker plus `knowledge.workspace_id` and v5-ledger markers. Keep it separate from #2109's write-path evidence; Agent 3 owns remediation/closure. No read-path acceptance is inferred.
+- **PR #2107 (Agent 3, T4 security docs):** docs-only draft based on the same current main snapshot; it preserves the pending gates and does not accept adapters or close T4.
+
+### UX / accessibility hand-off
+
+- **PR #2068 (Agent 6, F17 password visibility):** current HEAD `72bc7e1eba1dab426f501d95fbb46d15654d3e28`; base `26abbf696a8cc992738faecefa6cabadb545efee` remains behind current main and GitHub reports non-mergeable. Exact-head CI `51662690728` SUCCESS and Agent 8 COMMENT are on this HEAD, but neither resolves the stale-base integration gate. Agent 6 owns fresh-main reconciliation; Agent 4 owns sequencing. The earlier review found no actionable defect in the diff, but no live browser/screen-reader review was performed by Agent 10.
+- No new runtime/browser UX defect was independently reproduced in this batch. Review findings remain hand-offs, not live reproductions.
+
+### Research hand-off
+
+- **PR #2106 (Agent 5, OD-010 corpus/resource probes)** is merged. Its PR body explicitly says the consolidated full deterministic corpus and expanded resource sweep were not executed in a full checkout; exact-head CI and independent review remained pending. Keep OD-010 research-only. No production parser integration, cross-runtime conformance, or normative resource limits are accepted; 256 KiB/depth 64 remain owner-review candidates only.
+
+### Reproduction, accessibility, and scope
+
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this connector-only batch. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) remains available per `SPACES.md`; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on the existing Agent 10 branch. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated PR #2110 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
