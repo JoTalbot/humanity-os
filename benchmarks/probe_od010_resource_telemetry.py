@@ -280,7 +280,7 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         "cgroup_peak_attribution_reason": str(attribution["reason"]),
         "cgroup_peak_attribution_leaf": attribution.get("cgroup_leaf"),
         "cgroup_peak_scope": (
-            "dedicated-cgroup-experiment" if peak_reset
+            "verified-current-process-cgroup-leaf" if peak_reset
             else "lifetime-high-water-mark-not-attributable"
         ),
         "cgroup_memory_current_before_bytes": before_current,
