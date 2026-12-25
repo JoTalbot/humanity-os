@@ -527,7 +527,6 @@ def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monke
 
 
 def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp_path):
-    import base64
     import hashlib
     import io
 
@@ -894,7 +893,6 @@ def test_document_reads_and_original_source_are_personal_private_to_the_author(t
     import base64
     import sqlite3
 
-    from humanity_os.schema import OWNER_PRINCIPAL_ID
 
     database = tmp_path / "private-documents.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
@@ -1313,11 +1311,15 @@ def test_document_writes_fail_closed_on_invalid_marker_and_unconfirmed_authorshi
         with sqlite3.connect(database) as connection:
             return {
                 table: connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
-                for table in ("documents", "document_chunks", "document_sources", "resource_authorship")
+                for table in (
+                    "documents", "document_chunks", "document_sources", "resource_authorship"
+                )
             }
 
     before = snapshot()
-    monkeypatch.setattr(documents_module, "record_resource_authorship", lambda *args, **kwargs: False)
+    monkeypatch.setattr(
+        documents_module, "record_resource_authorship", lambda *args, **kwargs: False
+    )
     with pytest.raises(PermissionError, match="authorship insertion was not confirmed"):
         store.create("unattributed.md", "Must roll back all rows.")
     assert snapshot() == before
