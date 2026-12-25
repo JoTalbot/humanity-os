@@ -71,7 +71,7 @@ def test_load_rows_rejects_duplicate_ids_and_empty_input(tmp_path):
 
 def test_load_rows_rejects_non_object_jsonl_values_with_type_error(tmp_path):
     path = tmp_path / "predictions.jsonl"
-    path.write_text("[]\\n", encoding="utf-8")
+    path.write_text("[]\n", encoding="utf-8")
 
     with pytest.raises(TypeError, match="must be an object"):
         load_rows(path)
