@@ -104,21 +104,22 @@ class DocumentStore:
     def _has_authorship_registry(
         connection: sqlite3.Connection, principal_id: str | None,
     ) -> bool:
-        """Return registry availability, denying unsafe current-schema fallback."""
-        exists = connection.execute(
+        """Validate migration history before allowing any authorship fallback."""
+        MemoryStore._require_event_authorship_registry(connection)
+        return connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone() is not None
-        if exists:
-            return True
-        has_schema_migrations = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-        ).fetchone() is not None
-        if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+
+    @staticmethod
+    def _record_authorship(
+        connection: sqlite3.Connection, *, require_registry: bool, **kwargs,
+    ) -> None:
+        """Never commit a workspace-era document without its authorship row."""
+        recorded = record_resource_authorship(connection, **kwargs)
+        if require_registry and not recorded:
             raise PermissionError(
-                "Resource authorship registry is required for document access"
+                "Document authorship could not be recorded in the required registry"
             )
-        # Compatibility is limited to pre-migration, local-owner databases.
-        return False
 
     @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
@@ -183,7 +184,8 @@ class DocumentStore:
             )
         try:
             with self._connect() as connection:
-                self._has_authorship_registry(connection, actor_id)
+                connection.execute("BEGIN IMMEDIATE")
+                has_authorship = self._has_authorship_registry(connection, actor_id)
                 connection.execute(
                     """INSERT INTO documents(
                         id, filename, media_type, content_hash, character_count,
@@ -208,16 +210,16 @@ class DocumentStore:
                         for item in chunks
                     ],
                 )
-                record_resource_authorship(
-                    connection, resource_type="documents", resource_id=document_id,
+                self._record_authorship(
+                    connection, require_registry=has_authorship, resource_type="documents", resource_id=document_id,
                     workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
                     actor_id=actor_id,
                     created_at=created_at,
                 )
                 for item in chunks:
-                    record_resource_authorship(
-                        connection, resource_type="document_chunks",
+                    self._record_authorship(
+                        connection, require_registry=has_authorship, resource_type="document_chunks",
                         resource_id=item["id"], workspace_id=workspace_id,
                         actor_kind="human" if actor_id is not None else "system",
                         actor_id=actor_id, created_at=created_at,
@@ -256,7 +258,8 @@ class DocumentStore:
 
         try:
             with self._connect() as connection:
-                self._has_authorship_registry(connection, actor_id)
+                connection.execute("BEGIN IMMEDIATE")
+                has_authorship = self._has_authorship_registry(connection, actor_id)
                 connection.execute(
                     """INSERT INTO documents(
                         id, filename, media_type, content_hash, character_count,
@@ -283,22 +286,22 @@ class DocumentStore:
                      base64.b64encode(data).decode("ascii"),
                      json.dumps(parsed.source_locators or [], ensure_ascii=False), workspace_id),
                 )
-                record_resource_authorship(
-                    connection, resource_type="documents", resource_id=document_id,
+                self._record_authorship(
+                    connection, require_registry=has_authorship, resource_type="documents", resource_id=document_id,
                     workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
                     actor_id=actor_id,
                     created_at=created_at,
                 )
                 for chunk in chunks:
-                    record_resource_authorship(
-                        connection, resource_type="document_chunks",
+                    self._record_authorship(
+                        connection, require_registry=has_authorship, resource_type="document_chunks",
                         resource_id=chunk[0], workspace_id=workspace_id,
                         actor_kind="human" if actor_id is not None else "system",
                         actor_id=actor_id, created_at=created_at,
                     )
-                record_resource_authorship(
-                    connection, resource_type="document_sources",
+                self._record_authorship(
+                    connection, require_registry=has_authorship, resource_type="document_sources",
                     resource_id=document_id, workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
                     actor_id=actor_id,
@@ -526,8 +529,8 @@ class DocumentStore:
                             exists["workspace_id"],
                         ),
                     )
-                    record_resource_authorship(
-                        connection,
+                    self._record_authorship(
+                        connection, require_registry=has_authorship,
                         resource_type="memory_events",
                         resource_id=event_id,
                         workspace_id=exists["workspace_id"],
