@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).parents[1] / "benchmarks" / "validate_citation_eval_dataset.py"
