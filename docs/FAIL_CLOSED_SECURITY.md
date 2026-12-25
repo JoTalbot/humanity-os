@@ -116,7 +116,7 @@ This matrix is a release-control summary, not a claim that a partially implement
 | Export and import paths | **Pending** | A narrow workspace-export missing-registry guard is documented above, but no complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
 | Revision histories | **Pending** | A narrow KnowledgeStore revision-history missing-registry/authorship regression is documented above. Parent-resource checks alone are insufficient; validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility across all revision adapters. |
 | Agent Runtime lifecycle writes | **Partial; one narrow guard integrated** | PR #2122 adds fail-closed detection of the surviving `knowledge.workspace_id` marker and preserves genuine pre-v5 legacy bootstrap. Exact-head CI and review are recorded below. This does not accept event reads/list/export, audit/domain events, or other resource families. |
-| Audit / domain event reads and writes | **Pending** | No new acceptance evidence in this batch. Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
+| Authentication audit reads | **Partial; narrow missing-scope guard merged** | PR #2135 rejects `list_audit_events()` when `auth_audit_events.workspace_id` is absent; exact-head quality check passed on PR HEAD `7b597dbcd099b1e25c270f1dd9442dd4578f4e8d`. This covers one read path only; audit writes, other audit consumers, actor-attribution mutations, and domain events remain pending. No independent human review was recorded. |
 | Cross-resource relationships (claims/evidence/attachments) | **Partial; not accepted** | Current `main` integrates ClaimGraphStore relation-read authorship enforcement (PR #1923), missing-registry relation-write denial (PR #1904), and claim-row authorship enforcement for `get_claim()` / `list_claims()` (PR #1930). These are narrow claim-graph slices; Evidence/Document attachment traversal, all direct-ID/parent-child/list paths, and full cross-resource isolation remain unaccepted. |
 
 Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
@@ -274,3 +274,12 @@ not accept audit writes, other audit consumers, or the full T4 resource/
 operation matrix. Keep non-owner `/v1/*` access fail-closed, networking
 loopback-only, and collaborator access disabled until the complete acceptance
 matrix is independently validated.
+
+
+## Current-main authentication audit scope evidence — 2026-12-25 03:06 UTC
+
+The current default-branch HEAD is `83ab1c2114673e88d01f2879b4d5188019c72c64`, which merges PR #2135. The change makes `AuthStore.list_audit_events()` fail closed if `auth_audit_events.workspace_id` is absent, rather than silently omit the workspace predicate. `workspace_id=None` continues to resolve to `OWNER_WORKSPACE_ID` before query construction.
+
+The focused regression seeds both owner and foreign-workspace audit rows, drops the scope column after store initialization, and expects `PermissionError`. Exact-head GitHub Actions quality check `51708801384` completed SUCCESS on PR HEAD `7b597dbcd099b1e25c270f1dd9442dd4578f4e8d`. No separate legacy commit status was present. No independent human review was found; the Codex review endpoint returned a usage-limit notice. The green quality check is not independent review evidence.
+
+This is one narrow authentication-audit read guard. It does not accept authentication-audit writes, domain-event reads/writes, or any other resource/operation family. The full T4 matrix remains partial/pending. Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and collaborators disabled. Manual keyboard/screen-reader WCAG review remains deferred; no WCAG certification is claimed.
