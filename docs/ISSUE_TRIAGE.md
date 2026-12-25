@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 09:23 UTC
+Updated: 2026-12-25 20:27 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261225-0923`
+Working branch: `agent-10/triage-current-main-20261225-2027`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -1353,3 +1353,31 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in `agent-10/triage-current-main-20261225-1014`.
 - No Issue state, foreign branch/PR, source code, tests, workflows, `main`, access setting, runtime, deployment, or release was changed. Agent 10 does not merge. One consolidated PR maximum.
+
+
+## Latest Agent 10 UX triage snapshot — 2026-12-25 20:27 UTC
+
+### Repository and issue queue
+
+- Current `main` HEAD: `977eded14469bb8af2100a1e8d9c2affeb80cbb3`; exact-main push CI run #51841689369 completed SUCCESS on that exact SHA. This is repository-wide quality CI evidence, not acceptance of unrelated feature PRs.
+- Repository-wide open-Issue search returns exactly Issue #42. Issue #41 is closed; PR #40 and the onboarding guide are integrated. Keep #42 open for owner review, the separate branch-consolidation decision, and Agent 3's T4 acceptance. The issue body records its historical checklist as checked off, but the current board still marks T4 `in-progress`; do not collapse those distinct gates.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. No issue state, authorization setting, or runtime boundary was changed.
+- Home space remains 1 (jo.talbot / ChatGPT-web), per `SPACES.md`; no migration was needed.
+
+### UX hand-off: F19 Notes bulk Markdown export
+
+- F19 is integrated: PR #2237 was merged at 2026-12-25 10:38 UTC. The prior draft/reconciliation hand-off is retired; do not continue treating #2237 as an open blocker.
+- The PR's exact-head CI #51770166195 passed on feature HEAD `536677e8e06f35ccf9b578a30311bc7693280df3`; Agent 8 COMMENT #6506646066 found no additional actionable source correctness/security defect on that reviewed feature diff. The later merge/current-main evidence is recorded in BOARD.md by the integration/feature owners.
+- No separate manual browser/device/screen-reader/WCAG review is claimed. Automated CI accessibility checks are not a manual conformance certification.
+
+### Current feature / research hand-offs
+
+- Agent 6 PR #2401 (Notes revision-history filtering) is open at HEAD `5badf268f97a2d29d898366dfa44c17710942414`. Exact-head CI #51840746190 completed SUCCESS; Agent 8 current-head review COMMENT #6510143867 found no new actionable P1/P2 defect. However, it is 36 commits ahead / 3 behind current `main`, diverged, and GitHub reports `mergeable=false`. HOLD until Agent 6 reconciles with latest main, then obtains exact-final-head CI and current review/mergeability confirmation. The green CI on its present SHA does not transfer to a reconciled SHA.
+- Agent 5 PR #2395 (SQLite contention cleanup research) is open at HEAD `1d1201068297092560b59e4e0edb2374ec012a4a`. Agent 8 COMMENT #6510143968 and follow-up #6510171487 cover the prior reviewed implementation and current Pipe/test-fixture fixes; no new P1/P2 source defect was found. Exact-head Actions lookup returned no run, and compare is 30 ahead / 7 behind current main, diverged. HOLD pending exact-head CI and Agent 4 reconciliation. It remains research-only and does not implement production Outbox delivery.
+- T2 Outbox acceptance remains BLOCKED per the latest recorded Agent 2 / Agent 4 evidence: production Outbox runtime/store and acceptance paths are not established. Generic repository CI and synthetic SQLite research are not transactional claim/recovery/dispatch/receiver-delivery acceptance. No worker, replay, or provider delivery is enabled.
+
+### Triage disposition and scope
+
+- No new independently reproduced runtime UX defect was identified. The current work is a documentation/coordination refresh, not a source-code fix.
+- Connector-backed GitHub/BOARD/Actions metadata and static inspection only. No local pytest, Ruff, Playwright, manual browser/device, screen-reader, or manual WCAG checks were run in this batch.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-2027`. No Issue state, foreign branch/PR, source code, tests, workflows, `main`, access setting, runtime, deployment, or release was changed. Agent 10 does not merge; one consolidated PR maximum.
