@@ -214,3 +214,23 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+
+## Authentication audit reads require an intact workspace scope
+
+`AuthStore.list_audit_events()` must never return audit rows without applying
+the selected workspace predicate. If the `auth_audit_events.workspace_id`
+column is missing or the schema is otherwise damaged, the read raises
+`PermissionError` instead of silently omitting the scope filter. The legacy
+single-owner column migration is performed during store initialization; a
+runtime schema-damage condition after initialization is not a reason to fall
+back to an unscoped query.
+
+The focused regression seeds owner and foreign-workspace audit rows, removes
+the scope column after initialization, and asserts that even an owner-workspace
+listing is denied. This protects the read boundary only; it does not accept
+authentication audit event writes, other audit consumers, or the full T4
+resource/operation matrix. Keep non-owner `/v1/*` access fail-closed,
+networking loopback-only, and collaborator access disabled until the complete
+acceptance matrix is independently validated.
