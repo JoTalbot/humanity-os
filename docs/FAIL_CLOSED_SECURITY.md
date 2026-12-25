@@ -392,3 +392,14 @@ version-5 markers, or partial workspace identity schemas are integrity failures.
 The focused regression covers missing-registry and renamed-marker denial and
 asserts that neither the decision row nor its authorship row is committed.
 This is one derived-write slice only; it does not complete T4 acceptance.
+
+
+## Decision authorship guard — integration evidence
+
+The derived decision-write guard described above was integrated through PR #2167
+on 2026-12-25. The resulting `main` commit is
+`955bf6a0cd0fcc48bbf149741aedfa3aa695bd74`; the repository's exact-main push
+CI run `51737778333` completed successfully on that commit. This is CI evidence
+for the integrated repository head, not a claim that local tests were run in
+the connector-only environment. The guard remains a narrow derived decision
+write boundary and does not complete T4 or authorize collaborator access.
