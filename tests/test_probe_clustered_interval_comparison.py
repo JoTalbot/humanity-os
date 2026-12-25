@@ -6,7 +6,11 @@ from pathlib import Path
 import pytest
 
 _PROBE = runpy.run_path(
-    str(Path(__file__).resolve().parents[1] / "benchmarks" / "probe_clustered_interval_comparison.py")
+    str(
+        Path(__file__).resolve().parents[1]
+        / "benchmarks"
+        / "probe_clustered_interval_comparison.py"
+    )
 )
 BROAD_RHO_PRIOR = _PROBE["BROAD_RHO_PRIOR"]
 MAX_WORK = _PROBE["MAX_WORK"]
