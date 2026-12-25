@@ -311,6 +311,27 @@ producer, consumer, or resource adapter in T4. Keep non-owner /v1/* access
 fail-closed, networking loopback-only, and collaborator access disabled.
 
 
+## Document deletion source-detachment events require intact authorship history — 2026-12-25
+
+When `DocumentStore.delete()` detaches a document cited by a memory proposal
+or approved memory, it directly appends a `source_detached` row to
+`memory_events`. This is a separate event producer from the centralized
+MemoryStore lifecycle writer and must enforce the same migration-integrity
+boundary before changing proposal or memory source references.
+
+The deletion transaction now calls the MemoryStore authorship-registry guard
+before any source fields are cleared or event rows are appended. Missing or
+renamed v5 `resource_authorship_registry` migration history is denied even
+when the registry table itself still exists. The regression checks both
+damaged-marker forms and compares complete document, proposal, memory, and
+event rows before and after denial.
+
+This closes only the direct `source_detached` producer boundary. It does not
+accept every document deletion path, domain-event producer/consumer, store
+adapter, or the full T4 matrix. Keep non-owner `/v1/*` access fail-closed,
+networking loopback-only, and collaborator access disabled.
+
+
 ## Memory lifecycle events require intact authorship history — 2026-12-25
 
 Memory proposal creation, approval, rejection, archive, and restore all append
