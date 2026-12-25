@@ -99,7 +99,6 @@ def test_sigterm_ignoring_workers_are_killed_and_reaped():
     assert after == before
 
 
-
 class _CleanupConnection:
     def __init__(self):
         self.closed = False
@@ -178,7 +177,6 @@ def test_cleanup_escalates_after_join_error_and_closes_pipe_endpoints():
     assert second.terminate_calls == 1
     assert not second.alive
     assert reader.closed and writer.closed
-
 
 
 def test_cleanup_retries_reap_after_join_error_on_already_dead_worker():
