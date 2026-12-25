@@ -151,6 +151,22 @@ function canonicalString(value) {
 }
 
 async function main() {
+  if (process.argv.length === 4 && process.argv[2] === "--raw-input") {
+    const raw = await readFile(process.argv[3]);
+    const parsed = parseWire(raw);
+    const canonical = canonicalString(parsed);
+    const canonicalBytes = Buffer.from(canonical, "utf8");
+    console.log(JSON.stringify({
+      accepted: true,
+      input_bytes: raw.length,
+      canonical_bytes: canonicalBytes.length,
+      sha256: createHash("sha256").update(canonicalBytes).digest("hex"),
+      peak_rss_kib: process.resourceUsage().maxRSS,
+      cpu_user_microseconds: process.resourceUsage().userCPUTime,
+      cpu_system_microseconds: process.resourceUsage().systemCPUTime,
+    }));
+    return;
+  }
   const vectors = JSON.parse(await readFile(vectorPath, "utf8"));
   for (const vector of vectors.accepted) {
     const parsed = parseWire(Buffer.from(vector.canonical_utf8, "utf8"));
