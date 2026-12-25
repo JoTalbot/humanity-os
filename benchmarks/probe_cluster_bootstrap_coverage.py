@@ -198,7 +198,6 @@ def main() -> None:
     if args.outer_replicates < 2 or args.bootstrap_replicates < 2:
         parser.error("replicate counts must be >= 2")
 
-    scenario_count = len(groups_values) * len(icc_values) * len(SIZE_MODES)
     # Approximate cluster draws + row draws across both size modes. The
     # unequal mode averages 6.2 rows per group; balanced uses eight.
     work_per_group = (1 + 8) + (1 + 6.2)
