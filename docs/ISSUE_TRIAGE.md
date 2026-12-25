@@ -1359,7 +1359,7 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### Repository and issue queue
 
-- Current `main` HEAD: `977eded14469bb8af2100a1e8d9c2affeb80cbb3`; exact-main push CI run #51841689369 completed SUCCESS on that exact SHA. This is repository-wide quality CI evidence, not acceptance of unrelated feature PRs.
+- Current `main` HEAD: `756421992bedf4aa32e76f34918c7dce1d8d2239`. It adds only the R142 `BOARD.md` update over `977eded14469bb8af2100a1e8d9c2affeb80cbb3`; exact-main push CI #51843449547 is IN_PROGRESS, so the latest main is not yet called green. Earlier run #51841689369 SUCCESS applies only to the prior SHA. This is repository-wide quality CI evidence, not acceptance of unrelated feature PRs.
 - Repository-wide open-Issue search returns exactly Issue #42. Issue #41 is closed; PR #40 and the onboarding guide are integrated. Keep #42 open for owner review, the separate branch-consolidation decision, and Agent 3's T4 acceptance. The issue body records its historical checklist as checked off, but the current board still marks T4 `in-progress`; do not collapse those distinct gates.
 - Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. No issue state, authorization setting, or runtime boundary was changed.
 - Home space remains 1 (jo.talbot / ChatGPT-web), per `SPACES.md`; no migration was needed.
