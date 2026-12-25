@@ -34,6 +34,14 @@ def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def _byte_count(value: Any) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    if isinstance(value, str) and value.isascii() and value.isdecimal():
+        return int(value)
+    return None
+
+
 def _percentile(values: list[float], percentile: float) -> float | None:
     if not values:
         return None
@@ -67,21 +75,24 @@ def _read_jsonl(text: str) -> list[dict[str, Any]]:
 
 
 def _valid_attributable_sample(item: dict[str, Any]) -> bool:
-    peak_before = item.get("cgroup_memory_peak_before_bytes")
-    current_before = item.get("cgroup_memory_current_before_bytes")
-    reset_value = item.get("cgroup_peak_reset_value_bytes")
-    peak_after = item.get("cgroup_memory_peak_bytes")
-    current_after = item.get("cgroup_memory_current_after_bytes")
+    peak_before = _byte_count(item.get("cgroup_memory_peak_before_bytes"))
+    current_before = _byte_count(item.get("cgroup_memory_current_before_bytes"))
+    reset_value = _byte_count(item.get("cgroup_peak_reset_value_bytes"))
+    peak_after = _byte_count(item.get("cgroup_memory_peak_bytes"))
+    current_after = _byte_count(item.get("cgroup_memory_current_after_bytes"))
     return (
         item.get("cgroup_peak_reset_succeeded") is True
         and item.get("cgroup_peak_scope") == "dedicated-cgroup-experiment"
         and item.get("cgroup_attribution_preflight") == VERIFIED_PREFLIGHT
-        and all(_number(value) for value in (peak_before, current_before, reset_value, peak_after))
+        and all(
+            value is not None
+            for value in (peak_before, current_before, reset_value, peak_after, current_after)
+        )
         and peak_before >= current_before
         and reset_value <= current_before
         and reset_value < peak_before
         and peak_after >= reset_value
-        and (not _number(current_after) or peak_after >= current_after)
+        and peak_after >= current_after
     )
 
 
