@@ -157,3 +157,65 @@ def test_macro_f1_counts_a_class_with_no_predictions_as_zero():
 
     assert result["per_class"]["contradicted"]["f1"] == 0.0
     assert result["macro_f1"] == 0.1
+
+
+
+def test_load_rows_rejects_empty_source_group_id(tmp_path):
+    path = tmp_path / "labels.jsonl"
+    row = _row("1", "supported", "supported") | {"source_group_id": " "}
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="source_group_id"):
+        load_rows(path)
+
+
+def test_cluster_bootstrap_is_deterministic_and_reports_group_intervals():
+    rows = []
+    for index in range(10):
+        rows.append(
+            _row(f"{index}-supported", "supported", "supported")
+            | {"source_group_id": f"lineage-{index}"}
+        )
+        rows.append(
+            _row(f"{index}-contradicted", "contradicted", "supported")
+            | {"source_group_id": f"lineage-{index}"}
+        )
+
+    first = EVALUATOR.cluster_bootstrap(rows, replicates=200, seed=17)
+    second = EVALUATOR.cluster_bootstrap(rows, replicates=200, seed=17)
+
+    assert first == second
+    assert first["resampling_unit"] == "source_group_id"
+    assert first["independent_source_groups"] == 10
+    assert first["intervals"]["false_support_rate"]["lower_95"] == pytest.approx(0.5)
+    assert first["intervals"]["false_support_rate"]["upper_95"] == pytest.approx(0.5)
+    assert first["intervals"]["contradiction_miss_rate"]["lower_95"] == pytest.approx(1.0)
+
+
+def test_cluster_bootstrap_rejects_too_few_independent_groups():
+    rows = [
+        _row(str(index), "supported", "supported")
+        | {"source_group_id": f"lineage-{index}"}
+        for index in range(9)
+    ]
+
+    with pytest.raises(ValueError, match="at least 10"):
+        EVALUATOR.cluster_bootstrap(rows, replicates=100)
+
+
+def test_cluster_bootstrap_rejects_missing_group_metadata():
+    rows = [_row(str(index), "supported", "supported") for index in range(10)]
+
+    with pytest.raises(ValueError, match="source_group_id"):
+        EVALUATOR.cluster_bootstrap(rows, replicates=100)
+
+
+def test_cluster_bootstrap_rejects_invalid_replicate_count():
+    rows = [
+        _row(str(index), "supported", "supported")
+        | {"source_group_id": f"lineage-{index}"}
+        for index in range(10)
+    ]
+
+    with pytest.raises(ValueError, match="100 and 10000"):
+        EVALUATOR.cluster_bootstrap(rows, replicates=99)
