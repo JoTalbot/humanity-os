@@ -4,6 +4,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from humanity_os.memory import MemoryStore
 from humanity_os.models import EvidenceAssessment
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
@@ -118,6 +119,7 @@ class EvidenceAssessmentStore:
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
+            MemoryStore._require_event_authorship_registry(connection)
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
@@ -162,6 +164,7 @@ class EvidenceAssessmentStore:
         scope = " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
+            MemoryStore._require_event_authorship_registry(connection)
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
