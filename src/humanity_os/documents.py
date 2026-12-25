@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.isolated_document_parser import parse_document_isolated
+from humanity_os.memory import MemoryStore
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
@@ -479,6 +480,11 @@ class DocumentStore:
                     raise ValueError(
                         "Document is cited by memory; repeat deletion with explicit source detachment"
                     )
+                if references:
+                    # This producer writes memory_events directly rather than
+                    # through MemoryStore._event(); enforce the same migration
+                    # integrity boundary before detaching any source fields.
+                    MemoryStore._require_event_authorship_registry(connection)
                 for reference in references:
                     connection.execute(
                         """UPDATE memory_proposals
