@@ -774,7 +774,12 @@ async function verifyNotesHistoryRace() {
       const alternate = options.find(option => option.value !== previousWorkspaceId);
       return alternate ? alternate.value : null;
     });
-    if (alternateWorkspaceId) await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
+    if (!alternateWorkspaceId) throw new Error("Notes history workspace-switch regression requires a second selectable workspace; no alternate workspace was available.");
+    await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
+    const selectedWorkspaceId = await page.locator("#workspace-choice").inputValue();
+    if (selectedWorkspaceId !== alternateWorkspaceId || selectedWorkspaceId === previousWorkspaceId) {
+      throw new Error("Notes history workspace-switch regression did not select a distinct workspace.");
+    }
     await page.locator("#workspace-select-form button[type='submit']").click();
   }
   await page.locator("#workspace-view").waitFor({ state: "visible" });
@@ -786,9 +791,35 @@ async function verifyNotesHistoryRace() {
     throw new Error("A history response from the previous workspace changed the selected workspace history.");
   }
 
+  // Deleting the selected note must invalidate its in-flight history request.
+  await cards.nth(0).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(7);
+  page.once("dialog", dialog => dialog.accept());
+  await page.route("**/v1/knowledge/history-alpha", route => route.fulfill({ status: 204, body: "" }));
+  const deleteResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha" && response.request().method() === "DELETE";
+  });
+  await cards.nth(0).getByRole("button", { name: "Delete" }).click();
+  if (!(await deleteResponse).ok()) throw new Error("Could not delete the selected Notes history fixture.");
+  const refreshedNotes = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "history race fixture";
+  });
+  await refreshedNotes;
+  const deletedHistoryResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 200;
+  });
+  releases[6]();
+  await deletedHistoryResponse;
+  if (await historyPanel.isVisible()) {
+    throw new Error("A pending history response reopened the panel after its selected note was deleted.");
+  }
+  await page.unroute("**/v1/knowledge/history-alpha");
   await page.unroute("**/v1/knowledge/*/revisions?limit=100");
   await page.unroute("**/v1/knowledge?*");
-  console.log("Browser Notes history regression passed: stale success/error, History close, and workspace-change invalidation.");
+  console.log("Browser Notes history regression passed: stale success/error, History close, workspace-change, and selected-note deletion invalidation.");
 }
 async function verifyNotesBulkExport() {
   const filteredNotesResponse = page.waitForResponse(response => {
