@@ -374,3 +374,21 @@ This closes only the derived `reasoning_runs` write boundary. It does not
 accept every derived-resource producer, store adapter, event consumer, API
 route, or the full T4 matrix. Keep non-owner `/v1/*` access fail-closed,
 networking loopback-only, and collaborator access disabled.
+
+
+## Decision records — fail-closed authorship writes
+
+Decision creation is a derived-resource write and must not commit an unattributed
+row when workspace identity metadata is damaged. Before resolving related
+knowledge IDs, and again inside the immediate SQLite write transaction,
+`KnowledgeStore.create_decision()` requires the exact version-5
+`resource_authorship_registry` migration marker and the authorship table
+whenever workspace migration evidence exists. The authorship insert must also
+succeed before the transaction can commit.
+
+A genuinely pre-workspace database with no durable identity markers retains its
+legacy owner-only compatibility path. Missing registries, renamed/missing
+version-5 markers, or partial workspace identity schemas are integrity failures.
+The focused regression covers missing-registry and renamed-marker denial and
+asserts that neither the decision row nor its authorship row is committed.
+This is one derived-write slice only; it does not complete T4 acceptance.
