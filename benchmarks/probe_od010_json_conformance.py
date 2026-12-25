@@ -117,8 +117,8 @@ def main() -> int:
             "canonical_bytes": len(canonical),
             "sha256": hashlib.sha256(canonical).hexdigest(),
             "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-            "cpu_user_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_utime,
-            "cpu_system_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_stime,
+            "cpu_user_microseconds": round(resource.getrusage(resource.RUSAGE_SELF).ru_utime * 1_000_000),
+            "cpu_system_microseconds": round(resource.getrusage(resource.RUSAGE_SELF).ru_stime * 1_000_000),
         }, sort_keys=True))
         return 0
     vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
