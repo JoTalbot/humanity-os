@@ -395,7 +395,7 @@ def test_note_history_ignores_out_of_order_responses_after_selection_changes(tmp
     assert "let notesHistoryLoadGeneration=0;" in script
     assert "function invalidateNoteHistory()" in script
     assert "if(list)list.replaceChildren();" in script
-    assert 'invalidateNoteHistory();\n const requestId=++notesHistoryLoadGeneration;' in history_loader
+    assert 'invalidateNoteHistory();\n noteHistoryRecordId=recordId;\n const requestId=++notesHistoryLoadGeneration;' in history_loader
     assert "const requestId=++notesHistoryLoadGeneration;" in history_loader
     assert "const workspaceId=selectedWorkspaceId;" in history_loader
     assert "const workspaceEpoch=workspaceSelectionEpoch;" in history_loader
@@ -426,3 +426,24 @@ def test_note_history_panel_stays_closable_while_revision_request_is_pending(tmp
     assert 'panel.scrollIntoView({behavior:"auto",block:"start"});' in history_loader
     assert 'if(isCurrent()){' in history_loader
     assert 'list.textContent="Could not load revision history.";}' in history_loader
+
+
+def test_note_revision_restore_uses_current_history_context_and_preserves_immutable_history(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    restore = script.split("async function restoreNoteRevision(", 1)[1].split(
+        "function renderNoteHistory", 1
+    )[0]
+    assert 'actionButton("Restore this revision",()=>restoreNoteRevision(recordId,revision,requestId,workspaceId,workspaceEpoch))' in script
+    assert "requestId===notesHistoryLoadGeneration" in restore
+    assert "noteHistoryRecordId===recordId" in restore
+    assert "selectedWorkspaceId===workspaceId" in restore
+    assert "workspaceSelectionEpoch===workspaceEpoch" in restore
+    assert "noteRevisionRestoreInFlight" in restore
+    assert 'method:"PUT",body:JSON.stringify({kind:snapshot.kind,title:snapshot.title,content:snapshot.content,visibility:snapshot.visibility})' in restore
+    assert "This creates a new revision; existing history is preserved." in restore
+    assert "This revision does not contain a complete restorable snapshot." in restore
+    assert "Revision restored as a new immutable revision." in restore

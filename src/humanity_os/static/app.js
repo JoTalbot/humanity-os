@@ -208,8 +208,11 @@ async function loadNotes(){
 }
 function openNoteEditor(note){invalidateNoteHistory();$("#note-editor-title").textContent="Edit knowledge record";$("#note-edit-id").value=note.id;$("#note-edit-kind").value=note.kind;$("#note-edit-title").value=note.title;$("#note-edit-content").value=note.content;$("#note-edit-visibility").value=note.visibility;$("#note-editor").classList.remove("hidden");$("#note-history-panel").classList.add("hidden");$("#note-editor").scrollIntoView({behavior:"auto",block:"start"});$("#note-edit-title").focus();}
 let noteHistoryRevisions=[];
+let noteHistoryRecordId=null;
+let noteRevisionRestoreInFlight=false;
 function invalidateNoteHistory(){
  notesHistoryLoadGeneration+=1;
+ noteHistoryRecordId=null;
  noteHistoryRevisions=[];
  const filter=$("#note-history-filter");
  if(filter)filter.value="";
@@ -220,7 +223,31 @@ function invalidateNoteHistory(){
  const panel=$("#note-history-panel");
  if(panel)panel.classList.add("hidden");
 }
+async function restoreNoteRevision(recordId,revision,requestId,workspaceId,workspaceEpoch){
+ const isCurrent=()=>requestId===notesHistoryLoadGeneration&&noteHistoryRecordId===recordId&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&!$("#note-history-panel").classList.contains("hidden");
+ if(!isCurrent()){notify("Revision history is no longer current. Reopen it before restoring.",true);return;}
+ const snapshot=revision.snapshot||{};
+ if(!snapshot.kind||typeof snapshot.title!=="string"||typeof snapshot.content!=="string"||!["private","shared","public"].includes(snapshot.visibility)){
+  notify("This revision does not contain a complete restorable snapshot.",true);return;
+ }
+ if(noteRevisionRestoreInFlight)return;
+ noteRevisionRestoreInFlight=true;
+ try{
+  if(!window.confirm("Restore revision "+revision.revision+"? This creates a new revision; existing history is preserved."))return;
+  if(!isCurrent()){notify("Workspace or revision history changed. Reopen it before restoring.",true);return;}
+  await api("/v1/knowledge/"+encodeURIComponent(recordId),{method:"PUT",body:JSON.stringify({kind:snapshot.kind,title:snapshot.title,content:snapshot.content,visibility:snapshot.visibility})});
+  if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
+  if(isCurrent())invalidateNoteHistory();
+  notify("Revision restored as a new immutable revision.");
+  await loadNotes();
+ }catch(error){if(isCurrent())notify(error.message,true);}
+ finally{noteRevisionRestoreInFlight=false;}
+}
 function renderNoteHistory(){
+ const recordId=noteHistoryRecordId;
+ const requestId=notesHistoryLoadGeneration;
+ const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
  const query=$("#note-history-filter").value.trim().toLocaleLowerCase();
  const filtered=noteHistoryRevisions.filter(revision=>{
   const snapshot=revision.snapshot||{};
@@ -233,11 +260,13 @@ function renderNoteHistory(){
   const snapshot=revision.snapshot||{};
   const card=itemCard("Revision "+revision.revision+" · "+revision.actor,String(snapshot.title??"")+"\n"+String(snapshot.content??""),revision.created_at+" · "+revision.change_reason);
   card.append(actionButton("Download revision Markdown",()=>downloadNoteRevisionAsMarkdown(revision)));
+  card.append(actionButton("Restore this revision",()=>restoreNoteRevision(recordId,revision,requestId,workspaceId,workspaceEpoch)));
   return card;
  });
 }
 async function openNoteHistory(recordId){
  invalidateNoteHistory();
+ noteHistoryRecordId=recordId;
  const requestId=++notesHistoryLoadGeneration;
  const workspaceId=selectedWorkspaceId;
  const workspaceEpoch=workspaceSelectionEpoch;
