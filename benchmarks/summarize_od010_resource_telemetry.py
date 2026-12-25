@@ -19,7 +19,11 @@ CASES = tuple(
     [f"depth-{value}" for value in (63, 64, 65, 256, 1024)]
     + [f"string-{value}" for value in (65536, 262144, 1048576, 4194304)]
     + [f"raw-document-{value}" for value in (262143, 262144, 262145)]
-    + [f"{shape}-{count}" for count in (1000, 10000, 50000) for shape in ("wide-array", "wide-object")]
+    + [
+        f"{shape}-{count}"
+        for count in (1000, 10000, 50000)
+        for shape in ("wide-array", "wide-object")
+    ]
 )
 WORKERS = (1, 4, 16)
 REPEATS = 5
@@ -120,7 +124,13 @@ def summarize(text: str) -> dict[str, Any]:
             concurrency[key][repeat] = item
             continue
         runtime, case, repeat = row.get("runtime"), row.get("case"), row.get("repeat")
-        if runtime in RUNTIMES and case in CASES and isinstance(repeat, int) and not isinstance(repeat, bool) and repeat in range(REPEATS):
+        if (
+            runtime in RUNTIMES
+            and case in CASES
+            and isinstance(repeat, int)
+            and not isinstance(repeat, bool)
+            and repeat in range(REPEATS)
+        ):
             key = (runtime, case)
             if repeat in isolated[key]:
                 raise ValueError(f"duplicate isolated record: {key}, repeat {repeat}")
@@ -144,8 +154,12 @@ def summarize(text: str) -> dict[str, Any]:
                 "rejected_or_failed": sum(item.get("accepted") is not True for item in ordered),
                 "elapsed_ms": _stats(item.get("elapsed_ms") for item in ordered),
                 "peak_rss_bytes": _stats(item.get("peak_rss_bytes") for item in successful),
-                "cpu_user_microseconds": _stats(item.get("cpu_user_microseconds") for item in successful),
-                "cpu_system_microseconds": _stats(item.get("cpu_system_microseconds") for item in successful),
+                "cpu_user_microseconds": _stats(
+                    item.get("cpu_user_microseconds") for item in successful
+                ),
+                "cpu_system_microseconds": _stats(
+                    item.get("cpu_system_microseconds") for item in successful
+                ),
             })
 
     concurrency_summary: list[dict[str, Any]] = []
@@ -157,7 +171,11 @@ def summarize(text: str) -> dict[str, Any]:
             process_rss = [
                 value["peak_rss_bytes"]
                 for item in ordered
-                for value in (item.get("process_peak_rss") if isinstance(item.get("process_peak_rss"), list) else [])
+                for value in (
+                    item.get("process_peak_rss")
+                    if isinstance(item.get("process_peak_rss"), list)
+                    else []
+                )
                 if isinstance(value, dict) and _number(value.get("peak_rss_bytes"))
             ]
             concurrency_summary.append({
@@ -203,7 +221,9 @@ def summarize(text: str) -> dict[str, Any]:
         "interpretation": {
             "rss": "Process-wide child high-water marks; not parser-only allocation.",
             "per_child_rss": "Per-process maxima are summarized separately and never summed.",
-            "aggregate_memory": "Included only for samples with verified dedicated-cgroup preflight and reset.",
+            "aggregate_memory": (
+                "Included only for samples with verified dedicated-cgroup preflight and reset."
+            ),
             "limits": "No production limit or capacity guarantee is inferred.",
         },
     }
