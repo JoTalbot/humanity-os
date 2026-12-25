@@ -46,7 +46,7 @@ The high-water mark must be shared and durable across workers. A process-local c
 
 ## Prototype
 
-`benchmarks/probe_outbox_retry_clock.py` is a standard-library-only decision model. It exercises eight deterministic cases: normal in-window retry, conservative expiry boundary, unknown retention, missing deadline, excessive backward clock jump, forward clock jump, naive timestamp, and a persisted deadline later than the provider capability permits.
+`benchmarks/probe_outbox_retry_clock.py` is a standard-library-only decision model. It exercises ten deterministic cases: normal in-window retry, conservative expiry boundary, unknown retention, missing deadline, excessive backward clock jump, forward clock jump, naive timestamp, and a persisted deadline later than the provider capability permits.
 
 Run with `python benchmarks/probe_outbox_retry_clock.py`. The probe is not wired into the application and does not model SQLite transaction races, NTP/VM clock behavior, provider requests, or a real worker fleet.
 
@@ -65,7 +65,7 @@ Before this policy can be used by a real adapter:
 ## Evidence and limits
 
 - The provider matrix is documentation-backed, not sandbox-verified.
-- This prototype was executed locally and its eight deterministic assertions passed.
+- This prototype was executed locally and its ten deterministic assertions passed.
 - No repository checkout, repository pytest/Ruff, SQLite multi-process test, provider sandbox/live call, load benchmark, runtime, or delivery was performed.
 - No production source, schema, tests, workflow, Issue, access policy, deployment, release, or `main` branch is changed by this research.
 - Agent 5 does not merge.
