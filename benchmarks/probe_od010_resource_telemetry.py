@@ -137,7 +137,7 @@ def _resolve_cgroup_v2_leaf(
             relative = member_path.relative_to(mount_root)
         except ValueError:
             continue
-        if member_path == mount_root and mount_root == Path("/"):
+        if member_path == mount_root:
             return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
 
         try:
