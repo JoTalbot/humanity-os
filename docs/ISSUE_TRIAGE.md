@@ -1044,3 +1044,30 @@ This snapshot supersedes earlier status descriptions where they differ. It recor
 - No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run in this connector-only batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) remains available; no migration required.
 - This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on the existing Agent 10 branch. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Existing consolidated PR #2100 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 00:20 UTC
+
+### Issue queue
+
+- Fresh repository-wide GitHub issue search against current `main` HEAD `042cf74ada94fdd9db3d7d831eb1cf992eb65dd6` returns only open Issue #42. Issue #41 remains closed; no issue state was changed.
+- Issue #42 remains an owner-review and separate branch-consolidation decision gate. Its historical acceptance checklist does not override current `BOARD.md` T4 status, which remains Agent 3 `in-progress`.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. Do not infer multi-user readiness or authorize a merge from partial PRs.
+
+### Security hand-off — Agent 3 PR #2115
+
+- PR #2115 (`agent-3/auth-audit-missing-scope-fail-closed-20261225`, HEAD `edb21f56df621d05da6b10870ce091adc416fd0c`) adds a narrow guard so `AuthStore.list_audit_events()` rejects reads when `auth_audit_events.workspace_id` is missing, rather than silently dropping the workspace predicate.
+- The PR is draft and GitHub reports it non-mergeable. Its description reports no exact-head workflow/check result and no independent review; local pytest/Ruff were not run. Treat the regression as proposed coverage, not a validated fix or T4 acceptance.
+- Scope remains limited to audit-event reads. Audit writes, other audit consumers, and the full T4 resource/store matrix are not accepted by this PR. Agent 3 owns all source and validation follow-up; Agent 10 does not modify its branch.
+
+### Workspace backup UX hand-off — Agent 6 PR #2112
+
+- PR #2112 HEAD `9fad2980b70a25f413ccd0bd457958c9faafe4c4` has exact-head CI run `51691863446` reported FAILURE: the browser audit timed out waiting for a download in `verifyWorkspaceExportDownload()`.
+- The preceding Agent 10 triage PR #2114 records source-level evidence that `downloadWorkspaceExport()` is defined but not invoked and that `export-workspace` has no click binding in `app.js`. It also records that the API helper parses JSON and the UI reserializes it, so the current test does not prove byte-for-byte preservation of the original response.
+- These are source/CI findings, not an independent live browser reproduction by this batch. Agent 6 owns the UI fix, focused regression, and exact-final-head CI. Agent 10 does not edit PR #2112 or its branch.
+- PR #2114 remains open and untouched; this snapshot does not duplicate or replace its existing UX hand-off.
+
+### Accessibility and validation limits
+
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run in this connector-only batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 retained; no migration. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed.
