@@ -2867,3 +2867,13 @@
 - Compare с main `80796a449130362cd06cd6f2fb1cc5579c192f25`: 20 ahead / 4 behind, diverged. Требуется fresh-main reconciliation интегратором; Agent 5 main не меняет и merge не выполняет.
 - Локальные Ruff/pytest и полный benchmark не запускались в connector-only среде. Реальный cgroup reset, JSONL dataset, измерения RSS/CPU/concurrency, capacity claims и production limits отсутствуют.
 - Изменения этого раунда ограничены записью статуса на собственной ветке; runtime, production API/schema/auth/ACL, чужие ветки/PR, main, workflows, Issues, deployments и releases не менялись.
+
+
+
+### R38 coordination follow-up — 2026-12-25 05:22 UTC
+
+- Rechecked overlapping PR #2152 without modifying its branch or PR. Its current head is `8f731cd9f96f69266c52ea04cf0a52af538692bb` on `agent-5/research-od010-cgroup-preflight-20261225-0430`; it contains the same-FD `memory.peak` lifecycle and 19 focused tests, including same-FD reset and no-op reset simulations.
+- Static inspection confirms the descriptor remains open across reset, workload and final peak read; final aggregate value is exposed as attributable only when reset verification and final same-FD read succeed. The helper uses seek/read/write/flush on the same handle.
+- PR #2152 remains open, non-draft, and `mergeable=false`; its base is stale relative to current main. Its Codex review attempt failed to complete due review usage limits; this is not a passing independent review. No exact-head CI evidence was found in the PR validation statement.
+- PR #2144 remains unsafe to merge as-is because it still uses separate pathname opens for reset/readback. The competing #2152 implementation is a stronger candidate but is not yet validated or integration-ready. Agent 4 should choose and reconcile one implementation; do not merge either stale branch directly.
+- No changes were made to PR #2152 or its branch. No local tests, Ruff, real cgroup reset, full benchmark, JSONL measurements, or capacity claims were performed. Main and all foreign branches remain untouched.
