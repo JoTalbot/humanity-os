@@ -15,7 +15,7 @@ The research-only helper `_resolve_cgroup_v2_leaf(membership, mountinfo)` now se
 - requires an absolute mount root and mount point;
 - maps membership relative to the mount root, including non-root bind-mounted subtree roots;
 - resolves the mount point and candidate leaf, then verifies the resolved leaf remains beneath the resolved mount point;
-- rejects host-root membership as non-dedicated and returns no attribution when mapping fails.
+- rejects membership equal to any visible mount root, including delegated subtree roots, and returns no attribution when mapping fails.
 
 The host-facing `_current_cgroup_v2_leaf()` remains responsible for reading procfs and delegates to the pure resolver.
 
