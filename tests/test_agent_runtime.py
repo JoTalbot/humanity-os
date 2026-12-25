@@ -1120,7 +1120,7 @@ def test_agent_event_authorship_guard_rejects_partial_identity_schema(tmp_path):
     # Simulate a damaged migrated database: the migration ledger has only
     # pre-authorship entries and one of the durable identity tables is missing.
     with sqlite3.connect(database) as connection:
-        connection.execute("DELETE FROM schema_migrations WHERE version = 5")
+        connection.execute("DELETE FROM schema_migrations WHERE version >= 5")
         connection.execute("DROP TABLE workspace_memberships")
 
     with store._connect() as connection:
