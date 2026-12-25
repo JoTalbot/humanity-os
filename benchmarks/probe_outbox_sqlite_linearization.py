@@ -147,7 +147,7 @@ def run_contention(rounds: int = 12) -> dict[str, int]:
     revoke_wins = 0
     with tempfile.TemporaryDirectory(prefix="outbox-revocation-") as directory:
         for index in range(rounds):
-            database = str(pathlib.Path(directory) / f"race-{index}.sqlite")
+            database = str(Path(directory) / f"race-{index}.sqlite")
             initialize(database)
             start = context.Event()
             results = context.Queue()
