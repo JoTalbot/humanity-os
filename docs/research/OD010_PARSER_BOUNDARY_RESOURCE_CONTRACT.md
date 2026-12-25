@@ -41,3 +41,10 @@ The previously discussed 256 KiB raw-byte / depth-64 pair is a candidate for an 
 ## Safety boundary
 
 No production runtime, API/schema, dependency, test suite, authorization, identity binding, persistence, dispatch, CI workflow, or release behavior is changed by this research. OD-010 remains Open and research-only. No RFC 8785/JCS conformance is claimed.
+
+
+## Telemetry interpretation: peak RSS is process-wide
+
+The raw-input runners now emit `peak_rss_bytes` for cross-runtime comparison and preserve `peak_rss_raw` plus `peak_rss_raw_unit` for auditability. Python's `resource.getrusage(...).ru_maxrss` is reported in bytes on macOS and KiB on Linux/BSD; Node's `process.resourceUsage().maxRSS` is reported in KiB. The normalized field applies the corresponding conversion.
+
+This value is the child process high-water mark, not parser-only allocation. It includes reading the temporary input file, UTF-8 decoding, parser/object-graph allocation, canonical serialization, and hashing, plus runtime/library baseline memory. Compare Python and Node only on the same host/runtime environment and retain the raw fields. Parent elapsed time in the telemetry harness additionally includes process startup and temporary-file I/O.
