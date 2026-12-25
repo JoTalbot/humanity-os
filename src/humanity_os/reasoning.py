@@ -514,7 +514,7 @@ class ReasoningEngine:
                    ) VALUES (?, ?, ?, ?)""",
                 (result.id, result.created_at.isoformat(), result.model_dump_json(), workspace_id),
             )
-            record_resource_authorship(
+            recorded = record_resource_authorship(
                 connection, resource_type="reasoning_runs", resource_id=result.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
@@ -522,6 +522,10 @@ class ReasoningEngine:
                 visibility="personal_private" if private_source_present else "workspace",
                 created_at=result.created_at.isoformat(),
             )
+            if not recorded:
+                raise PermissionError(
+                    "Reasoning runs require a persisted resource authorship record"
+                )
         return result
 
 

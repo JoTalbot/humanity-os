@@ -403,3 +403,21 @@ CI run `51737778333` completed successfully on that commit. This is CI evidence
 for the integrated repository head, not a claim that local tests were run in
 the connector-only environment. The guard remains a narrow derived decision
 write boundary and does not complete T4 or authorize collaborator access.
+
+
+## Derived reasoning runs — authorship insert confirmation
+
+The migration-integrity guard is necessary but not sufficient: the shared
+`record_resource_authorship()` helper returns a boolean, and every derived
+writer must check it. `ReasoningEngine.run()` now raises
+`PermissionError` if the helper does not confirm the authorship insert. The
+exception occurs inside the same `BEGIN IMMEDIATE` transaction as the
+`reasoning_runs` insert, so SQLite rolls back the report rather than
+committing an unattributed derived resource.
+
+A focused regression replaces the helper with a false-returning implementation,
+attempts a reasoning run, and compares the complete reasoning-run and
+resource-authorship rows before and after denial. This covers failed insert
+confirmation in addition to the missing-registry and damaged-marker preflight
+cases; it does not broaden the accepted T4 matrix. Keep non-owner `/v1/*`
+access fail-closed, networking loopback-only, and collaborator access disabled.
