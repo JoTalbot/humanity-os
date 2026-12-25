@@ -403,3 +403,26 @@ CI run `51737778333` completed successfully on that commit. This is CI evidence
 for the integrated repository head, not a claim that local tests were run in
 the connector-only environment. The guard remains a narrow derived decision
 write boundary and does not complete T4 or authorize collaborator access.
+
+## Claim and evidence assessments require intact authorship history — 2026-12-25
+
+Creating a claim assessment or evidence assessment is a derived-resource write.
+Both `ClaimAssessmentStore.create()` and `EvidenceAssessmentStore.create()`
+must reject workspace-era databases when the exact version-5
+`resource_authorship_registry` migration marker is missing or renamed, or
+when the `resource_authorship` table is absent. A table-presence check alone
+is insufficient because a damaged migration ledger must not be treated as
+valid authorship history.
+
+Each write acquires an immediate SQLite transaction before the integrity
+check and parent lookup. The assessment row and its authorship row are then
+committed atomically; a failed or unavailable authorship insert aborts the
+entire operation. Focused regressions cover both stores against missing
+registry and invalid version-5 marker states and compare complete assessment
+and authorship table snapshots before and after denial.
+
+This closes only the ClaimAssessmentStore and EvidenceAssessmentStore create
+boundaries. It does not accept assessment reads, other derived-resource
+producers, all Store adapters, or the complete T4 matrix. Keep non-owner
+`/v1/*` access fail-closed, networking loopback-only, and collaborator
+access disabled.

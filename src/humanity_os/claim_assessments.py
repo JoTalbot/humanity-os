@@ -4,6 +4,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from humanity_os.memory import MemoryStore
 from humanity_os.models import ClaimAssessment
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
@@ -52,6 +53,15 @@ class ClaimAssessmentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimAssessment:
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            MemoryStore._require_event_authorship_registry(connection)
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise PermissionError(
+                    "Cannot create claim assessments without resource authorship metadata"
+                )
             parent = connection.execute(
                 """SELECT k.visibility, a.actor_id AS author_id
                    FROM claims c
@@ -81,7 +91,7 @@ class ClaimAssessmentStore:
                     workspace_id,
                 ),
             )
-            record_resource_authorship(
+            authorship_recorded = record_resource_authorship(
                 connection, resource_type="claim_assessments", resource_id=assessment.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
@@ -89,6 +99,10 @@ class ClaimAssessmentStore:
                 visibility="personal_private" if private_parent else "workspace",
                 created_at=assessment.assessed_at.isoformat(),
             )
+            if not authorship_recorded:
+                raise PermissionError(
+                    "Cannot create claim assessments without resource authorship metadata"
+                )
         return assessment
 
     def list_for_claim(
