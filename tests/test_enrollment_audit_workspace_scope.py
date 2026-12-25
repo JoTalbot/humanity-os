@@ -83,3 +83,33 @@ def test_enrollment_audit_events_are_scoped_to_the_workspace(tmp_path):
     owner_listing = auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     assert expected <= {row["event_type"] for row in target_listing}
     assert not (expected & {row["event_type"] for row in owner_listing})
+
+
+def test_enrollment_mutation_fails_closed_when_audit_scope_column_is_missing(tmp_path):
+    import pytest
+
+    database, _auth, enrollment, workspace_id = _second_workspace(tmp_path)
+    with sqlite3.connect(database) as connection:
+        connection.execute("ALTER TABLE auth_audit_events DROP COLUMN workspace_id")
+        invitations_before = connection.execute(
+            "SELECT id, token_hash, workspace_id, role, invited_by_principal_id, "
+            "created_at, expires_at FROM workspace_invitations ORDER BY id"
+        ).fetchall()
+        audit_before = connection.execute(
+            "SELECT id, occurred_at, event_type, subject FROM auth_audit_events ORDER BY id"
+        ).fetchall()
+
+    with pytest.raises(PermissionError, match="Authentication audit workspace scope is unavailable"):
+        enrollment.create_invitation(workspace_id, OWNER_PRINCIPAL_ID, "reviewer")
+
+    with sqlite3.connect(database) as connection:
+        invitations_after = connection.execute(
+            "SELECT id, token_hash, workspace_id, role, invited_by_principal_id, "
+            "created_at, expires_at FROM workspace_invitations ORDER BY id"
+        ).fetchall()
+        audit_after = connection.execute(
+            "SELECT id, occurred_at, event_type, subject FROM auth_audit_events ORDER BY id"
+        ).fetchall()
+
+    assert invitations_after == invitations_before
+    assert audit_after == audit_before
