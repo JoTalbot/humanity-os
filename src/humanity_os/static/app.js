@@ -6,7 +6,7 @@ let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;
 function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
-function invalidateAuthSession(){authSessionGeneration+=1;}
+function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$("#download-original-source");if(downloadButton)downloadButton.disabled=false;}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
