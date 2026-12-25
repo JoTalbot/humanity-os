@@ -656,12 +656,13 @@ async function verifyNotesSearchRace() {
   await waitForCaptured(1);
   await search.fill("beta");
   await waitForCaptured(2);
+  const notesList = page.locator("#notes-list");
   releases.get("beta")();
-  await page.getByText("Beta current result", { exact: true }).waitFor();
+  await notesList.getByText("Beta current result", { exact: true }).waitFor();
   releases.get("alpha")();
   await page.waitForTimeout(50);
-  if (!(await page.getByText("Beta current result", { exact: true }).count()) ||
-      await page.getByText("Alpha stale result", { exact: true }).count()) {
+  if (!(await notesList.getByText("Beta current result", { exact: true }).count()) ||
+      await notesList.getByText("Alpha stale result", { exact: true }).count()) {
     throw new Error("Out-of-order Notes search response replaced the latest query.");
   }
   await page.unroute("**/v1/knowledge?*");
