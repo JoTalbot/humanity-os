@@ -197,14 +197,23 @@ def cgroup_peak_preflight(
         current_path = expected_leaf / "memory.current"
         if not current_path.is_file():
             return {"eligible": False, "reason": "memory.current-missing"}
-        int(current_path.read_text().strip())
+        resolved_current = current_path.resolve(strict=True)
+        if (
+            resolved_current.name != "memory.current"
+            or resolved_current.parent != expected_leaf
+        ):
+            return {
+                "eligible": False,
+                "reason": "memory.current-does-not-match-current-process-cgroup",
+            }
+        int(resolved_current.read_text().strip())
         int(peak_path.read_text().strip())
 
         return {
             "eligible": True,
             "reason": "current-process-cgroup-v2-leaf-verified",
             "cgroup_leaf": str(expected_leaf),
-            "memory_current_path": str(current_path),
+            "memory_current_path": str(resolved_current),
             "memory_peak_path": str(peak_path),
             "membership": membership,
             "mount_root": mount_root,
