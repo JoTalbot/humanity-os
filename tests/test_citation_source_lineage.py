@@ -35,11 +35,12 @@ def record(case_id="case-1", citations=None):
 def manifest(artifacts=None, bindings=None):
     return {
         "schema_version": "citation-lineage/v1",
-        "artifacts": artifacts or [artifact()],
-        "citation_bindings": bindings or [
+        "artifacts": [artifact()] if artifacts is None else artifacts,
+        "citation_bindings": [
             {"case_id": "case-1", "citation_id": "citation-a", "artifact_id": "artifact-root"}
-        ],
+        ] if bindings is None else bindings,
     }
+
 
 
 def test_canonical_artifact_and_binding_are_valid():
