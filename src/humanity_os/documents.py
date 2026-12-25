@@ -13,6 +13,7 @@ from uuid import uuid4
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.isolated_document_parser import parse_document_isolated
 from humanity_os.memory import MemoryStore
+
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
@@ -105,20 +106,24 @@ class DocumentStore:
         connection: sqlite3.Connection, principal_id: str | None,
     ) -> bool:
         """Return registry availability, denying unsafe current-schema fallback."""
+        MemoryStore._require_event_authorship_registry(connection)
         exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone() is not None
         if exists:
             return True
-        has_schema_migrations = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-        ).fetchone() is not None
-        if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+        if principal_id != OWNER_PRINCIPAL_ID:
             raise PermissionError(
                 "Resource authorship registry is required for document access"
             )
-        # Compatibility is limited to pre-migration, local-owner databases.
+        # Compatibility is limited to genuinely pre-workspace local-owner databases.
         return False
+
+    @staticmethod
+    def _record_authorship(connection: sqlite3.Connection, **kwargs) -> None:
+        """Do not commit a document row unless its authorship row was inserted."""
+        if not record_resource_authorship(connection, **kwargs):
+            raise PermissionError("Document resource authorship insertion was not confirmed")
 
     @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
@@ -183,6 +188,7 @@ class DocumentStore:
             )
         try:
             with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
                 self._has_authorship_registry(connection, actor_id)
                 connection.execute(
                     """INSERT INTO documents(
@@ -208,7 +214,7 @@ class DocumentStore:
                         for item in chunks
                     ],
                 )
-                record_resource_authorship(
+                self._record_authorship(
                     connection, resource_type="documents", resource_id=document_id,
                     workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
@@ -216,7 +222,7 @@ class DocumentStore:
                     created_at=created_at,
                 )
                 for item in chunks:
-                    record_resource_authorship(
+                    self._record_authorship(
                         connection, resource_type="document_chunks",
                         resource_id=item["id"], workspace_id=workspace_id,
                         actor_kind="human" if actor_id is not None else "system",
@@ -283,7 +289,7 @@ class DocumentStore:
                      base64.b64encode(data).decode("ascii"),
                      json.dumps(parsed.source_locators or [], ensure_ascii=False), workspace_id),
                 )
-                record_resource_authorship(
+                self._record_authorship(
                     connection, resource_type="documents", resource_id=document_id,
                     workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
@@ -291,13 +297,13 @@ class DocumentStore:
                     created_at=created_at,
                 )
                 for chunk in chunks:
-                    record_resource_authorship(
+                    self._record_authorship(
                         connection, resource_type="document_chunks",
                         resource_id=chunk[0], workspace_id=workspace_id,
                         actor_kind="human" if actor_id is not None else "system",
                         actor_id=actor_id, created_at=created_at,
                     )
-                record_resource_authorship(
+                self._record_authorship(
                     connection, resource_type="document_sources",
                     resource_id=document_id, workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
@@ -526,7 +532,7 @@ class DocumentStore:
                             exists["workspace_id"],
                         ),
                     )
-                    record_resource_authorship(
+                    self._record_authorship(
                         connection,
                         resource_type="memory_events",
                         resource_id=event_id,
