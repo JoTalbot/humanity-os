@@ -311,12 +311,15 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
             try:
                 # This final observation must use the descriptor that was reset.
                 peak = _read_peak_fd(peak_handle)
+            except (OSError, ValueError):
+                peak = None
+                peak_reset = False
+            try:
                 after_current = int(
                     current_file.read_text(encoding="ascii").strip()
                 )
             except (OSError, ValueError):
-                peak = None
-                peak_reset = False
+                after_current = None
     finally:
         if peak_handle is not None:
             peak_handle.close()
@@ -333,7 +336,7 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         and isinstance(item.get("peak_rss_raw_unit"), str)
     ]
     reset_reason = (
-        "verified-reset-readback-below-prior-peak-and-pre-reset-current"
+        "verified-same-fd-reset-readback-below-prior-peak-and-pre-reset-current"
         if peak_reset and peak is not None
         else (
             preflight_reason
