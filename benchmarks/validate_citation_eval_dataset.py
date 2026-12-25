@@ -95,7 +95,8 @@ def validate_record(record: dict[str, Any]) -> list[str]:
     template_id = record.get("claim_template_id")
     if not isinstance(template_id, str) or not OPAQUE_ID_RE.fullmatch(template_id):
         errors.append("claim_template_id must be a bounded opaque identifier")
-    if record.get("split") not in SPLITS:
+    split = record.get("split")
+    if not isinstance(split, str) or split not in SPLITS:
         errors.append("split must be train, dev, or test")
 
     evidence = record.get("evidence")
