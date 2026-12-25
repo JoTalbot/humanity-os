@@ -110,17 +110,30 @@ def main() -> None:
     parser.add_argument("--rows", type=int, default=20_000)
     parser.add_argument("--batch-size", type=int, default=1_000)
     parser.add_argument("--payload-bytes", type=int, default=128)
+    parser.add_argument("--trials", type=int, default=3)
     args = parser.parse_args()
-    if min(args.rows, args.batch_size, args.payload_bytes) < 1:
-        parser.error("--rows, --batch-size and --payload-bytes must all be positive")
+    if min(args.rows, args.batch_size, args.payload_bytes, args.trials) < 1:
+        parser.error("--rows, --batch-size, --payload-bytes and --trials must all be positive")
+    trials = [run(args.rows, args.batch_size, args.payload_bytes) for _ in range(args.trials)]
+    commit_p50 = [trial["commit_latency_ms_p50"] for trial in trials]
+    commit_p95 = [trial["commit_latency_ms_p95"] for trial in trials]
     print(json.dumps({
         "benchmark": "sqlite-wal-multiprocess-reader-contention",
         "sqlite_version": sqlite3.sqlite_version,
         "parameters": vars(args),
-        "scenario": run(args.rows, args.batch_size, args.payload_bytes),
+        "trials": trials,
+        "summary": {
+            "trial_count": len(trials),
+            "commit_latency_ms_p50_median_across_trials": round(statistics.median(commit_p50), 3),
+            "commit_latency_ms_p95_median_across_trials": round(statistics.median(commit_p95), 3),
+            "wal_bytes_pinned_median": int(statistics.median(
+                trial["wal_bytes_while_reader_pinned"] for trial in trials
+            )),
+        },
         "interpretation": (
             "Synthetic cross-process snapshot/checkpoint observation only. Compare "
-            "checkpoint frame counts, not WAL file size alone; repeat on the same host."
+            "checkpoint frame counts, not WAL file size alone; retain per-trial output "
+            "and repeat on the same host/filesystem before drawing conclusions."
         ),
     }, indent=2, sort_keys=True))
 
