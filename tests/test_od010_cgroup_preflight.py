@@ -1,15 +1,27 @@
 """Focused regressions for OD-010 cgroup mount-path attribution."""
+import importlib.util
 from pathlib import Path
 
-from benchmarks.probe_od010_resource_telemetry import (
-    _resolve_cgroup_mount_leaf,
-    _unescape_mountinfo_path,
+_PROBE_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "benchmarks"
+    / "probe_od010_resource_telemetry.py"
 )
+_PROBE_SPEC = importlib.util.spec_from_file_location(
+    "probe_od010_resource_telemetry", _PROBE_PATH
+)
+assert _PROBE_SPEC is not None
+assert _PROBE_SPEC.loader is not None
+_PROBE = importlib.util.module_from_spec(_PROBE_SPEC)
+_PROBE_SPEC.loader.exec_module(_PROBE)
+
+_resolve_cgroup_mount_leaf = _PROBE._resolve_cgroup_mount_leaf
+_unescape_mountinfo_path = _PROBE._unescape_mountinfo_path
 
 
 def test_mountinfo_octal_backslash_decodes_to_one_character() -> None:
-    decoded = _unescape_mountinfo_path(r"/sys/fs/cgroup/team\134worker")
-    assert decoded == "/sys/fs/cgroup/team\\worker"
+    decoded = _unescape_mountinfo_path(r"/sys/fs/cgroup/team\\134worker")
+    assert decoded == "/sys/fs/cgroup/team\\\\worker"
 
 
 def test_membership_at_visible_mount_root_is_not_a_leaf(tmp_path: Path) -> None:
