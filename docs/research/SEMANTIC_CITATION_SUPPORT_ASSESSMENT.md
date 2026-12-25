@@ -59,7 +59,7 @@ python benchmarks/probe_citation_support_calibration.py
 
 The dependency-free probe contains 18 hand-authored English claim/evidence pairs spanning supported, contradicted, insufficient, and adversarial lexical-overlap cases. It compares only a deliberately weak token-overlap candidate detector. The operational disposition is always `needs_review` or `abstain`; the baseline is never permitted to auto-verify a claim.
 
-The probe reports candidate count, false candidate-support count, and the absence of contradiction detection. It is a negative-control demonstration of why lexical overlap is not semantic entailment, not a model benchmark and not evidence of production answer quality.
+The probe was executed with the Python tool against the exact 18-case fixture. It produced 13 lexical candidates, of which 8 were false candidate-supports (contradicted or insufficient); it detected 0 of 7 contradictions. The five positive examples were all surfaced as candidates, but the same threshold also surfaced every direct contradiction plus one unit-mismatch insufficient case. This is a deliberately stark negative control: token overlap is not semantic entailment. It is not a model benchmark and not evidence of production answer quality.
 
 ## Acceptance gates before implementation
 
