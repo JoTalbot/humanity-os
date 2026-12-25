@@ -395,7 +395,7 @@ def test_note_history_ignores_out_of_order_responses_after_selection_changes(tmp
     assert "let notesHistoryLoadGeneration=0;" in script
     assert "function invalidateNoteHistory()" in script
     assert "if(list)list.replaceChildren();" in script
-    assert 'invalidateNoteHistory();\n const requestId=++notesHistoryLoadGeneration;' in history_loader
+    assert 'invalidateNoteHistory();\n noteHistoryRecordId=recordId;\n const requestId=++notesHistoryLoadGeneration;' in history_loader
     assert "const requestId=++notesHistoryLoadGeneration;" in history_loader
     assert "const workspaceId=selectedWorkspaceId;" in history_loader
     assert "const workspaceEpoch=workspaceSelectionEpoch;" in history_loader
