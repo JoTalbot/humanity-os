@@ -8,7 +8,7 @@ import argparse
 import multiprocessing
 import sqlite3
 import tempfile
-from pathlib import Path
+import pathlib
 
 
 SCHEMA = """
@@ -145,7 +145,7 @@ def run_contention(rounds: int = 12) -> dict[str, int]:
     revoke_wins = 0
     with tempfile.TemporaryDirectory(prefix="outbox-revocation-") as directory:
         for index in range(rounds):
-            database = str(Path(directory) / f"race-{index}.sqlite")
+            database = str(pathlib.Path(directory) / f"race-{index}.sqlite")
             initialize(database)
             start = context.Event()
             results = context.Queue()
@@ -197,7 +197,7 @@ def run_contention(rounds: int = 12) -> dict[str, int]:
 def run_probe() -> list[str]:
     traces: list[str] = []
     with tempfile.TemporaryDirectory(prefix="outbox-linearization-") as directory:
-        database = Path(directory) / "ordered.sqlite"
+        database = pathlib.Path(directory) / "ordered.sqlite"
 
         initialize(database)
         revoke(database)
@@ -208,7 +208,7 @@ def run_probe() -> list[str]:
         assert state["events"] == ["revoked"]
         traces.append("revoke -> claim: rejected, no attempt/event")
 
-        database = Path(directory) / "claim-first.sqlite"
+        database = pathlib.Path(directory) / "claim-first.sqlite"
         initialize(database)
         assert claim(database) is True
         revoke(database)
