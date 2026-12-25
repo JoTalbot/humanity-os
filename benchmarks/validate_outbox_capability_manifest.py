@@ -64,9 +64,13 @@ def validate(record: dict[str, Any]) -> list[str]:
     skew = record["max_submission_clock_skew_seconds"]
     if isinstance(skew, bool) or not isinstance(skew, int) or skew < 0:
         errors.append("max_submission_clock_skew_seconds must be a non-negative integer")
-    elif isinstance(margin, int) and not isinstance(margin, bool) and margin >= 0:
-        if isinstance(retention, int) and not isinstance(retention, bool) and margin + skew >= retention:
-            errors.append("safety margin plus submission clock skew must be smaller than the retention lower bound")
+    if (
+        isinstance(skew, int) and not isinstance(skew, bool) and skew >= 0
+        and isinstance(margin, int) and not isinstance(margin, bool) and margin >= 0
+        and isinstance(retention, int) and not isinstance(retention, bool)
+        and margin + skew >= retention
+    ):
+        errors.append("safety margin plus submission clock skew must be smaller than the retention lower bound")
 
     if not isinstance(record["capability_state"], str) or record["capability_state"] not in STATES:
         errors.append(f"capability_state must be one of: {', '.join(sorted(STATES))}")
