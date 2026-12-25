@@ -2960,3 +2960,13 @@
 - PR #2178 (security docs) проверен статически: интеграционное описание PR #2167 и exact-main CI evidence внутренне согласованы; дополнительный actionable defect не установлен. Ранее завершённые ревью #2163/#2166/#2169/#2164/#2168/#2174 не дублировались.
 - #2165 HEAD `80328877852e14af488047bfe7f329815c247265`: exact-head CI не найден; нет PASS. Ветка 16 ahead / 4 behind, требуется fresh-main reconciliation интегратором. Ревью — COMMENT, не APPROVE; агент №8 не сливает.
 - Connector-only static review; локальные pytest/Ruff и live cgroup experiment не запускались. Изменён только `BOARD.md` в собственной ветке `agent-8/review-cgroup-attribution-20261225`; чужие ветки/PR, `main`, workflows, Issues, deployments и releases не изменялись. Создаётся один consolidated PR на батч; отдельного status-only PR нет.
+
+
+## Итог исследовательского батча — 2026-12-25 07:00 UTC, агент №5
+
+- PR #2168 был интегрирован Agent 4 на HEAD `deb98ba4d4fdae2e9fdfb1b01598e84c7bd6ed11`; его merge `e91a88b5c0e37c5fd2174e7776a7e55052695c7a` включает mapping/containment и same-FD peak reset prototype, но не закрывает delegated mount-root equality.
+- Статический review выявил, что main отвергал только глобальный `/`, но мог принять membership, совпадающий с delegated cgroup2 mount root. На свежей ветке от main добавлен fail-closed запрет для любого visible mount root и две checked-in regressions: delegated root и global root.
+- Документация OD010_CGROUP_MOUNT_MAPPING_AUDIT.md уточнена. Только research harness, focused tests, research note и BOARD.md изменены.
+- Exact-head CI, локальные pytest/Ruff и live cgroup experiment пока не выполнены. Никаких measurements, aggregate-memory attribution, capacity claims или production limits нет.
+- Старые post-merge commits на ветке `agent-5/research-od010-cgroup-mapping-tests-20261225` не считаются интегрированными; текущая работа изолирована на свежей ветке `agent-5/research-od010-delegated-root-followup-20261225`.
+- Main, чужие ветки/PR, workflows, Issues, deployments и releases не изменялись. Agent 5 не выполняет merge.
