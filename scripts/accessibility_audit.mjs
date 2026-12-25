@@ -1119,6 +1119,64 @@ async function verifyNotesBulkExport() {
   console.log("Browser Notes bulk-export regression passed: filtered two-page export, exact note content/metadata, repeated-cursor, malformed-page, and later-page failure and workspace-reselection/no-download cases.");
 }
 
+
+async function verifyOriginalSourceDownloadSignOut() {
+  const fixture = {
+    id: "original-download-fixture",
+    filename: "private-source.pdf",
+    media_type: "application/pdf",
+    character_count: 12,
+    content_hash: "fixture-sha256",
+    chunks: [],
+    source: { parser: "pypdf", parser_version: "fixture", page_count: 1, source_locators: [] }
+  };
+  await page.route("**/v1/documents?limit=50", async route => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) });
+  });
+  await page.route("**/v1/documents/original-download-fixture", async route => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture) });
+  });
+  let releaseSource;
+  const pendingSource = new Promise(resolve => { releaseSource = resolve; });
+  let signalRequestStarted;
+  const requestStarted = new Promise(resolve => { signalRequestStarted = resolve; });
+  await page.route("**/v1/documents/original-download-fixture/source", async route => {
+    signalRequestStarted();
+    await pendingSource;
+    await route.fulfill({ status: 200, contentType: "application/pdf", body: Buffer.from("%PDF-private-fixture") });
+  });
+
+  await page.locator('[data-tab="documents"]').click();
+  const documentCard = page.locator("#documents-list article").filter({ hasText: fixture.filename });
+  await documentCard.waitFor({ state: "visible" });
+  await documentCard.getByRole("button", { name: "Open source" }).click();
+  await page.locator("#document-source-view").waitFor({ state: "visible" });
+  const downloads = [];
+  const onDownload = download => downloads.push(download);
+  page.on("download", onDownload);
+  await page.locator("#download-original-source").click();
+  await requestStarted;
+
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  const sourceResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/original-download-fixture/source"
+  );
+  releaseSource();
+  await sourceResponse;
+  await page.waitForTimeout(150);
+  page.off("download", onDownload);
+  const status = await page.locator("#status-message").innerText();
+  if (downloads.length !== 0 || status.includes("Original source downloaded.")) {
+    throw new Error("A pending original-source response triggered a private download after sign-out.");
+  }
+
+  await page.unroute("**/v1/documents/original-download-fixture/source");
+  await page.unroute("**/v1/documents/original-download-fixture");
+  await page.unroute("**/v1/documents?limit=50");
+  console.log("Browser original-source download regression passed: a response released after sign-out cannot download private source bytes or announce success.");
+}
+
 async function verifyBinaryDocumentUpload() {
   const input = page.locator("#document-binary-file");
   const button = page.locator("#upload-binary-document");
@@ -1194,7 +1252,7 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
-    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); }
+    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownloadSignOut(); }
     if (tab === "notes") await verifyNotesBulkExport();
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");
