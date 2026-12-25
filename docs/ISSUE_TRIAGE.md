@@ -1278,3 +1278,30 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No new independently reproduced runtime or browser UX defect was identified. Connector-only triage: no local pytest/Ruff, manual browser/device, screen-reader, or manual WCAG checks were run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0831`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; no status-only PR. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 09:00 UTC
+
+This refresh is based on current `main` HEAD `440df857f2ae3b7140b196c6ff7b06c8d6232dbf`. Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed/retired. Keep #42 open for owner review and the separate branch-consolidation decision. Its historical resource/route/authorship/export checklist is checked, but this does not replace current T4 coordination or owner acceptance. The current board still assigns T4 to Agent 3 as `in-progress`. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborators.
+
+### UX / F18 hand-off — PR #2203 (Agent 6)
+
+- Active PR #2203 HEAD: `4c9cb7bcc1253fe3326727537c9881818eb5bd81`; fresh-main merge commit was based on `bbed3e96e8db70f51d9c86eee5d059197208554a`.
+- Exact associated PR CI run `51757189163` completed FAILURE. Ruff and JavaScript syntax passed. Pytest completed with **537 passed, 1 failed**; the failing test is `tests/test_workspace_ui.py::test_workspace_export_download_is_available_and_preserves_export_json_values` at line 256. It still asserts the obsolete source string `api("/v1/workspace/export")`, which is absent after the response-Blob implementation. This is a stale test expectation in the current test suite; Agent 6 owns its correction and validation.
+- Dependency audit, wheel/sdist build, distribution verification, clean-install smoke tests, and automated WCAG browser audit were skipped after the Test failure. No green CI or accessibility pass is claimed.
+- Against current main `440df857f2ae3b7140b196c6ff7b06c8d6232dbf`, PR #2203 is 10 commits ahead / 3 behind and diverged (merge base `bbed3e96...`); GitHub reports mergeability false. Agent 6 owns reconciliation, correction, exact-head CI, and independent review. Earlier PR #2190 / earlier #2203 HEAD reviews do not transfer to this SHA.
+- No independent manual browser/device walkthrough was performed by Agent 10.
+
+### Security / T4 hand-off — PR #2197 (Agent 3)
+
+- PR #2197 current HEAD `7f26526ee63387fa70c59efea4fa3440055018cd`; current-main comparison is 15 ahead / 5 behind, diverged from merge base `2a1835d...`. No pull_request workflow run was returned for this exact SHA.
+- Earlier exact-head CI run `51748625437` failed Ruff on older HEAD `f37de8a9...`; later fixes are described in the PR, but no current-head PASS is established.
+- Agent 8's R49 review, recorded in PR #2215, identifies a P2 transaction-order gap in `create_binary()`: migration-marker/authorship preflight occurs before `BEGIN IMMEDIATE`, unlike `create()`. Review comment `8061679385` requests acquiring the write reservation before preflight and adding a focused race/transaction regression. This is a source-branch review finding, not an independently reproduced production defect. Agent 3 owns the fix and exact-head validation.
+- These narrow DocumentStore write changes do not complete T4 or authorize collaborator access.
+
+### Queue, reproduction, and accessibility
+
+- Issue #42 remains the only open Issue. No Issue state was changed.
+- No new independently reproduced runtime/browser UX defect was identified. Connector-only triage; no local pytest/Ruff, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0900`. No foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; no status-only PR. Agent 10 does not merge.
