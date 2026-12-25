@@ -815,8 +815,8 @@ async function verifyNotesHistoryRace() {
     throw new Error("A pending history response changed the list after the History panel was closed.");
   }
 
-  // A workspace change invalidates a pending response even if the History panel
-  // remains mounted while the owner signs out and selects the workspace again.
+  // Leaving a workspace invalidates its pending History response. Resolve it
+  // after sign-out, then select a distinct workspace through the actual chooser.
   await cards.nth(0).getByRole("button", { name: "History" }).click();
   await waitForCaptured(6);
   const historyBeforeWorkspaceSwitch = await historyList.textContent();
@@ -826,29 +826,31 @@ async function verifyNotesHistoryRace() {
   });
   await page.locator("#logout-button").click();
   await page.locator("#login-view").waitFor({ state: "visible" });
+  releases[5]();
+  await workspaceStaleResponse;
+  if (await historyList.textContent() !== historyBeforeWorkspaceSwitch ||
+      await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
+    throw new Error("A history response from the signed-out workspace changed its retained History content.");
+  }
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   if (!(await page.locator("#workspace-select-view").isVisible())) {
     throw new Error("Notes history workspace-switch regression requires the login flow to present workspace selection.");
   }
-  if (await page.locator("#workspace-select-view").isVisible()) {
-    const previousWorkspaceId = capturedWorkspaceIds[5];
-    const alternateWorkspaceId = await page.locator("#workspace-choice option").evaluateAll(options => {
-      const alternate = options.find(option => option.value !== previousWorkspaceId);
-      return alternate ? alternate.value : null;
-    });
-    if (!alternateWorkspaceId) throw new Error("Notes history workspace-switch regression requires a second selectable workspace; no alternate workspace was available.");
-    await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
-    const selectedWorkspaceId = await page.locator("#workspace-choice").inputValue();
-    if (selectedWorkspaceId !== alternateWorkspaceId || selectedWorkspaceId === previousWorkspaceId) {
-      throw new Error("Notes history workspace-switch regression did not select a distinct workspace.");
-    }
-    await page.locator("#workspace-select-form button[type='submit']").click();
+  const previousWorkspaceId = capturedWorkspaceIds[5];
+  const alternateWorkspaceId = await page.locator("#workspace-choice option").evaluateAll(options => {
+    const alternate = options.find(option => option.value !== previousWorkspaceId);
+    return alternate ? alternate.value : null;
+  });
+  if (!alternateWorkspaceId) throw new Error("Notes history workspace-switch regression requires a second selectable workspace; no alternate workspace was available.");
+  await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
+  const selectedWorkspaceId = await page.locator("#workspace-choice").inputValue();
+  if (selectedWorkspaceId !== alternateWorkspaceId || selectedWorkspaceId === previousWorkspaceId) {
+    throw new Error("Notes history workspace-switch regression did not select a distinct workspace.");
   }
+  await page.locator("#workspace-select-form button[type='submit']").click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
-  releases[5]();
-  await workspaceStaleResponse;
   if (await historyList.textContent() !== historyBeforeWorkspaceSwitch ||
       await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
     throw new Error("A history response from the previous workspace changed the selected workspace history.");
