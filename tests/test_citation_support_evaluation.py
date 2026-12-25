@@ -1,9 +1,26 @@
 """Focused tests for the dependency-free citation-support evaluation scorer."""
+import importlib.util
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
-from benchmarks.evaluate_citation_support_labels import load_rows, score
+BENCHMARK_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "benchmarks"
+    / "evaluate_citation_support_labels.py"
+)
+SPEC = importlib.util.spec_from_file_location(
+    "_citation_support_evaluation", BENCHMARK_PATH
+)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError("could not load citation-support evaluator")
+EVALUATOR = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = EVALUATOR
+SPEC.loader.exec_module(EVALUATOR)
+load_rows = EVALUATOR.load_rows
+score = EVALUATOR.score
 
 
 def _row(case_id, gold, predicted, confidence=None):
@@ -79,7 +96,7 @@ def test_load_rows_bounds_total_input_bytes(tmp_path, monkeypatch):
     path = tmp_path / "labels.jsonl"
     path.write_bytes(b"x" * 33)
     monkeypatch.setattr(
-        "benchmarks.evaluate_citation_support_labels.MAX_DATASET_BYTES",
+        EVALUATOR.MAX_DATASET_BYTES,
         32,
     )
 
@@ -92,7 +109,7 @@ def test_load_rows_bounds_record_count(tmp_path, monkeypatch):
     row = _row("1", "supported", "supported")
     path.write_text(json.dumps(row) + "\n" + json.dumps(row | {"case_id": "2"}))
     monkeypatch.setattr(
-        "benchmarks.evaluate_citation_support_labels.MAX_RECORDS",
+        EVALUATOR.MAX_RECORDS,
         1,
     )
 
