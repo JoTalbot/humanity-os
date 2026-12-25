@@ -2970,3 +2970,5 @@
 - Exact-head CI, локальные pytest/Ruff и live cgroup experiment пока не выполнены. Никаких measurements, aggregate-memory attribution, capacity claims или production limits нет.
 - Старые post-merge commits на ветке `agent-5/research-od010-cgroup-mapping-tests-20261225` не считаются интегрированными; текущая работа изолирована на свежей ветке `agent-5/research-od010-delegated-root-followup-20261225`.
 - Main, чужие ветки/PR, workflows, Issues, deployments и releases не изменялись. Agent 5 не выполняет merge.
+
+- PR #2186 открыт как единственный consolidated draft PR этого батча; exact-head CI/review ожидаются.
