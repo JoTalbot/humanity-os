@@ -140,3 +140,70 @@ def test_memory_peak_no_op_reset_is_not_accepted():
     assert peak_before == 200
     assert reset_value == 200
     assert reset is False
+
+
+def test_cgroup_membership_equal_to_delegated_mount_root_is_not_a_leaf(tmp_path):
+    mount_point = tmp_path / "delegated"
+    mount_point.mkdir()
+    mountinfo = _mountinfo_line("/delegated/tenant", mount_point)
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf(
+        "/delegated/tenant", mountinfo
+    )
+
+    assert resolved is None
+    assert status == "current-process-is-in-visible-cgroup-root-not-a-dedicated-leaf"
+
+
+def test_cgroup_membership_equal_to_global_mount_root_is_not_a_leaf(tmp_path):
+    mount_point = tmp_path / "cgroup"
+    mount_point.mkdir()
+    mountinfo = _mountinfo_line("/", mount_point)
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf("/", mountinfo)
+
+    assert resolved is None
+    assert status == "current-process-is-in-visible-cgroup-root-not-a-dedicated-leaf"
+
+
+
+def test_cgroup_membership_with_multiple_distinct_mount_views_is_ambiguous(tmp_path):
+    first_mount = tmp_path / "first"
+    second_mount = tmp_path / "second"
+    first_leaf = first_mount / "tenant" / "worker"
+    second_leaf = second_mount / "delegated" / "tenant" / "worker"
+    first_leaf.mkdir(parents=True)
+    second_leaf.mkdir(parents=True)
+    mountinfo = "\n".join(
+        (
+            _mountinfo_line("/delegated", first_mount),
+            _mountinfo_line("/", second_mount),
+        )
+    )
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf(
+        "/delegated/tenant/worker", mountinfo
+    )
+
+    assert resolved is None
+    assert status == "cgroup-v2-membership-maps-to-multiple-visible-leaves"
+
+
+def test_visible_mount_root_invalidates_other_valid_mount_view(tmp_path):
+    root_view = tmp_path / "root-view"
+    mapped_view = tmp_path / "mapped-view"
+    root_view.mkdir()
+    (mapped_view / "delegated" / "tenant").mkdir(parents=True)
+    mountinfo = "\n".join(
+        (
+            _mountinfo_line("/delegated/tenant", root_view),
+            _mountinfo_line("/", mapped_view),
+        )
+    )
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf(
+        "/delegated/tenant", mountinfo
+    )
+
+    assert resolved is None
+    assert status == "current-process-is-in-visible-cgroup-root-not-a-dedicated-leaf"
