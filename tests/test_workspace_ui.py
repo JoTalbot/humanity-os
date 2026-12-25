@@ -128,6 +128,21 @@ def test_notes_search_ignores_stale_out_of_order_responses(tmp_path):
 
 
 
+def test_notes_history_ignores_stale_response_after_delete_and_workspace_change(tmp_path):
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    script = (root / "src" / "humanity_os" / "static" / "app.js").read_text()
+    browser_audit = (root / "scripts" / "accessibility_audit.mjs").read_text()
+
+    assert "let notesHistoryLoadGeneration = 0" in script
+    assert "requestId===notesHistoryLoadGeneration" in script
+    assert "workspaceEpoch===workspaceSelectionEpoch" in script
+    assert "notesHistoryLoadGeneration+=1" in script
+    assert "async function verifyNotesHistoryDeleteRace()" in browser_audit
+    assert "Deleted note history response reopened the panel." in browser_audit
+
+
 def test_notes_search_keyboard_shortcut_is_discoverable_and_ignores_editable_controls(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
