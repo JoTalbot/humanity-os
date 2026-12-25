@@ -642,11 +642,14 @@ async function verifyNotesHistoryRace() {
       })
     });
   });
+  // Set the query without scheduling the debounced input handler, then re-enter
+  // Notes to invoke loadNotes() synchronously and establish deterministic fixtures.
+  await search.evaluate(element => { element.value = "history race fixture"; });
   const listResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "history race fixture";
   });
-  await search.fill("history race fixture");
+  await page.locator('[data-tab="notes"]').click();
   if (!(await listResponse).ok()) throw new Error("Could not establish Notes history race fixtures.");
 
   const captured = [];
