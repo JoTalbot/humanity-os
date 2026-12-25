@@ -18,6 +18,18 @@ The telemetry harness verifies reset readback against pre-reset `memory.current`
 
 The fail-closed membership/mount-root preflight is implemented in the merged research harness (PR #2156). The mountinfo octal escape decoder was corrected and regression-covered in merged PR #2160. These are harness safeguards, not evidence that a dedicated-cgroup experiment has been executed.
 
+## Additional fail-closed gates discovered during review
+
+The merged membership preflight is a necessary mapping check, but static inspection of the merged implementation found three remaining attribution gaps. Until the corresponding fixes are merged and validated, **do not treat an explicitly configured peak path as sufficient evidence of a dedicated experiment leaf**.
+
+1. **Delegated mount-root equality.** The merged resolver rejects membership equal to the global mount root `/`, but a non-root delegated mount root can still map to an empty relative path and be accepted as the leaf. Reject `membership == mount_root` for every visible cgroup2 mount, not only when the mount root is `/`. Linux documents that cgroup namespaces expose a namespace root as the filesystem root and that delegated sub-hierarchies can be organized beneath a delegation boundary. See [cgroup v2: namespaces and delegation](https://docs.kernel.org/admin-guide/cgroup-v2.html). PRs #2162 and #2165 propose delegated-root rejection; the separate mapping-test PR #2168 should include the same regression before these changes are consolidated.
+
+2. **Same-file-descriptor peak reset.** The merged harness resets `memory.peak` through `Path.write_text()` and reads it back through a separate `Path.read_text()`; those operations open different file descriptors. The kernel specifies that a reset affects subsequent reads through the same file descriptor. Therefore, this sequence does not establish the reset window it claims to verify. Keep one `r+` handle open across pre-reset read, write, readback, workload, and final peak read. PR #2168 contains a same-handle prototype and fake-handle regressions; until integrated, mark reset verification unavailable rather than attributing aggregate peak memory.
+
+3. **Exclusive leaf membership.** Matching the harness path to a cgroup leaf does not prove that the leaf contains only the harness or that it has no descendants. A shared process or descendant can contaminate the aggregate high-water mark; resetting it can erase unrelated history. Require a point-in-time check of `cgroup.procs` and `cgroup.stat` (`nr_descendants == 0` and `nr_dying_descendants == 0`) before reset, while documenting the remaining time-of-check/time-of-use race. PR #2164 proposes this isolation preflight. A disposable leaf and operator-controlled membership stability remain required.
+
+These are research-harness attribution defects, not production-runtime findings. The PRs above are open proposals, not merged guarantees. Do not run a full matrix with aggregate-memory attribution enabled until the three gates are reconciled into one reviewed implementation and exact-head CI passes.
+
 ## Execution and interpretation
 
 - Run the same harness revision for both runtimes in the same disposable leaf, preferably as separate recorded experiment groups so that each group has a clean, independently verified high-water reset.
