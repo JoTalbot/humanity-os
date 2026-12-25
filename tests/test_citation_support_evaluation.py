@@ -35,7 +35,6 @@ def _row(case_id, gold, predicted, confidence=None):
         row["confidence"] = confidence
     return row
 
-
 def test_score_reports_false_support_contradiction_misses_and_abstention():
     rows = [
         _row("1", "supported", "supported", 0.9),
@@ -55,7 +54,6 @@ def test_score_reports_false_support_contradiction_misses_and_abstention():
     assert result["case_count"] == 5
     assert result["calibration_ece"] == pytest.approx(0.45)
 
-
 def test_load_rows_rejects_duplicate_case_ids(tmp_path):
     path = tmp_path / "labels.jsonl"
     row = _row("duplicate", "supported", "supported")
@@ -66,7 +64,6 @@ def test_load_rows_rejects_duplicate_case_ids(tmp_path):
 
     with pytest.raises(ValueError, match="unique"):
         load_rows(path)
-
 
 def test_load_rows_rejects_duplicate_json_keys_at_any_depth(tmp_path):
     path = tmp_path / "labels.jsonl"
@@ -79,8 +76,6 @@ def test_load_rows_rejects_duplicate_json_keys_at_any_depth(tmp_path):
     with pytest.raises(ValueError, match="duplicate object key"):
         load_rows(path)
 
-
-
 def test_load_rows_preserves_unicode_line_separator_inside_json_string(tmp_path):
     path = tmp_path / "labels.jsonl"
     row = _row("1", "supported", "supported")
@@ -90,7 +85,6 @@ def test_load_rows_preserves_unicode_line_separator_inside_json_string(tmp_path)
     loaded = load_rows(path)
 
     assert loaded[0]["note"] == "first line\u2028second line"
-
 
 def test_load_rows_rejects_non_standard_json_constants(tmp_path):
     path = tmp_path / "labels.jsonl"
@@ -103,7 +97,6 @@ def test_load_rows_rejects_non_standard_json_constants(tmp_path):
     with pytest.raises(ValueError, match="non-standard JSON constant"):
         load_rows(path)
 
-
 def test_load_rows_bounds_total_input_bytes(tmp_path, monkeypatch):
     path = tmp_path / "labels.jsonl"
     path.write_bytes(b"x" * 33)
@@ -111,7 +104,6 @@ def test_load_rows_bounds_total_input_bytes(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="byte limit"):
         load_rows(path)
-
 
 def test_load_rows_bounds_record_count(tmp_path, monkeypatch):
     path = tmp_path / "labels.jsonl"
@@ -121,7 +113,6 @@ def test_load_rows_bounds_record_count(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="record limit"):
         load_rows(path)
-
 
 def test_load_rows_rejects_confidence_on_abstention(tmp_path):
     path = tmp_path / "labels.jsonl"
@@ -133,7 +124,6 @@ def test_load_rows_rejects_confidence_on_abstention(tmp_path):
     with pytest.raises(ValueError, match="abstentions"):
         load_rows(path)
 
-
 def test_score_requires_one_frozen_method_version():
     rows = [
         _row("1", "supported", "supported"),
@@ -143,7 +133,6 @@ def test_score_requires_one_frozen_method_version():
 
     with pytest.raises(ValueError, match="one frozen method_version"):
         score(rows)
-
 
 def test_macro_f1_counts_a_class_with_no_predictions_as_zero():
     rows = [
@@ -158,8 +147,6 @@ def test_macro_f1_counts_a_class_with_no_predictions_as_zero():
     assert result["per_class"]["contradicted"]["f1"] == 0.0
     assert result["macro_f1"] == 0.1
 
-
-
 def test_load_rows_rejects_empty_source_group_id(tmp_path):
     path = tmp_path / "labels.jsonl"
     row = _row("1", "supported", "supported") | {"source_group_id": " "}
@@ -167,7 +154,6 @@ def test_load_rows_rejects_empty_source_group_id(tmp_path):
 
     with pytest.raises(ValueError, match="source_group_id"):
         load_rows(path)
-
 
 def test_cluster_bootstrap_is_deterministic_and_reports_group_intervals():
     rows = []
@@ -191,7 +177,6 @@ def test_cluster_bootstrap_is_deterministic_and_reports_group_intervals():
     assert first["intervals"]["false_support_rate"]["upper_95"] == pytest.approx(0.5)
     assert first["intervals"]["contradiction_miss_rate"]["lower_95"] == pytest.approx(1.0)
 
-
 def test_cluster_bootstrap_rejects_too_few_independent_groups():
     rows = [
         _row(str(index), "supported", "supported")
@@ -202,13 +187,11 @@ def test_cluster_bootstrap_rejects_too_few_independent_groups():
     with pytest.raises(ValueError, match="at least 10"):
         EVALUATOR.cluster_bootstrap(rows, replicates=100)
 
-
 def test_cluster_bootstrap_rejects_missing_group_metadata():
     rows = [_row(str(index), "supported", "supported") for index in range(10)]
 
     with pytest.raises(ValueError, match="source_group_id"):
         EVALUATOR.cluster_bootstrap(rows, replicates=100)
-
 
 def test_cluster_bootstrap_rejects_invalid_replicate_count():
     rows = [
