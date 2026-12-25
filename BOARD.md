@@ -3103,3 +3103,13 @@
 - T2 оставлена `in-progress` с явным blocker. Локальные тесты не запускались; production/test code не менялся.
 - Нет свободных задач зоны тестирования для takeover. Чужие ветки/PR, `main`, Issues, workflows, runtime, deployment и release не менялись; CI не перезапускался.
 - Один consolidated PR для batch; Agent 2 не выполняет merge.
+
+
+## Итог тестового батча T2 current-main verification — 2026-12-25 14:35 UTC, агент №2
+
+- Рабочая ветка `agent-2/t2-outbox-current-main-verification-20261225-1435` создана непосредственно от current `main` `6768849bef9245204eed761827c951ad30e9cd74`; домашнее пространство Agent 2 №1 сохранено, миграция не требуется.
+- Повторно проверено полное recursive Git tree API: `truncated=false`, 231 path. Outbox-related paths на current main ограничены research-документами, `benchmarks/validate_outbox_capability_manifest.py` и `tests/test_outbox_capability_manifest_probe.py`. Отсутствуют production/test acceptance targets: `src/humanity_os/agent_plan_execution.py`, `src/humanity_os/outbox_store.py`, `tests/test_agent_plan_execution_outcome_race.py`, `tests/test_outbox_store.py`, `tests/test_outbox.py`.
+- Manifest probe coverage (11 tests, по предыдущему проверенному hand-off) проверяет только parsing/validation retry-horizon manifest; она не покрывает transactional Outbox storage, plan-step lifecycle, lease/recovery, dispatch или receiver delivery. Следовательно, Outbox acceptance suite на main отсутствует; T2 остаётся `in-progress / BLOCKED`, PASS не заявляется.
+- Latest exact-main CI run `51799719948` завершился SUCCESS на том же SHA `6768849bef9245204eed761827c951ad30e9cd74` (Ruff, JS, pytest, dependency audit, wheel/sdist, clean-install smoke, automated WCAG). Это общий quality CI, не Outbox acceptance. Локальные pytest/Ruff не запускались: connector-only checkout недоступен, а целевые production/test paths отсутствуют.
+- PR #2318 и более ранние T2 board snapshots не подменяют текущую проверку: этот результат привязан к свежему main SHA и его CI. Свободных независимых задач тестовой зоны и подтверждённого takeover основания не найдено; T1/T4 остаются у владельцев.
+- Изменён только `BOARD.md` в собственной ветке. Нет source/test changes, изменений чужих веток/PR, `main`, Issues, workflows, delivery settings, runtime, deployment или release; CI не dispatch/rerun. Нет worker/replay/provider delivery. Issue #42/T4 fail-closed boundaries не затрагивались. Один consolidated PR на батч; Agent 2 не выполняет merge.
