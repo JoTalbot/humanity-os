@@ -233,66 +233,94 @@ def cgroup_peak_preflight(
         return None, "cgroup-v2-membership-or-mount-resolution-failed"
 
 
+def _read_peak_fd(handle) -> int:
+    """Read memory.peak through an already-open descriptor."""
+    handle.seek(0)
+    return int(handle.read().strip())
+
+
+def _reset_peak_fd(handle, before_current: int) -> tuple[int, int, bool]:
+    """Reset and verify memory.peak through one persistent file descriptor."""
+    peak_before = _read_peak_fd(handle)
+    handle.seek(0)
+    handle.write("0")
+    handle.flush()
+    # cgroup v2 scopes memory.peak reset state to this same open FD.
+    peak_reset_value = _read_peak_fd(handle)
+    verified = (
+        before_current >= 0
+        and peak_before >= 0
+        and peak_reset_value >= 0
+        and peak_reset_value <= before_current
+        and peak_reset_value < peak_before
+    )
+    return peak_before, peak_reset_value, verified
+
+
 def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict[str, object]:
-    peak_file, preflight_reason = cgroup_peak_preflight()
+    attribution = cgroup_peak_preflight()
+    peak_file, preflight_reason = attribution
+    current_file = peak_file.with_name("memory.current") if peak_file else None
+    peak_handle = None
     before_current = None
     peak_reset = False
     peak_reset_value = None
     peak_before = None
-    if peak_file:
-        current_file = peak_file.with_name("memory.current")
-        try:
-            before_current = current_file.read_text().strip()
-            peak_before = int(peak_file.read_text().strip())
-        except (OSError, ValueError):
-            pass
-        # Reset only after the process-membership and mount-root preflight.
-        # This still requires an operator-created disposable, exclusive leaf.
-        if peak_file:
-            try:
-                # A successful write and a value <= the old high-water mark
-                # are not proof of reset: a no-op could return the old peak.
-                # Require the readback to be bounded by the pre-reset live
-                # usage sample and strictly below the prior high-water mark.
-                if peak_before is not None and before_current is not None:
-                    peak_file.write_text("0")
-                    peak_reset_value = int(peak_file.read_text().strip())
-                    peak_reset = (
-                        peak_reset_value <= int(before_current)
-                        and peak_reset_value < peak_before
-                    )
-            except (OSError, ValueError):
-                pass
-
-    started = time.perf_counter()
-    start_barrier = threading.Barrier(workers + 1)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [
-            pool.submit(
-                run_one, runtime, f"concurrency-{workers}", raw, repeat * workers + index,
-                start_barrier,
-            )
-            for index in range(workers)
-        ]
-        try:
-            # Every worker has written its input file and is waiting immediately
-            # before subprocess launch. Release them together to maximize overlap.
-            start_barrier.wait(timeout=60)
-        except threading.BrokenBarrierError:
-            pass
-        results = [future.result() for future in futures]
-    elapsed = (time.perf_counter() - started) * 1000
-
     peak = None
     after_current = None
-    if peak_file:
+
+    if peak_file and current_file:
         try:
-            peak = int(peak_file.read_text().strip())
-            current_file = peak_file.with_name("memory.current")
-            if current_file.exists():
-                after_current = current_file.read_text().strip()
+            # Keep this descriptor open through reset, workload, and final read.
+            # memory.peak's high-water reset is per-FD, not per pathname.
+            before_current = int(current_file.read_text(encoding="ascii").strip())
+            peak_handle = peak_file.open("r+", encoding="ascii")
+            peak_before, peak_reset_value, peak_reset = _reset_peak_fd(
+                peak_handle, before_current
+            )
         except (OSError, ValueError):
-            pass
+            if peak_handle is not None:
+                peak_handle.close()
+                peak_handle = None
+
+    try:
+        started = time.perf_counter()
+        start_barrier = threading.Barrier(workers + 1)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [
+                pool.submit(
+                    run_one,
+                    runtime,
+                    f"concurrency-{workers}",
+                    raw,
+                    repeat * workers + index,
+                    start_barrier,
+                )
+                for index in range(workers)
+            ]
+            try:
+                # Every worker has written its input file and is waiting immediately
+                # before subprocess launch. Release them together to maximize overlap.
+                start_barrier.wait(timeout=60)
+            except threading.BrokenBarrierError:
+                pass
+            results = [future.result() for future in futures]
+        elapsed = (time.perf_counter() - started) * 1000
+
+        if peak_handle is not None:
+            try:
+                # This final observation must use the descriptor that was reset.
+                peak = _read_peak_fd(peak_handle)
+                after_current = int(
+                    current_file.read_text(encoding="ascii").strip()
+                )
+            except (OSError, ValueError):
+                peak = None
+                peak_reset = False
+    finally:
+        if peak_handle is not None:
+            peak_handle.close()
+
     process_peaks = [
         {
             "peak_rss_bytes": int(item["peak_rss_bytes"]),
@@ -304,6 +332,16 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         and isinstance(item.get("peak_rss_raw"), (int, float))
         and isinstance(item.get("peak_rss_raw_unit"), str)
     ]
+    reset_reason = (
+        "verified-reset-readback-below-prior-peak-and-pre-reset-current"
+        if peak_reset and peak is not None
+        else (
+            preflight_reason
+            if peak_file is None
+            else "reset-or-same-fd-final-read-unverified"
+        )
+    )
+    attributable_peak = peak if peak_reset and peak is not None else None
     return {
         "runtime": runtime,
         "workers": workers,
@@ -313,20 +351,16 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         "completed": len(results),
         "process_peak_rss": process_peaks,
         "cgroup_memory_peak_bytes": peak,
+        "cgroup_memory_peak_attributable_bytes": attributable_peak,
         "cgroup_memory_peak_before_bytes": peak_before,
         "cgroup_peak_preflight": preflight_reason,
-        "cgroup_peak_reset_succeeded": peak_reset,
+        "cgroup_peak_reset_succeeded": bool(peak_reset and peak is not None),
         "cgroup_peak_reset_value_bytes": peak_reset_value,
-        "cgroup_peak_reset_reason": (
-            "verified-reset-readback-below-prior-peak-and-pre-reset-current"
-            if peak_reset else (
-                "reset-not-requested" if not os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
-                else "reset-unverified-or-baseline-unavailable"
-            )
-        ),
+        "cgroup_peak_reset_reason": reset_reason,
         "cgroup_peak_scope": (
-            "dedicated-cgroup-experiment" if peak_reset
-            else "not-attributable-without-verified-cgroup-membership-and-reset"
+            "verified-current-process-cgroup-leaf"
+            if attributable_peak is not None
+            else "lifetime-high-water-mark-not-attributable"
         ),
         "cgroup_memory_current_before_bytes": before_current,
         "cgroup_memory_current_after_bytes": after_current,
