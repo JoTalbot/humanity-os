@@ -152,7 +152,7 @@ def test_cgroup_membership_rejects_delegated_mount_root_as_experiment_leaf(tmp_p
     )
 
     assert resolved is None
-    assert status == "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
+    assert status == "current-process-is-in-visible-cgroup-root-not-a-dedicated-leaf"
 
 
 def test_cgroup_membership_equal_to_delegated_mount_root_is_not_a_leaf(tmp_path):
