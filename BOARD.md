@@ -2970,3 +2970,15 @@
 - Закрыты устаревшие статусы F15/F16/F17: все три PR уже merged в main. F15 #2112 → `34619d5c82cba8bbce9c1c30e05b48ceb38c3c91`, exact-head CI #51694912151 SUCCESS; F16 #2081 → `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`, exact-head CI #51677250811 SUCCESS; F17 #2147 → `f6e676e99ec23eb5738a83217e29b37f5d0de704`, exact-head CI #51724432074 SUCCESS.
 - F17 formal review submissions отсутствуют; для F16 известный COMMENT review был на более раннем code HEAD, поэтому он не обозначен как review финального HEAD. Ручная screen-reader/WCAG приёмка не выполнялась и не заявляется.
 - Текущий main на момент аудита: `c0283d1ca921d3618e9439498e7f2efe8824ff35`. Изменяется только BOARD.md в собственной ветке `agent-6/feature-batch-closeout-20261225-0651`; продуктовый код и тесты не менялись, локальные pytest/Ruff/Playwright недоступны в connector-only среде. Main, чужие ветки/PR, workflows, Issues, deployments и releases не изменялись; CI не dispatch/rerun.
+
+
+| F18 | Сохранять точное тело HTTP-ответа при скачивании workspace backup | новые функции | №6 | done (implementation + focused regressions; exact-head CI/review pending) | `agent-6/feature-workspace-export-byte-preservation-20261225` | pending | Заменён parse/re-serialize путь на authenticated same-origin GET с credentials, no-store и X-Humanity-Workspace; Blob создаётся из response.blob(), поэтому сохраняются точные response-body bytes, включая whitespace, key order и newline. Ошибки API по-прежнему показываются без скачивания; секреты/backup не записываются в browser storage. Добавлен unit source guard и Playwright audit с намеренно нестандартным JSON-formatting fixture, проверкой точного body и 503/no-download. Документация уточняет, что речь о Fetch response-body bytes после content-encoding decoding, не о wire-level compressed bytes. Код и проверки пока не запускались локально; exact-head CI и независимое review pending. Не менялись API/export schema, backend, auth/CSRF policy, main, чужие ветки, Issues, workflows, deployment или releases. |
+
+## Agent 6 batch — workspace export byte preservation (2026-12-25 07:xx UTC)
+- Base: `78358b752b8a82ebbbd60fc5d01b69d802d4af47` (main).
+- Branch: `agent-6/feature-workspace-export-byte-preservation-20261225`.
+- Изменены: `src/humanity_os/static/app.js`, `tests/test_workspace_ui.py`, `scripts/accessibility_audit.mjs`, `docs/WORKSPACE_UI.md`, `BOARD.md`.
+- Реализация сохраняет точное тело ответа export endpoint через Fetch Blob, не parse/stringify; сохраняет same-origin credentials, no-store и выбранный workspace header.
+- Browser regression использует JSON с нестандартным порядком ключей/пробелами и требует byte-for-byte совпадение тела; 503 по-прежнему не создаёт download.
+- Валидация: локальные тесты/Playwright/Ruff не запускались в connector-only среде; exact-head CI и Agent 8 review ожидаются. Никаких PASS не заявляется до получения результатов.
+- Границы: нет backend/API/schema изменений, нет изменений main или чужих веток; Agent 6 не выполняет merge.
