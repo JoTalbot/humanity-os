@@ -12,7 +12,7 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-def fixture_text(*, omit_one=False, attributable=False):
+def fixture_text(*, omit_one=False, attributable=False, invalid_reset=False):
     rows = [{"environment": {"python": "3.x", "node": "v22", "platform": "linux"}}]
     for runtime in MODULE.RUNTIMES:
         rows.append({"startup_baseline": {"runtime": runtime, "samples_ms": [1, 2, 3, 4, 5], "median_ms": 3}})
@@ -29,15 +29,19 @@ def fixture_text(*, omit_one=False, attributable=False):
                 })
         for workers in MODULE.WORKERS:
             for repeat in range(MODULE.REPEATS):
+                reset_value = 9000 if invalid_reset else 7000
                 item = {
                     "runtime": runtime, "workers": workers, "repeat": repeat,
                     "elapsed_ms": 20 + repeat, "accepted": workers, "completed": workers,
                     "process_peak_rss": [{"peak_rss_bytes": 5000 + i} for i in range(workers)],
-                    "cgroup_memory_peak_bytes": 9000 + repeat,
+                    "cgroup_memory_peak_bytes": 9500,
+                    "cgroup_memory_peak_before_bytes": 12000,
+                    "cgroup_memory_current_before_bytes": 8000,
+                    "cgroup_memory_current_after_bytes": 6000,
                     "cgroup_peak_reset_succeeded": attributable,
                     "cgroup_peak_scope": "dedicated-cgroup-experiment" if attributable else "lifetime-high-water-mark-not-attributable",
                     "cgroup_attribution_preflight": MODULE.VERIFIED_PREFLIGHT if attributable else "ambient-cgroup-observation-not-attributable",
-                    "cgroup_peak_reset_value_bytes": 100,
+                    "cgroup_peak_reset_value_bytes": reset_value,
                 }
                 rows.append({"concurrency": item})
     return "\n".join(json.dumps(row) for row in rows)
@@ -55,6 +59,12 @@ class TelemetrySummaryTests(unittest.TestCase):
     def test_ambient_peak_is_never_attributed(self):
         result = MODULE.summarize(fixture_text(attributable=False))
         self.assertTrue(result["dataset_complete"])
+        aggregate = result["concurrency"][0]["aggregate_cgroup_peak_bytes"]
+        self.assertEqual(aggregate["attributable_samples"], 0)
+        self.assertIsNone(aggregate["median"])
+
+    def test_inconsistent_reset_readback_is_never_attributed(self):
+        result = MODULE.summarize(fixture_text(attributable=True, invalid_reset=True))
         aggregate = result["concurrency"][0]["aggregate_cgroup_peak_bytes"]
         self.assertEqual(aggregate["attributable_samples"], 0)
         self.assertIsNone(aggregate["median"])
