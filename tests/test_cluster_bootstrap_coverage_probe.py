@@ -1,15 +1,22 @@
 """Tests for the synthetic cluster-bootstrap coverage probe."""
 import random
+import runpy
+from pathlib import Path
 
 import pytest
 
-from benchmarks.probe_cluster_bootstrap_coverage import (
-    cluster_bootstrap_interval,
-    estimate_prevalence,
-    make_clusters,
-    percentile,
-    simulate_scenario,
+_PROBE = runpy.run_path(
+    str(
+        Path(__file__).resolve().parents[1]
+        / "benchmarks"
+        / "probe_cluster_bootstrap_coverage.py"
+    )
 )
+cluster_bootstrap_interval = _PROBE["cluster_bootstrap_interval"]
+estimate_prevalence = _PROBE["estimate_prevalence"]
+make_clusters = _PROBE["make_clusters"]
+percentile = _PROBE["percentile"]
+simulate_scenario = _PROBE["simulate_scenario"]
 
 
 def test_percentile_interpolates_between_adjacent_values():
@@ -49,7 +56,16 @@ def test_scenario_reports_both_coverage_methods_and_mcse():
         bootstrap_replicates=20,
         seed=17,
     )
-    assert result["cluster_bootstrap_coverage"] in (0.0, 0.125, 0.25, 0.375, 0.5,
-                                                     0.625, 0.75, 0.875, 1.0)
+    assert result["cluster_bootstrap_coverage"] in (
+        0.0,
+        0.125,
+        0.25,
+        0.375,
+        0.5,
+        0.625,
+        0.75,
+        0.875,
+        1.0,
+    )
     assert 0.0 <= result["row_bootstrap_coverage"] <= 1.0
     assert result["cluster_coverage_mcse"] >= 0.0
