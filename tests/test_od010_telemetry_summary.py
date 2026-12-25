@@ -107,7 +107,7 @@ class TelemetrySummaryTests(unittest.TestCase):
         self.assertEqual(first_case["peak_rss_bytes"]["count"], 4)
         first_concurrency = result["concurrency"][0]
         self.assertEqual(first_concurrency["elapsed_ms"]["count"], 4)
-        self.assertEqual(first_concurrency["per_child_peak_rss_bytes"]["count"], 0)
+        self.assertEqual(first_concurrency["per_child_peak_rss_bytes"]["count"], 4)
 
     def test_missing_sample_marks_dataset_incomplete(self):
         result = MODULE.summarize(fixture_text(omit_one=True))
