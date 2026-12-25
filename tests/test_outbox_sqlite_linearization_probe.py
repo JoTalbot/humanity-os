@@ -100,16 +100,12 @@ def test_sigterm_ignoring_workers_are_killed_and_reaped():
 
 
 
-class _CleanupQueue:
+class _CleanupConnection:
     def __init__(self):
         self.closed = False
-        self.joined = False
 
     def close(self):
         self.closed = True
-
-    def join_thread(self):
-        self.joined = True
 
 
 class _CleanupWorker:
@@ -146,10 +142,11 @@ class _CleanupWorker:
 def test_cleanup_failure_for_one_worker_does_not_skip_siblings():
     first = _CleanupWorker(101, terminate_error=True)
     second = _CleanupWorker(102)
-    results = _CleanupQueue()
+    reader = _CleanupConnection()
+    writer = _CleanupConnection()
 
     with pytest.raises(RuntimeError, match="cleanup had"):
-        PROBE["_cleanup_processes"]([first, second], results)
+        PROBE["_cleanup_processes"]([first, second], reader, writer)
 
     assert first.terminate_calls == 1
     assert first.kill_calls == 1
@@ -159,19 +156,20 @@ def test_cleanup_failure_for_one_worker_does_not_skip_siblings():
     assert not second.alive
     assert first.join_calls == 2
     assert second.join_calls == 1
-    assert results.closed and results.joined
+    assert reader.closed and writer.closed
 
 
-def test_cleanup_escalates_after_join_error_and_still_closes_queue():
+def test_cleanup_escalates_after_join_error_and_closes_pipe_endpoints():
     first = _CleanupWorker(201, join_error=True)
     second = _CleanupWorker(202)
-    results = _CleanupQueue()
+    reader = _CleanupConnection()
+    writer = _CleanupConnection()
 
     with pytest.raises(RuntimeError, match="cleanup had"):
-        PROBE["_cleanup_processes"]([first, second], results)
+        PROBE["_cleanup_processes"]([first, second], reader, writer)
 
     assert first.kill_calls == 1
     assert not first.alive
     assert second.terminate_calls == 1
     assert not second.alive
-    assert results.closed and results.joined
+    assert reader.closed and writer.closed
