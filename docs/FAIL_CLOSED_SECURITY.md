@@ -291,9 +291,10 @@ The regression seeds owner and foreign-workspace audit rows, removes the scope
 column after initialization, and verifies denial. This evidence is specific
 to authentication-audit reads and that exact PR HEAD. It does not establish
 audit-write attribution, domain-event isolation, other audit consumers, or
-the complete T4 matrix. The current-main snapshot used for this refresh is
-`0ce5948a43b147acb934b06da144c3225c227da2`; its push CI run
-`51716687977` completed successfully, but that general run is not a substitute
+the complete T4 matrix. The branch was created from the current-main snapshot
+`a7202eb76ca00b6846c916013599bdd12449e69d`. The previously observed main
+snapshot `0ce5948a43b147acb934b06da144c3225c227da2` had general push CI run
+`51716687977` completed successfully; that general run is not a substitute
 for the focused security matrix.
 
 The remaining domain-event, Agent Runtime read/list/export, and Store/resource
