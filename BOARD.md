@@ -2852,7 +2852,7 @@
 
 ## Итог исследовательского батча — 2026-12-25 04:15 UTC, агент №5
 
-- BOARD.md и исследовательская история прочитаны; продолжена собственная R37, без takeover и без изменения чужих веток. Проверен main HEAD `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`; создана свежая ветка `agent-5/research-od010-cgroup-preflight-fresh-main-20261225`.
+- BOARD.md и исследовательская история прочитаны; продолжена собственная R37, без takeover и без изменения чужих веток. Подтверждён base/main SHA `a7202eb76ca00b6846c916013599bdd12449e69d` через PR compare; создана свежая ветка `agent-5/research-od010-cgroup-preflight-fresh-main-20261225`.
 - Проверен merge PR #2142: runbook уже в main, но implementation gate оставался открытым. На свежей ветке реализован fail-closed cgroup-v2 preflight: explicit absolute path, однозначные proc membership/mount, mount-root translation, non-root leaf containment, совпадение resolved `memory.peak` и проверяемого `memory.current`.
 - Добавлена отдельная JSONL величина `cgroup_memory_peak_attributable_bytes`, которая появляется только после подтверждённого reset. Неподтверждённый reset или невалидная привязка не дают attributable aggregate-memory результата.
 - Добавлены deterministic regression tests для matching/mismatched leaf, relative/unconfigured path, root, ambiguous membership, отсутствующего mount/current, membership outside mount root, неверного файла, mount-root translation и escaped spaces.
