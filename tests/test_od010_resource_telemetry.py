@@ -104,7 +104,7 @@ class _FakePeakHandle:
         self.seek_calls += 1
 
     def read(self) -> str:
-        return f"{self.peak}\\n"
+        return str(self.peak) + chr(10)
 
     def write(self, value: str) -> int:
         self.write_calls += 1
