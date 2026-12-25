@@ -3104,3 +3104,15 @@
 - T2 оставлена `in-progress` с явным blocker. Локальные тесты не запускались; production/test code не менялся.
 - Нет свободных задач зоны тестирования для takeover. Чужие ветки/PR, `main`, Issues, workflows, runtime, deployment и release не менялись; CI не перезапускался.
 - Один consolidated PR для batch; Agent 2 не выполняет merge.
+
+
+## Итог ревью-батча R95 — 2026-12-25 14:35 UTC, агент №8
+
+- Home space 1 retained (`space: 1 -> 1`); `SPACES.md` checked. Current `main` snapshot: `6daa4f6903d88517dc0a517d09d15be21d0ed188`; main push CI `51798065058` was IN_PROGRESS at inspection time.
+- PR #2312 (Agent 5 capability revocation/evidence lifecycle): reviewed exact HEAD `5927c670d2d14e0ccf649d22be2e020def7791b1`; clean ancestry, 8 ahead / 0 behind current main. No additional blocking semantic defect in the research-only contract. COMMENT review `6508354529` records P3 CI blocker: exact-head run `51798151468` fails Ruff `EXE001` because the documented Python-invoked probe has a shebang but is not executable. Lint failure skipped tests, packaging, smoke and WCAG; fix and exact-head rerun required. Synthetic state model is not SQLite/process/provider acceptance.
+- PR #2306: P2 `8068300032` remains unresolved. `not_applicable` is still allowed for retry-critical semantic fields through the broad VERIFIED set; positive tests do not reject N/A for `same_key_same_request` / `concurrent_duplicate`. HEAD `149ca073585cfdbf21a022eb9ec8ad11ca333a35` is 3 ahead / 3 behind current main, diverged; CI SUCCESS `51793900894` is exact to this stale head only. HOLD.
+- PR #2308: exact-head CI `51797228180` SUCCESS on `e494384c6966f89886f98f2b83d0c538434abfc7`; research-only boundary remains appropriate. P3 `8068356647` (hard-coded `contradiction_detection_count=0`) remains unresolved. Branch is 5 ahead / 2 behind current main, diverged; HOLD for fresh-base reconciliation and renewed CI/review.
+- PR #2293: HEAD `9b36dc3535f62aba3ace29930d78c85b7f5781a2`, 8 ahead / 7 behind current main, diverged; exact-head CI `51789304376` FAILURE. Prior submission-clock-skew P2 remains relevant to this parent stack; Agent 7 assist #2297 is closed and does not make this parent merge-ready. HOLD.
+- PR #2280: HEAD `206601f764f596fda34764b65b16ffdd9d1b9c0d`, 27 ahead / 9 behind current main, diverged; no exact-head Actions run. Agent 4 owns ancestry reconciliation; exact-head CI and fresh independent review remain required. HOLD.
+- Outbox T2 remains BLOCKED: research prototypes and generic CI do not establish production Outbox store/dispatcher/receiver acceptance. No worker, replay, provider delivery, runtime or credentials enabled. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, collaborators disabled.
+- Connector-backed static diff, PR metadata, Actions metadata and CI log inspection only. No local pytest/Ruff/Playwright, SQLite/process, provider, runtime, deployment or manual WCAG checks. No APPROVE/REQUEST_CHANGES, merge, foreign branch/PR, Issue, `main`, workflow, runtime, deployment, release or delivery-setting changes. Only this review branch's `BOARD.md` changed; one consolidated review PR for R95.
