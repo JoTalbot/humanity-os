@@ -7,9 +7,9 @@ from __future__ import annotations
 import argparse
 import multiprocessing
 import pathlib
+from queue import Empty
 import sqlite3
 import tempfile
-from queue import Empty
 
 SCHEMA = """
 CREATE TABLE capability (
