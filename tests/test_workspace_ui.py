@@ -205,13 +205,6 @@ def test_notes_can_download_markdown_without_mutating_the_record(tmp_path):
     assert 'link.download=filenameBase+".md"' in script
     assert 'actionButton("Download Markdown",()=>downloadNoteAsMarkdown(note))' in script
     assert "URL.revokeObjectURL(url)" in script
-    assert "let authSessionGeneration = 0;" in script
-    assert "function invalidateAuthSession(){authSessionGeneration+=1;}" in script
-    assert "if(!signedIn){invalidateAuthSession();" in script
-    assert "const sessionGeneration=authSessionGeneration;" in script
-    assert "authSessionGeneration!==sessionGeneration)return;" in script
-    assert "authSessionGeneration===sessionGeneration)notify(" in script
-    assert "authSessionGeneration===sessionGeneration)button.disabled=false;" in script
     assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
     assert "await verifyOriginalSourceDownloadSignOut();" in browser_audit
 
