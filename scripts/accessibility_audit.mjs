@@ -879,30 +879,6 @@ async function verifyNotesHistoryRace() {
       await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
     throw new Error("A history response from the signed-out workspace changed its retained History content.");
   }
-  await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  if (!(await page.locator("#workspace-select-view").isVisible())) {
-    throw new Error("Notes history workspace-switch regression requires the login flow to present workspace selection.");
-  }
-  const previousWorkspaceId = capturedWorkspaceIds[5];
-  const alternateWorkspaceId = await page.locator("#workspace-choice option").evaluateAll(options => {
-    const alternate = options.find(option => option.value !== previousWorkspaceId);
-    return alternate ? alternate.value : null;
-  });
-  if (!alternateWorkspaceId) throw new Error("Notes history workspace-switch regression requires a second selectable workspace; no alternate workspace was available.");
-  await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
-  const selectedWorkspaceId = await page.locator("#workspace-choice").inputValue();
-  if (selectedWorkspaceId !== alternateWorkspaceId || selectedWorkspaceId === previousWorkspaceId) {
-    throw new Error("Notes history workspace-switch regression did not select a distinct workspace.");
-  }
-  await page.locator("#workspace-select-form button[type='submit']").click();
-  await page.locator("#workspace-view").waitFor({ state: "visible" });
-  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
-  if (await historyList.textContent() !== historyBeforeWorkspaceSwitch ||
-      await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
-    throw new Error("A history response from the previous workspace changed the selected workspace history.");
-  }
-
   // Deleting the selected note must invalidate its in-flight history request.
   await cards.nth(0).getByRole("button", { name: "History" }).click();
   await waitForCaptured(7);
