@@ -146,8 +146,10 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
     contradiction_misses = contradictions - matrix["contradicted"]["contradicted"]
 
     confidence_rows = [
-        row for row in rows
-        if row["predicted_label"] != "not_assessed" and row.get("confidence") is not None
+        row
+        for row in rows
+        if row["predicted_label"] != "not_assessed"
+        and row.get("confidence") is not None
     ]
     ece = None
     if confidence_rows:
@@ -157,7 +159,8 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
             low = bin_index / bin_count
             high = (bin_index + 1) / bin_count
             bucket = [
-                row for row in confidence_rows
+                row
+                for row in confidence_rows
                 if low <= row["confidence"] < high
                 or (bin_index == bin_count - 1 and row["confidence"] == 1)
             ]
