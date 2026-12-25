@@ -683,6 +683,69 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
 
 
 
+@pytest.mark.parametrize("damage", ["missing_v5_marker", "wrong_v5_marker"])
+def test_document_delete_fails_closed_before_detaching_memory_when_event_history_is_damaged(
+    tmp_path, damage
+):
+    database = tmp_path / f"damaged-memory-event-history-{damage}.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    document = client.post(
+        "/v1/documents",
+        json={"filename": "linked.txt", "content": "A source used by durable memory."},
+    ).json()
+    proposal = client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Linked memory",
+            "content": "A durable memory supported by a local document.",
+            "rationale": "Preserve the owner-approved knowledge.",
+            "source_document_id": document["id"],
+            "source_chunk_id": document["chunks"][0]["id"],
+        },
+    ).json()
+    memory = client.post(f"/v1/memory/proposals/{proposal['id']}/approve").json()
+
+    with sqlite3.connect(database) as connection:
+        if damage == "missing_v5_marker":
+            cursor = connection.execute(
+                "DELETE FROM schema_migrations WHERE version = 5"
+            )
+        else:
+            cursor = connection.execute(
+                "UPDATE schema_migrations SET name = ? WHERE version = 5",
+                ("damaged_resource_authorship_marker",),
+            )
+        assert cursor.rowcount == 1
+
+    def snapshot():
+        with sqlite3.connect(database) as connection:
+            return {
+                "documents": connection.execute(
+                    "SELECT * FROM documents ORDER BY id"
+                ).fetchall(),
+                "proposals": connection.execute(
+                    "SELECT * FROM memory_proposals ORDER BY id"
+                ).fetchall(),
+                "memories": connection.execute(
+                    "SELECT * FROM memory_items ORDER BY id"
+                ).fetchall(),
+                "events": connection.execute(
+                    "SELECT * FROM memory_events ORDER BY id"
+                ).fetchall(),
+            }
+
+    before = snapshot()
+    with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
+        app.state.document_store.delete(
+            document["id"], detach_memory_sources=True
+        )
+    assert snapshot() == before
+    assert before["documents"]
+    assert before["proposals"][0][0] == proposal["id"]
+    assert before["memories"][0][0] == memory["id"]
+
+
 def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path):
     import sqlite3
 
