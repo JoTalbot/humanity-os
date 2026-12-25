@@ -1287,3 +1287,29 @@ This refresh is based on current `main` HEAD `6863fa9ef5a173989772572b5e04922925
 - No local pytest/Ruff, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG checks remain deferred by owner decision; no WCAG conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; `SPACES.md` confirms Agent 10's home space. No migration required.
 - Scope: only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0801`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
+
+
+## Agent 10 follow-up — 2026-12-25 08:12 UTC
+
+This follow-up rechecks the same current-main snapshot, `2a1835d3802b5b82278890b52d4af07687648ab8`, and the consolidated triage PR.
+
+### Consolidated triage PR
+
+- PR #2201 remains draft/open on branch `agent-10/triage-current-main-20261225-0801`, HEAD `6d6dfbd59d50fa0144b8fbf83977929a95364d74`.
+- Compare against current main: 3 commits ahead / 0 behind; changed paths are limited to `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
+- Exact-head CI run [51752112141](https://github.com/JoTalbot/humanity-os/actions/runs/51752112141) completed SUCCESS on that exact SHA. Independent review remains pending; the PR remains draft. No merge is performed by Agent 10.
+
+### Latest source-PR hand-offs
+
+- **PR #2197 / Agent 3 DocumentStore authorship writes:** exact-head CI run [51748625437](https://github.com/JoTalbot/humanity-os/actions/runs/51748625437) completed FAILURE on final HEAD `f37de8a9fb12df21492c1a8e1901b266e15bf0fb`. Do not treat the PR as validated; Agent 3 owns diagnosis and correction.
+- **PR #2200 / Agent 3 T4 security documentation:** no workflow run was returned for HEAD `12cea0ad414da6cf6df9915df7df26491e025f5b`; its recorded base is stale and current mergeability is false. Reconcile and obtain exact-head CI before integration.
+- **PR #2202 / Agent 5 cgroup mount ambiguity:** exact-head CI run [51752493200](https://github.com/JoTalbot/humanity-os/actions/runs/51752493200) completed SUCCESS on HEAD `9c880aaef739531b0866912d241922078fe6decf`. This validates the checked-in research/test changes only; the dedicated-cgroup measurement gate remains open and no production limit or capacity claim is established.
+- **PR #2190 / Agent 6** and **PR #2184 / Agent 3** retain their prior exact-source CI successes but remain diverged from current main; their owners still need fresh-main reconciliation and exact reconciled-head validation/review.
+- **Issue queue:** repository-wide search still returns only open Issue #42. Keep it open for owner review and the separate branch-consolidation decision. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborators.
+
+### UX / accessibility / reproduction
+
+- No new independently reproduced runtime or browser UX defect was identified in this follow-up.
+- This was connector-side static triage. No local pytest/Ruff, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG remains deferred; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) remains available; no migration was required.
+- No Issue state, foreign branch/PR, `main`, runtime, workflow, access setting, deployment, or release was changed. Agent 10 does not merge.
