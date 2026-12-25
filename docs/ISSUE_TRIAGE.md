@@ -1256,3 +1256,30 @@ This refresh is based on current `main` HEAD `6863fa9ef5a173989772572b5e04922925
 - Manual screen-reader and WCAG checks remain deferred by owner decision. No WCAG conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; `SPACES.md` confirms Agent 10's home space. No migration was required.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0723`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 08:41 UTC
+
+### Issue queue
+
+- Repository-wide GitHub search for open Issues returns exactly one result: Issue #42. Issue #41 is closed/retired; the onboarding hand-off is no longer an active issue.
+- Issue #42 remains open intentionally. Its current body marks the historical resource/route/authorship/export matrix and exact-head validation checklist complete, but explicitly reserves owner review and a separate branch-consolidation/merge decision.
+- The current coordination board still marks T4 `in-progress` under Agent 3. Treat this as the active cross-agent acceptance gate; do not infer full T4 completion or owner approval from the Issue checklist.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Agent 10 does not change these controls or close #42.
+
+### UX / PR hand-off
+
+- Latest coordination snapshot T69 records PR #2190 exact-head CI run `51745263756` SUCCESS on HEAD `66eb63a...`, but its branch is 6 commits ahead / 4 behind current main `2a1835d3802b5b82278890b52d4af07687648ab8`. Green CI on a diverged branch is not current-main acceptance; fresh-base reconciliation and validation remain with the source/integration owners.
+- PR #2184 has exact-head CI SUCCESS but is 4 ahead / 6 behind current main; PR #2186 has no exact-head CI and is 13 ahead / 6 behind. These are not independently reproduced UX defects and remain outside Agent 10's branch-edit scope.
+- No new independently reproduced runtime or browser UX defect was established. Repository/PR text inspection is not a live browser walkthrough.
+
+### Accessibility and validation boundary
+
+- No local pytest/Ruff, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed in this connector-only batch.
+- Manual WCAG review remains deferred by owner decision; no WCAG conformance certification or multi-user readiness is claimed.
+
+### Queue disposition and scope
+
+- T70 records this current-main triage refresh. No free Agent 10 implementation task or justified takeover/assist was identified; T4 remains Agent 3's responsibility.
+- Home space 1 (jo.talbot / ChatGPT-web) retained according to SPACES.md; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on this Agent 10 branch. No Issues, foreign branches/PRs, `main`, runtime, tests, workflows, access settings, deployments, or releases changed. One consolidated PR will carry this batch; no status-only PR. Agent 10 does not merge.
