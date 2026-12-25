@@ -15,9 +15,12 @@ def record(**overrides):
         "schema_version": "citation-eval/v1",
         "case_id": "case-001",
         "language": "en",
+        "claim_template_id": "template-backup-encryption",
+        "split": "train",
         "claim": "The backup is encrypted with AES-256-GCM.",
         "evidence": [{
             "citation_id": "source-a",
+            "source_family_id": "family-a",
             "excerpt": "Encrypted backups use AES-256-GCM for stored files.",
             "quote_start": 0,
             "quote_end": 44,
@@ -77,6 +80,7 @@ def test_duplicate_case_ids_are_rejected():
 def test_quote_offsets_must_match_exact_excerpt():
     value = record(evidence=[{
         "citation_id": "source-a",
+        "source_family_id": "family-a",
         "excerpt": "The source says encrypted backups.",
         "quote_start": 0,
         "quote_end": 12,
@@ -122,6 +126,37 @@ def test_unhashable_label_fails_closed_without_crashing():
         {"annotator_id": "b", "label": "supported", "rationale": "The quote directly supports the claim."},
     ])
     assert any("label is invalid" in error for error in MODULE.validate_record(value))
+
+def test_mixed_label_requires_independent_source_families():
+    value = record(
+        evidence=[
+            {"citation_id": "source-a", "source_family_id": "family-a", "excerpt": "First source excerpt.", "quote_start": 0, "quote_end": 12, "quoted_text": "First source"},
+            {"citation_id": "source-b", "source_family_id": "family-a", "excerpt": "Second source excerpt.", "quote_start": 0, "quote_end": 13, "quoted_text": "Second source"},
+        ],
+        annotations=[
+            {"annotator_id": "a", "label": "mixed", "rationale": "Evidence sources conflict on this claim."},
+            {"annotator_id": "b", "label": "mixed", "rationale": "Evidence sources conflict on this claim."},
+        ],
+    )
+    assert any("distinct source families" in error for error in MODULE.validate_record(value))
+
+
+def test_source_family_cannot_cross_dataset_splits():
+    first = record(split="train")
+    second = record(case_id="case-002", split="test", claim_template_id="template-other")
+    second["evidence"][0]["citation_id"] = "source-b"
+    result = MODULE.validate_records([first, second])
+    assert any("source_family_id family-a leaks" in error for error in result["errors"])
+
+
+def test_claim_template_cannot_cross_dataset_splits():
+    first = record(split="train")
+    second = record(case_id="case-002", split="test")
+    second["evidence"][0]["citation_id"] = "source-b"
+    second["evidence"][0]["source_family_id"] = "family-b"
+    result = MODULE.validate_records([first, second])
+    assert any("claim_template_id template-backup-encryption leaks" in error for error in result["errors"])
+
 
 def test_checked_in_synthetic_fixture_is_valid():
     fixture_path = Path(__file__).parents[1] / "benchmarks" / "fixtures" / "citation_eval_dataset.synthetic.jsonl"
