@@ -21,7 +21,7 @@ def record(**overrides):
             "citation_id": "source-a",
             "excerpt": "Encrypted backups use AES-256-GCM for stored files.",
             "quote_start": 0,
-            "quote_end": 47,
+            "quote_end": 44,
             "quoted_text": "Encrypted backups use AES-256-GCM for stored",
         }],
         "annotations": [
@@ -123,3 +123,8 @@ def test_unhashable_label_fails_closed_without_crashing():
         {"annotator_id": "b", "label": "supported", "rationale": "The quote directly supports the claim."},
     ])
     assert any("label is invalid" in error for error in MODULE.validate_record(value))
+
+def test_checked_in_synthetic_fixture_is_valid():
+    fixture_path = Path(__file__).parents[1] / "benchmarks" / "fixtures" / "citation_eval_dataset.synthetic.jsonl"
+    records = MODULE.parse_jsonl(fixture_path.read_bytes())
+    assert MODULE.validate_records(records)["valid"]
