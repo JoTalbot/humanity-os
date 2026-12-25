@@ -125,9 +125,17 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         # a successful write alone is not mistaken for a verified reset.
         if os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"):
             try:
-                peak_file.write_text("0")
-                peak_reset_value = int(peak_file.read_text().strip())
-                peak_reset = peak_before is not None and peak_reset_value <= peak_before
+                # A successful write and a value <= the old high-water mark
+                # are not proof of reset: a no-op could return the old peak.
+                # Require the readback to be bounded by the pre-reset live
+                # usage sample and strictly below the prior high-water mark.
+                if peak_before is not None and before_current is not None:
+                    peak_file.write_text("0")
+                    peak_reset_value = int(peak_file.read_text().strip())
+                    peak_reset = (
+                        peak_reset_value <= int(before_current)
+                        and peak_reset_value < peak_before
+                    )
             except (OSError, ValueError):
                 pass
 
@@ -176,9 +184,16 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         "cgroup_memory_peak_before_bytes": peak_before,
         "cgroup_peak_reset_succeeded": peak_reset,
         "cgroup_peak_reset_value_bytes": peak_reset_value,
+        "cgroup_peak_reset_reason": (
+            "verified-reset-readback-below-prior-peak-and-pre-reset-current"
+            if peak_reset else (
+                "reset-not-requested" if not os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
+                else "reset-unverified-or-baseline-unavailable"
+            )
+        ),
         "cgroup_peak_scope": (
             "dedicated-cgroup-experiment" if peak_reset
-            else "ambient-lifetime-high-water-mark-not-attributable"
+            else "lifetime-high-water-mark-not-attributable"
         ),
         "cgroup_memory_current_before_bytes": before_current,
         "cgroup_memory_current_after_bytes": after_current,
