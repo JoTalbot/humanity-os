@@ -5,7 +5,6 @@ This is a structural research tool, not an automated source-independence oracle.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 from collections import defaultdict
@@ -124,7 +123,7 @@ def validate_lineage(
         if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
             errors.append(f"{prefix}.content_sha256 must be lowercase SHA-256 hex")
         relation = item["relation"]
-        if relation not in RELATIONS:
+        if not isinstance(relation, str) or relation not in RELATIONS:
             errors.append(f"{prefix}.relation is invalid")
         parents = item["parent_artifact_ids"]
         if not isinstance(parents, list) or any(not _opaque(parent) for parent in parents):
@@ -166,7 +165,10 @@ def validate_lineage(
     resolved: dict[str, str | None] = {}
     visiting: set[str] = set()
 
-    def resolve(artifact_id: str) -> str | None:
+    def resolve(artifact_id: str, depth: int = 0) -> str | None:
+        if depth > 256:
+            errors.append(f"lineage depth exceeds 256 at artifact {artifact_id}")
+            return None
         if artifact_id in resolved:
             return resolved[artifact_id]
         if artifact_id in visiting:
@@ -177,7 +179,7 @@ def validate_lineage(
             resolved[artifact_id] = artifact_id
             return artifact_id
         visiting.add(artifact_id)
-        roots = {resolve(parent) for parent in parents_by_id.get(artifact_id, [])}
+        roots = {resolve(parent, depth + 1) for parent in parents_by_id.get(artifact_id, [])}
         visiting.remove(artifact_id)
         roots.discard(None)
         if len(roots) != 1:
