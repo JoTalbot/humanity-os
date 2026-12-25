@@ -646,7 +646,7 @@ async function verifyNotesSearchRace() {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        items: [{ id: query, title, content: title, kind: "observation", visibility: "private", revision: 1 }],
+        items: [{ id: query, title, content: "Body for " + query, kind: "observation", visibility: "private", revision: 1 }],
         next_cursor: null
       })
     });
