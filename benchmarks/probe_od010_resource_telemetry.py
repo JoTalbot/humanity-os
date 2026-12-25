@@ -143,6 +143,7 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
             return None, "unified-cgroup-v2-membership-unavailable"
 
         mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
+        visible_root_match = False
         for line in mountinfo.splitlines():
             fields = line.split()
             try:
@@ -157,9 +158,12 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
                 membership, str(mount_root), str(mount_point)
             )
             if mapping_status == "membership-is-visible-cgroup-mount-root":
-                return None, "current-process-is-at-visible-cgroup-mount-root"
+                visible_root_match = True
+                continue
             if leaf is not None:
                 return leaf, mapping_status
+        if visible_root_match:
+            return None, "current-process-is-at-visible-cgroup-mount-root"
         return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
     except (OSError, RuntimeError, StopIteration, ValueError) as exc:
         return None, f"cgroup-v2-membership-preflight-error:{type(exc).__name__}"
