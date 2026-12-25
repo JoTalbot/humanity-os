@@ -76,6 +76,8 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
         recall = safe_ratio(true_positive, actual)
         if predicted == 0 and actual:
             precision = 0.0
+        if actual == 0 and predicted:
+            recall = 0.0
         f1 = (
             safe_ratio(2 * precision * recall, precision + recall)
             if precision is not None and recall is not None and precision + recall
@@ -124,6 +126,7 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 weighted_error += len(bucket) / len(confidence_rows) * abs(
                     accuracy - confidence
                 )
+        ece = weighted_error
 
     methods = sorted({row["method_version"] for row in rows})
     if len(methods) != 1:
