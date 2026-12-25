@@ -19,8 +19,8 @@ from humanity_os.independence import (
     EvidenceIndependenceReport,
     IndependenceQuery,
 )
-from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, EvidenceAssessment
 from humanity_os.memory import MemoryStore
+from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, EvidenceAssessment
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, record_resource_authorship
 from humanity_os.store import KnowledgeStore
 
