@@ -184,8 +184,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--groups", default=",".join(map(str, DEFAULT_GROUPS)))
     parser.add_argument("--icc", default=",".join(map(str, DEFAULT_ICCS)))
-    parser.add_argument("--outer-replicates", type=int, default=200)
-    parser.add_argument("--bootstrap-replicates", type=int, default=300)
+    parser.add_argument("--outer-replicates", type=int, default=100)
+    parser.add_argument("--bootstrap-replicates", type=int, default=200)
     parser.add_argument("--seed", type=int, default=20261225)
     args = parser.parse_args()
 
@@ -199,13 +199,15 @@ def main() -> None:
         parser.error("replicate counts must be >= 2")
 
     scenario_count = len(groups_values) * len(icc_values) * len(SIZE_MODES)
-    max_group_size = 16
-    estimated_work = (
-        scenario_count
+    # Approximate cluster draws + row draws across both size modes. The
+    # unequal mode averages 6.2 rows per group; balanced uses eight.
+    work_per_group = (1 + 8) + (1 + 6.2)
+    estimated_work = math.ceil(
+        sum(groups_values)
+        * len(icc_values)
         * args.outer_replicates
         * args.bootstrap_replicates
-        * max(groups_values)
-        * max_group_size
+        * work_per_group
     )
     if estimated_work > MAX_WORK:
         parser.error(
