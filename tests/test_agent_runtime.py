@@ -1111,6 +1111,22 @@ def test_agent_history_fails_closed_without_authorship_registry(tmp_path):
         workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
     )) == 2
 
+
+def test_agent_event_authorship_guard_rejects_partial_identity_schema(tmp_path):
+    database = tmp_path / "partial-identity-agent-runtime.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+
+    # Simulate a damaged migrated database: the migration ledger has only
+    # pre-authorship entries and one of the durable identity tables is missing.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DELETE FROM schema_migrations WHERE version = 5")
+        connection.execute("DROP TABLE workspace_memberships")
+
+    with store._connect() as connection:
+        with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
+            store._require_event_authorship_registry(connection)
+
 def test_expired_agent_run_recovery_is_scoped_to_selected_workspace(tmp_path):
     database = tmp_path / "workspace-scoped-agent-recovery.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
