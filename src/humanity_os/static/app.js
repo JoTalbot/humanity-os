@@ -2,6 +2,8 @@
 "use strict";
 let csrfToken = null;
 let selectedWorkspaceId = null;
+let workspaceSelectionEpoch = 0;
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -126,16 +128,17 @@ async function exportNotesAsMarkdown(){
  const button=$("#export-notes");
  const query=$("#note-search").value.trim();
  const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
  const params=new URLSearchParams({limit:"30"});
  if(query)params.set("q",query);
  const notes=[];const seenCursors=new Set();let cursor=null;let pages=0;
  button.disabled=true;
  try{
   while(true){
-   if(selectedWorkspaceId!==workspaceId)throw new Error("Workspace changed during export. No file was downloaded; retry from the selected workspace.");
+   if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)throw new Error("Workspace changed during export. No file was downloaded; retry from the selected workspace.");
    if(cursor)params.set("cursor",cursor);else params.delete("cursor");
    const result=await api("/v1/knowledge?"+params.toString());
-   if(selectedWorkspaceId!==workspaceId)throw new Error("Workspace changed during export. No file was downloaded; retry from the selected workspace.");
+   if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)throw new Error("Workspace changed during export. No file was downloaded; retry from the selected workspace.");
    if(!result||!Array.isArray(result.items))throw new Error("The notes export response was invalid.");
    notes.push(...result.items);
    const nextCursor=result.next_cursor||null;
@@ -421,7 +424,7 @@ async function routeAuthenticatedSession(session){
 $("#login-form").addEventListener("submit",async event=>{
  event.preventDefault();
  try{
-  selectedWorkspaceId=null;
+  setSelectedWorkspaceId(null);
   const handle=$("#login-handle").value.trim();
   const result=handle
    ?await api("/auth/login/account",{method:"POST",body:JSON.stringify({handle:handle,password:$("#password").value})})
@@ -448,12 +451,12 @@ $("#login-form").addEventListener("submit",async event=>{
 });
 $("#workspace-select-form").addEventListener("submit",async event=>{
  event.preventDefault();
- selectedWorkspaceId=$("#workspace-choice").value;
+ setSelectedWorkspaceId($("#workspace-choice").value);
  try{const session=await api("/auth/session");await routeAuthenticatedSession(session);}
- catch(error){selectedWorkspaceId=null;notify(error.message,true);}
+ catch(error){setSelectedWorkspaceId(null);notify(error.message,true);}
 });
-$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
-logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-form").addEventListener("submit",async event=>{event.preventDefault();const id=$("#note-edit-id").value;try{await api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({kind:$("#note-edit-kind").value,title:$("#note-edit-title").value,content:$("#note-edit-content").value,visibility:$("#note-edit-visibility").value})});$("#note-editor").classList.add("hidden");notify("Knowledge record updated. A new immutable revision was recorded.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-cancel").addEventListener("click",()=>$("#note-editor").classList.add("hidden"));
