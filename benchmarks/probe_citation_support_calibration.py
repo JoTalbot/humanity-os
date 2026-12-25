@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import re
-from collections import Counter
 
 TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 STOP = {"a", "an", "and", "are", "as", "at", "by", "for", "from", "in", "is", "it",
@@ -68,20 +67,21 @@ def lexical_candidate(claim: str, evidence: str, threshold: float = 0.35) -> str
 
 def main() -> None:
     rows = []
-    counts: Counter[str] = Counter()
     for case_id, claim, evidence, expected in CASES:
         predicted = lexical_candidate(claim, evidence)
         # Candidate support is intentionally not mapped to semantic support.
         # The only safe operational output from this baseline is "review".
         operational = "needs_review" if predicted == "candidate_support" else "abstain"
-        counts[f"expected:{expected}"] += 1
-        counts[f"baseline:{predicted}"] += 1
         rows.append({
             "id": case_id,
             "expected": expected,
             "lexical_baseline": predicted,
             "operational_disposition": operational,
         })
+    contradiction_cases = [row for row in rows if row["expected"] == "contradicted"]
+    contradiction_detection_count = sum(
+        row["lexical_baseline"] == "contradicted" for row in contradiction_cases
+    )
     print(json.dumps({
         "case_count": len(CASES),
         "expected_label_counts": {
@@ -95,7 +95,8 @@ def main() -> None:
             row["lexical_baseline"] == "candidate_support"
             and row["expected"] != "supported" for row in rows
         ),
-        "contradiction_detection_count": 0,
+        "contradiction_case_count": len(contradiction_cases),
+        "contradiction_detection_count": contradiction_detection_count,
         "operational_policy": "never auto-verify; route lexical candidates to review",
         "cases": rows,
         "limitations": [
