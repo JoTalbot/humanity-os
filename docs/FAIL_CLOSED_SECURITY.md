@@ -116,7 +116,7 @@ This matrix is a release-control summary, not a claim that a partially implement
 | Export and import paths | **Pending** | A narrow workspace-export missing-registry guard is documented above, but no complete per-resource proof that private authorship and workspace boundaries survive export/import, including malformed or missing registry state. Test both denied access and persisted-state integrity. |
 | Revision histories | **Pending** | A narrow KnowledgeStore revision-history missing-registry/authorship regression is documented above. Parent-resource checks alone are insufficient; validate anonymous/unknown principals, private and orphan revisions, and ensure revision content cannot bypass parent visibility across all revision adapters. |
 | Agent Runtime lifecycle writes | **Partial; one narrow guard integrated** | PR #2122 adds fail-closed detection of the surviving `knowledge.workspace_id` marker and preserves genuine pre-v5 legacy bootstrap. Exact-head CI and review are recorded below. This does not accept event reads/list/export, audit/domain events, or other resource families. |
-| Audit / domain event reads and writes | **Pending** | No new acceptance evidence in this batch. Validate explicit workspace and actor attribution, missing-scope denial, and row-for-row preservation after rejected mutations; do not infer coverage from authentication audit alone. |
+| Audit / domain event reads and writes | **Partial; authentication-audit read guard only** | PR #2135 integrates a narrow `AuthStore.list_audit_events()` guard for a missing `auth_audit_events.workspace_id` column. Authentication-audit writes/other consumers and domain-event reads/writes still require independent workspace + actor attribution, missing-scope denial, and row-for-row preservation tests. Do not infer coverage from this read-path slice. |
 | Cross-resource relationships (claims/evidence/attachments) | **Partial; not accepted** | Current `main` integrates ClaimGraphStore relation-read authorship enforcement (PR #1923), missing-registry relation-write denial (PR #1904), and claim-row authorship enforcement for `get_claim()` / `list_claims()` (PR #1930). These are narrow claim-graph slices; Evidence/Document attachment traversal, all direct-ID/parent-child/list paths, and full cross-resource isolation remain unaccepted. |
 
 Acceptance requires, for each row independently: implementation on a current-main-derived branch, focused negative and positive regressions, denied-mutation state preservation, exact-head CI, and independent review. A green run on an earlier or diverged HEAD is historical evidence only. Until the full matrix is accepted, keep the non-owner `/v1/*` gate, loopback-only boundary, and disabled collaborator access unchanged.
@@ -274,3 +274,14 @@ not accept audit writes, other audit consumers, or the full T4 resource/
 operation matrix. Keep non-owner `/v1/*` access fail-closed, networking
 loopback-only, and collaborator access disabled until the complete acceptance
 matrix is independently validated.
+
+
+## Current-main authentication-audit scope evidence — 2026-12-25 04:25 UTC
+
+The current default branch is `main` at `a7202eb76ca00b6846c916013599bdd12449e69d`. This snapshot includes PR #2135 (merge commit `83ab1c2114673e88d01f2879b4d5188019c72c64`), which reconciles the missing-workspace-scope guard on a current-main-derived branch.
+
+PR #2135 changes only the authentication-audit read boundary covered by `AuthStore.list_audit_events()`: when the `auth_audit_events.workspace_id` column is absent after initialization, the method raises `PermissionError` instead of dropping the workspace predicate. The normal `workspace_id=None` path remains scoped to `OWNER_WORKSPACE_ID`. Its regression seeds owner and foreign-workspace rows, removes the scope column, and verifies denial.
+
+Validation is specific to PR #2135 HEAD `7b597dbcd099b1e25c270f1dd9442dd4578f4e8d`: GitHub Actions quality check `51708801384` completed SUCCESS. The PR was merged, but the available review endpoint returned no review submissions; independent review is therefore not claimed by this note. No CI or review evidence is transferred to this documentation-only refresh.
+
+This is not acceptance of authentication-audit writes, other audit consumers, Agent Runtime events, or domain events. The matrix row is therefore **partial**, not accepted. Explicit workspace/actor attribution, missing-scope behavior, and row-for-row preservation must be validated independently for every remaining operation. The rest of the T4 resource/operation matrix remains partial or pending. Preserve the non-owner `/v1/*` deny gate, loopback-only networking, and disabled collaborator access.
