@@ -23,8 +23,9 @@ def _hold_reader(database: str, ready: object, release: object, result: object) 
         count = connection.execute("SELECT COUNT(*) FROM sample").fetchone()[0]
         result.put({"snapshot_rows": count})
         ready.set()
-        if not release.wait(30.0):
-            raise TimeoutError("parent did not release the pinned reader")
+        # The parent owns the release event. An arbitrary child-side timeout could
+        # expire during a large write workload and silently invalidate the pin.
+        release.wait()
     finally:
         connection.rollback()
         connection.close()
@@ -60,6 +61,11 @@ def run(rows: int, batch_size: int, payload_bytes: int) -> dict[str, object]:
             if not ready.wait(10.0):
                 raise TimeoutError("reader process did not establish its snapshot")
             reader_snapshot = result.get(timeout=2.0)
+            if reader_snapshot.get("snapshot_rows") != seed_rows:
+                raise RuntimeError(
+                    f"reader snapshot mismatch: expected {seed_rows}, "
+                    f"got {reader_snapshot.get('snapshot_rows')}"
+                )
             latencies: list[float] = []
             inserted = 0
             while inserted < rows:
@@ -70,6 +76,10 @@ def run(rows: int, batch_size: int, payload_bytes: int) -> dict[str, object]:
                 latencies.append((time.perf_counter_ns() - started) / 1_000_000)
                 inserted += count
 
+            # A child that exited unexpectedly must never be reported as a
+            # pinned-reader checkpoint observation.
+            if not reader.is_alive():
+                raise RuntimeError("reader process exited before the pinned checkpoint observation")
             checkpoint_pinned = writer.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
             wal_path = Path(f"{database}-wal")
             wal_bytes_pinned = wal_path.stat().st_size if wal_path.exists() else 0
