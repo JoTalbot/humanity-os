@@ -126,7 +126,11 @@ def _resolve_cgroup_v2_leaf(
 
         mount_root = Path(_unescape_mountinfo_path(fields[3]))
         mount_point = Path(_unescape_mountinfo_path(fields[4]))
-        if not mount_root.is_absolute() or ".." in mount_root.parts:
+        if (
+            not mount_root.is_absolute()
+            or not mount_point.is_absolute()
+            or ".." in mount_root.parts
+        ):
             continue
         try:
             relative = member_path.relative_to(mount_root)
