@@ -205,8 +205,6 @@ def test_notes_can_download_markdown_without_mutating_the_record(tmp_path):
     assert 'link.download=filenameBase+".md"' in script
     assert 'actionButton("Download Markdown",()=>downloadNoteAsMarkdown(note))' in script
     assert "URL.revokeObjectURL(url)" in script
-    assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
-    assert "await verifyOriginalSourceDownloadSignOut();" in browser_audit
 
 
 
@@ -500,3 +498,5 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     assert 'invalidateAuthSession();\n  await api("/auth/password"' in script
     assert "link.download=safeFilename;" in script
     assert "URL.revokeObjectURL(url)" in script
+    assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
+    assert "await verifyOriginalSourceDownloadSignOut();" in browser_audit
