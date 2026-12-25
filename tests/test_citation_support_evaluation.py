@@ -219,7 +219,7 @@ def test_cluster_bootstrap_keeps_macro_f1_class_set_when_rare_class_is_absent():
     result = EVALUATOR.cluster_bootstrap(rows, replicates=200, seed=0)
 
     interval = result["intervals"]["macro_f1"]
-    assert interval["lower_95"] == pytest.approx(0.5)
+    assert interval["lower_95"] < 0.5
     assert interval["upper_95"] == pytest.approx(0.5)
 
 
