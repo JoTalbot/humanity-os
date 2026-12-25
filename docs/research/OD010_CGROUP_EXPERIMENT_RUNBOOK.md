@@ -67,3 +67,23 @@ leaf and keep unrelated workloads out. A full-checkout pytest/Ruff run,
 exact-head CI, and a real dedicated-cgroup experiment remain pending. No
 measurements, production capacity claims, or normative resource limits are
 asserted.
+
+
+## memory.peak descriptor semantics
+
+The Linux kernel cgroup-v2 documentation specifies that `memory.peak` tracks
+the maximum for the lifetime of the cgroup or since the most recent reset for
+**that file descriptor**; a reset affects subsequent reads through the same
+descriptor. See the [kernel cgroup-v2 memory interface documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html#memory-interface-files).
+
+Accordingly, the telemetry harness opens `memory.peak` once in read/write mode
+and keeps that descriptor open across baseline read, reset write, reset
+readback, workload execution, and final peak read. Reset verification and the
+final sample must use that same descriptor. Separate pathname-based
+`write_text()` and `read_text()` calls are not valid evidence of a reset
+because they open different descriptors.
+
+Two deterministic tests cover the helper's same-descriptor reset/readback path
+and a no-op reset that must remain unverified. These tests are added but have
+not been run in a full checkout. No real cgroup reset or memory measurement
+has been performed.
