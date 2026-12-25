@@ -127,6 +127,41 @@ def _resolve_cgroup_mount_leaf(
     return leaf, "resolved-current-process-cgroup-v2-leaf"
 
 
+def _resolve_cgroup_v2_mount_views(
+    membership: str, mountinfo_text: str
+) -> tuple[Path | None, str]:
+    """Resolve every visible cgroup2 view and reject ambiguous attribution."""
+    candidates: set[Path] = set()
+    visible_root_match = False
+    for line in mountinfo_text.splitlines():
+        fields = line.split()
+        try:
+            separator = fields.index("-")
+        except ValueError:
+            continue
+        if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
+            continue
+        mount_root = Path(_unescape_mountinfo_path(fields[3]))
+        mount_point = Path(_unescape_mountinfo_path(fields[4]))
+        leaf, mapping_status = _resolve_cgroup_mount_leaf(
+            membership, str(mount_root), str(mount_point)
+        )
+        if mapping_status == "membership-is-visible-cgroup-mount-root":
+            visible_root_match = True
+        elif leaf is not None:
+            candidates.add(leaf)
+
+    # A mount view that exposes the membership as its root does not prove a
+    # dedicated child leaf. Multiple distinct mappings are also ambiguous.
+    if visible_root_match:
+        return None, "current-process-is-at-visible-cgroup-mount-root"
+    if len(candidates) > 1:
+        return None, "cgroup-v2-membership-maps-to-multiple-visible-leaves"
+    if len(candidates) == 1:
+        return next(iter(candidates)), "resolved-current-process-cgroup-v2-leaf"
+    return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
+
+
 def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
     """Resolve this process's unified membership through its cgroup2 mount."""
     try:
@@ -143,29 +178,8 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
             return None, "unified-cgroup-v2-membership-unavailable"
 
         mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
-        visible_root_match = False
-        for line in mountinfo.splitlines():
-            fields = line.split()
-            try:
-                separator = fields.index("-")
-            except ValueError:
-                continue
-            if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
-                continue
-            mount_root = Path(_unescape_mountinfo_path(fields[3]))
-            mount_point = Path(_unescape_mountinfo_path(fields[4]))
-            leaf, mapping_status = _resolve_cgroup_mount_leaf(
-                membership, str(mount_root), str(mount_point)
-            )
-            if mapping_status == "membership-is-visible-cgroup-mount-root":
-                visible_root_match = True
-                continue
-            if leaf is not None:
-                return leaf, mapping_status
-        if visible_root_match:
-            return None, "current-process-is-at-visible-cgroup-mount-root"
-        return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
-    except (OSError, RuntimeError, StopIteration, ValueError) as exc:
+        return _resolve_cgroup_v2_mount_views(membership, mountinfo)
+    except (OSError, RuntimeError, StopIteration, ValueError, IndexError) as exc:
         return None, f"cgroup-v2-membership-preflight-error:{type(exc).__name__}"
 
 
