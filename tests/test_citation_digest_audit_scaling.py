@@ -33,9 +33,9 @@ def test_single_hot_digest_requires_exact_full_family_set():
     assert result["valid"], result["errors"]
     assert result["collision_count"] == 1
     assert result["adjudicated_collision_count"] == 1
-    assert registry["digest_collision_resolutions"][0]["source_family_ids"] == [
+    assert registry["digest_collision_resolutions"][0]["source_family_ids"] == sorted(
         f"family-{index}" for index in range(256)
-    ]
+    )
 
 
 def test_registry_builder_rejects_size_above_validator_bound():
