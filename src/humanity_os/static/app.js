@@ -58,8 +58,17 @@ function renderList(target,items,emptyText,renderer){target.replaceChildren();if
 async function copyNoteContent(note){try{if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");await navigator.clipboard.writeText((note.title||"Untitled")+"\n\n"+note.content);notify("Note copied.");}catch(error){notify(error.message||"Could not copy note.",true);}}
 async function downloadWorkspaceExport(){
  try{
-  const exported=await api("/v1/workspace/export");
-  const blob=new Blob([JSON.stringify(exported,null,2)+"\n"],{type:"application/json;charset=utf-8"});
+  const headers=new Headers();
+  if(selectedWorkspaceId)headers.set("X-Humanity-Workspace",selectedWorkspaceId);
+  const response=await fetch("/v1/workspace/export",{method:"GET",headers,credentials:"same-origin",cache:"no-store"});
+  if(!response.ok){
+   const raw=await response.text();let data=null;
+   try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
+   const detail=data&&typeof data==="object"?data.detail:null;
+   throw new Error(detail||"Request failed ("+response.status+")");
+  }
+  const responseBlob=await response.blob();
+  const blob=responseBlob.type?responseBlob:new Blob([responseBlob],{type:"application/json;charset=utf-8"});
   const url=URL.createObjectURL(blob);
   const link=document.createElement("a");
   link.href=url;
