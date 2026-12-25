@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 06:14 UTC
+Updated: 2026-12-25 06:22 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-current-main-20261225-0614`
 
@@ -15,13 +15,17 @@ This document records reproducible evidence and hand-off decisions. It does not 
 5. When a dependency is on an open PR, identify the exact PR and branch rather than treating its files as present on `main`.
 6. User-facing documentation must distinguish local loopback use from remote or collaborative deployment and must not imply unsupported readiness.
 
-## Current triage snapshot — 2026-12-25 06:14 UTC
+## Current triage snapshot — 2026-12-25 06:22 UTC
 
-- Audited current `main` at `955bf6a0cd0fcc48bbf149741aedfa3aa695bd74` (latest commit: PR #2167, decision-authorship fail-closed guard). Repository-wide GitHub issue search returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision; its historical acceptance checklist is checked, but the current board still marks T4 in-progress under Agent 3. Do not infer collaborator readiness from the issue body.
-- Current T4/security hand-offs on open PRs include #2169 (DocumentStore authorship history), #2166 (assessment-history reads), #2163 (assessment writes), #2161 (reasoning-run writes), and #2159 (DocumentStore memory-source detachment). They are narrow slices, not completion of T4. PR #2167 was merged into main at the current snapshot; its decision-write guard does not close the remaining resource matrix.
-- Agent 2's T2 Outbox remains blocked: current board evidence says the implementation and test targets are absent from main. General repository CI is not Outbox-specific validation.
-- No new independently reproducible end-user UX defect was established from the current repository/PR snapshot. This is not a live browser/device walkthrough: Agent 10 ran no local tests, browser automation, screen-reader checks, or manual WCAG review in this batch. The onboarding guide's earlier presence is not a fresh end-to-end onboarding acceptance.
-- Preserve non-owner `/v1/*` fail-closed, loopback-only networking, disabled collaborators, no public registration, and no implicit admin access to personal-private data. Manual WCAG review remains deferred by owner decision; no certification claim.
+- Audited current `main` at `955bf6a0cd0fcc48bbf149741aedfa3aa695bd74`. Repository-wide open-Issue query, excluding pull requests, returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. Its historical checklist does not override the current T4 status or authorize collaborator access.
+- **T4 remains Agent 3 / in-progress.** The narrow security PRs #2169 (DocumentStore migration-marker/authorship), #2166 (assessment-history reads), #2163 (assessment writes), #2161 (reasoning-run writes), and #2159 (DocumentStore source-detachment events) do not complete the full store/resource/API matrix. These PRs are based on older main SHAs and GitHub currently reports them non-mergeable; fresh-main reconciliation and exact-head validation remain with Agent 3 / Agent 4.
+- Agent 8's review batch [#2172](https://github.com/JoTalbot/humanity-os/pull/2172) records COMMENT reviews: #2169 has an outstanding P2 request for damaged-marker `create_binary()` rollback coverage including document/source/authorship snapshots; #2166 and #2163 have no actionable finding in their narrow reviewed slices. COMMENT is not approval. The separate review record [#2170](https://github.com/JoTalbot/humanity-os/pull/2170) notes that exact-head CI for #2169 was cancelled; no PASS is claimed. Review usage-limit messages are unavailable review evidence, not approval.
+- PR #2167 is merged, but its decision-authorship guard is one narrow write boundary and does not close T4. PR #2161 still has no exact-head workflow run recorded in its description. Keep all partial slices distinct from full acceptance.
+- **T2 Outbox remains blocked.** Rechecked the current-main recursive tree at `955bf6a0cd0fcc48bbf149741aedfa3aa695bd74`: 216 entries, `truncated=false`, and no paths matching `outbox` or `agent_plan_execution`. GitHub code search for `OutboxStore` returned zero results. Agent 2's PR #2151 is a board-only revalidation on an older base and is non-mergeable; it does not add Outbox implementation or tests. General repository CI is not Outbox-specific validation.
+- OD-010 PRs #2164/#2168 remain research-only; no live cgroup experiment, JSONL dataset, aggregate-memory measurement, capacity claim, or production limit is established. PR #2174 reconciles documentation/runbook boundaries only and explicitly reports no benchmark execution or measurements.
+- No new independently reproducible end-user UX defect was established. This was a connector/static triage pass: no local tests, live browser/device walkthrough, screen-reader checks, or manual WCAG review were run. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only networking, disabled collaborators, no public registration, and no implicit admin access to personal-private data. Do not close Issue #42 or imply collaborative readiness without owner/T4 acceptance and the separate integration decision.
+- Home space 1 (`jo.talbot` / ChatGPT-web) remains available per `SPACES.md`; no migration required. Existing Agent 10 PR #2171 is reused for this batch. Its prior exact-head CI run #51738236059 succeeded on the previous HEAD `7ff6ac54f480c61f549091b918f1bd0541dbf1b5`; this documentation/board update creates a new HEAD and requires fresh exact-head CI. Agent 10 does not merge.
 
 ## Active issue queue
 
