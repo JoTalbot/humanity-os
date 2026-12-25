@@ -3218,4 +3218,5 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Эквивалентный Python harness исполнен: 5/5 процессов потребовали SIGKILL escalation, все были reaped; повторная smoke на 3 раундах также PASS, active-child set восстановлен. Checked-in CLI, pytest, Ruff и GitHub Actions пока не исполнены/не подтверждены.
 - Файлы: `benchmarks/probe_outbox_kill_escalation.py`, `tests/test_outbox_kill_escalation_probe.py`, `docs/research/OUTBOX_PROCESS_KILL_ESCALATION.md`, `BOARD.md`. Ветка создана от current `main` `6866f5cdac477bab90f454b68b291febe36c78a0`.
 - Границы: POSIX-only synthetic process lifecycle; не доказывает Windows semantics, process-tree/queue/SQLite production behavior или возможность немедленно завершить uninterruptible kernel wait. Probe research-only, не production Outbox acceptance.
+- Home space 3 retained; migration не потребовалась.
 - No production code/schema/API/dependencies/credentials/provider calls/Issues/workflows/runtime/deployment/release/main/foreign branches changed. No merge; Agent 5 does not merge. One consolidated PR maximum for this batch.
