@@ -311,6 +311,9 @@ async function openDocumentSource(documentId,selectedChunkId=null){
   const originalButton=$("#open-original-source");
   originalButton.classList.toggle("hidden",!source.parser);
   originalButton.onclick=()=>window.open("/v1/documents/"+encodeURIComponent(documentId)+"/source","_blank","noopener");
+  const downloadButton=$("#download-original-source");
+  downloadButton.classList.toggle("hidden",!source.parser);
+  downloadButton.onclick=()=>downloadOriginalDocumentSource(documentId,doc.filename);
   const locators=source.source_locators||[];
   renderList($("#document-source-chunks"),doc.chunks||[],"This document has no indexed source chunks.",chunk=>{
    const card=element("article","item source-chunk"+(chunk.id===selectedChunkId?" source-chunk-selected":""));
@@ -340,6 +343,41 @@ async function copySourcePassage(chunk,doc,locators){
   await navigator.clipboard.writeText(chunk.content+"\n\n"+sourceDetails+locatorDetails);
   notify("Source passage and citation copied.");
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
+}
+async function downloadOriginalDocumentSource(documentId,filename){
+ const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
+ const button=$("#download-original-source");
+ button.disabled=true;
+ try{
+  const headers=new Headers();
+  if(workspaceId)headers.set("X-Humanity-Workspace",workspaceId);
+  const response=await fetch("/v1/documents/"+encodeURIComponent(documentId)+"/source",{headers,credentials:"same-origin",cache:"no-store"});
+  if(!response.ok){
+   const raw=await response.text();let data=null;
+   try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
+   const detail=data&&typeof data==="object"?data.detail:null;
+   throw new Error(detail||"Request failed ("+response.status+")");
+  }
+  const blob=await response.blob();
+  if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
+  const url=URL.createObjectURL(blob);
+  const candidate=String(filename||"original-document").split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g,"_").trim();
+  const safeFilename=candidate&&candidate!=="."&&candidate!==".."?candidate:"original-document";
+  const link=document.createElement("a");
+  link.href=url;
+  link.download=safeFilename;
+  link.hidden=true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notify("Original source downloaded.");
+ }catch(error){
+  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)notify(error.message||"Could not download original source.",true);
+ }finally{
+  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)button.disabled=false;
+ }
 }
 function sourceAction(documentId,chunkId){
  return actionButton("Open source passage",()=>openDocumentSource(documentId,chunkId));
