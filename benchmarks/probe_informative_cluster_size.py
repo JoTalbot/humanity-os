@@ -187,9 +187,10 @@ def estimate_work(
     outer_replicates: int,
     bootstrap_replicates: int,
 ) -> int:
-    # Bound cost using the maximum cluster size (16), not its expected size.
-    # Each bootstrap draws G clusters and at most 16G row outcomes.
-    per_group = 16 + bootstrap_replicates * 17
+    # Worst case per outer replicate: 16G cluster generation, then 17G for
+    # each cluster-bootstrap replicate (G index draws + <=16G row visits),
+    # plus 16G for each IID-row-bootstrap replicate (<=16G row draws).
+    per_group = 16 + bootstrap_replicates * 33
     return sum(groups_values) * icc_count * outer_replicates * per_group
 
 
@@ -208,7 +209,7 @@ def main() -> None:
     parser.add_argument("--prevalence", type=float, default=0.3)
     parser.add_argument("--association", type=float, default=0.6)
     parser.add_argument("--outer-replicates", type=int, default=100)
-    parser.add_argument("--bootstrap-replicates", type=int, default=200)
+    parser.add_argument("--bootstrap-replicates", type=int, default=100)
     parser.add_argument("--seed", type=int, default=20261225)
     args = parser.parse_args()
 
@@ -219,7 +220,7 @@ def main() -> None:
     if not iccs or any(not 0.0 <= value < 1.0 for value in iccs):
         parser.error("--icc values must be in [0, 1)")
     if args.outer_replicates < 2 or args.bootstrap_replicates < 2:
-        parser.error("replicate counts must be >= 2")
+        parser.error("--replicate counts must be >= 2")
     try:
         validate_association(args.prevalence, args.association)
     except ValueError as error:
