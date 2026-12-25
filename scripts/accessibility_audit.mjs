@@ -653,6 +653,7 @@ async function verifyNotesHistoryRace() {
   if (!(await listResponse).ok()) throw new Error("Could not establish Notes history race fixtures.");
 
   const captured = [];
+  const capturedWorkspaceIds = [];
   const releases = [];
   const waitForCaptured = count => new Promise((resolve, reject) => {
     const deadline = Date.now() + 5000;
@@ -670,6 +671,7 @@ async function verifyNotesHistoryRace() {
     const recordId = new URL(route.request().url()).pathname.split("/")[3];
     const requestIndex = captured.length;
     captured.push(recordId);
+    capturedWorkspaceIds.push(route.request().headers()["x-humanity-workspace"] || null);
     await new Promise(resolve => { releases[requestIndex] = resolve; });
     const staleError = requestIndex === 2 && recordId === "history-alpha";
     const isBeta = recordId === "history-beta";
@@ -767,6 +769,12 @@ async function verifyNotesHistoryRace() {
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   if (await page.locator("#workspace-select-view").isVisible()) {
+    const previousWorkspaceId = capturedWorkspaceIds[5];
+    const alternateWorkspaceId = await page.locator("#workspace-choice option").evaluateAll(options => {
+      const alternate = options.find(option => option.value !== previousWorkspaceId);
+      return alternate ? alternate.value : null;
+    });
+    if (alternateWorkspaceId) await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
     await page.locator("#workspace-select-form button[type='submit']").click();
   }
   await page.locator("#workspace-view").waitFor({ state: "visible" });
