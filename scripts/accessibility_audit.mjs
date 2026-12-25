@@ -650,20 +650,22 @@ async function verifyNotesHistoryRace() {
   if (!(await listResponse).ok()) throw new Error("Could not establish Notes history race fixtures.");
 
   const captured = [];
-  const releases = new Map();
+  const releases = [];
   const waitForCaptured = count => new Promise(resolve => {
     const poll = () => captured.length >= count ? resolve() : setTimeout(poll, 10);
     poll();
   });
   await page.route("**/v1/knowledge/*/revisions?limit=100", async route => {
     const recordId = new URL(route.request().url()).pathname.split("/")[3];
+    const requestIndex = captured.length;
     captured.push(recordId);
-    await new Promise(resolve => releases.set(recordId, resolve));
+    await new Promise(resolve => { releases[requestIndex] = resolve; });
+    const staleError = requestIndex === 2 && recordId === "history-alpha";
     const isBeta = recordId === "history-beta";
     await route.fulfill({
-      status: 200,
+      status: staleError ? 503 : 200,
       contentType: "application/json",
-      body: JSON.stringify([{
+      body: JSON.stringify(staleError ? { error: "Stale history fixture failure" } : [{
         revision: isBeta ? 7 : 3,
         actor: isBeta ? "beta-owner" : "alpha-owner",
         created_at: "2026-12-25T12:00:00Z",
@@ -674,22 +676,58 @@ async function verifyNotesHistoryRace() {
   });
 
   const cards = page.locator("#notes-list article");
+  const historyList = page.locator("#note-history-list");
   await cards.nth(0).getByRole("button", { name: "History" }).click();
   await waitForCaptured(1);
   await cards.nth(1).getByRole("button", { name: "History" }).click();
   await waitForCaptured(2);
-  releases.get("history-beta")();
-  await page.locator("#note-history-list").getByText("Revision 7 · beta-owner", { exact: true }).waitFor();
-  releases.get("history-alpha")();
-  await page.waitForTimeout(50);
-  const selectedHistory = await page.locator("#note-history-list").getByText("Revision 7 · beta-owner", { exact: true }).count();
-  const staleHistory = await page.locator("#note-history-list").getByText("Revision 3 · alpha-owner", { exact: true }).count();
+  releases[1]();
+  const firstSelectedResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-beta/revisions" && response.status() === 200;
+  });
+  await firstSelectedResponse;
+  await historyList.getByText("Revision 7 · beta-owner", { exact: true }).waitFor();
+  const firstStaleResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 200;
+  });
+  releases[0]();
+  await firstStaleResponse;
+  let selectedHistory = await historyList.getByText("Revision 7 · beta-owner", { exact: true }).count();
+  let staleHistory = await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count();
   if (!selectedHistory || staleHistory) {
     throw new Error("History response for the earlier note replaced the selected note history.");
   }
+
+  await cards.nth(0).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(3);
+  await cards.nth(1).getByRole("button", { name: "History" }).click();
+  await waitForCaptured(4);
+  const statusBox = page.locator("#status-message");
+  const statusBeforeStaleError = await statusBox.textContent();
+  const secondSelectedResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-beta/revisions" && response.status() === 200;
+  });
+  releases[3]();
+  await secondSelectedResponse;
+  await historyList.getByText("Revision 7 · beta-owner", { exact: true }).waitFor();
+  const staleErrorResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 503;
+  });
+  releases[2]();
+  await staleErrorResponse;
+  selectedHistory = await historyList.getByText("Revision 7 · beta-owner", { exact: true }).count();
+  staleHistory = await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count();
+  const statusAfterStaleError = await statusBox.textContent();
+  if (!selectedHistory || staleHistory || statusAfterStaleError !== statusBeforeStaleError) {
+    throw new Error("A stale history error changed the selected history or displayed an obsolete error.");
+  }
   await page.unroute("**/v1/knowledge/*/revisions?limit=100");
   await page.unroute("**/v1/knowledge?*");
-  console.log("Browser Notes history race regression passed: an older history response cannot replace the selected note.");
+  console.log("Browser Notes history race regression passed: stale success and error responses cannot replace or disrupt the selected note history.");
 }
 
 async function verifyNotesBulkExport() {
