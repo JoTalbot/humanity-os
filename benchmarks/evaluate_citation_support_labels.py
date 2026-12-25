@@ -209,8 +209,6 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
         ],
     }
 
-
-
 def _percentile(values: list[float], probability: float) -> float:
     ordered = sorted(values)
     position = (len(ordered) - 1) * probability
@@ -231,6 +229,7 @@ def cluster_bootstrap(
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise TypeError("seed must be an integer")
 
+    score(rows)  # Validate the complete frozen method set before resampling.
     groups: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
         group_id = row.get("source_group_id")
