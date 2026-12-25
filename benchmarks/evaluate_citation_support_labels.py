@@ -46,7 +46,7 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
 
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for line_number, line in enumerate(text.splitlines(), 1):
+    for line_number, line in enumerate(text.split("\n"), 1):
         if not line.strip():
             continue
         try:
@@ -60,7 +60,7 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
         except _InvalidJSON as exc:
             raise ValueError(f"line {line_number}: invalid JSON: {exc}") from exc
         if not isinstance(row, dict):
-            raise ValueError(f"line {line_number}: each record must be an object")
+            raise TypeError(f"line {line_number}: each record must be an object")
         missing = REQUIRED - row.keys()
         if missing:
             raise ValueError(f"line {line_number}: missing fields {sorted(missing)}")
@@ -100,7 +100,7 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def safe_ratio(numerator: int | float, denominator: int | float) -> float | None:
+def safe_ratio(numerator: float, denominator: float) -> float | None:
     return numerator / denominator if denominator else None
 
 
