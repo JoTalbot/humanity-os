@@ -10,7 +10,6 @@ import pathlib
 import sqlite3
 import tempfile
 
-
 SCHEMA = """
 CREATE TABLE capability (
     id INTEGER PRIMARY KEY CHECK (id = 1),
