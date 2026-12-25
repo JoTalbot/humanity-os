@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import argparse
 import multiprocessing
+import pathlib
 import sqlite3
 import tempfile
-import pathlib
 
 
 SCHEMA = """
@@ -34,13 +34,13 @@ CREATE TABLE event (
 """
 
 
-def connect(database: str | Path) -> sqlite3.Connection:
+def connect(database: str | pathlib.Path) -> sqlite3.Connection:
     connection = sqlite3.connect(str(database), timeout=10)
     connection.execute("PRAGMA busy_timeout = 10000")
     return connection
 
 
-def initialize(database: str | Path) -> None:
+def initialize(database: str | pathlib.Path) -> None:
     with connect(database) as connection:
         connection.executescript(SCHEMA)
         connection.execute(
@@ -51,7 +51,7 @@ def initialize(database: str | Path) -> None:
         )
 
 
-def claim(database: str | Path) -> bool:
+def claim(database: str | pathlib.Path) -> bool:
     connection = connect(database)
     try:
         connection.execute("BEGIN IMMEDIATE")
@@ -82,19 +82,21 @@ def claim(database: str | Path) -> bool:
         connection.close()
 
 
-def revoke(database: str | Path) -> None:
+def revoke(database: str | pathlib.Path) -> None:
     connection = connect(database)
     try:
         connection.execute("BEGIN IMMEDIATE")
-        connection.execute(
-            "UPDATE capability SET active = 0, revocation_seq = revocation_seq + 1 WHERE id = 1"
-        )
-        connection.execute(
-            "UPDATE operation SET state = 'unknown' WHERE id = 1 AND state = 'claimed'"
-        )
-        connection.execute(
-            "INSERT INTO event(operation_id, kind) VALUES (1, 'revoked')"
-        )
+        changed = connection.execute(
+            "UPDATE capability SET active = 0, revocation_seq = revocation_seq + 1 "
+            "WHERE id = 1 AND active = 1"
+        ).rowcount
+        if changed:
+            connection.execute(
+                "UPDATE operation SET state = 'unknown' WHERE id = 1 AND state = 'claimed'"
+            )
+            connection.execute(
+                "INSERT INTO event(operation_id, kind) VALUES (1, 'revoked')"
+            )
         connection.commit()
     except Exception:
         connection.rollback()
@@ -103,7 +105,7 @@ def revoke(database: str | Path) -> None:
         connection.close()
 
 
-def snapshot(database: str | Path) -> dict[str, object]:
+def snapshot(database: str | pathlib.Path) -> dict[str, object]:
     with connect(database) as connection:
         capability = connection.execute(
             "SELECT active, revocation_seq FROM capability WHERE id = 1"
