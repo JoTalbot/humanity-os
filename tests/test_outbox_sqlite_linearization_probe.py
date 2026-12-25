@@ -109,11 +109,14 @@ class _CleanupConnection:
 
 
 class _CleanupWorker:
-    def __init__(self, pid, *, terminate_error=False, join_error=False):
+    def __init__(
+        self, pid, *, terminate_error=False, join_error=False, join_error_dead=False
+    ):
         self.pid = pid
         self.alive = True
         self.terminate_error = terminate_error
         self.join_error = join_error
+        self.join_error_dead = join_error_dead
         self.terminate_calls = 0
         self.kill_calls = 0
         self.join_calls = 0
@@ -136,6 +139,8 @@ class _CleanupWorker:
         self.join_calls += 1
         assert timeout is not None and timeout < 2
         if self.join_error and self.join_calls == 1:
+            if self.join_error_dead:
+                self.alive = False
             raise OSError("simulated join failure")
 
 
@@ -170,6 +175,24 @@ def test_cleanup_escalates_after_join_error_and_closes_pipe_endpoints():
 
     assert first.kill_calls == 1
     assert not first.alive
+    assert second.terminate_calls == 1
+    assert not second.alive
+    assert reader.closed and writer.closed
+
+
+
+def test_cleanup_retries_reap_after_join_error_on_already_dead_worker():
+    first = _CleanupWorker(301, join_error=True, join_error_dead=True)
+    second = _CleanupWorker(302)
+    reader = _CleanupConnection()
+    writer = _CleanupConnection()
+
+    with pytest.raises(RuntimeError, match="cleanup had"):
+        PROBE["_cleanup_processes"]([first, second], reader, writer)
+
+    assert not first.alive
+    assert first.kill_calls == 0
+    assert first.join_calls == 2
     assert second.terminate_calls == 1
     assert not second.alive
     assert reader.closed and writer.closed
