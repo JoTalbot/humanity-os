@@ -14,7 +14,11 @@ The optional `cluster_bootstrap()` path resamples source groups, not individual
 rows. Each JSONL record may carry an opaque `source_group_id`; ordinary point
 scoring remains compatible with records that omit it, but bootstrap mode requires
 it on every row. All cases derived from the same source lineage must use the same
-group ID, including copied or derivative documents.
+group ID, including copied or derivative documents. For multi-source cases, use a
+stable cluster ID that joins cases sharing any evidence lineage (the connected
+component of overlapping/derivative source families), rather than assigning one
+ID per citation or per claim. IDs should be opaque and must not contain source text
+or personal data.
 
 The prototype:
 - requires at least 10 distinct source groups;
