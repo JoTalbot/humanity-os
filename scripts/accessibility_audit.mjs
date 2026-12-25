@@ -543,7 +543,7 @@ async function verifyNoteClipboard() {
         actor: "owner",
         created_at: "2026-12-24T16:00:00Z",
         change_reason: "Historical edit",
-        snapshot: { title: "Revision / snapshot", content: "Historical body, preserved exactly." }
+        snapshot: { kind: "observation", title: "Revision / snapshot", content: "Historical body, preserved exactly.", visibility: "private" }
       }])
     });
   });
@@ -568,8 +568,33 @@ async function verifyNoteClipboard() {
   if (!revisionStatus.includes("Revision Markdown downloaded.")) {
     throw new Error("Revision Markdown success announcement was missing.");
   }
+  const restoreButton = revisionCard.getByRole("button", { name: "Restore this revision" });
+  const cancelledDialog = page.waitForEvent("dialog");
+  const cancelledClick = restoreButton.click();
+  await (await cancelledDialog).dismiss();
+  await cancelledClick;
+  let restoreRequests = 0;
+  let restoredPayload = null;
+  const restoreRouteHandler = async route => {
+    if (route.request().method() !== "PUT") return route.continue();
+    restoreRequests += 1;
+    restoredPayload = route.request().postDataJSON();
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "note-1" }) });
+  };
+  await page.route("**/v1/knowledge/*", restoreRouteHandler);
+  const acceptedDialog = page.waitForEvent("dialog");
+  const acceptedClick = restoreButton.click();
+  await (await acceptedDialog).accept();
+  await acceptedClick;
+  await page.waitForFunction(() => document.querySelector("#status-message").textContent.includes("Revision restored as a new immutable revision."));
+  if (restoreRequests !== 1 || JSON.stringify(restoredPayload) !== JSON.stringify({
+    kind: "observation", title: "Revision / snapshot", content: "Historical body, preserved exactly.", visibility: "private"
+  })) {
+    throw new Error("Revision restore did not submit the exact historical snapshot once after confirmation.");
+  }
+  await page.unroute("**/v1/knowledge/*", restoreRouteHandler);
   await page.unroute("**/v1/knowledge/*/revisions?limit=100");
-  console.log("Browser Notes clipboard and revision Markdown regression passed: exact content, permission denial, unavailable API and exact revision export.");
+  console.log("Browser Notes clipboard and revision history regression passed: exact export, restore confirmation/cancellation and exact restore payload.");
 }
 
 async function verifyWorkspaceExportDownload() {
