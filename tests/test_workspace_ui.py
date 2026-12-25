@@ -466,4 +466,5 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert 'renderList($("#overview-documents"),items.slice(0,4),"No documents yet."' in script
     assert 'renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet."' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
+    assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
