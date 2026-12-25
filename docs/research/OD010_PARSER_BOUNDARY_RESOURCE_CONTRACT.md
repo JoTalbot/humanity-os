@@ -41,3 +41,36 @@ The previously discussed 256 KiB raw-byte / depth-64 pair is a candidate for an 
 ## Safety boundary
 
 No production runtime, API/schema, dependency, test suite, authorization, identity binding, persistence, dispatch, CI workflow, or release behavior is changed by this research. OD-010 remains Open and research-only. No RFC 8785/JCS conformance is claimed.
+
+
+## Reproducible RSS/CPU/concurrency telemetry — consolidated research
+
+The raw-input runners report process-wide peak RSS in a portable normalized
+field, `peak_rss_bytes`, while preserving `peak_rss_raw` and
+`peak_rss_raw_unit`. Python's `resource.getrusage(RUSAGE_SELF).ru_maxrss`
+is bytes on macOS and KiB on Linux/BSD; Node's
+`process.resourceUsage().maxRSS` is KiB. The conversion is explicit and the
+raw value remains available for audit. These are child-process high-water
+marks, not parser-only allocation: they include file read, UTF-8 decode,
+parsed object graph, canonical serialization, hashing, and runtime baseline.
+
+The concurrency experiment runs five repetitions at worker counts 1, 4, and
+16 for each runtime. Each worker writes its input before waiting at a shared
+barrier immediately before subprocess launch. Each child RSS record is
+preserved separately; per-process high-water marks are not summed and
+misrepresented as simultaneous aggregate RSS. Python CPU user/system values
+are emitted in microseconds, matching Node's `process.resourceUsage()`
+units.
+
+Aggregate cgroup memory is attributable only when a dedicated disposable
+cgroup is explicitly selected through `OD010_CGROUP_MEMORY_PEAK_PATH`.
+Reset verification is fail-closed: both pre-reset `memory.current` and
+`memory.peak` must be readable, and the post-write readback must be no
+greater than pre-reset live usage and strictly below the prior high-water
+mark. A write success alone, an unchanged peak, or a missing baseline does
+not establish a reset. Without verified reset, the peak remains an
+unattributed lifetime high-water mark.
+
+This is a research harness, not a production capacity guarantee. It has not
+been executed on a full checkout in this batch; no measurements or production
+limits are claimed.
