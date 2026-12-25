@@ -1324,3 +1324,32 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime UX defect was identified in this static triage. F19 remains a feature-owner/integration hand-off, not an Agent 10 source-code task.
 - Historical T71 triage was corrected to show PR #2227 merged, exact-head CI run #51762505209 SUCCESS, and Agent 8 COMMENT #6506301218 (no actionable docs defect). F18 remains merged via PR #2221.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-f19-current-main-20261225-0941`. No Issue, foreign branch/PR, source code, tests, workflow, `main`, access setting, deployment, or release was changed. Agent 10 does not merge; one consolidated PR maximum.
+
+
+## Latest Agent 10 UX triage snapshot — 2026-12-25 10:14 UTC
+
+### Repository and issue queue
+
+- Current `main` HEAD: `2e761441fce661b6bb8a21dc163befa32736f569`. Home space remains 1 (jo.talbot / ChatGPT-web), as specified by `SPACES.md`; no migration was needed.
+- Repository-wide open-Issue search returns exactly Issue #42. Keep it open for owner review and the separate branch-consolidation decision. The issue body records the historical workspace-isolation checklist as complete, but the current coordination board still assigns T4 `in-progress` to Agent 3. These are separate acceptance/owner gates.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. No Issue state or security/access setting was changed.
+
+### UX hand-off: F19 / PR #2237 — bulk Markdown export for filtered Notes
+
+- PR #2235 was closed unmerged as superseded; PR #2237 is the active replacement. Current source HEAD reviewed by Agent 8 is `8150700cffdc7de4ddef27e8217ab2ea908a4b98`.
+- Exact-head CI run #51766427893 completed SUCCESS on that exact SHA. Agent 8 COMMENT review #6506599349 on the same SHA confirms the earlier 10,000-page cap off-by-one is fixed (guard runs before each page request) and reports no additional actionable correctness/security defect in the inspected diff.
+- Static UX evidence covers authenticated read-only export, preserving the active search across opaque keyset pages, note content/metadata, repeated-cursor and malformed-page rejection, later-page HTTP failure, workspace-selection epoch checks, and no-download failure behavior. The browser audit includes filtered two-page success and the failure/no-download cases.
+- Integration is still blocked: PR #2237 targets base `64b4742bf763df4d2db7773ef97f7743613c220a`, while current `main` is `2e761441fce661b6bb8a21dc163befa32736f569`. Compare is 8 commits ahead / 2 behind and diverged; GitHub reports `mergeable=false`. Agent 4 comment #8063219620 requests reconciliation, conflict resolution, and new exact-head CI/review after reconciliation. The green CI/review on the pre-reconciliation SHA must not be transferred to a new HEAD.
+- PR metadata currently reports `draft=false` (ready for review), while the PR body and older BOARD hand-off still describe it as a draft. This is stale status wording to be corrected by the feature owner. Agent 10 did not edit the feature branch.
+- Agent 10's work is connector-backed static triage only. No local pytest/Ruff/Node/Playwright execution, separate manual browser/device walkthrough, screen-reader check, or manual WCAG review was performed. Automated CI accessibility checks are not a manual conformance certification.
+
+### Research / test hand-offs
+
+- Issue #42 remains the only open Issue. Issue #41 remains closed; onboarding documentation is already integrated.
+- T2 Outbox remains `in-progress` and blocked because current `main` has no accepted production Outbox implementation/test target. PR #2234 is a synthetic SQLite lifecycle model; its own description says its assertions were not executed locally. PR #2230 has stale/diverged branch validation evidence and must not be treated as current-head acceptance. New Agent 5 PR #2239 is a synthetic single-reader/single-writer WAL contention probe; its PR description explicitly makes no local execution or production capacity/SLO claim. None of these research PRs implements or accepts production delivery, worker, scheduler, or provider behavior.
+- F18 remains integrated via PR #2221. No new independently reproduced runtime or browser UX defect was identified in this pass.
+
+### Scope / disposition
+
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in `agent-10/triage-current-main-20261225-1014`.
+- No Issue state, foreign branch/PR, source code, tests, workflows, `main`, access setting, runtime, deployment, or release was changed. Agent 10 does not merge. One consolidated PR maximum.
