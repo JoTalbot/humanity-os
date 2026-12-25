@@ -32,6 +32,10 @@ def test_positive_size_rate_association_pushes_observation_weighted_rate_up() ->
     assert result["size_rate_covariance"] > 0
     assert result["size_rate_correlation"] > 0
     assert result["observation_weighted_rate"] > result["equal_cluster_rate"]
+    mean_size = result["observation_count"] / result["cluster_count"]
+    assert result["estimand_gap_observation_minus_cluster"] == pytest.approx(
+        result["size_rate_covariance"] / mean_size
+    )
 
 
 def test_negative_size_rate_association_pushes_observation_weighted_rate_down() -> None:
