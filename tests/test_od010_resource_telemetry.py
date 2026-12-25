@@ -36,7 +36,7 @@ def _mountinfo_line(root: str, mount_point: Path) -> str:
 
 def test_cgroup_membership_maps_through_non_root_mount_root(tmp_path):
     mount_point = tmp_path / ("cgroup" + chr(92) + "blue team")
-    leaf = mount_point / "tenant" / "worker"
+    leaf = mount_point / "worker"
     leaf.mkdir(parents=True)
     mountinfo = _mountinfo_line("/delegated/tenant", mount_point)
 
