@@ -31,7 +31,7 @@ The telemetry consolidation was merged by PR #2140 at `8e120cbea6814f7b24bb2aed0
 
 ## Follow-up implementation and validation gate
 
-The fail-closed preflight is now implemented in `benchmarks/probe_od010_resource_telemetry.py`. It resolves the unified membership through the cgroup2 mount root, rejects the visible mount root (there is no child path proving a dedicated leaf), and accepts an explicit peak path only when it matches the resolved process leaf and its sibling `memory.current` is readable.
+The fail-closed preflight is now implemented in `benchmarks/probe_od010_resource_telemetry.py`. It resolves the unified membership through the cgroup2 mount root, rejects the visible mount root (there is no child path proving a dedicated leaf), and accepts an explicit peak path only when it matches the resolved process leaf and its sibling `memory.current` is readable. It evaluates all visible cgroup2 mount views before accepting attribution: any view that exposes the membership as its mount root, or multiple distinct resolved leaf paths, causes a fail-closed result rather than selecting the first match.
 
 A follow-up review also corrected mountinfo octal `\\134` decoding to produce exactly one literal backslash. Focused regressions cover this decoding, visible-root rejection, mount-root-relative mapping, and membership outside the visible mount.
 
