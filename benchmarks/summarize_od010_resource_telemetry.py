@@ -77,6 +77,7 @@ def _valid_attributable_sample(item: dict[str, Any]) -> bool:
         and item.get("cgroup_peak_scope") == "dedicated-cgroup-experiment"
         and item.get("cgroup_attribution_preflight") == VERIFIED_PREFLIGHT
         and all(_number(value) for value in (peak_before, current_before, reset_value, peak_after))
+        and peak_before >= current_before
         and reset_value <= current_before
         and reset_value < peak_before
         and peak_after >= reset_value
@@ -86,10 +87,12 @@ def _valid_attributable_sample(item: dict[str, Any]) -> bool:
 
 def summarize(text: str) -> dict[str, Any]:
     rows = _read_jsonl(text)
-    environments = [row["environment"] for row in rows if isinstance(row.get("environment"), dict)]
-    if len(environments) > 1:
+    environment_rows = [row for row in rows if "environment" in row]
+    if len(environment_rows) > 1:
         raise ValueError("JSONL must contain at most one environment record")
-    environment = environments[0] if environments else None
+    if environment_rows and not isinstance(environment_rows[0]["environment"], dict):
+        raise ValueError("environment record must contain a JSON object")
+    environment = environment_rows[0]["environment"] if environment_rows else None
 
     startup: dict[str, dict[str, Any]] = {}
     isolated: dict[tuple[str, str], dict[int, dict[str, Any]]] = defaultdict(dict)
@@ -196,9 +199,16 @@ def summarize(text: str) -> dict[str, Any]:
                 },
             })
 
+    startup_complete = set(startup) == set(RUNTIMES) and all(
+        isinstance(startup[runtime].get("samples_ms"), list)
+        and len(startup[runtime]["samples_ms"]) == REPEATS
+        and all(_number(value) for value in startup[runtime]["samples_ms"])
+        and _number(startup[runtime].get("median_ms"))
+        for runtime in RUNTIMES if runtime in startup
+    )
     all_complete = (
         environment is not None
-        and set(startup) == set(RUNTIMES)
+        and startup_complete
         and all(item["complete"] for item in isolated_summary)
         and all(item["complete"] for item in concurrency_summary)
         and unclassified == 0
@@ -212,6 +222,12 @@ def summarize(text: str) -> dict[str, Any]:
             runtime: {
                 "samples_ms": startup[runtime].get("samples_ms", []),
                 "median_ms": startup[runtime].get("median_ms"),
+                "complete": (
+                    isinstance(startup[runtime].get("samples_ms"), list)
+                    and len(startup[runtime]["samples_ms"]) == REPEATS
+                    and all(_number(value) for value in startup[runtime]["samples_ms"])
+                    and _number(startup[runtime].get("median_ms"))
+                ),
             }
             for runtime in RUNTIMES if runtime in startup
         },
