@@ -69,7 +69,7 @@ jobs:
           fi
       - name: Install and audit browser-audit dependencies
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm audit --audit-level=high
 
       - name: Install build and validation dependencies
