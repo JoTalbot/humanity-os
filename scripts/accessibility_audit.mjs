@@ -627,6 +627,128 @@ async function verifyWorkspaceExportDownload() {
   console.log("Browser workspace export regression passed: exact response-body bytes, filename, success status, and failed-response/no-download handling.");
 }
 
+async function verifyNotesBulkExport() {
+  const filteredNotesResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/v1/knowledge" && url.searchParams.get("q") === "filtered phrase";
+  });
+  await page.locator("#note-search").fill("filtered phrase");
+  if (!(await filteredNotesResponse).ok()) throw new Error("Could not establish the filtered Notes search fixture.");
+  const requests = [];
+  await page.route(/\/v1\/knowledge\?/, async route => {
+    const url = new URL(route.request().url());
+    requests.push({ query: url.searchParams.get("q"), cursor: url.searchParams.get("cursor") });
+    if (requests.length === 1) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        items: [{ id: "note-1", title: "First note", kind: "observation", visibility: "private", revision: 2, content: "Exact first note body." }],
+        next_cursor: "cursor-page-two"
+      }) });
+    } else {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        items: [{ id: "note-2", title: "Second note", kind: "claim", visibility: "shared", revision: 4, content: "Exact second note body." }],
+        next_cursor: null
+      }) });
+    }
+  });
+  await page.evaluate(() => {
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      blob.text().then(value => { window.__notesBulkExportPayload = value; });
+      return createObjectURL(blob);
+    };
+  });
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#export-notes").click();
+  const download = await downloadPromise;
+  await page.waitForFunction(() => typeof window.__notesBulkExportPayload === "string");
+  const payload = await page.evaluate(() => window.__notesBulkExportPayload);
+  if (requests.length !== 2 ||
+      requests[0].query !== "filtered phrase" || requests[0].cursor !== null ||
+      requests[1].query !== "filtered phrase" || requests[1].cursor !== "cursor-page-two" ||
+      !/^humanity-os-notes-\d{4}-\d{2}-\d{2}\.md$/.test(download.suggestedFilename()) ||
+      !payload.includes("Exact first note body.") || !payload.includes("Exact second note body.") ||
+      !payload.includes("- ID: note-1") || !payload.includes("- ID: note-2") ||
+      !payload.includes("- Search: filtered phrase")) {
+    throw new Error("Notes bulk export did not preserve the filtered two-page result, metadata, or filename.");
+  }
+  await page.unroute(/\/v1\/knowledge\?/);
+
+  async function expectNoDownload(handler, expectedMessage, expectedRequests) {
+    let requestCount = 0;
+    let downloads = 0;
+    const onDownload = () => { downloads += 1; };
+    page.on("download", onDownload);
+    await page.route(/\/v1\/knowledge\?/, async route => {
+      requestCount += 1;
+      await handler(route, requestCount);
+    });
+    await page.locator("#export-notes").click();
+    await page.waitForFunction(message => document.querySelector("#status-message")?.textContent.includes(message), expectedMessage);
+    await page.waitForTimeout(100);
+    await page.unroute(/\/v1\/knowledge\?/);
+    page.off("download", onDownload);
+    if (downloads !== 0 || requestCount !== expectedRequests) {
+      throw new Error("A failed Notes bulk export triggered a download or used an unexpected page count.");
+    }
+  }
+
+  await expectNoDownload(async route => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      items: [{ id: "note-repeat", title: "Repeated cursor", kind: "observation", visibility: "private", revision: 1, content: "No file." }],
+      next_cursor: "repeat-cursor"
+    }) });
+  }, "repeated cursor", 2);
+  await expectNoDownload(async route => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: "malformed", next_cursor: null }) });
+  }, "response was invalid", 1);
+  await expectNoDownload(async (route, count) => {
+    if (count === 1) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        items: [{ id: "note-partial", title: "Partial", kind: "observation", visibility: "private", revision: 1, content: "Must not download." }],
+        next_cursor: "failed-page"
+      }) });
+    } else {
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Notes page unavailable." }) });
+    }
+  }, "Notes page unavailable", 2);
+  let releasePage;
+  let signalRequest;
+  const pendingPage = new Promise(resolve => { releasePage = resolve; });
+  const requestStarted = new Promise(resolve => { signalRequest = resolve; });
+  let switchDownloads = 0;
+  const onSwitchDownload = () => { switchDownloads += 1; };
+  page.on("download", onSwitchDownload);
+  let switchRequestCount = 0;
+  await page.route(/\/v1\/knowledge\?/, async route => {
+    switchRequestCount += 1;
+    if (switchRequestCount > 1) { await route.continue(); return; }
+    signalRequest();
+    await pendingPage;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      items: [{ id: "note-switch", title: "Workspace switch", kind: "observation", visibility: "private", revision: 1, content: "Must not download after reselection." }],
+      next_cursor: null
+    }) });
+  });
+  await page.locator("#export-notes").click();
+  await requestStarted;
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  if (await page.locator("#workspace-select-view").isVisible()) {
+    await page.locator("#workspace-select-form button[type='submit']").click();
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  releasePage();
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent.includes("Workspace changed during export."));
+  await page.waitForTimeout(100);
+  await page.unroute(/\/v1\/knowledge\?/);
+  page.off("download", onSwitchDownload);
+  if (switchDownloads !== 0) throw new Error("A workspace switch-away-and-back emitted a partial Notes export.");
+  console.log("Browser Notes bulk-export regression passed: filtered two-page export, exact note content/metadata, repeated-cursor, malformed-page, and later-page failure and workspace-reselection/no-download cases.");
+}
+
 async function verifyBinaryDocumentUpload() {
   const input = page.locator("#document-binary-file");
   const button = page.locator("#upload-binary-document");
@@ -700,6 +822,7 @@ try {
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
     if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); }
+    if (tab === "notes") await verifyNotesBulkExport();
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");
       await verifyPasswordVisibility("new-password");
