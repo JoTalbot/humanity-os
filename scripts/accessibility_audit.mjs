@@ -589,7 +589,7 @@ async function verifyWorkspaceExportDownload() {
   }
   if (requests !== 2) throw new Error("Workspace export did not make exactly one request per attempt.");
   await page.unroute("**/v1/workspace/export");
-  console.log("Browser workspace export regression passed: exact JSON payload, filename, success status, and failed-response/no-download handling.");
+  console.log("Browser workspace export regression passed: serialized JSON value, filename, success status, and failed-response/no-download handling.");
 }
 
 async function verifyBinaryDocumentUpload() {
