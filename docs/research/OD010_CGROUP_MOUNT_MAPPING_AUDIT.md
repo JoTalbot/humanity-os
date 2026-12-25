@@ -34,3 +34,11 @@ The tests use temporary directories and synthetic mountinfo records. They do not
 - No OD-010 production limits or protocol acceptance are proposed.
 
 The next independent gate is exact-head CI and review of this narrow path-mapping helper. The separate R37 full-checkout/dedicated-cgroup measurement gate remains open.
+
+## Additional finding: cgroup memory.peak is file-descriptor scoped
+
+The Linux cgroup-v2 documentation specifies that writing a non-empty string to memory.peak resets the peak for subsequent reads through the same file descriptor. The earlier harness implementation wrote through one open and read back through a newly opened path, so it could not establish the reset window it intended to verify. See the kernel documentation: https://docs.kernel.org/next/admin-guide/cgroup-v2.html.
+
+The R39 follow-up now opens an explicitly configured memory.peak once in read/write mode, reads the old peak, resets and verifies through that same handle, retains the handle throughout the concurrent workload, and reads the final peak through the same handle before closing it. The reset readback must remain no greater than the pre-reset memory.current sample and strictly below the old peak. A no-op reset remains fail-closed.
+
+Two deterministic fake-handle tests cover a successful same-descriptor reset and a no-op write. These test the harness's file-descriptor protocol, not a live kernel cgroup implementation. A dedicated disposable-cgroup experiment is still required.
