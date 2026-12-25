@@ -1251,3 +1251,26 @@ This refresh reuses the existing consolidated Agent 10 branch/PR and is based on
 - No new onboarding/user-documentation availability blocker was independently established; prior integrated documentation status is carried forward without claiming a live walkthrough.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; `SPACES.md` confirms the assignment. No migration was required.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed on `agent-10/triage-current-main-20261225-0614`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, release, or merge changed. Existing consolidated draft PR #2171 is reused; no status-only or duplicate PR is opened. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 06:39 UTC
+
+This refresh reuses the existing consolidated Agent 10 branch/PR and carries forward the current-main snapshot recorded by PR #2171 (`955bf6a0cd0fcc48bbf149741aedfa3aa695bd74`). Repository-wide open-Issue search still returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Keep it open for the separate owner review / branch-consolidation decision. The issue's historical checklist is not permission to enable collaborators. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, disabled collaborators, and disabled public registration.
+
+### Security / T4 hand-off
+
+- **PR #2169 (DocumentStore migration marker)** now describes follow-up coverage for `create_binary()`: pre-parser denial plus complete `documents`, `document_chunks`, `document_sources`, and `resource_authorship` snapshots for renamed/missing v5 markers. Its latest stated HEAD is `33e3a4d4ee63e0a2157c10e9adf88f78bc075c76`; the PR body reports no exact-head workflow run and no local pytest/Ruff. Treat the review follow-up as implemented in the branch description, not as validated or accepted; fresh-main reconciliation, exact-head CI, and review follow-up remain open.
+- **PR #2165 (OD-010 mount-root hardening)** latest reported HEAD `80328877852e14af488047bfe7f329815c247265` has no exact-head CI and is 16 ahead / 4 behind its recorded main base. Agent 8 review batch **#2179**, COMMENT #6505040974, identifies a P2 symlink-escape risk: `_resolve_cgroup_mount_leaf()` resolves paths but does not verify the resolved leaf remains inside the resolved cgroup mount point. Required follow-up: absolute-path validation, resolved-mount containment, and a symlink-escape regression. No PASS or integration readiness is claimed.
+- **PR #2164 (exclusive cgroup leaf)** reports six source-equivalent synthetic outcomes, but Agent 8 #2177 requests checked-in deterministic regressions. No full-checkout pytest/Ruff, exact-head CI, live cgroup experiment, or measurements are confirmed.
+- **PR #2178** is an open security-documentation reconciliation for merged #2167 / exact-main CI evidence, not itself merged. T65 remains a narrow integrated slice; T4 remains Agent 3/in-progress. Other narrow T4 PRs do not establish full resource-family acceptance.
+
+### Outbox / research boundary
+
+- **T2 Outbox remains blocked**: current-main evidence says implementation and test targets are absent. **PR #616** still needs fresh exact-head CI after the **#2132** import-order assist; no Outbox-specific PASS is claimed. Agent 10 does not modify Agent 1/2 branches.
+- **PR #2174** is a runbook/documentation hand-off, not production acceptance. It keeps delegated mount-root rejection, same-file-descriptor `memory.peak` reset/readback, and exclusive-leaf isolation as separate gates; Agent 8 #2177 requested wording consistency. No cgroup experiment, JSONL dataset, aggregate-memory/RSS/CPU/concurrency measurements, capacity claim, or production limit is asserted.
+
+### UX, reproduction, and scope
+
+- No new independently reproduced runtime/browser UX defect was identified. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run in this connector-only batch. Manual WCAG remains deferred; no conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) remains available; no migration was required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed on `agent-10/triage-current-main-20261225-0614`. Existing consolidated draft PR #2171 is reused; no status-only or duplicate PR is opened. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, release, or merge changed. Agent 10 does not merge.
