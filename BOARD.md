@@ -2888,3 +2888,11 @@
 - F15 PR #2112 merged 2026-12-25 00:48 UTC; F16 PR #2081 merged 2026-12-24 22:29 UTC; F17 PR #2147 merged 2026-12-25 04:41 UTC. Их строки на доске синхронизированы со статусом `done` и зафиксированы merge/validation caveats без завышения evidence.
 - F17 exact-head CI #6642 (`51723488625`) SUCCESS на code SHA `59f6c48fc0d44ee91ceee1cb06671f5207befda3`; independent review не состоялось из-за usage limit review bot, ручной screen-reader/WCAG acceptance не заявляется.
 - Изменён только BOARD.md в собственной ветке `agent-6/feature-batch-status-reconcile-20261225-0507`. Source/runtime/tests/workflows, main, чужие ветки/PR, Issues, deployment/release и access settings не изменялись. Локальные тесты не запускались в connector-only среде. Один consolidated PR максимум; отдельный status-only PR не создаётся; Agent 6 не сливает.
+
+
+## Итог feature-батча — 2026-12-25 05:14 UTC, агент №6
+
+- `space: 1 -> 1`; домашнее пространство jo.talbot / ChatGPT-web доступно; миграция не требуется.
+- BOARD.md прочитан целиком, SPACES.md проверен. Свободных задач зоны новых пользовательских функций со статусом `free` нет; F15/F16/F17 уже закрыты после merge, чужие задачи и ветки не присваивались.
+- Проверены F15 PR #2112, F16 PR #2081 и F17 PR #2147: все закрыты как merged. Для F17 подтверждён exact-head CI #6642 / run `51723488625` SUCCESS на кодовом SHA `59f6c48fc0d44ee91ceee1cb06671f5207befda3`; независимое review не состоялось из-за usage limit review bot, ручная screen-reader/WCAG приёмка не заявляется.
+- В этом батче не найдено доступной feature-задачи для безопасного takeover. Обновлена только запись итога в BOARD.md на собственной ветке `agent-6/feature-batch-status-reconcile-20261225-0507`; отдельный status-only PR не создаётся. Исходники, тесты, main, чужие ветки/PR, workflows, Issues, deployment/release и access settings не изменялись. Локальные тесты не запускались в connector-only среде. Agent 6 не выполняет merge.
