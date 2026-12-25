@@ -46,6 +46,7 @@ def run(rows: int, batch_size: int, payload_bytes: int) -> dict[str, object]:
         writer = sqlite3.connect(database, timeout=10.0)
         writer.execute("PRAGMA journal_mode=WAL")
         writer.execute("PRAGMA synchronous=NORMAL")
+        wal_autocheckpoint_pages = writer.execute("PRAGMA wal_autocheckpoint").fetchone()[0]
         writer.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY, payload BLOB NOT NULL)")
         payload = b"x" * payload_bytes
         seed_rows = max(100, batch_size)
@@ -103,6 +104,7 @@ def run(rows: int, batch_size: int, payload_bytes: int) -> dict[str, object]:
         return {
             "reader_process": "spawned child process",
             "reader_snapshot": reader_snapshot,
+            "wal_autocheckpoint_pages": wal_autocheckpoint_pages,
             "seed_rows": seed_rows,
             "written_rows": rows,
             "total_rows_verified": total_rows,
