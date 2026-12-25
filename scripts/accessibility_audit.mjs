@@ -570,8 +570,9 @@ async function verifyNoteClipboard() {
   }
   const restoreButton = revisionCard.getByRole("button", { name: "Restore this revision" });
   const cancelledDialog = page.waitForEvent("dialog");
-  await restoreButton.click();
+  const cancelledClick = restoreButton.click();
   await (await cancelledDialog).dismiss();
+  await cancelledClick;
   let restoreRequests = 0;
   let restoredPayload = null;
   await page.route("**/v1/knowledge/*", async route => {
@@ -581,8 +582,9 @@ async function verifyNoteClipboard() {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "note-1" }) });
   });
   const acceptedDialog = page.waitForEvent("dialog");
-  await restoreButton.click();
+  const acceptedClick = restoreButton.click();
   await (await acceptedDialog).accept();
+  await acceptedClick;
   await page.waitForFunction(() => document.querySelector("#status-message").textContent.includes("Revision restored as a new immutable revision."));
   if (restoreRequests !== 1 || JSON.stringify(restoredPayload) !== JSON.stringify({
     kind: "observation", title: "Revision / snapshot", content: "Historical body, preserved exactly.", visibility: "private"
