@@ -1,6 +1,4 @@
 """Tests for informative cluster-size estimand diagnostics."""
-from __future__ import annotations
-
 import runpy
 from pathlib import Path
 
