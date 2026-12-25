@@ -42,3 +42,10 @@ The Linux cgroup-v2 documentation specifies that writing a non-empty string to m
 The R39 follow-up now opens an explicitly configured memory.peak once in read/write mode, reads the old peak, resets and verifies through that same handle, retains the handle throughout the concurrent workload, and reads the final peak through the same handle before closing it. The reset readback must remain no greater than the pre-reset memory.current sample and strictly below the old peak. A no-op reset remains fail-closed.
 
 Two deterministic fake-handle tests cover a successful same-descriptor reset and a no-op write. These test the harness's file-descriptor protocol, not a live kernel cgroup implementation. A dedicated disposable-cgroup experiment is still required.
+
+
+## Multiple visible cgroup2 mount views
+
+The resolver evaluates every visible cgroup2 mount record before accepting attribution. A membership that equals any visible mount root is rejected even if another mount view appears to map it to a child leaf. Likewise, two distinct resolved leaf paths are treated as ambiguous; the resolver does not select whichever mountinfo entry happens to appear first. Repeated views that resolve to the same physical leaf remain one candidate. Absolute-path, parent-traversal, symlink-containment, and non-root membership checks remain fail-closed.
+
+Two deterministic regressions exercise the order-independent cases: distinct mount views resolving to different leaves, and a delegated-root view coexisting with another apparently valid child mapping. These tests are synthetic path-mapping checks only, not evidence of live cgroup delegation or memory attribution.
