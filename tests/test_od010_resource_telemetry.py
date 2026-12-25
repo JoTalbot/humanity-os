@@ -60,8 +60,8 @@ class CgroupMountResolutionTests(unittest.TestCase):
 
     def test_mountinfo_backslash_escape_decodes_to_one_backslash(self) -> None:
         self.assertEqual(
-            telemetry._unescape_mountinfo_path(r"/mnt/a\\134040b"),
-            r"/mnt/a\\040b",
+            telemetry._unescape_mountinfo_path(r"/mnt/a\134040b"),
+            r"/mnt/a\040b",
         )
 
 
