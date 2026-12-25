@@ -115,8 +115,10 @@ class AuthStore:
                     "Audit event workspace scope is unavailable; refusing an unscoped write"
                 )
             connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id
+                   ) VALUES (?, ?, ?, ?)""",
+                (datetime.now(UTC).isoformat(), event_type, subject, OWNER_WORKSPACE_ID),
             )
 
     def list_audit_events(
