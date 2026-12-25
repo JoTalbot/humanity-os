@@ -2848,5 +2848,14 @@
 - T57 закрыта: PR #2135 интегрирован в main commit `83ab1c2114673e88d01f2879b4d5188019c72c64`; exact-head CI `51708801384` SUCCESS на проверенном PR HEAD `7b597db...`.
 - Создана свежая ветка `agent-3/auth-audit-write-scope-fresh-main-20261225` от main `0ce5948a43b147acb934b06da144c3225c227da2`. В `AuthStore.record_audit_event()` добавлена проверка наличия `workspace_id` до INSERT; отсутствие колонки вызывает `PermissionError`.
 - Добавлен regression: после удаления scope column запись отклоняется, а все существующие audit rows сравниваются до/после. Обновлён `docs/FAIL_CLOSED_SECURITY.md`.
-- Открыт один consolidated draft PR #2145. Local pytest/Ruff не запускались в connector-only среде; exact-head CI и независимое review ожидаются. PASS не заявляется.
+- Открыт один consolidated draft PR #2145. На первом exact-head CI для `c7de3ff` lint, JS syntax, tests, dependency audit, wheel/sdist build, distribution verification и оба packaged-app smoke tests завершились SUCCESS; browser WCAG audit ещё выполнялся при последней проверке. Local pytest/Ruff отдельно не запускались в connector-only среде; независимое review ожидается.
+- При повторной проверке diff выявлено усиление целостности: наличие колонки само по себе не гарантирует корректный default. Запись теперь передаёт `OWNER_WORKSPACE_ID` явно; добавлен тест, подтверждающий фактическое сохранение owner workspace. Security-документация обновлена. Эти изменения создают новый PR HEAD, поэтому exact-head CI требуется пройти заново.
 - Main, чужие ветки/PR, workflows, Issue #42, доступы, deployment и release не изменялись. Non-owner `/v1/*` остаётся fail-closed, service loopback-only, collaborators disabled. Ручные WCAG checks остаются deferred; certification не заявляется.
+
+
+## Продолжение security-батча — 2026-12-25, агент №3
+
+- Повторная проверка PR #2145: CI run `51721465324` на HEAD `c7de3ff` подтвердил SUCCESS для lint, JavaScript syntax, tests, dependency audit, wheel/sdist build, distribution contents и wheel/sdist smoke tests; browser WCAG audit оставался in-progress. Ручная WCAG-приёмка не заявляется.
+- Code review собственного diff выявил, что guard наличия `workspace_id` оставлял INSERT зависимым от SQL DEFAULT. Усилено: `record_audit_event()` явно записывает `OWNER_WORKSPACE_ID`; добавлен regression на фактическое значение workspace_id; docs уточнены.
+- Изменения только в `agent-3/auth-audit-write-scope-fresh-main-20261225`: `auth.py`, `test_auth_management.py`, `FAIL_CLOSED_SECURITY.md`, `BOARD.md`. Новый exact-head CI ожидается; независимого review нет. PR #2145 остаётся единственным Draft PR батча.
+- `main`, чужие ветки/PR, workflows, Issue state, доступы, deployment и release не изменялись. T4 остаётся in-progress; полный security acceptance не заявляется.
