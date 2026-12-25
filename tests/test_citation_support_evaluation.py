@@ -1,9 +1,22 @@
 """Focused regressions for the offline citation-support scorer."""
 import json
+from pathlib import Path
+from runpy import run_path
 
 import pytest
 
-from benchmarks.evaluate_citation_support_predictions import load_rows, score
+# The repository's benchmarks directory is not an installed Python package.
+# Load this standalone research script by path so pytest does not depend on
+# adding the repository root to sys.path or on namespace-package behavior.
+_SCORER = run_path(
+    str(
+        Path(__file__).resolve().parents[1]
+        / "benchmarks"
+        / "evaluate_citation_support_predictions.py"
+    )
+)
+load_rows = _SCORER["load_rows"]
+score = _SCORER["score"]
 
 
 def test_score_reports_false_support_and_abstention_conservatively():
