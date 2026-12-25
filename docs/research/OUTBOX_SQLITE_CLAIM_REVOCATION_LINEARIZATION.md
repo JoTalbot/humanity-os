@@ -31,7 +31,7 @@ Every started child is tracked by its Process object. The contention round uses 
 
 The queue is created per contention round and is never reused after exceptional cleanup. Python's multiprocessing documentation warns that terminating a process while it is using a queue can corrupt that queue; this probe accepts loss of in-flight diagnostic messages on the exceptional path, then discards the round-local queue. Do not copy this finalizer unchanged for a shared/reusable queue or a worker whose result must be durably delivered. The probe workers do not spawn descendants; `Process.terminate()` and `Process.kill()` do not provide process-tree cleanup, so any future descendant-spawning probe needs explicit process-group or child supervision. See the [Python multiprocessing process documentation](https://docs.python.org/3/library/multiprocessing.html#process-and-exceptions).
 
-The timeout regression replaces the child target with a deterministic stalled contender, uses a short result timeout, and verifies that the active-child PID set returns to its pre-test value. The SIGTERM-ignore regression verifies escalation to kill on POSIX. These tests validate local process cleanup only; they do not prove behavior under every OS shutdown or an uninterruptible kernel wait.
+The timeout and worker-exit regressions pass deterministic child targets through the explicit `contender` argument to `run_contention()`; this avoids mutating the dictionary returned by `runpy.run_path()`, which is not a reliable way to replace the function's execution globals. The tests use a short result timeout and verify that the active-child PID set returns to its pre-test value. The SIGTERM-ignore regression verifies escalation to kill on POSIX. These tests validate local process cleanup only; they do not prove behavior under every OS shutdown or an uninterruptible kernel wait.
 
 ## Running
 
@@ -46,3 +46,8 @@ The process race validates only one operation and one capability in a temporary 
 Before production adoption, the real Outbox store must implement claim and revocation under one durable serialization protocol, persist attempt identity and authorization revision atomically, fence all later retries, and pass the full real-store acceptance matrix in OUTBOX_CAPABILITY_REVOCATION_AND_EVIDENCE_LIFECYCLE.md. Provider sandbox acceptance and independent security review remain separate gates.
 
 No production code/schema, API, dependency, workflow, credential, provider call, runtime, deployment, release, or main change is included.
+
+
+## Test harness correction (2026-12-25)
+
+The first exact-head CI run after reconciliation exposed three failing cleanup regressions (567 passed, 3 failed). The failures shared one test-fixture defect: tests assigned a replacement `_contender` into the mapping returned by `runpy.run_path()`, but `run_contention()` resolved its global name from the function's original execution namespace. The real worker therefore ran instead of the stalled test worker. The probe now accepts an optional `contender` callable and passes it directly as the process target; each cleanup regression supplies its deterministic child explicitly. This corrects the test injection boundary, not the SQLite state machine or production code. Exact-head CI after this correction is required before claiming the regressions pass.
