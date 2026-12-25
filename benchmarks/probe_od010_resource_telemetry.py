@@ -98,16 +98,87 @@ def startup_baseline(runtime: str) -> dict[str, object]:
             "median_ms": round(statistics.median(samples), 3)}
 
 
-def cgroup_peak_file() -> Path | None:
-    # Never reset a host/root cgroup high-water mark implicitly. A caller may
-    # opt in to a dedicated, disposable cgroup via this explicit path.
+def _unescape_mountinfo_path(value: str) -> str:
+    return (
+        value.replace("\\040", " ")
+        .replace("\\011", "\t")
+        .replace("\\012", "\n")
+        .replace("\\134", "\\\\")
+    )
+
+
+def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
+    """Resolve this process's unified membership through its cgroup2 mount."""
+    try:
+        membership_lines = Path("/proc/self/cgroup").read_text(encoding="utf-8").splitlines()
+        membership = next(
+            (
+                line.split(":", 2)[2]
+                for line in membership_lines
+                if line.startswith("0::")
+            ),
+            None,
+        )
+        if not membership or not membership.startswith("/"):
+            return None, "unified-cgroup-v2-membership-unavailable"
+
+        member_path = Path(membership)
+        mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
+        for line in mountinfo.splitlines():
+            fields = line.split()
+            try:
+                separator = fields.index("-")
+            except ValueError:
+                continue
+            if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
+                continue
+            mount_root = Path(_unescape_mountinfo_path(fields[3]))
+            mount_point = Path(_unescape_mountinfo_path(fields[4]))
+            try:
+                relative = member_path.relative_to(mount_root)
+            except ValueError:
+                continue
+            if member_path == mount_root and mount_root == Path("/"):
+                return None, "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
+            leaf = mount_point.joinpath(*relative.parts).resolve(strict=True)
+            if leaf.is_dir():
+                return leaf, "resolved-current-process-cgroup-v2-leaf"
+        return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
+    except (OSError, RuntimeError, StopIteration, ValueError) as exc:
+        return None, f"cgroup-v2-membership-preflight-error:{type(exc).__name__}"
+
+
+def cgroup_peak_file() -> tuple[Path | None, str]:
+    # Ambient/root telemetry may be observed but is never attributable and is
+    # never reset. Explicit opt-in is accepted only when /proc membership and
+    # cgroup2 mount-root translation prove the configured leaf is ours.
     configured = os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
-    candidate = Path(configured) if configured else Path("/sys/fs/cgroup/memory.peak")
-    return candidate if candidate.is_file() else None
+    if not configured:
+        candidate = Path("/sys/fs/cgroup/memory.peak")
+        if candidate.is_file():
+            return candidate, "ambient-cgroup-observation-not-attributable"
+        return None, "cgroup-memory-peak-unavailable"
+
+    leaf, membership_status = _current_cgroup_v2_leaf()
+    if leaf is None:
+        return None, membership_status
+    try:
+        candidate = Path(configured).resolve(strict=True)
+        current_file = (leaf / "memory.current").resolve(strict=True)
+        expected_peak = (leaf / "memory.peak").resolve(strict=True)
+        if candidate.name != "memory.peak" or candidate != expected_peak:
+            return None, "configured-memory-peak-does-not-match-current-process-leaf"
+        if current_file.parent != leaf or not current_file.is_file():
+            return None, "current-process-cgroup-memory-current-unavailable"
+        if not candidate.is_file():
+            return None, "current-process-cgroup-memory-peak-unavailable"
+        return candidate, "verified-configured-path-matches-current-process-cgroup-v2-leaf"
+    except (OSError, RuntimeError, ValueError) as exc:
+        return None, f"configured-cgroup-preflight-error:{type(exc).__name__}"
 
 
 def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict[str, object]:
-    peak_file = cgroup_peak_file()
+    peak_file, attribution_preflight = cgroup_peak_file()
     before_current = None
     peak_reset = False
     peak_reset_value = None
@@ -198,6 +269,7 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
                 else "reset-unverified-or-baseline-unavailable"
             )
         ),
+        "cgroup_attribution_preflight": attribution_preflight,
         "cgroup_peak_scope": (
             "dedicated-cgroup-experiment" if peak_reset
             else "lifetime-high-water-mark-not-attributable"
