@@ -116,13 +116,18 @@ def _resolve_cgroup_v2_leaf(
         return None, "cgroup-v2-membership-path-invalid"
 
     member_path = Path(membership)
+    candidates: set[Path] = set()
+    visible_root_match = False
     for line in mountinfo.splitlines():
         fields = line.split()
         try:
             separator = fields.index("-")
         except ValueError:
             continue
-        if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
+        if (
+            len(fields) <= max(separator + 1, 4)
+            or fields[separator + 1] != "cgroup2"
+        ):
             continue
 
         mount_root = Path(_unescape_mountinfo_path(fields[3]))
@@ -131,6 +136,7 @@ def _resolve_cgroup_v2_leaf(
             not mount_root.is_absolute()
             or not mount_point.is_absolute()
             or ".." in mount_root.parts
+            or ".." in mount_point.parts
         ):
             continue
         try:
@@ -138,9 +144,11 @@ def _resolve_cgroup_v2_leaf(
         except ValueError:
             continue
         # A visible mount root is not an attributable experiment leaf.
-        # This includes delegated/bind-mounted subtrees, not only global /.
+        # Remember it across all views so another valid-looking mapping
+        # cannot override a delegated-root view.
         if member_path == mount_root:
-            return None, "current-process-is-in-visible-cgroup-root-not-a-dedicated-leaf"
+            visible_root_match = True
+            continue
 
         try:
             resolved_mount = mount_point.resolve(strict=True)
@@ -151,8 +159,14 @@ def _resolve_cgroup_v2_leaf(
         except (OSError, RuntimeError, ValueError):
             continue
         if leaf.is_dir():
-            return leaf, "resolved-current-process-cgroup-v2-leaf"
+            candidates.add(leaf)
 
+    if visible_root_match:
+        return None, "current-process-is-in-visible-cgroup-root-not-a-dedicated-leaf"
+    if len(candidates) > 1:
+        return None, "cgroup-v2-membership-maps-to-multiple-visible-leaves"
+    if len(candidates) == 1:
+        return next(iter(candidates)), "resolved-current-process-cgroup-v2-leaf"
     return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
 
 
