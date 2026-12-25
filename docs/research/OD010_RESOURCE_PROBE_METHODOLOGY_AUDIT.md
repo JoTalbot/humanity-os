@@ -81,7 +81,7 @@ The follow-up harness is now checked in:
 
 The raw-input mode reads the wire document directly from a file and bypasses the JSON-vector wrapper. It reports input/canonical byte counts, SHA-256, child-process peak RSS, and CPU time. Python uses `resource.getrusage(RUSAGE_SELF).ru_maxrss` (KiB on Linux); Node uses `process.resourceUsage().maxRSS` (KiB). The parent still reports end-to-end elapsed time, which includes process startup and file I/O. The separate startup baseline is reported rather than subtracted.
 
-The telemetry driver runs 18 independent input shapes (depth 63/64/65/256/1024; 64 KiB/256 KiB/1 MiB/4 MiB string payloads; exact raw-document sizes around 256 KiB; wide arrays and objects at 1k/10k/50k) five times per runtime. It then runs a 50k-member object at concurrency 1/4/16 for each runtime. This is a measurement plan, not a claim that the measurements have run.
+The telemetry driver runs 18 independent input shapes (depth 63/64/65/256/1024; 64 KiB/256 KiB/1 MiB/4 MiB string payloads; exact raw-document sizes around 256 KiB; wide arrays and objects at 1k/10k/50k) five times per runtime. The concurrency phase runs a 50k-member object at worker counts 1/4/16, with five repetitions per runtime and worker count. Each worker writes its input before waiting at a shared barrier immediately before process launch, reducing start skew and increasing overlap. Concurrency records retain each child process's peak RSS values as separate observations; they are not summed or substituted for aggregate cgroup peak. Python and Node CPU counters are emitted in microseconds for direct comparison. This is a measurement plan, not a claim that the measurements have run.
 
 ### Concurrency memory caveat
 
@@ -96,3 +96,10 @@ python benchmarks/probe_od010_resource_telemetry.py > od010-resource-telemetry.j
 ```
 
 Retain the complete JSONL output with commit SHA, OS/architecture, Python/Node versions, cgroup configuration, and command. The harness has not been executed in this connector-only batch; no RSS, CPU, concurrency, latency, or capacity result is claimed. Its output is research evidence only and does not select or enforce any OD-010 production limit.
+
+
+## Concurrency telemetry refinement (implemented, not executed)
+
+A follow-up refinement aligns concurrent child launches with a shared barrier after each worker has prepared its raw-input file. The concurrency matrix now repeats each runtime/worker-count combination five times and records the individual child peak-RSS values alongside cgroup aggregate peak. The cgroup reset is read back and recorded; it is counted as verified only when both pre-reset `memory.current` and `memory.peak` are available, and the post-reset readback is no greater than the pre-reset live-usage sample and strictly below the prior high-water mark. A successful write or a readback merely no greater than the old peak is insufficient, because a no-op could otherwise be misclassified as a reset. Missing baselines or ambiguous readback fail closed and leave the aggregate peak unattributed. Python CPU counters are normalized from seconds to microseconds to match Node's `process.resourceUsage()` units.
+
+The barrier reduces launch skew but does not guarantee identical parser start timestamps: process creation and scheduler dispatch still vary. The cgroup metric remains attributable only inside a dedicated disposable cgroup with the explicit environment variable. No benchmark has been executed as part of this change, and no resource limit or capacity claim follows from the harness update.

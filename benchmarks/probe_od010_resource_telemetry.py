@@ -14,6 +14,7 @@ import os
 import platform
 import shutil
 import statistics
+import threading
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parent
 PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
 JS_RUNNER = ROOT / "probe_od010_json_conformance.mjs"
 REPEATS = 5
+CONCURRENCY_REPEATS = 5
 WORKERS = (1, 4, 16)
 
 
@@ -48,11 +50,16 @@ def command_for(runtime: str, raw_path: Path) -> list[str]:
     return ["node", str(JS_RUNNER), "--raw-input", str(raw_path)]
 
 
-def run_one(runtime: str, case_id: str, raw: bytes, repeat: int) -> dict[str, object]:
+def run_one(
+    runtime: str, case_id: str, raw: bytes, repeat: int,
+    start_barrier: threading.Barrier | None = None,
+) -> dict[str, object]:
     with tempfile.NamedTemporaryFile(prefix="od010-raw-", suffix=".json", delete=False) as handle:
         handle.write(raw)
         raw_path = Path(handle.name)
     try:
+        if start_barrier is not None:
+            start_barrier.wait(timeout=60)
         started = time.perf_counter()
         result = subprocess.run(
             command_for(runtime, raw_path), cwd=ROOT, capture_output=True,
@@ -70,6 +77,12 @@ def run_one(runtime: str, case_id: str, raw: bytes, repeat: int) -> dict[str, ob
     except subprocess.TimeoutExpired:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "elapsed_ms": 60000, "error_tail": "timeout"}
+    except threading.BrokenBarrierError:
+        return {"runtime": runtime, "case": case_id, "repeat": repeat,
+                "accepted": False, "elapsed_ms": 0, "error_tail": "concurrency start barrier broken"}
+    except (OSError, ValueError, UnicodeError, IndexError) as exc:
+        return {"runtime": runtime, "case": case_id, "repeat": repeat,
+                "accepted": False, "elapsed_ms": 0, "error_tail": f"harness error: {exc}"}
     finally:
         raw_path.unlink(missing_ok=True)
 
@@ -93,10 +106,11 @@ def cgroup_peak_file() -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-def run_concurrency(runtime: str, raw: bytes, workers: int) -> dict[str, object]:
+def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict[str, object]:
     peak_file = cgroup_peak_file()
     before_current = None
     peak_reset = False
+    peak_reset_value = None
     peak_before = None
     if peak_file:
         current_file = peak_file.with_name("memory.current")
@@ -107,19 +121,43 @@ def run_concurrency(runtime: str, raw: bytes, workers: int) -> dict[str, object]
         except (OSError, ValueError):
             pass
         # Reset only an explicitly supplied dedicated cgroup, never the
-        # ambient/root cgroup used by other workloads.
+        # ambient/root cgroup used by other workloads. Read back the value so
+        # a successful write alone is not mistaken for a verified reset.
         if os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"):
             try:
-                peak_file.write_text("0")
-                peak_reset = True
-            except OSError:
+                # A successful write and a value <= the old high-water mark
+                # are not proof of reset: a no-op could return the old peak.
+                # Require the readback to be bounded by the pre-reset live
+                # usage sample and strictly below the prior high-water mark.
+                if peak_before is not None and before_current is not None:
+                    peak_file.write_text("0")
+                    peak_reset_value = int(peak_file.read_text().strip())
+                    peak_reset = (
+                        peak_reset_value <= int(before_current)
+                        and peak_reset_value < peak_before
+                    )
+            except (OSError, ValueError):
                 pass
+
     started = time.perf_counter()
+    start_barrier = threading.Barrier(workers + 1)
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(run_one, runtime, f"concurrency-{workers}", raw, i)
-                   for i in range(workers)]
+        futures = [
+            pool.submit(
+                run_one, runtime, f"concurrency-{workers}", raw, repeat * workers + index,
+                start_barrier,
+            )
+            for index in range(workers)
+        ]
+        try:
+            # Every worker has written its input file and is waiting immediately
+            # before subprocess launch. Release them together to maximize overlap.
+            start_barrier.wait(timeout=60)
+        except threading.BrokenBarrierError:
+            pass
         results = [future.result() for future in futures]
     elapsed = (time.perf_counter() - started) * 1000
+
     peak = None
     after_current = None
     if peak_file:
@@ -128,16 +166,38 @@ def run_concurrency(runtime: str, raw: bytes, workers: int) -> dict[str, object]
             current_file = peak_file.with_name("memory.current")
             if current_file.exists():
                 after_current = current_file.read_text().strip()
-        except OSError:
+        except (OSError, ValueError):
             pass
-    return {"runtime": runtime, "workers": workers, "elapsed_ms": round(elapsed, 3),
-            "accepted": sum(bool(x.get("accepted")) for x in results),
-            "completed": len(results), "cgroup_memory_peak_bytes": peak,
-            "cgroup_memory_peak_before_bytes": peak_before,
-            "cgroup_peak_reset_succeeded": peak_reset,
-            "cgroup_peak_scope": ("dedicated-cgroup-experiment" if peak_reset else "ambient-lifetime-high-water-mark-not-attributable"),
-            "cgroup_memory_current_before_bytes": before_current,
-            "cgroup_memory_current_after_bytes": after_current}
+    process_peaks = [
+        int(item["peak_rss_kib"]) for item in results
+        if isinstance(item.get("peak_rss_kib"), (int, float))
+    ]
+    return {
+        "runtime": runtime,
+        "workers": workers,
+        "repeat": repeat,
+        "elapsed_ms": round(elapsed, 3),
+        "accepted": sum(bool(item.get("accepted")) for item in results),
+        "completed": len(results),
+        "process_peak_rss_kib": process_peaks,
+        "cgroup_memory_peak_bytes": peak,
+        "cgroup_memory_peak_before_bytes": peak_before,
+        "cgroup_peak_reset_succeeded": peak_reset,
+        "cgroup_peak_reset_value_bytes": peak_reset_value,
+        "cgroup_peak_reset_reason": (
+            "verified-reset-readback-below-prior-peak-and-pre-reset-current"
+            if peak_reset else (
+                "reset-not-requested" if not os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
+                else "reset-unverified-or-baseline-unavailable"
+            )
+        ),
+        "cgroup_peak_scope": (
+            "dedicated-cgroup-experiment" if peak_reset
+            else "lifetime-high-water-mark-not-attributable"
+        ),
+        "cgroup_memory_current_before_bytes": before_current,
+        "cgroup_memory_current_after_bytes": after_current,
+    }
 
 
 def main() -> int:
@@ -148,7 +208,7 @@ def main() -> int:
     print(json.dumps({"environment": {"platform": platform.platform(),
         "python": sys.version.split()[0], "node": subprocess.check_output(
             ["node", "--version"], text=True).strip(), "repeats": REPEATS,
-        "workers": WORKERS}}, sort_keys=True))
+        "workers": WORKERS, "concurrency_repeats": CONCURRENCY_REPEATS}}, sort_keys=True))
     for runtime in ("python", "javascript"):
         print(json.dumps({"startup_baseline": startup_baseline(runtime)}, sort_keys=True))
         for case_id, raw in cases():
@@ -158,7 +218,8 @@ def main() -> int:
         wide = json.dumps({f"k{i:06d}": i for i in range(50000)},
                           separators=(",", ":"), sort_keys=True).encode()
         for workers in WORKERS:
-            print(json.dumps({"concurrency": run_concurrency(runtime, wide, workers)}, sort_keys=True))
+            for repeat in range(CONCURRENCY_REPEATS):
+                print(json.dumps({"concurrency": run_concurrency(runtime, wide, workers, repeat)}, sort_keys=True))
     return 0
 
 
