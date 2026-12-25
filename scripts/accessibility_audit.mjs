@@ -861,12 +861,9 @@ async function verifyNotesHistoryRace() {
       return url.pathname === "/auth/session" && response.ok();
     });
     await page.locator("#workspace-select-form button[type='submit']").click();
-    selectedWorkspaceId = (await selectedSessionResponse).ok()
-      ? (await selectedSessionResponse).json().then(session => session.workspace_id)
-      : null;
-    if (selectedWorkspaceId && typeof selectedWorkspaceId.then === "function") {
-      selectedWorkspaceId = await selectedWorkspaceId;
-    }
+    const selectedSession = await selectedSessionResponse;
+    if (!selectedSession.ok()) throw new Error("The selected alternate workspace could not be unlocked.");
+    selectedWorkspaceId = (await selectedSession.json()).workspace_id;
     switchedToAlternateWorkspace = true;
   }
   await page.locator("#workspace-view").waitFor({ state: "visible" });
