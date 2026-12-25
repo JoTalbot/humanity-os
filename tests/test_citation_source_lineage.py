@@ -150,3 +150,13 @@ def test_bounded_file_reader_rejects_oversized_file(tmp_path):
         assert "exceeds" in str(exc)
     else:
         raise AssertionError("oversized file was read")
+
+def test_duplicate_dataset_case_ids_are_rejected():
+    result = MODULE.validate_lineage(manifest(), [record(), record()])
+    assert any("duplicate case_id" in error for error in result["errors"])
+
+
+def test_duplicate_citation_ids_within_case_are_rejected():
+    value = record(citations=[("citation-a", "family-a"), ("citation-a", "family-a")])
+    result = MODULE.validate_lineage(manifest(), [value])
+    assert any("duplicate citation_id" in error for error in result["errors"])
