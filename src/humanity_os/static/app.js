@@ -1,10 +1,12 @@
 (() => {
 "use strict";
 let csrfToken = null;
+let authSessionGeneration = 0;
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;
 function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function invalidateAuthSession(){authSessionGeneration+=1;}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -22,7 +24,7 @@ async function api(path,options={}){
  if(!response.ok){const detail=data&&typeof data==="object"?data.detail:null;throw new Error(detail||"Request failed ("+response.status+")");}
  return data;
 }
-function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
+function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
 function handleNotesSearchShortcut(event){
  if(!csrfToken||workspaceView.classList.contains("hidden"))return;
  if(event.defaultPrevented||event.isComposing||event.repeat)return;
@@ -347,6 +349,7 @@ async function copySourcePassage(chunk,doc,locators){
 async function downloadOriginalDocumentSource(documentId,filename){
  const workspaceId=selectedWorkspaceId;
  const workspaceEpoch=workspaceSelectionEpoch;
+ const sessionGeneration=authSessionGeneration;
  const button=$("#download-original-source");
  button.disabled=true;
  try{
@@ -360,7 +363,7 @@ async function downloadOriginalDocumentSource(documentId,filename){
    throw new Error(detail||"Request failed ("+response.status+")");
   }
   const blob=await response.blob();
-  if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
+  if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch||authSessionGeneration!==sessionGeneration)return;
   const url=URL.createObjectURL(blob);
   const candidate=String(filename||"original-document").split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g,"_").trim();
   const safeFilename=candidate&&candidate!=="."&&candidate!==".."?candidate:"original-document";
@@ -374,9 +377,9 @@ async function downloadOriginalDocumentSource(documentId,filename){
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   notify("Original source downloaded.");
  }catch(error){
-  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)notify(error.message||"Could not download original source.",true);
+  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration)notify(error.message||"Could not download original source.",true);
  }finally{
-  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)button.disabled=false;
+  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration)button.disabled=false;
  }
 }
 function sourceAction(documentId,chunkId){
@@ -593,6 +596,7 @@ async function routeAuthenticatedSession(session){
 }
 $("#login-form").addEventListener("submit",async event=>{
  event.preventDefault();
+ invalidateAuthSession();
  try{
   setSelectedWorkspaceId(null);
   const handle=$("#login-handle").value.trim();
@@ -621,12 +625,13 @@ $("#login-form").addEventListener("submit",async event=>{
 });
 $("#workspace-select-form").addEventListener("submit",async event=>{
  event.preventDefault();
+ invalidateAuthSession();
  setSelectedWorkspaceId($("#workspace-choice").value);
  try{const session=await api("/auth/session");await routeAuthenticatedSession(session);}
  catch(error){setSelectedWorkspaceId(null);notify(error.message,true);}
 });
-$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
-logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+$("#member-access-signout").addEventListener("click",async()=>{invalidateAuthSession();try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+logoutButton.addEventListener("click",async()=>{invalidateAuthSession();try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-form").addEventListener("submit",async event=>{event.preventDefault();const id=$("#note-edit-id").value;try{await api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({kind:$("#note-edit-kind").value,title:$("#note-edit-title").value,content:$("#note-edit-content").value,visibility:$("#note-edit-visibility").value})});$("#note-editor").classList.add("hidden");notify("Knowledge record updated. A new immutable revision was recorded.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-cancel").addEventListener("click",()=>$("#note-editor").classList.add("hidden"));
@@ -700,6 +705,7 @@ $("#password-change-form").addEventListener("submit",async event=>{
  const next=$("#new-password").value;
  if(next!==$("#confirm-new-password").value){notify("The new passwords do not match.",true);return;}
  try{
+  invalidateAuthSession();
   await api("/auth/password",{method:"POST",body:JSON.stringify({current_password:$("#current-password").value,new_password:next})});
   csrfToken=null;clearRememberedWorkspaceTab();$("#password-change-form").reset();setSignedIn(false);notify("Password changed. All sessions were revoked. Sign in with the new password.");
  }catch(error){notify(error.message,true);}
