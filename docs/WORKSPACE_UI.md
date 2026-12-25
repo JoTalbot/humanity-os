@@ -115,3 +115,8 @@ Notes revision-history requests are guarded by a monotonically increasing reques
 ## Overview recent activity
 
 The Overview dashboard shows up to four recent source documents and four recent local agent runs alongside the existing Notes and Memory review summaries. Document cards expose filename, media type, size and chunk count only; they do not render source text. Agent cards show profile/tool, run status, timestamp and run ID, not raw tool output. The section header links navigate to Documents and Agents, and each document card can open its corresponding source record. The preview lists reuse the authenticated Documents and Agent Runs endpoints; they do not add network calls or background polling. Each preview request captures the selected workspace ID and selection epoch and ignores stale responses. Signing out invalidates pending preview requests and clears their rendered private summaries.
+
+
+## Downloading original PDF and DOCX sources
+
+The document source viewer exposes separate **Open original** and **Download original** actions for uploaded binary sources. Opening preserves the browser's native PDF viewer behavior; downloading fetches the authenticated source endpoint as a Blob and saves the original filename without re-encoding or reconstructing the file. The request includes the selected workspace header, same-origin credentials, and no-store cache policy. A workspace-selection epoch guard discards a completed response if the user switches workspace while the download is pending. The filename is reduced to its final path component and control characters are replaced before it is assigned to the download link. Text and Markdown records do not expose binary-source actions.
