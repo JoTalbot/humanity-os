@@ -29,26 +29,41 @@ The telemetry harness currently verifies reset readback against pre-reset `memor
 
 The telemetry consolidation was merged by PR #2140 at `8e120cbea6814f7b24bb2aed043f36abc385646b`. At the time of this note, exact-main CI run #51714689023 was still in progress. No full-checkout telemetry execution, JSONL dataset, verified dedicated-cgroup experiment, or production capacity measurement is claimed here.
 
-## Follow-up implementation gate — implemented, execution pending
+## Implemented fail-closed attribution preflight
 
-The telemetry harness now performs a fail-closed preflight before reading or resetting
-the configured peak file:
+Before reading or resetting aggregate-memory counters, the harness now:
 
-- Reads the unified `0::` entry from `/proc/self/cgroup`.
-- Parses cgroup-v2 entries in `/proc/self/mountinfo`, including mount-root
-  translation and octal-escaped mount paths.
-- Resolves the configured file and requires it to be exactly
-  `memory.peak` in the current process's resolved cgroup leaf.
-- Rejects the cgroup mount root, requires readable `memory.current` and
-  `cgroup.procs`, and confirms the current PID is listed in that leaf.
-- Skips all cgroup reads/resets when the variable is absent or any mapping
-  or membership check fails; the JSONL result records the preflight reason.
+- Requires an explicit absolute `OD010_CGROUP_MEMORY_PEAK_PATH` ending in
+  `memory.peak`; no ambient/root fallback is used.
+- Requires exactly one unified `0::` membership and exactly one cgroup2 mount.
+- Resolves the membership through the mount's reported root and decodes
+  mountinfo octal escapes.
+- Rejects mount-root selection, path traversal, mountpoint/leaf symlink escape,
+  and a configured peak path that does not resolve to the exact leaf.
+- Resolves `memory.current` and `cgroup.procs` and requires both to remain
+  inside the same leaf.
+- Confirms the current harness PID appears in `cgroup.procs` **before reading
+  either memory counter**. Missing or ambiguous membership fails closed.
+- Parses `memory.current` and `memory.peak` as non-negative integer counters
+  before allowing the caller to attempt the peak reset.
 
-This proves the harness process's membership at preflight time; children started
-afterward inherit that membership under normal cgroup-v2 process semantics.
-It does not prove the leaf is exclusive of unrelated processes. The operator
-must still create and use a disposable, dedicated leaf and avoid moving unrelated
-processes into it. A failed preflight or reset remains unattributable.
+The telemetry result records a concrete preflight reason. Aggregate peak memory
+is only attributable after both this preflight and the existing reset-readback
+check succeed. Per-child RSS remains separate from aggregate cgroup memory.
 
-The code path has been statically inspected only. No full-checkout execution,
-cgroup reset, runtime benchmark, Ruff, pytest, or CI result is claimed yet.
+Deterministic tests cover valid mount-root translation, missing/ambiguous
+membership, missing/multiple cgroup2 mounts, wrong/relative paths, root
+selection, escaped mountinfo paths, mountpoint and counter symlink escapes,
+invalid counters, and missing PID membership. The tests have been added but
+have not been executed in a full checkout in this connector-only environment.
+
+## Remaining isolation and validation gates
+
+The preflight proves that the harness process is listed in the cgroup leaf at
+inspection time and that the configured counters map to that leaf. It does
+**not** prove that the leaf is exclusive to this experiment or contains no
+unrelated processes. The operator must still create a disposable dedicated
+leaf and keep unrelated workloads out. A full-checkout pytest/Ruff run,
+exact-head CI, and a real dedicated-cgroup experiment remain pending. No
+measurements, production capacity claims, or normative resource limits are
+asserted.
