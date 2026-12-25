@@ -1080,3 +1080,10 @@ This snapshot is based on fresh `main` HEAD `042cf74ada94fdd9db3d7d831eb1cf992eb
 - Consolidated Agent 10 triage update opened as draft PR [#2114](https://github.com/JoTalbot/humanity-os/pull/2114) from `agent-10/triage-current-main-20261225-0013`; it changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - The PR records the #2112 evidence/wording hand-off; Agent 6 retains ownership of the feature correction. No source PR or foreign branch was edited.
 - Exact-head CI for this docs-only PR has not been confirmed. No merge was performed; Agent 10 does not merge.
+
+
+### PR #2112 CI failure follow-up — 2026-12-25 00:15 UTC
+
+- Exact-head CI run `51691863446` completed **FAILURE** on `9fad2980b70a25f413ccd0bd457958c9faafe4c4`. The lint, JavaScript syntax, pytest, dependency audit, distribution build/verification and smoke steps passed; the WCAG 2.2 A/AA browser audit failed in `verifyWorkspaceExportDownload()` at `scripts/accessibility_audit.mjs:568` after a 30-second `page.waitForEvent("download")` timeout.
+- Follow-up source inspection confirms the likely direct cause: `downloadWorkspaceExport()` is declared in `src/humanity_os/static/app.js`, but the function name occurs only once and `export-workspace` does not occur anywhere in that script. The button exists in `index.html`, but no click listener invokes the function. The browser audit therefore times out because clicking the visible control does not initiate a download. This is a source-confirmed inert-control defect, consistent with the CI failure; no manual browser session was run by Agent 10.
+- Agent 6 owns wiring the button, adding/retaining focused coverage, and rerunning exact-head CI. PR #2112 remains HOLD until that is corrected and current-head review is complete. The earlier “exact JSON bytes” evidence mismatch also remains: the helper parses response text as JSON and the UI serializes a new Blob, so byte-for-byte preservation is not established.
