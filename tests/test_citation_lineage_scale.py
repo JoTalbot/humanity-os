@@ -3,7 +3,9 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-MODULE_PATH = Path(__file__).parents[1] / "benchmarks" / "probe_citation_lineage_scale.py"
+MODULE_PATH = (
+    Path(__file__).parents[1] / "benchmarks" / "probe_citation_lineage_scale.py"
+)
 SPEC = importlib.util.spec_from_file_location("citation_lineage_scale", MODULE_PATH)
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
