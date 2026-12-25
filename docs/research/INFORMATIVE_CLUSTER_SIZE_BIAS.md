@@ -15,7 +15,7 @@ For cluster (i), let (n_i) be its observation count and (r_i=y_i/n_i) its observ
 - **Estimand gap**: observation-weighted rate minus equal-cluster rate.
 - **Size-rate covariance/correlation**: descriptive association between observed group size and observed group rate.
 
-A positive association tends to pull the observation-weighted estimate above the equal-cluster estimate; a negative association tends to pull it below. With equal group sizes, the two rate summaries coincide.
+A positive association tends to pull the observation-weighted estimate above the equal-cluster estimate; a negative association tends to pull it below. With population covariance across the observed clusters, the identity is `observation_weighted_rate - equal_cluster_rate = Cov(n_i, r_i) / mean(n_i)`. With equal group sizes, the two rate summaries coincide.
 
 ## Synthetic scenarios
 
