@@ -15,7 +15,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = ROOT / "benchmarks" / "validate_citation_source_lineage.py"
-SPEC = importlib.util.spec_from_file_location("citation_source_lineage_bench", MODULE_PATH)
+SPEC = importlib.util.spec_from_file_location(
+    "citation_source_lineage_bench", MODULE_PATH
+)
 if SPEC is None or SPEC.loader is None:
     raise RuntimeError("cannot load citation lineage validator")
 VALIDATOR = importlib.util.module_from_spec(SPEC)
@@ -67,7 +69,9 @@ def measure(size: int, shape: str, repeats: int) -> dict[str, Any]:
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
         if not result.get("valid"):
-            raise RuntimeError(f"synthetic graph unexpectedly invalid: {result.get('errors')[:3]}")
+            raise RuntimeError(
+                f"synthetic graph unexpectedly invalid: {result.get('errors')[:3]}"
+            )
         durations.append(elapsed)
         peaks.append(peak)
     return {
@@ -82,7 +86,9 @@ def measure(size: int, shape: str, repeats: int) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sizes", nargs="+", type=int, default=[100, 1000, 5000, 10000])
+    parser.add_argument(
+        "--sizes", nargs="+", type=int, default=[100, 1000, 5000, 10000]
+    )
     parser.add_argument("--shapes", nargs="+", choices=["star", "shared-parent-dag"],
                         default=["star", "shared-parent-dag"])
     parser.add_argument("--repeats", type=int, default=3)
