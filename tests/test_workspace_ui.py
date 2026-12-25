@@ -260,7 +260,6 @@ def test_workspace_export_download_is_available_and_preserves_export_json_values
     assert "URL.revokeObjectURL(url)" in script
 
 
-
 def test_workspace_export_download_preserves_response_body_bytes(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
@@ -280,6 +279,8 @@ def test_workspace_export_download_preserves_response_body_bytes(tmp_path):
     assert 'headers.set("X-Humanity-Workspace",selectedWorkspaceId)' in script
     assert 'credentials:"same-origin"' in script
     assert 'cache:"no-store"' in script
+
+
 def test_password_fields_have_stable_accessible_visibility_toggle_controls(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
