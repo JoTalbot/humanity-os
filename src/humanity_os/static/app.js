@@ -236,8 +236,8 @@ async function restoreNoteRevision(recordId,revision,requestId,workspaceId,works
   if(!window.confirm("Restore revision "+revision.revision+"? This creates a new revision; existing history is preserved."))return;
   if(!isCurrent()){notify("Workspace or revision history changed. Reopen it before restoring.",true);return;}
   await api("/v1/knowledge/"+encodeURIComponent(recordId),{method:"PUT",body:JSON.stringify({kind:snapshot.kind,title:snapshot.title,content:snapshot.content,visibility:snapshot.visibility})});
-  if(!isCurrent())return;
-  invalidateNoteHistory();
+  if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
+  if(isCurrent())invalidateNoteHistory();
   notify("Revision restored as a new immutable revision.");
   await loadNotes();
  }catch(error){if(isCurrent())notify(error.message,true);}
