@@ -514,6 +514,7 @@ class MemoryStore:
     ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
             proposal_params: list[object] = [proposal_id, workspace_id]
             proposal_sql = self._apply_private_scope(
@@ -592,6 +593,7 @@ class MemoryStore:
     ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT status FROM memory_proposals WHERE id = ? AND workspace_id = ?"
             proposal_params: list[object] = [proposal_id, workspace_id]
             proposal_sql = self._apply_private_scope(
@@ -713,6 +715,7 @@ class MemoryStore:
         occurred_at = datetime.now(UTC).isoformat()
         target = "archived" if archived else "active"
         with self._connect() as connection:
+            self._require_event_authorship_registry(connection)
             row_sql = "SELECT status FROM memory_items WHERE id = ? AND workspace_id = ?"
             row_params: list[object] = [memory_id, workspace_id]
             row_sql = self._apply_private_scope(
