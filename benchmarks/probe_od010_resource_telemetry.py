@@ -107,26 +107,56 @@ def _unescape_mountinfo(value: str) -> str:
     )
 
 
-def cgroup_peak_preflight() -> tuple[Path | None, str]:
-    """Return memory.peak only when it maps to this process's cgroup-v2 leaf."""
-    configured = os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
+def cgroup_peak_preflight(
+    configured_path: str | None = None,
+    *,
+    cgroup_text: str | None = None,
+    mountinfo_text: str | None = None,
+    cgroup_procs_text: str | None = None,
+    pid: int | None = None,
+) -> tuple[Path | None, str]:
+    """Return memory.peak only when proc metadata proves the current cgroup leaf.
+
+    This proves process membership and path correspondence, not exclusivity of
+    the leaf. The operator must still use a disposable cgroup with no unrelated
+    processes. Optional text/pid arguments keep the mapping deterministic in tests.
+    """
+    configured = (
+        os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
+        if configured_path is None
+        else configured_path
+    )
     if not configured:
-        return None, "reset-not-requested"
-    candidate_input = Path(configured)
-    if candidate_input.name != "memory.peak":
-        return None, "configured-path-is-not-memory.peak"
+        return None, "not-configured"
 
     try:
-        membership_lines = Path("/proc/self/cgroup").read_text(encoding="utf-8").splitlines()
-        unified = [line[3:] for line in membership_lines if line.startswith("0::")]
-        if len(unified) != 1:
-            return None, "unified-cgroup-v2-membership-not-unique"
-        membership = PurePosixPath(unified[0])
-        if not membership.is_absolute() or ".." in membership.parts:
-            return None, "invalid-unified-cgroup-v2-membership"
+        configured_input = Path(configured)
+        if not configured_input.is_absolute():
+            return None, "configured-path-must-be-absolute"
+        if configured_input.name != "memory.peak":
+            return None, "configured-path-is-not-memory.peak"
 
-        mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
-        for line in mountinfo.splitlines():
+        if cgroup_text is None:
+            cgroup_text = Path("/proc/self/cgroup").read_text(encoding="utf-8")
+        if mountinfo_text is None:
+            mountinfo_text = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
+
+        memberships = [
+            line[3:] for line in cgroup_text.splitlines() if line.startswith("0::")
+        ]
+        if len(memberships) != 1:
+            return None, "unified-cgroup-membership-missing-or-ambiguous"
+        membership_text = memberships[0]
+        membership = PurePosixPath(membership_text)
+        if (
+            not membership.is_absolute()
+            or ".." in membership.parts
+            or str(membership) != membership_text
+        ):
+            return None, "invalid-unified-cgroup-membership"
+
+        mounts: list[tuple[PurePosixPath, Path]] = []
+        for line in mountinfo_text.splitlines():
             if " - " not in line:
                 continue
             left, right = line.split(" - ", 1)
@@ -134,37 +164,70 @@ def cgroup_peak_preflight() -> tuple[Path | None, str]:
             right_fields = right.split()
             if len(left_fields) < 5 or not right_fields or right_fields[0] != "cgroup2":
                 continue
-
             mount_root = PurePosixPath(_unescape_mountinfo(left_fields[3]))
             mount_point = Path(_unescape_mountinfo(left_fields[4]))
-            try:
-                relative = membership.relative_to(mount_root)
-            except ValueError:
-                continue
+            if (
+                not mount_root.is_absolute()
+                or ".." in mount_root.parts
+                or not mount_point.is_absolute()
+            ):
+                return None, "invalid-cgroup2-mount-path"
+            mounts.append((mount_root, mount_point))
 
-            relative_path = Path(*relative.parts) if relative.parts else Path(".")
-            leaf = (mount_point / relative_path).resolve(strict=True)
-            resolved_mount = mount_point.resolve(strict=True)
-            if leaf == resolved_mount:
-                return None, "refusing-cgroup-mount-root"
-            candidate = candidate_input.resolve(strict=True)
-            if candidate.name != "memory.peak" or candidate.parent != leaf:
-                continue
+        if len(mounts) != 1:
+            return None, "cgroup2-mount-missing-or-ambiguous"
 
-            current_file = leaf / "memory.current"
-            processes_file = leaf / "cgroup.procs"
-            if not current_file.is_file() or not processes_file.is_file():
-                return None, "cgroup-leaf-missing-current-or-process-membership"
-            process_ids = {
-                item.strip()
-                for item in processes_file.read_text(encoding="ascii").splitlines()
-                if item.strip()
-            }
-            if str(os.getpid()) not in process_ids:
-                return None, "current-process-not-listed-in-cgroup-leaf"
-            return candidate, "verified-current-process-cgroup-v2-leaf"
+        mount_root, mount_point = mounts[0]
+        try:
+            relative = membership.relative_to(mount_root)
+        except ValueError:
+            return None, "membership-outside-cgroup2-mount-root"
 
-        return None, "configured-path-does-not-match-current-cgroup-v2-leaf"
+        relative_path = Path(*relative.parts) if relative.parts else Path(".")
+        resolved_mount = mount_point.resolve(strict=True)
+        leaf = (mount_point / relative_path).resolve(strict=True)
+        try:
+            leaf.relative_to(resolved_mount)
+        except ValueError:
+            return None, "resolved-leaf-escapes-cgroup2-mount"
+        if leaf == resolved_mount:
+            return None, "refusing-cgroup-mount-root"
+
+        candidate = configured_input.resolve(strict=True)
+        if candidate.name != "memory.peak" or not candidate.is_file():
+            return None, "configured-path-is-not-memory.peak"
+        if candidate.parent != leaf:
+            return None, "configured-path-does-not-match-current-cgroup-v2-leaf"
+
+        current_file = leaf / "memory.current"
+        processes_file = leaf / "cgroup.procs"
+        resolved_current = current_file.resolve(strict=True)
+        resolved_processes = processes_file.resolve(strict=True)
+        if (
+            resolved_current.name != "memory.current"
+            or resolved_current.parent != leaf
+            or resolved_processes.name != "cgroup.procs"
+            or resolved_processes.parent != leaf
+        ):
+            return None, "cgroup-membership-or-current-file-escapes-leaf"
+
+        current_value = int(resolved_current.read_text(encoding="ascii").strip())
+        peak_value = int(candidate.read_text(encoding="ascii").strip())
+        if current_value < 0 or peak_value < 0:
+            return None, "cgroup-memory-counters-invalid"
+
+        if cgroup_procs_text is None:
+            cgroup_procs_text = resolved_processes.read_text(encoding="ascii")
+        expected_pid = os.getpid() if pid is None else pid
+        process_ids = {
+            item.strip()
+            for item in cgroup_procs_text.splitlines()
+            if item.strip()
+        }
+        if str(expected_pid) not in process_ids:
+            return None, "current-process-not-listed-in-cgroup-leaf"
+
+        return candidate, "verified-current-process-cgroup-v2-leaf"
     except (OSError, ValueError, RuntimeError, IndexError):
         return None, "cgroup-v2-membership-or-mount-resolution-failed"
 
