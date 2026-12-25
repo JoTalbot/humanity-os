@@ -12,7 +12,7 @@ SPEC.loader.exec_module(MODULE)
 
 def record(**overrides):
     value = {
-        "schema_version": "citation-eval/v1",
+        "schema_version": "citation-eval/v2",
         "case_id": "case-001",
         "language": "en",
         "claim_template_id": "template-backup-encryption",
