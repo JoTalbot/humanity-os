@@ -258,3 +258,30 @@ def test_workspace_export_download_is_available_and_preserves_export_json_values
     assert 'link.download="humanity-os-workspace-export.json"' in script
     assert 'notify("Workspace backup downloaded.")' in script
     assert "URL.revokeObjectURL(url)" in script
+
+
+def test_password_fields_have_stable_accessible_visibility_toggle_controls(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    password_fields = [
+        "password",
+        "invite-password",
+        "current-password",
+        "new-password",
+        "confirm-new-password",
+    ]
+    for field_id in password_fields:
+        assert f'id="{field_id}"' in html
+    assert "function installPasswordVisibilityControls()" in script
+    assert 'button.setAttribute("aria-controls",input.id)' in script
+    assert 'button.setAttribute("aria-label","Password visibility")' in script
+    assert 'button.setAttribute("aria-pressed","false")' in script
+    assert 'button.setAttribute("aria-pressed",String(reveal))' in script
+    assert 'element("button","button button-quiet password-visibility-toggle","Password visibility")' in script
+    assert 'input.type=reveal?"text":"password"' in script
+    assert 'button.type="button"' in script
+    assert 'button.setAttribute("aria-label",reveal?' not in script
