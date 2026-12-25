@@ -93,11 +93,11 @@ The standard-library-only synthetic probe exercises:
 
 Observed in the research Python run:
 
-- all nine protocol assertions passed;
+- the original seven protocol assertions passed in the earlier run; the two new follow-up assertions have not yet been executed;
 - after simulated crash/reclaim, the idempotent receiver applied one effect while the non-idempotent receiver recorded two delivery effects;
 - the retry fixture reached dead after its configured second attempt;
-- a second crash-window fixture showed that two expired claim attempts are followed by dead-letter on the next poll even when neither worker calls retry();
-- duplicate enqueue rejection rolled back its paired domain mutation.
+- the checked-in follow-up now models two expired claim attempts followed by dead-letter on the next poll even when neither worker calls retry();
+- the checked-in follow-up asserts that duplicate enqueue rejection rolls back its paired domain mutation; these two new assertions remain unexecuted pending exact-head validation.
 
 These are deterministic synthetic SQLite observations, not production measurements, network delivery tests, multi-process stress results, or proof of a real external adapter's behavior. The checked-in CLI should be executed from a full repository checkout and covered by CI before relying on it.
 
