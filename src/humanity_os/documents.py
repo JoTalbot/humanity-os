@@ -13,6 +13,7 @@ from uuid import uuid4
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.isolated_document_parser import parse_document_isolated
 from humanity_os.memory import MemoryStore
+
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
@@ -105,20 +106,24 @@ class DocumentStore:
         connection: sqlite3.Connection, principal_id: str | None,
     ) -> bool:
         """Return registry availability, denying unsafe current-schema fallback."""
+        MemoryStore._require_event_authorship_registry(connection)
         exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone() is not None
         if exists:
             return True
-        has_schema_migrations = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-        ).fetchone() is not None
-        if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+        if principal_id != OWNER_PRINCIPAL_ID:
             raise PermissionError(
                 "Resource authorship registry is required for document access"
             )
-        # Compatibility is limited to pre-migration, local-owner databases.
+        # Compatibility is limited to genuinely pre-workspace local-owner databases.
         return False
+
+    @staticmethod
+    def _record_authorship(connection: sqlite3.Connection, **kwargs) -> None:
+        """Do not commit a document row unless its authorship row was inserted."""
+        if not record_resource_authorship(connection, **kwargs):
+            raise PermissionError("Document resource authorship insertion was not confirmed")
 
     @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
