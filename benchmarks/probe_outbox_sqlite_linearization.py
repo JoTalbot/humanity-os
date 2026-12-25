@@ -194,8 +194,7 @@ def _cleanup_processes(workers, result_pipes) -> None:
             pid_ok, pid = _attempt_cleanup(lambda: worker.pid, cleanup_errors)
             unreaped.append(pid if pid_ok else "<unknown>")
 
-    # multiprocessing.Queue has an unbounded feeder-thread join. A one-round
-    # diagnostic pipe has no feeder thread and therefore no hidden join wait.
+    # Per-worker pipes have no feeder thread and therefore no hidden join wait.
     for result_reader, result_writer in result_pipes:
         _attempt_cleanup(result_reader.close, cleanup_errors)
         _attempt_cleanup(result_writer.close, cleanup_errors)
