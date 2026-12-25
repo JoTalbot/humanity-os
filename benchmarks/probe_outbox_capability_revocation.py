@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Finite-state research probe for Outbox capability revocation ordering.
 
 This abstract model is not a SQLite/store/provider concurrency test.
