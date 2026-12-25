@@ -627,6 +627,48 @@ async function verifyWorkspaceExportDownload() {
   console.log("Browser workspace export regression passed: exact response-body bytes, filename, success status, and failed-response/no-download handling.");
 }
 
+async function verifyNotesSearchRace() {
+  await page.locator('[data-tab="notes"]').click();
+  await page.waitForFunction(() => document.querySelector("#notes-page")?.textContent === "Page 1");
+  const captured = [];
+  const releases = new Map();
+  const waitForCaptured = count => new Promise(resolve => {
+    const poll = () => captured.length >= count ? resolve() : setTimeout(poll, 10);
+    poll();
+  });
+  await page.route("**/v1/knowledge?*", async route => {
+    const query = new URL(route.request().url()).searchParams.get("q");
+    if (query !== "alpha" && query !== "beta") return route.continue();
+    captured.push(query);
+    await new Promise(resolve => releases.set(query, resolve));
+    const title = query === "alpha" ? "Alpha stale result" : "Beta current result";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [{ id: query, title, content: title, kind: "observation", visibility: "private", revision: 1 }],
+        next_cursor: null
+      })
+    });
+  });
+  const search = page.locator("#note-search");
+  await search.fill("alpha");
+  await waitForCaptured(1);
+  await search.fill("beta");
+  await waitForCaptured(2);
+  releases.get("beta")();
+  await page.getByText("Beta current result", { exact: true }).waitFor();
+  releases.get("alpha")();
+  await page.waitForTimeout(50);
+  if (!(await page.getByText("Beta current result", { exact: true }).count()) ||
+      await page.getByText("Alpha stale result", { exact: true }).count()) {
+    throw new Error("Out-of-order Notes search response replaced the latest query.");
+  }
+  await page.unroute("**/v1/knowledge?*");
+  console.log("Browser Notes search race regression passed: a late earlier query cannot replace the latest results.");
+}
+
+
 async function verifyNotesBulkExport() {
   const filteredNotesResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
@@ -805,6 +847,7 @@ try {
   await verifyWorkspaceTabArrowNavigation();
   await verifyNotesSearchShortcut();
   await verifyNotesSearchClear();
+  await verifyNotesSearchRace();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
