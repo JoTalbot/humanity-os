@@ -149,12 +149,13 @@ def run_contention(rounds: int = 12) -> dict[str, int]:
             initialize(database)
             start = context.Event()
             results = context.Queue()
+            actions = ("claim", "revoke") if index % 2 == 0 else ("revoke", "claim")
             workers = [
                 context.Process(
                     target=_contender,
                     args=(database, action, start, results),
                 )
-                for action in ("claim", "revoke")
+                for action in actions
             ]
             for worker in workers:
                 worker.start()
