@@ -46,3 +46,5 @@ body:has(#theme-mode option[value="dark"]:checked) .button-primary{color:#102018
 body:has(#theme-mode option[value="dark"]:checked) .status-message{color:#edf3ee;background:#19221d}
 body:has(#theme-mode option[value="dark"]:checked) .local-pill span{background:#7dc69a}
 @media(max-width:760px){.topbar-actions{gap:9px}.theme-control{font-size:11px}.theme-select{min-width:78px;padding:6px}}
+
+.note-history-tools{display:grid;gap:7px;margin:12px 0 16px}.note-history-tools label{font-size:13px;font-weight:650;color:var(--muted)}.note-history-tools input{width:100%;max-width:520px}.note-history-tools .hint{margin:0}

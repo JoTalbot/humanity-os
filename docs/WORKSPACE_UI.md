@@ -101,3 +101,13 @@ The Notes workspace offers **Export all Markdown**. It follows the authenticated
 ## Preventing stale Notes search responses
 
 Notes list requests are guarded by a monotonically increasing request generation and a snapshot of the query, cursor, page, selected workspace, and workspace-selection epoch. A response or error is ignored if a newer request has started or any part of that snapshot has changed. This prevents a slow earlier search from replacing newer results, pagination state, or current status with a stale failure. Browser regression coverage deliberately resolves overlapping requests out of order and verifies that neither stale successful responses nor stale errors replace the latest search results.
+
+
+## Filtering Notes revision history
+
+The Notes History panel provides a local filter across the latest 100 revisions returned by the authenticated revision-history request. It matches revision number, actor, timestamp, change reason, and snapshot title/content without making additional requests or changing stored history. The result count distinguishes visible matches from the number of loaded revisions; an explicit empty state appears when nothing matches. Clearing the filter restores the loaded list. This is a client-side filter over the loaded window, not a server-side search or a guarantee that older revisions beyond the API limit are included. Browser regression covers snapshot-content and change-reason matching, zero-result feedback, and clearing the filter.
+
+
+## Preventing stale Notes History responses
+
+Notes revision-history requests are guarded by a monotonically increasing request generation and a snapshot of the selected workspace ID and workspace-selection epoch. A response or error is ignored when a newer History request starts, the workspace changes (including leaving and reselecting the same workspace), History is closed, the editor is opened, or the selected note is deleted. Leaving or changing a workspace also clears the in-memory revision list and hides the History panel so previously viewed private snapshots are not left visible in the next workspace. When History opens, the panel appears immediately with a loading state and remains closable while the request is pending; previous snapshots are cleared before loading. A failed current request leaves an explicit error state, while stale responses cannot restore content. The browser regression resolves overlapping requests out of order, injects a stale HTTP 503, closes History during a pending request, switches workspace through sign-out/reselection, and deletes the selected note while a request is pending.

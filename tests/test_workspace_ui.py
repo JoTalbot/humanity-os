@@ -361,3 +361,68 @@ def test_notes_can_export_all_filtered_pages_as_markdown_without_mutation(tmp_pa
     assert "Notes page unavailable" in browser_audit
     assert "Workspace changed during export." in browser_audit
 
+
+def test_notes_revision_history_has_local_search_over_loaded_snapshots(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="note-history-filter"' in html
+    assert 'type="search"' in html
+    assert 'id="note-history-count"' in html
+    assert "latest 100 revisions already loaded" in html
+    assert "let noteHistoryRevisions=[];" in script
+    assert "function renderNoteHistory()" in script
+    assert "revision.revision,revision.actor,revision.created_at,revision.change_reason,snapshot.title,snapshot.content" in script
+    assert 'noteHistoryRevisions.filter(revision=>' in script
+    assert 'noteHistoryRevisions.length?"No revisions match this filter.":"No revision history available."' in script
+    assert 'api("/v1/knowledge/"+encodeURIComponent(recordId)+"/revisions?limit=100")' in script
+    assert 'if(!Array.isArray(revisions))throw new Error("The revision history response was invalid.");' in script
+    assert '$("#note-history-filter").addEventListener("input",renderNoteHistory);' in script
+
+
+def test_note_history_ignores_out_of_order_responses_after_selection_changes(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    history_loader = script.split("async function openNoteHistory(recordId)", 1)[1].split(
+        "function describeSourceLocator", 1
+    )[0]
+    assert "let notesHistoryLoadGeneration=0;" in script
+    assert "function invalidateNoteHistory()" in script
+    assert "if(list)list.replaceChildren();" in script
+    assert 'invalidateNoteHistory();\n const requestId=++notesHistoryLoadGeneration;' in history_loader
+    assert "const requestId=++notesHistoryLoadGeneration;" in history_loader
+    assert "const workspaceId=selectedWorkspaceId;" in history_loader
+    assert "const workspaceEpoch=workspaceSelectionEpoch;" in history_loader
+    assert "if(!isCurrent())return;" in history_loader
+    assert "if(isCurrent()){" in history_loader
+    assert "notesHistoryLoadGeneration+=1;" in script
+    assert "invalidateNoteHistory();" in script
+    browser_audit = (
+        Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
+    ).read_text(encoding="utf-8")
+    assert "async function verifyNotesHistoryRace()" in browser_audit
+    assert "async function verifyNotesHistoryFilter()" in browser_audit
+    assert "await verifyNotesHistoryRace();" in browser_audit
+
+
+def test_note_history_panel_stays_closable_while_revision_request_is_pending(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    history_loader = script.split("async function openNoteHistory(recordId)", 1)[1].split(
+        "function describeSourceLocator", 1
+    )[0]
+    assert 'list.textContent="Loading revision history...";' in history_loader
+    assert 'count.textContent="Loading revisions...";' in history_loader
+    assert 'panel.classList.remove("hidden");' in history_loader
+    assert 'panel.scrollIntoView({behavior:"auto",block:"start"});' in history_loader
+    assert 'if(isCurrent()){' in history_loader
+    assert 'list.textContent="Could not load revision history.";}' in history_loader
