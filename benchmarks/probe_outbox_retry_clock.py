@@ -35,8 +35,8 @@ def decide_retry(capability: Capability, evidence: Evidence, now_utc: datetime) 
     """Return ALLOW only when a retry is conservatively inside the verified horizon.
 
     first_submission_at must be durably recorded before the first network attempt.
-    persisted_deadline must be immutable for the operation and no later than
-    first_submission_at + retention_lower_bound - safety_margin.
+    persisted_deadline must be immutable and no later than
+    first_submission_at + retention_lower_bound - safety_margin - max_clock_skew.
     """
     if not _is_aware(now_utc):
         return Decision.STOP_CLOCK
@@ -51,7 +51,8 @@ def decide_retry(capability: Capability, evidence: Evidence, now_utc: datetime) 
     if (
         capability.safety_margin < timedelta(0)
         or capability.max_clock_skew < timedelta(0)
-        or capability.retention_lower_bound <= capability.safety_margin
+        or capability.retention_lower_bound
+        <= capability.safety_margin + capability.max_clock_skew
     ):
         return Decision.STOP_UNKNOWN
 
@@ -63,10 +64,13 @@ def decide_retry(capability: Capability, evidence: Evidence, now_utc: datetime) 
     if any(not _is_aware(ts) for ts in timestamps):
         return Decision.STOP_CLOCK
 
+    # The submitting host may be ahead of true UTC by max_clock_skew.
+    # Subtract that uncertainty from the provider horizon before persisting D.
     latest_safe_deadline = (
         evidence.first_submission_at
         + capability.retention_lower_bound
         - capability.safety_margin
+        - capability.max_clock_skew
     )
     if evidence.persisted_deadline > latest_safe_deadline:
         return Decision.STOP_UNKNOWN
@@ -75,7 +79,7 @@ def decide_retry(capability: Capability, evidence: Evidence, now_utc: datetime) 
     if now_utc < high_water - capability.max_clock_skew:
         return Decision.STOP_CLOCK
 
-    # A worker clock may be behind real UTC by max_clock_skew. The durable
+    # The retrying host may be behind true UTC by max_clock_skew. The durable
     # high-water mark prevents a tolerated local rollback from extending time.
     effective_now_upper_bound = max(now_utc, high_water) + capability.max_clock_skew
     if effective_now_upper_bound >= evidence.persisted_deadline:
@@ -94,7 +98,7 @@ def self_test() -> None:
         safety_margin=timedelta(minutes=10),
         max_clock_skew=timedelta(minutes=2),
     )
-    deadline = first + timedelta(hours=23, minutes=50)
+    deadline = first + timedelta(hours=23, minutes=48)
     evidence = Evidence(first, deadline, first)
 
     cases = {
@@ -121,17 +125,27 @@ def self_test() -> None:
             Decision.STOP_CLOCK,
         ),
         "forward_jump_fails_closed": (
-            capability, evidence, first + timedelta(hours=23, minutes=49),
+            capability, evidence, first + timedelta(hours=23, minutes=47),
             Decision.STOP_EXPIRED
         ),
         "naive_clock_fails_closed": (
             capability, evidence, datetime(2026, 12, 25, 13, 0), Decision.STOP_CLOCK
         ),
-        "deadline_later_than_capability": (
+        "deadline_later_than_skew_adjusted_capability": (
             capability,
-            Evidence(first, first + timedelta(hours=24), first),
+            Evidence(first, first + timedelta(hours=23, minutes=49), first),
             first + timedelta(hours=1),
             Decision.STOP_UNKNOWN,
+        ),
+        "submission_clock_ahead_by_max_skew_is_accounted_for": (
+            capability,
+            Evidence(
+                first,
+                first + timedelta(hours=23, minutes=48),
+                first,
+            ),
+            first + timedelta(hours=1),
+            Decision.ALLOW,
         ),
         "negative_clock_skew_rejected": (
             Capability(capability.retention_lower_bound, capability.safety_margin, -timedelta(seconds=1)),
@@ -141,6 +155,12 @@ def self_test() -> None:
         ),
         "negative_safety_margin_rejected": (
             Capability(capability.retention_lower_bound, -timedelta(seconds=1), capability.max_clock_skew),
+            evidence,
+            first + timedelta(hours=1),
+            Decision.STOP_UNKNOWN,
+        ),
+        "retention_consumed_by_uncertainty": (
+            Capability(timedelta(minutes=2), timedelta(minutes=1), timedelta(minutes=1)),
             evidence,
             first + timedelta(hours=1),
             Decision.STOP_UNKNOWN,
