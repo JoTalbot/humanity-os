@@ -19,6 +19,7 @@ A step may transition from `leased` to `completed` only when every operation cre
 - `cancelled`: explicitly reconciled cancellation before dispatch or through a documented provider cancellation contract; does not block completion.
 - `pending`, `claimed`, `unknown`, `dead`: block completion.
 - `unknown` is not success. It represents an ambiguous remote outcome and requires explicit reconciliation.
+- Cancellation before a claim can be explicitly recorded as `cancelled`; cancellation after a claim may race with a remote effect and must remain `unknown` until reconciled.
 - `dead` is not success. It requires an explicit owner/operator decision, such as an audited cancellation or a retry/replay that preserves event identity and history.
 
 Claim eligibility must be checked inside the same `BEGIN IMMEDIATE` transaction as the claim update:
@@ -51,7 +52,9 @@ The standard-library-only SQLite probe checks:
 5. a completed parent step cannot be claimed;
 6. an unknown outcome blocks completion;
 7. a cancelled execution cannot dispatch a pending operation;
-8. a dead-letter operation blocks completion until explicit reconciliation.
+8. a dead-letter operation blocks completion until explicit reconciliation;
+9. explicit cancellation before claim is a reconciled terminal outcome;
+10. cancellation after claim remains unknown and blocks completion.
 
 The probe is a design model, not a substitute for tests against the actual Agent Plan Execution implementation. It does not exercise multi-process contention, network delivery, migrations, workspace isolation, cancellation races against real providers, or production code.
 
