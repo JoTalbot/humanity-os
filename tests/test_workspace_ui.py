@@ -205,6 +205,15 @@ def test_notes_can_download_markdown_without_mutating_the_record(tmp_path):
     assert 'link.download=filenameBase+".md"' in script
     assert 'actionButton("Download Markdown",()=>downloadNoteAsMarkdown(note))' in script
     assert "URL.revokeObjectURL(url)" in script
+    assert "let authSessionGeneration = 0;" in script
+    assert "function invalidateAuthSession(){authSessionGeneration+=1;}" in script
+    assert "if(!signedIn){invalidateAuthSession();" in script
+    assert "const sessionGeneration=authSessionGeneration;" in script
+    assert "authSessionGeneration!==sessionGeneration)return;" in script
+    assert "authSessionGeneration===sessionGeneration)notify(" in script
+    assert "authSessionGeneration===sessionGeneration)button.disabled=false;" in script
+    assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
+    assert "await verifyOriginalSourceDownloadSignOut();" in browser_audit
 
 
 
@@ -478,6 +487,7 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     )
     home = client.get("/")
     script = client.get("/static/app.js").text
+    browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text()
 
     assert 'id="download-original-source"' in home.text
     assert 'id="open-original-source"' in home.text
