@@ -168,7 +168,7 @@ def _cleanup_processes(
 
 
 def run_contention(
-    rounds: int = 12, *, result_timeout: float = 15
+    rounds: int = 12, *, result_timeout: float = 15, contender=None
 ) -> dict[str, int]:
     """Race independent processes; always reap children, including on timeout."""
     if rounds < 1:
@@ -176,6 +176,7 @@ def run_contention(
     if result_timeout <= 0:
         raise ValueError("result_timeout must be positive")
     context = multiprocessing.get_context("fork")
+    process_target = _contender if contender is None else contender
     claim_wins = 0
     revoke_wins = 0
     with tempfile.TemporaryDirectory(prefix="outbox-revocation-") as directory:
@@ -187,7 +188,7 @@ def run_contention(
             actions = ("claim", "revoke") if index % 2 == 0 else ("revoke", "claim")
             workers = [
                 context.Process(
-                    target=_contender,
+                    target=process_target,
                     args=(database, action, start, results),
                 )
                 for action in actions
