@@ -86,7 +86,10 @@ def startup_baseline(runtime: str) -> dict[str, object]:
 
 
 def cgroup_peak_file() -> Path | None:
-    candidate = Path("/sys/fs/cgroup/memory.peak")
+    # Never reset a host/root cgroup high-water mark implicitly. A caller may
+    # opt in to a dedicated, disposable cgroup via this explicit path.
+    configured = os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH")
+    candidate = Path(configured) if configured else Path("/sys/fs/cgroup/memory.peak")
     return candidate if candidate.is_file() else None
 
 
@@ -94,15 +97,23 @@ def run_concurrency(runtime: str, raw: bytes, workers: int) -> dict[str, object]
     peak_file = cgroup_peak_file()
     before_current = None
     peak_reset = False
+    peak_before = None
     if peak_file:
         current_file = peak_file.with_name("memory.current")
         if current_file.exists():
             before_current = current_file.read_text().strip()
         try:
-            peak_file.write_text("0")
-            peak_reset = True
-        except OSError:
+            peak_before = int(peak_file.read_text().strip())
+        except (OSError, ValueError):
             pass
+        # Reset only an explicitly supplied dedicated cgroup, never the
+        # ambient/root cgroup used by other workloads.
+        if os.environ.get("OD010_CGROUP_MEMORY_PEAK_PATH"):
+            try:
+                peak_file.write_text("0")
+                peak_reset = True
+            except OSError:
+                pass
     started = time.perf_counter()
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(run_one, runtime, f"concurrency-{workers}", raw, i)
@@ -122,7 +133,9 @@ def run_concurrency(runtime: str, raw: bytes, workers: int) -> dict[str, object]
     return {"runtime": runtime, "workers": workers, "elapsed_ms": round(elapsed, 3),
             "accepted": sum(bool(x.get("accepted")) for x in results),
             "completed": len(results), "cgroup_memory_peak_bytes": peak,
+            "cgroup_memory_peak_before_bytes": peak_before,
             "cgroup_peak_reset_succeeded": peak_reset,
+            "cgroup_peak_scope": ("dedicated-cgroup-experiment" if peak_reset else "ambient-lifetime-high-water-mark-not-attributable"),
             "cgroup_memory_current_before_bytes": before_current,
             "cgroup_memory_current_after_bytes": after_current}
 
