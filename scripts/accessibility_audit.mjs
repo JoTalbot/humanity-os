@@ -768,6 +768,9 @@ async function verifyNotesHistoryRace() {
   await page.locator("#login-view").waitFor({ state: "visible" });
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  if (!(await page.locator("#workspace-select-view").isVisible())) {
+    throw new Error("Notes history workspace-switch regression requires the login flow to present workspace selection.");
+  }
   if (await page.locator("#workspace-select-view").isVisible()) {
     const previousWorkspaceId = capturedWorkspaceIds[5];
     const alternateWorkspaceId = await page.locator("#workspace-choice option").evaluateAll(options => {
