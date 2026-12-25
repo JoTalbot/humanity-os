@@ -329,3 +329,21 @@ This is one MemoryStore event-write boundary only. It does not accept all
 domain-event producers/consumers, other store adapters, or the full T4 matrix.
 Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and
 collaborator access disabled.
+
+
+## Document deletion cannot emit unattributed memory events — 2026-12-25
+
+`DocumentStore.delete(detach_memory_sources=True)` is a direct producer of
+`memory_events` rows with event type `source_detached`. Before it clears
+proposal/memory source references or appends any event, it now invokes the
+same exact v5 `resource_authorship_registry` migration-marker guard used by
+`MemoryStore`. A surviving authorship table alone is insufficient when the
+exact migration history is damaged.
+
+The focused regression removes only the v5 migration marker while leaving the
+registry and linked records present. The delete operation is denied and the
+complete proposal, memory, event, and document rows remain unchanged. This
+protects this direct producer only; it does not accept all domain-event
+producers/consumers or complete the T4 resource/operation matrix. Keep
+non-owner `/v1/*` fail-closed, networking loopback-only, and
+collaborator access disabled.

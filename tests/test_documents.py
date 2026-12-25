@@ -683,6 +683,62 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
 
 
 
+def test_document_delete_detachment_fails_closed_without_exact_memory_event_marker(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "detach-document-missing-v5-marker.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    document = client.post(
+        "/v1/documents",
+        json={"filename": "linked.txt", "content": "A source used by durable memory."},
+    ).json()
+    chunk_id = document["chunks"][0]["id"]
+    proposal = client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Linked memory",
+            "content": "A durable memory supported by a local document.",
+            "rationale": "Preserve the owner-approved knowledge.",
+            "source_document_id": document["id"],
+            "source_chunk_id": chunk_id,
+        },
+    ).json()
+    memory = client.post(f"/v1/memory/proposals/{proposal['id']}/approve").json()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DELETE FROM schema_migrations WHERE version = 5")
+        before_proposal = connection.execute(
+            "SELECT * FROM memory_proposals WHERE id = ?", (proposal["id"],)
+        ).fetchall()
+        before_memory = connection.execute(
+            "SELECT * FROM memory_items WHERE id = ?", (memory["id"],)
+        ).fetchall()
+        before_events = connection.execute(
+            "SELECT * FROM memory_events ORDER BY id"
+        ).fetchall()
+        before_document = connection.execute(
+            "SELECT * FROM documents WHERE id = ?", (document["id"],)
+        ).fetchall()
+
+    with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
+        app.state.document_store.delete(document["id"], detach_memory_sources=True)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT * FROM memory_proposals WHERE id = ?", (proposal["id"],)
+        ).fetchall() == before_proposal
+        assert connection.execute(
+            "SELECT * FROM memory_items WHERE id = ?", (memory["id"],)
+        ).fetchall() == before_memory
+        assert connection.execute(
+            "SELECT * FROM memory_events ORDER BY id"
+        ).fetchall() == before_events
+        assert connection.execute(
+            "SELECT * FROM documents WHERE id = ?", (document["id"],)
+        ).fetchall() == before_document
+
+
 def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path):
     import sqlite3
 
