@@ -42,6 +42,24 @@ Small smoke run:
 python benchmarks/probe_informative_cluster_size.py --groups 10,20 --icc 0.1,0.3 --outer-replicates 20 --bootstrap-replicates 50
 ```
 
+## Rare-prevalence sensitivity
+
+An independent Python reproduction of the same joint model used ICC=0.3, 500 outer samples and 300 bootstrap replicates. Association was set to 0.5 for rare prevalence 0.05 and 0.01 so the conditional size probability remains bounded over the full latent-prevalence support.
+
+| Mean latent prevalence | Association | Groups | Cluster coverage | IID-row coverage | Zero-positive outer fraction |
+|---:|---:|---:|---:|---:|---:|
+| 0.30 | 0.60 | 10 | 85.4% | 56.6% | 0.0% |
+| 0.30 | 0.60 | 20 | 90.4% | 64.6% | 0.0% |
+| 0.30 | 0.60 | 40 | 92.0% | 60.2% | 0.0% |
+| 0.05 | 0.50 | 10 | 68.2% | 49.2% | 12.6% |
+| 0.05 | 0.50 | 20 | 76.2% | 55.8% | 2.0% |
+| 0.05 | 0.50 | 40 | 85.6% | 54.2% | 0.0% |
+| 0.01 | 0.50 | 10 | 35.6% | 27.8% | 64.4% |
+| 0.01 | 0.50 | 20 | 54.8% | 43.0% | 44.8% |
+| 0.01 | 0.50 | 40 | 66.2% | 56.0% | 17.8% |
+
+Cluster-coverage Monte Carlo standard errors ranged from approximately 1.2 to 2.2 percentage points. This is an independent exploratory reproduction, not execution of the committed probe. At 1% prevalence, neither bootstrap approaches nominal 95% coverage in the studied settings, even with 40 independent clusters. The zero-positive fraction exposes the sparse-event limitation directly. No replacement estimator is recommended by this experiment; rare-event-aware intervals and hierarchical models require a separate study.
+
 ## Work-budget accounting
 
 The work cap counts the maximum cluster size (16) rather than its expected value. For each outer replicate and each group G, the bound includes:
