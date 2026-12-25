@@ -131,3 +131,23 @@ These references support general design semantics only. They do not validate the
 ## Same-worker reclaim follow-up — 2026-12-25
 
 The probe now reclaims one expired event using the same worker ID, verifies that the lease token changes, rejects acknowledgement with the old claim object while the replacement lease is live, and accepts acknowledgement with the replacement claim. This isolates per-claim fencing from worker identity. This added assertion passed in the 10-assertion standalone execution recorded above.
+
+
+## Step/outbox lifecycle invariant — 2026-12-25
+
+A separate static inspection of the stacked Agent Plan Execution candidate (PR #616, branch `test/agent-concurrent-outbox-outcome-20261219`; not merged to `main`) exposed a lifecycle invariant that the current duplicate-outcome race test does not cover:
+
+- `enqueue_external_operation()` can create a `pending` outbox row while a plan step is leased.
+- `complete_step()` transitions that step to `completed` without checking whether its outbox rows are still `pending`, `claimed`, or `unknown`.
+- `claim_outbox_operation()` selects pending rows by workspace/status only; it does not join back to require an eligible parent execution/step state.
+
+Therefore, on this candidate code path, a caller can enqueue an operation, complete its plan step before dispatch, and a dispatcher can subsequently claim the still-pending operation. The plan can report the step (and potentially execution) completed while the associated external effect remains outstanding. This is a static control-flow finding from the unmerged PR branch, not a claim about current `main` or deployed behavior.
+
+Required design decision before accepting the Outbox/plan-execution integration:
+
+1. Define whether a plan step is allowed to complete before all operations it created reach a terminal, reconciled state. Recommended default: no.
+2. Make `complete_step()` enforce the invariant transactionally. At minimum, block completion while any associated operation is `pending`, `claimed`, or `unknown`; `unknown` must require explicit reconciliation, not be treated as success. Define whether `failed` blocks completion or moves the step to a failed/review state.
+3. Make `claim_outbox_operation()` enforce parent execution/step eligibility in the same `BEGIN IMMEDIATE` transaction, so a stale or terminal step cannot create new dispatch work. If dispatch-after-step-completion is intentionally desired, document that as a distinct workflow state rather than calling the step complete.
+4. Add regressions for enqueue -> premature complete -> claim, plus cancellation/recovery races and the permitted terminal outcomes. Assert both durable state and append-only event history.
+
+This gap is independent of the duplicate-callback race covered by the current test: that test proves only that two concurrent `record_outbox_outcome(..., outcome="delivered")` calls using one claim cannot both commit. It does not prove that dispatch eligibility and plan-step completion are coordinated. No code in PR #616 or any other agent branch was changed by this research note.
