@@ -322,7 +322,10 @@ def test_notes_can_export_all_filtered_pages_as_markdown_without_mutation(tmp_pa
     assert 'api("/v1/knowledge?"+params.toString())' in script
     assert 'params.set("q",query)' in script
     assert "seenCursors.has(nextCursor)" in script
-    assert "selectedWorkspaceId!==workspaceId" in script
+    assert "selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch" in script
+    assert "function setSelectedWorkspaceId(workspaceId)" in script
+    assert "setSelectedWorkspaceId($(\"#workspace-choice\").value)" in script
+    assert "setSelectedWorkspaceId(null)" in script
     assert 'new Blob([markdown],{type:"text/markdown;charset=utf-8"})' in script
     assert 'link.download="humanity-os-notes-"+new Date().toISOString().slice(0,10)+".md"' in script
     assert "Notes Markdown export downloaded (" in script
