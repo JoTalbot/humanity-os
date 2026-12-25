@@ -13,6 +13,7 @@ class Operation(str, Enum):
     CLAIMED = "claimed"
     UNKNOWN = "unknown"
     DELIVERED = "delivered"
+    FAILED = "failed"
 
 
 @dataclass
@@ -46,6 +47,12 @@ class Model:
         self.operation = Operation.DELIVERED
         return True
 
+    def record_late_failure(self, attempt_id: str) -> bool:
+        if self.operation is not Operation.UNKNOWN or attempt_id != self.attempt_id:
+            return False
+        self.operation = Operation.FAILED
+        return True
+
 
 def run_probe() -> list[str]:
     traces: list[str] = []
@@ -75,6 +82,17 @@ def run_probe() -> list[str]:
     assert late_success.claim("attempt-2") is False
     assert late_success.revoked and not late_success.capability_active
     traces.append("late result: original attempt reconciled; capability remains revoked")
+
+    late_failure = Model()
+    assert late_failure.claim("attempt-1") is True
+    late_failure.revoke()
+    assert late_failure.record_late_failure("wrong-attempt") is False
+    assert late_failure.operation is Operation.UNKNOWN
+    assert late_failure.record_late_failure("attempt-1") is True
+    assert late_failure.operation is Operation.FAILED
+    assert late_failure.claim("attempt-2") is False
+    assert late_failure.revoked and not late_failure.capability_active
+    traces.append("late definitive rejection: original attempt reconciled to failed; no retry")
 
     return traces
 
