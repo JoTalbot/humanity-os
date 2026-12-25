@@ -64,7 +64,7 @@ def test_multiple_mount_views_with_distinct_leaves_are_ambiguous(tmp_path: Path)
     second = tmp_path / "second" / "nested" / "worker"
     first.mkdir(parents=True)
     second.mkdir(parents=True)
-    mountinfo = "\\n".join(
+    mountinfo = "\n".join(
         (
             _mountinfo_line("/delegated", tmp_path / "first", 31),
             _mountinfo_line("/delegated", tmp_path / "second", 32),
@@ -82,7 +82,7 @@ def test_multiple_mount_views_with_distinct_leaves_are_ambiguous(tmp_path: Path)
 def test_visible_root_view_overrides_other_leaf_mapping(tmp_path: Path) -> None:
     mapped = tmp_path / "mapped" / "delegated"
     mapped.mkdir(parents=True)
-    mountinfo = "\\n".join(
+    mountinfo = "\n".join(
         (
             _mountinfo_line("/delegated", tmp_path / "root-view", 41),
             _mountinfo_line("/", tmp_path / "mapped", 42),
