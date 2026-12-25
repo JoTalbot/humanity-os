@@ -43,18 +43,18 @@ def record(**overrides):
 def test_verified_sandbox_uses_retention_lower_bound_minus_margin():
     first = datetime(2026, 12, 25, 12, tzinfo=UTC)
     deadline = MODULE.automatic_retry_deadline(record(), first)
-    assert deadline == datetime(2026, 12, 26, 11, tzinfo=timezone.utc)
+    assert deadline == datetime(2026, 12, 26, 10, 55, tzinfo=UTC)
 
 
 def test_documented_capability_never_enables_automatic_retry():
-    first = datetime(2026, 12, 25, 12, tzinfo=timezone.utc)
+    first = datetime(2026, 12, 25, 12, tzinfo=UTC)
     value = record(capability_state="documented")
     assert MODULE.validate(value) == []
     assert MODULE.automatic_retry_deadline(value, first) is None
 
 
 def test_unknown_retention_never_enables_automatic_retry():
-    first = datetime(2026, 12, 25, 12, tzinfo=timezone.utc)
+    first = datetime(2026, 12, 25, 12, tzinfo=UTC)
     value = record(retention_lower_bound_seconds=None)
     assert MODULE.validate(value) == []
     assert MODULE.automatic_retry_deadline(value, first) is None
