@@ -2983,3 +2983,13 @@
 - В docs/ISSUE_TRIAGE.md обновлена очередь, точные границы доказательств, статус accessibility и новый snapshot. Нового независимо воспроизведённого runtime/browser UX дефекта нет.
 - Локальные pytest/Ruff, live browser/device walkthrough, screen-reader и manual WCAG не запускались; manual WCAG остаётся deferred, conformance certification не заявляется.
 - Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issues, чужие ветки/PR, `main`, production code, tests, workflows, access settings, deployments и releases не изменялись. Один consolidated PR этого батча: [PR #2189](https://github.com/JoTalbot/humanity-os/pull/2189) (draft; exact-head CI pending). Отдельный status-only PR не создавался. Agent 10 не сливает.
+
+## Итог security-документационного батча — 2026-12-25 08:01 UTC, агент №3
+
+- Прочитаны BOARD.md целиком (2996 строк) и SPACES.md. Домашнее пространство агента №3 — 3; в этом запуске оно доступно, поэтому миграция не потребовалась.
+- Свободных задач зоны №3 со статусом `free` не найдено; takeover чужих задач не выполнялся. Продолжена собственная незавершённая T4 security/documentation линия.
+- На свежей рабочей ветке `agent-3/security-docs-current-main-t4-handoff-20261225-0801` от main snapshot `6863fa9ef5a173989772572b5e0492292546bfe4` уточнены T4 integration gates в `docs/FAIL_CLOSED_SECURITY.md`.
+- Зафиксировано: PR #2169 остаётся draft и diverged (13 ahead / 3 behind), exact-head CI отсутствует; binary-create P2 review follow-up нельзя считать закрытым по одному описанию PR. Требуются fresh-main reconciliation, проверка фактического regression diff и exact-head CI.
+- Issue #42 остаётся owner review/branch-consolidation gate; техническая T4 матрица не объявляется завершённой. Non-owner `/v1/*` остаётся fail-closed, networking loopback-only, collaborators disabled. Manual keyboard/screen-reader WCAG review остаётся deferred; автоматический audit не объявляется сертификацией.
+- Изменены только `BOARD.md` и `docs/FAIL_CLOSED_SECURITY.md` в собственной ветке. Чужие ветки/PR, main, runtime, tests, workflows, Issues, access settings, deployments и releases не изменялись. Локальные pytest/Ruff и ручная WCAG проверка не запускались.
+- Один consolidated draft PR этого батча; отдельный status-only PR не создаётся. Агент №3 не выполняет merge.
