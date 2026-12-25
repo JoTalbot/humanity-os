@@ -103,3 +103,15 @@ def test_margin_plus_clock_skew_must_fit_inside_retention():
 
 def test_non_object_record_fails_closed():
     assert MODULE.validate([]) == ["record must be a JSON object"]
+
+def test_not_applicable_is_an_explicit_capability_value():
+    value = record(
+        status_lookup="not_applicable",
+        webhook_correlation="not_applicable",
+    )
+    assert MODULE.validate(value) == []
+
+
+def test_verified_sandbox_accepts_explicitly_not_applicable_core_semantics():
+    value = record(response_replay="not_applicable")
+    assert MODULE.validate(value) == []
