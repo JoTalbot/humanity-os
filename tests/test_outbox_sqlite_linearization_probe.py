@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import runpy
-from pathlib import Path
+import pathlib
 
 
 PROBE = runpy.run_path(
-    str(Path(__file__).parents[1] / "benchmarks" / "probe_outbox_sqlite_linearization.py")
+    str(pathlib.Path(__file__).parents[1] / "benchmarks" / "probe_outbox_sqlite_linearization.py")
 )
 
 
