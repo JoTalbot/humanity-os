@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.evidence import EvidenceAssessmentStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
 @pytest.mark.parametrize("damage", ["missing_registry", "invalid_v5_marker"])
