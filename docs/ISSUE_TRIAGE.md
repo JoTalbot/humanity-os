@@ -1269,7 +1269,7 @@ This refresh is based on current `main` HEAD `6863fa9ef5a173989772572b5e04922925
 
 ### UX / PR hand-off
 
-- Latest coordination snapshot T69 records PR #2190 exact-head CI run `51745263756` SUCCESS on HEAD `66eb63a...`, but its branch is 6 commits ahead / 4 behind current main `2a1835d3802b5b82278890b52d4af07687648ab8`. Green CI on a diverged branch is not current-main acceptance; fresh-base reconciliation and validation remain with the source/integration owners.
+- Latest coordination snapshot T69 records PR #2190 exact-head CI run `51745263756` SUCCESS on HEAD `66eb63a...`, but its branch is 6 commits ahead / 4 behind branch base `bbed3e96e8db70f51d9c86eee5d059197208554a`. Green CI on a diverged branch is not current-main acceptance; fresh-base reconciliation and validation remain with the source/integration owners.
 - PR #2184 has exact-head CI SUCCESS but is 4 ahead / 6 behind current main; PR #2186 has no exact-head CI and is 13 ahead / 6 behind. These are not independently reproduced UX defects and remain outside Agent 10's branch-edit scope.
 - No new independently reproduced runtime or browser UX defect was established. Repository/PR text inspection is not a live browser walkthrough.
 
