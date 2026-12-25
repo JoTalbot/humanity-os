@@ -14,7 +14,7 @@ MAX_LINE_BYTES = 32 * 1024
 MAX_EVIDENCE = 8
 LABELS = {"supported", "contradicted", "insufficient", "mixed"}
 REQUIRED_KEYS = {
-    "schema_version", "case_id", "language", "claim", "evidence",
+    "schema_version", "case_id", "language", "claim", "claim_template_id", "split", "evidence",
     "annotations", "adjudicated_label", "rationale",
 }
 CASE_ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]{2,63}\Z")
@@ -92,19 +92,28 @@ def validate_record(record: dict[str, Any]) -> list[str]:
         errors.append("language must be a simple BCP-47 language tag")
     if not _valid_text(record.get("claim"), 1, 2_000):
         errors.append("claim must contain 1..2000 characters")
+    template_id = record.get("claim_template_id")
+    if not isinstance(template_id, str) or not OPAQUE_ID_RE.fullmatch(template_id):
+        errors.append("claim_template_id must be a bounded opaque identifier")
+    if record.get("split") not in SPLITS:
+        errors.append("split must be train, dev, or test")
 
     evidence = record.get("evidence")
     if not isinstance(evidence, list) or not 1 <= len(evidence) <= MAX_EVIDENCE:
         errors.append("evidence must contain 1..8 entries")
         evidence = []
     citation_ids: set[str] = set()
+    source_family_ids: set[str] = set()
     for index, item in enumerate(evidence):
         prefix = f"evidence[{index}]"
         if not isinstance(item, dict) or set(item) != {
-            "citation_id", "excerpt", "quote_start", "quote_end", "quoted_text"
+            "citation_id", "source_family_id", "excerpt", "quote_start", "quote_end", "quoted_text"
         }:
             errors.append(f"{prefix} has an invalid shape")
             continue
+        family_id = item["source_family_id"]
+        if not isinstance(family_id, str) or not OPAQUE_ID_RE.fullmatch(family_id):
+            errors.append(f"{prefix}.source_family_id must be a bounded opaque identifier")
         citation_id = item["citation_id"]
         if not isinstance(citation_id, str) or not citation_id.strip():
             errors.append(f"{prefix}.citation_id must be non-empty")
@@ -112,6 +121,8 @@ def validate_record(record: dict[str, Any]) -> list[str]:
             errors.append(f"{prefix}.citation_id is duplicated")
         else:
             citation_ids.add(citation_id)
+        if isinstance(family_id, str) and OPAQUE_ID_RE.fullmatch(family_id):
+            source_family_ids.add(family_id)
         excerpt = item["excerpt"]
         start = item["quote_start"]
         end = item["quote_end"]
@@ -173,6 +184,8 @@ def validate_record(record: dict[str, Any]) -> list[str]:
     )
     if effective_label == "mixed" and len(citation_ids) < 2:
         errors.append("mixed label requires at least two distinct citations")
+    if effective_label == "mixed" and len(source_family_ids) < 2:
+        errors.append("mixed label requires evidence from at least two distinct source families")
     return errors
 
 
@@ -181,6 +194,8 @@ def validate_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     if not records:
         errors.append("dataset must contain at least one record")
     seen_ids: set[str] = set()
+    family_splits: dict[str, str] = {}
+    template_splits: dict[str, str] = {}
     counts: Counter[str] = Counter()
     for index, record in enumerate(records, start=1):
         case_id = record.get("case_id")
@@ -190,6 +205,23 @@ def validate_records(records: list[dict[str, Any]]) -> dict[str, Any]:
             seen_ids.add(case_id)
         record_errors = validate_record(record)
         errors.extend(f"record {index}: {error}" for error in record_errors)
+        split = record.get("split")
+        template_id = record.get("claim_template_id")
+        if isinstance(split, str) and split in SPLITS:
+            if isinstance(template_id, str) and OPAQUE_ID_RE.fullmatch(template_id):
+                prior = template_splits.setdefault(template_id, split)
+                if prior != split:
+                    errors.append(f"record {index}: claim_template_id {template_id} leaks across dataset splits")
+            evidence = record.get("evidence")
+            if isinstance(evidence, list):
+                for item in evidence:
+                    if not isinstance(item, dict):
+                        continue
+                    family_id = item.get("source_family_id")
+                    if isinstance(family_id, str) and OPAQUE_ID_RE.fullmatch(family_id):
+                        prior = family_splits.setdefault(family_id, split)
+                        if prior != split:
+                            errors.append(f"record {index}: source_family_id {family_id} leaks across dataset splits")
         if not record_errors:
             annotations = record["annotations"]
             label = record["adjudicated_label"] or annotations[0]["label"]
