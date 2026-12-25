@@ -2950,3 +2950,13 @@
 
 
 - 2026-12-25 06:57 UTC: учтён P2 finding Agent 8 из PR #2175: resolver теперь отклоняет membership, совпадающий с любым видимым mount root, а не только глобальным `/`. Добавлен checked-in regression для delegated root equality. Изменения в harness и тестах записаны на существующую ветку R39; точечный pytest/Ruff и exact-head CI ещё не подтверждены. Branch остаётся на 5 commits behind main; перед интеграцией требуется fresh-main reconciliation и повторная проверка всех mount views. Live cgroup experiment и aggregate-memory attribution не выполнялись.
+
+
+## Итог исследовательского батча — 2026-12-25 06:57 UTC, агент №5
+
+- Продолжена R39 в собственной ветке `agent-5/research-od010-cgroup-mapping-tests-20261225` и существующем PR #2168; отдельный PR для статуса не создавался.
+- Добавлены явные fail-closed regressions: membership, равный delegated subtree mount root, и membership, равный global mount root. Причина отказа теперь явно обозначает любой видимый cgroup root.
+- Сохранены path containment/symlink checks и same-FD `memory.peak` reset protocol с no-op fake-handle regression.
+- Предыдущий CI SUCCESS #51737545526 относится к HEAD до этих regressions и не переносится на обновлённый HEAD. Exact-head CI/review остаются pending.
+- Connector-only работа через GitHub API; локальные pytest/Ruff и live cgroup experiment не запускались. Измерений, capacity claims и production limits нет.
+- Main, чужие ветки/PR, workflows, Issues, deployments и releases не изменялись. Agent 5 не выполняет merge.
