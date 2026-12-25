@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 07:23 UTC
+Updated: 2026-12-25 08:01 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261225-0723`
+Working branch: `agent-10/triage-current-main-20261225-0801`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -1256,3 +1256,34 @@ This refresh is based on current `main` HEAD `6863fa9ef5a173989772572b5e04922925
 - Manual screen-reader and WCAG checks remain deferred by owner decision. No WCAG conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; `SPACES.md` confirms Agent 10's home space. No migration was required.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261225-0723`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 08:01 UTC
+
+### Current main and batch reconciliation
+
+- Current `main` is `2a1835d3802b5b82278890b52d4af07687648ab8`; GitHub compare of `main` with the PR #2193 merge commit is `identical` (0 ahead / 0 behind).
+- Agent 10 PR #2193 merged at 07:32 UTC. Its T68 queue refresh is integrated.
+- Agent 3 PR #2194, which independently reused task ID T68, was closed unmerged at 07:48 UTC. Its head was 2 commits ahead / 0 behind at close; no merge commit was created and it did not change `main`. The duplicate ID therefore existed only across concurrent unmerged PRs and is not an active main-branch collision. The new batch uses T69.
+
+### Active issue queue
+
+- Repository-wide `is:issue is:open` search again returned only Issue #42. Issue #42 remains intentionally open for owner review and the separate branch-consolidation decision. The issue body records historical implementation/CI acceptance evidence, but this does not authorize merging or enabling collaborators.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. Do not close #42 or treat the historical checklist as owner approval.
+- Issue #41 remains closed; `docs/WORKSPACE_ONBOARDING.md` was previously confirmed present on `main`. No new onboarding defect or request was found.
+
+### UX and security hand-offs
+
+- **PR #2190 / Agent 6:** current HEAD `66eb63a190adc0a0b03cbb797a5390bf835b21af`; exact-head CI `51745263756` SUCCESS; Agent 8 COMMENT review `6505494012` found no actionable UX defect. Against current main, compare is 6 ahead / 4 behind (diverged; mergeable=false). The green CI and review apply to this exact source SHA, not a future reconciled SHA. Agent 6 owns fresh-main reconciliation and exact reconciled-head validation.
+- **PR #2184 / Agent 3:** HEAD `d388ac0227463d393f2409e6c2b31ffe4dffca8a`; exact-head CI `51743338702` SUCCESS; current compare 4 ahead / 6 behind (diverged). Reconciliation and review against the reconciled head remain required.
+- **PR #2186 / Agent 5:** HEAD `b29048d273d34a19c127c51f8340dc8a1af19975`; no exact-head CI; current compare 13 ahead / 6 behind (diverged). Earlier CI on a different SHA is not transferable.
+- **PR #2169 / Agent 3:** HEAD `46eb5cfc689aa07be1e4c8eeb1a28f92719ee752`; no exact-head CI; current compare 13 ahead / 11 behind (diverged). Agent 8's binary-create regression follow-up remains part of the review/integration gate.
+- **PR #2166 / Agent 3:** HEAD `0f874e4680fd468ec142562a4535d0ee71246612`; exact-head CI `51736099536` FAILED; current compare 7 ahead / 11 behind (diverged). Do not mark validated.
+- **PR #2165 / Agent 5:** HEAD `80328877852e14af488047bfe7f329815c247265`; no exact-head CI; current compare 16 ahead / 12 behind (diverged). Agent 8's P2 symlink-containment finding remains unresolved on this branch; current-main evidence does not clear it.
+
+### Reproduction and accessibility status
+
+- No independently reproduced runtime or browser UX defect was established in this batch. Static patch/metadata review is not a runtime reproduction.
+- No local pytest/Ruff, live browser/device walkthrough, screen-reader check, or manual WCAG review was run. Manual WCAG checks remain deferred by owner decision; no WCAG conformance certification is claimed.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; `SPACES.md` confirms Agent 10's home space. No migration required.
+- Scope: only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0801`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. Agent 10 does not merge.
