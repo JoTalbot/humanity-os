@@ -15,7 +15,11 @@ SPEC.loader.exec_module(MODULE)
 def fixture_text(*, omit_one=False, attributable=False, invalid_reset=False):
     rows = [{"environment": {"python": "3.x", "node": "v22", "platform": "linux"}}]
     for runtime in MODULE.RUNTIMES:
-        rows.append({"startup_baseline": {"runtime": runtime, "samples_ms": [1, 2, 3, 4, 5], "median_ms": 3}})
+        rows.append({
+            "startup_baseline": {
+                "runtime": runtime, "samples_ms": [1, 2, 3, 4, 5], "median_ms": 3
+            }
+        })
         for case in MODULE.CASES:
             for repeat in range(MODULE.REPEATS):
                 if omit_one and runtime == "python" and case == MODULE.CASES[0] and repeat == 4:
@@ -39,8 +43,14 @@ def fixture_text(*, omit_one=False, attributable=False, invalid_reset=False):
                     "cgroup_memory_current_before_bytes": 8000,
                     "cgroup_memory_current_after_bytes": 6000,
                     "cgroup_peak_reset_succeeded": attributable,
-                    "cgroup_peak_scope": "dedicated-cgroup-experiment" if attributable else "lifetime-high-water-mark-not-attributable",
-                    "cgroup_attribution_preflight": MODULE.VERIFIED_PREFLIGHT if attributable else "ambient-cgroup-observation-not-attributable",
+                    "cgroup_peak_scope": (
+                        "dedicated-cgroup-experiment"
+                        if attributable else "lifetime-high-water-mark-not-attributable"
+                    ),
+                    "cgroup_attribution_preflight": (
+                        MODULE.VERIFIED_PREFLIGHT
+                        if attributable else "ambient-cgroup-observation-not-attributable"
+                    ),
                     "cgroup_peak_reset_value_bytes": reset_value,
                 }
                 rows.append({"concurrency": item})
@@ -53,7 +63,9 @@ class TelemetrySummaryTests(unittest.TestCase):
         self.assertTrue(result["dataset_complete"])
         self.assertEqual(len(result["isolated_cases"]), 36)
         self.assertEqual(len(result["concurrency"]), 6)
-        self.assertEqual(result["concurrency"][0]["aggregate_cgroup_peak_bytes"]["attributable_samples"], 5)
+        self.assertEqual(
+            result["concurrency"][0]["aggregate_cgroup_peak_bytes"]["attributable_samples"], 5
+        )
         self.assertEqual(result["concurrency"][0]["per_child_peak_rss_bytes"]["count"], 5)
 
     def test_ambient_peak_is_never_attributed(self):
