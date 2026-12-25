@@ -2,6 +2,7 @@
 
 Research-only methodology probe. It does not alter evaluator policy.
 """
+# R173: interval-method sensitivity study; no production estimator is selected.
 from __future__ import annotations
 
 import argparse
