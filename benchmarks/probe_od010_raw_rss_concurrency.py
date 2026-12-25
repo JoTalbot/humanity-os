@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import platform
 import statistics
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,7 +20,6 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
-JS_RUNNER = ROOT / "probe_od010_json_conformance.mjs"
 
 
 def _rss_kib() -> int | None:
@@ -126,12 +125,12 @@ def _run_concurrent(raw_path: Path, workers: int, timeout: float) -> dict[str, A
     command = [sys.executable, str(Path(__file__).resolve()), "--child", "--input", str(raw_path)]
     before = _cgroup_memory()
     processes: list[subprocess.Popen[str]] = []
+    outputs: list[dict[str, Any]] = []
     started = time.perf_counter()
     try:
         for _ in range(workers):
             processes.append(subprocess.Popen(command, stdout=subprocess.PIPE,
                                                stderr=subprocess.PIPE, text=True))
-        outputs = []
         for process in processes:
             try:
                 stdout, stderr = process.communicate(timeout=timeout)
@@ -171,8 +170,6 @@ def _run_concurrent(raw_path: Path, workers: int, timeout: float) -> dict[str, A
 
 
 def _cases() -> dict[str, bytes]:
-    import hashlib  # noqa: F401 - keeps child and parent imports comparable
-
     return {
         "small-object": b'{"a":1,"b":[true,false,null]}',
         "near-256k-string": b'{"payload":"' + b"x" * (256 * 1024 - 14) + b'"}',
@@ -206,8 +203,9 @@ def main() -> int:
                                  text=True, check=False).stdout.strip() or None,
         "platform": platform.platform(),
         "python": sys.version.split()[0],
-        "node": subprocess.run(["node", "--version"], capture_output=True,
-                               text=True, check=False).stdout.strip() or None,
+        "node": (subprocess.run(["node", "--version"], capture_output=True,
+                                text=True, check=False).stdout.strip()
+                 if shutil.which("node") else None),
         "measurement": "raw input file -> isolated Python child -> raw-byte parser",
     }, sort_keys=True))
 
