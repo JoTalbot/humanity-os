@@ -309,3 +309,23 @@ This covers the centralized EnrollmentStore audit writer path only. It does
 not establish typed actor attribution or acceptance of every audit/domain-event
 producer, consumer, or resource adapter in T4. Keep non-owner /v1/* access
 fail-closed, networking loopback-only, and collaborator access disabled.
+
+
+## Memory lifecycle events require intact authorship history — 2026-12-25
+
+Memory proposal creation, approval, rejection, archive, and restore all append
+rows to `memory_events`. On a workspace-era database, these operations must
+refuse to proceed if the exact v5 `resource_authorship_registry` migration
+marker or the `resource_authorship` table is missing. A surviving workspace
+identity table or `knowledge.workspace_id` column without valid v5 history is
+damaged migration state, not permission to use the legacy owner-only path.
+
+The guard runs inside the same SQLite transaction as the lifecycle mutation.
+A denied operation therefore preserves proposal status, memory rows, and the
+complete event history. Genuine pre-workspace legacy databases with no durable
+workspace identity markers retain their compatibility path.
+
+This is one MemoryStore event-write boundary only. It does not accept all
+domain-event producers/consumers, other store adapters, or the full T4 matrix.
+Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and
+collaborator access disabled.
