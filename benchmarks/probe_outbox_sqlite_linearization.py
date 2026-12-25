@@ -155,15 +155,28 @@ def _run_contenders(workers, start, results, timeout: float = 15):
         return outcomes
     finally:
         # A queue timeout or worker error must not leak child processes into CI.
+        cleanup_errors = []
         for worker in started:
-            if worker.is_alive():
-                worker.terminate()
+            try:
+                if worker.is_alive():
+                    worker.terminate()
+            except Exception as error:
+                cleanup_errors.append(error)
         for worker in started:
-            worker.join()
+            try:
+                worker.join()
+            except Exception as error:
+                cleanup_errors.append(error)
         try:
             results.close()
-        finally:
+        except Exception as error:
+            cleanup_errors.append(error)
+        try:
             results.join_thread()
+        except Exception as error:
+            cleanup_errors.append(error)
+        if cleanup_errors:
+            raise RuntimeError("contention worker cleanup failed") from cleanup_errors[0]
 
 
 def run_contention(rounds: int = 12) -> dict[str, int]:
