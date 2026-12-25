@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import resource
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -105,6 +107,20 @@ def canonical_bytes(value: Any) -> bytes:
 
 
 def main() -> int:
+    if len(sys.argv) == 3 and sys.argv[1] == "--raw-input":
+        raw = Path(sys.argv[2]).read_bytes()
+        parsed = parse_wire(raw)
+        canonical = canonical_bytes(parsed)
+        print(json.dumps({
+            "accepted": True,
+            "input_bytes": len(raw),
+            "canonical_bytes": len(canonical),
+            "sha256": hashlib.sha256(canonical).hexdigest(),
+            "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+            "cpu_user_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_utime,
+            "cpu_system_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_stime,
+        }, sort_keys=True))
+        return 0
     vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
     accepted = vectors["accepted"]
     rejected = vectors["rejected"]
