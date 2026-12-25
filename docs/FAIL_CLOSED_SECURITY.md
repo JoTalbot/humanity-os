@@ -214,3 +214,19 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## Agent Runtime partial-identity schema integrity — 2026-12-25
+
+Agent Runtime event writes must distinguish a genuine legacy single-owner database from a workspace database whose identity schema or migration ledger was partially removed.
+
+The check is intentionally asymmetric:
+
+- A pristine legacy Agent Runtime database, or a pre-v5 migration ledger with no workspace identity tables, may retain the owner-local compatibility path.
+- The presence of any durable workspace identity primitive (`principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, `workspace_capability_grants`, `workspace_invitations`, or `resource_authorship`) without a valid v5 `resource_authorship_registry` migration marker is treated as damaged migration history and denied.
+- A v5-or-later ledger requires the exact v5 marker name and the `resource_authorship` table. A later migration row cannot substitute for a missing or renamed v5 marker.
+- Agent Runtime's own `agent_runs.workspace_id` and `agent_events.workspace_id` columns are not used as identity markers because the runtime creates those columns for legacy compatibility.
+
+The guard runs before a new `agent_runs` row is inserted and again before an event row is appended. This makes rejected starts side-effect-free and protects later lifecycle events. The focused regression parameterizes every durable identity-table marker and verifies both run and event tables remain empty after denial; a pre-v5 ledger without identity markers retains the legacy bootstrap path.
+
+This is a narrow Agent Runtime lifecycle-write integrity guard. It does not accept Agent Runtime read/list/export paths, authentication audit events, domain events, or any other Store/resource family. Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborators disabled. Exact-head CI and independent review are required before integration; no broader T4 acceptance is claimed.
