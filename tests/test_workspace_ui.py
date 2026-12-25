@@ -490,7 +490,7 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     assert 'const blob=await response.blob();' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
     assert "let authSessionGeneration = 0;" in script
-    assert "function invalidateAuthSession(){authSessionGeneration+=1;}" in script
+    assert 'function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$("#download-original-source");if(downloadButton)downloadButton.disabled=false;}' in script
     assert "const sessionGeneration=authSessionGeneration;" in script
     assert "authSessionGeneration!==sessionGeneration" in script
     assert 'logoutButton.addEventListener("click",async()=>{invalidateAuthSession();try{await api("/auth/logout"' in script
