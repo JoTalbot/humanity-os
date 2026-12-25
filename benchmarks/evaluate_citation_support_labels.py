@@ -89,6 +89,10 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
             or not 0 <= confidence <= 1
         ):
             raise ValueError(f"line {line_number}: confidence must be in [0, 1]")
+        if "source_group_id" in row and (
+            not isinstance(row["source_group_id"], str) or not row["source_group_id"].strip()
+        ):
+            raise ValueError(f"line {line_number}: source_group_id must be a non-empty string")
         evidence_ids = row.get("evidence_ids", [])
         if not isinstance(evidence_ids, list) or any(
             not isinstance(item, str) for item in evidence_ids
