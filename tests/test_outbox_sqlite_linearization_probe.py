@@ -150,7 +150,7 @@ def test_cleanup_failure_for_one_worker_does_not_skip_siblings():
     writer = _CleanupConnection()
 
     with pytest.raises(RuntimeError, match="cleanup had"):
-        PROBE["_cleanup_processes"]([first, second], reader, writer)
+        PROBE["_cleanup_processes"]([first, second], [(reader, writer)])
 
     assert first.terminate_calls == 1
     assert first.kill_calls == 1
@@ -170,7 +170,7 @@ def test_cleanup_escalates_after_join_error_and_closes_pipe_endpoints():
     writer = _CleanupConnection()
 
     with pytest.raises(RuntimeError, match="cleanup had"):
-        PROBE["_cleanup_processes"]([first, second], reader, writer)
+        PROBE["_cleanup_processes"]([first, second], [(reader, writer)])
 
     assert first.kill_calls == 1
     assert not first.alive
@@ -186,7 +186,7 @@ def test_cleanup_retries_reap_after_join_error_on_already_dead_worker():
     writer = _CleanupConnection()
 
     with pytest.raises(RuntimeError, match="cleanup had"):
-        PROBE["_cleanup_processes"]([first, second], reader, writer)
+        PROBE["_cleanup_processes"]([first, second], [(reader, writer)])
 
     assert not first.alive
     assert first.kill_calls == 0
