@@ -81,6 +81,34 @@ class TelemetrySummaryTests(unittest.TestCase):
         self.assertEqual(aggregate["attributable_samples"], 0)
         self.assertIsNone(aggregate["median"])
 
+    def test_negative_measurements_are_excluded_and_invalidate_dataset(self):
+        rows = [json.loads(line) for line in fixture_text(attributable=True).splitlines()]
+        isolated = next(
+            row for row in rows
+            if row.get("runtime") == "python" and row.get("case") == MODULE.CASES[0]
+        )
+        isolated["elapsed_ms"] = -1.0
+        isolated["peak_rss_bytes"] = -2
+        isolated["cpu_user_microseconds"] = -3
+        concurrency = next(
+            row["concurrency"] for row in rows
+            if isinstance(row.get("concurrency"), dict)
+            and row["concurrency"].get("runtime") == "python"
+            and row["concurrency"].get("workers") == 1
+        )
+        concurrency["elapsed_ms"] = -4.0
+        concurrency["process_peak_rss"][0]["peak_rss_bytes"] = -5
+
+        result = MODULE.summarize("\\n".join(json.dumps(row) for row in rows))
+        self.assertFalse(result["dataset_complete"])
+        self.assertGreaterEqual(result["invalid_metric_records"], 2)
+        first_case = result["isolated_cases"][0]
+        self.assertEqual(first_case["elapsed_ms"]["count"], 4)
+        self.assertEqual(first_case["peak_rss_bytes"]["count"], 4)
+        first_concurrency = result["concurrency"][0]
+        self.assertEqual(first_concurrency["elapsed_ms"]["count"], 4)
+        self.assertEqual(first_concurrency["per_child_peak_rss_bytes"]["count"], 0)
+
     def test_missing_sample_marks_dataset_incomplete(self):
         result = MODULE.summarize(fixture_text(omit_one=True))
         self.assertFalse(result["dataset_complete"])
