@@ -293,3 +293,19 @@ It does not establish typed actor attribution, audit-write coverage across
 other consumers, domain-event acceptance, or the full T4 resource/operation
 matrix. Keep non-owner `/v1/*` access fail-closed, networking loopback-only,
 and collaborator access disabled.
+
+
+## Enrollment audit writers require an intact workspace scope — 2026-12-25
+
+The EnrollmentStore writes workspace invitation, membership, and reviewer-capability
+audit events inside the same SQLite transaction as the corresponding state
+transition. All such writes now pass through one scope-checking helper. If
+auth_audit_events.workspace_id is absent, the helper raises PermissionError
+and the enclosing transaction rolls back the invitation or membership change.
+The focused regression removes the scope column, attempts invitation creation,
+and verifies both invitation and audit rows remain unchanged.
+
+This covers the centralized EnrollmentStore audit writer path only. It does
+not establish typed actor attribution or acceptance of every audit/domain-event
+producer, consumer, or resource adapter in T4. Keep non-owner /v1/* access
+fail-closed, networking loopback-only, and collaborator access disabled.
