@@ -350,3 +350,27 @@ This is one MemoryStore event-write boundary only. It does not accept all
 domain-event producers/consumers, other store adapters, or the full T4 matrix.
 Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and
 collaborator access disabled.
+
+
+## Derived reasoning runs require intact authorship history — 2026-12-25
+
+`ReasoningEngine.run()` persists a derived report and then records its
+workspace, actor, and visibility in `resource_authorship`. The shared
+`record_resource_authorship()` helper intentionally returns `False` when
+that registry is absent; a caller must not treat that compatibility result as
+proof that a workspace-era write is safe.
+
+Reasoning run creation and comparison now reuse the MemoryStore migration
+integrity guard before graph traversal and again inside the write transaction.
+Workspace-era databases are denied when the exact version-5
+`resource_authorship_registry` marker is missing or renamed, or when the
+registry table is absent. The write transaction is acquired before the final
+guard and insert, so the report cannot be appended without its authorship
+record. The focused regression covers both run and compare operations for
+missing-registry and invalid-marker states and verifies that no reasoning row
+is appended.
+
+This closes only the derived `reasoning_runs` write boundary. It does not
+accept every derived-resource producer, store adapter, event consumer, API
+route, or the full T4 matrix. Keep non-owner `/v1/*` access fail-closed,
+networking loopback-only, and collaborator access disabled.
