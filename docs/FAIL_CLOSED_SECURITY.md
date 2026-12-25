@@ -426,3 +426,22 @@ boundaries. It does not accept assessment reads, other derived-resource
 producers, all Store adapters, or the complete T4 matrix. Keep non-owner
 `/v1/*` access fail-closed, networking loopback-only, and collaborator
 access disabled.
+
+## Assessment authorship writes — integration evidence — 2026-12-25
+
+The ClaimAssessmentStore and EvidenceAssessmentStore create-path integrity
+guards were integrated through PR #2163. Its exact-head CI run
+`51742830972` completed successfully on HEAD
+`e245c6682c098a1c9be2311451ba4ec39e9da4cc`. The covered boundary rejects
+workspace-era writes when the exact v5 authorship migration marker or
+`resource_authorship` registry is missing, and requires the assessment row
+and authorship row to commit atomically.
+
+This evidence applies only to the two assessment create paths and the exact
+validated PR head. It does not accept assessment reads, other derived-resource
+producers, all Store adapters, or the complete T4 resource/operation matrix.
+Do not transfer this CI result to separate open proposals (including PRs
+#2166 and #2169), whose code and validation must be evaluated independently.
+Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and
+collaborator access disabled. Manual keyboard/screen-reader review and WCAG
+conformance certification are not claimed.
