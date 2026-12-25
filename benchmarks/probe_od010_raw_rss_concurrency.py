@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import platform
 import statistics
 import shutil
@@ -20,6 +21,14 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
+
+
+def _p95(values: list[float]) -> float | None:
+    """Nearest-rank p95; avoids selecting the maximum for small samples."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
 
 
 def _rss_kib() -> int | None:
@@ -133,13 +142,17 @@ def _run_concurrent(raw_path: Path, workers: int, timeout: float) -> dict[str, A
     processes: list[subprocess.Popen[str]] = []
     outputs: list[dict[str, Any]] = []
     started = time.perf_counter()
+    deadline = time.monotonic() + timeout
     try:
         for _ in range(workers):
             processes.append(subprocess.Popen(command, stdout=subprocess.PIPE,
                                                stderr=subprocess.PIPE, text=True))
         for process in processes:
             try:
-                stdout, stderr = process.communicate(timeout=timeout)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(command, timeout)
+                stdout, stderr = process.communicate(timeout=remaining)
             except subprocess.TimeoutExpired:
                 process.kill()
                 stdout, stderr = process.communicate()
@@ -161,6 +174,7 @@ def _run_concurrent(raw_path: Path, workers: int, timeout: float) -> dict[str, A
     after = _cgroup_memory()
     return {
         "workers": workers,
+        "timeout_scope": "whole worker wave",
         "completed": sum(bool(item.get("accepted")) for item in outputs),
         "failed": sum(not item.get("accepted") for item in outputs),
         "wall_ms": round(elapsed, 3),
@@ -244,9 +258,9 @@ def main() -> int:
                 "wire_bytes": len(raw),
                 "samples": samples,
                 "wall_median_ms": round(statistics.median(wall), 3) if wall else None,
-                "wall_p95_ms": round(sorted(wall)[min(len(wall)-1, int(len(wall)*0.95))], 3) if wall else None,
+                "wall_p95_ms": round(_p95(wall), 3) if wall else None,
                 "peak_rss_median_kib": round(statistics.median(rss), 1) if rss else None,
-                "peak_rss_p95_kib": round(sorted(rss)[min(len(rss)-1, int(len(rss)*0.95))], 1) if rss else None,
+                "peak_rss_p95_kib": round(_p95(rss), 1) if rss else None,
                 "note": "ru_maxrss includes interpreter/import/runtime baseline and is not parser-only allocation",
             }, sort_keys=True))
             for workers in args.workers:
