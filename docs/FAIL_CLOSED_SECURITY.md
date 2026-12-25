@@ -433,3 +433,24 @@ access disabled.
 The ClaimAssessmentStore and EvidenceAssessmentStore authorship-integrity guards described above were integrated through PR #2163 on 2026-12-25. The PR's exact source HEAD was `e245c6682c098a1c9be2311451ba4ec39e9da4cc`; exact-head CI run `51742830972` completed successfully. Both create paths check the exact version-5 migration marker and authorship registry before parent lookup, then hold an immediate SQLite write transaction across the assessment and authorship inserts. A missing or invalid marker, missing registry, or unsuccessful authorship insert prevents the write from committing. Four focused regressions cover both stores against missing-registry and invalid-marker states and compare complete assessment/authorship snapshots before and after denial.
 
 This integration evidence applies only to the two assessment create/write boundaries. It does not accept assessment reads, other derived-resource producers, all Store adapters, or the complete T4 matrix. The connector-only batch did not run local pytest or Ruff. Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and collaborator access disabled.
+
+
+## DocumentStore writes require intact authorship history — 2026-12-25
+
+Text and binary document creation now validates the exact version-5
+`resource_authorship_registry` migration marker and registry before writes.
+The final authorship insert for the document and each chunk must also return
+success; a false result raises `PermissionError` inside the same SQLite
+transaction, rolling back documents, chunks, and retained binary source bytes.
+The shared guard rejects damaged or renamed migration history even when the
+registry table still exists, while preserving only genuine pre-workspace
+owner-local compatibility.
+
+The focused regression damages and restores the v5 marker, then forces the
+authorship helper to return false for text and binary creation. It compares
+complete document, chunk, source, and authorship table snapshots to prove
+that denied writes leave no partial rows. This is a narrow DocumentStore
+write-integrity slice; it does not accept every document read, attachment
+traversal, export/import path, or the full T4 matrix. Keep non-owner
+`/v1/*` access fail-closed, networking loopback-only, and collaborators
+disabled.
