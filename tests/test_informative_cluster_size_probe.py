@@ -54,3 +54,10 @@ def test_scenario_reports_target_and_both_coverage_methods():
     assert 0.0 <= result["cluster_bootstrap_coverage"] <= 1.0
     assert 0.0 <= result["row_bootstrap_coverage"] <= 1.0
     assert 0.0 <= result["zero_positive_outer_fraction"] <= 1.0
+
+
+def test_rare_prevalence_target_is_analytic_and_association_is_bounded():
+    assert target_row_prevalence(0.01, 0.3, 0.5) == pytest.approx(0.011782)
+    validate_association(0.01, 0.5)
+    with pytest.raises(ValueError):
+        validate_association(0.01, 0.51)
