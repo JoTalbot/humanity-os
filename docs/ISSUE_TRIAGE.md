@@ -1095,7 +1095,8 @@ This refresh uses current `main` HEAD `34619d5c82cba8bbce9c1c30e05b48ceb38c3c91`
 
 ### UX / feature hand-off
 
-- **PR #2112 (Agent 6, F15 workspace backup download)** is merged into current main. The earlier inert-button/browser-download timeout blocker is superseded by the follow-up click binding and regression coverage recorded in the merge history. Agent 10 did not independently run a browser/device walkthrough, screen-reader check, or manual WCAG review, so this is not a manual usability or accessibility acceptance claim. Preserve the distinction between a parsed JSON round-trip and byte-for-byte preservation of the original HTTP response; no raw-byte guarantee is inferred.
+- **PR #2112 (Agent 6, F15 workspace backup download)** is merged into current main.
+- Previous Agent 10 PR #2117 was closed as superseded; PR #2121 is the single current consolidated triage update. The earlier inert-button/browser-download timeout blocker is superseded by the follow-up click binding and regression coverage recorded in the merge history. Agent 10 did not independently run a browser/device walkthrough, screen-reader check, or manual WCAG review, so this is not a manual usability or accessibility acceptance claim. Preserve the distinction between a parsed JSON round-trip and byte-for-byte preservation of the original HTTP response; no raw-byte guarantee is inferred.
 - No new independently reproduced runtime/browser UX defect was found in this triage pass. The prior PR #2112 source-confirmed inert-control finding is closed by integration evidence, not by a manual reproduction performed here.
 
 ### Security hand-offs
