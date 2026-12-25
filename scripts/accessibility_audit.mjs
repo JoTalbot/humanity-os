@@ -815,11 +815,17 @@ async function verifyNotesHistoryRace() {
     throw new Error("A pending history response changed the list after the History panel was closed.");
   }
 
-  // Leaving a workspace invalidates its pending History response. Resolve it
-  // after sign-out, then select a distinct workspace through the actual chooser.
+  // Leaving a workspace invalidates its pending History response. If the
+  // account has multiple memberships, choose a different one; otherwise prove
+  // the sole workspace is reselected after the epoch-changing sign-out.
   await cards.nth(0).getByRole("button", { name: "History" }).click();
   await waitForCaptured(6);
   const historyBeforeWorkspaceSwitch = await historyList.textContent();
+  const previousWorkspaceId = capturedWorkspaceIds[5] || await page.evaluate(async () => {
+    const response = await fetch("/auth/session");
+    return response.ok ? (await response.json()).workspace_id : null;
+  });
+  if (!previousWorkspaceId) throw new Error("Could not identify the workspace for the Notes history race fixture.");
   const workspaceStaleResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.pathname === "/v1/knowledge/history-alpha/revisions" && response.status() === 200;
@@ -828,6 +834,50 @@ async function verifyNotesHistoryRace() {
   await page.locator("#login-view").waitFor({ state: "visible" });
   releases[5]();
   await workspaceStaleResponse;
+  if (await historyList.textContent() !== historyBeforeWorkspaceSwitch ||
+      await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
+    throw new Error("A history response from the signed-out workspace changed its retained History content.");
+  }
+  const signInSessionResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/auth/session");
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const firstSessionResponse = await signInSessionResponse;
+  let selectedWorkspaceId = null;
+  let switchedToAlternateWorkspace = false;
+  if (firstSessionResponse.ok()) {
+    selectedWorkspaceId = (await firstSessionResponse.json()).workspace_id;
+  } else {
+    await page.locator("#workspace-select-view").waitFor({ state: "visible" });
+    const alternateWorkspaceId = await page.locator("#workspace-choice option").evaluateAll(options => {
+      const alternate = options.find(option => option.value !== previousWorkspaceId);
+      return alternate ? alternate.value : null;
+    });
+    if (!alternateWorkspaceId) {
+      throw new Error("Multiple-workspace login did not offer an alternate workspace.");
+    }
+    await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
+    const selectedSessionResponse = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/auth/session" && response.ok();
+    });
+    await page.locator("#workspace-select-form button[type='submit']").click();
+    selectedWorkspaceId = (await selectedSessionResponse).ok()
+      ? (await selectedSessionResponse).json().then(session => session.workspace_id)
+      : null;
+    if (selectedWorkspaceId && typeof selectedWorkspaceId.then === "function") {
+      selectedWorkspaceId = await selectedWorkspaceId;
+    }
+    switchedToAlternateWorkspace = true;
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  if (!selectedWorkspaceId) throw new Error("The login flow did not resolve a selected workspace.");
+  if (switchedToAlternateWorkspace && selectedWorkspaceId === previousWorkspaceId) {
+    throw new Error("The workspace chooser did not switch to a distinct workspace.");
+  }
+  if (!switchedToAlternateWorkspace && selectedWorkspaceId !== previousWorkspaceId) {
+    throw new Error("The single-workspace login did not reselect the original workspace.");
+  }
   if (await historyList.textContent() !== historyBeforeWorkspaceSwitch ||
       await historyList.getByText("Revision 3 · alpha-owner", { exact: true }).count()) {
     throw new Error("A history response from the signed-out workspace changed its retained History content.");
