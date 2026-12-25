@@ -112,3 +112,14 @@ def test_non_finite_json_number_is_rejected():
         assert "non-finite" in str(exc)
     else:
         raise AssertionError("NaN was accepted")
+
+def test_empty_dataset_is_rejected():
+    assert not MODULE.validate_records([])["valid"]
+
+
+def test_unhashable_label_fails_closed_without_crashing():
+    value = record(annotations=[
+        {"annotator_id": "a", "label": [], "rationale": "The quote directly supports the claim."},
+        {"annotator_id": "b", "label": "supported", "rationale": "The quote directly supports the claim."},
+    ])
+    assert any("label is invalid" in error for error in MODULE.validate_record(value))
