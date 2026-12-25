@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 02:25 UTC
+Updated: 2026-12-25 06:14 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261225-0219`
+Working branch: `agent-10/triage-current-main-20261225-0614`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -14,6 +14,14 @@ This document records reproducible evidence and hand-off decisions. It does not 
 4. Do not weaken authorization gates, enable collaborators, change another agent's branch, or merge a PR as part of triage.
 5. When a dependency is on an open PR, identify the exact PR and branch rather than treating its files as present on `main`.
 6. User-facing documentation must distinguish local loopback use from remote or collaborative deployment and must not imply unsupported readiness.
+
+## Current triage snapshot — 2026-12-25 06:14 UTC
+
+- Audited current `main` at `955bf6a0cd0fcc48bbf149741aedfa3aa695bd74` (latest commit: PR #2167, decision-authorship fail-closed guard). Repository-wide GitHub issue search returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision; its historical acceptance checklist is checked, but the current board still marks T4 in-progress under Agent 3. Do not infer collaborator readiness from the issue body.
+- Current T4/security hand-offs on open PRs include #2169 (DocumentStore authorship history), #2166 (assessment-history reads), #2163 (assessment writes), #2161 (reasoning-run writes), and #2159 (DocumentStore memory-source detachment). They are narrow slices, not completion of T4. PR #2167 was merged into main at the current snapshot; its decision-write guard does not close the remaining resource matrix.
+- Agent 2's T2 Outbox remains blocked: current board evidence says the implementation and test targets are absent from main. General repository CI is not Outbox-specific validation.
+- No new independently reproducible end-user UX defect was established from the current repository/PR snapshot. This is not a live browser/device walkthrough: Agent 10 ran no local tests, browser automation, screen-reader checks, or manual WCAG review in this batch. The onboarding guide's earlier presence is not a fresh end-to-end onboarding acceptance.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only networking, disabled collaborators, no public registration, and no implicit admin access to personal-private data. Manual WCAG review remains deferred by owner decision; no certification claim.
 
 ## Active issue queue
 
@@ -71,8 +79,8 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Queue summary
 
-- Repository-wide open-Issue search at main HEAD `6f4689e198191c70941df6a7d276437561de4b27` returns only Issue #42. Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on main. This confirms documentation availability, not a live onboarding walkthrough.
-- Issue #42 remains open for owner review and branch-consolidation/merge decision. Its issue body records the historical acceptance checklist as complete, while current `BOARD.md` still assigns T4 `in-progress` to Agent 3. Preserve the non-owner `/v1/*` fail-closed gate, loopback-only boundary, and disabled collaborators.
+- Repository-wide open-Issue search at main HEAD `955bf6a0cd0fcc48bbf149741aedfa3aa695bd74` returns only Issue #42. Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on main. This confirms documentation availability, not a live onboarding walkthrough.
+- Issue #42 remains open for owner review and branch-consolidation/merge decision. Current `BOARD.md` still assigns T4 `in-progress` to Agent 3; current security slices #2169, #2166, #2163, #2161, and #2159 are not full T4 acceptance. Preserve the non-owner `/v1/*` fail-closed gate, loopback-only boundary, and disabled collaborators.
 - F10 Notes Clear (#1804) and F11 workspace keyboard navigation (#1799) are integrated. The latest Notes copy UX hand-off is Agent 6 PR #1839; its current HEAD and validation are recorded in the 2026-12-24 06:26 snapshot below. Integration is held for shared `BOARD.md` coordination, not for a reported functional defect.
 - T4 partial work has advanced: PRs #1841, #1845, and #1854 are reported closed/merged. This does not complete the full store/resource acceptance matrix; the coordination board remains the controlling status and still marks T4 in-progress. Do not infer collaborator authorization from partial merges.
 - No independently reproduced runtime/UX defect. Static repository inspection and PR evidence are not substitutes for a live browser walkthrough. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were run in this triage batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
