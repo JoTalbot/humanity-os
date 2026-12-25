@@ -224,6 +224,52 @@ class AgentRuntimeStore:
         return result.astimezone(UTC)
 
     @staticmethod
+    def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
+        """Require v5 authorship metadata once durable workspace markers exist."""
+        ledger = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+        migration_rows = (
+            connection.execute("SELECT version, name FROM schema_migrations").fetchall()
+            if ledger is not None else []
+        )
+        workspace_migration_reached = any(int(row["version"]) >= 5 for row in migration_rows)
+
+        # Any surviving identity table is durable evidence that workspace
+        # migration began. Requiring the complete set is unsafe: a partially
+        # damaged schema could otherwise be misclassified as a legacy database
+        # and silently regain the owner-only fallback.
+        workspace_tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        identity_tables = {"principals", "workspaces", "workspace_memberships"}
+        workspace_schema_present = bool(identity_tables.intersection(workspace_tables))
+
+        if workspace_schema_present and not workspace_migration_reached:
+            raise PermissionError(
+                "Agent Runtime events require a valid resource authorship migration marker"
+            )
+        if not migration_rows or not workspace_migration_reached:
+            return
+
+        marker = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 5"
+        ).fetchone()
+        if marker is None or marker["name"] != "resource_authorship_registry":
+            raise PermissionError(
+                "Agent Runtime events require a valid resource authorship migration marker"
+            )
+        registry = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if registry is None:
+            raise PermissionError(
+                "Agent Runtime events require the resource authorship registry"
+            )
+
+    @staticmethod
     def _append_event(
         connection: sqlite3.Connection,
         run_id: str,
@@ -236,6 +282,7 @@ class AgentRuntimeStore:
         actor_id: str | None = None,
         initiating_principal_id: str | None = None,
     ) -> None:
+        AgentRuntimeStore._require_event_authorship_registry(connection)
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO agent_events(
