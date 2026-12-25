@@ -50,3 +50,46 @@ def test_membership_outside_mount_root_is_rejected(tmp_path: Path) -> None:
     )
     assert leaf is None
     assert status == "membership-outside-visible-cgroup-mount-root"
+
+
+def _mountinfo_line(mount_root: str, mount_point: Path, mount_id: int) -> str:
+    return (
+        f"{mount_id} 23 0:26 {mount_root} {mount_point} rw,nosuid,nodev "
+        "- cgroup2 cgroup rw"
+    )
+
+
+def test_multiple_mount_views_with_distinct_leaves_are_ambiguous(tmp_path: Path) -> None:
+    first = tmp_path / "first" / "nested" / "worker"
+    second = tmp_path / "second" / "nested" / "worker"
+    first.mkdir(parents=True)
+    second.mkdir(parents=True)
+    mountinfo = "\\n".join(
+        (
+            _mountinfo_line("/delegated", tmp_path / "first", 31),
+            _mountinfo_line("/delegated", tmp_path / "second", 32),
+        )
+    )
+
+    leaf, status = _PROBE._resolve_cgroup_v2_mount_views(
+        "/delegated/nested/worker", mountinfo
+    )
+
+    assert leaf is None
+    assert status == "cgroup-v2-membership-maps-to-multiple-visible-leaves"
+
+
+def test_visible_root_view_overrides_other_leaf_mapping(tmp_path: Path) -> None:
+    mapped = tmp_path / "mapped" / "delegated"
+    mapped.mkdir(parents=True)
+    mountinfo = "\\n".join(
+        (
+            _mountinfo_line("/delegated", tmp_path / "root-view", 41),
+            _mountinfo_line("/", tmp_path / "mapped", 42),
+        )
+    )
+
+    leaf, status = _PROBE._resolve_cgroup_v2_mount_views("/delegated", mountinfo)
+
+    assert leaf is None
+    assert status == "current-process-is-at-visible-cgroup-mount-root"
