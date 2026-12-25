@@ -29,12 +29,12 @@ def test_mountinfo_does_not_expand_backslash_sequences_twice():
 
 
 def _mountinfo_line(root: str, mount_point: Path) -> str:
-    encoded = str(mount_point).replace("\\\\", r"\\134").replace(" ", r"\\040")
+    encoded = str(mount_point).replace("\\\\", "\\\\134").replace(" ", "\\\\040")
     return f"29 23 0:26 {root} {encoded} rw - cgroup2 cgroup rw"
 
 
 def test_cgroup_membership_maps_through_non_root_mount_root(tmp_path):
-    mount_point = tmp_path / "cgroup mount"
+    mount_point = tmp_path / "cgroup\\\\blue team"
     leaf = mount_point / "tenant" / "worker"
     leaf.mkdir(parents=True)
     mountinfo = _mountinfo_line("/delegated/tenant", mount_point)
@@ -76,7 +76,7 @@ def test_cgroup_membership_rejects_parent_traversal(tmp_path):
 def test_cgroup_membership_rejects_symlink_escape_from_mount(tmp_path):
     mount_point = tmp_path / "cgroup"
     outside = tmp_path / "outside"
-    outside.mkdir()
+    (outside / "worker").mkdir(parents=True)
     mount_point.mkdir()
     (mount_point / "tenant").symlink_to(outside, target_is_directory=True)
     mountinfo = _mountinfo_line("/", mount_point)
