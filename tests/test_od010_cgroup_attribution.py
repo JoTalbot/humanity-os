@@ -97,7 +97,7 @@ def test_cgroup_preflight_rejects_missing_memory_current(tmp_path):
     peak.with_name("memory.current").unlink()
     result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo)
     assert result["eligible"] is False
-    assert result["reason"] == "cgroup-preflight-unavailable-or-invalid"
+    assert result["reason"] == "memory.current-missing"
 
 
 def test_cgroup_preflight_rejects_non_peak_file(tmp_path):
@@ -128,7 +128,7 @@ def test_cgroup_preflight_unescapes_mountinfo_paths(tmp_path):
     (leaf / "memory.current").write_text("5")
     peak = leaf / "memory.peak"
     peak.write_text("10")
-    escaped_mount = str(mount).replace(" ", "\\\\040")
+    escaped_mount = str(mount).replace(" ", "\\040")
     mountinfo = f"29 23 0:26 / {escaped_mount} rw - cgroup2 cgroup rw\\n"
     result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/job\\n", mountinfo_text=mountinfo)
     assert result["eligible"] is True
