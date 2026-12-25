@@ -580,6 +580,8 @@ async function verifyWorkspaceExportDownload() {
     integrity: { algorithm: "sha256", digest: "fixture-digest" },
     knowledge: [{ id: "private-note", content: "Private workspace export fixture." }]
   };
+  // Deliberately non-canonical whitespace and key order prove the download does not parse/re-serialize JSON.
+  const exportBody = '{\n  "knowledge" : [{"content":"Private workspace export fixture.","id":"private-note"}],\n  "integrity" : {"digest":"fixture-digest","algorithm":"sha256"},\n  "exported_at" : "2026-12-24T18:00:00Z",\n  "schema_version" : "1.5.0",\n  "format" : "humanity-os-workspace"\n}\n';
   let requests = 0;
   let failExport = false;
   await page.route("**/v1/workspace/export", async route => {
@@ -589,7 +591,7 @@ async function verifyWorkspaceExportDownload() {
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Export temporarily unavailable." }) });
       return;
     }
-    await route.fulfill({ status: 200, contentType: "application/json", headers: { "cache-control": "no-store" }, body: JSON.stringify(fixture) });
+    await route.fulfill({ status: 200, contentType: "application/json", headers: { "cache-control": "no-store" }, body: exportBody });
   });
   await page.evaluate(() => {
     const createObjectURL = URL.createObjectURL.bind(URL);
@@ -605,11 +607,11 @@ async function verifyWorkspaceExportDownload() {
   const payload = await page.evaluate(() => window.__workspaceExportPayload);
   const parsed = JSON.parse(payload);
   if (requests !== 1 || download.suggestedFilename() !== "humanity-os-workspace-export.json" ||
-      payload !== JSON.stringify(fixture, null, 2) + "\n" ||
+      payload !== exportBody ||
       parsed.integrity.digest !== fixture.integrity.digest ||
       parsed.knowledge[0].content !== fixture.knowledge[0].content ||
       !(await page.locator("#status-message").innerText()).includes("Workspace backup downloaded.")) {
-    throw new Error("Workspace export download changed the backup payload, filename, or success announcement.");
+    throw new Error("Workspace export download changed the exact response body, filename, or success announcement.");
   }
   failExport = true;
   let unexpectedDownload = false;
@@ -622,7 +624,7 @@ async function verifyWorkspaceExportDownload() {
   }
   if (requests !== 2) throw new Error("Workspace export did not make exactly one request per attempt.");
   await page.unroute("**/v1/workspace/export");
-  console.log("Browser workspace export regression passed: serialized JSON value, filename, success status, and failed-response/no-download handling.");
+  console.log("Browser workspace export regression passed: exact response-body bytes, filename, success status, and failed-response/no-download handling.");
 }
 
 async function verifyBinaryDocumentUpload() {
