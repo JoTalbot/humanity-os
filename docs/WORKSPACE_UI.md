@@ -92,3 +92,8 @@ Password fields on sign-in, invitation acceptance, and password-change forms exp
 ## Downloading a complete workspace backup
 
 The Security section exposes a Download workspace backup action backed by the authenticated GET /v1/workspace/export endpoint. The browser downloads the returned versioned JSON document as humanity-os-workspace-export.json by re-serializing the parsed JSON value with stable pretty-printing, and announces success or the API error. JSON values are preserved; the original HTTP response byte representation is not. The export contains private workspace data and should be stored securely. The browser does not cache the response or write a copy to browser storage. A browser regression verifies the serialized JSON value, filename, success announcement, and that failed exports do not trigger a download.
+
+
+## Exporting all Notes as Markdown
+
+The Notes workspace offers **Export all Markdown**. It follows the authenticated keyset cursor until every record matching the current search has been retrieved, then downloads one UTF-8 Markdown file containing each note's title, ID, kind, visibility, revision, and exact content. The current search filter is applied to every page. Export stops without downloading if pagination repeats a cursor, a response is malformed, or the selected workspace changes while pages are being read. The export is read-only and does not create revisions or change records. It may contain private workspace data and must be stored securely.
