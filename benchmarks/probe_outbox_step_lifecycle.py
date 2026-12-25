@@ -218,6 +218,7 @@ def run_probe() -> dict:
 
         # A terminal dead-letter is not equivalent to successful reconciliation.
         with connect(path) as c:
+            c.execute("UPDATE executions SET status='running' WHERE id='exec-1'")
             c.execute("INSERT INTO steps VALUES('step-5','exec-1','leased')")
             c.execute("INSERT INTO operations VALUES('op-dead','exec-1','step-5','dead',NULL)")
             c.execute("UPDATE executions SET status='running' WHERE id='exec-1'")
