@@ -29,6 +29,26 @@ The telemetry harness currently verifies reset readback against pre-reset `memor
 
 The telemetry consolidation was merged by PR #2140 at `8e120cbea6814f7b24bb2aed043f36abc385646b`. At the time of this note, exact-main CI run #51714689023 was still in progress. No full-checkout telemetry execution, JSONL dataset, verified dedicated-cgroup experiment, or production capacity measurement is claimed here.
 
-## Follow-up implementation gate
+## Follow-up implementation gate — implemented, execution pending
 
-Before treating cgroup aggregate measurements as attributable, add a fail-closed preflight that proves the configured `memory.peak` belongs to the current process's cgroup-v2 leaf (including mount-root translation). If the mapping cannot be established, the harness should skip reset and mark aggregate memory unattributable rather than relying on the operator's path assertion alone.
+The telemetry harness now performs a fail-closed preflight before reading or resetting
+the configured peak file:
+
+- Reads the unified `0::` entry from `/proc/self/cgroup`.
+- Parses cgroup-v2 entries in `/proc/self/mountinfo`, including mount-root
+  translation and octal-escaped mount paths.
+- Resolves the configured file and requires it to be exactly
+  `memory.peak` in the current process's resolved cgroup leaf.
+- Rejects the cgroup mount root, requires readable `memory.current` and
+  `cgroup.procs`, and confirms the current PID is listed in that leaf.
+- Skips all cgroup reads/resets when the variable is absent or any mapping
+  or membership check fails; the JSONL result records the preflight reason.
+
+This proves the harness process's membership at preflight time; children started
+afterward inherit that membership under normal cgroup-v2 process semantics.
+It does not prove the leaf is exclusive of unrelated processes. The operator
+must still create and use a disposable, dedicated leaf and avoid moving unrelated
+processes into it. A failed preflight or reset remains unattributable.
+
+The code path has been statically inspected only. No full-checkout execution,
+cgroup reset, runtime benchmark, Ruff, pytest, or CI result is claimed yet.
