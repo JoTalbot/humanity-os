@@ -140,3 +140,16 @@ def test_memory_peak_no_op_reset_is_not_accepted():
     assert peak_before == 200
     assert reset_value == 200
     assert reset is False
+
+
+def test_cgroup_membership_rejects_delegated_mount_root_as_experiment_leaf(tmp_path):
+    mount_point = tmp_path / "cgroup"
+    mount_point.mkdir()
+    mountinfo = _mountinfo_line("/delegated/tenant", mount_point)
+
+    resolved, status = _MODULE._resolve_cgroup_v2_leaf(
+        "/delegated/tenant", mountinfo
+    )
+
+    assert resolved is None
+    assert status == "current-process-is-in-cgroup-root-not-a-dedicated-leaf"
