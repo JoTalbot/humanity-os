@@ -216,7 +216,7 @@ def score(
         "limitations": [
             "Metrics describe agreement with adjudicated labels, not real-world truth.",
             "Confidence calibration is against label correctness, not truth probability.",
-            "No confidence intervals, source-lineage split, or annotation agreement are computed.",
+            "Point estimates do not include confidence intervals or a source-lineage split; annotation agreement is not computed.",
             "Small or imbalanced datasets can make aggregate metrics misleading.",
         ],
     }
