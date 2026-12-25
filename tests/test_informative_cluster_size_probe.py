@@ -36,6 +36,8 @@ def test_work_estimate_scales_with_groups_and_icc_scenarios():
     small = estimate_work((10, 20), 2, 10, 20)
     larger = estimate_work((10, 20), 4, 10, 20)
     assert larger == 2 * small
+    assert estimate_work((10, 20, 40), 3, 100, 200) == 71_736_000
+    assert estimate_work((10, 20, 40), 3, 100, 200) < _PROBE["MAX_WORK"]
 
 
 def test_scenario_reports_target_and_both_coverage_methods():
