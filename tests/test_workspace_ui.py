@@ -469,3 +469,24 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
     assert 'workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;' in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
+
+
+def test_original_binary_source_has_explicit_workspace_scoped_download_action(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+
+    assert 'id="download-original-source"' in home.text
+    assert 'id="open-original-source"' in home.text
+    assert "async function downloadOriginalDocumentSource(documentId,filename)" in script
+    assert 'downloadButton.classList.toggle("hidden",!source.parser)' in script
+    assert 'downloadButton.onclick=()=>downloadOriginalDocumentSource(documentId,doc.filename)' in script
+    assert 'headers.set("X-Humanity-Workspace",workspaceId)' in script
+    assert 'credentials:"same-origin",cache:"no-store"' in script
+    assert 'const blob=await response.blob();' in script
+    assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
+    assert "link.download=safeFilename;" in script
+    assert "URL.revokeObjectURL(url)" in script
