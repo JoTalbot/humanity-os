@@ -214,3 +214,16 @@ The current default-branch HEAD is `35e5b95aad2b382665ab180ac4b4a072238cbe8e` (P
 Therefore this CI ordering change does not add or remove any T4 adapter-acceptance evidence. The ClaimGraphStore slices listed above remain narrow, and the pending/partial rows in the acceptance matrix remain unaccepted. The audit/domain-event, DocumentStore attachment traversal, EvidenceAssessmentStore, ClaimAssessmentStore, MemoryStore, export/import, and complete revision/relationship paths still require their own current-main regressions, denied-mutation preservation assertions, exact-head CI, and independent review.
 
 The earlier snapshot identifiers in this document are historical checkpoints, not the current default-branch HEAD. Use `35e5b95aad2b382665ab180ac4b4a072238cbe8e` as the current-main reference for this refresh. Preserve the non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access; no security adapter is newly accepted by this evidence refresh.
+
+
+## T4 current-main evidence refresh — 2026-12-25 00:01 UTC
+
+The default branch is currently `042cf74ada94fdd9db3d7d831eb1cf992eb65dd6`. Its latest commit integrates the OD-010 research consolidation (PR #2106); it does not change application authorization, route policy, Store adapters, or authorship enforcement. Therefore this main advance adds no T4 security acceptance evidence.
+
+Agent Runtime evidence remains deliberately narrow and branch-local:
+
+- PR #2105 (`agent-3/t4-agent-runtime-ledger-integrity-refresh-20261224-2332`, HEAD `25b57f90220e868053b2aa8af773b18fa918f253`) adds a guard for damaged workspace migration schema and focused lifecycle-write regressions. Its exact-head quality check `51686552068` completed SUCCESS on that SHA. The PR is still draft/open, has no independent review, and is based on `0f00e1530619549efd50ca22d989914c42cd83da`, the prior main snapshot; it must be reconciled with current main and revalidated before integration. The successful check does not establish merge readiness or T4 completion.
+- PR #2099 (`agent-3/agent-runtime-event-read-missing-registry-20261224-2253`, HEAD `1a6bb69af1830332912966f031f1ea2b73d97362`) is a separate read/list guard. Its recorded base is `9b0e6a6ab43ef06d83e5f5e18b944e9ae60c5156`; no exact-head workflow run/status or independent review was found for that HEAD. It remains branch-local and unaccepted.
+- PR #2095 (`agent-3/agent-runtime-authorship-marker-repair-20261224`, HEAD `77b2ee245d3380c62f12a9c077e27562873f2f4a`) retains the Agent 8 P1 partial-identity-schema finding (#8048709413). Its previously recorded green CI does not resolve the security finding; it remains HOLD and is not superseded by treating the lifecycle-write PR as broader coverage.
+
+No Agent Runtime read/list/export, authentication audit, domain-event, or other Store/resource family is accepted by these narrow lifecycle-write changes. The resource/operation matrix above remains partial/pending. Do not transfer CI or review evidence between different HEADs or PRs. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. T4 remains in progress; no adapter acceptance or WCAG certification is claimed.
