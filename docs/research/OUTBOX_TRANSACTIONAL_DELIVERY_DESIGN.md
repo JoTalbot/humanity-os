@@ -1,0 +1,112 @@
+# Transactional outbox delivery semantics: design and failure-window probe
+
+Status: research-only architecture proposal. No OutboxStore, worker, scheduler, external adapter, or production runtime change is proposed by this note.
+
+## Why this research exists
+
+The current Agent Runtime is an explicit, synchronous one-tool invocation boundary. It has no autonomous scheduler or background queue. Its existing write-capable memory proposal path verifies the live run lease inside SQLite BEGIN IMMEDIATE and commits the proposal, audit event, run completion, and terminal event atomically.
+
+The Agent Runtime lease design already states that future side-effecting tools must use the same transaction/fencing contract or provide an explicit idempotency/compensation strategy. The repository's current main tree has no OutboxStore or agent_plan_execution implementation. T2 remains blocked on missing implementation and test targets. This note supplies a design decision aid; it does not unblock T2 or authorize new side effects.
+
+## Core result
+
+A transactional outbox can make the local state change and the intent to perform a later effect atomic. It cannot make an arbitrary remote side effect exactly-once by itself.
+
+The critical crash window is:
+
+1. Worker sends an effect to a receiver.
+2. Receiver commits the effect.
+3. Worker crashes before marking the outbox row delivered.
+4. The lease expires and another worker retries the row.
+
+The second worker must send again because the sender cannot distinguish "receiver committed, acknowledgement lost" from "receiver never received it". Therefore delivery is at-least-once. Exactly-once effect requires durable idempotency at the receiver, using a stable event ID that survives retries. A local outbox row marked delivered is not proof that the remote effect occurred exactly once.
+
+## Proposed state machine
+
+- pending: durable intent exists and is eligible at available_at.
+- leased: one worker owns a time-bounded claim identified by both worker ID and a fresh opaque lease token.
+- delivered: receiver accepted the event and the current lease owner committed acknowledgement.
+- dead: bounded retry policy exhausted; operator review is required before any replay.
+
+Allowed transitions:
+
+- pending -> leased
+- leased -> delivered
+- leased -> pending (retry with backoff)
+- leased -> dead (retry budget exhausted)
+- expired leased -> leased (reclaim with a new token)
+
+No transition from delivered to pending is automatic. Manual replay should create an explicit audited replay decision or a new event ID, not erase delivery history.
+
+## Transaction and concurrency contract
+
+1. The business mutation and outbox insert share one SQLite transaction. If either fails, both roll back.
+2. A workspace-scoped dedupe constraint should be unique on (workspace_id, dedupe_key). The same key in a different workspace must not collide.
+3. Claim selection and claim update execute under BEGIN IMMEDIATE. The update repeats the eligibility predicate and must affect exactly one row.
+4. Each claim gets a new unpredictable lease token. A worker ID alone is not a sufficient fencing token because the same worker may reclaim an event.
+5. Delivery occurs outside the SQLite write transaction. Holding a database lock across network I/O would turn provider latency into write contention and could stall unrelated local work.
+6. Acknowledge, renew, retry, and dead-letter updates require status=leased, matching worker ID, matching token, and an unexpired lease. A stale worker cannot finalize a reclaimed event.
+7. Keep attempt count and bounded error class/message metadata. Apply capped exponential backoff with jitter in a real worker; the probe uses deterministic backoff only for reproducibility.
+8. If per-aggregate ordering is required, persist an aggregate sequence and claim only the earliest undelivered event for that aggregate. Global FIFO should not be promised by a simple queue ordered by created_at.
+
+## Idempotency and delivery guarantee
+
+- Assign an immutable event ID at enqueue time and pass it to the receiver as its idempotency key on every attempt.
+- The receiver must persist the idempotency key atomically with the effect. A cache with a shorter retention period than the retry/replay horizon is insufficient.
+- If the receiver has no durable idempotency facility, classify the effect as at-least-once with possible duplicates. For irreversible actions, require a compensating action or explicit owner confirmation; do not claim exactly-once.
+- A sender-side unique dedupe key prevents duplicate intent creation, not duplicate remote effects.
+- A receiver's idempotency scope must include tenant/workspace or an equivalent authenticated principal boundary; never allow one workspace to collide with another.
+
+## Security and data minimization
+
+- An outbox is a durable queue of authority-bearing work, not merely a transport table. Store the minimum immutable payload needed for dispatch; prefer resource IDs plus content/version digests over copied document bodies or credentials.
+- Bind each row to workspace and initiating principal/actor metadata. Apply the current authorization policy before dispatch, and define whether revocation cancels queued work or leaves it reviewable. Do not infer authorization from the fact that an event was once enqueued.
+- Keep credentials and bearer tokens out of payloads, audit details, exception text, and retry logs.
+- A worker must not gain broader capabilities than the explicitly approved tool that created the intent. The outbox must not become a generic shell/network executor or bypass the current tool allowlist.
+- Define retention, deletion, export/import, and dead-letter inspection policy before storing user content in queued payloads.
+
+## Operational boundaries
+
+- The current supported coordination boundary is same-host processes sharing one local SQLite database on a filesystem with reliable locking. No multi-host or network-filesystem guarantee follows from this prototype.
+- No background scheduler exists in the current Agent Runtime. Adding an outbox would require a separately approved worker lifecycle, startup/shutdown behavior, lease renewal, health reporting, bounded concurrency, and explicit enablement.
+- Provider/network adapters, retries of real effects, autonomous plan execution, and automatic replay are out of scope.
+- A future implementation must preserve explicit owner initiation and approval for consequential effects.
+
+## Probe and observations
+
+Run:
+
+    python benchmarks/probe_outbox_delivery_semantics.py
+
+The standard-library-only synthetic probe exercises:
+
+- atomic commit of a domain mutation and outbox intent;
+- workspace-scoped dedupe;
+- two concurrent claimers;
+- crash after receiver commit but before sender acknowledgement;
+- receiver-side idempotency versus a non-idempotent duplicate;
+- stale lease-token fencing;
+- delayed retry and bounded dead-letter transition.
+
+Observed in the research Python run:
+
+- all seven protocol assertions passed;
+- after simulated crash/reclaim, the idempotent receiver applied one effect while the non-idempotent receiver recorded two delivery effects;
+- the retry fixture reached dead after its configured second attempt.
+
+These are deterministic synthetic SQLite observations, not production measurements, network delivery tests, multi-process stress results, or proof of a real external adapter's behavior. The checked-in CLI should be executed from a full repository checkout and covered by CI before relying on it.
+
+## Decision and next gates
+
+Recommendation: retain the current no-background-queue runtime boundary. Treat the outbox as a future optional primitive only when a concrete side-effecting capability has an approved product requirement, receiver idempotency contract, workspace authorization model, retention policy, and operator recovery path.
+
+Before implementation:
+
+1. Identify the first concrete side effect and its owner-approved semantics.
+2. Decide whether duplicate delivery is safe and how the receiver durably deduplicates.
+3. Specify workspace/principal authorization at enqueue and dispatch time.
+4. Specify per-aggregate ordering, retry budget, dead-letter review, manual replay, and retention.
+5. Add crash-window, stale-worker, concurrent-claim, rollback, migration, export/import, and workspace-isolation tests.
+6. Keep real external delivery disabled until the exact implementation head has focused tests and CI evidence.
+
+This research does not change production behavior, accept T2, complete Agent Runtime autonomy, or approve any external integration.
