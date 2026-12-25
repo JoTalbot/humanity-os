@@ -1,7 +1,7 @@
 """Concurrency regression for duplicate Agent Runtime Outbox outcomes."""
 
-import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
