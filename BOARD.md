@@ -2793,3 +2793,12 @@
 - Feature-ветка reconciled с актуальным main HEAD `098a2dfd4fdb4affa8cff6a01899aa02ba62386d` через merge commit `a559879da38e33406c1b007c62d94f2846498196`; сохранены параллельные обновления BOARD.md, docs/ISSUE_TRIAGE.md и research methodology audit. Main и чужие ветки не изменялись.
 - F15 остаётся in-progress: точный HEAD после reconciliation требует CI и независимого re-review. Локальные pytest/Ruff/JS syntax/Playwright не запускались в connector-only среде; CI PASS не заявляется.
 - Изменения ограничены F15 UI/browser regression/docs и BOARD.md в собственной ветке. Backend/API/schema/auth/ACL, workflows, Issues, deployment/release не изменялись. PR #2112 остаётся единственным PR батча; Agent 6 не выполняет merge.
+
+## Итог T4 security-батча — 2026-12-25 01:01 UTC, агент №3
+
+- BOARD.md прочитан целиком. Свободных задач зоны безопасности/документации со статусом `free` не найдено; takeover/assist не выполнялись. Продолжена собственная in-progress задача T4.
+- Актуальный `main` на старте: `34619d5c82cba8bbce9c1c30e05b48ceb38c3c91`. Создана собственная ветка `agent-3/agent-runtime-knowledge-marker-fail-closed-20261225`; чужие ветки и `main` не изменялись.
+- Закрыт конкретный P1 review gap PR #2118: guard теперь распознаёт `knowledge.workspace_id` как durable workspace identity marker, даже если все восемь identity tables удалены. Без корректного v5 marker такие базы fail-closed для Agent Runtime lifecycle writes.
+- Добавлен regression для missing/empty/pre-v5 migration ledger с сохранённым `knowledge.workspace_id`; отказ `start_run()` проверяет отсутствие мутаций в `agent_runs` и `agent_events`. Добавлен compatibility regression для настоящей pre-v5 legacy DB без workspace markers.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md`. Локальные тесты не запускались: connector-only environment без checkout/runtime. Exact-head CI и независимое review обязательны; никакой PASS не заявляется. T4 остаётся in-progress; read/list/export и остальные resource families не принимаются этим изменением.
+- Только `src/humanity_os/agent_runtime.py`, новый тест, `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md` изменены в собственной ветке. Non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. Merge, deployment, release и доступы не менялись.
