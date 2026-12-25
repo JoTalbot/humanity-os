@@ -39,6 +39,7 @@ def test_late_result_reconciles_only_original_attempt():
     assert model.claim("attempt-2") is False
     assert model.revoked is True
 
+
 def test_late_definitive_failure_reconciles_only_original_attempt():
     model = MODULE.Model()
     assert model.claim("attempt-1") is True
