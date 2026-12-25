@@ -57,15 +57,22 @@ def enqueue(source: Path, event_id: str, workspace: str, dedupe: str, now: int) 
             c.rollback()
             return False
 
-def claim(source: Path, worker: str, now: int, lease: int = 10):
-    """Atomic single-row claim; expired leases may be reclaimed."""
+def claim(source: Path, worker: str, now: int, lease: int = 10, max_attempts: int = 2):
+    """Atomically dead-letter exhausted expired leases, then claim one eligible row."""
     token = str(uuid.uuid4())
     with db(source) as c:
         c.execute("BEGIN IMMEDIATE")
+        # A worker can crash after claiming and never call retry(). Without this
+        # sweep, expired leases can be reclaimed forever despite a retry budget.
+        c.execute("""UPDATE outbox SET status='dead',last_error='lease expired after retry budget',
+            lease_owner=NULL,lease_token=NULL,lease_expires_at=NULL
+            WHERE attempts>=? AND (
+                (status='pending') OR (status='leased' AND lease_expires_at<=?)
+            )""", (max_attempts,now))
         row = c.execute("""SELECT id FROM outbox
-            WHERE (status='pending' AND available_at<=?)
-               OR (status='leased' AND lease_expires_at<=?)
-            ORDER BY available_at,created_at,id LIMIT 1""", (now,now)).fetchone()
+            WHERE (status='pending' AND available_at<=? AND attempts<?)
+               OR (status='leased' AND lease_expires_at<=? AND attempts<?)
+            ORDER BY available_at,created_at,id LIMIT 1""", (now,max_attempts,now,max_attempts)).fetchone()
         if row is None:
             c.commit()
             return None
@@ -121,6 +128,8 @@ def run_probe() -> dict:
         initialize(source,sink)
         assert enqueue(source,"evt-a","ws-a","op-1",100)
         assert not enqueue(source,"evt-duplicate","ws-a","op-1",100)
+        with db(source) as c:
+            assert c.execute("SELECT count(*) FROM business_changes WHERE id='evt-duplicate'").fetchone()[0] == 0
         assert enqueue(source,"evt-b","ws-b","op-1",100)
 
         barrier=threading.Barrier(3); claims=[]; lock=threading.Lock()
@@ -160,6 +169,19 @@ def run_probe() -> dict:
         second=claim(source,"retry-worker",202)
         assert second and retry(source,second,"retry-worker",203,"permanent")=="dead"
 
+        # Repeated worker crashes must consume the lease-attempt budget too.
+        assert enqueue(source,"evt-d","ws-a","op-3",300)
+        crashed_once=claim(source,"crash-worker-1",300,lease=10,max_attempts=2)
+        assert crashed_once and crashed_once["attempts"] == 1
+        crashed_twice=claim(source,"crash-worker-2",310,lease=10,max_attempts=2)
+        assert crashed_twice and crashed_twice["attempts"] == 2
+        # No retry() call occurs: the next poll must dead-letter the expired lease.
+        assert claim(source,"reaper",320,lease=10,max_attempts=2) is None
+        with db(source) as c:
+            crash_state=c.execute("SELECT status,last_error FROM outbox WHERE id='evt-d'").fetchone()
+            assert crash_state["status"] == "dead"
+            assert crash_state["last_error"] == "lease expired after retry budget"
+
         with db(source) as c:
             states=[dict(r) for r in c.execute("SELECT id,status,attempts FROM outbox ORDER BY id")]
         with db(sink) as c:
@@ -174,6 +196,8 @@ def run_probe() -> dict:
             "receiver_idempotency": "PASS",
             "stale_lease_fencing": "PASS",
             "bounded_retry_dead_letter": "PASS",
+            "crash_loop_dead_letter": "PASS",
+            "duplicate_enqueue_rollback": "PASS",
             "idempotent_receiver_effects": deduped,
             "non_idempotent_delivery_attempts_after_crash": duplicate_deliveries,
             "outbox_states": states,
