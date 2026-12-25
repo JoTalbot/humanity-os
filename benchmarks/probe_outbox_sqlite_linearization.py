@@ -207,6 +207,7 @@ def run_probe() -> list[str]:
         assert state["events"] == ["revoked"]
         traces.append("revoke -> claim: rejected, no attempt/event")
 
+        database = Path(directory) / "claim-first.sqlite"
         initialize(database)
         assert claim(database) is True
         revoke(database)
