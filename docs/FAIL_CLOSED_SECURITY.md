@@ -309,3 +309,35 @@ This covers the centralized EnrollmentStore audit writer path only. It does
 not establish typed actor attribution or acceptance of every audit/domain-event
 producer, consumer, or resource adapter in T4. Keep non-owner /v1/* access
 fail-closed, networking loopback-only, and collaborator access disabled.
+
+## Authentication audit actor attribution remains incomplete — 2026-12-25
+
+The workspace-scope guard for authentication audit writes is now integrated in
+main through PR #2148. That change requires an intact `workspace_id`, writes
+the owner workspace explicitly for the current AuthStore path, and makes the
+centralized EnrollmentStore audit helper fail closed within the enclosing
+state-transition transaction. It does not establish typed actor attribution.
+
+The current `auth_audit_events` schema has no dedicated `actor_kind` or
+`actor_id` columns. `AuthStore.record_audit_event(event_type, subject)` accepts
+only an event type and an optional descriptive subject, and its current writer
+always assigns `OWNER_WORKSPACE_ID`. EnrollmentStore's helper likewise stores
+the workspace identifier in both the `subject` and `workspace_id` fields.
+Neither convention is a durable, typed statement of who performed the action.
+A principal identifier placed in `subject` must not be interpreted as a
+verified actor attribution field.
+
+Treat authentication audit workspace isolation and actor attribution as two
+separate acceptance dimensions. A future actor-attribution change requires a
+versioned schema migration, explicit actor propagation from authenticated
+request context into each writer, defined system/anonymous actor semantics,
+and compatibility coverage for portable export/import and existing audit
+history. It must also verify that denied or failed operations do not append
+misattributed events or mutate related state. Do not infer actor identity from
+free-form `subject` text, IP buckets, or the owner-workspace default.
+
+This is a documented implementation gap, not evidence of a currently
+reachable non-owner API exploit. Keep non-owner `/v1/*` fail-closed,
+networking loopback-only, and collaborator access disabled. T4 remains in
+progress; PR #2148's narrow workspace-scope guard does not complete the
+authentication audit actor-attribution or full resource/operation matrix.
