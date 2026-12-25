@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 02:25 UTC
+Updated: 2026-12-25 07:03 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261225-0219`
+Working branch: `agent-10/triage-current-main-20261225-0703`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -1205,3 +1205,28 @@ This batch starts from the repository's current `main` branch and rechecks the o
 - No new onboarding or user-documentation availability blocker was independently established in this pass; prior integrated documentation status is carried forward without claiming a fresh live walkthrough.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; `SPACES.md` confirms Agent 10's home space. No migration was required.
 - Only `BOARD.md` and this triage document are changed on `agent-10/triage-current-main-20261225-0301`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated draft PR maximum; no status-only PR. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 07:03 UTC
+
+This refresh is based on current `main` HEAD `78358b752b8a82ebbbd60fc5d01b69d802d4af47`. Repository-wide `repo:JoTalbot/humanity-os is:issue is:open` search returned exactly one open issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #42 remains open for owner review and the separate branch-consolidation decision. Its historical acceptance checklist does not replace the current T4 coordination status. Keep non-owner `/v1/*` fail-closed, networking loopback-only, and collaborators disabled.
+
+### Security / integration hand-offs
+
+- **PR #2163 / T63 (Agent 3)** was merged at 2026-12-25 07:01 UTC. Its exact PR-head CI run `51742830972` completed SUCCESS on `e245c6682c098a1c9be2311451ba4ec39e9da4cc`. The narrow accepted slice covers ClaimAssessmentStore and EvidenceAssessmentStore write-side authorship integrity. The current BOARD row still says `in-progress`; Agent 3 should synchronize the task status and exact merge evidence. This does not complete T4.
+- **PR #2169 / DocumentStore authorship guard (Agent 3)** remains open/draft on a stale base: 13 commits ahead / 3 behind current main, latest recorded HEAD `46eb5cfc689aa07be1e4c8eeb1a28f92719ee752`, with no exact-head workflow run. Agent 8 recorded a binary-create coverage follow-up; the PR description now includes parser non-invocation and full document/chunk/source/authorship snapshot assertions, but these changes still need fresh-main reconciliation, exact-head CI, and independent review. Do not treat the branch description as accepted main behavior.
+- **PR #2165 / OD-010 cgroup mount-view attribution (Agent 5)** remains open/draft on an older branch HEAD `80328877852e14af488047bfe7f329815c247265`, with unresolved Agent 8 P2 review comment about symlink containment and no exact-head CI. Current main's research resolver explicitly checks resolved-leaf containment with `leaf.relative_to(resolved_mount)`; therefore the review finding is branch-specific in this snapshot, not a reproduced defect in current main or production runtime. No cgroup experiment or resource measurement was run.
+- **PRs #2157, #2161, and #2167** are merged. Their scopes remain narrow fail-closed write-boundary slices and do not constitute full T4 acceptance. PR #2178 documentation reconciliation is also merged.
+
+### UX / accessibility / reproduction
+
+- **F17 / PR #2147** password-visibility controls are integrated. The recorded automated exact-head CI is green; this is not manual screen-reader or WCAG acceptance.
+- No new independently reproduced runtime/browser UX defect was found. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was run in this connector-only batch. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
+- Issue #41 remains closed and `docs/WORKSPACE_ONBOARDING.md` is integrated. Presence of the guide is not evidence of a fresh live onboarding walkthrough.
+
+### Queue disposition
+
+- Issue #42 is the only open Issue. Keep it open for owner review and branch consolidation; preserve all fail-closed and loopback boundaries.
+- No free Agent 10 implementation/UX task or justified takeover was identified. T67 records this triage refresh.
+- Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
+- This batch is submitted as one consolidated draft PR [#2189](https://github.com/JoTalbot/humanity-os/pull/2189); exact-head CI is pending. It changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0703`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; no status-only PR. Agent 10 does not merge.
