@@ -1315,3 +1315,72 @@ def test_document_store_rejects_damaged_authorship_migration_before_reads_and_wr
         store.get_source_file(original["id"])
 
     assert snapshot() == before
+
+
+@pytest.mark.parametrize("marker_damage", ["renamed", "missing"])
+def test_binary_document_create_rejects_damaged_authorship_marker_before_parser_and_preserves_rows(
+    tmp_path, monkeypatch, marker_damage,
+):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    database = tmp_path / f"binary-damaged-authorship-{marker_damage}.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+
+    def valid_parser(filename, data, *, ocr_enabled=False):
+        text = "Existing binary source fixture."
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="test-parser",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", valid_parser)
+    store.create_binary("existing.pdf", b"%PDF-1.7 existing", "application/pdf")
+
+    def snapshot():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
+                for table in (
+                    "documents", "document_chunks", "document_sources",
+                    "resource_authorship",
+                )
+            }
+
+    before = snapshot()
+    with sqlite3.connect(database) as connection:
+        if marker_damage == "renamed":
+            cursor = connection.execute(
+                "UPDATE schema_migrations SET name = ? WHERE version = 5",
+                ("damaged_resource_authorship_marker",),
+            )
+        else:
+            cursor = connection.execute("DELETE FROM schema_migrations WHERE version = 5")
+        assert cursor.rowcount == 1
+
+    parser_calls = []
+
+    def unexpected_parser(filename, data, *, ocr_enabled=False):
+        parser_calls.append((filename, len(data), ocr_enabled))
+        raise AssertionError("binary parser must not run with damaged authorship history")
+
+    monkeypatch.setattr(documents, "parse_document_isolated", unexpected_parser)
+    with pytest.raises(PermissionError, match="valid resource authorship migration marker"):
+        store.create_binary("blocked.pdf", b"%PDF-1.7 blocked", "application/pdf")
+
+    assert parser_calls == []
+    assert snapshot() == before
+    assert before["documents"]
+    assert before["document_chunks"]
+    assert before["document_sources"]
+    assert before["resource_authorship"]
