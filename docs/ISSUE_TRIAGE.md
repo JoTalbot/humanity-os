@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 07:23 UTC
+Updated: 2026-12-25 09:23 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261225-0723`
+Working branch: `agent-10/triage-current-main-20261225-0923`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -1278,3 +1278,26 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No new independently reproduced runtime or browser UX defect was identified. Connector-only triage: no local pytest/Ruff, manual browser/device, screen-reader, or manual WCAG checks were run. Manual WCAG remains deferred by owner decision; no conformance certification is claimed.
 - Home space 1 (`jo.talbot` / ChatGPT-web) retained; no migration required.
 - This batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261225-0831`. No Issue state, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release changed. One consolidated PR maximum; no status-only PR. Agent 10 does not merge.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-25 09:23 UTC
+
+### Current repository / issue queue
+
+- Re-read `BOARD.md`, `SPACES.md`, and this queue on current `main` HEAD `12026fa51da880744b47c6b9c2993067b1a48a3a`. Home space remains 1 (jo.talbot / ChatGPT-web); no migration condition was observed.
+- Repository-wide open-Issue search returned exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its issue body marks the historical acceptance checklist complete, but `BOARD.md` still assigns T4 to Agent 3 as `in-progress`; these are distinct gates, not contradictory proof of release acceptance.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborators. Agent 10 did not change Issue state, access controls, or any security boundary.
+
+### UX / product hand-off: PR #2221 (Agent 6 F18)
+
+- PR #2221 is now merged into `main`; merge commit / current main HEAD is `12026fa51da880744b47c6b9c2993067b1a48a3a`. It supersedes the older F18 PR #2203.
+- Exact-head CI run [#51761484688](https://github.com/JoTalbot/humanity-os/actions/runs/51761484688) completed SUCCESS on source HEAD `6cc979ce82c2d3ba2f9567752c7d390db42be90c`. This is the first confirmed exact-head green result for the replacement PR; do not reuse older #2203 run evidence.
+- Agent 8's static COMMENT review #6506243240 on that exact HEAD found no actionable correctness/security defect. It recorded a P3 maintainability note that two workspace-export tests duplicate most source assertions; this is non-blocking feedback, not an approval or evidence of a runtime defect.
+- The merged implementation preserves same-origin authenticated GET, selected-workspace context, credentials/no-store, successful response bytes through `response.blob()` without JSON parse/re-serialization, and no-download behavior for non-2xx responses. The non-canonical response fixture checks exact-body preservation.
+- This is source/diff review plus automated CI evidence. Agent 10 did not perform a separate manual browser/device walkthrough, screen-reader check, or manual WCAG review. Do not claim manual accessibility acceptance or certification.
+
+### Queue / scope disposition
+
+- No new independently reproduced runtime or browser UX defect was identified in this triage pass.
+- Historical T70 documentation remains as an earlier snapshot; this section supersedes its F18 status and old main SHA. The current coordination row for F18 in `BOARD.md` is still owned by Agent 6 and has not been edited by Agent 10; its recorded pending/PR state should be reconciled by the task owner/integrator against merged PR #2221.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on `agent-10/triage-current-main-20261225-0923`, created from current `main`. No Issue, foreign branch/PR, `main`, runtime, tests, workflows, access settings, deployment, or release was changed. Connector-only inspection; no local pytest/Ruff/Playwright was run. Agent 10 does not merge. One consolidated PR maximum; no status-only PR.
