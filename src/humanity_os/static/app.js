@@ -39,6 +39,22 @@ function itemCard(title,copy,meta){const card=element("article","item");card.app
 function actionButton(label,action,danger=false){const button=element("button","button "+(danger?"button-danger":"button-secondary"),label);button.type="button";button.addEventListener("click",action);return button;}
 function renderList(target,items,emptyText,renderer){target.replaceChildren();if(!items.length){target.classList.add("empty-state");target.textContent=emptyText;return;}target.classList.remove("empty-state");for(const item of items)target.append(renderer(item));}
 async function copyNoteContent(note){try{if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");await navigator.clipboard.writeText((note.title||"Untitled")+"\n\n"+note.content);notify("Note copied.");}catch(error){notify(error.message||"Could not copy note.",true);}}
+async function downloadWorkspaceExport(){
+ try{
+  const exported=await api("/v1/workspace/export");
+  const blob=new Blob([JSON.stringify(exported,null,2)+"\n"],{type:"application/json;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="humanity-os-workspace-export.json";
+  link.hidden=true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notify("Workspace backup downloaded.");
+ }catch(error){notify(error.message||"Could not download workspace backup.",true);}
+}
 function downloadNoteRevisionAsMarkdown(revision){
  const snapshot=revision.snapshot||{};
  const title=snapshot.title||"Untitled";
