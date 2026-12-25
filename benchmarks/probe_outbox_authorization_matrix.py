@@ -123,24 +123,27 @@ def run_probe() -> list[str]:
     traces.append("valid evidence + approval + exact runtime scope: claim accepted")
 
     for field, value in (
+        ("provider", "provider-b"),
+        ("api_version", "v2"),
+        ("endpoint", "/refund"),
         ("account", "merchant-other"),
         ("region", "us-east"),
-        ("endpoint", "/refund"),
-        ("provider", "provider-b"),
         ("side_effect", "refund"),
     ):
         model, scope = build_valid_model()
-        wrong_scope = Scope(
-            scope.provider if field != "provider" else value,
-            scope.api_version,
-            value if field == "endpoint" else scope.endpoint,
-            value if field == "account" else scope.account,
-            value if field == "region" else scope.region,
-            value if field == "side_effect" else scope.side_effect,
-        )
+        values = {
+            "provider": scope.provider,
+            "api_version": scope.api_version,
+            "endpoint": scope.endpoint,
+            "account": scope.account,
+            "region": scope.region,
+            "side_effect": scope.side_effect,
+        }
+        values[field] = value
+        wrong_scope = Scope(**values)
         assert not model.claim("attempt-1", 150, wrong_scope)
         assert model.claim_count == 0
-    traces.append("provider/account/region/endpoint/side-effect mismatch: all rejected")
+    traces.append("provider/API/endpoint/account/region/side-effect mismatch: all rejected")
 
     for now in (99, 100, 189, 190, 200):
         model, scope = build_valid_model()
@@ -153,6 +156,13 @@ def run_probe() -> list[str]:
     assert model.revocation_seq == 1
     assert not model.claim("attempt-2", 150, scope)
     traces.append("repeated revocation is idempotent and fences new claims")
+
+    model, scope = build_valid_model()
+    model.approval = Approval("approval-wrong-scope", model.evidence.digest,
+                              Scope(scope.provider, "v2", scope.endpoint, scope.account,
+                                    scope.region, scope.side_effect), 110, 190, 0)
+    assert not model.claim("attempt-1", 150, scope)
+    traces.append("approval/evidence scope mismatch: rejected")
 
     model, scope = build_valid_model()
     model.revoke()
