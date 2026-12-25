@@ -93,6 +93,10 @@ class TelemetrySummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate isolated record"):
             MODULE.summarize(one + "\n" + one)
 
+    def test_non_object_record_raises_type_error(self):
+        with self.assertRaisesRegex(TypeError, "line 1"):
+            MODULE.summarize("1")
+
     def test_malformed_jsonl_is_rejected_with_line_number(self):
         with self.assertRaisesRegex(ValueError, "line 2"):
             MODULE.summarize("{}\nnot-json")
