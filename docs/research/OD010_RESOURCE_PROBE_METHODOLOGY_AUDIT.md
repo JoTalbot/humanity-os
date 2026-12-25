@@ -1,0 +1,72 @@
+# OD-010 resource-probe methodology audit
+
+**Status: static research review only. No benchmark execution or capacity claim is made in this note.**
+
+## Scope reviewed
+
+Reviewed the merged OD-010 research harness on `main`:
+
+- `benchmarks/probe_od010_resource_bounds.py`
+- `benchmarks/probe_od010_json_conformance.py`
+- `benchmarks/probe_od010_json_conformance.mjs`
+- `benchmarks/od010_json_conformance_vectors.json`
+- `docs/research/OD010_CROSS_RUNTIME_CONFORMANCE.md`
+- `docs/research/OD010_PARSER_BOUNDARY_RESOURCE_CONTRACT.md`
+
+The checked-in resource sweep contains 40 runtime/case executions:
+
+| Dimension | Cases per runtime | Values |
+|---|---:|---|
+| Nesting depth | 7 | 63, 64, 65, 256, 1,024, 2,048, 4,096 |
+| String payload size | 4 | 64 KiB, 256 KiB, 1 MiB, 4 MiB |
+| Exact raw document size | 3 | 262,143, 262,144, 262,145 bytes |
+| Shallow width | 6 | arrays and objects at 1k, 10k, 50k |
+| **Total** | **20** | **40 across Python and JavaScript** |
+
+Each case has a 30-second subprocess timeout. Since the sweep is serial, its theoretical timeout ceiling is 20 minutes (40 × 30 seconds), excluding setup and reporting. This is a worst-case bound, not an observed runtime.
+
+## Findings
+
+### 1. The current measurement is not parser-only RSS
+
+Each case writes a temporary vector corpus where the tested raw JSON document is itself stored as a JSON string in the vector file. The runner then:
+
+1. reads and parses the complete vector JSON file;
+2. materializes the embedded document string;
+3. encodes that string into raw UTF-8 bytes;
+4. parses and materializes the input value;
+5. creates canonical output bytes and computes SHA-256.
+
+Consequently, process memory includes fixture decoding and multiple representations of the payload, not just the parser's working set. This is useful for measuring the end-to-end research harness, but it must not be presented as isolated parser memory amplification.
+
+### 2. No memory or concurrency measurement exists yet
+
+The probe records wall-clock elapsed time and accept/reject outcome. It does not record peak RSS, CPU time, allocation counts, or aggregate memory under concurrent requests. The current serial execution also cannot support a throughput or contention claim.
+
+### 3. The byte and depth candidates are observational boundaries only
+
+The exact raw-document cases measure behavior around 256 KiB; they do not enforce a 256 KiB cap. Similarly, the depth cases observe behavior around 64; they do not establish a parser-level depth limit. Width probes are important because shallow arrays and objects can still cause substantial allocation.
+
+### 4. Timing includes process startup
+
+The timer starts immediately before `subprocess.run`, so elapsed time includes interpreter startup, module loading, vector-file I/O, parsing, canonicalization, and hashing. The numbers are end-to-end per-case timings, not parser latency or an application SLO.
+
+## Recommended next measurement design
+
+Before choosing any production limit, run a separate measurement phase with:
+
+1. **A raw-input child path:** place the tested wire document in a raw file and feed it directly to a child harness. Avoid wrapping the payload inside a JSON vector string for the memory experiment.
+2. **A startup baseline:** measure an empty child process using the same Python/Node launch path, and report it separately rather than silently subtracting it.
+3. **Repeated samples:** collect at least 5 runs per case and report median and p95; retain raw samples and runtime versions.
+4. **Memory telemetry:** record per-process peak RSS for isolated cases. On Linux, use a documented `/usr/bin/time -v` or `/proc` method and state its measurement semantics.
+5. **Concurrency matrix:** run 1, 4, and 16 simultaneous workers with a fixed corpus; record aggregate cgroup-v2 `memory.peak`, wall time, and completed cases. Do not sum per-process maxima and call that simultaneous peak memory.
+6. **Separate dimensions:** keep depth, raw bytes, width/member count, string size, and malformed-input rejection as independent axes. Include mixed nested/wide inputs after the single-axis baselines.
+7. **Exact-head provenance:** record commit SHA, OS/architecture, Python and Node versions, command, and complete output. A repository CI pass is not evidence that a standalone research probe was executed unless the workflow explicitly invokes it.
+
+A dedicated child harness can be introduced as a research-only follow-up without changing production parser behavior. The present probe should remain intact as an end-to-end conformance/resource smoke test until the new measurement path is independently reviewed.
+
+## Decision boundary
+
+- No 256 KiB, depth-64, node-count, member-count, string-size, canonical-output, CPU, or concurrency limit is selected here.
+- No production parser, envelope schema, authorization, identity binding, persistence, dispatch, or CI workflow is changed.
+- OD-010 remains research-only. Owner approval and representative workload measurements are still required before normative limits are adopted.
