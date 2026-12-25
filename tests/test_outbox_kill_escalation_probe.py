@@ -4,7 +4,11 @@ import pathlib
 import runpy
 
 PROBE = runpy.run_path(
-    str(pathlib.Path(__file__).parents[1] / "benchmarks" / "probe_outbox_kill_escalation.py")
+    str(
+        pathlib.Path(__file__).parents[1]
+        / "benchmarks"
+        / "probe_outbox_kill_escalation.py"
+    )
 )
 
 
