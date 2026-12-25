@@ -44,7 +44,14 @@ def test_decision_create_fails_closed_on_damaged_authorship_schema(tmp_path, dam
         assert connection.execute(
             "SELECT COUNT(*) FROM decisions WHERE id = ?", (decision.id,)
         ).fetchone()[0] == 0
-        assert connection.execute(
-            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = 'decisions' AND resource_id = ?",
-            (decision.id,),
-        ).fetchone()[0] == 0
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if "resource_authorship" in tables:
+            assert connection.execute(
+                "SELECT COUNT(*) FROM resource_authorship "
+                "WHERE resource_type = 'decisions' AND resource_id = ?",
+                (decision.id,),
+            ).fetchone()[0] == 0
