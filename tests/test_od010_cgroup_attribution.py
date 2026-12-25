@@ -86,3 +86,39 @@ def test_cgroup_preflight_translates_mount_root(tmp_path):
     mountinfo = f"29 23 0:26 /slice {mount} rw - cgroup2 cgroup rw\n"
     result = MODULE.cgroup_peak_preflight(str(peak), cgroup_text="0::/slice/nested/job\n", mountinfo_text=mountinfo)
     assert result["eligible"] is True
+
+
+def test_cgroup_preflight_decodes_escaped_mountpoint(tmp_path):
+    mount = tmp_path / "cg mount"
+    leaf = mount / "job"
+    leaf.mkdir(parents=True)
+    (leaf / "memory.current").write_text("5")
+    peak = leaf / "memory.peak"
+    peak.write_text("10")
+    escaped_mount = str(mount).replace(" ", r"\\040")
+    mountinfo = f"29 23 0:26 / {escaped_mount} rw - cgroup2 cgroup rw\\n"
+    result = MODULE.cgroup_peak_preflight(
+        str(peak), cgroup_text="0::/job\\n", mountinfo_text=mountinfo
+    )
+    assert result["eligible"] is True
+    assert result["mount_point"] == str(mount)
+
+
+def test_cgroup_preflight_rejects_membership_outside_mount_root(tmp_path):
+    peak, _, _ = _fixture(tmp_path)
+    mount = peak.parent.parent
+    mountinfo = f"29 23 0:26 /slice {mount} rw - cgroup2 cgroup rw\\n"
+    result = MODULE.cgroup_peak_preflight(
+        str(peak), cgroup_text="0::/else/job\\n", mountinfo_text=mountinfo
+    )
+    assert result["eligible"] is False
+    assert result["reason"] == "membership-outside-cgroup2-mount-root"
+
+
+def test_cgroup_preflight_rejects_ambiguous_cgroup2_mounts(tmp_path):
+    peak, cgroup, mountinfo = _fixture(tmp_path)
+    result = MODULE.cgroup_peak_preflight(
+        str(peak), cgroup_text=cgroup, mountinfo_text=mountinfo + mountinfo
+    )
+    assert result["eligible"] is False
+    assert result["reason"] == "cgroup2-mount-missing-or-ambiguous"
