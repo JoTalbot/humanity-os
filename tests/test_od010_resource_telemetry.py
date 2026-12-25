@@ -176,8 +176,8 @@ def test_cgroup_membership_with_multiple_distinct_mount_views_is_ambiguous(tmp_p
     second_leaf.mkdir(parents=True)
     mountinfo = "\n".join(
         (
-            _mountinfo_line("/", first_mount),
-            _mountinfo_line("/delegated", second_mount),
+            _mountinfo_line("/delegated", first_mount),
+            _mountinfo_line("/", second_mount),
         )
     )
 
