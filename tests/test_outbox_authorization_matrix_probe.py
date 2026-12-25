@@ -25,6 +25,9 @@ def test_runtime_scope_mismatches_fail_closed():
             "provider-b", scope.api_version, scope.endpoint, scope.account, scope.region, scope.side_effect
         ),
         MODULE.Scope(
+            scope.provider, "v2", scope.endpoint, scope.account, scope.region, scope.side_effect
+        ),
+        MODULE.Scope(
             scope.provider, scope.api_version, scope.endpoint, "merchant-2", scope.region, scope.side_effect
         ),
         MODULE.Scope(
@@ -39,6 +42,18 @@ def test_runtime_scope_mismatches_fail_closed():
     )
     for candidate in mismatches:
         assert not model.claim("attempt-1", 150, candidate)
+    assert model.claim_count == 0
+
+
+def test_approval_scope_must_match_evidence_and_runtime_scope():
+    model, scope = MODULE.build_valid_model()
+    wrong_scope = MODULE.Scope(
+        scope.provider, "v2", scope.endpoint, scope.account, scope.region, scope.side_effect
+    )
+    model.approval = MODULE.Approval(
+        "approval-wrong-scope", model.evidence.digest, wrong_scope, 110, 190, 0
+    )
+    assert not model.claim("attempt-1", 150, scope)
     assert model.claim_count == 0
 
 
