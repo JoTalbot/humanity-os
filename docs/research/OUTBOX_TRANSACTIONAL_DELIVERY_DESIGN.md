@@ -91,15 +91,17 @@ The standard-library-only synthetic probe exercises:
 - repeated worker crashes before retry/ack and lease-expiry dead-lettering;
 - rollback of the domain mutation when outbox dedupe rejects the enqueue.
 
-Observed in the research Python run:
+Observed validation for the fresh-main research head:
 
-- the original seven protocol assertions passed in the earlier run; the two new follow-up assertions have not yet been executed;
-- after simulated crash/reclaim, the idempotent receiver applied one effect while the non-idempotent receiver recorded two delivery effects;
-- the retry fixture reached dead after its configured second attempt;
-- the checked-in follow-up now models two expired claim attempts followed by dead-letter on the next poll even when neither worker calls retry();
-- the checked-in follow-up asserts that duplicate enqueue rejection rolls back its paired domain mutation; these follow-up assertions remain unexecuted pending exact-head validation.
+- The standalone probe was executed against the checked-in logic in a local Python runtime: all 10 protocol assertions passed.
+- The resulting fixture ended with three delivered rows and two dead-letter rows; the receiver idempotency table contained one durable effect while the deliberately non-idempotent sink recorded two delivery effects after the simulated crash/reclaim window.
+- The same-worker scenario confirmed that reclaiming with the same worker ID rotates the lease token, rejects acknowledgement from the stale claim object, and accepts acknowledgement from the replacement claim.
+- The crash-loop scenario confirmed that two expired claim attempts are consumed even when neither worker calls retry(), and the next poll dead-letters the event.
+- Duplicate enqueue rejection rolled back the paired business mutation.
+- Exact-head GitHub Actions CI run #51763889371 completed SUCCESS on commit 8fd2647451a3d0418c232399ef2e5e8b1ed0b78b. Its quality job passed lint, JavaScript syntax, repository tests, dependency audit, wheel/source-distribution build and verification, clean-install smoke tests, and automated WCAG 2.2 A/AA browser audit.
+- Agent 8 submitted COMMENT review #6506362492 on this exact research diff and found no additional actionable correctness defect. This is a static review, not an approval.
 
-These are deterministic synthetic SQLite observations, not production measurements, network delivery tests, multi-process stress results, or proof of a real external adapter's behavior. The checked-in CLI should be executed from a full repository checkout and covered by CI before relying on it.
+These are deterministic synthetic SQLite observations, not production measurements, network delivery tests, multi-process stress results, or proof of a real external adapter's behavior. The concurrency fixture uses threads in one process. GitHub CI validates repository quality and the script's lintability; the 10-assertion standalone probe result above is a separate execution.
 
 ## Decision and next gates
 
@@ -128,4 +130,4 @@ These references support general design semantics only. They do not validate the
 
 ## Same-worker reclaim follow-up — 2026-12-25
 
-The probe now reclaims one expired event using the same worker ID, verifies that the lease token changes, rejects acknowledgement with the old claim object while the replacement lease is live, and accepts acknowledgement with the replacement claim. This isolates per-claim fencing from worker identity. This added assertion has not yet been executed; exact-head CI is required before reporting a pass.
+The probe now reclaims one expired event using the same worker ID, verifies that the lease token changes, rejects acknowledgement with the old claim object while the replacement lease is live, and accepts acknowledgement with the replacement claim. This isolates per-claim fencing from worker identity. This added assertion passed in the 10-assertion standalone execution recorded above.
