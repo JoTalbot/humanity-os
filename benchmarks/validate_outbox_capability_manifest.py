@@ -112,7 +112,7 @@ def validate(record: dict[str, Any]) -> list[str]:
 def automatic_retry_deadline(
     record: dict[str, Any], first_submission_at: datetime
 ) -> datetime | None:
-    """Return a conservative deadline; None means automatic retry is disabled."""
+    """Return a deadline after subtracting margin and positive submission-clock skew."""
     if validate(record):
         return None
     if first_submission_at.tzinfo is None or first_submission_at.utcoffset() is None:
