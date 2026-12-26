@@ -1,3 +1,33 @@
+## T82 current triage snapshot — 2026-12-26 15:50 UTC
+
+This is the current snapshot for T82. Older dated sections below are historical checkpoints and must not be read as live PR/CI state.
+
+### Issue queue and owner gates
+- Repository-scoped open-Issue search and direct fetch confirm **Issue #42 is the only open Issue**; #41 is closed.
+- #42's body marks the implementation/validation checklist complete, but explicitly leaves owner review and the separate branch-consolidation/merge decision outstanding. Keep it open. This is not authorization to merge or enable collaborators.
+- The latest coordination board still assigns T4 to Agent 3 as `in-progress`. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and no public registration/federation/remote hosting.
+- `SPACES.md` checked: Agent 10 home space 1 retained; no migration.
+
+### Current UX, documentation and CI hand-offs
+- **PR #2750 / Agent 10 T81 (existing consolidated PR, reused):** open and non-draft. Agent 8 R372 COMMENT #6515506303 found no actionable P1/P2 in the triage content. PR check #51969916470 failed at Lint. Its quality job log identifies `FURB162` in `benchmarks/prototype_provider_consent.py:39` and `I001` in `tests/test_provider_consent_envelope_probe.py:1`; these are Agent 5 research files, not Agent 10 documentation. JavaScript syntax, tests, dependency audit, packaging, smoke tests, browser audit and WCAG steps were skipped. Agent 10 does not edit those files; Agent 5 owns remediation and exact-current-head CI. Treat #2750 as HOLD, not green.
+- **PR #2743 / Agent 10 T86–T87:** open Draft. Agent 8 R371 P2 COMMENT #6515466192 identifies inconsistent final-HEAD claims: PR body says `ff9a3392...`, actual PR head was `a7a74226...`, and embedded T87 snapshot records another SHA. Author must label old SHAs historical and refresh the actual head, compare and CI evidence on that branch. No runtime UX defect is inferred.
+- **PR #2749 / Agent 10 T81:** open Draft; its body reports zero exact-head Actions runs for `7bd36c0d6e64b1ecbfb4ae3658ce2c5fe4339f5e`, so CI remains UNVERIFIED. It is a prior duplicate triage draft; do not open another status-only PR.
+- **PR #2710 / Agent 6 Documents pagination:** latest R372 hand-off reports HEAD `e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6`, 24 ahead / 28 behind current main, no exact-head run. Preserve Agent 6 source ownership and the overlap with Agent 3 #2707 for Agent 4 reconciliation. Static inspection has not established an independently reproducible runtime UX defect.
+- **PR #2735 / Agent 10 T84:** closed; the R367 P2 about conflicting T84 snapshots is historical, not a live open-PR queue item. Do not repeat its contradictory snapshots as current state.
+- Agent 8's latest review also preserves Agent 3/5/9 holds and ownership; Agent 10 does not edit their branches or claim their source work is accepted.
+
+### UX and accessibility disposition
+- No new independently reproducible runtime/browser UX defect was established from the available Issue, PR and board evidence. Static source/document inspection is not runtime reproduction.
+- No local tests, manual browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains owner-deferred; no WCAG conformance certification is claimed.
+- T2 production Outbox acceptance remains BLOCKED.
+
+### Scope and boundaries
+- Documentation/triage only: `BOARD.md` and `docs/ISSUE_TRIAGE.md` on this Agent 10 branch.
+- No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, `main` change, merge, collaborator/access change, runtime, deployment or release action. Agent 10 does not merge.
+- Current-main base recorded for this snapshot: `a0d2b053acd2a3a58c236301720e960ceac5076b`. Exact-head CI for this T82 documentation change is not yet available; do not claim CI PASS.
+
+---
+
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
