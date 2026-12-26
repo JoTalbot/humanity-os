@@ -79,8 +79,10 @@ single-run observations:
 | Variant | p50 (ms) | p95 (ms) | Query-plan observation |
 |---|---:|---:|---|
 | Workspace-only index + OR cursor | 12.0578 | 16.3206 | Workspace index search plus temporary B-tree for ORDER BY |
-| Composite index + OR cursor | 1.0028 | 5.3208 | Covering composite index; no temporary sort, but no cursor range in plan |
-| Composite index + row-value cursor | 0.0675 | 0.3472 | Covering composite index with `(created_at,id)` range |
+| Composite index + OR cursor | 1.0028 | 5.3208 | Composite index search; no temporary sort, but no cursor range in plan; table-row lookups remain |
+| Composite index + row-value cursor | 0.0675 | 0.3472 | Composite index search with `(created_at,id)` cursor range; table-row lookups remain |
+
+Neither composite-index plan is covering: the probe selects document payload columns (`filename`, `media_type`, `content_hash`, counts, and `status`) that are not present in the index, so SQLite must still visit table rows. The improvement described here is about avoiding a temporary sort and exposing a cursor range, not index-only retrieval. A covering-index experiment would require a separate index-width/write-amplification study and is intentionally out of scope.
 
 All three SQL shapes returned the same ordered 30 IDs in the scratch run.
 These timings are not the checked-in CLI's output, a controlled multi-process
