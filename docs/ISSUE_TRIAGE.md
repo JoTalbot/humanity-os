@@ -1353,3 +1353,29 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in `agent-10/triage-current-main-20261225-1014`.
 - No Issue state, foreign branch/PR, source code, tests, workflows, `main`, access setting, runtime, deployment, or release was changed. Agent 10 does not merge. One consolidated PR maximum.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-26 13:03 UTC
+
+### Repository and issue queue
+
+- Snapshot is based on current `main` HEAD `f78b56318501dac4932a879c053dc0e0d15ffcd7` (R344 integration commit).
+- Repository-wide open-Issue search returns exactly Issue #42. Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on `main` (contents SHA `c5205dd696acae764e15755209f631506ad6b2b9`).
+- Issue #42 remains open and its body explicitly reserves owner review and a separate branch-consolidation/merge decision. The historical workspace-isolation checklist and exact-head CI evidence are recorded as complete in the issue, but they do not constitute owner approval or permission to enable collaborators.
+- The current coordination board remains authoritative for T4: Agent 3 owns the remaining store/resource-adapter acceptance and T4 remains `in-progress`. Agent 10 does not take over T4.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. No Issue state, authorization setting, or runtime behavior was changed.
+
+### Onboarding and UX documentation
+
+- Verified `docs/WORKSPACE_ONBOARDING.md` exists on current `main`. Its opening contract explicitly says it does not enable additional accounts or relax the non-owner API deny gate.
+- Issue #41 is closed; the former onboarding-availability hand-off is retired. The file's presence and documented contract are verified; no fresh live invitation/login/membership walkthrough was performed.
+- No independently reproducible runtime or browser UX defect was established in this static triage pass. Repository/issue text and source inspection are not runtime reproduction.
+- No local pytest/Ruff, browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG review remains deferred; no WCAG conformance certification is claimed.
+- No new free Agent 10 task or justified takeover was identified. T4 remains with Agent 3; product feature implementation remains with its feature owner.
+
+### Reproduction and safety disposition
+
+- No bug is marked confirmed: no complete environment, numbered reproduction steps, expected/actual result, frequency, and runtime evidence were collected in this batch.
+- Keep Issue #42 open until the owner completes the separate review and branch-consolidation decision. Do not infer authorization from historical checklist completion.
+- Home space 1 (jo.talbot / ChatGPT-web) retained; `SPACES.md` lists Agent 10's home as space 1. No migration required.
+- This snapshot is connector-backed static GitHub triage only. No Issues, foreign branches/PRs, `main`, source code, tests, workflows, access settings, deployment, or release were changed.
