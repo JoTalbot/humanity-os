@@ -433,3 +433,73 @@ access disabled.
 The ClaimAssessmentStore and EvidenceAssessmentStore authorship-integrity guards described above were integrated through PR #2163 on 2026-12-25. The PR's exact source HEAD was `e245c6682c098a1c9be2311451ba4ec39e9da4cc`; exact-head CI run `51742830972` completed successfully. Both create paths check the exact version-5 migration marker and authorship registry before parent lookup, then hold an immediate SQLite write transaction across the assessment and authorship inserts. A missing or invalid marker, missing registry, or unsuccessful authorship insert prevents the write from committing. Four focused regressions cover both stores against missing-registry and invalid-marker states and compare complete assessment/authorship snapshots before and after denial.
 
 This integration evidence applies only to the two assessment create/write boundaries. It does not accept assessment reads, other derived-resource producers, all Store adapters, or the complete T4 matrix. The connector-only batch did not run local pytest or Ruff. Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and collaborator access disabled.
+
+
+## Current-main T4 security evidence refresh — 2026-12-26
+
+This refresh is based on the current default-branch snapshot
+`a406ebd255b2fb03f69d6cfb7cc45381e2414b8e`. The earlier acceptance matrix
+dated 2026-12-24 is a historical snapshot and must not be read as the latest
+inventory. This update records only merged, narrow security slices; it does
+not accept an entire Store adapter or close T4.
+
+The following additional PRs are confirmed merged into `main`:
+
+- **PR #2135** — `AuthStore.list_audit_events()` refuses an unscoped read
+  when `auth_audit_events.workspace_id` is missing. An explicit
+  `workspace_id=None` remains normalized to the owner workspace. This is
+  read-path coverage only.
+- **PR #2148** — authentication and EnrollmentStore audit writers require
+  intact workspace scope; the associated invitation/membership mutation and
+  audit append share a transaction, so a denied audit write rolls back the
+  state transition. The recorded exact-head CI run passed all quality gates,
+  including the automated WCAG 2.2 A/AA browser audit. This does not establish
+  typed actor attribution or cover every audit/domain-event producer.
+- **PR #2154** — MemoryStore proposal lifecycle event writes reject damaged
+  v5 authorship migration history, with the guard executed before private
+  scope lookup and within the mutation transaction. The initial CI attempt
+  failed; the ordering defect was fixed before merge. Do not treat the
+  superseded failed run as validation of the final merge.
+- **PR #2157** — DocumentStore's direct `source_detached` event producer
+  rejects missing or renamed v5 authorship migration markers before source
+  fields or event history are mutated. This is one producer boundary only.
+- **PR #2161** — reasoning-run creation and comparison reject missing
+  authorship registry/invalid v5 marker before graph traversal and repeat the
+  guard inside the write transaction. No broader derived-resource acceptance
+  follows from this slice.
+- **PR #2163** — ClaimAssessmentStore and EvidenceAssessmentStore create
+  operations validate the v5 marker and registry, and commit assessment plus
+  authorship rows atomically. The recorded exact-head CI passed. Assessment
+  read paths remain outside this write-only coverage.
+- **PR #2167** — KnowledgeStore derived decision creation validates
+  authorship integrity before source resolution and inside the immediate
+  transaction; the authorship insert must succeed before commit. The recorded
+  exact-main push CI passed on the merge commit.
+
+### Updated acceptance boundaries
+
+| Resource / operation family | Current status at this snapshot | What remains unaccepted |
+|---|---|---|
+| Authentication audit | **Partial** | Read and selected write paths have merged scope guards. Typed actor attribution, all audit consumers, and every producer still require separate review. |
+| Enrollment audit writers | **Partial** | Selected invitation, acceptance, revoke, and reviewer-capability writes use transactional scope enforcement. Full actor attribution and consumer coverage remain open. |
+| MemoryStore lifecycle events | **Partial** | Selected proposal lifecycle writes fail closed on damaged authorship history. Event reads/list/export and other producers/consumers remain open. |
+| DocumentStore | **Partial** | The direct `source_detached` event producer is guarded. Document/chunk/source-file reads, creation, updates, exports, and attachment traversal are not accepted as a family. |
+| Reasoning runs | **Partial** | Run/compare writes are guarded. Reads, list/export, and other derived-resource producers remain open. |
+| Claim/Evidence assessments | **Partial** | Create/write integrity is covered; read/list/filter paths and cross-resource traversal remain open. |
+| KnowledgeStore decisions | **Partial** | Derived decision writes are guarded; decision reads and other knowledge/revision/export operations remain separately scoped. |
+| Knowledge revision history | **Pending** | Previously recorded branch-local evidence is not proof of integration. Recheck actual current-main implementation and exact-head tests before changing status. |
+| Export/import | **Partial** | The workspace-export missing-registry guard is a narrow aggregate-read boundary. Import, per-resource coverage, and full state-preservation matrix remain open. |
+| Claim graph relationships | **Partial** | Selected relation reads/writes and claim-row reads have narrow guards. Evidence/document attachments and all direct-ID/parent-child paths remain open. |
+| Agent Runtime | **Partial** | Selected lifecycle writes are guarded. Read/list/export and remaining event producers/consumers are not accepted. |
+
+The current-main SHA above is a snapshot reference for this documentation
+batch. PR merge state was checked for #2135, #2148, #2154, #2157, #2161,
+#2163, and #2167. Exact-head CI evidence is stated only where recorded in the
+task history; merge status alone is not a substitute for CI or independent
+review.
+
+The route-level policy remains unchanged: non-owner `/v1/*` requests are
+denied before route execution; the service remains loopback-only; collaborator
+access remains disabled. Do not infer remote-deployment readiness, complete
+T4 acceptance, penetration-test completion, or WCAG conformance certification
+from this incremental evidence refresh.
