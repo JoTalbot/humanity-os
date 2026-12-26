@@ -26,8 +26,6 @@ def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
         lambda filename, data, *, ocr_enabled=False: document_parsers.parse_document(filename, data),
     )
 
-
-
 def test_text_document_is_chunked_with_exact_source_offsets(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     store = DocumentStore(database)
@@ -46,7 +44,6 @@ def test_text_document_is_chunked_with_exact_source_offsets(tmp_path):
         assert document["chunks"][1]["start_offset"] <= CHUNK_SIZE
         assert document["chunks"][1]["start_offset"] < document["chunks"][0]["end_offset"]
 
-
 def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     with pytest.raises(ValueError, match="Only"):
@@ -61,7 +58,6 @@ def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
     with pytest.raises(ValueError, match="1,000,000"):
         store.create("large.txt", "x" * 1_000_001)
 
-
 def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("research.txt", "Quantum systems preserve source provenance.")
@@ -73,14 +69,12 @@ def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
     assert results[0]["excerpt"] == "Quantum systems preserve source provenance."
     assert results[0]["start_offset"] == 0
 
-
 def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("ukraine.txt", "КИЇВ зберігає джерела знань.")
     results = store.search("київ джерела")
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
-
 
 def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
@@ -101,7 +95,6 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
     assert content[passage["start_offset"]:passage["end_offset"]] == passage["excerpt"]
     assert passage["truncated"] is True
 
-
 def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     store.create("ukrainian.md", "Кропивницький — локальне джерело знань.")
@@ -115,7 +108,6 @@ def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     assert empty["context"] == ""
     with pytest.raises(ValueError, match="Context character limit"):
         store.prepare_context("knowledge", max_context_chars=128)
-
 
 def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
     strict = TestClient(
@@ -139,7 +131,6 @@ def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
     assert response.json()["processing"]["external_processing"] is False
     assert response.json()["passages"][0]["chunk_id"]
 
-
 def test_document_api_is_authenticated_by_default_and_supports_search(tmp_path):
     strict = TestClient(create_app(str(tmp_path / "strict.sqlite3")), client=("127.0.0.1", 50000))
     assert strict.post(
@@ -162,8 +153,6 @@ def test_document_api_is_authenticated_by_default_and_supports_search(tmp_path):
     assert client.post(
         "/v1/documents", json={"filename": "scan.pdf", "content": "binary omitted"}
     ).status_code == 422
-
-
 
 def test_pdf_upload_ocr_is_explicit_and_persists_page_confidence(tmp_path, monkeypatch):
     from humanity_os import documents
@@ -217,7 +206,6 @@ def test_pdf_upload_ocr_is_explicit_and_persists_page_confidence(tmp_path, monke
     assert source["source_locators"][0]["page"] == 1
     assert source["source_locators"][0]["ocr_confidence"] == 91.25
 
-
 def test_pdf_upload_ocr_defaults_to_disabled(tmp_path, monkeypatch):
     from humanity_os import documents
     from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
@@ -255,7 +243,6 @@ def test_pdf_upload_ocr_defaults_to_disabled(tmp_path, monkeypatch):
     assert response.status_code == 201, response.text
     assert calls == [False]
 
-
 def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     source = tmp_path / "source.sqlite3"
     source_app = create_app(str(source), allow_unauthenticated_local=True)
@@ -280,7 +267,6 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     assert imported["content_hash"] == created["content_hash"]
     assert imported["chunks"][0]["content"] == "A locally stored source document."
 
-
 def test_document_export_tampering_is_rejected_before_import(tmp_path):
     source = tmp_path / "source.sqlite3"
     client = TestClient(
@@ -303,8 +289,6 @@ def test_document_export_tampering_is_rejected_before_import(tmp_path):
     with pytest.raises(ValueError, match="integrity"):
         KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
     assert not (tmp_path / "safety.sqlite3").exists()
-
-
 
 def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path):
     import base64
@@ -374,7 +358,6 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
         ).fetchone()[0]
     assert base64.b64decode(retained) == binary
 
-
 def test_binary_document_endpoint_requires_auth_and_checks_content_type(tmp_path):
     strict = TestClient(
         create_app(str(tmp_path / "strict-binary.sqlite3")),
@@ -399,7 +382,6 @@ def test_binary_document_endpoint_requires_auth_and_checks_content_type(tmp_path
     )
     assert mismatch.status_code == 422
 
-
 def test_binary_duplicate_failure_is_atomic(tmp_path):
     import io
 
@@ -419,7 +401,6 @@ def test_binary_duplicate_failure_is_atomic(tmp_path):
     with store._connect() as connection:
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] > 0
-
 
 def test_document_sources_schema_migrates_existing_database(tmp_path):
     import sqlite3
@@ -452,7 +433,6 @@ def test_document_sources_schema_migrates_existing_database(tmp_path):
     with sqlite3.connect(database) as connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(document_sources)")}
     assert "source_locators_json" in columns
-
 
 def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     import base64
@@ -488,7 +468,6 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     assert imported["source"]["source_locators"] == []
     assert base64.b64decode(exported["tables"]["document_sources"][0]["source_bytes_base64"]) == binary
 
-
 def test_binary_parser_runtime_failure_leaves_database_empty(tmp_path, monkeypatch):
     from humanity_os import documents
 
@@ -503,7 +482,6 @@ def test_binary_parser_runtime_failure_leaves_database_empty(tmp_path, monkeypat
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
-
 
 def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monkeypatch):
     from humanity_os import documents
@@ -524,7 +502,6 @@ def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monke
     )
     assert response.status_code == 503
     assert "bubblewrap" in response.json()["detail"]
-
 
 def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp_path):
     import base64
@@ -588,7 +565,6 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
     assert corrupted.status_code == 500
     assert "integrity" in corrupted.json()["detail"].lower()
 
-
 def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
     import io
 
@@ -621,7 +597,6 @@ def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
-
 
 def test_document_delete_requires_explicit_memory_source_detachment_and_exports_event(tmp_path):
     database = tmp_path / "detach-document.sqlite3"
@@ -680,8 +655,6 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
-
-
 
 @pytest.mark.parametrize("damage", ["missing_v5_marker", "wrong_v5_marker"])
 def test_document_delete_fails_closed_before_detaching_memory_when_event_history_is_damaged(
@@ -744,7 +717,6 @@ def test_document_delete_fails_closed_before_detaching_memory_when_event_history
     assert before["documents"]
     assert before["proposals"][0][0] == proposal["id"]
     assert before["memories"][0][0] == memory["id"]
-
 
 def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path):
     import sqlite3
@@ -888,7 +860,6 @@ def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path)
     assert store.get(
         document["id"], workspace_id="workspace:documents-second",
     ) is None
-
 
 def test_document_reads_and_original_source_are_personal_private_to_the_author(tmp_path):
     import base64
@@ -1081,8 +1052,6 @@ def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_pa
         principal_id=other_principal,
     ) is False
 
-
-
 def test_document_chunk_workspace_index_is_created(tmp_path):
     database = tmp_path / "workspace-index.sqlite3"
     DocumentStore(database)
@@ -1095,7 +1064,6 @@ def test_document_chunk_workspace_index_is_created(tmp_path):
         }
 
     assert "idx_document_chunks_workspace_document" in indexes
-
 
 def test_binary_document_source_api_is_scoped_to_selected_workspace(tmp_path, monkeypatch):
     import sqlite3
@@ -1186,7 +1154,6 @@ def test_binary_document_source_api_is_scoped_to_selected_workspace(tmp_path, mo
     assert source.content == binary
     assert source.headers["cache-control"] == "no-store"
 
-
 def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_registry(tmp_path):
     import sqlite3
 
@@ -1255,7 +1222,6 @@ def test_document_store_fails_closed_when_current_schema_authorship_registry_is_
     with pytest.raises(PermissionError, match="authorship registry"):
         store.delete(document["id"])
 
-
 def test_document_store_cannot_create_unattributed_resources_on_current_schema(
     tmp_path,
 ):
@@ -1306,7 +1272,6 @@ def test_binary_document_rejects_missing_authorship_before_parser_invocation(
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
 
-
 def test_document_listing_uses_workspace_and_principal_bound_keyset_cursor(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     for index in range(5):
@@ -1338,7 +1303,6 @@ def test_document_listing_uses_workspace_and_principal_bound_keyset_cursor(tmp_p
     with pytest.raises(ValueError, match="Invalid document pagination cursor"):
         store.list_page(limit=2, cursor="")
 
-
 def test_document_list_api_returns_cursor_pages(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
@@ -1362,7 +1326,6 @@ def test_document_list_api_returns_cursor_pages(tmp_path):
     assert invalid.status_code == 422
     empty_cursor = client.get("/v1/documents", params={"limit": 2, "cursor": ""})
     assert empty_cursor.status_code == 422
-
 
 def test_binary_source_file_is_hidden_when_source_authorship_row_is_missing(
     tmp_path, monkeypatch,
@@ -1433,3 +1396,40 @@ def test_binary_source_file_is_hidden_when_source_authorship_row_is_missing(
         ).fetchone()
         assert row is not None
         assert base64.b64decode(row[0]) == binary
+
+def test_document_store_cannot_create_binary_without_authorship_registry(
+    tmp_path, monkeypatch,
+):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    database = tmp_path / "missing-authorship-binary.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    source_bytes = b"source bytes"
+    monkeypatch.setattr(
+        documents,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename="source.pdf",
+            media_type="application/pdf",
+            text="Parsed source",
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="test-parser",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        ),
+    )
+    with pytest.raises(PermissionError, match="authorship registry"):
+        store.create_binary("source.pdf", source_bytes, "application/pdf")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
