@@ -44,15 +44,15 @@ def test_publisher_fails_closed_without_valid_release_workflow_attestations() ->
 
 def test_release_publisher_downloads_the_artifact_from_the_same_run_attempt() -> None:
     workflow = _workflow()
-    validate = workflow.split("\\n  publish:\\n", maxsplit=1)[0]
-    publish = workflow.split("\\n  publish:\\n", maxsplit=1)[1]
+    validate = workflow.split("\n  publish:\n", maxsplit=1)[0]
+    publish = workflow.split("\n  publish:\n", maxsplit=1)[1]
 
     upload = validate.split(
         "- name: Upload validated release distributions", maxsplit=1
-    )[1].split("\\n      - name:", maxsplit=1)[0]
+    )[1].split("\n      - name:", maxsplit=1)[0]
     download = publish.split(
         "- name: Download validated release distributions", maxsplit=1
-    )[1].split("\\n      - name:", maxsplit=1)[0]
+    )[1].split("\n      - name:", maxsplit=1)[0]
 
     artifact_name = "release-${{ github.run_id }}-${{ github.run_attempt }}"
     assert f"name: {artifact_name}" in upload
