@@ -45,7 +45,7 @@ def test_python_rejects_leading_bom_consistently() -> None:
 
 
 def test_python_rejects_same_raw_utf8_bom_bytes() -> None:
-    raw = b'\\xef\\xbb\\xbf{"a":1}'
+    raw = b'\xef\xbb\xbf{"a":1}'
     decoded = raw.decode("utf-8", errors="strict")
     with pytest.raises(ValueError):
         PROBE.parse_json_rejecting_duplicates(decoded)
@@ -121,7 +121,7 @@ def test_node_rejects_same_raw_utf8_bom_bytes() -> None:
         pytest.skip("Node.js is unavailable")
     completed = subprocess.run(
         ["node", str(NODE_CHECK)],
-        input=b'\\xef\\xbb\\xbf{"a":1}',
+        input=b'\xef\xbb\xbf{"a":1}',
         capture_output=True,
         check=False,
         timeout=10,
