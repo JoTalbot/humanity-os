@@ -1,6 +1,7 @@
 """Regressions for conflicting authenticated receipts on one Outbox operation."""
 from __future__ import annotations
 import importlib.util
+import sqlite3
 import sys
 from pathlib import Path
 import pytest
@@ -94,5 +95,5 @@ def test_missing_or_unrelated_operation_stays_unverified(setup):
 
 def test_receipt_log_rejects_mutation(setup):
     append(setup, "r1")
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         setup[1].connection.execute("DELETE FROM receipts")
