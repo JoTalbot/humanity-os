@@ -135,7 +135,10 @@ def test_notes_page_sort_is_local_and_resets_on_workspace_change(tmp_path):
     assert 'notesPageItems=[];$("#note-sort").value="recent";$("#note-visibility-filter").value="all";renderNotesPage();' in reset
     renderer = script.split("function renderNotesPage()", 1)[1].split('renderList($("#notes-list")', 1)[0]
     assert "api(" not in renderer
-    assert 'notesPageItems.slice()' in renderer
+    assert 'const items=notesPageItems.filter(note=>visibility==="all"||note.visibility===visibility)' in renderer
+    assert "items.sort(byTitle)" in renderer
+    assert "items.sort((a,b)=>byTitle(b,a))" in renderer
+    assert "items.sort(byKind)" in renderer
     assert 'renderList($("#notes-list"),items' in script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
 
 
