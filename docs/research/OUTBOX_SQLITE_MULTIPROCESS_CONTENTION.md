@@ -38,6 +38,20 @@ pytest -q tests/test_outbox_sqlite_multiprocess_contention.py
 - Run both journal modes; record the effective mode returned by SQLite rather than assuming the requested mode was accepted.
 - Do not select a production batch size from this disposable schema. The production decision requires parent-state/lease/capability predicates, append-only events, crash recovery, and independent-connection races in the real store.
 
+## Parent-side startup failure handling
+
+The harness starts spawned workers sequentially. If a later `Process.start()`
+raises, earlier children are now terminated and reaped with the same bounded
+TERM/KILL cleanup before the startup error is propagated. The partially
+initialized result queue is closed without waiting for a feeder thread that
+was never used. A focused regression simulates the second child's startup
+failure and asserts that the first child is reaped while later children are
+never started.
+
+This protects the research harness from leaking children during partial
+startup; it does not prove production worker supervision or process-tree
+cleanup.
+
 ## Known limitations
 
 - This probe does not model parent execution/step eligibility, lease fencing, capability revocation, append-only event writes, receiver idempotency, crash windows, or provider latency.
