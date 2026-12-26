@@ -265,11 +265,6 @@ def _cleanup_processes(
     survivors = [process.name for process in processes if process.is_alive()]
     if survivors:
         raise RuntimeError(f"could not reap child processes: {survivors}")
-    for process in processes:
-        if process.pid is not None:
-            process.close()
-
-
 def _hang_worker() -> None:
     while True:
         time.sleep(1)
@@ -288,6 +283,8 @@ def cleanup_failure_check() -> None:
     finally:
         if worker.pid is not None and worker.is_alive():
             _cleanup_processes([worker], grace_seconds=0.2)
+        if worker.pid is not None and not worker.is_alive():
+            worker.close()
 
 
 def ordered_checks(root: Path) -> None:
@@ -396,6 +393,9 @@ def race_once(root: Path, index: int) -> dict[str, Any]:
         try:
             _cleanup_processes(started)
         finally:
+            for process in started:
+                if process.pid is not None and not process.is_alive():
+                    process.close()
             for connection in (expiry_recv, expiry_send, outcome_recv, outcome_send):
                 connection.close()
 
