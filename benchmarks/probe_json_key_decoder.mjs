@@ -17,7 +17,7 @@ const SIMPLE_ESCAPES = Object.freeze({
   t: "\t",
 });
 
-function decodeJsonString(token) {
+function decodeJsonString(token, hasEscape = undefined) {
   if (token.length < 2 || token[0] !== '"' || token.at(-1) !== '"') {
     throw new SyntaxError("invalid JSON string token");
   }
@@ -56,13 +56,14 @@ function assertNoDuplicates(source, decodeKey) {
   const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
   function stringToken(decode = true) {
     const start = index;
+    let hasEscape = false;
     if (source[index] !== '"') fail("expected JSON string");
     index += 1;
     while (index < source.length) {
       const char = source[index];
       if (char === '"') {
         index += 1;
-        return decode ? decodeKey(source.slice(start, index)) : undefined;
+        return decode ? decodeKey(source.slice(start, index), hasEscape) : undefined;
       }
       if (char === "\\") {
         index += 1;
@@ -126,6 +127,14 @@ function assertNoDuplicates(source, decodeKey) {
 
 const referenceDecoder = (token) => JSON.parse(token);
 
+// Use the manual fast path only when the scanner already knows the key has no
+// escapes. Escaped tokens fall back to the native decoder to avoid the slower
+// character-by-character escape path; the scanner supplies this bit without a
+// second pass over the token.
+function hybridDecoder(token, hasEscape = token.includes("\\\\")) {
+  return hasEscape ? referenceDecoder(token) : decodeJsonString(token, false);
+}
+
 function verifyDecoderSemantics() {
   const tokens = [
     '"plain"',
@@ -139,6 +148,7 @@ function verifyDecoderSemantics() {
   ];
   for (const token of tokens) {
     assert.equal(decodeJsonString(token), referenceDecoder(token));
+    assert.equal(hybridDecoder(token), referenceDecoder(token));
   }
   // Deterministic differential corpus over arbitrary UTF-16 code units. JSON.stringify
   // escapes controls and lone surrogates while preserving valid surrogate pairs.
@@ -165,6 +175,7 @@ function verifyDecoderSemantics() {
   ]) {
     assert.throws(() => assertNoDuplicates(text, referenceDecoder), SyntaxError);
     assert.throws(() => assertNoDuplicates(text, decodeJsonString), SyntaxError);
+    assert.throws(() => assertNoDuplicates(text, hybridDecoder), SyntaxError);
   }
   for (const text of [
     '{"a":1,"b":{"x":2},"c":[{"y":3}]}',
@@ -172,6 +183,7 @@ function verifyDecoderSemantics() {
   ]) {
     assertNoDuplicates(text, referenceDecoder);
     assertNoDuplicates(text, decodeJsonString);
+    assertNoDuplicates(text, hybridDecoder);
     JSON.parse(text);
   }
 }
@@ -223,6 +235,10 @@ const results = cases.map(({ name, input, iterations }) => {
     assertNoDuplicates(text, decodeJsonString);
     JSON.parse(text);
   }, input, iterations, rounds);
+  const hybridMs = measure((text) => {
+    assertNoDuplicates(text, hybridDecoder);
+    JSON.parse(text);
+  }, input, iterations, rounds);
   return {
     name,
     utf8_bytes: Buffer.byteLength(input, "utf8"),
@@ -231,6 +247,8 @@ const results = cases.map(({ name, input, iterations }) => {
     json_parse_key_preflight_median_ms: Number(referenceMs.toFixed(6)),
     manual_decoder_preflight_median_ms: Number(optimizedMs.toFixed(6)),
     manual_vs_reference_speedup: Number((referenceMs / optimizedMs).toFixed(2)),
+    hybrid_decoder_preflight_median_ms: Number(hybridMs.toFixed(6)),
+    hybrid_vs_reference_speedup: Number((referenceMs / hybridMs).toFixed(2)),
   };
 });
 process.stdout.write(JSON.stringify({
