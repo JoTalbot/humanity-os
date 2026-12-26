@@ -24,7 +24,10 @@ connection and repeatedly:
 4. Commits before retaining the IDs in its process-local result.
 
 The parent verifies complete, unique claims and durable database state after
-all workers exit. It reports per-worker claim counts, their spread, total
+all workers exit. Process startup is inside the same cleanup guard as result
+collection: if a later child fails to start, only successfully started children
+are joined/terminated and the result queue is closed. A focused regression
+simulates a second-child startup failure and verifies cleanup of the first. It reports per-worker claim counts, their spread, total
 productive transactions, empty polls, busy retries, and maximum worker elapsed
 time. WAL and DELETE journal modes are both supported.
 
