@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 
 MAX_SNAPSHOT_ROWS = 10_000
+MAX_SNAPSHOT_ID_BYTES = 1_048_576
 MAX_PAGE_SIZE = 100
 MAX_TTL_SECONDS = 900
 
@@ -65,6 +66,9 @@ def create_snapshot(
     ids = tuple(_exact_text(item, "resource_id") for item in resource_ids)
     if len(set(ids)) != len(ids):
         raise ValueError("duplicate_resource_id")
+    id_payload_bytes = sum(len(item.encode("utf-8")) for item in ids)
+    if id_payload_bytes > MAX_SNAPSHOT_ID_BYTES:
+        raise ValueError("snapshot_id_bytes_limit")
     if snapshot_id is None:
         snapshot_id = secrets.token_urlsafe(18)
     snapshot_id = _exact_text(snapshot_id, "snapshot_id", 128)
