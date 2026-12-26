@@ -1,4 +1,5 @@
 """Regression tests for the synthetic receiver negative-lookup finality probe."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -12,16 +13,24 @@ _PATH = (
     / "benchmarks"
     / "probe_outbox_negative_lookup_finality.py"
 )
-_SPEC = importlib.util.spec_from_file_location("outbox_negative_lookup_finality_probe", _PATH)
+
+_SPEC = importlib.util.spec_from_file_location(
+    "outbox_negative_lookup_finality_probe", _PATH
+)
+
 assert _SPEC is not None and _SPEC.loader is not None
+
 probe = importlib.util.module_from_spec(_SPEC)
+
 sys.modules[_SPEC.name] = probe
+
 _SPEC.loader.exec_module(probe)
 
 Consistency = probe.Consistency
-LookupEvidence = probe.LookupEvidence
-classify_lookup = probe.classify_lookup
 
+LookupEvidence = probe.LookupEvidence
+
+classify_lookup = probe.classify_lookup
 
 @pytest.fixture
 def evidence() -> LookupEvidence:
@@ -42,14 +51,14 @@ def evidence() -> LookupEvidence:
         minimum_receipt_retention_seconds=100,
     )
 
-
-def test_negative_lookup_is_final_only_after_all_bounded_delays(evidence: LookupEvidence) -> None:
+def test_negative_lookup_is_final_only_after_all_bounded_delays(
+    evidence: LookupEvidence,
+) -> None:
     decision = classify_lookup(evidence)
     assert decision.state == "proven_not_applied"
     assert decision.finality_horizon_seconds == 17
     assert decision.may_replay_same_key
     assert not decision.manual_review_required
-
 
 def test_age_lower_bound_must_reach_finality_horizon(evidence: LookupEvidence) -> None:
     decision = classify_lookup(
@@ -58,14 +67,14 @@ def test_age_lower_bound_must_reach_finality_horizon(evidence: LookupEvidence) -
     assert decision.state == "negative_not_final"
     assert not decision.may_replay_same_key
 
-
-def test_receipt_must_still_be_inside_minimum_retention(evidence: LookupEvidence) -> None:
+def test_receipt_must_still_be_inside_minimum_retention(
+    evidence: LookupEvidence,
+) -> None:
     decision = classify_lookup(
         LookupEvidence(**{**evidence.__dict__, "age_upper_bound_seconds": 100})
     )
     assert decision.state == "negative_after_retention"
     assert not decision.may_replay_same_key
-
 
 def test_unknown_consistency_never_authorizes_replay(evidence: LookupEvidence) -> None:
     decision = classify_lookup(
@@ -74,14 +83,16 @@ def test_unknown_consistency_never_authorizes_replay(evidence: LookupEvidence) -
     assert decision.state == "negative_not_authoritative"
     assert not decision.may_replay_same_key
 
-
-def test_missing_receipt_retention_never_authorizes_replay(evidence: LookupEvidence) -> None:
+def test_missing_receipt_retention_never_authorizes_replay(
+    evidence: LookupEvidence,
+) -> None:
     decision = classify_lookup(
-        LookupEvidence(**{**evidence.__dict__, "minimum_receipt_retention_seconds": None})
+        LookupEvidence(
+            **{**evidence.__dict__, "minimum_receipt_retention_seconds": None}
+        )
     )
     assert decision.state == "receipt_retention_unknown"
     assert not decision.may_replay_same_key
-
 
 @pytest.mark.parametrize(
     ("result", "expected"),
@@ -95,10 +106,11 @@ def test_non_negative_lookup_outcomes_fail_closed(
     result: str,
     expected: str,
 ) -> None:
-    decision = classify_lookup(LookupEvidence(**{**evidence.__dict__, "result": result}))
+    decision = classify_lookup(
+        LookupEvidence(**{**evidence.__dict__, "result": result})
+    )
     assert decision.state == expected
     assert not decision.may_replay_same_key
-
 
 def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
     evidence: LookupEvidence,
@@ -116,7 +128,6 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
     assert decision.state == "receipt_unverified"
     assert not decision.may_replay_same_key
     assert decision.manual_review_required
-
 
 @pytest.mark.parametrize(
     ("expected_digest", "observed_digest", "expected_state"),
@@ -149,7 +160,6 @@ def test_exact_receipt_rejects_missing_malformed_or_mismatching_digests(
     assert not decision.may_replay_same_key
     assert decision.manual_review_required
 
-
 def test_caller_controlled_matching_digests_do_not_reconcile_receipt(
     evidence: LookupEvidence,
 ) -> None:
@@ -170,7 +180,6 @@ def test_caller_controlled_matching_digests_do_not_reconcile_receipt(
     assert not decision.may_replay_same_key
     assert decision.manual_review_required
 
-
 def test_conflicting_receipt_is_not_gated_by_negative_consistency(
     evidence: LookupEvidence,
 ) -> None:
@@ -187,8 +196,9 @@ def test_conflicting_receipt_is_not_gated_by_negative_consistency(
     assert not decision.may_replay_same_key
     assert decision.manual_review_required
 
-
-def test_linearizable_lookup_cannot_claim_replication_lag(evidence: LookupEvidence) -> None:
+def test_linearizable_lookup_cannot_claim_replication_lag(
+    evidence: LookupEvidence,
+) -> None:
     invalid = LookupEvidence(
         **{
             **evidence.__dict__,
@@ -198,7 +208,6 @@ def test_linearizable_lookup_cannot_claim_replication_lag(evidence: LookupEviden
     )
     with pytest.raises(ValueError, match="cannot declare replication lag"):
         classify_lookup(invalid)
-
 
 @pytest.mark.parametrize(
     ("field", "value", "error"),
@@ -218,14 +227,14 @@ def test_invalid_bounds_and_durations_are_rejected(
     with pytest.raises(error):
         classify_lookup(LookupEvidence(**{**evidence.__dict__, field: value}))
 
-
-def test_unauthenticated_lookup_never_authorizes_replay(evidence: LookupEvidence) -> None:
+def test_unauthenticated_lookup_never_authorizes_replay(
+    evidence: LookupEvidence,
+) -> None:
     decision = classify_lookup(
         LookupEvidence(**{**evidence.__dict__, "authenticated": False})
     )
     assert decision.state == "lookup_unauthenticated"
     assert not decision.may_replay_same_key
-
 
 @pytest.mark.parametrize(
     ("field", "value", "expected"),
@@ -249,7 +258,6 @@ def test_lookup_must_bind_exact_persisted_key_and_scope(
     assert not decision.may_replay_same_key
     assert decision.manual_review_required
 
-
 def test_positive_receipt_still_requires_exact_key_and_scope_binding(
     evidence: LookupEvidence,
 ) -> None:
@@ -264,7 +272,6 @@ def test_positive_receipt_still_requires_exact_key_and_scope_binding(
     )
     assert decision.state == "lookup_key_mismatch"
     assert not decision.may_replay_same_key
-
 
 def test_unknown_consistency_value_fails_closed(evidence: LookupEvidence) -> None:
     decision = classify_lookup(
