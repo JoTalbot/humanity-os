@@ -459,7 +459,7 @@ def test_workspace_export_fails_closed_on_unversioned_table_schema_change(tmp_pa
         connection.execute("ALTER TABLE knowledge ADD COLUMN future_secret TEXT")
 
     with pytest.raises(ValueError, match="Unsupported knowledge schema"):
-        KnowledgeStore(database).export_workspace()
+        store.export_workspace()
 
 
 
@@ -1247,6 +1247,7 @@ def test_workspace_export_fails_closed_on_damaged_authorship_history(tmp_path, d
         },
     )
     assert created.status_code == 201, created.text
+    store = KnowledgeStore(database)
 
     with sqlite3.connect(database) as connection:
         if damage == "missing_v5_marker":
