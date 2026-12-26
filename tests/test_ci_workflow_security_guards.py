@@ -428,3 +428,34 @@ def test_yaml_merge_keys_preserve_nested_step_environment_and_reject_duplicates(
     )
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _load_workflow(duplicate)
+
+
+def test_yaml_merge_sequence_uses_yaml_precedence_without_losing_other_defaults() -> None:
+    """A merge sequence keeps YAML's first-map precedence and all non-overridden keys."""
+    workflow = (
+        "base: &base\\n"
+        "  timeout-minutes: 5\\n"
+        "  cancel-in-progress: false\\n"
+        "override: &override\\n"
+        "  timeout-minutes: 10\\n"
+        "  queue: max\\n"
+        "jobs:\\n"
+        "  audit:\\n"
+        "    <<: [*override, *base]\\n"
+    )
+    document = _load_workflow(workflow)
+    audit = document["jobs"]["audit"]
+    assert audit == {
+        "timeout-minutes": 10,
+        "cancel-in-progress": False,
+        "queue": "max",
+    }
+
+    duplicate = workflow.replace(
+        "    <<: [*override, *base]\\n",
+        "    <<: [*override, *base]\\n"
+        "    timeout-minutes: 20\\n"
+        "    timeout-minutes: 30\\n",
+    )
+    with pytest.raises(AssertionError, match="duplicate mapping keys"):
+        _load_workflow(duplicate)
