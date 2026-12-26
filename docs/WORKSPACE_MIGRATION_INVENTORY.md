@@ -512,3 +512,12 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - These indexes support tenant-bounded filtering and ordering; they do not replace SQL workspace predicates or personal-private authorship checks.
 - Added `tests/test_memory_workspace_indexes.py` for fresh initialization and migration reapplication to an existing workspace database.
 - This performance improvement does not close Issue #42. Non-owner `/v1/*` remains fail-closed and loopback-only operation remains enforced.
+
+
+## Private authorship actor-kind enforcement — 2026-12-23
+
+A security review found that three private-parent write adapters compared only `resource_authorship.actor_id` with the requesting principal ID. Because human and service identities are validated in separate tables, their identifier strings are not a sufficient identity check by themselves.
+
+The claim graph, claim-assessment, and evidence-assessment adapters now include `actor_kind = 'human'` in the private-parent authorship join. A service-authored private record therefore cannot be treated as human-authored if a service ID and a human principal ID happen to have the same text.
+
+Regression coverage is in `tests/test_assessment_workspace_matrix.py::test_private_parent_authorship_must_be_human_not_service_id_collision`. It exercises all three adapters and asserts that denied writes create no assessment rows. This is a narrow adapter hardening result, not completion of the entire 0.3c acceptance matrix. The non-owner `/v1/*` gate, loopback-only boundary, and collaborator-disabled state remain unchanged.
