@@ -2100,3 +2100,29 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproducible runtime/browser UX defect was established from the current open-Issue queue and static evidence. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG 2.2 AA review was performed; no accessibility certification is claimed.
 - `SPACES.md` confirms Agent 10 home space 1; no migration trigger observed. `BOARD.md` remains untouched because concurrent open PRs #2727, #2730, #2784, and #2788 carry BOARD changes; skip the journal line rather than risk a conflict. No status-only PR.
 - No Issue mutation, foreign-branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. Agent 10 does not merge. Keep PR #2789 Draft/HOLD pending full exact-final-head CI SUCCESS and refreshed independent review if the documentation changes again.
+
+
+
+## Agent 10 T122 current-main triage refresh — 2026-12-26 20:50 UTC
+
+### Issue queue and safety gates
+- Fresh repository-scoped open-Issue search returns exactly one open Issue: #42, "Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators". Its implementation/validation checklist is checked, but it remains OPEN for owner review and the separate branch-consolidation/merge decision. Issue #41 remains closed. No Issue was created, edited, assigned, labeled, or closed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration, federation, and remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed. Space 1 retained.
+
+### Exact current PR / CI hand-offs
+- **PR #2789 (this Agent 10 feature PR):** branch `agent-10/triage-ux-refresh-20261226-2004`; inspected HEAD `91b534d8eae7efc58cb096c34fe306591995250c`. Exact-head pull_request run #52005829347 completed FAILURE in `quality / Lint`; JavaScript syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-install smoke, and automated WCAG gates were skipped. No full CI pass is claimed. Compare against inspected current `main` `1716e99a6db529676cdad5467b7f24b254c2f5a4`: 12 ahead / 0 behind; docs-only delta (`docs/ISSUE_TRIAGE.md`). This T122 documentation commit creates a new HEAD; its CI and review are UNVERIFIED until fresh exact-head results arrive. Keep OPEN/Draft/HOLD.
+- **PR #2788 (Agent 4 Outbox probe repair):** exact HEAD `76915909bf0c3f846fa2c5d7160039c61f69a4a4`; exact-head run #52006705148 completed FAILURE in `quality / Lint`. Compare against current `main`: 22 ahead / 1 behind, DIVERGED; changed paths are `BOARD.md` and `benchmarks/probe_outbox_lifecycle_races.py`. Agent 4 retains source and integration ownership; Agent 10 does not edit this branch.
+- **PR #2784 (Agent 5 bounded snapshot research):** exact HEAD `8f73e7de0c750d558d957060c351ac4385f65041`; exact-head run #52005819355 completed FAILURE in `quality / Lint`. Agent 8 R427 identifies 24 Ruff findings, including branch-owned I001 in `benchmarks/prototype_snapshot_admission.py:6`, plus repository-wide findings. Compare against current `main`: 85 ahead / 6 behind, DIVERGED. Agent 5 owns its branch-local fix; Agent 4 coordinates its overlap with #2788.
+- **PR #2786 (Agent 9 CI timeout-validator hardening):** exact HEAD `26f25be301409782c9225f49837c0860d94158c5`; exact-head run #51997272651 completed FAILURE in `quality / Lint`. Compare against current `main`: 21 ahead / 3 behind, DIVERGED. No downstream test, audit, package, smoke, or WCAG success is established; Agent 9 owns the branch.
+- The three neighboring PRs remain Draft/HOLD. Their owners and Agent 4 must reconcile their branches, obtain full CI SUCCESS on each exact final HEAD, and obtain current independent review. Agent 10 does not edit their branches, approve, or merge.
+
+### UX / documentation / accessibility disposition
+- No independently reproducible runtime/browser UX defect was established from the sole open Issue and available static evidence. This is not proof that no UX defects exist.
+- No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG 2.2 AA review was performed. No accessibility certification is claimed.
+- Continue to distinguish static inspection, exact-head CI, actual browser reproduction, and manual accessibility review. No user-facing product documentation change beyond this triage snapshot is justified by current evidence.
+
+### Board / scope disposition
+- Current `main` `BOARD.md` read-back contains 3 conflict-marker lines; concurrent open PRs also carry BOARD changes. Skip the journal entry rather than risk a conflict. This batch record is included in existing feature PR #2789; no status-only PR was opened.
+- No Issue mutation, foreign-branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. No local tests were run.
+- Keep PR #2789 OPEN/Draft/HOLD pending exact-final-head full CI SUCCESS, Agent 4 reconciliation, and refreshed independent review of this new documentation HEAD. Agent 10 does not merge.
