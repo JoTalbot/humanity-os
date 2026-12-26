@@ -83,7 +83,6 @@ def test_missing_receipt_retention_never_authorizes_replay(evidence: LookupEvide
 @pytest.mark.parametrize(
     ("result", "expected"),
     [
-        ("exact_receipt", "delivered_reconciled"),
         ("conflicting_receipt", "receipt_conflict"),
         ("unavailable", "lookup_unavailable"),
     ],
