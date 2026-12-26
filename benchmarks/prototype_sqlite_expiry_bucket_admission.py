@@ -323,6 +323,76 @@ class SQLiteExpiryBucketAdmission:
                 connection.rollback()
                 raise
 
+
+    def audit_consistency(self) -> dict[str, int]:
+        """Compare every persisted quota bucket with reservation-derived totals.
+
+        This is an explicit, read-only integrity audit, not part of the bounded
+        admission hot path. It detects plausible under/over-count drift without
+        silently repairing the ledger.
+        """
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            try:
+                expected: dict[tuple[str, int], list[int]] = {}
+                reservation_count = 0
+                for reservation in connection.execute(
+                    """
+                    SELECT principal_id, rows, id_bytes, expires_at
+                    FROM snapshot_bucket_reservations
+                    """
+                ):
+                    principal_id = reservation["principal_id"]
+                    rows = reservation["rows"]
+                    id_bytes = reservation["id_bytes"]
+                    expires_at = reservation["expires_at"]
+                    if (
+                        type(principal_id) is not str or not principal_id
+                        or type(rows) is not int or rows < 0
+                        or type(id_bytes) is not int or id_bytes < 0
+                        or type(expires_at) is not int or expires_at < 0
+                    ):
+                        raise ValueError("corrupt_bucket_ledger")
+                    reservation_count += 1
+                    for scope in (GLOBAL_SCOPE, self._scope(principal_id)):
+                        totals = expected.setdefault((scope, expires_at), [0, 0, 0])
+                        totals[0] += 1
+                        totals[1] += rows
+                        totals[2] += id_bytes
+
+                actual: dict[tuple[str, int], list[int]] = {}
+                for bucket in connection.execute(
+                    """
+                    SELECT scope, expires_at, snapshots, rows, id_bytes
+                    FROM snapshot_quota_buckets
+                    """
+                ):
+                    scope = bucket["scope"]
+                    expires_at = bucket["expires_at"]
+                    values = (bucket["snapshots"], bucket["rows"], bucket["id_bytes"])
+                    if (
+                        type(scope) is not str or not scope
+                        or type(expires_at) is not int or expires_at < 0
+                        or any(type(value) is not int or value < 0 for value in values)
+                        or values[0] == 0
+                    ):
+                        raise ValueError("corrupt_bucket_ledger")
+                    key = (scope, expires_at)
+                    if key in actual:
+                        raise ValueError("corrupt_bucket_ledger")
+                    actual[key] = list(values)
+
+                if actual != expected:
+                    raise ValueError("corrupt_bucket_ledger")
+                connection.commit()
+                return {
+                    "reservations": reservation_count,
+                    "buckets": len(actual),
+                }
+            except Exception:
+                connection.rollback()
+                raise
+
     def usage(self, *, now: int) -> dict[str, int]:
         if type(now) is not int or not 0 <= now <= MAX_SQLITE_INTEGER:
             raise ValueError("invalid_now")
