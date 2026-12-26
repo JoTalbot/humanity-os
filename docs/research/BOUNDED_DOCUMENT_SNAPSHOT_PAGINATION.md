@@ -49,3 +49,9 @@ The additional byte budget closes a gap in a row-count-only bound: 10,000 identi
 ## Limits
 
 Synthetic in-memory Python model only. It does not execute production SQLite queries, migrations, routes, ACL checks, or multi-process storage. HMAC key handling and manifest persistence are illustrative. No latency, memory, or production capacity claim is made.
+
+## SQLite WAL implications (source-backed)
+
+SQLite WAL readers retain the database snapshot established when their read transaction starts. A long-running reader can prevent a checkpoint from advancing past pages still needed by that reader; WAL also relies on shared-memory coordination and is not supported across hosts on a network filesystem. Therefore the production creation path should materialize the ordered ID manifest in one short read transaction and close it before returning the first HTTP response. Subsequent page requests should use short independent reads for current authorization/visibility checks rather than retaining the original transaction. This reduces long-reader checkpoint pressure, but does not make the manifest a content snapshot or make a local WAL database suitable for multi-host shared storage.
+
+Sources: [SQLite isolation](https://www.sqlite.org/isolation.html) documents WAL snapshot isolation; [SQLite WAL](https://www.sqlite.org/wal.html) documents checkpoint behavior, same-host coordination, and the effect of long-running readers.
