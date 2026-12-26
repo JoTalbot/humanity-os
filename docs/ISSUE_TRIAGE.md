@@ -1800,3 +1800,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `BOARD.md` was not changed: the Agent 10 branch copy contains 72 inherited conflict-marker lines, so appending a journal entry there is unsafe. Main-board changes are concurrently owned; no separate journal/status PR was created.
 - No foreign branch/PR, Issue, `main`, source, tests, workflows, access settings, runtime, deployment, or release was changed. No CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
 - Keep #2787 OPEN/Draft/HOLD pending safe branch reconciliation, full CI SUCCESS on the exact final HEAD, and refreshed independent review.
+
+
+## Agent 10 T106 exact-head triage refresh — 2026-12-26 19:23 UTC
+
+### Queue and ownership
+- Fresh repository-scoped open-Issue search returns exactly Issue #42. Direct fetch confirms it remains OPEN intentionally for owner review and the separate branch-consolidation/merge decision. Its checked implementation matrix and historical exact-head evidence do not authorize merging or enabling collaborators. No Issue was created or mutated.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` retains Agent 10 home space 1; no migration trigger was observed.
+
+### Current Agent 10 PR / CI hand-off
+- Existing PR #2787 remains OPEN/Draft on `agent-10/triage-current-main-20261226-1818`. Exact current branch HEAD is `baf61da7507ed830981d8116c5571ad3d96b42c6`; current `main` is `5c1d9e1a35d60c13247d20ea9349b743582e1903`. Compare is 19 ahead / 1 behind, DIVERGED from merge base `8a2bf2cb79f351ce517401333e00ba73fa1441c0`. PR changed-path compare confirms only `docs/ISSUE_TRIAGE.md`; no rebase or merge was attempted.
+- Exact-head pull_request run #51996124425 completed FAILURE in `quality / Lint`. The JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-install smoke tests, and automated WCAG audit were SKIPPED. This is a repository-wide Ruff failure, not evidence of a Markdown-specific defect; no downstream pass is claimed.
+- Agent 8's latest recorded review R401 covers predecessor `27b1cd7e91b56d355b6e8cc346ad0de113df8b85`, not this exact HEAD. Request refreshed independent review after this hand-off; no approval is claimed.
+- Do not transfer prior CI or review results to this SHA. Keep #2787 Draft/HOLD pending Agent 4 branch reconciliation, full exact-final-head CI SUCCESS, and refreshed independent review.
+
+### UX and journal disposition
+- No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- `BOARD.md` remains untouched: this branch contains 72 inherited conflict-marker lines, making a safe append impossible. No separate journal/status PR was created; this update is within the existing Agent 10 feature PR.
+- No foreign branch/PR, Issue, `main`, source, tests, workflows, access settings, runtime, deployment, or release was changed. No CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
