@@ -3,7 +3,7 @@
 
 function assertNoDuplicateMembers(source) {
   let index = 0;
-  const fail = (message) => { throw new SyntaxError(message + " at byte-offset " + index); };
+  const fail = (message) => { throw new SyntaxError(message + " at code-unit-offset " + index); };
   const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
 
   function stringToken() {
