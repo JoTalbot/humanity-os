@@ -76,7 +76,7 @@ def run_once(row_count: int, page_size: int, visibility_ratio: float) -> dict[st
 
 
 def benchmark_case(
-    row_count: int, page_size: int, visibility_ratio: float, repeats: int = 5
+    row_count: int, page_size: int, visibility_ratio: float, repeats: int = 30
 ) -> dict[str, int | float]:
     if type(repeats) is not int or not 1 <= repeats <= 100:
         raise ValueError("repeats must be between 1 and 100")
@@ -109,7 +109,7 @@ def main() -> None:
     parser.add_argument("--rows", nargs="+", type=int, default=[1_000, 10_000])
     parser.add_argument("--page-sizes", nargs="+", type=int, default=[25, 50, 100])
     parser.add_argument("--visibility", nargs="+", type=float, default=[1.0, 0.5, 0.1, 0.01, 0.0])
-    parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument("--repeats", type=int, default=30)
     args = parser.parse_args()
     results = [
         benchmark_case(rows, size, ratio, args.repeats)
