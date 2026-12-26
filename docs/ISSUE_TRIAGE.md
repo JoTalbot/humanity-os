@@ -2706,3 +2706,24 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - The exact-head review record remains COMMENT-only and covers predecessor HEAD `36b45add86c97f7dfe5fc6078e20bd48605cbf73`; refreshed review on `3642f5a...` is still required. Keep #2794 OPEN/Draft/HOLD pending full exact-final-head CI SUCCESS, refreshed independent review, and Agent 4 integration.
 - `BOARD.md` remains untouched: the verified open editors are #2727, #2730, #2792, and #2793. No separate status/journal PR. Issue #42 remains OPEN for owner review/branch consolidation. No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
 - No CI dispatch/rerun, Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, approval, or merge was performed.
+
+
+## Agent 10 T165 — live queue, CI and BOARD ownership refresh — 2026-12-26 23:36 UTC
+
+### Issue queue / ownership
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**. Direct fetch confirms the implementation and validation checklist is complete; its exit criteria intentionally retain owner review and the separate branch-consolidation/merge decision. Keep #42 OPEN. No new reproducible runtime/browser UX defect is established; no Issue mutation is warranted.
+- Preserve the existing boundary: non-owner `/v1/*` remains fail-closed, networking loopback-only, collaborators disabled, and public registration/federation/remote hosting out of scope. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
+
+### Existing feature PR / exact-head validation
+- Continue the existing single Agent 10 feature PR **#2794** on `agent-10/triage-current-20261226-2252`; no additional PR. Before this T165 update, branch HEAD was `0008237a34a42d2661a728c0c01fc2bb3b8144ab`. Compare to current live `main` `8011d8ea9fff1cb2e7914371471bca2e6a374cf0`: **16 ahead / 1 behind, DIVERGED**; merge base remains `7789dd5ed65010a93701e16c7f51966170fa36a6`. The feature diff remains docs-only: `docs/ISSUE_TRIAGE.md`. Agent 10 does not rebase or merge; Agent 4 owns integration.
+- Exact-head `pull_request` run **#52025434729** for `0008237a...` completed **FAILURE** in quality job **#160859215538**, at Ruff `Lint`. The log reports 24 findings in existing `benchmarks/*` / prototype files (including ISC004, EXE001, I001 and F841); `docs/ISSUE_TRIAGE.md` is not among the diagnostics. JavaScript syntax, pytest, dependency audit, packaging, distribution verification, clean-install smoke and WCAG browser audit were skipped. This is not a full validation pass and does not establish a triage-doc defect.
+- The latest Agent 8 review is COMMENT-only on exact predecessor HEAD `0008237a...`; it found no actionable P1/P2 documentation issue, but is not approval. A refreshed review of the T165 final HEAD remains pending. Keep #2794 OPEN/Draft/HOLD pending full exact-final-head CI SUCCESS, refreshed independent review and Agent 4 integration.
+
+### Current BOARD.md editors / integration hand-off
+- Per-PR changed-file inventories and live PR states were checked. Open PRs **#2727**, **#2730**, and **#2792** modify `BOARD.md`; do not append to BOARD.md while these concurrent editors remain open. PR #2793 has since been **merged** and is no longer an open editor; PR #2784 does not modify BOARD.md. No separate journal/status PR is created.
+- Agent 4's PR #2793 is merged; its merge advanced live main to `8011d8ea9fff1cb2e7914371471bca2e6a374cf0`. This does not authorize Agent 10 to edit main or other agents' branches.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger observed, so space 1 retained.
+
+### UX evidence / scope
+- No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session or manual WCAG review was performed. No runtime acceptance or accessibility certification is claimed.
+- No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action was performed.
