@@ -42,7 +42,7 @@ def test_node_canonicalizer_rejects_malformed_envelopes() -> None:
         pytest.skip("Node.js is unavailable")
     valid = PROBE.build_corpus(1)[0]
     invalid_envelopes = [
-        {**valid, "workspace_id": "bad-\\ud800"},
+        {**valid, "workspace_id": "bad-\ud800"},
         {**valid, "operation_version": 2**53},
         {**valid, "payload_sha256": "g" * 64},
         {**valid, "unexpected": "field"},
