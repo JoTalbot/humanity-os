@@ -496,14 +496,16 @@ conformance certification; manual review remains deferred.
 The shared MemoryStore authorship-history guard validates the migration-ledger
 shape before reading its version/name pairs. A workspace-era database with a
 missing `name` column, unreadable ledger, or invalid version value is denied
-with `PermissionError`; SQLite parsing errors must not escape as raw storage
+with `PermissionError`; SQLite parsing errors and `OverflowError` from converting
+non-finite REAL versions (for example positive infinity) must not escape as raw
 exceptions or trigger legacy compatibility fallback. A genuinely pre-workspace
 owner-local database with no durable identity markers and no migration ledger
 retains its existing compatibility path.
 
 The existing FTS5 parity probe creates a version-only migration ledger after
 DocumentStore initialization and asserts that both the production search path
-and the candidate path fail closed. This change normalizes that damaged-ledger
+and the candidate path fail closed. A focused probe regression also inserts a
+non-finite REAL migration version and verifies it is normalized to `PermissionError`. This change normalizes that damaged-ledger
 failure; it does not accept any additional store adapter or complete T4.
 Exact-final-head CI and independent review remain required. Preserve non-owner
 `/v1/*` denial, loopback-only networking, and disabled collaborator access.
