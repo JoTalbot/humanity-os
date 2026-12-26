@@ -1,3 +1,13 @@
+## T78 queue refresh — 2026-12-26 14:19 UTC
+
+- PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
+- Issue queue remains #42 as the only known open Issue in the last repository-scoped search; #41 is closed. Direct #42 body confirms all listed implementation/validation checkboxes are checked, while the issue intentionally remains open for owner review and a separate branch-consolidation/merge decision. No collaborator enablement or authorization change is implied.
+- The latest coordination record still assigns T4 to Agent 3 as in-progress. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+- Latest open-PR snapshot still includes Agent 6 #2710, Agent 3 #2706/#2707/#2709, Agent 9 #2701, and Agent 5 #2702 as open draft PRs. T77's commit-scoped CI evidence applies only to the exact SHAs recorded there; no new exact-head CI lookup was completed in this refresh. Treat any changed HEAD as UNVERIFIED until its own Actions run is confirmed.
+- PR #2716's automated Codex review did not complete and the connector reported review usage limits. This is unavailable review evidence, not a code finding, approval, or independent review.
+- No independently reproducible runtime UX defect was established. No local tests, manual browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Home space 1 retained per `SPACES.md`; no migration. No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, merge by Agent 10, `main` change, or runtime/access/deployment/release action. T2 production Outbox remains BLOCKED.
+
 # Issue triage, UX and documentation queue
 
 ## T77 evidence refresh — 2026-12-26 14:12 UTC
