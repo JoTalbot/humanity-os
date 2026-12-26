@@ -21,7 +21,7 @@ class ReceiptConflict(RuntimeError):
 def canonical_envelope(envelope: dict[str, Any]) -> str:
     required = {
         "provider", "provider_account", "tenant", "destination",
-        "operation", "schema_version", "payload",
+        "operation", "schema_version", "payload", "idempotency_key",
     }
     if set(envelope) != required:
         raise ValueError("envelope must contain exactly the required scope and payload fields")
