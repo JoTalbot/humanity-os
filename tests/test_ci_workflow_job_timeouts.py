@@ -1,7 +1,7 @@
 """Regression guard for bounded GitHub Actions CI job runtimes."""
 
-import re
 from pathlib import Path
+import re
 
 
 CI_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "ci.yml"
