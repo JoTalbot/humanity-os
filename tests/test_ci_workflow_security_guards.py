@@ -114,6 +114,8 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
     assert "actions/checkout@" not in publish
     assert "actions/download-artifact@" in publish
     assert "sha256sum --check SHA256SUMS" in publish
+    write_grants = re.findall(r"(?m)^      contents:\\s*write\\s*$", workflow)
+    assert len(write_grants) == 1, "contents: write must be granted to exactly one job"
 
 
 def test_ci_cancels_only_superseded_runs_and_release_queues_candidates() -> None:
@@ -136,3 +138,13 @@ def test_branch_pruning_workflow_remains_read_only() -> None:
     assert "git push" not in workflow
     assert "git branch -D" not in workflow
     assert "git update-ref -d" not in workflow
+    destructive_api_patterns = (
+        r"(?i)--method\\s+DELETE\\b",
+        r"(?i)-X\\s+DELETE\\b",
+        r"(?i)method\\s*=\\s*['\"]DELETE['\"]",
+        r"(?i)requests\\.delete\\s*\\(",
+    )
+    for pattern in destructive_api_patterns:
+        assert not re.search(pattern, workflow), (
+            f"branch audit must not call destructive API methods: {pattern}"
+        )
