@@ -1021,7 +1021,7 @@ async function verifyDocumentLibraryFilters() {
   await type.selectOption("text");
   if (await page.locator("#documents-list article").count() !== 2) throw new Error("TXT/Markdown filter did not include both supported text extensions.");
   await query.fill("no-such-file");
-  await page.locator("#documents-list").getByText("No documents match these filters.", { exact: true }).waitFor();
+  await page.locator("#documents-list").getByText("No documents match these filters on this page.", { exact: true }).waitFor();
   if (await page.locator("#documents-list article").count() !== 0) throw new Error("Combined filename/type filters retained non-matching documents.");
   await query.fill("");
   await type.selectOption("all");
