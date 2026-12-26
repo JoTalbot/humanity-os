@@ -51,7 +51,7 @@ def _worker(
     failures: list[str] = []
     barrier.wait(timeout=60)
     base_time = int(time.time())
-    for index in range(operations):
+    for _ in range(operations):
         started = time.perf_counter()
         try:
             store.reserve(
@@ -85,6 +85,7 @@ def run_benchmark(workers: int, operations: int, timeout: float, journal_mode: s
             actual_mode = connection.execute(
                 f"PRAGMA journal_mode={journal_mode.upper()}"
             ).fetchone()[0]
+        keeper = sqlite3.connect(database, timeout=timeout)
         barrier = context.Barrier(workers)
         results = context.Queue()
         processes = [
@@ -116,14 +117,14 @@ def run_benchmark(workers: int, operations: int, timeout: float, journal_mode: s
         ]
         wal_path = Path(str(database) + "-wal")
         wal_bytes_before_checkpoint = wal_path.stat().st_size if wal_path.exists() else 0
-        with closing(sqlite3.connect(database, timeout=timeout)) as connection:
-            checkpoint = connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-            journal_integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
-            persisted = connection.execute(
-                "SELECT COUNT(*), COALESCE(SUM(rows), 0), COALESCE(SUM(id_bytes), 0) "
-                "FROM snapshot_admission_reservations"
-            ).fetchone()
+        checkpoint = keeper.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+        journal_integrity = keeper.execute("PRAGMA integrity_check").fetchone()[0]
+        persisted = keeper.execute(
+            "SELECT COUNT(*), COALESCE(SUM(rows), 0), COALESCE(SUM(id_bytes), 0) "
+            "FROM snapshot_admission_reservations"
+        ).fetchone()
         wal_bytes_after_checkpoint = wal_path.stat().st_size if wal_path.exists() else 0
+        keeper.close()
 
         return {
             "result": "PASS" if not failures and journal_integrity == "ok" else "DEGRADED",
