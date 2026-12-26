@@ -19,7 +19,7 @@ The probe binds the following fields into deterministic UTF-8 JSON (sorted keys,
 
 `event_id`, `attempt_id`, `operation_id`, `operation_version`, `workspace_id`, `payload_sha256`, `authorization_revision`, and `claim_token_digest`.
 
-The model validates positive integer versions (rejecting booleans), non-empty identifiers, and lowercase 64-character SHA-256 hex digests. It stores the accepted fingerprint before any duplicate can be classified as idempotent. The claim token itself is not stored in this synthetic envelope, only its digest.
+The model validates exact runtime scalar types before hashing or map lookup: all identifiers/revisions/digests must be non-empty strings, the version must be a positive exact integer (booleans rejected), and digests must be lowercase 64-character SHA-256 hex. Malformed objects fail closed without mutating ledger state. It stores the accepted fingerprint before any duplicate can be classified as idempotent. The claim token itself is not stored in this synthetic envelope, only its digest.
 
 ## State-machine rules
 
@@ -32,7 +32,7 @@ The model validates positive integer versions (rejecting booleans), non-empty id
 
 ## Regression and probe coverage
 
-`tests/test_outbox_claim_event_equivocation.py` covers exact redelivery after revocation, seven immutable-field mutations under a reused event ID, distinct event IDs for one attempt, canonical serialization stability, malformed digests, boolean-as-integer rejection, and repeated rejected claims.
+`tests/test_outbox_claim_event_equivocation.py` covers exact redelivery after revocation, seven immutable-field mutations under a reused event ID, distinct event IDs for one attempt, canonical serialization stability, malformed digests, boolean-as-integer rejection, wrong runtime scalar types (including unhashable IDs and non-string digests), non-envelope inputs, and repeated rejected claims.
 
 Run:
 
