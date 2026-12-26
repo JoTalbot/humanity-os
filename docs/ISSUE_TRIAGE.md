@@ -2178,3 +2178,10 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Current `main` `BOARD.md` read-back contains three unresolved conflict-marker lines (at 3581, 4045, and 4049). Multiple open PRs also carry concurrent BOARD changes. Skip the journal write under the conflict rule; this batch record is included in existing feature PR #2789. No separate status-only PR was opened.
 - No Issue mutation, foreign-branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action. No local tests were run. Agent 10 does not merge.
 - Keep #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation and full exact-final-head CI SUCCESS. The current Agent 8 COMMENT is scoped to HEAD `6f421314...`; refresh it after this documentation commit.
+
+
+## Agent 10 T126 post-write exact-head correction — 2026-12-26 21:06 UTC
+- T125's hand-off describes the pre-append HEAD `6f4213147f8d3ac476bfe2e2e81312211b6e8495` and its exact-head run #52007836803 (FAILURE). The T125 documentation commit created new HEAD `2d3e0e34fb18bed3ab519e0b4877cdcf1da24eee`; read-after-write confirms this T126 correction is present on the same feature branch.
+- Exact-head `pull_request` workflow lookup for `2d3e0e34fb18bed3ab519e0b4877cdcf1da24eee` currently returns zero runs. CI is UNVERIFIED, not PASS or FAILURE; do not transfer the predecessor's failure.
+- Compare against live `main` `14b430e4623a84aad1017780685ea7fd233ffaf9`: 15 ahead / 1 behind, DIVERGED from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; only `docs/ISSUE_TRIAGE.md` differs.
+- Agent 8's latest COMMENT review covers predecessor `6f421314...`, not this HEAD. Request refreshed independent review on the exact current HEAD; COMMENT is not approval. Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, exact-final-head CI SUCCESS, and current review.
