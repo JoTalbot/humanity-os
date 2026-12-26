@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import platform
 import sqlite3
 import statistics
@@ -230,8 +231,8 @@ def main() -> None:
         parser.error("--workers values must be between 1 and 32")
     if not 1 <= args.operations <= 10_000:
         parser.error("--operations must be between 1 and 10000")
-    if args.timeout <= 0:
-        parser.error("--timeout must be positive")
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("--timeout must be finite and positive")
     reports = [
         run_benchmark(workers, args.operations, args.timeout, args.journal_mode)
         for workers in args.workers
