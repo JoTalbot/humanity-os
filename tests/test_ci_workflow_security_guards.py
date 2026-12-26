@@ -1,0 +1,94 @@
+"""Fail-closed security regression guards for GitHub Actions workflows."""
+
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = {
+    name: ROOT / ".github" / "workflows" / filename
+    for name, filename in {
+        "ci": "ci.yml",
+        "release": "release.yml",
+        "branch-audit": "prune-branches.yml",
+    }.items()
+}
+
+
+def _job_block(workflow: str, job: str, next_job: str | None = None) -> str:
+    """Extract a top-level Actions job without adding a YAML parser dependency."""
+    start = re.search(rf"(?m)^  {re.escape(job)}:\s*$", workflow)
+    assert start, f"missing {job} job"
+    end = (
+        re.search(r"(?m)^  [a-zA-Z0-9_-]+:\s*$", workflow[start.end() :])
+        if next_job
+        else None
+    )
+    if next_job:
+        assert end and workflow[start.end() :].startswith(f"  {next_job}:")
+        return workflow[start.start() : start.end() + end.start()]
+    return workflow[start.start() :]
+
+
+def test_every_github_action_uses_an_immutable_commit_pin() -> None:
+    """Prevent mutable tags/branches from entering CI, release, or audit workflows."""
+    for name, path in WORKFLOWS.items():
+        text = path.read_text(encoding="utf-8")
+        references = re.findall(r"(?m)^\s*uses:\s*([^\s#]+)", text)
+        assert references, f"{name} workflow must declare its actions"
+        for reference in references:
+            assert re.search(r"@[0-9a-f]{40}$", reference), (
+                f"{name} workflow action is not pinned to a full commit SHA: {reference}"
+            )
+
+
+def test_every_checkout_disables_persisted_credentials() -> None:
+    """Checkout must not leave the workflow token in the repository git config."""
+    for name, path in WORKFLOWS.items():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        checkout_indexes = [
+            index
+            for index, line in enumerate(lines)
+            if re.match(r"\s*uses:\s*actions/checkout@", line)
+        ]
+        assert checkout_indexes, f"{name} workflow must explicitly declare checkout"
+        for index in checkout_indexes:
+            stanza = "\n".join(lines[index : index + 7])
+            assert re.search(r"(?m)^\s+persist-credentials:\s*false\s*$", stanza), (
+                f"{name} checkout must set persist-credentials: false"
+            )
+
+
+def test_release_write_token_is_confined_to_artifact_publisher() -> None:
+    """Only the artifact-only publish job may receive contents: write."""
+    workflow = WORKFLOWS["release"].read_text(encoding="utf-8")
+    validate = _job_block(workflow, "validate", "publish")
+    publish = _job_block(workflow, "publish")
+
+    assert re.search(r"(?m)^    permissions:\n      contents: read\s*$", validate)
+    assert "contents: write" not in validate
+    assert re.search(r"(?m)^    permissions:\n      actions: read\n      contents: write\s*$", publish)
+    assert "actions/checkout@" not in publish
+    assert "actions/download-artifact@" in publish
+    assert "sha256sum --check SHA256SUMS" in publish
+
+
+def test_ci_cancels_only_superseded_runs_and_release_queues_candidates() -> None:
+    """CI may replace stale validation; release publication must preserve candidates."""
+    ci = WORKFLOWS["ci"].read_text(encoding="utf-8")
+    release = WORKFLOWS["release"].read_text(encoding="utf-8")
+
+    assert "cancel-in-progress: true" in ci
+    assert "queue: max" in release
+    assert "cancel-in-progress: true" not in release
+
+
+def test_branch_pruning_workflow_remains_read_only() -> None:
+    """The branch audit must not gain ref-write capabilities or deletion commands."""
+    workflow = WORKFLOWS["branch-audit"].read_text(encoding="utf-8")
+
+    assert re.search(r"(?m)^  contents: read\s*$", workflow)
+    assert re.search(r"(?m)^  pull-requests: read\s*$", workflow)
+    assert "contents: write" not in workflow
+    assert "git push" not in workflow
+    assert "git branch -D" not in workflow
+    assert "git update-ref -d" not in workflow
