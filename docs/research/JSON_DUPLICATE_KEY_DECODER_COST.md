@@ -125,3 +125,6 @@ The default benchmark now also measures duplicate-key preflight rejection at two
 Both inputs contain exactly 50,000 object members. Their rejection timings are reported separately for reference, manual, and hybrid preflight decoders. Native `JSON.parse` is intentionally not presented as a comparable duplicate-rejection baseline because it accepts duplicate object names and keeps the last value. The short `--smoke` path remains unchanged; `--list-workloads` exposes the two cases and their expected duplicate positions without timing.
 
 These are synthetic fail-fast/late-fail probes. Results are process-local measurements, not controlled memory/RSS evidence, production traffic distributions, or latency guarantees. No production adoption or safe object-size limit is inferred.
+
+
+Each duplicate-position fixture is first checked against all three preflight decoder variants (each must reject with a duplicate-member error) and native `JSON.parse` (must accept the syntactically valid document). The report exposes `duplicate_position_fixtures` (eight assertions for the two full-run cases); the bounded smoke run reports zero because it intentionally omits these expensive cases.
