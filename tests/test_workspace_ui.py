@@ -606,3 +606,28 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
+
+
+def test_agent_run_history_filters_loaded_records_locally_and_resets_on_workspace_change(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="agent-run-query"' in html
+    assert 'id="agent-run-status"' in html
+    assert 'id="clear-agent-run-filters"' in html
+    assert 'id="agent-run-count"' in html
+    assert "function updateAgentRunStatusOptions(items)" in script
+    assert "function getFilteredAgentRuns()" in script
+    assert "function renderAgentRuns()" in script
+    assert "function resetAgentRunFilters()" in script
+    assert "run.agent_id,run.tool_name,run.status,run.started_at,run.id,run.error_code" in script
+    assert "agentRunItems.filter(run=>" in script
+    assert 'api("/v1/agents/runs?limit=30")' in script
+    assert '$("#agent-run-query").addEventListener("input",renderAgentRuns)' in script
+    assert '$("#agent-run-status").addEventListener("change",renderAgentRuns)' in script
+    assert '$("#clear-agent-run-filters").addEventListener("click"' in script
+    assert "resetAgentRunFilters();" in script
+    assert "latest 30" in html
