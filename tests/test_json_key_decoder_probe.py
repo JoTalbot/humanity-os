@@ -98,10 +98,15 @@ def test_json_key_decoder_memory_probe_reports_live_set_snapshot() -> None:
         timeout=30,
     )
     report = json.loads(completed.stdout)
-    assert report["benchmark"] == "synthetic JSON duplicate-key retained-key memory snapshot"
+    assert report["benchmark"] == "synthetic JSON duplicate-key retained-key memory comparison"
     assert report["object_member_count"] == 50_000
     assert report["json_bytes"] > 0
-    assert report["decoder"] == "hybrid"
-    assert report["during_scan_heap_used_bytes"] > 0
-    assert report["during_scan_rss_bytes"] > 0
-    assert report["caveat"].startswith("single snapshot, not peak RSS")
+    assert report["measurement"].startswith("sequential same-process snapshots")
+    assert report["caveat"].startswith("three sequential same-process snapshots")
+    variants = {item["decoder"]: item for item in report["variants"]}
+    assert set(variants) == {"reference", "manual", "hybrid"}
+    for item in variants.values():
+        assert item["object_member_count"] == 50_000
+        assert item["during_scan_heap_used_bytes"] > 0
+        assert item["during_scan_rss_bytes"] > 0
+        assert item["post_scan_gc_heap_used_bytes"] > 0
