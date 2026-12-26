@@ -139,6 +139,29 @@ def test_notes_page_sort_is_local_and_resets_on_workspace_change(tmp_path):
     assert 'renderList($("#notes-list"),items' in script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
 
 
+
+def test_notes_visibility_filter_is_local_and_resets_on_workspace_change(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="note-visibility-filter"' in html
+    assert '<option value="all">All visibility levels</option>' in html
+    assert '<option value="private">Private</option>' in html
+    assert '<option value="shared">Shared</option>' in html
+    assert '<option value="public">Public</option>' in html
+    assert "const visibility=\$("#note-visibility-filter").value" in script
+    assert 'notesPageItems.filter(note=>visibility==="all"||note.visibility===visibility)' in script
+    assert 'notesPageItems=[];\$("#note-sort").value="recent";\$("#note-visibility-filter").value="all";renderNotesPage();' in script
+    assert 'notesPageItems.length+" loaded"' in script
+    renderer = script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
+    assert "api(" not in renderer
+    assert '\$("#note-visibility-filter").addEventListener("change",renderNotesPage)' in script
+
+
 def test_notes_search_ignores_stale_out_of_order_responses(tmp_path):
     from pathlib import Path
 
