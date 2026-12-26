@@ -433,3 +433,16 @@ access disabled.
 The ClaimAssessmentStore and EvidenceAssessmentStore authorship-integrity guards described above were integrated through PR #2163 on 2026-12-25. The PR's exact source HEAD was `e245c6682c098a1c9be2311451ba4ec39e9da4cc`; exact-head CI run `51742830972` completed successfully. Both create paths check the exact version-5 migration marker and authorship registry before parent lookup, then hold an immediate SQLite write transaction across the assessment and authorship inserts. A missing or invalid marker, missing registry, or unsuccessful authorship insert prevents the write from committing. Four focused regressions cover both stores against missing-registry and invalid-marker states and compare complete assessment/authorship snapshots before and after denial.
 
 This integration evidence applies only to the two assessment create/write boundaries. It does not accept assessment reads, other derived-resource producers, all Store adapters, or the complete T4 matrix. The connector-only batch did not run local pytest or Ruff. Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and collaborator access disabled.
+
+
+## Evidence freshness and current-main status — 2026-12-26
+
+The historical PR inventory and T4 matrix above were last substantively refreshed against a 2026-12-24 snapshot. They are retained as historical evidence and must not be read as a complete description of the current default branch. The current-main ref was checked at `afbb8463078731334f73aa7d3434d4a311d8e443` on 2026-12-26 for this documentation update.
+
+- A branch-local implementation, a merged narrow guard, or a green CI run on an earlier commit is not, by itself, acceptance evidence for the complete resource/store matrix.
+- Re-evaluate each resource and operation family against the exact current-main source and tests before changing its state to accepted. Record the exact source/test SHA, exact-head CI result, and independent review for each accepted slice.
+- Keep unresolved or unverified rows **pending / not accepted**. Do not infer that the absence of a listed PR from this historical inventory means the relevant current-main path is unprotected; inspect the current source before making a behavioral claim.
+- The non-owner `/v1/*` deny gate, loopback-only boundary, and disabled collaborator access remain release constraints. This documentation refresh does not enable collaborators, alter authorization behavior, or certify the full T4 matrix.
+- WCAG 2.2 AA manual review remains deferred by owner decision; automated audit results must be tied to the exact tested commit and must not be described as manual certification.
+
+This section updates evidence provenance only. It does not mark any store adapter accepted and does not replace the resource-by-resource current-main audit.
