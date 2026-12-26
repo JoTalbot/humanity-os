@@ -99,6 +99,7 @@ def measure_node(raw: str, repeats: int) -> dict[str, float | int]:
     wall_times: list[float] = []
     scanner_times: list[float] = []
     rss_values: list[int] = []
+    heap_values: list[int] = []
     expected = '"k0":-1' not in raw
 
     for _ in range(repeats):
@@ -119,12 +120,14 @@ def measure_node(raw: str, repeats: int) -> dict[str, float | int]:
             raise AssertionError("Node parser returned an unexpected acceptance result")
         scanner_times.append(float(result["elapsed_ms"]))
         rss_values.append(int(result["rss_bytes"]))
+        heap_values.append(int(result["heap_used_bytes"]))
 
     return {
         "process_p50_ms": round(statistics.median(wall_times), 4),
         "process_p95_ms": round(p95(wall_times), 4),
         "scanner_p50_ms": round(statistics.median(scanner_times), 4),
         "rss_bytes": int(statistics.median(rss_values)),
+        "heap_used_bytes": int(statistics.median(heap_values)),
     }
 
 
@@ -154,6 +157,7 @@ def run_benchmark(sizes: list[int], repeats: int = 3) -> dict[str, Any]:
         "limitations": [
             "flat synthetic objects only",
             "Node RSS includes runtime startup, not incremental peak allocation",
+            "Node heap-used is a post-parse snapshot, not peak heap allocation",
             "Python tracemalloc excludes native/interpreter allocations",
             "Node wall time includes process startup; Python timing is in-process",
             "no transport, concurrency, database, or endpoint workload is modeled",
