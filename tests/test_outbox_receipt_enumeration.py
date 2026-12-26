@@ -160,7 +160,8 @@ def test_structural_limits_are_checked_before_json_encoding(monkeypatch):
     assert verify([too_many], page_size=2).reason == "page_contract"
 
     oversized_id = page(0, None, None, ["x" * 1024], total=1, complete=True)
-    assert verify([oversized_id], max_receipt_id_chars=32).reason == "invalid_receipt_id"
+    result = verify([oversized_id], max_receipt_id_chars=32)
+    assert result.reason == "invalid_receipt_id"
 
     oversized_cursor = page(
         0, None, "c" * 1024, ["r1"], total=2, complete=False
