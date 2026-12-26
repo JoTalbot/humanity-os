@@ -574,7 +574,10 @@ def test_knowledge_updates_create_immutable_revision_history(tmp_path):
     assert revisions[0]["change_reason"] == "updated via API"
 
 
-@pytest.mark.parametrize("damage", ["missing_v5_marker", "renamed_v5_marker"])
+@pytest.mark.parametrize(
+    "damage",
+    ["missing_v5_marker", "renamed_v5_marker", "malformed_ledger_without_name_column"],
+)
 def test_knowledge_reads_fail_closed_when_authorship_history_is_damaged(tmp_path, damage):
     database = tmp_path / f"knowledge-authorship-{damage}.sqlite3"
     client = TestClient(create_app(str(database)))
@@ -590,12 +593,21 @@ def test_knowledge_reads_fail_closed_when_authorship_history_is_damaged(tmp_path
             cursor = connection.execute(
                 "DELETE FROM schema_migrations WHERE version = 5"
             )
-        else:
+            assert cursor.rowcount == 1
+        elif damage == "renamed_v5_marker":
             cursor = connection.execute(
                 "UPDATE schema_migrations SET name = ? WHERE version = 5",
                 ("damaged_resource_authorship_registry",),
             )
-        assert cursor.rowcount == 1
+            assert cursor.rowcount == 1
+        else:
+            connection.execute("DROP TABLE schema_migrations")
+            connection.execute(
+                "CREATE TABLE schema_migrations(version TEXT PRIMARY KEY)"
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version) VALUES ('5')"
+            )
 
     def snapshot():
         with sqlite3.connect(database) as connection:
