@@ -768,7 +768,7 @@ class DocumentStore:
                         chunk_count, status, created_at FROM documents"""
         clauses = ["workspace_id = ?"]
         params: list[object] = [workspace_id]
-        if cursor:
+        if cursor is not None:
             created_at, record_id = self._decode_list_cursor(
                 cursor, workspace_id=workspace_id, principal_id=principal_id,
             )
