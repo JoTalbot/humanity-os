@@ -116,19 +116,19 @@ def test_ci_timeout_guard_rejects_duplicate_explicit_keys_with_merge_keys() -> N
 
 
 def test_ci_timeout_guard_rejects_non_string_job_identifiers() -> None:
-    workflow = "jobs:\\n  7:\\n    timeout-minutes: 10\\n"
+    workflow = "jobs:\n  7:\n    timeout-minutes: 10\n"
     with pytest.raises(AssertionError, match="identifiers"):
         _ci_job_timeouts(workflow)
 
 
 def test_ci_timeout_guard_rejects_unhashable_mapping_keys() -> None:
     workflow = (
-        "jobs:\\n"
-        "  quality:\\n"
-        "    timeout-minutes: 20\\n"
-        "  ? [unhashable, key]\\n"
-        "  :\\n"
-        "    timeout-minutes: 10\\n"
+        "jobs:\n"
+        "  quality:\n"
+        "    timeout-minutes: 20\n"
+        "  ? [unhashable, key]\n"
+        "  :\n"
+        "    timeout-minutes: 10\n"
     )
     with pytest.raises(AssertionError, match="valid YAML"):
         _ci_job_timeouts(workflow)
