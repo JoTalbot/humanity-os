@@ -38,3 +38,8 @@ This probe compares canonicalization of already-materialized objects (Python dic
 ## Unicode normalization is not implicit
 
 The focused regression now compares two visually equivalent but byte-distinct workspace identifiers: NFC `café` (U+00E9) and its NFD spelling (`e` + U+0301). Both Python and Node must preserve each input sequence exactly, emit matching canonical JSON and SHA-256 within each runtime pair, and produce different bytes/digests across the two forms. This pins the protocol rule: canonicalization sorts object keys and serializes values, but does not apply NFC/NFD normalization. Callers that want normalized identifiers must normalize before the protocol boundary under a separately versioned application rule; silently normalizing inside only one runtime would change identity and signatures.
+
+
+## Explicit Unicode scalar edge fixtures
+
+The deterministic corpus now has a focused boundary regression for formatting and scalar values that are easy to miss in randomized sampling: DEL/C1 controls, soft hyphen, combining grapheme joiner, Arabic letter mark, zero-width joiner, bidi isolates, variation selector, an embedded U+FEFF, Unicode noncharacters, a private-use scalar, a regional-indicator flag, a ZWJ emoji sequence, and U+10FFFF. These are valid Unicode scalar values (the noncharacters are still scalar values); lone surrogates remain rejected. The test compares exact canonical UTF-8 JSON and SHA-256 from Python and Node for every fixture. This strengthens boundary coverage but is not exhaustive Unicode proof.
