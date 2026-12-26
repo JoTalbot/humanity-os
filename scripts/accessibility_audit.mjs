@@ -1154,6 +1154,13 @@ async function verifyNotesVisibilityFilter() {
   const titles = () => page.locator("#notes-list article .item-title").allTextContents();
   const overviewCount = await page.locator("#note-count").textContent();
   const notesCount = page.locator("#notes-count");
+  if (await filter.inputValue() !== "all") throw new Error("Notes visibility filter did not default to All.");
+  if (JSON.stringify(await titles()) !== JSON.stringify(["Private note", "Shared note", "Public note"])) {
+    throw new Error("The initial All visibility state did not show every loaded note.");
+  }
+  if ((await notesCount.textContent()) !== "3 visible · 3 loaded") {
+    throw new Error("The initial Notes count did not reflect all loaded records.");
+  }
   await filter.selectOption("shared");
   if (JSON.stringify(await titles()) !== JSON.stringify(["Shared note"])) throw new Error("Shared visibility filter returned unexpected Notes.");
   if ((await notesCount.textContent()) !== "1 visible · 3 loaded") throw new Error("Notes count did not reflect the shared filter.");
