@@ -236,7 +236,11 @@ for (const decoder of [referenceDecoder, decodeJsonString, hybridDecoder]) {
   );
 }
 // The explicit scanner policy is stricter than native parsing on this boundary.
+// Check both arrays-only and alternating array/object documents with native parsing.
+assert.doesNotThrow(() => JSON.parse(nestedContainers(MAX_NESTING_DEPTH)));
 assert.doesNotThrow(() => JSON.parse(nestedContainers(MAX_NESTING_DEPTH + 1)));
+assert.doesNotThrow(() => JSON.parse(nestedMixedContainers(MAX_NESTING_DEPTH)));
+assert.doesNotThrow(() => JSON.parse(nestedMixedContainers(MAX_NESTING_DEPTH + 1)));
 
 function makeFlat(count, escaped = false) {
   return "{" + Array.from({ length: count }, (_, i) => {
@@ -312,6 +316,7 @@ process.stdout.write(JSON.stringify({
   differential_string_tokens: 2056,
   scalar_token_fixtures: 14,
   max_nesting_depth: MAX_NESTING_DEPTH,
+  nesting_boundary_fixtures: 16,
   statistic: "median per-parse wall time; process-local, non-isolated",
   results,
 }, null, 2) + "\n");
