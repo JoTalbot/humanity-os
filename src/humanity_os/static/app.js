@@ -6,7 +6,7 @@ function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();notesPageItems=[];$("#note-sort").value="recent";$("#note-kind-filter").value="all";renderNotesPage();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -172,12 +172,14 @@ async function exportNotesAsMarkdown(){
 let notesQuery=null;let notesCursorStack=[null];let notesNextCursor=null;let notesLoadGeneration=0;let notesPageItems=[];
 function renderNotesPage(){
  const sort=$("#note-sort").value;
- const items=notesPageItems.slice();
+ const kind=$("#note-kind-filter").value;
+ const items=notesPageItems.filter(note=>kind==="all"||note.kind===kind);
  const byTitle=(a,b)=>String(a.title||"").localeCompare(String(b.title||""),undefined,{numeric:true,sensitivity:"base"});
  const byKind=(a,b)=>String(a.kind||"").localeCompare(String(b.kind||""),undefined,{numeric:true,sensitivity:"base"})||byTitle(a,b);
  if(sort==="title-asc")items.sort(byTitle);
  else if(sort==="title-desc")items.sort((a,b)=>byTitle(b,a));
  else if(sort==="kind-asc")items.sort(byKind);
+ $("#notes-filter-count").textContent="Showing "+items.length+" of "+notesPageItems.length+" loaded notes.";
  renderList($("#notes-list"),items,"No matching notes.",note=>{
   const card=itemCard(note.title,note.content,note.kind+" · "+note.visibility+" · revision "+note.revision+" · "+note.id);
   const actions=element("div","item-actions");
@@ -741,6 +743,7 @@ $("#note-history-close").addEventListener("click",()=>{invalidateNoteHistory();$
 $("#note-history-filter").addEventListener("input",renderNoteHistory);
 $("#note-search").addEventListener("input",()=>{$("#clear-note-search").disabled=!$("#note-search").value;window.clearTimeout(statusTimeout);statusTimeout=window.setTimeout(()=>loadNotes().catch(error=>notify(error.message,true)),220);});
 $("#note-sort").addEventListener("change",renderNotesPage);
+$("#note-kind-filter").addEventListener("change",renderNotesPage);
 $("#clear-note-search").addEventListener("click",()=>{$("#note-search").value="";notesCursorStack=[null];notesQuery=null;$("#note-search").dispatchEvent(new Event("input",{bubbles:true}));$("#note-search").focus();});
 $("#export-notes").addEventListener("click",()=>exportNotesAsMarkdown());
 $("#refresh-notes").addEventListener("click",()=>loadNotes().catch(error=>notify(error.message,true)));
