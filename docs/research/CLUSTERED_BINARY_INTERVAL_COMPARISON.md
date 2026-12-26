@@ -25,11 +25,12 @@ The Bayesian posterior marginalizes over a discrete \`mu\` grid and the stated I
 - Independent source groups: 10, 20, 40.
 - ICC: 0.1, 0.3.
 - Cluster sizes: balanced (8 rows per source) and unequal (repeating 4, 8, 16), independent of latent prevalence.
-- 100 outer repetitions per scenario; 25 bootstrap repetitions per outer sample.
+- 80 outer repetitions per scenario by default; 25 bootstrap repetitions per outer sample.
+- The recorded independent 100-repetition reproduction below is historical analysis using SciPy beta quantiles, not execution of the committed probe or its capped default.
 - 36 scenarios, deterministic seeds, standard-library-only implementation.
-- Conservative work estimate: 60,480,000 under the 100,000,000 cap.
+- Conservative default work estimate: 97,536,000 under the 100,000,000 cap.
 
-The budget includes both hierarchical posterior grids for every outer sample: 31 mean-prevalence points × 3 low-ICC values plus 31 × 6 broad-ICC values (279 likelihood evaluations per group), in addition to cluster generation and bootstrap row visits. At 25 bootstrap replicates, 165 outer repetitions estimate 99,792,000 operations; 166 estimate 100,396,800 and must be rejected by the cap.
+The budget includes both hierarchical posterior grids for every outer sample: 31 mean-prevalence points × 3 low-ICC values plus 31 × 6 broad-ICC values (279 likelihood evaluations per group), in addition to cluster generation and bootstrap row visits. It also includes the four worst-case beta quantiles used by the Clopper-Pearson and Jeffreys intervals. Each quantile performs 64 bisection evaluations; each regularized-beta evaluation performs at most 200 continued-fraction iterations. This charges 4 × 64 × 200 = 51,200 additional work units per scenario/outer sample. The quantile term is charged once per scenario rather than once per group because the pooled row count is used. At 25 bootstrap replicates, 82 outer repetitions estimate 99,974,400 operations; 83 estimate 101,193,600 and must be rejected by the cap. The default is therefore 80 outer repetitions (97,536,000 estimated work units).
 
 Run:
 
@@ -72,7 +73,7 @@ Ranges below are minimum and maximum empirical coverage across the 12 scenarios 
 
 Zero-positive outer-sample fractions ranged from 8–71% at 1% prevalence, 0–17% at 5%, and 0% at 30%.
 
-Each scenario has 100 outer repetitions, so the maximum binomial Monte Carlo standard error is 5 percentage points. These results remain exploratory and do not establish nominal coverage or real-world calibration.
+The recorded independent reproduction has 100 outer repetitions per scenario, so its maximum binomial Monte Carlo standard error is 5 percentage points. The committed probe now defaults to 80 repetitions under its stricter work cap (maximum MCSE about 5.6 percentage points). These results remain exploratory and do not establish nominal coverage or real-world calibration.
 
 ## Interpretation
 
@@ -84,4 +85,4 @@ Each scenario has 100 outer repetitions, so the maximum binomial Monte Carlo sta
 
 ## Limitations
 
-Synthetic beta-binomial clusters only; no human-labelled or private corpus. The model assumes independent source clusters, correctly specified source grouping, no cross-cluster annotator dependence, and cluster sizes independent of latent prevalence. It does not cover informative cluster sizes, source-lineage graph errors, dataset shift, label noise, multiclass metrics, or evaluator policy. The Bayesian method is a coarse grid approximation with two illustrative priors; posterior prior weights and grid resolution require sensitivity analysis. The 100-outer-replicate coverage estimates have substantial Monte Carlo uncertainty. No production behavior, evaluator, API, schema, dependency, workflow, provider, deployment, or release was changed.
+Synthetic beta-binomial clusters only; no human-labelled or private corpus. The model assumes independent source clusters, correctly specified source grouping, no cross-cluster annotator dependence, and cluster sizes independent of latent prevalence. It does not cover informative cluster sizes, source-lineage graph errors, dataset shift, label noise, multiclass metrics, or evaluator policy. The Bayesian method is a coarse grid approximation with two illustrative priors; posterior prior weights and grid resolution require sensitivity analysis. The 100-outer-replicate reported coverage estimates have substantial Monte Carlo uncertainty; the capped executable default uses 80 outer replicates. No production behavior, evaluator, API, schema, dependency, workflow, provider, deployment, or release was changed.

@@ -14,6 +14,9 @@ _PROBE = runpy.run_path(
 )
 BROAD_RHO_PRIOR = _PROBE["BROAD_RHO_PRIOR"]
 MAX_WORK = _PROBE["MAX_WORK"]
+BETA_QUANTILES_PER_SAMPLE = _PROBE["BETA_QUANTILES_PER_SAMPLE"]
+BETA_QUANTILE_BISECTIONS = _PROBE["BETA_QUANTILE_BISECTIONS"]
+BETA_FRACTION_MAX_ITERATIONS = _PROBE["BETA_FRACTION_MAX_ITERATIONS"]
 beta_quantile = _PROBE["beta_quantile"]
 binomial_intervals = _PROBE["binomial_intervals"]
 estimate_work = _PROBE["estimate_work"]
@@ -54,16 +57,24 @@ def test_hierarchical_interval_is_bounded_and_prior_sensitive():
     assert low != broad
 
 
-def test_default_work_estimate_fits_cap_and_larger_bootstrap_does_not():
-    default = estimate_work((10, 20, 40), 3, 2, 2, 100, 25)
-    larger = estimate_work((10, 20, 40), 3, 2, 2, 100, 60)
-    assert default == 60_480_000
+def test_default_work_estimate_includes_all_beta_quantile_iterations():
+    default = estimate_work((10, 20, 40), 3, 2, 2, 80, 25)
+    larger = estimate_work((10, 20, 40), 3, 2, 2, 80, 60)
+    assert default == 97_536_000
     assert default <= MAX_WORK
     assert larger > MAX_WORK
-    # Both hierarchical ICC grids run for every outer sample.
-    assert estimate_work((10, 20, 40), 3, 2, 2, 165, 25) == 99_792_000
-    assert estimate_work((10, 20, 40), 3, 2, 2, 166, 25) == 100_396_800
-    assert estimate_work((10, 20, 40), 3, 2, 2, 166, 25) > MAX_WORK
+    # Four quantiles × 64 bisections × at most 200 continued-fraction
+    # iterations are charged once per outer sample, not once per source group.
+    assert (
+        BETA_QUANTILES_PER_SAMPLE
+        * BETA_QUANTILE_BISECTIONS
+        * BETA_FRACTION_MAX_ITERATIONS
+    ) == 51_200
+    # The revised cap boundary includes the quantile work as well as both
+    # hierarchical ICC grids: 82 outer samples fit; 83 must be rejected.
+    assert estimate_work((10, 20, 40), 3, 2, 2, 82, 25) == 99_974_400
+    assert estimate_work((10, 20, 40), 3, 2, 2, 83, 25) == 101_193_600
+    assert estimate_work((10, 20, 40), 3, 2, 2, 83, 25) > MAX_WORK
 
 
 def test_scenario_reports_all_methods_and_zero_event_fraction():

@@ -19,6 +19,9 @@ LOW_RHO_PRIOR = (0.01, 0.05, 0.10)
 BROAD_RHO_PRIOR = (0.01, 0.05, 0.10, 0.20, 0.40, 0.60)
 MU_GRID = tuple(0.005 + index * 0.99 / 30 for index in range(31))
 MAX_WORK = 100_000_000
+BETA_QUANTILES_PER_SAMPLE = 4
+BETA_QUANTILE_BISECTIONS = 64
+BETA_FRACTION_MAX_ITERATIONS = 200
 
 
 def _beta_fraction(a: float, b: float, x: float) -> float:
@@ -30,7 +33,7 @@ def _beta_fraction(a: float, b: float, x: float) -> float:
         d = tiny
     d = 1.0 / d
     h = d
-    for m in range(1, 201):
+    for m in range(1, BETA_FRACTION_MAX_ITERATIONS + 1):
         m2 = 2 * m
         aa = m * (b - m) * x / ((qam + m2) * (a + m2))
         d = 1.0 + aa * d
@@ -80,7 +83,7 @@ def beta_quantile(probability: float, a: float, b: float) -> float:
     if probability == 1.0:
         return 1.0
     lower, upper = 0.0, 1.0
-    for _ in range(64):
+    for _ in range(BETA_QUANTILE_BISECTIONS):
         middle = (lower + upper) / 2.0
         if regularized_beta(middle, a, b) < probability:
             lower = middle
@@ -240,12 +243,18 @@ def estimate_work(
     size_mode_count: int, outer: int, bootstrap: int,
 ) -> int:
     # Worst-case row count is 16G. Count generation, cluster-bootstrap row
-    # visits, and beta-binomial grid likelihood evaluations.
+    # visits, both beta-binomial grids, and every beta-CDF continued-fraction
+    # iteration used by the four binomial interval quantiles per outer sample.
     grid_evaluations = len(MU_GRID) * (len(LOW_RHO_PRIOR) + len(BROAD_RHO_PRIOR))
     per_group = 16 + bootstrap * 17 + grid_evaluations
-    return (
-        sum(groups) * prevalence_count * icc_count
-        * size_mode_count * outer * per_group
+    beta_quantile_work = (
+        BETA_QUANTILES_PER_SAMPLE
+        * BETA_QUANTILE_BISECTIONS
+        * BETA_FRACTION_MAX_ITERATIONS
+    )
+    scenario_count = prevalence_count * icc_count * size_mode_count
+    return scenario_count * outer * (
+        sum(groups) * per_group + beta_quantile_work
     )
 
 
@@ -302,7 +311,7 @@ def main() -> None:
         "--prevalences", default=",".join(map(str, DEFAULT_PREVALENCES))
     )
     parser.add_argument("--icc", default=",".join(map(str, DEFAULT_ICCS)))
-    parser.add_argument("--outer", type=int, default=100)
+    parser.add_argument("--outer", type=int, default=80)
     parser.add_argument("--bootstrap", type=int, default=25)
     parser.add_argument("--seed", type=int, default=20261226)
     args = parser.parse_args()
