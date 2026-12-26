@@ -69,21 +69,33 @@ def run_one(
         elapsed_ms = (time.perf_counter() - started) * 1000
         if result.returncode != 0:
             return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                    "accepted": False, "elapsed_ms": round(elapsed_ms, 3),
+                    "accepted": False, "measurement_outcome": "child-exit-nonzero",
+                    "elapsed_ms": round(elapsed_ms, 3),
                     "error_tail": (result.stderr or result.stdout)[-500:]}
         child = json.loads(result.stdout.strip().splitlines()[-1])
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": child["accepted"], "elapsed_ms": round(elapsed_ms, 3),
-                **child}
+                "accepted": child["accepted"], "measurement_outcome": "child-completed",
+                "elapsed_ms": round(elapsed_ms, 3), **child}
     except subprocess.TimeoutExpired:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": False, "elapsed_ms": 60000, "error_tail": "timeout"}
+                "accepted": False, "measurement_outcome": "subprocess-timeout",
+                "elapsed_ms": 60000, "error_tail": "timeout"}
     except threading.BrokenBarrierError:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": False, "elapsed_ms": 0, "error_tail": "concurrency start barrier broken"}
-    except (OSError, ValueError, UnicodeError, IndexError) as exc:
+                "accepted": False, "measurement_outcome": "start-barrier-failure",
+                "elapsed_ms": 0, "error_tail": "concurrency start barrier broken"}
+    except (ValueError, IndexError, KeyError, TypeError) as exc:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": False, "elapsed_ms": 0, "error_tail": f"harness error: {exc}"}
+                "accepted": False, "measurement_outcome": "child-output-invalid",
+                "elapsed_ms": 0, "error_tail": f"invalid child output: {exc}"}
+    except UnicodeError as exc:
+        return {"runtime": runtime, "case": case_id, "repeat": repeat,
+                "accepted": False, "measurement_outcome": "child-output-decode-error",
+                "elapsed_ms": 0, "error_tail": f"child output decode error: {exc}"}
+    except OSError as exc:
+        return {"runtime": runtime, "case": case_id, "repeat": repeat,
+                "accepted": False, "measurement_outcome": "process-launch-error",
+                "elapsed_ms": 0, "error_tail": f"process launch error: {exc}"}
     finally:
         raw_path.unlink(missing_ok=True)
 
@@ -95,6 +107,16 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
         "accepted_true": 0,
         "accepted_false": 0,
         "acceptance_invalid": 0,
+    }
+    missing_by_execution_outcome = {
+        "child-completed": 0,
+        "child-exit-nonzero": 0,
+        "subprocess-timeout": 0,
+        "start-barrier-failure": 0,
+        "child-output-invalid": 0,
+        "child-output-decode-error": 0,
+        "process-launch-error": 0,
+        "outcome-unclassified": 0,
     }
     for item in results:
         user = item.get("cpu_user_microseconds")
@@ -125,12 +147,17 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
             else "acceptance_invalid"
         )
         missing_by_acceptance[category] += 1
+        outcome = item.get("measurement_outcome")
+        if outcome not in missing_by_execution_outcome:
+            outcome = "outcome-unclassified"
+        missing_by_execution_outcome[str(outcome)] += 1
 
     return {
         "process_cpu": process_cpu,
         "cpu_measurement_count": len(process_cpu),
         "cpu_measurement_missing_count": len(results) - len(process_cpu),
         "cpu_measurement_missing_by_acceptance": missing_by_acceptance,
+        "cpu_measurement_missing_by_execution_outcome": missing_by_execution_outcome,
         "cpu_user_microseconds_total": sum(
             int(item["cpu_user_microseconds"]) for item in process_cpu
         ),
