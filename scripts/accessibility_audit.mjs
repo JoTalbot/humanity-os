@@ -513,9 +513,9 @@ async function verifySourceClipboard() {
   }
 
   const navigationChunks = [
-    { id: "navigation-chunk-1", ordinal: 0, start_offset: 0, end_offset: 8, content: "Passage one" },
-    { id: "navigation-chunk-2", ordinal: 1, start_offset: 8, end_offset: 16, content: "Passage two" },
-    { id: "navigation-chunk-3", ordinal: 2, start_offset: 16, end_offset: 24, content: "Passage three" }
+    { id: "navigation-chunk-1", ordinal: 0, start_offset: 0, end_offset: 11, content: "Passage one" },
+    { id: "navigation-chunk-2", ordinal: 1, start_offset: 11, end_offset: 22, content: "Passage two" },
+    { id: "navigation-chunk-3", ordinal: 2, start_offset: 22, end_offset: 35, content: "Passage three" }
   ];
   let detailRequests = 0;
   await page.route("**/v1/documents/" + createdDocument.id, async route => {
