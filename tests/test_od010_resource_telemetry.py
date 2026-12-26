@@ -243,6 +243,7 @@ def test_run_one_success_reports_child_telemetry_and_removes_raw_file(monkeypatc
     assert observed["raw_bytes"] == b'{"x":1}'
     assert observed["timeout"] == 60
     assert result["accepted"] is True
+    assert result["measurement_outcome"] == "child-completed"
     assert result["peak_rss_bytes"] == 4096
     assert result["cpu_user_microseconds"] == 120
     assert result["cpu_system_microseconds"] == 30
@@ -263,6 +264,7 @@ def test_run_one_timeout_is_a_bounded_rejection_and_cleans_up(monkeypatch):
 
     assert observed["timeout"] == 60
     assert result["accepted"] is False
+    assert result["measurement_outcome"] == "subprocess-timeout"
     assert result["error_tail"] == "timeout"
     assert result["elapsed_ms"] == 60000
     assert not observed["raw_path"].exists()
@@ -282,6 +284,7 @@ def test_run_one_nonzero_child_exit_preserves_context_and_cleans_up(monkeypatch)
     result = _MODULE.run_one("python", "invalid-case", b"{", repeat=1)
 
     assert result["accepted"] is False
+    assert result["measurement_outcome"] == "child-exit-nonzero"
     assert result["error_tail"] == "synthetic parser rejection"
     assert "raw_path" in observed
     assert not observed["raw_path"].exists()
@@ -312,6 +315,7 @@ def test_run_one_broken_start_barrier_does_not_launch_child_and_cleans_up(monkey
     )
 
     assert result["accepted"] is False
+    assert result["measurement_outcome"] == "start-barrier-failure"
     assert result["error_tail"] == "concurrency start barrier broken"
     assert "raw_path" in observed
     assert not observed["raw_path"].exists()
@@ -485,3 +489,54 @@ def test_concurrent_cpu_aggregation_explains_missing_measurement_outcomes():
     )
     assert telemetry["cpu_user_microseconds_total"] == 13
     assert telemetry["cpu_system_microseconds_total"] == 3
+
+
+def test_run_one_classifies_invalid_child_output_and_process_launch_error(monkeypatch):
+    def invalid_output(command, **kwargs):
+        return SimpleNamespace(returncode=0, stdout="not-json\\n", stderr="")
+
+    monkeypatch.setattr(_MODULE.subprocess, "run", invalid_output)
+    invalid = _MODULE.run_one("python", "invalid-output", b'{"x":1}', repeat=0)
+    assert invalid["measurement_outcome"] == "child-output-invalid"
+    assert invalid["accepted"] is False
+
+    def launch_error(command, **kwargs):
+        raise OSError("synthetic executable missing")
+
+    monkeypatch.setattr(_MODULE.subprocess, "run", launch_error)
+    failed = _MODULE.run_one("python", "launch-error", b'{"x":1}', repeat=1)
+    assert failed["measurement_outcome"] == "process-launch-error"
+    assert "synthetic executable missing" in failed["error_tail"]
+
+
+def test_concurrent_cpu_aggregation_classifies_missing_by_execution_stage():
+    results = [
+        {"accepted": True, "measurement_outcome": "child-completed"},
+        {"accepted": False, "measurement_outcome": "child-exit-nonzero"},
+        {"accepted": False, "measurement_outcome": "subprocess-timeout"},
+        {"accepted": False, "measurement_outcome": "start-barrier-failure"},
+        {"accepted": False, "measurement_outcome": "child-output-invalid"},
+        {"accepted": False, "measurement_outcome": "process-launch-error"},
+        {"accepted": False, "measurement_outcome": "future-unrecognized-value"},
+        {
+            "accepted": True,
+            "measurement_outcome": "child-completed",
+            "cpu_user_microseconds": 7,
+            "cpu_system_microseconds": 3,
+        },
+    ]
+
+    telemetry = _MODULE._aggregate_child_cpu(results)
+    by_stage = telemetry["cpu_measurement_missing_by_execution_outcome"]
+
+    assert by_stage == {
+        "child-completed": 1,
+        "child-exit-nonzero": 1,
+        "subprocess-timeout": 1,
+        "start-barrier-failure": 1,
+        "child-output-invalid": 1,
+        "child-output-decode-error": 0,
+        "process-launch-error": 1,
+        "outcome-unclassified": 1,
+    }
+    assert sum(by_stage.values()) == telemetry["cpu_measurement_missing_count"] == 7
