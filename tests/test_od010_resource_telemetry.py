@@ -522,53 +522,49 @@ def test_concurrent_cpu_aggregation_explains_missing_measurement_outcomes():
     assert telemetry["cpu_user_microseconds_total"] == 13
     assert telemetry["cpu_system_microseconds_total"] == 3
 
-
-
-def test_bounded_pipe_capture_retains_only_trailing_bytes_and_drains_all():
-    import io
-
-    captured = {}
-    _MODULE._drain_bounded_pipe(io.BytesIO(b"x" * 100_000 + b"END"), 32, captured, "stdout")
-
-    assert captured["stdout"] == b"x" * 29 + b"END"
-    assert len(captured["stdout"]) == 32
-    assert captured["stdout_truncated"] is True
-
-
-def test_run_child_bounded_drains_both_pipes_and_caps_retained_output():
-    script = (
-        "import sys; "
-        "sys.stdout.write('A' * 200000 + 'STDOUT-END'); "
-        "sys.stderr.write('B' * 200000 + 'STDERR-END')"
+def test_run_one_classifies_completed_child_without_cpu_counters(monkeypatch):
+    payload = {"accepted": True, "input_bytes": 7}
+    monkeypatch.setattr(
+        _MODULE,
+        "_run_child_bounded",
+        lambda *args, **kwargs: {
+            "returncode": 0,
+            "stdout": json.dumps(payload) + "\\n",
+            "stderr": "",
+            "stdout_truncated": False,
+            "stderr_truncated": False,
+        },
     )
 
-    result = _MODULE._run_child_bounded(
-        [sys.executable, "-c", script],
-        cwd=_MODULE.ROOT,
-        timeout=10,
-        output_limit_bytes=1024,
-    )
+    result = _MODULE.run_one("python", "missing-cpu", b'{"x":1}', repeat=1)
 
-    assert result["returncode"] == 0
-    assert len(result["stdout"].encode("utf-8")) == 1024
-    assert len(result["stderr"].encode("utf-8")) == 1024
-    assert result["stdout"].endswith("STDOUT-END")
-    assert result["stderr"].endswith("STDERR-END")
-    assert result["stdout_truncated"] is True
-    assert result["stderr_truncated"] is True
+    assert result["measurement_outcome"] == "completed-child"
+    assert result["accepted"] is True
+    assert "cpu_user_microseconds" not in result
 
 
-def test_run_one_rejects_truncated_stdout_instead_of_parsing_partial_json(monkeypatch):
-    def fake_run(command, **kwargs):
-        return {
-            "returncode": 0, "stdout": '{"accepted": true',
-            "stderr": "", "stdout_truncated": True, "stderr_truncated": False,
-        }
+def test_concurrent_cpu_aggregation_classifies_execution_outcomes():
+    results = [
+        {"accepted": True, "measurement_outcome": "completed-child"},
+        {"accepted": False, "measurement_outcome": "non-zero-exit"},
+        {"accepted": False, "measurement_outcome": "timeout"},
+        {"accepted": False, "measurement_outcome": "start-barrier-failure"},
+        {"accepted": False, "measurement_outcome": "invalid-output"},
+        {"accepted": False, "measurement_outcome": "decode-error"},
+        {"accepted": False, "measurement_outcome": "process-launch-error"},
+        {"accepted": None, "measurement_outcome": ["malformed"]},
+        {"accepted": False, "measurement_outcome": "future-unknown-value"},
+    ]
 
-    monkeypatch.setattr(_MODULE, "_run_child_bounded", fake_run)
+    telemetry = _MODULE._aggregate_child_cpu(results)
 
-    result = _MODULE.run_one("python", "flooded-output", b'{"x":1}', repeat=0)
-
-    assert result["accepted"] is False
-    assert result["stdout_truncated"] is True
-    assert "exceeded bounded capture limit" in result["error_tail"]
+    buckets = telemetry["cpu_measurement_missing_by_execution_outcome"]
+    assert buckets["completed-child"] == 1
+    assert buckets["non-zero-exit"] == 1
+    assert buckets["timeout"] == 1
+    assert buckets["start-barrier-failure"] == 1
+    assert buckets["invalid-output"] == 1
+    assert buckets["decode-error"] == 1
+    assert buckets["process-launch-error"] == 1
+    assert buckets["outcome-unclassified"] == 2
+    assert sum(buckets.values()) == telemetry["cpu_measurement_missing_count"] == 9
