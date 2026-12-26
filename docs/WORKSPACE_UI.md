@@ -28,6 +28,10 @@ Session management is available only through an authenticated browser session, n
 ## Accessibility target
 The interface must conform to WCAG 2.2 AA. Current implementation includes semantic headings and labels, keyboard focus indicators, live status announcements, reduced-motion handling, responsive layouts, and text-only rendering of untrusted source content. These are implementation measures, not proof of conformance. Track the complete automated, keyboard-only, screen-reader, contrast, reflow, focus, and target-size verification in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
+## Agent run history filters and workspace privacy
+
+The Agents workspace filters the latest 30 loaded runs locally by observed status, agent profile, and case-insensitive text across run metadata (including run ID and error code). The count explicitly describes the loaded window; changing filters does not issue another API request. Filter values and run records are cleared immediately when the selected workspace changes, and the visible run cards/count are re-rendered before the next workspace request completes. Request-generation and workspace-selection guards discard stale responses. The browser audit selects a membership ID different from the initial workspace ID when one is available, then holds the next run-list response to verify that prior-workspace cards are already absent.
+
 ## Limitations
 This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Binary PDF/DOCX upload is available from the Documents workspace; files are sent only to the loopback application and are limited to 10 MiB. Account recovery, MFA, multi-user roles, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
 
