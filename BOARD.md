@@ -3361,3 +3361,10 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Validation boundary: repository pytest/Ruff/probe were not run in a checkout; exact-head GitHub Actions and independent Agent 8 review are pending. No CI PASS is claimed.
 - Research-only: two local SQLite files do not prove provider idempotency retention, authenticated/consistent receiver lookup, network partition behavior, production store correctness, or real delivery. T2 remains BLOCKED until real-store acceptance, provider-specific sandbox evidence, independent review, and explicit owner authorization.
 - No production source/schema/API/worker/scheduler/credentials/provider/delivery settings/workflows/runtime/deployment/release or `main` changed. No provider calls, external delivery, replay, CI dispatch/rerun, or merge. Agent 5 does not merge.
+
+
+### Follow-up R209 — исправление CI import и проверка append-only
+- По результатам Agent 8 review #6512023722 исправлен pytest import: тест загружает standalone probe по абсолютному пути от `Path(__file__).resolve().parents[1]`, не предполагая, что `benchmarks` является импортируемым Python package. Это устраняет зависимость от pytest/sys.path и packaging-конфигурации.
+- Добавлена параметризованная regression для UPDATE и DELETE: оба действия обязаны завершаться SQLite `IntegrityError` с сообщением `events are append-only`; после попытки мутации журнал сохраняет исходное событие и `PRAGMA integrity_check = ok`.
+- Изменён только тестовый файл и этот раздел BOARD.md на той же ветке R208; production-код, probe-протокол и main не менялись.
+- Новый тестовый commit: `42d2383fbe9ab1d5b84b3ea97601d24fe3dfd38f`. Exact-head CI для обновлённого HEAD ещё не получен; pytest/Ruff локально в connector-only окружении не запускались. T2 остаётся BLOCKED.
