@@ -19,6 +19,9 @@ LOW_RHO_PRIOR = (0.01, 0.05, 0.10)
 BROAD_RHO_PRIOR = (0.01, 0.05, 0.10, 0.20, 0.40, 0.60)
 MU_GRID = tuple(0.005 + index * 0.99 / 30 for index in range(31))
 MAX_WORK = 100_000_000
+BETA_QUANTILE_COUNT = 4
+BETA_BISECTION_STEPS = 64
+BETA_FRACTION_MAX_STEPS = 400
 
 
 def _beta_fraction(a: float, b: float, x: float) -> float:
@@ -239,10 +242,14 @@ def estimate_work(
     groups: Sequence[int], prevalence_count: int, icc_count: int,
     size_mode_count: int, outer: int, bootstrap: int,
 ) -> int:
-    # Worst-case row count is 16G. Count generation, cluster-bootstrap row
-    # visits, and beta-binomial grid likelihood evaluations.
+    # Work units: row visits, beta-binomial likelihood evaluations, beta-CDF
+    # evaluations. Worst-case row count is 16G; each outer sample evaluates
+    # four beta quantiles (two Clopper-Pearson and two Jeffreys endpoints),
+    # each with 64 CDF bisections. One complete regularized-beta CDF call is
+    # one work unit; its continued fraction is bounded by two 200-step loops.
     grid_evaluations = len(MU_GRID) * (len(LOW_RHO_PRIOR) + len(BROAD_RHO_PRIOR))
-    per_group = 16 + bootstrap * 17 + grid_evaluations
+    beta_cdf_evaluations = BETA_QUANTILE_COUNT * BETA_BISECTION_STEPS
+    per_group = 16 + bootstrap * 17 + grid_evaluations + beta_cdf_evaluations
     return (
         sum(groups) * prevalence_count * icc_count
         * size_mode_count * outer * per_group
