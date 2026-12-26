@@ -58,6 +58,27 @@ classification is layered onto `_run_child_bounded()`; no
 `subprocess.run(capture_output=True)` fallback is reintroduced.
 
 
+## Bounded timeout cleanup and process reaping (R357)
+
+The timeout path now uses `_bounded_terminate_and_reap()` rather than an
+unbounded `process.wait()`. It sends termination, waits with a finite cleanup
+budget, retries termination once if the process handle is not reaped, and
+returns an explicit boolean indicating whether reaping completed. Both the
+direct-child timeout path and the inherited-pipe EOF timeout path use this
+same helper. Reader-thread joins remain individually bounded.
+
+The helper's contract is deliberately narrower than a universal process
+supervisor: it bounds the caller's wait and retry sequence, but an operating
+system may still fail to reap a process within the configured cleanup window.
+In that case the caller still reports `TimeoutExpired`; it does not claim that
+the process was successfully reaped. The tests exercise both successful
+reaping and a synthetic process that never exits, asserting that every wait
+has a finite timeout and that termination is retried exactly once.
+
+No local pytest/Ruff or runtime benchmark was executed in this connector-backed
+batch. Exact-final-head CI remains required. This does not establish a hard
+operating-system cleanup guarantee or a production isolation boundary.
+
 ## Timeout covers inherited pipe lifetime
 
 The timeout budget now covers both direct-child execution and reader completion.
