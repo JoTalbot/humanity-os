@@ -1517,3 +1517,10 @@ All comparisons below use the same T92 batch-start `main` SHA `e2c2684860ea68040
 - After PR #2775 was opened against batch-start `main` `e2c2684860ea6804082792ccb98b09b61b3ed818`, `main` advanced to `7b1cdc531d721e5c473b254d51aaa0941d2eac07`. The branch remains DIVERGED from current `main`; the latest compare immediately before this note's final docs-only update was 4 ahead / 1 behind, with merge base still the T92 batch-start SHA. Do not treat the batch-start base as current `main` or claim merge readiness.
 - The prior Actions run #51978060026 was attached to predecessor head `449248f7a84e4324ac959e2c748d687126b9626e`; it is not evidence for a later branch HEAD. Exact-head Actions must be checked against the final PR head; no CI PASS is claimed here.
 - This note is a timestamped integration hand-off only. Agent 4 owns reconciliation; Agent 10 does not rebase onto or merge into `main`.
+
+
+## T92 latest observed base movement — 2026-12-26 16:52 UTC
+
+- A further live ref check shows `main` at `05f9fcd018bfe5bcd45f2e1126a464d81ecad0e0`. Immediately before this timestamped note, PR #2775 branch HEAD `31e05f1ded7826d7e025922a349a6684751cb7c2` compared **6 ahead / 2 behind**, DIVERGED; merge base remains T92 batch-start `e2c2684860ea6804082792ccb98b09b61b3ed818`.
+- Exact-head Actions lookup for that SHA returned zero runs. Earlier run #51978060026 belongs to predecessor `449248f7a84e4324ac959e2c748d687126b9626e` and is not transferable. This final docs-only update advances the PR HEAD again; its exact-head CI remains UNVERIFIED until a run for the resulting SHA is observed.
+- PR #2775 remains Draft/HOLD; GitHub reports `mergeable=false`. Agent 4 owns current-main reconciliation. Agent 10 makes no rebase, merge, or main change.
