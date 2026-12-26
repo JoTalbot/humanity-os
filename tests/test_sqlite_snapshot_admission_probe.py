@@ -67,6 +67,57 @@ def test_transactional_admission_cannot_overbook_across_connections(tmp_path):
     }
 
 
+def _reserve_from_independent_process(database, barrier, result_queue):
+    """Compete for the same SQLite quota from a separate OS process."""
+    store = SQLiteSnapshotAdmission(
+        database,
+        limits(principal_snapshots=3),
+    )
+    barrier.wait(timeout=20)
+    try:
+        reserve(store)
+    except QuotaExceeded:
+        result_queue.put(False)
+    else:
+        result_queue.put(True)
+
+
+def test_transactional_admission_cannot_overbook_across_processes(tmp_path):
+    from multiprocessing import get_context
+
+    database = tmp_path / "multiprocess.sqlite3"
+    context = get_context("spawn")
+    worker_count = 8
+    barrier = context.Barrier(worker_count)
+    results = context.Queue()
+    processes = [
+        context.Process(
+            target=_reserve_from_independent_process,
+            args=(str(database), barrier, results),
+        )
+        for _ in range(worker_count)
+    ]
+
+    for process in processes:
+        process.start()
+    for process in processes:
+        process.join(timeout=30)
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+            pytest.fail("admission_worker_timeout")
+        assert process.exitcode == 0
+
+    accepted = [results.get(timeout=5) for _ in processes]
+    assert sum(accepted) == 3
+    observer = SQLiteSnapshotAdmission(database, limits())
+    assert observer.usage(now=100) == {
+        "snapshots": 3,
+        "rows": 30,
+        "id_bytes": 300,
+    }
+
+
 def test_global_and_principal_byte_quotas_are_enforced(tmp_path):
     store = SQLiteSnapshotAdmission(
         tmp_path / "quotas.sqlite3",
