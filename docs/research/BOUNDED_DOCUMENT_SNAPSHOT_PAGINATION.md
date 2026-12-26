@@ -56,3 +56,26 @@ Synthetic in-memory Python model only. It does not execute production SQLite que
 SQLite WAL readers retain the database snapshot established when their read transaction starts. A long-running reader can prevent a checkpoint from advancing past pages still needed by that reader; WAL also relies on shared-memory coordination and is not supported across hosts on a network filesystem. Therefore the production creation path should materialize the ordered ID manifest in one short read transaction and close it before returning the first HTTP response. Subsequent page requests should use short independent reads for current authorization/visibility checks rather than retaining the original transaction. This reduces long-reader checkpoint pressure, but does not make the manifest a content snapshot or make a local WAL database suitable for multi-host shared storage.
 
 Sources: [SQLite isolation](https://www.sqlite.org/isolation.html) documents WAL snapshot isolation; [SQLite WAL](https://www.sqlite.org/wal.html) documents checkpoint behavior, same-host coordination, and the effect of long-running readers.
+
+
+## Synthetic traversal benchmark (R384)
+
+Run `python benchmarks/benchmark_bounded_document_snapshot.py` for a standard-library
+matrix over 1,000/10,000 IDs, page sizes 25/50/100, visibility ratios
+100%/50%/10%/1%/0%, and five repetitions. It reports manifest creation time,
+full traversal p50/p95, per-page latency summaries, raw page count, empty-page
+count, visible count, and UTF-8 ID bytes. Narrow the matrix with `--rows`,
+`--page-sizes`, `--visibility`, and `--repeats`; for example:
+
+```bash
+python benchmarks/benchmark_bounded_document_snapshot.py --rows 1000 --page-sizes 25 100 --visibility 1.0 0.1 0.0 --repeats 3
+```
+
+There are deliberately no timing assertions because shared CI runners are noisy.
+The deterministic visibility distribution includes sparse and all-invisible
+windows; traversal is cursor-driven, so empty pages do not terminate the scan.
+The fixed HMAC key and in-memory manifest are benchmark fixtures only. Results
+measure Python-model overhead, not SQLite query plans, persistence, RSS,
+concurrent workspaces, network latency, or production capacity. Production
+comparison must separately measure persistence/cleanup, current-visibility
+query cost, aggregate quota pressure, and concurrent snapshot churn.
