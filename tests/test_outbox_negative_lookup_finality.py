@@ -19,6 +19,7 @@ sys.modules[_SPEC.name] = probe
 _SPEC.loader.exec_module(probe)
 
 Consistency = probe.Consistency
+DigestSource = probe.DigestSource
 LookupEvidence = probe.LookupEvidence
 classify_lookup = probe.classify_lookup
 
@@ -106,6 +107,8 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
             **{
                 **evidence.__dict__,
                 "result": "exact_receipt",
+                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
+                "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
                 "consistency": Consistency.UNKNOWN,
                 "observed_receipt_sha256": "a" * 64,
                 "minimum_receipt_retention_seconds": None,
@@ -133,6 +136,27 @@ def test_exact_receipt_requires_matching_immutable_envelope_digest(
     assert decision.state == "delivered_reconciled"
     assert not decision.may_replay_same_key
     assert not decision.manual_review_required
+
+
+def test_exact_receipt_rejects_untrusted_digest_provenance(
+    evidence: LookupEvidence,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "observed_receipt_sha256": "a" * 64,
+                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
+                # The receipt digest is not marked as coming from the trusted,
+                # authenticated exact-scope receipt adapter.
+                "observed_receipt_digest_source": None,
+            }
+        )
+    )
+    assert decision.state == "receipt_digest_untrusted"
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
 
 
 def test_exact_receipt_missing_expected_envelope_digest_requires_review(
