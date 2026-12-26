@@ -9,13 +9,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import platform
-import queue
 import sqlite3
 import statistics
 import tempfile
 import time
+from contextlib import closing
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -40,11 +39,11 @@ def _worker(
     results: object,
 ) -> None:
     limits = QuotaLimits(
-        global_snapshots=operations * 16,
+        global_snapshots=operations * 32,
         principal_snapshots=operations * 16,
-        global_rows=operations * 16_000,
+        global_rows=operations * 32_000,
         principal_rows=operations * 16_000,
-        global_id_bytes=operations * 1_600_000,
+        global_id_bytes=operations * 3_200_000,
         principal_id_bytes=operations * 1_600_000,
     )
     store = SQLiteSnapshotAdmission(database, limits, timeout=timeout)
@@ -82,7 +81,7 @@ def run_benchmark(workers: int, operations: int, timeout: float, journal_mode: s
             principal_id_bytes=workers * operations * 100 + 1,
         )
         SQLiteSnapshotAdmission(database, limits, timeout=timeout)
-        with sqlite3.connect(database) as connection:
+        with closing(sqlite3.connect(database)) as connection:
             actual_mode = connection.execute(
                 f"PRAGMA journal_mode={journal_mode.upper()}"
             ).fetchone()[0]
@@ -117,7 +116,7 @@ def run_benchmark(workers: int, operations: int, timeout: float, journal_mode: s
         ]
         wal_path = Path(str(database) + "-wal")
         wal_bytes_before_checkpoint = wal_path.stat().st_size if wal_path.exists() else 0
-        with sqlite3.connect(database, timeout=timeout) as connection:
+        with closing(sqlite3.connect(database, timeout=timeout)) as connection:
             checkpoint = connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
             journal_integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
             persisted = connection.execute(
