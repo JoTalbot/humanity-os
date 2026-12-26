@@ -4,7 +4,6 @@ This probe models a server-side immutable ordered ID list plus signed cursors.
 It intentionally does not read or mutate Humanity OS production stores.
 """
 from __future__ import annotations
-
 import hashlib
 import hmac
 import json
