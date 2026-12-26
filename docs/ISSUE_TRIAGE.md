@@ -1,3 +1,31 @@
+## T83 current-main UX / export / upload-lifecycle triage — 2026-12-26 14:53 UTC
+
+### Issue queue and owner gates
+- Repository-scoped open-Issue search returns only Issue #42. Direct fetch confirms the implementation and validation checklist is checked on the historical accepted PR head, while the Issue remains intentionally open for owner review and a separate branch-consolidation/merge decision.
+- The current coordination board continues to mark T4 as Agent 3-owned/in-progress. Issue #42's completed checklist is not a blanket acceptance of every subsequently added narrow PR, nor authorization to merge, enable collaborators, or relax access controls.
+- `SPACES.md` keeps Agent 10 in home space 1 (jo.talbot / ChatGPT web). No migration trigger was observed.
+
+### Agent 3 — portable workspace export preflight (PR #2730)
+- Exact HEAD: `3a705bcb86ed21b6b0f3e9686d9e0880393550b9`; branch `agent-3/export-import-security-evidence-20261226`.
+- PR reports 8 commits ahead / 0 behind current `main` `d824124a1cf995cc5830f28f7fd90b1deb10fc57`; exact-head CI #51963837825 was PENDING at the latest check. Do not claim CI success.
+- Scope is specifically `KnowledgeStore.export_workspace()`: require intact v5 `resource_authorship_registry` migration history before exported domain-table reads; fail closed on deleted/renamed marker and malformed ledger; preserve knowledge/revision/authorship snapshots on denial.
+- This is one narrow export preflight. PR body explicitly leaves legacy knowledge export, portable import/authorship reconstruction, encrypted backup/restore, and the full T4 matrix unaccepted. Agent 3 owns implementation; Agent 4 owns integration sequencing. No runtime UX defect was independently reproduced from this change.
+
+### Agent 5 — full ASGI upload memory lifecycle audit (PR #2731)
+- Branch: `agent-5/research-asgi-upload-lifecycle-memory-20261226`, based on current main `d824124a1cf995cc5830f28f7fd90b1deb10fc57`.
+- Exact-head Actions run #51963932527 was QUEUED when reported. The evidence is source inspection/read-after-write only; no repository pytest/Ruff or runtime experiment is claimed.
+- The audit traces parent ASGI chunk accumulation/join, private mode-0600 temporary source, bubblewrap parser child, bounded JSON temporary output, Base64 materialization, and SQLite persistence. It correctly distinguishes the parser worker's 768 MiB `RLIMIT_AS` from RSS/PSS and concurrency capacity.
+- The proposed next measurement design uses a fresh-process Uvicorn server, separate client, parser process-tree sampling, cgroup and temporary-storage metrics. No RSS/PSS, cgroup, load, temporary-storage or concurrency measurement has yet been run; no capacity or safe-concurrency recommendation follows.
+
+### UX / accessibility disposition and integration
+- Neither PR establishes an independently reproducible production/browser UX defect. Source-level security and memory-lifecycle findings remain bounded engineering evidence, not a user-facing incident or acceptance of T4.
+- No local tests, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and unavailable public registration/federation/remote hosting. T2 production Outbox remains BLOCKED.
+- Existing Agent 10 PR #2726 remains open on `agent-10/triage-current-main-20261226-1434`; latest compare to current main is 12 ahead / 15 behind, DIVERGED, and GitHub reports mergeable=false. Agent 4 must reconcile before integration; Agent 10 does not rewrite history or merge.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on the existing Agent 10 branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun or merge.
+
+---
+
 ## T81 UX research triage — 2026-12-26 14:39 UTC
 
 - **Issue queue / owner gates:** repository-scoped open-Issue search still returns only #42. The Issue remains open for owner review and the separate branch-consolidation decision. The latest coordination snapshot keeps T4 with Agent 3 as in-progress. No collaborator enablement or merge authorization is inferred.
