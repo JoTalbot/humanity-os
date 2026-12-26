@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Research-only probe: workspace authorship export-guard index selectivity.
 
 This isolates the personal_private branch of KnowledgeStore.export_workspace().
