@@ -1321,12 +1321,14 @@ def test_document_list_api_accepts_bounded_offset(tmp_path):
         for index in range(3)
     ]
 
+    all_items = client.get("/v1/documents?limit=3").json()["items"]
     first = client.get("/v1/documents?limit=2&offset=0")
     second = client.get("/v1/documents?limit=2&offset=2")
     assert first.status_code == second.status_code == 200
     assert [item["id"] for item in first.json()["items"]] == [
-        item["id"] for item in created[:2]
+        item["id"] for item in all_items[:2]
     ]
-    assert [item["id"] for item in second.json()["items"]] == [created[2]["id"]]
+    assert [item["id"] for item in second.json()["items"]] == [all_items[2]["id"]]
+    assert {item["id"] for item in all_items} == {item["id"] for item in created}
     assert client.get("/v1/documents?offset=-1").status_code == 422
     assert client.get("/v1/documents?offset=1000001").status_code == 422
