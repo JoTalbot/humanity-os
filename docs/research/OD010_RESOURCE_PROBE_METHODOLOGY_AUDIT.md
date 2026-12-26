@@ -96,3 +96,28 @@ python benchmarks/probe_od010_resource_telemetry.py > od010-resource-telemetry.j
 ```
 
 Retain the complete JSONL output with commit SHA, OS/architecture, Python/Node versions, cgroup configuration, and command. The harness has not been executed in this connector-only batch; no RSS, CPU, concurrency, latency, or capacity result is claimed. Its output is research evidence only and does not select or enforce any OD-010 production limit.
+
+
+## R339 concurrent CPU telemetry correction
+
+Static inspection found that the raw-input child runners already emitted
+`cpu_user_microseconds` and `cpu_system_microseconds`, and the serial
+`run_one()` records preserved those fields. The concurrency aggregator,
+however, retained only each child's RSS fields and silently discarded CPU
+counters. That made the concurrency JSONL incomplete despite the runner-level
+CPU instrumentation.
+
+R339 adds a `process_cpu` array to each concurrency result, retaining the
+repeat identifier, acceptance outcome, and both CPU counters for every child
+that emitted a complete non-negative integer pair. It also emits
+`cpu_user_microseconds_total`, `cpu_system_microseconds_total`,
+`cpu_measurement_count`, and `cpu_measurement_missing_count`. Missing or
+malformed counters are not converted to zero; they remain visible through the
+missing count. Boolean values are rejected as counters even though Python
+treats `bool` as an `int` subclass.
+
+The totals are sums of CPU time across child processes. They are not elapsed
+wall time, CPU utilization, a per-core percentage, or a capacity/SLO result.
+Per-process RSS remains a separate list and is not summed. No benchmark was
+executed in this batch, so no numerical performance or capacity result is
+claimed.
