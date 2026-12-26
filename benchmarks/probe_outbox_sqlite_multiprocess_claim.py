@@ -165,17 +165,21 @@ def run_scenario(
             )
             for index in range(worker_count)
         ]
-        for process in processes:
-            process.start()
-
+        started_processes = []
         worker_results = []
         try:
-            for _ in processes:
+            for process in processes:
+                process.start()
+                started_processes.append(process)
+
+            for _ in started_processes:
                 worker_results.append(result_queue.get(timeout=90))
         except queue.Empty as error:
             raise RuntimeError("worker result timeout") from error
         finally:
-            for process in processes:
+            # A later Process.start() can fail after earlier children have
+            # started. Only join/terminate children whose start succeeded.
+            for process in started_processes:
                 process.join(timeout=5)
                 if process.is_alive():
                     process.terminate()
@@ -185,9 +189,9 @@ def run_scenario(
         failures = [result for result in worker_results if "error" in result]
         if failures:
             raise RuntimeError(f"worker failure: {failures}")
-        if any(process.exitcode != 0 for process in processes):
+        if any(process.exitcode != 0 for process in started_processes):
             raise RuntimeError(
-                f"worker process exit codes: {[p.exitcode for p in processes]}"
+                f"worker process exit codes: {[p.exitcode for p in started_processes]}"
             )
 
         claimed_ids = [
