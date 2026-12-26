@@ -206,3 +206,18 @@ def test_usage_rejects_invalid_or_unstorable_clock_values(tmp_path, now):
     store = SQLiteSnapshotAdmission(tmp_path / "usage-clock.sqlite3", limits())
     with pytest.raises(ValueError, match="invalid_now"):
         store.usage(now=now)
+
+
+@pytest.mark.parametrize(("ttl", "accepted"), [(900, True), (901, False), (0, False)])
+def test_reservation_ttl_boundary_is_exact(tmp_path, ttl, accepted):
+    store = SQLiteSnapshotAdmission(tmp_path / "ttl-boundary.sqlite3", limits())
+    if accepted:
+        reservation = store.reserve(
+            "alice", rows=1, id_bytes=1, now=100, expires_at=100 + ttl
+        )
+        assert reservation.expires_at == 100 + ttl
+    else:
+        with pytest.raises(ValueError, match="invalid_expiry"):
+            store.reserve(
+                "alice", rows=1, id_bytes=1, now=100, expires_at=100 + ttl
+            )
