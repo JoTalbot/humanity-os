@@ -13,6 +13,7 @@ _PROBE = runpy.run_path(
     )
 )
 BROAD_RHO_PRIOR = _PROBE["BROAD_RHO_PRIOR"]
+LOW_RHO_PRIOR = _PROBE["LOW_RHO_PRIOR"]
 MAX_WORK = _PROBE["MAX_WORK"]
 beta_quantile = _PROBE["beta_quantile"]
 binomial_intervals = _PROBE["binomial_intervals"]
@@ -56,9 +57,13 @@ def test_hierarchical_interval_is_bounded_and_prior_sensitive():
 def test_default_work_estimate_fits_cap_and_larger_bootstrap_does_not():
     default = estimate_work((10, 20, 40), 3, 2, 2, 100, 25)
     larger = estimate_work((10, 20, 40), 3, 2, 2, 100, 60)
-    assert default == 52_668_000
+    assert default == 60_480_000
     assert default <= MAX_WORK
     assert larger > MAX_WORK
+    # Both hierarchical ICC grids run for every outer sample.
+    assert estimate_work((10, 20, 40), 3, 2, 2, 165, 25) == 99_792_000
+    assert estimate_work((10, 20, 40), 3, 2, 2, 166, 25) == 100_396_800
+    assert estimate_work((10, 20, 40), 3, 2, 2, 166, 25) > MAX_WORK
 
 
 def test_scenario_reports_all_methods_and_zero_event_fraction():
