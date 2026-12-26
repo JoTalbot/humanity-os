@@ -186,3 +186,18 @@ def test_expected_scope_tokens_must_be_bounded_strings():
     item = page(0, None, None, ["r1", "r2", "r3"], complete=True)
     assert verify([item], operation_id="x" * 257).reason == "invalid_scope"
     assert verify([item], scope_fingerprint="x" * 257).reason == "invalid_scope"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("max_pages", 33),
+        ("max_receipts", 10_001),
+        ("page_size", 101),
+        ("max_page_bytes", 65_537),
+        ("max_receipt_id_chars", 257),
+    ],
+)
+def test_configured_budgets_cannot_exceed_protocol_hard_caps(name, value):
+    item = page(0, None, None, ["r1", "r2", "r3"], complete=True)
+    assert verify([item], **{name: value}).reason == "invalid_bounds"
