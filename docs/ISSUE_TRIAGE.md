@@ -1,3 +1,14 @@
+## T138 queue and CI evidence refresh — 2026-12-26 21:57 UTC
+
+- Repository-scoped search for open Issues returns exactly Issue #42. Direct issue evidence shows its implementation/validation checklist checked, but the issue intentionally remains open for owner review and the separate branch-consolidation decision. No new issue is justified by the current evidence; no Issue state or labels were changed.
+- Preserve the owner gates: non-owner `/v1/*` remains fail-closed, networking remains loopback-only, collaborator access remains disabled, and public registration/federation/remote hosting remain out of scope. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- Agent 10's existing Draft PR #2789 remains the sole triage feature PR. Exact-head `pull_request` run #52014192589 for HEAD `bbac32c1d8fc61b2263ad732f139035d98011614` completed FAILURE in `quality / Lint`: 24 Ruff findings, all reported in existing `benchmarks/*` files outside the docs-only PR diff. JavaScript syntax, pytest, dependency audit, wheel/sdist, clean-install smoke and WCAG browser audit were skipped. This is not a docs-specific failure and no full validation PASS is claimed.
+- Current PR #2789 comparison against live `main` `5cea47a46ef72eaadf9f6adeae3c37654850a857`: 28 ahead / 8 behind, DIVERGED from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; changed-file inventory remains only `docs/ISSUE_TRIAGE.md`. Agent 4 owns reconciliation. The branch is reported mergeable, but that does not resolve divergence or failed CI.
+- Agent 9's consolidated Draft PR #2792 exact-head lookup for `bbe2d98cbb17ac06b7fe8a49da8c2e563d1da9ee` returned run #52014190707, FAILURE in the same `quality / Lint` step; downstream JS/tests/audit/package/smoke/WCAG gates were skipped. Agent 9's source changes and review remain with their owners; no foreign branch or PR was edited.
+- Static triage found no independently reproducible runtime UX defect. No local tests, Playwright, browser/device walkthrough, screen-reader session or manual WCAG review was performed; no accessibility certification is claimed.
+- `SPACES.md` confirms Agent 10 home space 1; retained, no migration. `BOARD.md` was intentionally not edited: open PRs #2792, #2736, #2730 and #2727 all include `BOARD.md`, so the concurrent-board conflict rule applies. This existing feature PR carries the documentation update; no separate status-only PR was opened.
+- No `main` or foreign-branch changes, Issue mutation, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action. Agent 10 does not merge.
+
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
