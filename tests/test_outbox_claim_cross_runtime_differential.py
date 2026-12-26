@@ -145,3 +145,36 @@ def test_canonicalization_preserves_nfc_and_nfd_as_distinct_wire_values() -> Non
         hashlib.sha256(item).hexdigest() for item in python_bytes
     ]
     assert node_results[0]["sha256"] != node_results[1]["sha256"]
+
+
+def test_unicode_scalar_edge_values_match_python_and_node() -> None:
+    """Pin scalar boundaries and formatting characters beyond the random corpus."""
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    edge_values = [
+        "\u007f", "\u0085", "\u00ad", "\u034f", "\u061c",
+        "\u200d", "\u2066", "\u2067", "\u2068", "\u2069",
+        "\ufe0f", "\ufeff", "\ufdd0", "\ufffe", "\uffff",
+        "\ue000", "\U0001f1fa\U0001f1f8", "\U0001f469\u200d\U0001f4bb",
+        "\U0010ffff",
+    ]
+    base = PROBE.build_corpus(1)[0]
+    envelopes = [{**base, "workspace_id": f"edge-{value}"} for value in edge_values]
+    python_bytes = [PROBE.canonical_python(item) for item in envelopes]
+
+    completed = subprocess.run(
+        ["node", str(ROOT / "scripts" / "check_outbox_claim_cross_runtime.mjs")],
+        input=json.dumps(envelopes, ensure_ascii=True),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=10,
+    )
+    node_results = json.loads(completed.stdout)
+    assert [item["canonical_json"] for item in node_results] == [
+        item.decode("utf-8") for item in python_bytes
+    ]
+    assert [item["sha256"] for item in node_results] == [
+        hashlib.sha256(item).hexdigest() for item in python_bytes
+    ]
