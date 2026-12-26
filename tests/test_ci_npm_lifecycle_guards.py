@@ -24,9 +24,13 @@ def _has_ignore_scripts_flag(command_args: str) -> bool:
     except ValueError:
         return False
 
-    if any("$" in token or "`" in token for token in tokens):
+    if any(
+        any(marker in token for marker in ("$", "`", "{", "}"))
+        for token in tokens
+    ):
         # Static inspection cannot safely evaluate shell expansions that may add
-        # a later --no-ignore-scripts argument at runtime.
+        # a later --no-ignore-scripts argument at runtime. Brace expansion is
+        # rejected conservatively even when shlex treats it as a literal token.
         return False
 
     enabled: bool | None = None
@@ -104,6 +108,9 @@ def test_npm_ci_guard_rejects_dynamic_shell_arguments() -> None:
     assert not _has_ignore_scripts_flag(" --ignore-scripts $(printf '%s' --no-ignore-scripts)")
     assert not _has_ignore_scripts_flag(" --ignore-scripts ${NPM_EXTRA_FLAGS}")
     assert not _has_ignore_scripts_flag(" --ignore-scripts `printf '%s' --no-ignore-scripts`")
+    assert not _has_ignore_scripts_flag(
+        " --ignore-scripts {--ignore-scripts,--no-ignore-scripts}"
+    )
 
 
 def test_browser_audit_npm_install_disables_lifecycle_scripts() -> None:
