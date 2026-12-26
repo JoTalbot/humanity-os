@@ -265,6 +265,8 @@ def _cleanup_processes(
     survivors = [process.name for process in processes if process.is_alive()]
     if survivors:
         raise RuntimeError(f"could not reap child processes: {survivors}")
+
+
 def _hang_worker() -> None:
     while True:
         time.sleep(1)
