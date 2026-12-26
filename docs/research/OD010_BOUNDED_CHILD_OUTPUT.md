@@ -56,3 +56,15 @@ measured regardless of whether its parser acceptance result is true or false.
 The two research changes are intentionally combined here: execution-stage
 classification is layered onto `_run_child_bounded()`; no
 `subprocess.run(capture_output=True)` fallback is reintroduced.
+
+
+## Timeout covers inherited pipe lifetime
+
+The timeout budget now covers both direct-child execution and reader completion.
+A child that exits while a descendant retains an inherited stdout/stderr descriptor
+cannot leave the parent blocked forever in a reader-thread join. On POSIX, the
+probe uses its dedicated process group to terminate remaining descendants when
+EOF is not observed before the shared deadline, then reports TimeoutExpired. A
+regression starts a short-lived parent with a long-lived inherited-pipe child
+and verifies bounded return. This is process-group cleanup for the research
+harness, not a general-purpose cross-platform process supervisor.
