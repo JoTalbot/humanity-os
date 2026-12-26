@@ -1,0 +1,225 @@
+#!/usr/bin/env node
+/**
+ * Compare JSON.parse-per-key and a small manual JSON string-token decoder.
+ * The native JSON.parse remains responsible for full JSON grammar/value parsing.
+ */
+import assert from "node:assert/strict";
+import { performance } from "node:perf_hooks";
+
+function decodeJsonString(token) {
+  if (token.length < 2 || token[0] !== '"' || token.at(-1) !== '"') {
+    throw new SyntaxError("invalid JSON string token");
+  }
+  const raw = token.slice(1, -1);
+  if (!raw.includes("\\")) {
+    for (let i = 0; i < raw.length; i += 1) {
+      if (raw.charCodeAt(i) < 0x20) throw new SyntaxError("unescaped control character");
+    }
+    return raw;
+  }
+  let result = "";
+  for (let i = 0; i < raw.length; i += 1) {
+    const char = raw[i];
+    if (char !== "\\") {
+      if (char.charCodeAt(0) < 0x20) throw new SyntaxError("unescaped control character");
+      result += char;
+      continue;
+    }
+    const escaped = raw[++i];
+    const simple = {
+      '"': '"',
+      "\\": "\\",
+      "/": "/",
+      b: "\b",
+      f: "\f",
+      n: "\n",
+      r: "\r",
+      t: "\t",
+    };
+    if (Object.hasOwn(simple, escaped)) {
+      result += simple[escaped];
+      continue;
+    }
+    if (escaped !== "u" || i + 4 >= raw.length) throw new SyntaxError("invalid JSON escape");
+    const hex = raw.slice(i + 1, i + 5);
+    if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw new SyntaxError("invalid Unicode escape");
+    result += String.fromCharCode(Number.parseInt(hex, 16));
+    i += 4;
+  }
+  return result;
+}
+
+function assertNoDuplicates(source, decodeKey) {
+  let index = 0;
+  const fail = (message) => { throw new SyntaxError(message + " at code-unit-offset " + index); };
+  const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
+  function stringToken() {
+    const start = index;
+    if (source[index] !== '"') fail("expected JSON string");
+    index += 1;
+    while (index < source.length) {
+      const char = source[index];
+      if (char === '"') {
+        index += 1;
+        return decodeKey(source.slice(start, index));
+      }
+      if (char === "\\") {
+        index += 1;
+        if (index >= source.length) fail("unterminated escape");
+        if (source[index] === "u") index += 5;
+        else index += 1;
+        continue;
+      }
+      if (char.charCodeAt(0) < 0x20) fail("unescaped control character");
+      index += 1;
+    }
+    fail("unterminated JSON string");
+  }
+  function value() {
+    whitespace();
+    const char = source[index];
+    if (char === "{") {
+      index += 1;
+      whitespace();
+      const keys = new Set();
+      if (source[index] === "}") { index += 1; return; }
+      while (true) {
+        whitespace();
+        const key = stringToken();
+        if (keys.has(key)) fail("duplicate object member " + JSON.stringify(key));
+        keys.add(key);
+        whitespace();
+        if (source[index] !== ":") fail("expected colon");
+        index += 1;
+        value();
+        whitespace();
+        if (source[index] === "}") { index += 1; return; }
+        if (source[index] !== ",") fail("expected comma or closing brace");
+        index += 1;
+      }
+    }
+    if (char === "[") {
+      index += 1;
+      whitespace();
+      if (source[index] === "]") { index += 1; return; }
+      while (true) {
+        value();
+        whitespace();
+        if (source[index] === "]") { index += 1; return; }
+        if (source[index] !== ",") fail("expected comma or closing bracket");
+        index += 1;
+      }
+    }
+    if (char === '"') { stringToken(); return; }
+    const rest = source.slice(index);
+    const literal = /^(?:true|false|null)/.exec(rest);
+    if (literal) { index += literal[0].length; return; }
+    const number = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(rest);
+    if (number) { index += number[0].length; return; }
+    fail("invalid JSON value");
+  }
+  value();
+  whitespace();
+  if (index !== source.length) fail("trailing JSON data");
+}
+
+const referenceDecoder = (token) => JSON.parse(token);
+
+function verifyDecoderSemantics() {
+  const tokens = [
+    '"plain"',
+    '"quote\\\""',
+    '"slash\\\\end"',
+    '"line\\nfeed"',
+    '"unicode\\u2028"',
+    '"pair\\ud83d\\ude42"',
+    '"lone\\ud800"',
+    '"forward\\/slash"',
+  ];
+  for (const token of tokens) {
+    assert.equal(decodeJsonString(token), referenceDecoder(token));
+  }
+  for (const text of [
+    '{"a":1,"\\u0061":2}',
+    '{"outer":[{"x":1,"\\u0078":2}]}',
+  ]) {
+    assert.throws(() => assertNoDuplicates(text, referenceDecoder), SyntaxError);
+    assert.throws(() => assertNoDuplicates(text, decodeJsonString), SyntaxError);
+  }
+  for (const text of [
+    '{"a":1,"b":{"x":2},"c":[{"y":3}]}',
+    '{"value":"escaped \\\\n and \\\\uD800"}',
+  ]) {
+    assertNoDuplicates(text, referenceDecoder);
+    assertNoDuplicates(text, decodeJsonString);
+    JSON.parse(text);
+  }
+}
+
+function makeFlat(count, escaped = false) {
+  return "{" + Array.from({ length: count }, (_, i) => {
+    const key = escaped ? JSON.stringify("field_" + i).replace("f", "\\u0066") : JSON.stringify("field_" + i);
+    return key + ":" + i;
+  }).join(",") + "}";
+}
+function makeNested(depth) {
+  let value = "0";
+  for (let i = 0; i < depth; i += 1) value = '{"level_' + i + '":' + value + "}";
+  return value;
+}
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+function measure(fn, input, iterations, rounds) {
+  for (let i = 0; i < 2; i += 1) fn(input);
+  const samples = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const start = performance.now();
+    for (let i = 0; i < iterations; i += 1) fn(input);
+    samples.push((performance.now() - start) / iterations);
+  }
+  return median(samples);
+}
+
+verifyDecoderSemantics();
+const smoke = process.argv.includes("--smoke");
+const rounds = smoke ? 2 :  nine();
+function nine() { return 9; }
+const cases = [
+  { name: "flat-100", input: makeFlat(100), iterations: smoke ? 1 : 100 },
+  { name: "flat-1000", input: makeFlat(1000), iterations: smoke ? 1 : 30 },
+  { name: "flat-10000", input: makeFlat(10000), iterations: smoke ? 1 : 5 },
+  { name: "escaped-flat-1000", input: makeFlat(1000, true), iterations: smoke ? 1 : 30 },
+  { name: "nested-32", input: makeNested(32), iterations: smoke ? 1 : 100 },
+];
+const results = cases.map(({ name, input, iterations }) => {
+  const nativeMs = measure((text) => JSON.parse(text), input, iterations, rounds);
+  const referenceMs = measure((text) => {
+    assertNoDuplicates(text, referenceDecoder);
+    JSON.parse(text);
+  }, input, iterations, rounds);
+  const optimizedMs = measure((text) => {
+    assertNoDuplicates(text, decodeJsonString);
+    JSON.parse(text);
+  }, input, iterations, rounds);
+  return {
+    name,
+    utf8_bytes: Buffer.byteLength(input, "utf8"),
+    iterations_per_sample: iterations,
+    native_parse_median_ms: Number(nativeMs.toFixed(6)),
+    json_parse_key_preflight_median_ms: Number(referenceMs.toFixed(6)),
+    manual_decoder_preflight_median_ms: Number(optimizedMs.toFixed(6)),
+    manual_vs_reference_speedup: Number((referenceMs / optimizedMs).toFixed(2)),
+  };
+});
+process.stdout.write(JSON.stringify({
+  benchmark: "synthetic JSON duplicate-key decoder comparison",
+  node: process.version,
+  v8: process.versions.v8,
+  rounds,
+  warmup_runs: 2,
+  correctness_fixtures: "passed",
+  statistic: "median per-parse wall time; process-local, non-isolated",
+  results,
+}, null, 2) + "\n");

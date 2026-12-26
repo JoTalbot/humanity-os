@@ -1,0 +1,35 @@
+"""Smoke-test the duplicate-key decoder research benchmark."""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+BENCHMARK = ROOT / "benchmarks" / "probe_json_key_decoder.mjs"
+
+
+def test_json_key_decoder_probe_reports_correctness_and_comparison_metrics() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    completed = subprocess.run(
+        ["node", str(BENCHMARK), "--smoke"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=30,
+    )
+    report = json.loads(completed.stdout)
+    assert report["benchmark"] == "synthetic JSON duplicate-key decoder comparison"
+    assert report["correctness_fixtures"] == "passed"
+    assert report["rounds"] == 2
+    assert len(report["results"]) == 5
+    for result in report["results"]:
+        assert result["utf8_bytes"] > 0
+        assert result["native_parse_median_ms"] > 0
+        assert result["json_parse_key_preflight_median_ms"] > 0
+        assert result["manual_decoder_preflight_median_ms"] > 0
+        assert result["manual_vs_reference_speedup"] > 0
