@@ -166,9 +166,11 @@ function verifyDecoderSemantics() {
     for (let i = 0; i < length; i += 1) units.push(next() & 0xffff);
     const token = JSON.stringify(String.fromCharCode(...units));
     assert.equal(decodeJsonString(token), referenceDecoder(token));
+    assert.equal(hybridDecoder(token), referenceDecoder(token));
   }
   for (const malformed of ['"\\x"', '"\\u12x4"', '"\\u123"', '"raw' + String.fromCharCode(10) + 'control"']) {
     assert.throws(() => decodeJsonString(malformed), SyntaxError);
+    assert.throws(() => hybridDecoder(malformed), SyntaxError);
   }
   for (const text of [
     '{"a":1,"\\u0061":2}',
