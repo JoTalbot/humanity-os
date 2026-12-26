@@ -1,4 +1,8 @@
 """Focused contract tests for bounded snapshot pagination research probe."""
+import hashlib
+import hmac
+import json
+
 import pytest
 
 from benchmarks.prototype_bounded_document_snapshot import (
@@ -33,6 +37,22 @@ def read(manifest, visible, **kwargs):
         page_size=2,
         **kwargs,
     )
+
+
+def _signed_cursor(manifest, offset):
+    payload = json.dumps(
+        {
+            "exp": manifest.expires_at,
+            "offset": offset,
+            "scope": manifest.filter_digest,
+            "sid": manifest.snapshot_id,
+            "v": 1,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    signature = hmac.new(KEY, payload, hashlib.sha256).hexdigest()
+    return payload.hex() + "." + signature
 
 
 def test_snapshot_membership_ignores_new_rows_after_creation():
@@ -103,6 +123,29 @@ def test_cursor_tampering_and_expiry_fail_closed():
         )
 
 
+@pytest.mark.parametrize(
+    ("offset", "reason"),
+    [
+        (True, "invalid_cursor"),
+        (-1, "invalid_cursor"),
+        (5, "cursor_out_of_range"),
+    ],
+)
+def test_authenticated_cursor_rejects_invalid_offsets(offset, reason):
+    manifest = make_snapshot()
+    cursor = _signed_cursor(manifest, offset)
+    with pytest.raises(ValueError, match=reason):
+        read(manifest, {"d1", "d2", "d3", "d4"}, cursor=cursor)
+
+
+def test_authenticated_cursor_at_exact_end_is_a_valid_empty_terminal_page():
+    manifest = make_snapshot()
+    cursor = _signed_cursor(manifest, len(manifest.resource_ids))
+    items, next_cursor = read(manifest, {"d1", "d2", "d3", "d4"}, cursor=cursor)
+    assert items == []
+    assert next_cursor is None
+
+
 def test_snapshot_creation_rejects_duplicate_and_oversized_membership():
     with pytest.raises(ValueError, match="duplicate_resource_id"):
         make_snapshot(("d1", "d1"))
@@ -143,7 +186,6 @@ def test_bool_is_not_accepted_as_page_size_or_ttl():
             now=100,
             ttl_seconds=True,
         )
-
 
 
 def test_empty_page_with_cursor_must_continue_to_later_visible_members():
