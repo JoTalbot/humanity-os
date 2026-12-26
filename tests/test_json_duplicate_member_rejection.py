@@ -44,6 +44,13 @@ def test_python_rejects_leading_bom_consistently() -> None:
 
 
 
+def test_python_rejects_same_raw_utf8_bom_bytes() -> None:
+    raw = b'\\xef\\xbb\\xbf{"a":1}'
+    decoded = raw.decode("utf-8", errors="strict")
+    with pytest.raises(ValueError):
+        PROBE.parse_json_rejecting_duplicates(decoded)
+
+
 def test_python_accepts_input_at_byte_limit() -> None:
     raw = '"' + ("x" * (PROBE.MAX_INPUT_BYTES - 2)) + '"'
     assert PROBE.parse_json_rejecting_duplicates(raw) == "x" * (PROBE.MAX_INPUT_BYTES - 2)
@@ -106,6 +113,21 @@ def test_node_rejects_leading_bom_consistently() -> None:
     assert "invalid JSON value" in completed.stderr
 
 
+
+
+
+def test_node_rejects_same_raw_utf8_bom_bytes() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    completed = subprocess.run(
+        ["node", str(NODE_CHECK)],
+        input=b'\\xef\\xbb\\xbf{"a":1}',
+        capture_output=True,
+        check=False,
+        timeout=10,
+    )
+    assert completed.returncode != 0
+    assert b"invalid JSON value" in completed.stderr
 
 
 def test_node_accepts_input_at_byte_limit() -> None:
