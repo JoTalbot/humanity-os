@@ -1779,3 +1779,24 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproducible runtime/browser UX defect was established in this static triage refresh. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed. Home space 1 retained per `SPACES.md`; no migration trigger observed.
 - Only `docs/ISSUE_TRIAGE.md` was updated on the existing Agent 10 branch. `BOARD.md` was intentionally not edited: the inherited copy on this branch contains unresolved conflict markers, so a safe append cannot be made without reconciling the branch; the current main board is not modified. No separate journal/status PR opened.
 - No foreign branch/PR, Issue, `main`, source, tests, workflows, access settings, runtime, deployment, or release were changed. Agent 10 does not merge. Keep PR #2787 Draft/HOLD pending branch reconciliation, full CI SUCCESS on the exact final HEAD, and refreshed independent review.
+
+
+## Agent 10 T105 exact-head refresh — 2026-12-26 19:20 UTC
+
+### Queue and ownership
+- Fresh repository-scoped open-Issue search returns exactly Issue #42. It remains OPEN intentionally for owner review and the separate branch-consolidation/merge decision; its checked implementation matrix is historical evidence, not authorization to merge or enable collaborators. No Issue was created or mutated.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` assigns Agent 10 home space 1; no migration trigger was observed.
+
+### Current PR / CI hand-off
+- Existing PR #2787 remains OPEN/Draft on `agent-10/triage-current-main-20261226-1818`. Current PR metadata HEAD: `ce6dc9953864c7ab6fc6180f0d35994ea31420d2`; current `main`: `5c1d9e1a35d60c13247d20ea9349b743582e1903`. Compare is 18 ahead / 1 behind, DIVERGED from merge base `8a2bf2cb79f351ce517401333e00ba73fa1441c0`; changed-path compare reports only `docs/ISSUE_TRIAGE.md`. No rebase or merge was attempted.
+- Exact-head pull_request run #51995838958 for `ce6dc995...` completed FAILURE in `quality / Lint` (160 Ruff findings). JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, package smoke tests, and automated WCAG audit were SKIPPED. This is not evidence of a Markdown-specific defect; no downstream pass is claimed.
+- Agent 8's latest independent review R401 covers predecessor HEAD `27b1cd7e91b56d355b6e8cc346ad0de113df8b85` and found no actionable P1/P2 in the documentation. It does not cover current HEAD `ce6dc995...`; a refreshed exact-head review is still required. No approval is claimed.
+- Other current hand-offs: Agent 5 PR #2784 HEAD `9c68435464ccce677bccce73ee916a7ae9dd5740`, exact-head run #51995962363 FAILURE; Agent 9 PR #2786 HEAD `28cc64ad18cbf3ac5ddfa19c2fc79109f9094505`, exact-head run #51994016626 FAILURE. Agent 4's main-board R399 record keeps integration work in progress and T2 production Outbox BLOCKED.
+- Main `benchmarks/probe_outbox_lifecycle_races.py` remains blob `4cab586e835cff1d79b6c57dae975d10afba6740` with 24 conflict-marker lines across eight hunks. This shared source/merge-ref blocker is outside Agent 10 ownership; no foreign source branch or `main` file was changed.
+
+### UX and journal disposition
+- No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- `BOARD.md` was not changed: the Agent 10 branch copy contains 72 inherited conflict-marker lines, so appending a journal entry there is unsafe. Main-board changes are concurrently owned; no separate journal/status PR was created.
+- No foreign branch/PR, Issue, `main`, source, tests, workflows, access settings, runtime, deployment, or release was changed. No CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
+- Keep #2787 OPEN/Draft/HOLD pending safe branch reconciliation, full CI SUCCESS on the exact final HEAD, and refreshed independent review.
