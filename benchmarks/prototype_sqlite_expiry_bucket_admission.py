@@ -290,7 +290,7 @@ class SQLiteExpiryBucketAdmission:
                     "DELETE FROM snapshot_bucket_reservations WHERE token=?", (token,)
                 )
                 for scope in (GLOBAL_SCOPE, self._scope(reservation["principal_id"])):
-                    connection.execute(
+                    updated = connection.execute(
                         """
                         UPDATE snapshot_quota_buckets SET
                             snapshots=snapshots - 1,
@@ -303,6 +303,8 @@ class SQLiteExpiryBucketAdmission:
                             reservation["expires_at"],
                         ),
                     )
+                    if updated.rowcount != 1:
+                        raise ValueError("corrupt_bucket_ledger")
                     connection.execute(
                         """
                         DELETE FROM snapshot_quota_buckets
