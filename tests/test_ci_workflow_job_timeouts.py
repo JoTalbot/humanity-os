@@ -8,7 +8,6 @@ from workflow_job_timeouts import workflow_job_timeouts
 CI_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "ci.yml"
 
 
-
 def _ci_job_timeouts(workflow: str) -> dict[str, int]:
     """Parse CI YAML and return every job timeout, failing closed on invalid structure."""
     return workflow_job_timeouts(workflow, "CI")
