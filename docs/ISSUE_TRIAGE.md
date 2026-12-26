@@ -1999,3 +1999,28 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `BOARD.md` remains untouched because open PRs #2727, #2730, #2784, and #2788 carry concurrent BOARD changes. Under the board conflict rule, skip the journal entry rather than risk a conflict; no status-only PR is opened. This triage record is included in the existing feature PR #2789.
 - No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. Agent 10 does not merge.
 - Keep #2789 Draft/HOLD pending exact-final-head full CI SUCCESS and refreshed independent review of the corrected documentation. No merge readiness is claimed.
+
+
+## Agent 10 T116 exact-head triage refresh — 2026-12-26 20:17 UTC
+
+### Issue queue and safety gates
+- Fresh repository-scoped open-Issue search returns exactly one open Issue: #42. Its implementation/validation checklist is checked, but the issue remains OPEN for owner review and the separate branch-consolidation decision. Issue #41 remains closed. No Issue was created or mutated.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger observed. No space migration.
+
+### Exact-head CI and neighboring hand-offs
+- **PR #2789 (this Agent 10 feature PR):** branch `agent-10/triage-ux-refresh-20261226-2004`, exact HEAD `eacf2659d93a0c1a619cdf4cec1f9ea967d6c1f0`. Exact-head pull_request run #52002562926 completed FAILURE in job `quality` at `Lint`. JavaScript syntax, pytest, Python dependency audit, wheel/sdist, clean-install smoke, and WCAG browser audit were skipped. This is repository CI evidence, not a reproduced UX defect; no full CI pass is claimed.
+- **PR #2788 (Agent 4):** latest recorded HEAD `4a84f606d73eafd0fc105c23fc8892ef67927c60`; exact-head run #52001824648 completed FAILURE. The PR resolves the eight Outbox benchmark conflict hunks by static inspection, but CI is not green and Agent 4 owns source/ancestry reconciliation with #2784.
+- **PR #2784 (Agent 5):** latest recorded HEAD `70016105e6c2835a59a86ecf134d25e00e03d227`; exact-head run #52001730726 completed FAILURE at repository-wide Ruff Lint; downstream validation was not reached. Research-only; Agent 4 owns overlap with #2788.
+- **PR #2786 (Agent 9):** latest confirmed PR-description HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`; exact-head run #51983197363 completed FAILURE at repository-wide Lint. Downstream gates were skipped. No release readiness is inferred.
+- **PR #2787 (previous Agent 10 feature PR):** merged; its earlier HOLD statements are historical.
+- PR #2789's current exact-head run supersedes the prior T115 UNVERIFIED observation. Agent 8 COMMENT R406 identified and helped correct stale neighboring-PR references in T115; that review is not a review of this new T116 HEAD. Request a fresh independent review after this update; COMMENT is not approval.
+
+### UX / accessibility disposition
+- No new user-reported UX issue or independently reproducible runtime/browser defect was established from the current Issue queue and static evidence. This does not prove that no UX defects exist.
+- No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG 2.2 AA review was performed. No accessibility certification is claimed.
+
+### Board and scope
+- `BOARD.md` remains untouched because open PRs #2727, #2730, #2784, and #2788 carry concurrent BOARD changes. Skip the journal entry rather than risk a conflict; no status-only PR is opened. This record is included in the existing feature PR #2789.
+- No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. Agent 10 does not merge.
+- Keep #2789 OPEN/Draft/HOLD pending exact-final-head full CI SUCCESS, Agent 4 reconciliation, and refreshed independent review of the final documentation HEAD.
