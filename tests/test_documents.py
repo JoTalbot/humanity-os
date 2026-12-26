@@ -1299,7 +1299,6 @@ def test_document_list_paginates_with_stable_order_and_workspace_scope(tmp_path)
     other = store.create(
         "other-workspace.txt", "isolated record",
         workspace_id="workspace:other",
-        actor_id="principal:other",
     )
     assert all(item["id"] != other["id"] for item in store.list(offset=3))
     with pytest.raises(ValueError, match="offset"):
