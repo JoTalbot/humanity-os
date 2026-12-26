@@ -43,6 +43,7 @@ def _signed_cursor(manifest, offset):
     payload = json.dumps(
         {
             "exp": manifest.expires_at,
+            "membership": manifest.membership_digest,
             "offset": offset,
             "scope": manifest.filter_digest,
             "sid": manifest.snapshot_id,
@@ -128,6 +129,16 @@ def test_authenticated_cursor_rejects_invalid_offsets(offset, reason):
     cursor = _signed_cursor(manifest, offset)
     with pytest.raises(ValueError, match=reason):
         read(manifest, {"d1", "d2", "d3", "d4"}, cursor=cursor)
+
+
+def test_cursor_cannot_be_replayed_against_different_membership_with_same_snapshot_id():
+    original = make_snapshot(("d1", "d2", "d3", "d4"))
+    replacement = make_snapshot(("x1", "x2", "x3", "x4"))
+    _, cursor = read(original, {"d1", "d2", "d3", "d4"})
+    assert cursor is not None
+
+    with pytest.raises(ValueError, match="cursor_snapshot_mismatch"):
+        read(replacement, {"x1", "x2", "x3", "x4"}, cursor=cursor)
 
 
 def test_authenticated_cursor_at_exact_end_is_a_valid_empty_terminal_page():
