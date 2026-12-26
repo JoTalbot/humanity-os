@@ -1,0 +1,118 @@
+"""Contract tests for the transactional SQLite snapshot admission prototype."""
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
+
+from benchmarks.prototype_sqlite_snapshot_admission import (
+    QuotaExceeded,
+    QuotaLimits,
+    SQLiteSnapshotAdmission,
+)
+
+
+def limits(**overrides):
+    values = {
+        "global_snapshots": 20,
+        "principal_snapshots": 5,
+        "global_rows": 10_000,
+        "principal_rows": 5_000,
+        "global_id_bytes": 1_000_000,
+        "principal_id_bytes": 500_000,
+    }
+    values.update(overrides)
+    return QuotaLimits(**values)
+
+
+def reserve(store, principal="alice", *, rows=10, id_bytes=100, now=100):
+    return store.reserve(
+        principal, rows=rows, id_bytes=id_bytes, now=now, expires_at=now + 60
+    )
+
+
+def test_reservations_are_visible_across_independent_store_instances(tmp_path):
+    database = tmp_path / "admission.sqlite3"
+    first = SQLiteSnapshotAdmission(database, limits())
+    second = SQLiteSnapshotAdmission(database, limits())
+
+    reservation = reserve(first)
+    assert second.usage(now=100) == {"snapshots": 1, "rows": 10, "id_bytes": 100}
+    assert second.release(reservation.token) is True
+    assert first.release(reservation.token) is False
+    assert first.usage(now=100) == {"snapshots": 0, "rows": 0, "id_bytes": 0}
+
+
+def test_transactional_admission_cannot_overbook_across_connections(tmp_path):
+    database = tmp_path / "concurrent.sqlite3"
+    limits_for_test = limits(principal_snapshots=5)
+    stores = [SQLiteSnapshotAdmission(database, limits_for_test) for _ in range(32)]
+    barrier = Barrier(len(stores))
+
+    def attempt(store):
+        barrier.wait()
+        try:
+            reserve(store)
+        except QuotaExceeded:
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=len(stores)) as pool:
+        accepted = list(pool.map(attempt, stores))
+
+    assert sum(accepted) == 5
+    assert stores[0].usage(now=100) == {
+        "snapshots": 5,
+        "rows": 50,
+        "id_bytes": 500,
+    }
+
+
+def test_global_and_principal_byte_quotas_are_enforced(tmp_path):
+    store = SQLiteSnapshotAdmission(
+        tmp_path / "quotas.sqlite3",
+        limits(global_id_bytes=250, principal_id_bytes=150),
+    )
+    reserve(store, "alice", id_bytes=100)
+    with pytest.raises(QuotaExceeded, match="principal_id_bytes"):
+        reserve(store, "alice", id_bytes=51)
+    reserve(store, "bob", id_bytes=100)
+    with pytest.raises(QuotaExceeded, match="global_id_bytes"):
+        reserve(store, "carol", id_bytes=51)
+
+
+def test_expiry_reclamation_is_transactional_and_reusable(tmp_path):
+    store = SQLiteSnapshotAdmission(
+        tmp_path / "expiry.sqlite3", limits(principal_snapshots=1)
+    )
+    reserve(store, now=100)
+    replacement = store.reserve(
+        "alice", rows=4, id_bytes=40, now=160, expires_at=220
+    )
+    assert replacement.expires_at == 220
+    assert store.usage(now=160) == {"snapshots": 1, "rows": 4, "id_bytes": 40}
+
+
+def test_reservation_survives_store_reconstruction_and_release_is_idempotent(tmp_path):
+    database = tmp_path / "durable.sqlite3"
+    first = SQLiteSnapshotAdmission(database, limits())
+    reservation = reserve(first)
+    reopened = SQLiteSnapshotAdmission(database, limits())
+    assert reopened.usage(now=100)["snapshots"] == 1
+    assert reopened.release(reservation.token) is True
+    assert reopened.release(reservation.token) is False
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"principal_id": "", "rows": 1, "id_bytes": 1, "now": 1, "expires_at": 2}, "principal"),
+        ({"principal_id": "alice", "rows": True, "id_bytes": 1, "now": 1, "expires_at": 2}, "rows"),
+        ({"principal_id": "alice", "rows": 1, "id_bytes": -1, "now": 1, "expires_at": 2}, "id_bytes"),
+        ({"principal_id": "alice", "rows": 1, "id_bytes": 1, "now": 2, "expires_at": 2}, "expiry"),
+        ({"principal_id": "alice", "rows": 1, "id_bytes": 1, "now": 1, "expires_at": 902}, "expiry"),
+    ],
+)
+def test_invalid_reservation_inputs_fail_closed(tmp_path, kwargs, message):
+    store = SQLiteSnapshotAdmission(tmp_path / "invalid.sqlite3", limits())
+    with pytest.raises(ValueError, match=message):
+        store.reserve(**kwargs)
