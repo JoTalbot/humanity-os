@@ -32,7 +32,7 @@ A single local execution in the agent's Python environment with 1,000 seeded row
 | ---: | ---: | ---: | ---: |
 | 1 | 1,000 | 1 | ~847 |
 | 8 | 125 | 1 | ~11,570 |
-| 32 | 32 | 1 | ~43,897 |
+| 32 | 32 | 1 | ~43,896 |
 | 128 | 8 | 1 | ~113,774 |
 
 The deterministic result is the transaction-count reduction: batch sizes 8, 32, and 128 require 8×, 31.25×, and 125× fewer productive write transactions than single-row claiming for this 1,000-row fixture. The wall-clock numbers are one noisy microbenchmark run and must not be generalized into production throughput claims.
