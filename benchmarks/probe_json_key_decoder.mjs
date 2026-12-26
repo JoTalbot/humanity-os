@@ -327,7 +327,7 @@ function measure(fn, input, iterations, rounds) {
 }
 
 verifyDecoderSemantics();
-const smoke = process.argv.includes("--smoke");
+const smoke = process.argv.includes("--smoke") || process.argv.includes("--memory-timeout-probe");
 const memoryMode = process.argv.includes("--memory");
 const rounds = smoke ? 2 :  nine();
 function nine() { return 9; }
