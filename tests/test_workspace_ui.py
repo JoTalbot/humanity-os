@@ -627,3 +627,6 @@ def test_document_source_viewer_supports_previous_next_passage_navigation(tmp_pa
     assert 'selected?.querySelector("pre")?.focus({preventScroll:true})' in script
     assert 'previousButton.disabled=activeIndex===0' in script
     assert 'nextButton.disabled=activeIndex===chunks.length-1' in script
+    assert 'previous.disabled=true;previous.onclick=null' in script
+    assert 'next.disabled=true;next.onclick=null' in script
+    assert 'position.textContent="No passage selected"' in script
