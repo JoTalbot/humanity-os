@@ -12,12 +12,14 @@ def test_document_pagination_index_probe_reports_equivalent_query_shapes(
 ) -> None:
     repository_root = Path(__file__).resolve().parents[1]
     probe_path = repository_root / "benchmarks" / "probe_document_pagination_indexes.py"
-    monkeypatch.setattr(sys, "argv", [str(probe_path), "--rows", "5000", "--repetitions", "2"])
+    monkeypatch.setattr(
+        sys, "argv", [str(probe_path), "--rows", "5000", "--repetitions", "2"]
+    )
     runpy.run_path(str(probe_path), run_name="__main__")
     report = json.loads(capsys.readouterr().out)
 
     assert report["result_equivalence"] is True
-    assert report["fixture_rows"] == 500
+    assert report["fixture_rows"] == 5000
     assert report["page_size"] == 30
     assert len(report["variants"]) == 3
     assert {variant["rows_returned"] for variant in report["variants"]} == {30}
