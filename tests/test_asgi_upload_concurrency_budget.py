@@ -45,16 +45,31 @@ def test_concurrent_budget_is_linear_for_identical_uploads():
         ([], 1),
         ([0], 1),
         ([-1], 1),
-        ([True], 1),
-        ([1, False], 1),
-        ([1], 0),
-        ([1], True),
+        ([], 1),
+        ([0], 1),
+        ([-1], 1),
         ([10 * 1024 * 1024 + 1], 65536),
-        ("10", 1),
     ],
 )
 def test_concurrent_budget_rejects_invalid_inputs(sizes, chunk_bytes):
     with pytest.raises(ValueError):
+        MODULE.estimate_concurrent_payload_budget(sizes, chunk_bytes)
+
+
+@pytest.mark.parametrize(
+    "sizes,chunk_bytes",
+    [
+        ("10", 1),
+        (b"10", 1),
+        (None, 1),
+        (1, 1),
+        ([True], 1),
+        ([1, False], 1),
+        ([1], True),
+    ],
+)
+def test_concurrent_budget_rejects_invalid_types(sizes, chunk_bytes):
+    with pytest.raises(TypeError):
         MODULE.estimate_concurrent_payload_budget(sizes, chunk_bytes)
 
 
