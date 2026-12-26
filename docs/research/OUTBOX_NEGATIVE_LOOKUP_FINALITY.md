@@ -92,3 +92,9 @@ The focused suite covers negative finality/retention boundaries, unknown consist
 - Provider commit/replication/retention bounds still require provider-specific evidence.
 - Production acceptance requires durable-store and adapter fault-injection tests, receiver commit-crash recovery, replay suppression, authenticated sandbox receipts, and operational key-management review.
 - This research does not authorize retry, replay, external delivery, or release. T2 production Outbox acceptance remains **BLOCKED**.
+
+
+## Cryptographic references
+
+- [RFC 2104, HMAC: Keyed-Hashing for Message Authentication](https://datatracker.ietf.org/doc/html/rfc2104), especially Section 3: keys should be random; keys shorter than the hash output length are strongly discouraged; periodic key refresh is a fundamental security practice.
+- [NIST FIPS PUB 198-1, The Keyed-Hash Message Authentication Code (HMAC)](https://nvlpubs.nist.gov/nistpubs/fips/nist.fips.198-1.pdf), Sections 2.3 and 3: defines the shared secret key and requires an appropriate security strength. The prototype's 32-byte minimum for HMAC-SHA-256 is a conservative design choice aligned with its 256-bit output, not a claim that the RFC mandates this exact key size.
