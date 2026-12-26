@@ -159,14 +159,14 @@ def test_notes_visibility_filter_is_local_and_resets_on_workspace_change(tmp_pat
     assert 'const visibility=$("#note-visibility-filter").value' in script
     assert 'notesPageItems.filter(note=>visibility==="all"||note.visibility===visibility)' in script
     assert 'notesPageItems=[];$("#note-sort").value="recent";$("#note-visibility-filter").value="all";renderNotesPage();' in script
-    assert 'notesPageItems.length+" loaded"' in script
+    assert 'notesPageItems.length+" loaded"' in renderer
     assert 'id="notes-count"' in html
     assert 'id="note-count"' in html
     renderer = script.split("function renderNotesPage()", 1)[1].split('renderList($("#notes-list")', 1)[0]
-    assert '$("#notes-count").textContent=items.length+" visible · "+notesPageItems.length+" loaded"' in script
+    assert '$("#notes-count").textContent=items.length+" visible · "+notesPageItems.length+" loaded"' in renderer
     assert '$("#note-count")' not in renderer
     assert '$("#notes-count")' in renderer
-    assert '$("#notes-count").textContent=items.length+" shown"' in script
+    assert "shown" not in renderer
     assert "api(" not in renderer
     assert '$("#note-visibility-filter").addEventListener("change",renderNotesPage)' in script
 
