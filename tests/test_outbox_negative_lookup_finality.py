@@ -83,12 +83,11 @@ def test_missing_receipt_retention_never_authorizes_replay(evidence: LookupEvide
 @pytest.mark.parametrize(
     ("result", "expected"),
     [
-        ("exact_receipt", "delivered_reconciled"),
         ("conflicting_receipt", "receipt_conflict"),
         ("unavailable", "lookup_unavailable"),
     ],
 )
-def test_non_negative_lookup_outcomes_fail_closed(
+def test_non_exact_receipt_outcomes_fail_closed(
     evidence: LookupEvidence,
     result: str,
     expected: str,
@@ -98,9 +97,10 @@ def test_non_negative_lookup_outcomes_fail_closed(
     assert not decision.may_replay_same_key
 
 
-def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
+def test_exact_receipt_requires_matching_sha256_envelope_digest(
     evidence: LookupEvidence,
 ) -> None:
+    digest = "a" * 64
     decision = classify_lookup(
         LookupEvidence(
             **{
@@ -108,12 +108,45 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
                 "result": "exact_receipt",
                 "consistency": Consistency.UNKNOWN,
                 "minimum_receipt_retention_seconds": None,
+                "expected_envelope_digest": digest,
+                "observed_receipt_digest": digest,
             }
         )
     )
     assert decision.state == "delivered_reconciled"
     assert not decision.may_replay_same_key
     assert not decision.manual_review_required
+
+
+@pytest.mark.parametrize(
+    ("expected_digest", "observed_digest", "state"),
+    [
+        (None, "a" * 64, "receipt_digest_unverified"),
+        ("a" * 64, None, "receipt_digest_unverified"),
+        ("not-a-digest", "a" * 64, "receipt_digest_unverified"),
+        ("a" * 64, "b" * 64, "receipt_digest_mismatch"),
+        ("A" * 64, "A" * 64, "receipt_digest_unverified"),
+    ],
+)
+def test_exact_receipt_digest_missing_invalid_or_mismatched_requires_review(
+    evidence: LookupEvidence,
+    expected_digest: str | None,
+    observed_digest: str | None,
+    state: str,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_digest": expected_digest,
+                "observed_receipt_digest": observed_digest,
+            }
+        )
+    )
+    assert decision.state == state
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
 
 
 def test_conflicting_receipt_is_not_gated_by_negative_consistency(
