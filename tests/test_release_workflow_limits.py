@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-
 from workflow_job_timeouts import workflow_job_timeouts
 
 RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
@@ -33,14 +32,14 @@ def test_release_publication_keeps_its_short_runtime_bound() -> None:
 
 
 def test_release_timeout_guard_rejects_missing_job_timeout() -> None:
-    workflow = "jobs:\\n  validate:\\n    runs-on: ubuntu-latest\\n"
+    workflow = "jobs:\n  validate:\n    runs-on: ubuntu-latest\n"
     with pytest.raises(AssertionError, match="validate"):
         _release_job_timeouts(workflow)
 
 
 def test_release_timeout_guard_rejects_non_integer_and_boolean_timeouts() -> None:
     for timeout in ("unlimited", "true"):
-        workflow = f"jobs:\\n  validate:\\n    timeout-minutes: {timeout}\\n"
+        workflow = f"jobs:\n  validate:\n    timeout-minutes: {timeout}\n"
         with pytest.raises(AssertionError, match="validate"):
             _release_job_timeouts(workflow)
 
@@ -50,11 +49,11 @@ def test_release_timeout_guard_rejects_malformed_yaml_and_duplicate_job_keys() -
         _release_job_timeouts("jobs: [unclosed")
 
     duplicate_jobs = (
-        "jobs:\\n"
-        "  validate:\\n"
-        "    timeout-minutes: 45\\n"
-        "  validate:\\n"
-        "    timeout-minutes: 30\\n"
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 45\n"
+        "  validate:\n"
+        "    timeout-minutes: 30\n"
     )
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _release_job_timeouts(duplicate_jobs)
@@ -62,10 +61,10 @@ def test_release_timeout_guard_rejects_malformed_yaml_and_duplicate_job_keys() -
 
 def test_release_timeout_guard_checks_all_jobs_independently() -> None:
     workflow = (
-        "jobs:\\n"
-        "  validate:\\n"
-        "    timeout-minutes: 45\\n"
-        "  publish:\\n"
-        "    timeout-minutes: 10\\n"
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 45\n"
+        "  publish:\n"
+        "    timeout-minutes: 10\n"
     )
     assert _release_job_timeouts(workflow) == {"validate": 45, "publish": 10}
