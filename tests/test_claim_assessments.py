@@ -357,3 +357,43 @@ def test_private_derived_assessments_and_reasoning_runs_are_author_scoped(tmp_pa
     assert reasoning.get(
         run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) is None
+
+
+@pytest.mark.parametrize("damage", ["missing_registry", "renamed_v5_marker"])
+def test_assessment_reads_fail_closed_when_authorship_history_is_damaged(tmp_path, damage):
+    database = tmp_path / f"assessment-read-damaged-{damage}.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    claim = _source_backed_claim(client, "Assessment read guard", "https://example.org/assessment")
+
+    claim_assessment = client.post(
+        f"/v1/claims/{claim['id']}/assessments",
+        json={"classification": "hypothesis", "rationale": "Read guard fixture."},
+    )
+    assert claim_assessment.status_code == 201
+    evidence_assessment = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": claim["knowledge_id"], "source_id": "source-1",
+        "evidence_id": "evidence-1", "stance": "supports",
+        "status": "assessed", "method": "manual", "notes": "Read guard fixture.",
+    })
+    assert evidence_assessment.status_code == 201
+
+    with sqlite3.connect(database) as connection:
+        if damage == "missing_registry":
+            connection.execute("DROP TABLE resource_authorship")
+        else:
+            connection.execute(
+                "UPDATE schema_migrations SET name = 'renamed_authorship_registry' WHERE version = 5"
+            )
+
+    claims = application.state.claim_assessment_store
+    evidence = application.state.evidence_assessment_store
+    error = "valid resource authorship migration marker|resource authorship registry"
+    with pytest.raises(PermissionError, match=error):
+        claims.list_for_claim(claim["id"])
+    with pytest.raises(PermissionError, match=error):
+        claims.latest_for_claims([claim["id"]])
+    with pytest.raises(PermissionError, match=error):
+        evidence.list_for_knowledge(claim["knowledge_id"])
+    with pytest.raises(PermissionError, match=error):
+        evidence.latest_for_knowledge(claim["knowledge_id"])
