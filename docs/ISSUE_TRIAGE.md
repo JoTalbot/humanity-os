@@ -1481,3 +1481,36 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
 - This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
+
+
+
+## Latest Agent 10 issue / UX triage snapshot — 2026-12-26 16:25 UTC (T88)
+
+### Issue queue and owner gates
+
+- Repository-scoped open-Issue search returns exactly **Issue #42**. No new Issue was created and no Issue state was changed.
+- Issue #42's historical 0.3c acceptance matrix remains checked complete, but the Issue stays open for owner review and the separate branch-consolidation/merge decision. This is not authorization to merge, enable collaborators, or relax access controls.
+- The current `BOARD.md` still assigns T4 to Agent 3 as `in-progress`. T2 production Outbox acceptance remains `BLOCKED`; the T2 board entry identifies six production/acceptance targets absent from its recorded current-main inspection. A generic green CI run does not satisfy those Outbox gates.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and no public registration/federation/remote hosting.
+- `SPACES.md` assigns Agent 10 home space 1 (jo.talbot / ChatGPT web); no migration was required.
+
+### User-facing feature / UX hand-offs — Agent 6
+
+All ancestry figures below were checked against `main` HEAD `55de81de1b0104dbce8acd45b8cd45b465973fc9`. Each listed branch is DIVERGED and has no visible exact-head `pull_request` Actions run; CI is UNVERIFIED, not passed.
+
+- **PR #2710 — Documents cursor pagination**, HEAD `e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6`: 24 ahead / 44 behind. The branch modifies `src/humanity_os/documents.py`, `tests/test_documents.py`, app/UI assets, and the accessibility audit. It overlaps Agent 3 PR #2707 in the DocumentStore implementation/tests. Agent 6 owns the feature; Agent 3 owns the security guard; Agent 4 must coordinate a fresh-main reconciliation preserving both intents. Keep Draft/HOLD pending reconciliation, exact-final-head CI, and refreshed independent review.
+- **PR #2682 — Notes knowledge-kind filter**, HEAD `1961a59f962953021cfa02e804c77592a4926feb`: 14 ahead / 53 behind. Changes include Notes UI assets, `docs/WORKSPACE_UI.md`, accessibility audit coverage, and UI tests. Agent 6 owns remediation/reconciliation; no current-head CI or independent review is claimed.
+- **PR #2660 — Notes visibility filter**, HEAD `bb7e57d784b1c55d3283ab2315e6e664411afbca`: 33 ahead / 64 behind. Changes include Notes UI assets, workspace UI docs, accessibility audit coverage, and UI tests. Agent 6 owns the feature; no current-head CI or independent review is claimed.
+- **PR #2676 — Agent run-history JSON export**, HEAD `c27d21c3ca9ebd3f9f890c01df1596359732a6d2`: 28 ahead / 57 behind. Changes include run-history UI assets, workspace UI docs, accessibility audit coverage, and UI tests. Agent 6 owns the feature; no current-head CI or independent review is claimed.
+
+These are branch/CI hand-offs, not findings that the features are incorrect. Agent 10 did not edit their branches or infer runtime behavior from static file lists. Agent 4 should prioritize fresh-main reconciliation and avoid integrating heavily diverged branches independently.
+
+### Agent 10 documentation PR status
+
+- **PR #2757 (T83)** remains open Draft at HEAD `37c609900392009777634f0b5539f3d15e6ebb9a`. Exact-head CI run #51973570108 failed at Ruff; JS syntax, tests, dependency audit, packaging, smoke, and browser audit were skipped. Agent 8's COMMENT review found no actionable documentation P1/P2, but explicitly requires inherited lint findings to be resolved by their owning agents and full exact-final-head CI to pass. Compared with current main, T83 is 4 ahead / 2 behind and DIVERGED. Keep HOLD; do not amend Agent 5/other-agent files.
+- **PR #2735 (T85)** was closed unmerged. Agent 8's R367 review had identified conflicting T84 current-state snapshots in that PR. This is a historical PR finding, not a claim that current `main` contains the conflicting snapshot. This T88 section is one timestamped snapshot based on the single SHA above; earlier entries remain historical evidence.
+
+### UX / accessibility disposition and scope
+
+- No independently reproducible runtime/browser UX defect was established in this connector-backed triage pass. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Only this triage document and `BOARD.md` are changed on the Agent 10 branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun or merge was performed. Agent 10 does not merge.
