@@ -24,7 +24,9 @@ def _percentile(values: list[float], fraction: float) -> float:
     return ordered[index]
 
 
-def _measure(connection: sqlite3.Connection, query: str, repeats: int) -> tuple[dict[str, int], list[float]]:
+def _measure(
+    connection: sqlite3.Connection, query: str, repeats: int
+) -> tuple[dict[str, int], list[float]]:
     samples: list[float] = []
     totals: dict[str, int] = {}
     for iteration in range(repeats + 1):
@@ -47,15 +49,23 @@ def _measure(connection: sqlite3.Connection, query: str, repeats: int) -> tuple[
 
 def run_case(reservations: int, bucket_count: int, repeats: int) -> dict[str, object]:
     now = 1_000_000
-    with tempfile.TemporaryDirectory(prefix="sqlite-admission-aggregation-") as directory:
+    with tempfile.TemporaryDirectory(
+        prefix="sqlite-admission-aggregation-"
+    ) as directory:
         database = Path(directory) / "aggregation.sqlite3"
         connection = sqlite3.connect(database)
         connection.execute("PRAGMA temp_store=MEMORY")
         connection.execute(
-            "CREATE TABLE reservations (rows INTEGER NOT NULL, id_bytes INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
+            """CREATE TABLE reservations (
+                rows INTEGER NOT NULL, id_bytes INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL
+            )"""
         )
         connection.execute(
-            "CREATE TABLE buckets (snapshots INTEGER NOT NULL, rows INTEGER NOT NULL, id_bytes INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
+            """CREATE TABLE buckets (
+                snapshots INTEGER NOT NULL, rows INTEGER NOT NULL,
+                id_bytes INTEGER NOT NULL, expires_at INTEGER NOT NULL
+            )"""
         )
         per_bucket = [[0, 0, 0] for _ in range(bucket_count)]
         batch = []
@@ -68,7 +78,9 @@ def run_case(reservations: int, bucket_count: int, repeats: int) -> dict[str, ob
             per_bucket[bucket][2] += id_bytes
             batch.append((rows, id_bytes, now + 1 + bucket))
             if len(batch) >= 10_000:
-                connection.executemany("INSERT INTO reservations VALUES (?, ?, ?)", batch)
+                connection.executemany(
+                    "INSERT INTO reservations VALUES (?, ?, ?)", batch
+                )
                 batch.clear()
         if batch:
             connection.executemany("INSERT INTO reservations VALUES (?, ?, ?)", batch)
@@ -88,7 +100,8 @@ def run_case(reservations: int, bucket_count: int, repeats: int) -> dict[str, ob
         )
         bucket_totals, bucket_samples = _measure(
             connection,
-            "SELECT snapshots, rows, id_bytes, expires_at FROM buckets WHERE expires_at > 0",
+            """SELECT snapshots, rows, id_bytes, expires_at
+            FROM buckets WHERE expires_at > 0""",
             repeats,
         )
         connection.close()
@@ -107,7 +120,11 @@ def run_case(reservations: int, bucket_count: int, repeats: int) -> dict[str, ob
                 "p95": round(_percentile(bucket_samples, 0.95), 4),
             },
             "speedup_median": (
-                round(statistics.median(scan_samples) / statistics.median(bucket_samples), 3)
+                round(
+                    statistics.median(scan_samples)
+                    / statistics.median(bucket_samples),
+                    3,
+                )
                 if statistics.median(bucket_samples) else None
             ),
         }
@@ -115,11 +132,16 @@ def run_case(reservations: int, bucket_count: int, repeats: int) -> dict[str, ob
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reservations", nargs="+", type=int, default=[1_000, 10_000, 100_000])
+    parser.add_argument(
+        "--reservations", nargs="+", type=int,
+        default=[1_000, 10_000, 100_000],
+    )
     parser.add_argument("--buckets", nargs="+", type=int, default=[1, 10, 100, 900])
     parser.add_argument("--repeats", type=int, default=9)
     args = parser.parse_args()
-    if not args.reservations or any(value < 1 or value > 1_000_000 for value in args.reservations):
+    if not args.reservations or any(
+        value < 1 or value > 1_000_000 for value in args.reservations
+    ):
         parser.error("--reservations values must be between 1 and 1000000")
     if not args.buckets or any(value < 1 or value > 900 for value in args.buckets):
         parser.error("--buckets values must be between 1 and 900")
@@ -138,7 +160,7 @@ def main() -> None:
         },
         "method": "in-process SQLite read-only aggregate scan; warm-up discarded",
         "limitations": [
-            "isolates aggregation only; excludes BEGIN IMMEDIATE and reservation writes",
+            "isolates aggregation only; excludes BEGIN IMMEDIATE and writes",
             "synthetic uniform expiry distribution; no principal-scope skew",
             "does not measure write amplification, contention, WAL, or crash recovery",
             "results are local measurements, not production capacity claims",
