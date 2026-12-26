@@ -2,6 +2,7 @@
 
 Synthetic SQLite/HMAC research only. No provider or production store is contacted.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -9,6 +10,7 @@ import hashlib
 import hmac
 import json
 import sqlite3
+
 from dataclasses import dataclass
 from typing import ClassVar
 

@@ -4,14 +4,15 @@ Research-only. Does not enforce production limits or test application capacity.
 Run from the repository root:
     python benchmarks/probe_od010_raw_rss_concurrency.py --samples 5 --workers 1 4 16
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import math
 import platform
-import statistics
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -232,8 +233,8 @@ def main() -> int:
     baseline = []
     for _ in range(args.samples):
         started = time.perf_counter()
-        proc = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--child", "--baseline"],
-                              capture_output=True, text=True, timeout=args.timeout, check=False)
+        subprocess.run([sys.executable, str(Path(__file__).resolve()), "--child", "--baseline"],
+                              capture_output=True, text=True, timeout=args.timeout, check=True)
         elapsed = (time.perf_counter() - started) * 1000
         baseline.append(round(elapsed, 3))
     print(json.dumps({

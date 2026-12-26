@@ -3,7 +3,6 @@
 Run with: python benchmarks/probe_document_dedup_workspace_scope.py
 This is a SQLite schema micro-probe, not an application integration test.
 """
-from __future__ import annotations
 
 import sqlite3
 

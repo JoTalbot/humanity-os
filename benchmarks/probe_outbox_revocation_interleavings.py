@@ -2,9 +2,11 @@
 
 Synthetic, dependency-free model only. No provider or production store is contacted.
 """
+
 from __future__ import annotations
 
 import argparse
+
 from dataclasses import dataclass, field
 from itertools import permutations
 
@@ -120,16 +122,17 @@ def _run(schedule: tuple[str, ...]) -> State:
     return state
 
 
+def _has_expired_claim(schedule: tuple[str, ...]) -> bool:
+    state = _run(schedule)
+    return not state.evidence_valid and state.claim_count == 1
+
 def run_probe() -> dict[str, int]:
     schedules = list(permutations(EVENTS))
     final_states = {_run(schedule).state for schedule in schedules}
     accepted = sum(bool(_run(schedule).accepted_outcomes) for schedule in schedules)
     rejected = sum(_run(schedule).rejected_outcomes for schedule in schedules)
     expired_claims = sum(
-        (lambda state: not state.evidence_valid and state.claim_count == 1)(
-            _run(schedule)
-        )
-        for schedule in schedules
+        _has_expired_claim(schedule) for schedule in schedules
     )
     return {
         "schedules": len(schedules),

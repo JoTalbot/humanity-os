@@ -1,9 +1,11 @@
 """Synthetic SQLite probe for atomic Outbox claim identity binding."""
+
 import argparse
 import hashlib
 import json
 import re
 import sqlite3
+
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
