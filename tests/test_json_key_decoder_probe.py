@@ -35,3 +35,5 @@ def test_json_key_decoder_probe_reports_correctness_and_comparison_metrics() -> 
         assert result["json_parse_key_preflight_median_ms"] > 0
         assert result["manual_decoder_preflight_median_ms"] > 0
         assert result["manual_vs_reference_speedup"] > 0
+        assert result["hybrid_decoder_preflight_median_ms"] > 0
+        assert result["hybrid_vs_reference_speedup"] > 0
