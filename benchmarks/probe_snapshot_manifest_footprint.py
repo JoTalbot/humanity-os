@@ -14,6 +14,7 @@ import tracemalloc
 
 MAX_ROWS = 10_000
 MAX_ID_LENGTH = 256
+MAX_PROBE_ESTIMATED_BYTES = 128 * 1024 * 1024
 
 
 def build_ids(rows: int, id_length: int) -> tuple[str, ...]:
@@ -41,6 +42,10 @@ def shallow_manifest_bytes(resource_ids: tuple[str, ...]) -> int:
 def measure_heap(rows: int, active_snapshots: int, id_length: int) -> dict[str, int]:
     if type(active_snapshots) is not int or not 1 <= active_snapshots <= 1_000:
         raise ValueError("active_snapshots_out_of_range")
+    # Keep a synthetic probe from allocating an accidentally enormous fixture.
+    estimated_bytes = rows * active_snapshots * (id_length + 64)
+    if estimated_bytes > MAX_PROBE_ESTIMATED_BYTES:
+        raise ValueError("probe_allocation_budget_exceeded")
     gc.collect()
     tracemalloc.start()
     before, _ = tracemalloc.get_traced_memory()
