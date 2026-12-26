@@ -150,3 +150,8 @@ The source viewer offers **Download extracted text** when indexed chunks are ava
 ## Sorting the current Notes page
 
 The Notes list can be sorted locally by title (A–Z or Z–A) or knowledge kind while preserving the default recent-first server order as the reset option. Sorting only rearranges the current page of up to 30 records already returned for the active search; it does not fetch more records, alter the cursor, change the server's search/ranking semantics, or claim to sort the complete workspace. Changing workspaces clears the rendered page and resets sorting to recent order. The browser regression verifies each order and confirms that sort changes issue no additional API requests.
+
+
+## Filtering local agent run history
+
+The Local agents workspace provides a status selector and text search over the latest 30 runs already loaded from the authenticated API. Status choices are derived from returned records, so new or deployment-specific statuses remain filterable without hard-coded assumptions. Search matches the agent profile, tool name, run ID, status, error code, and start timestamp. Filtering is entirely local: it does not issue additional requests, change run records, or imply that older runs beyond the loaded 30 are included. The result counter distinguishes matches from loaded records. The query and status filter are cleared and the in-memory run list is discarded when the selected workspace changes or the owner signs out.
