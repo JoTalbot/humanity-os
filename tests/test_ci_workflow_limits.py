@@ -1,4 +1,4 @@
-"""Regression tests for bounded GitHub Actions CI job runtimes."""
+""""Regression tests for bounded GitHub Actions CI job runtimes."""
 
 from pathlib import Path
 
@@ -7,10 +7,11 @@ CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 
 
 def _job_timeout(workflow: str, job_name: str) -> int:
-    """Read a job-level timeout without accepting a workflow-level or sibling value."""
+    """Read one unambiguous job-level timeout, rejecting duplicate YAML keys."""
     lines = workflow.splitlines()
     header = f"  {job_name}:"
     in_job = False
+    values: list[str] = []
 
     for line in lines:
         if line == header:
@@ -21,9 +22,12 @@ def _job_timeout(workflow: str, job_name: str) -> int:
         if in_job and line.startswith("    timeout-minutes:"):
             value = line.partition(":")[2].strip()
             assert value.isdecimal(), f"CI {job_name!r} timeout must be an integer"
-            return int(value)
+            values.append(value)
 
-    raise AssertionError(f"CI workflow is missing a finite timeout for {job_name!r}")
+    assert len(values) == 1, (
+        f"CI {job_name!r} must define exactly one job-level timeout; found {len(values)}"
+    )
+    return int(values[0])
 
 
 def test_ci_quality_job_has_a_finite_runtime_bound() -> None:
@@ -34,8 +38,8 @@ def test_ci_quality_job_has_a_finite_runtime_bound() -> None:
 
 def test_ci_timeout_guard_rejects_missing_and_non_integer_values() -> None:
     for workflow in (
-        "jobs:\n  quality:\n    runs-on: ubuntu-latest",
-        "jobs:\n  quality:\n    timeout-minutes: unlimited",
+        "jobs:\\n  quality:\\n    runs-on: ubuntu-latest",
+        "jobs:\\n  quality:\\n    timeout-minutes: unlimited",
     ):
         try:
             _job_timeout(workflow, "quality")
@@ -44,13 +48,27 @@ def test_ci_timeout_guard_rejects_missing_and_non_integer_values() -> None:
         raise AssertionError("CI timeout guard accepted an absent or invalid timeout")
 
 
+def test_ci_timeout_guard_rejects_duplicate_job_level_values() -> None:
+    workflow = (
+        "jobs:\\n"
+        "  quality:\\n"
+        "    timeout-minutes: 20\\n"
+        "    timeout-minutes: 40\\n"
+    )
+    try:
+        _job_timeout(workflow, "quality")
+    except AssertionError:
+        return
+    raise AssertionError("CI timeout guard accepted duplicate job-level timeout keys")
+
+
 def test_ci_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
     workflow = (
-        "jobs:\n"
-        "  quality:\n"
-        "    runs-on: ubuntu-latest\n"
-        "  package:\n"
-        "    timeout-minutes: 10\n"
+        "jobs:\\n"
+        "  quality:\\n"
+        "    runs-on: ubuntu-latest\\n"
+        "  package:\\n"
+        "    timeout-minutes: 10\\n"
     )
     try:
         _job_timeout(workflow, "quality")
@@ -68,8 +86,8 @@ def test_release_jobs_have_finite_runtime_bounds() -> None:
 
 def test_release_timeout_guard_rejects_missing_and_non_integer_values() -> None:
     for workflow in (
-        "jobs:\n  validate:\n    runs-on: ubuntu-latest",
-        "jobs:\n  publish:\n    timeout-minutes: unlimited",
+        "jobs:\\n  validate:\\n    runs-on: ubuntu-latest",
+        "jobs:\\n  publish:\\n    timeout-minutes: unlimited",
     ):
         job_name = "validate" if "validate:" in workflow else "publish"
         try:
@@ -79,13 +97,27 @@ def test_release_timeout_guard_rejects_missing_and_non_integer_values() -> None:
         raise AssertionError("Release timeout guard accepted an absent or invalid timeout")
 
 
+def test_release_timeout_guard_rejects_duplicate_job_level_values() -> None:
+    workflow = (
+        "jobs:\\n"
+        "  validate:\\n"
+        "    timeout-minutes: 45\\n"
+        "    timeout-minutes: 60\\n"
+    )
+    try:
+        _job_timeout(workflow, "validate")
+    except AssertionError:
+        return
+    raise AssertionError("Release timeout guard accepted duplicate job-level timeout keys")
+
+
 def test_release_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
     workflow = (
-        "jobs:\n"
-        "  validate:\n"
-        "    runs-on: ubuntu-latest\n"
-        "  publish:\n"
-        "    timeout-minutes: 10\n"
+        "jobs:\\n"
+        "  validate:\\n"
+        "    runs-on: ubuntu-latest\\n"
+        "  publish:\\n"
+        "    timeout-minutes: 10\\n"
     )
     try:
         _job_timeout(workflow, "validate")
