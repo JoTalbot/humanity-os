@@ -3,8 +3,8 @@
 let csrfToken = null;
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
-let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -40,6 +40,7 @@ document.addEventListener("keydown",handleNotesSearchShortcut);
 function element(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
 function itemCard(title,copy,meta){const card=element("article","item");card.append(element("h4","item-title",title||"Untitled"));if(copy)card.append(element("p","item-copy",copy));if(meta)card.append(element("div","item-meta",meta));return card;}
 function actionButton(label,action,danger=false){const button=element("button","button "+(danger?"button-danger":"button-secondary"),label);button.type="button";button.addEventListener("click",action);return button;}
+function clearDocumentSourceViewer(){const viewer=$("#document-source-view");if(viewer)viewer.classList.add("hidden");const title=$("#source-view-title");if(title)title.textContent="";const meta=$("#source-view-meta");if(meta)meta.textContent="";const chunks=$("#document-source-chunks");if(chunks)chunks.replaceChildren();}
 function installPasswordVisibilityControls(){
  document.querySelectorAll('input[type="password"]').forEach((input,index)=>{
   if(!input.id)input.id="password-field-"+(index+1);
@@ -302,8 +303,14 @@ function describeSourceLocator(locator){
  return "Source locator";
 }
 async function openDocumentSource(documentId,selectedChunkId=null){
+ const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
+ const requestId=++documentSourceLoadGeneration;
+ const isCurrent=()=>requestId===documentSourceLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch;
+ clearDocumentSourceViewer();
  try{
   const doc=await api("/v1/documents/"+encodeURIComponent(documentId));
+  if(!isCurrent())return;
   const viewer=$("#document-source-view");
   $("#source-view-title").textContent=doc.filename;
   const source=doc.source||{};
@@ -324,13 +331,14 @@ async function openDocumentSource(documentId,selectedChunkId=null){
    card.append(actionButton("Copy passage & source",()=>copySourcePassage(chunk,doc,matches)));
    return card;
   });
+  if(!isCurrent()){clearDocumentSourceViewer();return;}
   viewer.classList.remove("hidden");
   viewer.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
   if(selectedChunkId){
    const selected=document.getElementById("source-chunk-"+selectedChunkId);
    if(selected){selected.scrollIntoView({behavior:"auto",block:"center"});selected.querySelector("pre")?.focus({preventScroll:true});}
   }
- }catch(error){notify(error.message,true);}
+ }catch(error){if(isCurrent())notify(error.message,true);}
 }
 async function copySourcePassage(chunk,doc,locators){
  const sourceDetails="Source: "+doc.filename+" · document "+doc.id+" · SHA-256 "+doc.content_hash+" · characters "+chunk.start_offset+"–"+chunk.end_offset;
