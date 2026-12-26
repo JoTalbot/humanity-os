@@ -228,7 +228,7 @@ def estimate_work(
 ) -> int:
     # Worst-case row count is 16G. Count generation, cluster-bootstrap row
     # visits, and beta-binomial grid likelihood evaluations.
-    grid_evaluations = len(MU_GRID) * len(BROAD_RHO_PRIOR)
+    grid_evaluations = len(MU_GRID) * (len(LOW_RHO_PRIOR) + len(BROAD_RHO_PRIOR))
     per_group = 16 + bootstrap * 17 + grid_evaluations
     return (
         sum(groups) * prevalence_count * icc_count
@@ -338,14 +338,22 @@ def main() -> None:
         "work_estimate": work, "results": results,
         "limitations": [
             "Synthetic beta-binomial clusters only; no human-labelled corpus.",
-            "Cluster sizes are fixed independently of latent prevalence; "
-            "informative-size effects are studied separately.",
-            "Bayesian posterior is a coarse grid approximation with two illustrative "
-            "ICC priors, not a production recommendation.",
-            "The target is mean latent prevalence; no cross-cluster annotator "
-            "dependence or dataset shift.",
-            "Coverage estimates have Monte Carlo error and are not evidence of "
-            "real-world evaluator calibration.",
+            (
+                "Cluster sizes are fixed independently of latent prevalence; "
+                + "informative-size effects are studied separately."
+            ),
+            (
+                "Bayesian posterior is a coarse grid approximation with two "
+                + "illustrative ICC priors, not a production recommendation."
+            ),
+            (
+                "The target is mean latent prevalence; no cross-cluster annotator "
+                + "dependence or dataset shift."
+            ),
+            (
+                "Coverage estimates have Monte Carlo error and are not evidence of "
+                + "real-world evaluator calibration."
+            ),
         ],
     }, indent=2, sort_keys=True))
 
