@@ -152,7 +152,7 @@ def test_lone_surrogate_strings_fail_closed_before_fingerprinting() -> None:
     )
     for field in fields:
         ledger = MODULE.ClaimLedger()
-        event = MODULE.sample_envelope(**{field: "invalid-\\ud800"})
+        event = MODULE.sample_envelope(**{field: "invalid-\ud800"})
         before = (
             dict(ledger.accepted_event_fingerprints),
             dict(ledger.attempt_event_ids),
