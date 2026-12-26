@@ -24,12 +24,12 @@ The conservative finality horizon is:
 
 `H_final = D_commit + L_replica + U_clock + M_safety`
 
-A negative lookup can prove non-acceptance only when **both** conditions hold:
+A negative lookup can prove non-acceptance only when the lookup is authenticated, bound to the exact provider/account/region/endpoint/side-effect namespace, has a recognized consistency contract, and **both** timing conditions hold:
 
 1. `age_lower >= H_final`: every request that could still commit, and every committed receipt that could still be hidden by bounded lag, must now be observable.
 2. `age_upper < T_receipt_min`: an accepted receipt cannot already have expired and disappeared from lookup.
 
-If either condition fails, the result remains ambiguous. An unknown/unbounded consistency model or undocumented receipt retention cannot authorize replay. A linearizable lookup has `L_replica = 0`, but it still needs a bound on in-flight request commit delay.
+If authentication or scope cannot be proven, the consistency value is unknown, or either timing condition fails, the result remains ambiguous. An unknown/unbounded consistency model or undocumented receipt retention cannot authorize replay. A linearizable lookup has `L_replica = 0`, but it still needs a bound on in-flight request commit delay.
 
 Only the `proven_not_applied` state permits a retry with the **same persisted idempotency key**. It never permits minting a new key. Exact receipt evidence reconciles the original operation; conflicting or unavailable evidence never authorizes another effect.
 
@@ -39,7 +39,7 @@ Only the `proven_not_applied` state permits a retry with the **same persisted id
 |---|---|---|
 | Exact receipt | `delivered_reconciled` | No |
 | Conflicting receipt | `receipt_conflict` | No |
-| Lookup unavailable | `lookup_unavailable` | No |
+| Lookup unavailable | `lookup_unavailable` | No |\n| Lookup unauthenticated or wrong provider scope | `lookup_unauthenticated` / `lookup_scope_mismatch` | No |
 | Negative lookup, consistency unknown | `negative_not_authoritative` | No |
 | Negative lookup before finality horizon | `negative_not_final` | No |
 | Negative lookup at/after possible receipt expiry | `negative_after_retention` | No |
@@ -48,7 +48,7 @@ Only the `proven_not_applied` state permits a retry with the **same persisted id
 
 ## Acceptance scenarios
 
-The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; exact/conflicting/unavailable lookup results; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
+The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; exact/conflicting/unavailable lookup results; unauthenticated and wrong-scope lookups; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
 
 ## Limitations
 
