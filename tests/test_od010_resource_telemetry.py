@@ -216,15 +216,10 @@ def test_visible_mount_root_invalidates_other_valid_mount_view(tmp_path):
 
 def test_run_one_success_reports_child_telemetry_and_removes_raw_file(monkeypatch):
     payload = {
-        "accepted": True,
-        "input_bytes": 7,
-        "canonical_bytes": 7,
-        "sha256": "a" * 64,
-        "peak_rss_bytes": 4096,
-        "peak_rss_raw": 4,
-        "peak_rss_raw_unit": "kibibytes",
-        "cpu_user_microseconds": 120,
-        "cpu_system_microseconds": 30,
+        "accepted": True, "input_bytes": 7, "canonical_bytes": 7,
+        "sha256": "a" * 64, "peak_rss_bytes": 4096,
+        "peak_rss_raw": 4, "peak_rss_raw_unit": "kibibytes",
+        "cpu_user_microseconds": 120, "cpu_system_microseconds": 30,
     }
     observed = {}
 
@@ -239,7 +234,6 @@ def test_run_one_success_reports_child_telemetry_and_removes_raw_file(monkeypatc
         }
 
     monkeypatch.setattr(_MODULE, "_run_child_bounded", fake_run)
-
     result = _MODULE.run_one("python", "small-object", b'{"x":1}', repeat=2)
 
     assert observed["raw_bytes"] == b'{"x":1}'
@@ -256,18 +250,34 @@ def test_run_one_timeout_is_a_bounded_rejection_and_cleans_up(monkeypatch):
 
     def fake_run(command, **kwargs):
         observed["raw_path"] = Path(command[-1])
+        observed["timeout"] = kwargs["timeout"]
+        raise subprocess.TimeoutExpired(command, timeout=kwargs["timeout"])
+
+    monkeypatch.setattr(_MODULE, "_run_child_bounded", fake_run)
+    result = _MODULE.run_one("javascript", "slow-case", b'{"x":1}', repeat=0)
+
+    assert observed["timeout"] == 60
+    assert result["accepted"] is False
+    assert result["error_tail"] == "timeout"
+    assert result["elapsed_ms"] == 60000
+    assert not observed["raw_path"].exists()
+
+
+def test_run_one_nonzero_child_exit_preserves_context_and_cleans_up(monkeypatch):
+    observed = {}
+
+    def fake_run(command, **kwargs):
+        observed["raw_path"] = Path(command[-1])
         return {
             "returncode": 2, "stdout": "", "stderr": "synthetic parser rejection",
             "stdout_truncated": False, "stderr_truncated": False,
         }
 
     monkeypatch.setattr(_MODULE, "_run_child_bounded", fake_run)
-
     result = _MODULE.run_one("python", "invalid-case", b"{", repeat=1)
 
     assert result["accepted"] is False
     assert result["error_tail"] == "synthetic parser rejection"
-    assert "raw_path" in observed
     assert not observed["raw_path"].exists()
 
 
@@ -288,8 +298,7 @@ def test_run_one_broken_start_barrier_does_not_launch_child_and_cleans_up(monkey
         raise AssertionError("child must not launch after barrier failure")
 
     monkeypatch.setattr(_MODULE.tempfile, "NamedTemporaryFile", capture_temp_file)
-    monkeypatch.setattr(_MODULE.subprocess, "run", unexpected_run)
-
+    monkeypatch.setattr(_MODULE, "_run_child_bounded", unexpected_run)
     result = _MODULE.run_one(
         "python", "barrier-case", b'{"x":1}', repeat=0,
         start_barrier=BrokenBarrier(),
@@ -297,9 +306,53 @@ def test_run_one_broken_start_barrier_does_not_launch_child_and_cleans_up(monkey
 
     assert result["accepted"] is False
     assert result["error_tail"] == "concurrency start barrier broken"
-    assert "raw_path" in observed
     assert not observed["raw_path"].exists()
 
+
+def test_bounded_pipe_capture_retains_only_trailing_bytes_and_drains_all():
+    import io
+
+    captured = {}
+    _MODULE._drain_bounded_pipe(io.BytesIO(b"x" * 100_000 + b"END"), 32, captured, "stdout")
+
+    assert captured["stdout"] == b"x" * 29 + b"END"
+    assert len(captured["stdout"]) == 32
+    assert captured["stdout_truncated"] is True
+
+
+def test_run_child_bounded_drains_both_pipes_and_caps_retained_output():
+    script = (
+        "import sys; "
+        "sys.stdout.write('A' * 200000 + 'STDOUT-END'); "
+        "sys.stderr.write('B' * 200000 + 'STDERR-END')"
+    )
+    result = _MODULE._run_child_bounded(
+        [sys.executable, "-c", script],
+        cwd=_MODULE.ROOT, timeout=10, output_limit_bytes=1024,
+    )
+
+    assert result["returncode"] == 0
+    assert len(result["stdout"].encode("utf-8")) == 1024
+    assert len(result["stderr"].encode("utf-8")) == 1024
+    assert result["stdout"].endswith("STDOUT-END")
+    assert result["stderr"].endswith("STDERR-END")
+    assert result["stdout_truncated"] is True
+    assert result["stderr_truncated"] is True
+
+
+def test_run_one_rejects_truncated_stdout_instead_of_parsing_partial_json(monkeypatch):
+    def fake_run(command, **kwargs):
+        return {
+            "returncode": 0, "stdout": '{"accepted": true',
+            "stderr": "", "stdout_truncated": True, "stderr_truncated": False,
+        }
+
+    monkeypatch.setattr(_MODULE, "_run_child_bounded", fake_run)
+    result = _MODULE.run_one("python", "flooded-output", b'{"x":1}', repeat=0)
+
+    assert result["accepted"] is False
+    assert result["stdout_truncated"] is True
+    assert "exceeded bounded capture limit" in result["error_tail"]
 
 
 def test_concurrent_cpu_aggregation_preserves_children_and_marks_missing():
