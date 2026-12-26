@@ -1500,6 +1500,34 @@ async function verifyBinaryDocumentUpload() {
   console.log("Browser PDF/DOCX upload regression passed: exact bytes, MIME type, filename, PDF-only OCR consent, and refresh failure.");
 }
 
+
+async function verifyAgentRunHistoryFilters() {
+  const fixture = [
+    { id: "run-42", agent_id: "researcher", tool_name: "web_search", status: "failed", started_at: "2026-12-26T10:00:00Z", error_code: "timeout" },
+    { id: "run-43", agent_id: "writer", tool_name: "draft_note", status: "succeeded", started_at: "2026-12-26T10:01:00Z", error_code: null },
+    { id: "run-44", agent_id: "researcher", tool_name: "summarize", status: "succeeded", started_at: "2026-12-26T10:02:00Z", error_code: null }
+  ];
+  let requests = 0;
+  await page.route("**/v1/agents/runs?limit=30", async route => {
+    requests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixture }) });
+  });
+  await page.locator("#refresh-agents").click();
+  await page.waitForFunction(() => document.querySelector("#agent-runs-count")?.textContent.includes("3 of 3"));
+  const list = page.locator("#agent-runs");
+  await page.locator("#agent-run-status").selectOption("failed");
+  if (!(await list.innerText()).includes("run-42") || (await list.innerText()).includes("run-43")) throw new Error("Agent run status filter returned the wrong records.");
+  await page.locator("#agent-run-status").selectOption("all");
+  await page.locator("#agent-run-query").fill("writer");
+  if (!(await list.innerText()).includes("run-43") || (await list.innerText()).includes("run-42")) throw new Error("Agent run search did not filter by profile.");
+  await page.locator("#agent-run-query").fill("run-44");
+  if (!(await list.innerText()).includes("run-44") || (await list.innerText()).includes("run-43")) throw new Error("Agent run search did not filter by run ID.");
+  if (requests !== 1) throw new Error("Local agent run filters triggered additional API requests.");
+  await page.locator("#agent-run-query").fill("");
+  await page.unroute("**/v1/agents/runs?limit=30");
+  console.log("Agent run history filter regression passed: derived statuses, local search, run IDs, and one API request.");
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
@@ -1537,6 +1565,7 @@ try {
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
     if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); await verifyExtractedTextDownload(); }
+    if (tab === "agents") await verifyAgentRunHistoryFilters();
     if (tab === "notes") await verifyNotesBulkExport();
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");

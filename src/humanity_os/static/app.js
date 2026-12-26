@@ -6,7 +6,8 @@ function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+let agentRunItems=[];
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status").replaceChildren(new Option("All statuses","all"));renderAgentRuns();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -24,7 +25,7 @@ async function api(path,options={}){
  if(!response.ok){const detail=data&&typeof data==="object"?data.detail:null;throw new Error(detail||"Request failed ("+response.status+")");}
  return data;
 }
-function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
+function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status").replaceChildren(new Option("All statuses","all"));renderAgentRuns();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
 function handleNotesSearchShortcut(event){
  if(!csrfToken||workspaceView.classList.contains("hidden"))return;
  if(event.defaultPrevented||event.isComposing||event.repeat)return;
@@ -527,13 +528,33 @@ async function loadAgents(){
  await loadAgentTools();
  await loadAgentRuns();
 }
+function renderAgentRuns(){
+ const statusFilter=$("#agent-run-status").value||"all";
+ const query=$("#agent-run-query").value.trim().toLocaleLowerCase();
+ const statuses=[...new Set(agentRunItems.map(run=>String(run.status||"unknown")))].sort();
+ const statusSelect=$("#agent-run-status");
+ statusSelect.replaceChildren(new Option("All statuses","all"));
+ for(const status of statuses)statusSelect.append(new Option(status,status));
+ statusSelect.value=statuses.includes(statusFilter)?statusFilter:"all";
+ const effectiveStatus=statusSelect.value;
+ const filtered=agentRunItems.filter(run=>{
+  const status=String(run.status||"unknown");
+  if(effectiveStatus!=="all"&&status!==effectiveStatus)return false;
+  if(!query)return true;
+  return [run.agent_id,run.tool_name,run.id,status,run.error_code,run.started_at].some(value=>String(value??"").toLocaleLowerCase().includes(query));
+ });
+ const emptyMessage=agentRunItems.length?"No agent runs match these filters.":"No agent runs yet.";
+ renderList($("#agent-runs"),filtered,emptyMessage,run=>
+  itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
+ $("#agent-runs-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";
+}
 async function loadAgentRuns(){
  const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewAgentRunsLoadGeneration;
  let result;try{result=await api("/v1/agents/runs?limit=30");}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
  if(requestId!==overviewAgentRunsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
  const items=result.items||[];
- renderList($("#agent-runs"),items,"No agent runs yet.",run=>
-  itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
+ agentRunItems=items;
+ renderAgentRuns();
  renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet.",run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id));
 }
@@ -794,6 +815,8 @@ $("#agent-form").addEventListener("submit",async event=>{
  }catch(error){notify(error.message,true);}
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
+$("#agent-run-status").addEventListener("change",renderAgentRuns);
+$("#agent-run-query").addEventListener("input",renderAgentRuns);
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
 $("#proposal-status-filter").addEventListener("change",()=>{proposalCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
 $("#memory-status-filter").addEventListener("change",()=>{memoryCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});

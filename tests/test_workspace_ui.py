@@ -634,3 +634,25 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
+
+
+def test_agent_run_history_filters_only_loaded_runs_and_exposes_accessible_controls(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="agent-run-query"' in html
+    assert 'id="agent-run-status"' in html
+    assert 'id="agent-runs-count"' in html
+    assert 'type="search"' in html
+    assert "let agentRunItems=[];" in script
+    assert "function renderAgentRuns()" in script
+    assert "agentRunItems.filter" in script
+    assert "loaded runs (latest 30)." in script
+    assert '$("#agent-run-status").addEventListener("change",renderAgentRuns)' in script
+    assert '$("#agent-run-query").addEventListener("input",renderAgentRuns)' in script
+    assert 'agentRunItems=[];$("#agent-run-query").value=""' in script
+    assert '/v1/agents/runs?limit=30' in script
