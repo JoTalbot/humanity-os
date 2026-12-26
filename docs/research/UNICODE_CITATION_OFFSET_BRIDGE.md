@@ -15,7 +15,7 @@ For example, in `A😀Б`, the Python range for `Б` is `[2, 3)`; the correspond
 - Python code-point boundary to UTF-16 code-unit boundary conversion.
 - UTF-16 boundary to Python conversion.
 - Half-open range conversion in both directions.
-- Type/range validation, including rejection of UTF-16 offsets that split a surrogate pair.
+- Type/range validation, including rejection of UTF-16 offsets that split a surrogate pair or source strings containing unpaired surrogate code points.
 
 The mapping deliberately does not use grapheme clusters. Combining marks and zero-width-joiner sequences contain multiple code points/code units even when rendered as one visible symbol. UI selection/highlighting must use the same coordinate system as the string API being called.
 
