@@ -6,7 +6,6 @@ from humanity_os.auth import AuthStore
 CURRENT_PASSWORD = "correct horse battery staple"
 NEW_PASSWORD = "another secure password"
 
-
 def _signed_in(tmp_path):
     database = tmp_path / "auth-management.sqlite3"
     AuthStore(database).set_owner_password(CURRENT_PASSWORD)
@@ -15,7 +14,6 @@ def _signed_in(tmp_path):
     login = client.post("/auth/login", json={"password": CURRENT_PASSWORD})
     assert login.status_code == 200
     return app, client, login.json()["csrf_token"]
-
 
 def test_session_inventory_exposes_metadata_only_and_revokes_other_sessions(tmp_path):
     app, client, csrf = _signed_in(tmp_path)
@@ -48,7 +46,6 @@ def test_session_inventory_exposes_metadata_only_and_revokes_other_sessions(tmp_
         for event in app.state.auth_store.list_audit_events()
     )
 
-
 def test_password_change_requires_csrf_and_current_password_then_revokes_all_sessions(tmp_path):
     app, client, csrf = _signed_in(tmp_path)
     current_token = client.cookies.get("humanity_session")
@@ -74,7 +71,6 @@ def test_password_change_requires_csrf_and_current_password_then_revokes_all_ses
         for event in app.state.auth_store.list_audit_events()
     )
 
-
 def test_password_change_rejects_wrong_current_password_without_revoking_session(tmp_path):
     app, client, csrf = _signed_in(tmp_path)
     current_token = client.cookies.get("humanity_session")
@@ -86,7 +82,6 @@ def test_password_change_rejects_wrong_current_password_without_revoking_session
     assert response.status_code == 403
     assert app.state.auth_store.validate_session(current_token) is True
     assert app.state.auth_store.verify_owner_password(CURRENT_PASSWORD) is True
-
 
 def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
     database = tmp_path / "bearer-auth.sqlite3"
@@ -102,7 +97,6 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
         json={"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD},
         headers=headers,
     ).status_code == 403
-
 
 def test_audit_event_reads_with_explicit_none_are_owner_workspace_scoped(tmp_path):
     import sqlite3
@@ -164,7 +158,6 @@ def test_audit_event_reads_fail_closed_when_workspace_scope_column_is_missing(tm
     with pytest.raises(PermissionError, match="workspace scope is unavailable"):
         auth.list_audit_events(workspace_id=None)
 
-
 def test_audit_event_writes_explicit_owner_workspace_scope(tmp_path):
     import sqlite3
 
@@ -180,7 +173,6 @@ def test_audit_event_writes_explicit_owner_workspace_scope(tmp_path):
             ("explicit_owner_scope",),
         ).fetchone()
     assert row == (OWNER_WORKSPACE_ID,)
-
 
 def test_audit_event_writes_fail_closed_when_workspace_scope_column_is_missing(tmp_path):
     import sqlite3
