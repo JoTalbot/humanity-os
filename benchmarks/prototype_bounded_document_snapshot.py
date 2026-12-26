@@ -6,7 +6,6 @@ It intentionally does not read or mutate Humanity OS production stores.
 from __future__ import annotations
 
 from dataclasses import dataclass
-
 import hashlib
 import hmac
 import json
