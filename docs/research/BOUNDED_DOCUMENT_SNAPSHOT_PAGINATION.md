@@ -166,3 +166,13 @@ The SQLite-backed admission prototype now validates every integer that will be p
 Timeout normalization also catches conversion overflow for very large Python integers and rejects booleans and non-numeric values, while retaining the existing finite-positive requirement. Regressions cover the largest representable SQLite integer boundary, one-above-maximum inputs, non-finite and oversized timeouts, invalid usage clocks, and oversized quota limits.
 
 This is input-boundary hardening for the research prototype, not a production quota policy. A production implementation must still derive time server-side, enforce application-specific practical caps far below SQLite's storage ceiling, and define durable reservation/manifest lifecycle coupling. No production source, schema, route, or API was changed. No local pytest/Ruff or benchmark result is claimed; exact-head CI and refreshed independent review remain required.
+
+
+
+## Shared SQLite quota-policy consistency (R433)
+
+The SQLite admission ledger now persists a SHA-256 fingerprint of its canonical quota-limit configuration in a singleton policy row. The first instance establishes the policy under `BEGIN IMMEDIATE`; subsequent instances opening the same database must present the same six quota limits or initialization fails with `quota_policy_mismatch`. This prevents two processes sharing one ledger from silently applying different global/principal snapshot, row, or identifier-byte ceilings during configuration drift (for example, a rolling deployment with inconsistent environment configuration).
+
+A regression opens one database with a principal snapshot limit of five, verifies that a second instance configured for six is rejected, and confirms that a fresh instance using the original policy can still reserve, inspect, and release successfully. The policy fingerprint is integrity/consistency metadata, not authentication: it does not protect the database from a writer that can alter the SQLite file. It also does not coordinate different database files or replace a centralized policy/configuration rollout.
+
+This change is limited to the research-only prototype, its focused test, and this note. No production API/schema/runtime or deployment behavior changed. No local pytest/Ruff or benchmark result is claimed; exact-head CI and refreshed independent review remain required.
