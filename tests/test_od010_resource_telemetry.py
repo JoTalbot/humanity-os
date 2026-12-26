@@ -443,3 +443,45 @@ def test_run_concurrency_wires_child_cpu_telemetry_into_result(monkeypatch):
     assert result["cpu_measurement_missing_count"] == 2
     assert result["cpu_user_microseconds_total"] == 125
     assert result["cpu_system_microseconds_total"] == 25
+
+
+def test_concurrent_cpu_aggregation_explains_missing_measurement_outcomes():
+    results = [
+        {"repeat": 40, "accepted": True},
+        {"repeat": 41, "accepted": False, "error_tail": "timeout"},
+        {"repeat": 42, "accepted": "true"},
+        {
+            "repeat": 43,
+            "accepted": True,
+            "cpu_user_microseconds": 10,
+            "cpu_system_microseconds": 2,
+        },
+        {
+            "repeat": 44,
+            "accepted": False,
+            "cpu_user_microseconds": 3,
+            "cpu_system_microseconds": 1,
+        },
+        {
+            "repeat": 45,
+            "accepted": None,
+            "cpu_user_microseconds": 8,
+            "cpu_system_microseconds": 1,
+        },
+    ]
+
+    telemetry = _MODULE._aggregate_child_cpu(results)
+
+    assert telemetry["cpu_measurement_count"] == 2
+    assert telemetry["cpu_measurement_missing_count"] == 4
+    assert telemetry["cpu_measurement_missing_by_acceptance"] == {
+        "accepted_true": 1,
+        "accepted_false": 1,
+        "acceptance_invalid": 2,
+    }
+    assert (
+        sum(telemetry["cpu_measurement_missing_by_acceptance"].values())
+        == telemetry["cpu_measurement_missing_count"]
+    )
+    assert telemetry["cpu_user_microseconds_total"] == 13
+    assert telemetry["cpu_system_microseconds_total"] == 3
