@@ -42,17 +42,19 @@ non-blocking.
 
 ## Prototype
 
-Run the standard-library-only scheduling probe:
+Run the replacement standard-library-only scheduling/admission probe:
 
 ```sh
-python benchmarks/probe_async_parser_event_loop.py
+python benchmarks/probe_async_parser_admission.py
 ```
 
-It compares a synthetic synchronous subprocess wait performed inline in an
-async coroutine with the same wait moved to `asyncio.to_thread`. A periodic
-heartbeat records event-loop scheduling delay. The probe does not import the
-application or simulate parser CPU/memory use; it isolates the scheduling
-mechanism only.
+It compares inline blocking, unbounded thread offload, and bounded thread
+offload. A periodic heartbeat records event-loop scheduling delay; a separate
+cancellation scenario verifies that an admission slot remains occupied until
+the underlying worker thread really exits. The probe does not import the
+application or simulate parser CPU/memory use. Detailed measurements and
+production acceptance gates are recorded in
+`docs/research/PARSER_ADMISSION_AND_CANCELLATION.md`.
 
 ## Design implications to validate before implementation
 
