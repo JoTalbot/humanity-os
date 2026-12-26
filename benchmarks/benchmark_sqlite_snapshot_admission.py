@@ -113,7 +113,7 @@ def run_benchmark(
         for process in processes:
             process.start()
         worker_results = []
-        deadline = time.monotonic() + max(120, operations * workers * 2)
+        deadline = time.monotonic() + max(120, min(1800, operations * workers * 2))
         all_workers_dead_since = None
         while len(worker_results) < workers and time.monotonic() < deadline:
             try:
