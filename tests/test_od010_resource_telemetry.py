@@ -345,3 +345,85 @@ def test_concurrent_cpu_aggregation_preserves_children_and_marks_missing():
     assert telemetry["cpu_measurement_missing_count"] == 2
     assert telemetry["cpu_user_microseconds_total"] == 125
     assert telemetry["cpu_system_microseconds_total"] == 25
+
+
+class _ImmediateFuture:
+    def __init__(self, value):
+        self._value = value
+
+    def result(self):
+        return self._value
+
+
+class _ImmediateExecutor:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def submit(self, function, *args, **kwargs):
+        return _ImmediateFuture(function(*args, **kwargs))
+
+
+class _NoWaitBarrier:
+    def __init__(self, parties):
+        self.parties = parties
+
+    def wait(self, timeout=None):
+        return 0
+
+
+def test_run_concurrency_wires_child_cpu_telemetry_into_result(monkeypatch):
+    children = [
+        {
+            "repeat": 20,
+            "accepted": True,
+            "cpu_user_microseconds": 100,
+            "cpu_system_microseconds": 20,
+        },
+        {
+            "repeat": 21,
+            "accepted": False,
+            "cpu_user_microseconds": 25,
+            "cpu_system_microseconds": 5,
+        },
+        {"repeat": 22, "accepted": False, "error_tail": "timeout"},
+        {
+            "repeat": 23,
+            "accepted": "true",
+            "cpu_user_microseconds": 999,
+            "cpu_system_microseconds": 999,
+        },
+    ]
+
+    monkeypatch.setattr(_MODULE, "cgroup_peak_file", lambda: (None, "unavailable"))
+    monkeypatch.setattr(_MODULE.concurrent.futures, "ThreadPoolExecutor", _ImmediateExecutor)
+    monkeypatch.setattr(_MODULE.threading, "Barrier", _NoWaitBarrier)
+    monkeypatch.setattr(_MODULE, "run_one", lambda *args, **kwargs: children.pop(0))
+
+    result = _MODULE.run_concurrency("python", b'{"x":1}', workers=4, repeat=5)
+
+    assert result["completed"] == 4
+    assert result["accepted"] == 1
+    assert result["process_cpu"] == [
+        {
+            "repeat": 20,
+            "accepted": True,
+            "cpu_user_microseconds": 100,
+            "cpu_system_microseconds": 20,
+        },
+        {
+            "repeat": 21,
+            "accepted": False,
+            "cpu_user_microseconds": 25,
+            "cpu_system_microseconds": 5,
+        },
+    ]
+    assert result["cpu_measurement_count"] == 2
+    assert result["cpu_measurement_missing_count"] == 2
+    assert result["cpu_user_microseconds_total"] == 125
+    assert result["cpu_system_microseconds_total"] == 25
