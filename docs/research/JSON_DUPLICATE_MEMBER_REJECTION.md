@@ -10,8 +10,8 @@ This research-only prototype adds:
 - Python `object_pairs_hook` validation that rejects duplicate names recursively, including escaped-equivalent names such as `"a"` and `"\\u0061"`.
 - A dependency-free Node lexical JSON preflight that walks objects and arrays, decodes member-name strings, and rejects duplicate decoded names before invoking `JSON.parse`.
 - Regression cases for duplicates at root, nested objects, array elements, escaped-equivalent keys, and valid unique-key documents.
-
-The Node scanner is intentionally a preflight, not a replacement JSON parser. After duplicate detection, the native parser remains responsible for full JSON grammar and value construction.
+- Explicit resource ceilings shared by both prototypes: at most 1 MiB of UTF-8 input and 128 nested arrays/objects. Python checks both limits before `json.loads`; Node enforces the byte ceiling while collecting stdin chunks and the depth ceiling during lexical traversal.
+- Boundary regressions proving the configured maximum is accepted and one unit beyond it is rejected.
 
 ## Validation and limits
 
@@ -22,4 +22,6 @@ pytest -q tests/test_json_duplicate_member_rejection.py
 python benchmarks/probe_json_duplicate_members.py
 ```
 
-This is a bounded prototype, not production integration or cryptographic acceptance. It does not establish canonical wire encoding, signature authenticity, schema validation, parser resource limits, or compatibility across all runtime versions. Production adoption would require fuzzing and adversarial review of the scanner/parser boundary, explicit duplicate-member policy, and integration before any authentication/signature verification that depends on raw JSON.
+The Python preflight is a narrow resource-bound check, not a complete JSON lexer; the standard-library parser remains responsible for grammar validation. The Node scanner is likewise a duplicate-member preflight, not a replacement JSON parser. After duplicate detection, the native parser remains responsible for full JSON grammar and value construction.
+
+The limits are prototype policy values, not production defaults or a claim that every workload should use 1 MiB/128 levels. The Node input cap bounds accumulated stdin buffers before decoding; the Python check requires an already-materialized string and therefore cannot prevent the caller from allocating that string upstream. This probe does not establish canonical wire encoding, signature authenticity, schema validation, CPU budgets for wide objects, compatibility across all runtime versions, or production integration. Production adoption needs endpoint-specific size/depth budgets, streaming limits at the transport boundary, adversarial fuzzing, and integration before authentication/signature verification.
