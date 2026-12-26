@@ -557,3 +557,19 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     assert "download.createReadStream()" in browser_audit
     assert "Buffer.concat(chunks).equals(payload)" in browser_audit
     assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
+
+
+
+def test_document_library_pagination_has_explicit_load_more_control(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="load-more-documents"' in html
+    assert "documentLibraryHasMore" in script
+    assert '"/v1/documents?limit=50&offset="+offset' in script
+    assert 'addEventListener("click",()=>loadDocuments({append:true})' in script
+    assert "documentLibraryItems.concat(items)" in script
+    assert "workspaceSelectionEpoch!==workspaceEpoch" in script
