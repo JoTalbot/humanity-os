@@ -11,7 +11,7 @@ RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" /
 
 def _job_block(workflow: str, job_name: str) -> str:
     match = re.search(
-        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
         workflow,
     )
     assert match is not None, f"release workflow is missing the {job_name!r} job"
@@ -30,11 +30,15 @@ def _job_permissions(job: str) -> dict[str, str]:
     }
 
 
-def test_release_validation_job_is_read_only() -> None:
+def test_release_validation_job_has_only_build_and_attestation_permissions() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     validate = _job_block(workflow, "validate")
 
-    assert _job_permissions(validate) == {"contents": "read"}
+    assert _job_permissions(validate) == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+    }
 
 
 def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
@@ -42,7 +46,11 @@ def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
     publish = _job_block(workflow, "publish")
 
     assert re.search(r"(?m)^    needs: validate$", publish)
-    assert _job_permissions(publish) == {"actions": "read", "contents": "write"}
+    assert _job_permissions(publish) == {
+        "actions": "read",
+        "attestations": "read",
+        "contents": "write",
+    }
     assert "actions/checkout@" not in publish
     assert "actions/download-artifact@" in publish
 
