@@ -24,11 +24,16 @@ def canonical_envelope(envelope: dict[str, Any]) -> str:
         "operation", "schema_version", "payload", "idempotency_key",
     }
     if set(envelope) != required:
-        raise ValueError(\n            "envelope must contain exactly the required scope and payload fields"\n        )
+        raise ValueError(
+            "envelope must contain exactly the required scope and payload fields"
+        )
     for field in required - {"schema_version", "payload"}:
         if not isinstance(envelope[field], str) or not envelope[field]:
             raise ValueError(f"{field} must be a non-empty string")
-    if (\n        not isinstance(envelope["schema_version"], int)\n        or envelope["schema_version"] < 1\n    ):
+    if (
+        not isinstance(envelope["schema_version"], int)
+        or envelope["schema_version"] < 1
+    ):
         raise ValueError("schema_version must be a positive integer")
     if not isinstance(envelope["payload"], dict):
         raise ValueError("payload must be an object")
@@ -163,13 +168,16 @@ def receiver_accept(receiver_path: str | Path,
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             """SELECT envelope_digest, receipt FROM receipts
-            WHERE provider=? AND provider_account=? AND tenant=?\n            AND idempotency_key=?""",
+            WHERE provider=? AND provider_account=? AND tenant=?
+            AND idempotency_key=?""",
             (provider, account, tenant, key),
         ).fetchone()
         if row is not None:
             if row[0] != digest:
                 db.rollback()
-                raise ReceiptConflict(\n                    "same scoped key was reused with a different envelope"\n                )
+                raise ReceiptConflict(
+                    "same scoped key was reused with a different envelope"
+                )
             db.commit()
             return row[1]
         receipt = "receipt:" + hashlib.sha256(
@@ -224,7 +232,8 @@ def recover(sender_path: str | Path, receiver_path: str | Path,
 def snapshot(path: str | Path, operation_id: str) -> tuple[Any, ...]:
     with closing(connect(path)) as db:
         row = db.execute(
-            "SELECT state, envelope_digest, receipt FROM operations\n            WHERE operation_id=?",
+            "SELECT state, envelope_digest, receipt FROM operations
+            WHERE operation_id=?",
             (operation_id,),
         ).fetchone()
         events = db.execute(
