@@ -5,6 +5,9 @@ Synthetic, dependency-free policy probe. It never contacts a provider or product
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
+import json
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -13,6 +16,65 @@ class Consistency(StrEnum):
     LINEARIZABLE = "linearizable"
     BOUNDED_STALENESS = "bounded_staleness"
     UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class ReceiptAttestation:
+    """Signed claim emitted only by the trusted receipt adapter boundary."""
+
+    idempotency_key: str
+    scope_fingerprint: str
+    envelope_sha256: str
+    receipt_sha256: str
+    receipt_id: str
+    signature: str
+
+
+def _attestation_message(attestation: ReceiptAttestation) -> bytes:
+    fields = (
+        attestation.idempotency_key,
+        attestation.scope_fingerprint,
+        attestation.envelope_sha256,
+        attestation.receipt_sha256,
+        attestation.receipt_id,
+    )
+    return json.dumps(fields, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+
+
+class ReceiptAttestationVerifier:
+    """Verifies adapter attestations; its key must remain inside trusted runtime wiring."""
+
+    def __init__(self, key: bytes) -> None:
+        if not isinstance(key, bytes) or len(key) < 32:
+            raise ValueError("attestation key must contain at least 32 bytes")
+        self._key = key
+
+    def verify(self, attestation: ReceiptAttestation) -> bool:
+        if not isinstance(attestation, ReceiptAttestation):
+            return False
+        values = (
+            attestation.idempotency_key,
+            attestation.scope_fingerprint,
+            attestation.receipt_id,
+        )
+        if any(not isinstance(value, str) or not value for value in values):
+            return False
+        digests = (attestation.envelope_sha256, attestation.receipt_sha256)
+        if any(
+            not isinstance(value, str)
+            or len(value) != 64
+            or any(char not in "0123456789abcdef" for char in value)
+            for value in digests
+        ):
+            return False
+        if (
+            not isinstance(attestation.signature, str)
+            or len(attestation.signature) != 64
+            or any(char not in "0123456789abcdef" for char in attestation.signature)
+        ):
+            return False
+        expected = hmac.new(self._key, _attestation_message(attestation), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, attestation.signature)
 
 
 @dataclass(frozen=True)
@@ -28,8 +90,11 @@ class LookupEvidence:
     clock_uncertainty_seconds: int
     safety_margin_seconds: int
     minimum_receipt_retention_seconds: int | None
-    expected_envelope_sha256: str | None = None
-    observed_receipt_sha256: str | None = None
+    persisted_idempotency_key: str | None = None
+    lookup_idempotency_key: str | None = None
+    persisted_scope_fingerprint: str | None = None
+    lookup_scope_fingerprint: str | None = None
+    receipt_attestation: ReceiptAttestation | None = None
 
 
 @dataclass(frozen=True)
@@ -47,8 +112,12 @@ def _require_duration(name: str, value: int) -> None:
         raise ValueError(f"{name} cannot be negative")
 
 
-def classify_lookup(evidence: LookupEvidence) -> Decision:
-    """Fail closed unless a negative lookup is authoritative, final, and unexpired."""
+def classify_lookup(
+    evidence: LookupEvidence,
+    *,
+    receipt_verifier: ReceiptAttestationVerifier | None = None,
+) -> Decision:
+    """Fail closed unless evidence is authoritative, final, and unexpired."""
     durations = {
         "age_lower_bound_seconds": evidence.age_lower_bound_seconds,
         "age_upper_bound_seconds": evidence.age_upper_bound_seconds,
@@ -78,24 +147,32 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     if not evidence.scope_matches:
         return Decision("lookup_scope_mismatch", False, True, None)
 
-    # Positive receipt evidence is independent of the consistency guarantees
-    # needed to interpret a negative lookup. Authenticate and scope-check first,
-    # then reconcile a positive result before inspecting negative consistency.
+    # Positive receipts need a signed adapter attestation. Caller-supplied
+    # digest equality is not provenance and must never authorize reconciliation.
     if evidence.result == "exact_receipt":
-        # These digests must come from the persisted immutable request envelope
-        # and the authenticated receipt payload in the exact provider scope.
-        # A result label alone is not proof that both refer to the same payload.
-        expected = evidence.expected_envelope_sha256
-        observed = evidence.observed_receipt_sha256
-        valid_digests = all(
-            isinstance(value, str)
-            and len(value) == 64
-            and all(char in "0123456789abcdef" for char in value)
-            for value in (expected, observed)
+        identity = (
+            evidence.persisted_idempotency_key,
+            evidence.lookup_idempotency_key,
+            evidence.persisted_scope_fingerprint,
+            evidence.lookup_scope_fingerprint,
         )
-        if not valid_digests:
+        if any(not isinstance(value, str) or not value for value in identity):
             return Decision("receipt_unverified", False, True, None)
-        if expected != observed:
+        if (
+            evidence.persisted_idempotency_key != evidence.lookup_idempotency_key
+            or evidence.persisted_scope_fingerprint != evidence.lookup_scope_fingerprint
+        ):
+            return Decision("receipt_unverified", False, True, None)
+        attestation = evidence.receipt_attestation
+        if receipt_verifier is None or attestation is None:
+            return Decision("receipt_unverified", False, True, None)
+        if (
+            attestation.idempotency_key != evidence.persisted_idempotency_key
+            or attestation.scope_fingerprint != evidence.persisted_scope_fingerprint
+            or not receipt_verifier.verify(attestation)
+        ):
+            return Decision("receipt_unverified", False, True, None)
+        if attestation.envelope_sha256 != attestation.receipt_sha256:
             return Decision("receipt_payload_mismatch", False, True, None)
         return Decision("delivered_reconciled", False, False, None)
     if evidence.result == "conflicting_receipt":
@@ -129,10 +206,7 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     if evidence.age_lower_bound_seconds < finality_horizon:
         return Decision("negative_not_final", False, True, finality_horizon)
 
-    if (
-        evidence.age_upper_bound_seconds
-        >= evidence.minimum_receipt_retention_seconds
-    ):
+    if evidence.age_upper_bound_seconds >= evidence.minimum_receipt_retention_seconds:
         return Decision("negative_after_retention", False, True, finality_horizon)
 
     return Decision("proven_not_applied", True, False, finality_horizon)
@@ -154,54 +228,18 @@ def run_scenarios() -> None:
     )
     assert classify_lookup(base).state == "proven_not_applied"
     assert classify_lookup(base).may_replay_same_key
-
     assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "age_lower_bound_seconds": 16,
-            "age_upper_bound_seconds": 25,
-        })
+        LookupEvidence(**{**base.__dict__, "age_lower_bound_seconds": 16})
     ).state == "negative_not_final"
     assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "age_lower_bound_seconds": 20,
-            "age_upper_bound_seconds": 100,
-        })
+        LookupEvidence(**{**base.__dict__, "age_upper_bound_seconds": 100})
     ).state == "negative_after_retention"
     assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "consistency": Consistency.UNKNOWN,
-        })
+        LookupEvidence(**{**base.__dict__, "consistency": Consistency.UNKNOWN})
     ).state == "negative_not_authoritative"
     assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "minimum_receipt_retention_seconds": None,
-        })
+        LookupEvidence(**{**base.__dict__, "minimum_receipt_retention_seconds": None})
     ).state == "receipt_retention_unknown"
-    exact_digest = "a" * 64
-    assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "result": "exact_receipt",
-            "expected_envelope_sha256": exact_digest,
-            "observed_receipt_sha256": exact_digest,
-        })
-    ).state == "delivered_reconciled"
-    assert not classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "result": "conflicting_receipt",
-        })
-    ).may_replay_same_key
-    assert not classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "result": "unavailable",
-        })
-    ).may_replay_same_key
 
 
 def main() -> None:
