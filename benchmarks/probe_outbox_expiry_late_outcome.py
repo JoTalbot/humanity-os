@@ -8,6 +8,7 @@ import argparse
 import multiprocessing
 import sqlite3
 import tempfile
+import time
 import uuid
 from contextlib import closing
 from pathlib import Path
@@ -35,6 +36,16 @@ CREATE TABLE events (
     attempt_id TEXT,
     kind TEXT NOT NULL
 );
+CREATE TRIGGER events_no_update
+BEFORE UPDATE ON events
+BEGIN
+    SELECT RAISE(ABORT, 'events are append-only');
+END;
+CREATE TRIGGER events_no_delete
+BEFORE DELETE ON events
+BEGIN
+    SELECT RAISE(ABORT, 'events are append-only');
+END;
 """
 
 
@@ -221,14 +232,62 @@ def snapshot(path: str) -> dict[str, Any]:
 
 def expiry_worker(path: str, attempt_id: str, barrier: Any, results: Any) -> None:
     barrier.wait()
-    results.put(("expiry", expire_claim(path, attempt_id, now=2)))
+    results.send(("expiry", expire_claim(path, attempt_id, now=2)))
 
 
 def outcome_worker(
     path: str, attempt_id: str, token: str, barrier: Any, results: Any
 ) -> None:
     barrier.wait()
-    results.put(("outcome", record_delivered(path, attempt_id, token)))
+    results.send(("outcome", record_delivered(path, attempt_id, token)))
+
+
+def _cleanup_processes(
+    processes: list[multiprocessing.Process], grace_seconds: float = 1.0
+) -> None:
+    """Reap every started child using bounded TERM then KILL phases."""
+    term_deadline = time.monotonic() + grace_seconds
+    for process in processes:
+        if process.pid is not None and process.is_alive():
+            process.terminate()
+    for process in processes:
+        if process.pid is not None:
+            process.join(timeout=max(0.0, term_deadline - time.monotonic()))
+
+    kill_deadline = time.monotonic() + grace_seconds
+    for process in processes:
+        if process.pid is not None and process.is_alive():
+            process.kill()
+    for process in processes:
+        if process.pid is not None:
+            process.join(timeout=max(0.0, kill_deadline - time.monotonic()))
+
+    survivors = [process.name for process in processes if process.is_alive()]
+    if survivors:
+        raise RuntimeError(f"could not reap child processes: {survivors}")
+    for process in processes:
+        if process.pid is not None:
+            process.close()
+
+
+def _hang_worker() -> None:
+    while True:
+        time.sleep(1)
+
+
+def cleanup_failure_check() -> None:
+    """Prove bounded cleanup reaps a deliberately non-cooperative child."""
+    context = multiprocessing.get_context("spawn")
+    worker = context.Process(target=_hang_worker, name="forced-hang-regression")
+    worker.start()
+    try:
+        time.sleep(0.05)
+        _cleanup_processes([worker], grace_seconds=0.2)
+        assert worker.exitcode is not None
+        assert not worker.is_alive()
+    finally:
+        if worker.pid is not None and worker.is_alive():
+            _cleanup_processes([worker], grace_seconds=0.2)
 
 
 def ordered_checks(root: Path) -> None:
@@ -265,6 +324,19 @@ def ordered_checks(root: Path) -> None:
         (new_attempt, "delivered"),
     ]
     assert result["integrity"] == "ok"
+    with closing(connect(second_path)) as connection:
+        event_count = connection.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        for statement in (
+            "UPDATE events SET kind = 'tampered' WHERE event_id = 1",
+            "DELETE FROM events WHERE event_id = 1",
+        ):
+            try:
+                connection.execute(statement)
+            except sqlite3.IntegrityError:
+                pass
+            else:
+                raise AssertionError("event immutability trigger did not reject write")
+        assert connection.execute("SELECT COUNT(*) FROM events").fetchone()[0] == event_count
 
 
 def race_once(root: Path, index: int) -> dict[str, Any]:
@@ -276,41 +348,69 @@ def race_once(root: Path, index: int) -> dict[str, Any]:
 
     context = multiprocessing.get_context("spawn")
     barrier = context.Barrier(2)
-    results = context.Queue()
+    expiry_recv, expiry_send = context.Pipe(duplex=False)
+    outcome_recv, outcome_send = context.Pipe(duplex=False)
     expiry = context.Process(
-        target=expiry_worker, args=(str(path), attempt_id, barrier, results)
+        target=expiry_worker, args=(str(path), attempt_id, barrier, expiry_send)
     )
     outcome = context.Process(
         target=outcome_worker,
-        args=(str(path), attempt_id, token, barrier, results),
+        args=(str(path), attempt_id, token, barrier, outcome_send),
     )
-    expiry.start()
-    outcome.start()
-    expiry.join(timeout=15)
-    outcome.join(timeout=15)
-    assert not expiry.is_alive() and not outcome.is_alive()
-    assert expiry.exitcode == 0 and outcome.exitcode == 0
-    observed = {results.get(timeout=5)[0], results.get(timeout=5)[0]}
-    assert observed == {"expiry", "outcome"}
+    started: list[multiprocessing.Process] = []
+    try:
+        expiry.start()
+        started.append(expiry)
+        outcome.start()
+        started.append(outcome)
+        expiry_send.close()
+        outcome_send.close()
 
-    result = snapshot(str(path))
-    assert result["operation"] == ("delivered", attempt_id), result
-    assert result["attempts"] == [(attempt_id, "delivered")], result
-    assert result["integrity"] == "ok", result
-    assert not claim(path, "worker-b", lease_until=10)
-    return result
+        deadline = time.monotonic() + 15.0
+        for process in started:
+            process.join(timeout=max(0.0, deadline - time.monotonic()))
+        if any(process.is_alive() for process in started):
+            raise TimeoutError("expiry/outcome race exceeded its global deadline")
+        if any(process.exitcode != 0 for process in started):
+            raise RuntimeError(
+                f"race worker failed: {[process.exitcode for process in started]}"
+            )
+
+        messages: list[tuple[str, bool]] = []
+        for receiver in (expiry_recv, outcome_recv):
+            remaining = max(0.0, deadline - time.monotonic())
+            if not receiver.poll(remaining):
+                raise TimeoutError("race worker result was not received before deadline")
+            messages.append(receiver.recv())
+        observed = {name for name, _ in messages}
+        if observed != {"expiry", "outcome"}:
+            raise AssertionError(f"unexpected race messages: {messages}")
+
+        result = snapshot(str(path))
+        assert result["operation"] == ("delivered", attempt_id), result
+        assert result["attempts"] == [(attempt_id, "delivered")], result
+        assert result["integrity"] == "ok", result
+        assert not claim(path, "worker-b", lease_until=10)
+        return result
+    finally:
+        try:
+            _cleanup_processes(started)
+        finally:
+            for connection in (expiry_recv, expiry_send, outcome_recv, outcome_send):
+                connection.close()
 
 
 def run(rounds: int) -> None:
     with tempfile.TemporaryDirectory(prefix="outbox-late-outcome-") as folder:
         root = Path(folder)
         ordered_checks(root)
+        cleanup_failure_check()
         for index in range(rounds):
             race_once(root, index)
     print(
-        f"PASS: 2 ordered scenarios + {rounds} independent-process "
-        "expiry/outcome races; same-attempt reconciliation only; "
-        "integrity_check=ok"
+        f"PASS: 2 ordered scenarios + forced-hang cleanup + {rounds} "
+        "independent-process expiry/outcome races; same-attempt "
+        "reconciliation only; immutable events; integrity_check=ok"
     )
 
 
