@@ -132,7 +132,7 @@ def test_notes_page_sort_is_local_and_resets_on_workspace_change(tmp_path):
     assert 'items.sort(byKind)' in script
     assert '$("#note-sort").addEventListener("change",renderNotesPage)' in script
     reset = script.split("function setSelectedWorkspaceId", 1)[1].split("let statusTimeout", 1)[0]
-    assert 'notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();' in reset
+    assert 'notesPageItems=[];$("#note-sort").value="recent";$("#note-visibility-filter").value="all";renderNotesPage();' in reset
     renderer = script.split("function renderNotesPage()", 1)[1].split('renderList($("#notes-list")', 1)[0]
     assert "api(" not in renderer
     assert 'notesPageItems.slice()' in renderer
@@ -157,7 +157,11 @@ def test_notes_visibility_filter_is_local_and_resets_on_workspace_change(tmp_pat
     assert 'notesPageItems.filter(note=>visibility==="all"||note.visibility===visibility)' in script
     assert 'notesPageItems=[];$("#note-sort").value="recent";$("#note-visibility-filter").value="all";renderNotesPage();' in script
     assert 'notesPageItems.length+" loaded"' in script
-    renderer = script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
+    assert 'id="notes-count"' in html
+    assert 'id="note-count"' in html
+    assert '$("#notes-count").textContent=items.length+" visible · "+notesPageItems.length+" loaded"' in script
+    assert '$("#notes-count").textContent=items.length+" shown"' in script
+    renderer = script.split("function renderNotesPage()", 1)[1].split('renderList($("#notes-list")', 1)[0]
     assert "api(" not in renderer
     assert '$("#note-visibility-filter").addEventListener("change",renderNotesPage)' in script
 
