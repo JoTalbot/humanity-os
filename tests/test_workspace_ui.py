@@ -620,6 +620,8 @@ def test_document_source_passage_can_be_downloaded_as_safe_markdown(tmp_path):
     assert 'actionButton("Download passage (.md)",()=>downloadSourcePassageMarkdown(chunk,doc,matches))' in script
     assert "function downloadSourcePassageMarkdown(chunk,doc,locators)" in script
     assert 'type:"text/markdown;charset=utf-8"' in script
+    assert 'metadata.join(String.fromCharCode(10))' in script
+    assert 'new RegExp(backtick+"+","g")' in script
     assert 'link.download=filenameBase+"-passage-"+ordinal+".md"' in script
     assert '"- Document ID: "+singleLine(doc.id)' in script
     assert '"- SHA-256: "+singleLine(doc.content_hash)' in script
