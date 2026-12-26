@@ -511,7 +511,60 @@ async function verifySourceClipboard() {
       !(await sourceViewer.isVisible())) {
     throw new Error("Unavailable Clipboard API did not preserve the open source viewer.");
   }
-  console.log("Browser clipboard regression passed: provenance copy, permission denial and unavailable API.");
+
+  const navigationChunks = [
+    { id: "navigation-chunk-1", ordinal: 0, start_offset: 0, end_offset: 8, content: "Passage one" },
+    { id: "navigation-chunk-2", ordinal: 1, start_offset: 8, end_offset: 16, content: "Passage two" },
+    { id: "navigation-chunk-3", ordinal: 2, start_offset: 16, end_offset: 24, content: "Passage three" }
+  ];
+  let detailRequests = 0;
+  await page.route("**/v1/documents/" + createdDocument.id, async route => {
+    detailRequests += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...createdDocument, chunks: navigationChunks, chunk_count: navigationChunks.length })
+    });
+  });
+  await sourceViewer.getByRole("button", { name: "Close" }).click();
+  await documentCard.getByRole("button", { name: "Open source" }).click();
+  await sourceViewer.waitFor({ state: "visible" });
+  const previousPassage = sourceViewer.getByRole("button", { name: "Previous passage" });
+  const nextPassage = sourceViewer.getByRole("button", { name: "Next passage" });
+  const passagePosition = sourceViewer.locator("#source-chunk-position");
+  if (!(await previousPassage.isDisabled()) || await nextPassage.isDisabled() ||
+      !(await passagePosition.innerText()).includes("Select a passage")) {
+    throw new Error("Source passage navigation did not initialize at the unselected state.");
+  }
+  await nextPassage.click();
+  if (!(await previousPassage.isDisabled()) ||
+      !(await passagePosition.innerText()).includes("Passage 1 of 3") ||
+      !(await page.locator("#source-chunk-navigation-chunk-1").count())) {
+    throw new Error("Next passage did not select and announce the first source chunk.");
+  }
+  await nextPassage.click();
+  if (!(await passagePosition.innerText()).includes("Passage 2 of 3") ||
+      !(await page.locator("#source-chunk-navigation-chunk-2").evaluate(node => node.classList.contains("source-chunk-selected"))) ||
+      await page.evaluate(() => document.activeElement?.textContent) !== "Passage two") {
+    throw new Error("Next passage did not update the selected chunk and keyboard focus.");
+  }
+  await nextPassage.click();
+  if (!(await nextPassage.isDisabled()) || !(await passagePosition.innerText()).includes("Passage 3 of 3")) {
+    throw new Error("Next passage did not stop at the final source chunk.");
+  }
+  await previousPassage.click();
+  if (!(await passagePosition.innerText()).includes("Passage 2 of 3") || await nextPassage.isDisabled()) {
+    throw new Error("Previous passage did not navigate backward from the final source chunk.");
+  }
+  if (detailRequests !== 1) throw new Error("Passage navigation unexpectedly fetched the document more than once.");
+  await sourceViewer.getByRole("button", { name: "Close" }).click();
+  if (!(await previousPassage.isDisabled()) || !(await nextPassage.isDisabled()) ||
+      !(await passagePosition.innerText()).includes("No passage selected")) {
+    throw new Error("Closing the source viewer did not reset navigation controls and status.");
+  }
+  await page.unroute("**/v1/documents/" + createdDocument.id);
+  console.log("Browser clipboard/source navigation regression passed: provenance copy, permission denial, boundary controls, focus, and no refetch.");
+
 }
 
 async function verifyNoteClipboard() {
