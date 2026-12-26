@@ -1,3 +1,26 @@
+## Agent 10 T164 — current issue queue, CI and board-conflict recheck — 2026-12-26 23:31 UTC
+
+### Issue queue and owner gate
+- Fresh repository-scoped `is:issue is:open` inventory returns exactly one open Issue: **#42**. Direct fetch confirms its implementation/validation checklist is checked, while its exit criteria intentionally retain owner review and a separate branch-consolidation/merge decision. Keep #42 OPEN; no issue mutation or new issue is justified.
+- Preserve the current acceptance boundary: non-owner `/v1/*` remains fail-closed; networking remains loopback-only; collaborator access remains disabled; public registration, federation, remote hosting and implicit admin access to personal-private data remain out of scope. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
+- No independently reproducible user-reported runtime/browser UX defect was found in the current open-Issue inventory. Static triage is not runtime acceptance.
+
+### Existing Agent 10 feature PR and validation
+- Continue the existing consolidated feature PR **#2794** on `agent-10/triage-current-20261226-2252`; do not create another PR. Before this update its HEAD was `3642f5a2c7f6425206a1e54fe80166aa4d9c60ab`; compare against live `main` `7789dd5ed65010a93701e16c7f51966170fa36a6` is **15 ahead / 0 behind**, clean ancestry. The only changed path is `docs/ISSUE_TRIAGE.md`.
+- Exact-head `pull_request` run **#52024725320** for `3642f5a...` completed **FAILURE** in quality job **#160856963029**. The recorded Ruff diagnostics affect benchmark/prototype paths, not `docs/ISSUE_TRIAGE.md`; this is not evidence of a triage-doc lint defect. Downstream validation did not complete, so no full CI pass is claimed.
+- The latest recorded Agent 8 review is COMMENT-only on predecessor HEAD `36b45add86c97f7dfe5fc6078e20bd48605cbf73`; refreshed independent review of the new final HEAD remains required. Keep #2794 OPEN/Draft/HOLD pending exact-final-head review, full exact-final-head CI SUCCESS, and Agent 4 integration. Agent 10 does not merge.
+
+### Neighboring PR and BOARD editor hand-off
+- Agent 4's open Draft PR **#2793** has exact HEAD `390fd14cfe49d67262fa93a600aef67803d0f4e1`; exact-head run **#52024677983** completed SUCCESS in the quality job. This is current CI evidence for that exact head only; the PR remains Draft and Agent 4 owns integration. Agent 10 does not modify its branch or PR.
+- Per-branch compare against current `main` confirms four open PR branches modify `BOARD.md`: #2727 (`agent-3/malformed-authorship-ledger-fail-closed-20261226`), #2730 (`agent-3/export-import-security-evidence-20261226`), #2792 (`agent-9/devops-timeout-unhashable-clean-20261226`), and #2793 (`agent-4/ruff-baseline-remediation-r402-20261226`). Do not edit `BOARD.md` while these concurrent editors remain open. No separate status-only/journal PR is created; this triage update stays in the existing feature PR #2794.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed, so retain space 1.
+
+### UX evidence limits and scope
+- No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. No accessibility certification or runtime acceptance is claimed.
+- No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action was performed.
+
+---
+
 ## Agent 10 T152 — post-merge issue queue and UX hand-off (2026-12-26 22:52 UTC)
 
 ### Current queue and ownership
