@@ -242,11 +242,28 @@ assert.doesNotThrow(() => JSON.parse(nestedContainers(MAX_NESTING_DEPTH + 1)));
 assert.doesNotThrow(() => JSON.parse(nestedMixedContainers(MAX_NESTING_DEPTH)));
 assert.doesNotThrow(() => JSON.parse(nestedMixedContainers(MAX_NESTING_DEPTH + 1)));
 
-function makeFlat(count, escaped = false) {
+function makeFlat(count, escaped = false, prefixLength = 0) {
+  const prefix = "p".repeat(prefixLength);
   return "{" + Array.from({ length: count }, (_, i) => {
-    const key = escaped ? JSON.stringify("field_" + i).replace("f", "\\u0066") : JSON.stringify("field_" + i);
+    const rawKey = prefix + "field_" + i;
+    const encodedKey = JSON.stringify(rawKey);
+    const key = escaped ? encodedKey.replace("f", "\\u0066") : encodedKey;
     return key + ":" + i;
   }).join(",") + "}";
+}
+function flatWorkload(name, count, { escaped = false, prefixLength = 0, iterations }) {
+  const prefixUnits = prefixLength + "field_".length;
+  const maxKeyUnits = prefixUnits + String(count - 1).length;
+  const totalKeyUnits = Array.from({ length: count }, (_, i) => prefixUnits + String(i).length)
+    .reduce((sum, length) => sum + length, 0);
+  return {
+    name,
+    input: makeFlat(count, escaped, prefixLength),
+    iterations,
+    object_member_count: count,
+    max_key_utf16_units: maxKeyUnits,
+    total_key_utf16_units: totalKeyUnits,
+  };
 }
 function makeNested(depth) {
   let value = "0";
@@ -273,12 +290,29 @@ const smoke = process.argv.includes("--smoke");
 const rounds = smoke ? 2 :  nine();
 function nine() { return 9; }
 const cases = [
-  { name: "flat-100", input: makeFlat(100), iterations: smoke ? 1 : 100 },
-  { name: "flat-1000", input: makeFlat(1000), iterations: smoke ? 1 : 30 },
-  { name: "flat-10000", input: makeFlat(10000), iterations: smoke ? 1 : 5 },
-  { name: "escaped-flat-1000", input: makeFlat(1000, true), iterations: smoke ? 1 : 30 },
-  { name: "nested-32", input: makeNested(32), iterations: smoke ? 1 : 100 },
+  flatWorkload("flat-100", 100, { iterations: smoke ? 1 : 100 }),
+  flatWorkload("flat-1000", 1000, { iterations: smoke ? 1 : 30 }),
+  flatWorkload("flat-10000", 10000, { iterations: smoke ? 1 : 5 }),
+  flatWorkload("escaped-flat-1000", 1000, { escaped: true, iterations: smoke ? 1 : 30 }),
+  {
+    name: "nested-32",
+    input: makeNested(32),
+    iterations: smoke ? 1 : 100,
+    object_member_count: 32,
+    max_key_utf16_units: 8,
+    total_key_utf16_units: Array.from({ length: 32 }, (_, i) => ("level_" + i).length)
+      .reduce((sum, length) => sum + length, 0),
+  },
 ];
+// Keep stress workloads out of the short CI smoke path. The default run adds a
+// much wider object and long common-prefix keys to expose Set/cardinality and
+// key-retention costs that the small smoke fixtures intentionally avoid.
+if (!smoke) {
+  cases.push(
+    flatWorkload("wide-50000", 50000, { iterations: 2 }),
+    flatWorkload("long-prefix-1000", 1000, { prefixLength: 256, iterations: 10 }),
+  );
+}
 const results = cases.map(({ name, input, iterations }) => {
   const nativeMs = measure((text) => JSON.parse(text), input, iterations, rounds);
   const referenceMs = measure((text) => {
@@ -297,6 +331,9 @@ const results = cases.map(({ name, input, iterations }) => {
     name,
     utf8_bytes: Buffer.byteLength(input, "utf8"),
     iterations_per_sample: iterations,
+    object_member_count: cases.find((item) => item.name === name).object_member_count,
+    max_key_utf16_units: cases.find((item) => item.name === name).max_key_utf16_units,
+    total_key_utf16_units: cases.find((item) => item.name === name).total_key_utf16_units,
     native_parse_median_ms: Number(nativeMs.toFixed(6)),
     json_parse_key_preflight_median_ms: Number(referenceMs.toFixed(6)),
     manual_decoder_preflight_median_ms: Number(optimizedMs.toFixed(6)),
