@@ -5,6 +5,7 @@ from threading import Barrier
 
 import pytest
 
+from benchmarks.benchmark_sqlite_snapshot_admission import run_benchmark
 from benchmarks.prototype_sqlite_snapshot_admission import (
     MAX_SQLITE_INTEGER,
     QuotaExceeded,
@@ -221,3 +222,12 @@ def test_reservation_ttl_boundary_is_exact(tmp_path, ttl, accepted):
             store.reserve(
                 "alice", rows=1, id_bytes=1, now=100, expires_at=100 + ttl
             )
+
+
+def test_contention_benchmark_uses_one_shared_quota_policy_and_reaps_workers():
+    report = run_benchmark(workers=2, operations=1, timeout=5.0, journal_mode="delete")
+
+    assert report["result"] == "PASS"
+    assert report["accepted_reservations"] == 2
+    assert report["process_exit_codes"] == [0, 0]
+    assert report["missing_worker_results"] == 0
