@@ -11,7 +11,6 @@ import json
 import secrets
 from dataclasses import dataclass
 
-
 MAX_SNAPSHOT_ROWS = 10_000
 MAX_SNAPSHOT_ID_BYTES = 1_048_576
 MAX_PAGE_SIZE = 100
