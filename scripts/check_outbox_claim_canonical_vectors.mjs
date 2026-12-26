@@ -14,6 +14,8 @@ assert.equal(fixture.encoding, "UTF-8");
 assert.equal(fixture.unicode_normalization, "none");
 
 for (const vector of fixture.vectors) {
+  assert.ok(Number.isSafeInteger(vector.envelope.operation_version));
+  assert.ok(vector.envelope.operation_version > 0);
   const sorted = Object.fromEntries(
     Object.keys(vector.envelope).sort().map((key) => [key, vector.envelope[key]]),
   );
