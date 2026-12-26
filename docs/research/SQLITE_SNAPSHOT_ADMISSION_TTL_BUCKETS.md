@@ -126,3 +126,22 @@ These tests validate transaction rollback under deterministic SQL statement
 failure. They do not simulate process termination, filesystem failure, power
 loss, WAL recovery, or storage-device durability. Those remain separate
 crash/reopen and deployment-environment experiments.
+
+## Integer-storage overflow guard
+
+SQLite arithmetic on integer-affinity columns can promote an overflowing
+integer expression to REAL rather than raising an overflow error. A REAL
+counter would invalidate the prototype's exact-integer accounting premise.
+The prototype now constrains reservation, bucket, and logical-clock numeric
+columns with typeof(value) = 'integer' checks. Its Python aggregation path
+also rejects non-integer or negative bucket values instead of silently
+coercing them.
+
+The regression seeds a bucket at SQLite's maximum signed integer, attempts an
+increment that SQLite would otherwise represent as REAL, and requires the
+CHECK constraint to abort the statement while preserving the original integer
+value. A subsequent admission must fail closed against the configured quota.
+This is defensive storage-integrity coverage for the prototype; it is not a
+migration strategy for an already-created database whose tables predate these
+constraints, nor does it replace reconciliation of ledger drift.
+
