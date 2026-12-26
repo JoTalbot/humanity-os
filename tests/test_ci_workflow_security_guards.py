@@ -68,7 +68,7 @@ def _step_block(lines: list[str], index: int) -> str:
         ),
         len(lines),
     )
-    return "\\n".join(lines[start:end])
+    return "\n".join(lines[start:end])
 
 
 def test_every_checkout_disables_persisted_credentials() -> None:
@@ -78,16 +78,16 @@ def test_every_checkout_disables_persisted_credentials() -> None:
         checkout_indexes = [
             index
             for index, line in enumerate(lines)
-            if re.match(r"(?i)^\\s*uses:\\s*actions/checkout@", line)
+            if re.match(r"(?i)^\s*uses:\s*actions/checkout@", line)
         ]
         assert checkout_indexes, f"{name} workflow must explicitly declare checkout"
         for index in checkout_indexes:
             step = _step_block(lines, index)
-            assert re.search(r"(?m)^\\s+with:\\s*$", step), (
+            assert re.search(r"(?m)^\s+with:\s*$", step), (
                 f"{name} checkout must declare a with: block"
             )
             assert re.search(
-                r"(?m)^\\s+persist-credentials:\\s*false\\s*$", step
+                r"(?m)^\s+persist-credentials:\s*false\s*$", step
             ), f"{name} checkout must set persist-credentials: false"
 
 
@@ -114,7 +114,7 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
     assert "actions/checkout@" not in publish
     assert "actions/download-artifact@" in publish
     assert "sha256sum --check SHA256SUMS" in publish
-    write_grants = re.findall(r"(?m)^      contents:\\s*write\\s*$", workflow)
+    write_grants = re.findall(r"(?m)^      contents:\s*write\s*$", workflow)
     assert len(write_grants) == 1, "contents: write must be granted to exactly one job"
 
 
@@ -139,10 +139,10 @@ def test_branch_pruning_workflow_remains_read_only() -> None:
     assert "git branch -D" not in workflow
     assert "git update-ref -d" not in workflow
     destructive_api_patterns = (
-        r"(?i)--method\\s+DELETE\\b",
-        r"(?i)-X\\s+DELETE\\b",
-        r"(?i)method\\s*=\\s*['\"]DELETE['\"]",
-        r"(?i)requests\\.delete\\s*\\(",
+        r"(?i)--method\s+DELETE\b",
+        r"(?i)-X\s+DELETE\b",
+        r"(?i)method\s*=\s*['\"]DELETE['\"]",
+        r"(?i)requests\.delete\s*\(",
     )
     for pattern in destructive_api_patterns:
         assert not re.search(pattern, workflow), (
