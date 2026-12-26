@@ -580,3 +580,37 @@ def test_document_source_viewer_can_copy_a_stable_document_reference(tmp_path):
     assert "navigator.clipboard.writeText(reference)" in script
     assert 'notify("Document reference copied.")' in script
     assert 'Clipboard access is unavailable in this browser context.' in script
+
+
+def test_extracted_document_text_download_is_integrity_checked_and_workspace_bound(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+    browser_audit = (
+        Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
+    ).read_text(encoding="utf-8")
+
+    assert 'id="download-extracted-text"' in home.text
+    assert "async function downloadExtractedDocumentText(doc)" in script
+    assert 'extractedButton.onclick=()=>downloadExtractedDocumentText(doc)' in script
+    assert "chunk.start_offset" in script
+    assert "chunk.end_offset" in script
+    assert "Array.from(content)" in script
+    assert "Array.from(textContent).length" in script
+    assert 'crypto.subtle.digest("SHA-256"' in script
+    assert "Extracted text integrity check failed; no file was downloaded." in script
+    assert "Document chunks do not reconstruct the complete extracted text." in script
+    assert 'type:"text/plain;charset=utf-8"' in script
+    assert "link.download=safeFilename" in script
+    assert "authSessionGeneration!==sessionGeneration" in script
+    assert "workspaceSelectionEpoch!==workspaceEpoch" in script
+    assert "async function verifyExtractedTextDownload()" in browser_audit
+    assert 'const codePoints = Array.from(text);' in browser_audit
+    assert 'const astralIndex = codePoints.indexOf("😀");' in browser_audit
+    assert "Multi-chunk astral-Unicode reconstruction" in browser_audit
+    assert "A hash mismatch emitted a download." in browser_audit
+    assert "await verifyExtractedTextDownload();" in browser_audit
+
