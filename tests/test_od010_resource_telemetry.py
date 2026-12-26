@@ -7,10 +7,9 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
-
-from pathlib import Path
 
 _MODULE_PATH = (
     Path(__file__).resolve().parents[1]
