@@ -63,6 +63,8 @@ def test_rejects_boolean_and_out_of_range_offsets() -> None:
         forward("abc", True)
     with pytest.raises(ValueError):
         forward("abc", 4)
+    with pytest.raises(ValueError, match="unpaired surrogate"):
+        forward("\ud800", 0)
     with pytest.raises(TypeError):
         reverse("abc", False)
     with pytest.raises(ValueError):
