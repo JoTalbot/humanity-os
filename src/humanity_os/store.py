@@ -45,6 +45,19 @@ class KnowledgeStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    @staticmethod
+    def _require_authorship_history(connection: sqlite3.Connection) -> None:
+        """Reject damaged workspace authorship history before knowledge reads."""
+        from humanity_os.memory import MemoryStore
+
+        try:
+            MemoryStore._require_event_authorship_registry(connection)
+        except sqlite3.OperationalError as exc:
+            # A malformed migration ledger is not evidence of a valid legacy DB.
+            raise PermissionError(
+                "Knowledge access requires an intact resource authorship migration marker"
+            ) from exc
+
     def _initialise(self) -> None:
         with self._connect() as connection:
             connection.execute(
@@ -509,6 +522,7 @@ class KnowledgeStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeRecord | None:
         with self._connect() as connection:
+            self._require_authorship_history(connection)
             clauses = ["id = ?"]
             params: list[object] = [record_id]
             clauses.append("workspace_id = ?")
@@ -542,6 +556,7 @@ class KnowledgeStore:
         clauses: list[str] = []
         params: list[object] = []
         with self._connect() as connection:
+            self._require_authorship_history(connection)
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
@@ -684,6 +699,7 @@ class KnowledgeStore:
         sql += " AND r.workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
+            self._require_authorship_history(connection)
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
