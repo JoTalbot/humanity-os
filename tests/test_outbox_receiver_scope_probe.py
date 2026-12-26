@@ -28,15 +28,16 @@ def test_same_key_is_isolated_by_tenant_and_provider_account(tmp_path):
     a = probe.sample_envelope()
     b = probe.sample_envelope(tenant="tenant-B")
     c = probe.sample_envelope(provider_account="account-B")
-    probe.enqueue(sender, "op-a", a)
-    probe.enqueue(sender, "op-b", b)
-    probe.enqueue(sender, "op-c", c)
+    d = probe.sample_envelope(provider="other-provider")
+    for operation_id, envelope in (("op-a", a), ("op-b", b), ("op-c", c), ("op-d", d)):
+        probe.enqueue(sender, operation_id, envelope)
 
     receipt_a = probe.receiver_accept(receiver, a)
     receipt_b = probe.receiver_accept(receiver, b)
     receipt_c = probe.receiver_accept(receiver, c)
+    receipt_d = probe.receiver_accept(receiver, d)
 
-    assert len({receipt_a, receipt_b, receipt_c}) == 3
+    assert len({receipt_a, receipt_b, receipt_c, receipt_d}) == 4
     assert probe.receiver_accept(receiver, a) == receipt_a
     assert probe.receiver_accept(receiver, b) == receipt_b
 
@@ -102,3 +103,8 @@ def test_exact_scope_receipt_reconciles_once_without_replay(tmp_path):
 def test_non_finite_payload_values_are_rejected():
     with pytest.raises(ValueError, match="Out of range float values"):
         probe.envelope_digest(probe.sample_envelope(payload={"value": float("nan")}))
+
+
+def test_boolean_schema_version_is_rejected():
+    with pytest.raises(ValueError, match="positive integer"):
+        probe.envelope_digest(probe.sample_envelope(schema_version=True))
