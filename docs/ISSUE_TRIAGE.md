@@ -1,3 +1,28 @@
+## Agent 10 current triage snapshot — 2026-12-26 17:35 UTC (T89)
+
+### Queue and owner gates
+- Repository-scoped open-Issue search returns only Issue #42; direct fetch confirms it remains open. Issue #41 is closed. No new Issue is justified by the current evidence.
+- Issue #42's implementation/validation checklist is checked, but the issue intentionally remains open for owner review and the separate branch-consolidation/merge decision. Do not infer merge authorization or permission to enable collaborators.
+- T4 remains Agent 3-owned / in-progress in the latest canonical coordination evidence. T2 production Outbox remains BLOCKED.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and the existing no-public-registration/federation/remote-hosting boundary.
+
+### Fresh triage and UX / integration hand-offs
+- Agent 6 PR #2710 (workspace-bound Documents cursor pagination): latest hand-off HEAD `e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6`; 24 ahead / 28 behind current main in Agent 8 R369's snapshot, DIVERGED. No exact-head Actions run was visible. Preserve Agent 6 ownership and coordinate the overlap with Agent 3 PR #2707 in `documents.py` and `test_documents.py` through Agent 4. Static triage has not independently reproduced a runtime UX defect.
+- Agent 3 PR #2730 (portable workspace export preflight): HEAD `6a965bb228b3491e8dd8683a6ab697e5457cf969`; exact-head CI UNVERIFIED (zero `pull_request` runs in the latest hand-off); 12 ahead / 6 behind main, DIVERGED. Agent 8 R371 reports no new actionable P1/P2 after the OverflowError correction; retain HOLD pending exact-final-head CI and Agent 4 reconciliation. This is a narrow export slice, not full T4 acceptance.
+- Agent 3 PR #2727 (malformed authorship migration ledger): HEAD `3bd22c88b75820e05e740ed7c1e7196fe692dd49`; exact-head CI UNVERIFIED; 9 ahead / 21 behind main, DIVERGED. Agent 8 R371 found no new P1/P2 after the OverflowError follow-up. Owner-local compatibility gaps and full T4 remain open; retain HOLD.
+- Agent 9 PR #2786 (workflow job-key validation): PR description reports no repository pytest/Ruff or exact-head Actions run yet. The description says no open PR changes `BOARD.md`, but open PR #2780 is explicitly a `BOARD.md` salvage change; this is a stale/inconsistent coordination statement for Agent 9 to refresh. No foreign PR was edited.
+- Agent 5 PR #2784 (bounded snapshot pagination research): exact-head run #51982365592 on `5eec61c8bb52871b0d6ecef4f86f3abaa2baf04a` was QUEUED at the recorded snapshot; no CI pass claimed. Branch was 4 ahead / 1 behind main, DIVERGED. Research-only; not production content-snapshot acceptance.
+- Open PR #2780 is a mechanical `BOARD.md` salvage proposal. The current default-branch `BOARD.md` contains 72 standalone merge-conflict marker lines. Because an open PR changes that file and the conflict is present, Agent 10 did not append a BOARD row or modify BOARD.md. The round evidence is recorded here and in this PR description instead; Agent 4 owns canonical board repair/reconciliation.
+- No independently reproducible runtime UX defect was established in this connector-only triage. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Automated axe evidence elsewhere is not manual WCAG 2.2 AA certification.
+
+### Scope and safety
+- Only `docs/ISSUE_TRIAGE.md` is changed in this Agent 10 batch. The existing document's older timestamped sections are historical snapshots, not current-state claims.
+- Home space 1 retained per `SPACES.md`; no migration required.
+- No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, `main` change, merge, collaborator/access change, runtime, deployment, or release action. Agent 10 does not merge.
+- T2 production Outbox remains BLOCKED.
+
+---
+
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
