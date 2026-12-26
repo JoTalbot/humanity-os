@@ -1304,6 +1304,8 @@ def test_document_listing_uses_workspace_and_principal_bound_keyset_cursor(tmp_p
         store.list_page(
             limit=2, cursor=first["next_cursor"], principal_id="principal:other"
         )
+    with pytest.raises(ValueError, match="Invalid document pagination cursor"):
+        store.list_page(limit=2, cursor="")
 
 
 def test_document_list_api_returns_cursor_pages(tmp_path):
@@ -1327,3 +1329,5 @@ def test_document_list_api_returns_cursor_pages(tmp_path):
     assert second["next_cursor"] is None
     invalid = client.get("/v1/documents", params={"limit": 2, "cursor": "not-a-valid-cursor"})
     assert invalid.status_code == 422
+    empty_cursor = client.get("/v1/documents", params={"limit": 2, "cursor": ""})
+    assert empty_cursor.status_code == 422
