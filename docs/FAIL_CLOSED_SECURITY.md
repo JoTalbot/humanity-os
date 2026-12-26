@@ -437,8 +437,8 @@ This integration evidence applies only to the two assessment create/write bounda
 
 ## Current-main T4 security evidence refresh — 2026-12-26
 
-This refresh is based on the current default-branch snapshot
-`a406ebd255b2fb03f69d6cfb7cc45381e2414b8e`. The earlier acceptance matrix
+This refresh is based on current `main` HEAD
+`f78b56318501dac4932a879c053dc0e0d15ffcd7`. The earlier acceptance matrix
 dated 2026-12-24 is a historical snapshot and must not be read as the latest
 inventory. This update records only merged, narrow security slices; it does
 not accept an entire Store adapter or close T4.
@@ -492,8 +492,10 @@ The following additional PRs are confirmed merged into `main`:
 | Claim graph relationships | **Partial** | Selected relation reads/writes and claim-row reads have narrow guards. Evidence/document attachments and all direct-ID/parent-child paths remain open. |
 | Agent Runtime | **Partial** | Selected lifecycle writes are guarded. Read/list/export and remaining event producers/consumers are not accepted. |
 
-The current-main SHA above is a snapshot reference for this documentation
-batch. PR merge state was checked for #2135, #2148, #2154, #2157, #2161,
+The current-main SHA above is the PR base snapshot. The one commit after the
+previous audit checkpoint `a406ebd255b2fb03f69d6cfb7cc45381e2414b8e` changes
+only the OD-010 telemetry benchmark, its test, the research note, and
+`BOARD.md`; it does not change application security code. PR merge state was checked for #2135, #2148, #2154, #2157, #2161,
 #2163, and #2167. Exact-head CI evidence is stated only where recorded in the
 task history; merge status alone is not a substitute for CI or independent
 review.
