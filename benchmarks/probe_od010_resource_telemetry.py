@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import TextIO
+from typing import Callable, TextIO
 
 ROOT = Path(__file__).resolve().parent
 PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
@@ -71,6 +71,28 @@ def _drain_bounded_pipe(
     result[key] = bytes(retained)
 
 
+def _bounded_terminate_and_reap(
+    process: subprocess.Popen,
+    terminate: Callable[[], None],
+    *,
+    wait_timeout: float = 5,
+) -> bool:
+    """Terminate a child and bound both attempts to reap its process handle."""
+    terminate()
+    try:
+        process.wait(timeout=wait_timeout)
+        return True
+    except subprocess.TimeoutExpired:
+        # A second kill is harmless and closes a narrow race with a child
+        # that was still starting its exit path when the first signal ran.
+        terminate()
+        try:
+            process.wait(timeout=wait_timeout)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+
+
 def _run_child_bounded(
     command: list[str], *, cwd: Path, timeout: int = 60,
     output_limit_bytes: int = CHILD_OUTPUT_LIMIT_BYTES,
@@ -117,26 +139,10 @@ def _run_child_bounded(
         elif process.poll() is None:
             process.kill()
 
-    def terminate_and_reap() -> bool:
-        """Bound post-timeout termination and direct-child reaping."""
-        terminate_group()
-        try:
-            process.wait(timeout=5)
-            return True
-        except subprocess.TimeoutExpired:
-            # A second kill is harmless and closes a narrow race with a child
-            # that was still starting its exit path when the first signal ran.
-            terminate_group()
-            try:
-                process.wait(timeout=5)
-                return True
-            except subprocess.TimeoutExpired:
-                return False
-
     try:
         returncode = process.wait(timeout=max(0.0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
-        terminate_and_reap()
+        _bounded_terminate_and_reap(process, terminate_group)
         for reader in readers:
             reader.join(timeout=5)
         raise
