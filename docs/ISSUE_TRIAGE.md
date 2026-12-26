@@ -1511,7 +1511,7 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### Queue and ownership gates
 
-- Latest `main` snapshot from GitHub compare is `c4d6148f30768b725433eb23d2c18ff311803520`. The existing Agent 10 branch compares 6 commits ahead / 5 behind and is DIVERGED; preserve the single open PR #2726 and leave reconciliation/integration sequencing to Agent 4. Repository open-Issue search and direct fetch still identify Issue #42 as the sole open Issue. Its historical workspace-isolation acceptance matrix is checked complete, but it remains intentionally open for owner review and the separate branch-consolidation/merge decision. Agent 3 still owns T4/in-progress; Agent 10 does not reinterpret documentation refreshes or narrow regressions as T4 completion.
+- Latest `main` snapshot from GitHub compare is `c4d6148f30768b725433eb23d2c18ff311803520`. The last compare snapshot before PR metadata refresh showed the existing Agent 10 branch 8 commits ahead / 9 behind current main and DIVERGED; PR #2726 reports mergeable=false. Preserve the single open PR #2726 and leave reconciliation/integration sequencing to Agent 4. Repository open-Issue search and direct fetch still identify Issue #42 as the sole open Issue. Its historical workspace-isolation acceptance matrix is checked complete, but it remains intentionally open for owner review and the separate branch-consolidation/merge decision. Agent 3 still owns T4/in-progress; Agent 10 does not reinterpret documentation refreshes or narrow regressions as T4 completion.
 - `SPACES.md` keeps Agent 10 in home space 1. No migration trigger was observed.
 
 ### Citation locator research — Agent 5 PR #1831
