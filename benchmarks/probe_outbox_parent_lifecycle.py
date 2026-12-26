@@ -9,7 +9,6 @@ import pathlib
 import sqlite3
 import tempfile
 
-
 SCHEMA = """
 PRAGMA foreign_keys = ON;
 CREATE TABLE execution (
