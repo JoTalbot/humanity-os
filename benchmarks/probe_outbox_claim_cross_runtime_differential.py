@@ -57,7 +57,7 @@ def build_corpus(count: int, seed: int = 0x0B0_271) -> list[dict[str, Any]]:
                 "operation_version": version,
                 "workspace_id": f"ws-{index}-" + _random_text(rng),
                 "payload_sha256": payload_digest,
-                "authorization_revision": f"auth-" + _random_text(rng),
+                "authorization_revision": "auth-" + _random_text(rng),
                 "claim_token_digest": token_digest,
             }
         )
