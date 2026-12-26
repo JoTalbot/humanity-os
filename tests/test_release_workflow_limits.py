@@ -75,6 +75,7 @@ def test_release_timeout_guard_rejects_unhashable_yaml_mapping_keys() -> None:
     with pytest.raises(AssertionError, match="valid YAML"):
         _release_job_timeouts(workflow)
 
+
 def test_release_timeout_guard_rejects_nested_unhashable_yaml_mapping_keys() -> None:
     workflow = (
         "jobs:\n"
