@@ -91,3 +91,16 @@ that the row-value predicate can expose a tighter range scan to this SQLite
 build. The checked-in CLI and CI smoke test were added but not executed in
 this connector-backed batch; rerun them locally and on exact final HEAD before
 using the numbers for an engineering decision.
+
+
+## Follow-up scratch replication
+
+A second isolated Python 3.13.5 / SQLite 3.46.1 run reproduced the three query shapes with the same 100,000-row fixture, 10 workspaces, 90%-depth cursor, 30-row page and 15 repetitions. It again returned 30 identical ordered IDs for each variant:
+
+| Variant | p50 (ms) | p95 (ms) | Plan evidence |
+|---|---:|---:|---|
+| Workspace-only + OR | 12.3260 | 15.4396 | workspace index lookup; temporary B-tree for ORDER BY |
+| Composite + OR | 0.9616 | 1.2914 | composite index lookup; no temporary sort; no cursor range |
+| Composite + row-value | 0.0699 | 0.2114 | composite index lookup with `(created_at,id)` range; no temporary sort |
+
+This replication was executed as an isolated Python scratch script equivalent to the checked-in probe, not by running the checked-in CLI or repository tests. It is a repeatability check for the SQL/plan observation on this SQLite build, not a controlled benchmark or production forecast. The composite index is not covering; payload table lookups remain.
