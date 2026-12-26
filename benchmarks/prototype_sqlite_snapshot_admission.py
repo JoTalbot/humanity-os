@@ -151,23 +151,30 @@ class SQLiteSnapshotAdmission:
                     "DELETE FROM snapshot_admission_reservations WHERE expires_at <= ?",
                     (now,),
                 )
-                global_usage = connection.execute(
-                    """
-                    SELECT COUNT(*) AS snapshots, COALESCE(SUM(rows), 0) AS rows,
-                           COALESCE(SUM(id_bytes), 0) AS id_bytes
-                    FROM snapshot_admission_reservations WHERE expires_at > ?
-                    """,
-                    (now,),
-                ).fetchone()
-                principal_usage = connection.execute(
-                    """
-                    SELECT COUNT(*) AS snapshots, COALESCE(SUM(rows), 0) AS rows,
-                           COALESCE(SUM(id_bytes), 0) AS id_bytes
-                    FROM snapshot_admission_reservations
-                    WHERE principal_id = ? AND expires_at > ?
-                    """,
-                    (principal_id, now),
-                ).fetchone()
+                try:
+                    global_usage = connection.execute(
+                        """
+                        SELECT COUNT(*) AS snapshots, COALESCE(SUM(rows), 0) AS rows,
+                               COALESCE(SUM(id_bytes), 0) AS id_bytes
+                        FROM snapshot_admission_reservations WHERE expires_at > ?
+                        """,
+                        (now,),
+                    ).fetchone()
+                    principal_usage = connection.execute(
+                        """
+                        SELECT COUNT(*) AS snapshots, COALESCE(SUM(rows), 0) AS rows,
+                               COALESCE(SUM(id_bytes), 0) AS id_bytes
+                        FROM snapshot_admission_reservations
+                        WHERE principal_id = ? AND expires_at > ?
+                        """,
+                        (principal_id, now),
+                    ).fetchone()
+                except sqlite3.OperationalError as exc:
+                    if "integer overflow" not in str(exc).lower():
+                        raise
+                    # Every configured aggregate ceiling fits in signed SQLite
+                    # INTEGER. An unrepresentable SUM therefore exceeds policy.
+                    raise QuotaExceeded("aggregate_usage_overflow") from None
                 proposed = {
                     "global_snapshots": global_usage["snapshots"] + 1,
                     "principal_snapshots": principal_usage["snapshots"] + 1,
