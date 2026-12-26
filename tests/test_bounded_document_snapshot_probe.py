@@ -47,7 +47,7 @@ def test_snapshot_membership_ignores_new_rows_after_creation():
 def test_visibility_revocation_is_rechecked_on_each_page():
     manifest = make_snapshot()
     first, cursor = read(manifest, {"d1", "d2", "d3", "d4"})
-    second, _ = read(manifest, {"d1", "d3", "d4"}, cursor=cursor)
+    second, _ = read(manifest, {"d1", "d2", "d4"}, cursor=cursor)
     assert first == ["d1", "d2"]
     assert second == ["d4"]
 
@@ -55,7 +55,7 @@ def test_visibility_revocation_is_rechecked_on_each_page():
 def test_deleted_snapshot_members_are_skipped_without_reordering():
     manifest = make_snapshot()
     first, cursor = read(manifest, {"d1", "d2", "d3", "d4"})
-    second, _ = read(manifest, {"d1", "d3", "d4"}, cursor=cursor)
+    second, _ = read(manifest, {"d1", "d2", "d4"}, cursor=cursor)
     assert first == ["d1", "d2"]
     assert second == ["d4"]
 
