@@ -1513,13 +1513,20 @@ async function verifyAgentRunHistoryExport() {
   };
   await page.route("**/v1/agents", route => route.fulfill({ json: { items: [{ id: "agent-export-fixture", name: "Export fixture" }] } }));
   await page.route("**/v1/agents/tools?agent_id=agent-export-fixture", route => route.fulfill({ json: { items: [] } }));
-  await page.route("**/v1/agents/runs?limit=30", route => route.fulfill({ json: { items: [fixture] } }));
+  let runsRequestCount = 0;
+  await page.route("**/v1/agents/runs?limit=30", route => {
+    runsRequestCount += 1;
+    return route.fulfill({ json: { items: [fixture] } });
+  });
   try {
     await page.locator('[data-tab="agents"]').click();
     await page.waitForFunction(() => document.querySelector("#export-agent-runs")?.disabled === false);
     const downloadPromise = page.waitForEvent("download");
     await page.locator("#export-agent-runs").click();
     const download = await downloadPromise;
+    if (runsRequestCount !== 1) {
+      throw new Error(`Agent run export made ${runsRequestCount} history requests; expected only the initial load.`);
+    }
     if (!download.suggestedFilename().startsWith("humanity-os-agent-runs-")) {
       throw new Error("Agent run history export filename is not stable or descriptive.");
     }
