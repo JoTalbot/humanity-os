@@ -1,4 +1,4 @@
-""""Regression tests for bounded GitHub Actions CI job runtimes."""
+"""Regression tests for bounded GitHub Actions CI job runtimes."""
 
 from pathlib import Path
 
@@ -38,8 +38,8 @@ def test_ci_quality_job_has_a_finite_runtime_bound() -> None:
 
 def test_ci_timeout_guard_rejects_missing_and_non_integer_values() -> None:
     for workflow in (
-        "jobs:\\n  quality:\\n    runs-on: ubuntu-latest",
-        "jobs:\\n  quality:\\n    timeout-minutes: unlimited",
+        "jobs:\n  quality:\n    runs-on: ubuntu-latest",
+        "jobs:\n  quality:\n    timeout-minutes: unlimited",
     ):
         try:
             _job_timeout(workflow, "quality")
@@ -50,10 +50,10 @@ def test_ci_timeout_guard_rejects_missing_and_non_integer_values() -> None:
 
 def test_ci_timeout_guard_rejects_duplicate_job_level_values() -> None:
     workflow = (
-        "jobs:\\n"
-        "  quality:\\n"
-        "    timeout-minutes: 20\\n"
-        "    timeout-minutes: 40\\n"
+        "jobs:\n"
+        "  quality:\n"
+        "    timeout-minutes: 20\n"
+        "    timeout-minutes: 40\n"
     )
     try:
         _job_timeout(workflow, "quality")
@@ -64,11 +64,11 @@ def test_ci_timeout_guard_rejects_duplicate_job_level_values() -> None:
 
 def test_ci_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
     workflow = (
-        "jobs:\\n"
-        "  quality:\\n"
-        "    runs-on: ubuntu-latest\\n"
-        "  package:\\n"
-        "    timeout-minutes: 10\\n"
+        "jobs:\n"
+        "  quality:\n"
+        "    runs-on: ubuntu-latest\n"
+        "  package:\n"
+        "    timeout-minutes: 10\n"
     )
     try:
         _job_timeout(workflow, "quality")
@@ -86,8 +86,8 @@ def test_release_jobs_have_finite_runtime_bounds() -> None:
 
 def test_release_timeout_guard_rejects_missing_and_non_integer_values() -> None:
     for workflow in (
-        "jobs:\\n  validate:\\n    runs-on: ubuntu-latest",
-        "jobs:\\n  publish:\\n    timeout-minutes: unlimited",
+        "jobs:\n  validate:\n    runs-on: ubuntu-latest",
+        "jobs:\n  publish:\n    timeout-minutes: unlimited",
     ):
         job_name = "validate" if "validate:" in workflow else "publish"
         try:
@@ -99,10 +99,10 @@ def test_release_timeout_guard_rejects_missing_and_non_integer_values() -> None:
 
 def test_release_timeout_guard_rejects_duplicate_job_level_values() -> None:
     workflow = (
-        "jobs:\\n"
-        "  validate:\\n"
-        "    timeout-minutes: 45\\n"
-        "    timeout-minutes: 60\\n"
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 45\n"
+        "    timeout-minutes: 60\n"
     )
     try:
         _job_timeout(workflow, "validate")
@@ -113,11 +113,11 @@ def test_release_timeout_guard_rejects_duplicate_job_level_values() -> None:
 
 def test_release_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
     workflow = (
-        "jobs:\\n"
-        "  validate:\\n"
-        "    runs-on: ubuntu-latest\\n"
-        "  publish:\\n"
-        "    timeout-minutes: 10\\n"
+        "jobs:\n"
+        "  validate:\n"
+        "    runs-on: ubuntu-latest\n"
+        "  publish:\n"
+        "    timeout-minutes: 10\n"
     )
     try:
         _job_timeout(workflow, "validate")
