@@ -106,10 +106,32 @@ def test_json_key_decoder_memory_probe_uses_isolated_process_trials() -> None:
     assert report["measurement"].startswith("one fresh Node/V8 child process")
     variants = {item["decoder"]: item for item in report["variants"]}
     assert set(variants) == {"reference", "manual", "hybrid"}
+    memory_metrics = {
+        "baseline_heap_used_bytes",
+        "during_scan_heap_used_bytes",
+        "heap_used_delta_bytes",
+        "baseline_rss_bytes",
+        "during_scan_rss_bytes",
+        "rss_delta_bytes",
+        "post_scan_gc_heap_used_bytes",
+        "post_scan_gc_rss_bytes",
+    }
     for item in variants.values():
         assert len(item["trials"]) == 5
         assert set(sample["trial"] for sample in item["trials"]) == {1, 2, 3, 4, 5}
-        assert item["medians"]["during_scan_heap_used_bytes"] > 0
-        assert item["medians"]["during_scan_rss_bytes"] > 0
-        assert item["medians"]["post_scan_gc_heap_used_bytes"] > 0
-        assert item["medians"]["post_scan_gc_rss_bytes"] > 0
+        assert set(item["medians"]) == memory_metrics
+        for sample in item["trials"]:
+            assert memory_metrics <= sample.keys()
+            for metric in memory_metrics:
+                assert sample[metric] > 0
+            assert (
+                sample["heap_used_delta_bytes"]
+                == sample["during_scan_heap_used_bytes"] - sample["baseline_heap_used_bytes"]
+            )
+            assert (
+                sample["rss_delta_bytes"]
+                == sample["during_scan_rss_bytes"] - sample["baseline_rss_bytes"]
+            )
+        for metric in memory_metrics:
+            values = sorted(sample[metric] for sample in item["trials"])
+            assert item["medians"][metric] == values[len(values) // 2]
