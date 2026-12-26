@@ -12,7 +12,9 @@ _PATH = (
     / "benchmarks"
     / "probe_outbox_negative_lookup_finality.py"
 )
-_SPEC = importlib.util.spec_from_file_location("outbox_negative_lookup_finality_probe", _PATH)
+_SPEC = importlib.util.spec_from_file_location(
+    "outbox_negative_lookup_finality_probe", _PATH
+)
 assert _SPEC is not None and _SPEC.loader is not None
 probe = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = probe
@@ -43,7 +45,9 @@ def evidence() -> LookupEvidence:
     )
 
 
-def test_negative_lookup_is_final_only_after_all_bounded_delays(evidence: LookupEvidence) -> None:
+def test_negative_lookup_is_final_only_after_all_bounded_delays(
+    evidence: LookupEvidence,
+) -> None:
     decision = classify_lookup(evidence)
     assert decision.state == "proven_not_applied"
     assert decision.finality_horizon_seconds == 17
@@ -59,7 +63,9 @@ def test_age_lower_bound_must_reach_finality_horizon(evidence: LookupEvidence) -
     assert not decision.may_replay_same_key
 
 
-def test_receipt_must_still_be_inside_minimum_retention(evidence: LookupEvidence) -> None:
+def test_receipt_must_still_be_inside_minimum_retention(
+    evidence: LookupEvidence,
+) -> None:
     decision = classify_lookup(
         LookupEvidence(**{**evidence.__dict__, "age_upper_bound_seconds": 100})
     )
@@ -75,9 +81,13 @@ def test_unknown_consistency_never_authorizes_replay(evidence: LookupEvidence) -
     assert not decision.may_replay_same_key
 
 
-def test_missing_receipt_retention_never_authorizes_replay(evidence: LookupEvidence) -> None:
+def test_missing_receipt_retention_never_authorizes_replay(
+    evidence: LookupEvidence,
+) -> None:
     decision = classify_lookup(
-        LookupEvidence(**{**evidence.__dict__, "minimum_receipt_retention_seconds": None})
+        LookupEvidence(
+            **{**evidence.__dict__, "minimum_receipt_retention_seconds": None}
+        )
     )
     assert decision.state == "receipt_retention_unknown"
     assert not decision.may_replay_same_key
@@ -95,7 +105,9 @@ def test_non_negative_lookup_outcomes_fail_closed(
     result: str,
     expected: str,
 ) -> None:
-    decision = classify_lookup(LookupEvidence(**{**evidence.__dict__, "result": result}))
+    decision = classify_lookup(
+        LookupEvidence(**{**evidence.__dict__, "result": result})
+    )
     assert decision.state == expected
     assert not decision.may_replay_same_key
 
@@ -188,7 +200,9 @@ def test_conflicting_receipt_is_not_gated_by_negative_consistency(
     assert decision.manual_review_required
 
 
-def test_linearizable_lookup_cannot_claim_replication_lag(evidence: LookupEvidence) -> None:
+def test_linearizable_lookup_cannot_claim_replication_lag(
+    evidence: LookupEvidence,
+) -> None:
     invalid = LookupEvidence(
         **{
             **evidence.__dict__,
@@ -219,7 +233,9 @@ def test_invalid_bounds_and_durations_are_rejected(
         classify_lookup(LookupEvidence(**{**evidence.__dict__, field: value}))
 
 
-def test_unauthenticated_lookup_never_authorizes_replay(evidence: LookupEvidence) -> None:
+def test_unauthenticated_lookup_never_authorizes_replay(
+    evidence: LookupEvidence,
+) -> None:
     decision = classify_lookup(
         LookupEvidence(**{**evidence.__dict__, "authenticated": False})
     )
@@ -229,7 +245,9 @@ def test_unauthenticated_lookup_never_authorizes_replay(evidence: LookupEvidence
 
 def test_wrong_provider_scope_never_authorizes_replay(evidence: LookupEvidence) -> None:
     decision = classify_lookup(
-        LookupEvidence(**{**evidence.__dict__, "lookup_scope_fingerprint": "sha256:scope-b"})
+        LookupEvidence(
+            **{**evidence.__dict__, "lookup_scope_fingerprint": "sha256:scope-b"}
+        )
     )
     assert decision.state == "lookup_scope_mismatch"
     assert not decision.may_replay_same_key
