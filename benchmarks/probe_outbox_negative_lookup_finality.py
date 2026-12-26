@@ -5,8 +5,12 @@ Synthetic, dependency-free policy probe. It never contacts a provider or product
 from __future__ import annotations
 
 import argparse
+import re
 from dataclasses import dataclass
 from enum import StrEnum
+
+
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
 class Consistency(StrEnum):
@@ -28,6 +32,8 @@ class LookupEvidence:
     clock_uncertainty_seconds: int
     safety_margin_seconds: int
     minimum_receipt_retention_seconds: int | None
+    expected_envelope_digest: str | None = None
+    observed_receipt_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,8 +51,13 @@ def _require_duration(name: str, value: int) -> None:
         raise ValueError(f"{name} cannot be negative")
 
 
+def _valid_sha256_digest(value: object) -> bool:
+    """Accept only the lowercase 64-hex representation used by this probe."""
+    return isinstance(value, str) and _SHA256_RE.fullmatch(value) is not None
+
+
 def classify_lookup(evidence: LookupEvidence) -> Decision:
-    """Fail closed unless a negative lookup is authoritative, final, and unexpired."""
+    """Fail closed unless lookup evidence is authenticated and payload-bound."""
     durations = {
         "age_lower_bound_seconds": evidence.age_lower_bound_seconds,
         "age_upper_bound_seconds": evidence.age_upper_bound_seconds,
@@ -77,9 +88,14 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         return Decision("lookup_scope_mismatch", False, True, None)
 
     # Positive receipt evidence is independent of the consistency guarantees
-    # needed to interpret a negative lookup. Authenticate and scope-check first,
-    # then reconcile a positive result before inspecting negative consistency.
+    # needed to interpret a negative lookup. Authenticate and scope-check first.
     if evidence.result == "exact_receipt":
+        expected = evidence.expected_envelope_digest
+        observed = evidence.observed_receipt_digest
+        if not _valid_sha256_digest(expected) or not _valid_sha256_digest(observed):
+            return Decision("receipt_digest_unverified", False, True, None)
+        if expected != observed:
+            return Decision("receipt_digest_mismatch", False, True, None)
         return Decision("delivered_reconciled", False, False, None)
     if evidence.result == "conflicting_receipt":
         return Decision("receipt_conflict", False, True, None)
@@ -112,10 +128,7 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     if evidence.age_lower_bound_seconds < finality_horizon:
         return Decision("negative_not_final", False, True, finality_horizon)
 
-    if (
-        evidence.age_upper_bound_seconds
-        >= evidence.minimum_receipt_retention_seconds
-    ):
+    if evidence.age_upper_bound_seconds >= evidence.minimum_receipt_retention_seconds:
         return Decision("negative_after_retention", False, True, finality_horizon)
 
     return Decision("proven_not_applied", True, False, finality_horizon)
@@ -164,12 +177,31 @@ def run_scenarios() -> None:
             "minimum_receipt_retention_seconds": None,
         })
     ).state == "receipt_retention_unknown"
-    assert classify_lookup(
-        LookupEvidence(**{
+
+    digest = "a" * 64
+    exact = LookupEvidence(
+        **{
             **base.__dict__,
             "result": "exact_receipt",
+            "expected_envelope_digest": digest,
+            "observed_receipt_digest": digest,
+        }
+    )
+    assert classify_lookup(exact).state == "delivered_reconciled"
+    assert not classify_lookup(exact).may_replay_same_key
+    assert classify_lookup(
+        LookupEvidence(**{
+            **exact.__dict__,
+            "observed_receipt_digest": "b" * 64,
         })
-    ).state == "delivered_reconciled"
+    ).state == "receipt_digest_mismatch"
+    assert classify_lookup(
+        LookupEvidence(**{
+            **exact.__dict__,
+            "observed_receipt_digest": None,
+        })
+    ).state == "receipt_digest_unverified"
+
     assert not classify_lookup(
         LookupEvidence(**{
             **base.__dict__,
@@ -188,7 +220,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
     run_scenarios()
-    print("PASS: negative lookup finality, retention and fail-closed scenarios")
+    print("PASS: negative lookup finality, retention and receipt digest scenarios")
 
 
 if __name__ == "__main__":
