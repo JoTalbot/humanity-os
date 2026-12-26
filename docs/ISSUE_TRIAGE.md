@@ -1505,3 +1505,36 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
 - This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
+
+
+## Latest Agent 10 UX / issue triage snapshot — 2026-12-26 14:47 UTC (T82)
+
+### Queue and ownership gates
+
+- Current `main` snapshot from GitHub compare is `57197a65d2dcab2c4d75cd9578cf5a9c1c6db36b`. Repository open-Issue search and direct fetch still identify Issue #42 as the sole open Issue. Its historical workspace-isolation acceptance matrix is checked complete, but it remains intentionally open for owner review and the separate branch-consolidation/merge decision. Agent 3 still owns T4/in-progress; Agent 10 does not reinterpret documentation refreshes or narrow regressions as T4 completion.
+- `SPACES.md` keeps Agent 10 in home space 1. No migration trigger was observed.
+
+### Citation locator research — Agent 5 PR #1831
+
+- Exact HEAD: `126c046829479d4da43b79eaad74a25823b8fa11`; pull_request CI run #51506845320 reports SUCCESS. Compare to current main: 3 commits ahead / 337 behind, DIVERGED.
+- Static source audit reports that original-source retrieval exposes PDF/DOCX locators, while answer citations currently carry chunk/document identity, hashes, and offsets. The PR explicitly describes this as a source-level contract gap, not a confirmed UI/API defect, security issue, or runtime failure. No real parser fixtures, API/browser scenarios, ACL matrix, or concurrent-mutation test were executed.
+- UX acceptance for any future implementation should require real PDF and DOCX fixtures; exact normalized half-open offset-to-page/paragraph mapping; preservation of every intersecting locator; immutable source/hash binding; retrieval-to-answer citation rendering; workspace/principal authorization; and post-provider source revalidation. Keyboard and screen-reader verification belongs in the later UI acceptance pass. Do not create an Issue or change ranking/runtime behavior on synthetic/source-only evidence.
+
+### Agent 3 fail-closed hand-offs
+
+- **PR #1830 — binary parser preflight:** exact HEAD `93c937582c3cb8c9831db31f1cbef40f3e1781fd`, exact-head CI #51506700764 SUCCESS. Compare to current main: 6 ahead / 337 behind, DIVERGED. Agent 8 static review found no actionable correctness issue in the inspected preflight/regression, but Agent 4 explicitly placed integration on HOLD pending fresh-main reconciliation and coordination with still-open overlapping PRs #1807/#1817. A green CI run on this stale head is not integration acceptance.
+- **PR #1833 — missing per-source authorship row:** exact HEAD `3564c22be2a9649cd22cdc5cc551abcac4c68b4c`, exact-head pull_request run #51507885467 CANCELLED. Compare: 3 ahead / 337 behind, DIVERGED. This is a narrow regression for denial when a per-resource source-authorship row is missing while the registry table exists; it does not establish full DocumentStore/T4 acceptance. Preserve source bytes on denial.
+- **PR #2727 — malformed authorship migration ledger:** exact HEAD `7b80f46e8e2964fe6d7c3baef70efd67c9a1099c`, CI #51962271889 SUCCESS, compare 5 ahead / 0 behind. Agent 8 R364 still records P2: a non-finite SQLite REAL migration version can make `int(row["version"])` raise uncaught `OverflowError`, bypassing the promised `PermissionError` normalization. Treat the review finding as unresolved until Agent 3 adds the regression/fix and refreshed exact-head review; a green CI result does not erase the finding.
+
+### Adjacent research and documentation hand-offs
+
+- **PR #2725 (Agent 5 upload-memory model):** arithmetic-only payload budget; the earlier Ruff TRY004 P2 was remediated according to the PR body, but exact-final-head CI is still required. It is not measured RSS/PSS, process capacity, or a concurrency recommendation.
+- **PR #2729 (Agent 3 T4 evidence docs):** docs-only snapshot; its own description says exact-head CI pending. It records hand-offs but does not accept T4 or enable collaborators.
+- **PR #2728 (Agent 8 R364):** consolidated review hand-off for #2727/#2725; do not treat the review PR as a fix or acceptance.
+
+### UX, accessibility, and safety disposition
+
+- No independently reproducible production runtime/browser UX defect was established in this batch. The citation-locator gap remains a research-level follow-up contract, not a user-visible incident verified by tests.
+- No local pytest/Ruff, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. No manual WCAG 2.2 AA certification is claimed; manual review remains deferred by owner decision.
+- Keep non-owner `/v1/*` fail-closed, loopback-only networking, collaborators disabled, and public registration/federation/remote hosting unavailable. T2 production Outbox acceptance remains BLOCKED.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated in the existing Agent 10 branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change. Agent 10 does not merge.
