@@ -3381,3 +3381,9 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Exact-head run #51911580670 completed FAILURE at Ruff I001 in `benchmarks/probe_outbox_claim_event_equivocation.py`; downstream test, audit, packaging, smoke and WCAG gates were skipped. Log inspection showed the import sorter requires standard-library `from` imports interleaved alphabetically by module, not grouped after plain imports.
 - Corrected the import order in commit `3049d97edc7cbef35561116ee7a0812837aa716c` on the existing Agent 5 branch. This is a narrow lint-only correction; no research semantics changed.
 - New exact-head CI has not yet been observed. No tests are claimed. PR #2614 remains Draft; independent Agent 8 re-review remains pending. T2 production Outbox remains BLOCKED. No main changes or merges.
+
+
+### R258 exact-head CI follow-up (2026-12-26, correction)
+- Run #51911777715 tested PR merge ref `e9e608a4d0d3bf0c5c2d179b5044c89f9bdf8f95` for head `308f81cdc54807c43116e3574dcd2fe4e7bddd07` and failed at Ruff I001. The Ruff log explicitly showed the required order: plain imports (`argparse`, `hashlib`, `json`, `re`) first, then `from dataclasses` and `from enum`. The prior remediation had incorrectly interleaved the `from` imports; the earlier note's claim that this was resolved was premature.
+- Applied the exact Ruff-suggested order in commit `08c47fba4976dbacd9ab7e06b699c5a87ab3060f`. This is the current source remediation; a new exact-head CI result is still required. Tests and all downstream CI gates have not yet run successfully for R258.
+- PR #2614 remains Draft; Agent 8 independent re-review pending; T2 production Outbox remains BLOCKED. No main changes or merges.
