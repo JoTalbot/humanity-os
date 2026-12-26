@@ -529,8 +529,10 @@ async function verifySourceClipboard() {
   await sourceViewer.getByRole("button", { name: "Close" }).click();
   await documentCard.getByRole("button", { name: "Open source" }).click();
   await sourceViewer.waitFor({ state: "visible" });
-  const previousPassage = sourceViewer.getByRole("button", { name: "Previous passage" });
-  const nextPassage = sourceViewer.getByRole("button", { name: "Next passage" });
+  const previousPassage = sourceViewer.locator("#source-chunk-previous");
+  const nextPassage = sourceViewer.locator("#source-chunk-next");
+  await previousPassage.waitFor({ state: "visible" });
+  await nextPassage.waitFor({ state: "visible" });
   const passagePosition = sourceViewer.locator("#source-chunk-position");
   if (!(await previousPassage.isDisabled()) || await nextPassage.isDisabled() ||
       !(await passagePosition.innerText()).includes("Select a passage")) {
