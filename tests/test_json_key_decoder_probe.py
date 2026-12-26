@@ -28,6 +28,7 @@ def test_json_key_decoder_probe_reports_correctness_and_comparison_metrics() -> 
     assert report["decoder_scope"] == "object member names only"
     assert report["differential_string_tokens"] == 2056
     assert report["scalar_token_fixtures"] == 14
+    assert report["max_nesting_depth"] == 128
     assert report["rounds"] == 2
     assert len(report["results"]) == 5
     for result in report["results"]:
