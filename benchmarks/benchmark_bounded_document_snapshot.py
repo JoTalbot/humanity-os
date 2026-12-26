@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import time
 
@@ -19,7 +20,14 @@ def _percentile(values: list[float], percentile: float) -> float:
     ordered = sorted(values)
     if not ordered:
         return 0.0
-    index = max(0, min(len(ordered) - 1, int((len(ordered) - 1) * percentile + 0.999)))
+    if (
+        type(percentile) not in (int, float)
+        or not math.isfinite(percentile)
+        or not 0.0 <= percentile <= 1.0
+    ):
+        raise ValueError("percentile must be a finite number between 0 and 1")
+    # Nearest-rank: rank=ceil(n*p), converted to a zero-based index.
+    index = max(0, min(len(ordered) - 1, math.ceil(len(ordered) * percentile) - 1))
     return ordered[index]
 
 
