@@ -606,3 +606,24 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
+
+
+def test_document_source_viewer_supports_previous_next_passage_navigation(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+
+    assert 'id="source-chunk-previous"' in home.text
+    assert 'id="source-chunk-next"' in home.text
+    assert 'id="source-chunk-position"' in home.text
+    assert 'aria-live="polite"' in home.text
+    assert 'let activeIndex=chunks.findIndex(chunk=>chunk.id===selectedChunkId)' in script
+    assert 'previousButton.onclick=()=>focusChunk(activeIndex-1)' in script
+    assert 'nextButton.onclick=()=>focusChunk(activeIndex<0?0:activeIndex+1)' in script
+    assert 'position.textContent="Passage "+(activeIndex+1)+" of "+chunks.length' in script
+    assert 'selected?.querySelector("pre")?.focus({preventScroll:true})' in script
+    assert 'previousButton.disabled=activeIndex===0' in script
+    assert 'nextButton.disabled=activeIndex===chunks.length-1' in script
