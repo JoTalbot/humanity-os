@@ -1032,6 +1032,44 @@ async function verifyDocumentLibraryFilters() {
   console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering, stable recent-order reset, name sorting, and text-length sorting.");
 }
 
+async function verifyAgentRunFilters() {
+  let runRequests = 0;
+  const fixtures = [
+    { id: "run-filter-101", agent_id: "agent-6", tool_name: "documents.context", status: "succeeded", started_at: "2026-12-26T05:00:00Z", error_code: null },
+    { id: "run-filter-102", agent_id: "agent-2", tool_name: "pytest", status: "failed", started_at: "2026-12-26T05:01:00Z", error_code: "timeout" },
+    { id: "run-filter-103", agent_id: "agent-6", tool_name: "memory.propose", status: "succeeded", started_at: "2026-12-26T05:02:00Z", error_code: null },
+    { id: "run-filter-104", agent_id: "agent-4", tool_name: "integration.audit", status: "running", started_at: "2026-12-26T05:03:00Z", error_code: null }
+  ];
+  await page.route("**/v1/agents/runs?limit=30", async route => {
+    runRequests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
+  });
+  await page.locator("#refresh-agents").click();
+  await page.locator("#agent-runs").getByText("run-filter-101", { exact: false }).waitFor();
+  const initialRequests = runRequests;
+  if (initialRequests !== 1) throw new Error("Refreshing agent runs did not issue exactly one request.");
+  const query = page.locator("#agent-run-query");
+  const status = page.locator("#agent-run-status");
+  await query.fill("MEMORY.PROPOSE");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent.startsWith("1 of 4"));
+  if (await page.locator("#agent-runs article").count() !== 1 || !(await page.locator("#agent-runs").textContent()).includes("run-filter-103")) throw new Error("Agent-run text search did not match tool name case-insensitively.");
+  await query.fill("");
+  await status.selectOption("failed");
+  if (await page.locator("#agent-runs article").count() !== 1 || !(await page.locator("#agent-runs").textContent()).includes("timeout")) throw new Error("Agent-run status filter returned the wrong run.");
+  await query.fill("agent-6");
+  await status.selectOption("succeeded");
+  if (await page.locator("#agent-runs article").count() !== 2) throw new Error("Combined agent/status filters returned the wrong runs.");
+  await query.fill("no-such-run");
+  await page.locator("#agent-runs").getByText("No agent runs match these filters.", { exact: true }).waitFor();
+  if (await page.locator("#agent-runs article").count() !== 0) throw new Error("Agent-run empty filter state retained results.");
+  await page.locator("#clear-agent-run-filters").click();
+  if (await query.inputValue() !== "" || await status.inputValue() !== "all" || await page.locator("#agent-runs article").count() !== 4) throw new Error("Clear agent-run filters did not restore the loaded records.");
+  if (!(await page.locator("#clear-agent-run-filters").isDisabled())) throw new Error("Clear agent-run filters remained enabled in the default state.");
+  if (runRequests !== initialRequests) throw new Error("Filtering or clearing agent runs unexpectedly issued another API request.");
+  await page.unroute("**/v1/agents/runs?limit=30");
+  console.log("Browser agent-run filter regression passed: dynamic statuses, case-insensitive multi-field search, combined filters, empty state, clear, and local-only behavior.");
+}
+
 async function verifyNotesSearchRace() {
   await page.locator('[data-tab="notes"]').click();
   await page.waitForFunction(() => document.querySelector("#notes-page")?.textContent === "Page 1");
@@ -1494,6 +1532,7 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
+    if (tab === "agents") await verifyAgentRunFilters();
     if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); await verifyExtractedTextDownload(); }
     if (tab === "notes") await verifyNotesBulkExport();
     if (tab === "security") {

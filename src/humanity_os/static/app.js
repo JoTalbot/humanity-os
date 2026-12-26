@@ -5,8 +5,8 @@ let authSessionGeneration = 0;
 function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$("#download-original-source");if(downloadButton)downloadButton.disabled=false;}
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
-let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;let agentRunItems=[];
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();resetAgentRunFilters();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -24,7 +24,7 @@ async function api(path,options={}){
  if(!response.ok){const detail=data&&typeof data==="object"?data.detail:null;throw new Error(detail||"Request failed ("+response.status+")");}
  return data;
 }
-function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
+function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;resetAgentRunFilters();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
 function handleNotesSearchShortcut(event){
  if(!csrfToken||workspaceView.classList.contains("hidden"))return;
  if(event.defaultPrevented||event.isComposing||event.repeat)return;
@@ -516,13 +516,41 @@ async function loadAgents(){
  await loadAgentTools();
  await loadAgentRuns();
 }
+function updateAgentRunStatusOptions(items){
+ const select=$("#agent-run-status");const selected=select.value;
+ const statuses=[...new Set(items.map(run=>String(run.status||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ select.replaceChildren(element("option","","All statuses"));select.options[0].value="all";
+ for(const status of statuses){const option=element("option","",status);option.value=status;select.append(option);}
+ select.value=statuses.includes(selected)?selected:"all";
+}
+function getFilteredAgentRuns(){
+ const query=$("#agent-run-query").value.trim().toLocaleLowerCase();const status=$("#agent-run-status").value;
+ return agentRunItems.filter(run=>{
+  if(status!=="all"&&run.status!==status)return false;
+  if(!query)return true;
+  const searchable=[run.agent_id,run.tool_name,run.status,run.started_at,run.id,run.error_code].filter(value=>value!==null&&value!==undefined).join(" ").toLocaleLowerCase();
+  return searchable.includes(query);
+ });
+}
+function renderAgentRuns(){
+ const filtered=getFilteredAgentRuns();
+ $("#agent-run-count").textContent=filtered.length+" of "+agentRunItems.length+" loaded runs shown (latest 30).";
+ $("#clear-agent-run-filters").disabled=!$("#agent-run-query").value&&!($("#agent-run-status").value!=="all");
+ renderList($("#agent-runs"),filtered,"No agent runs match these filters.",run=>
+  itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
+}
+function resetAgentRunFilters(){
+ agentRunItems=[];const query=$("#agent-run-query");const status=$("#agent-run-status");
+ if(query)query.value="";if(status){status.replaceChildren(element("option","","All statuses"));status.options[0].value="all";}
+ const count=$("#agent-run-count");if(count)count.textContent="0 of 0 loaded runs shown (latest 30).";
+ const clear=$("#clear-agent-run-filters");if(clear)clear.disabled=true;
+ const list=$("#agent-runs");if(list)renderList(list,[],"No agent runs yet.",()=>null);
+}
 async function loadAgentRuns(){
  const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewAgentRunsLoadGeneration;
  let result;try{result=await api("/v1/agents/runs?limit=30");}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
  if(requestId!==overviewAgentRunsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
- const items=result.items||[];
- renderList($("#agent-runs"),items,"No agent runs yet.",run=>
-  itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
+ const items=result.items||[];agentRunItems=items;updateAgentRunStatusOptions(items);renderAgentRuns();
  renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet.",run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id));
 }
@@ -781,6 +809,9 @@ $("#agent-form").addEventListener("submit",async event=>{
   await loadAgentRuns();
  }catch(error){notify(error.message,true);}
 });
+$("#agent-run-query").addEventListener("input",renderAgentRuns);
+$("#agent-run-status").addEventListener("change",renderAgentRuns);
+$("#clear-agent-run-filters").addEventListener("click",()=>{$("#agent-run-query").value="";$("#agent-run-status").value="all";renderAgentRuns();$("#agent-run-query").focus();});
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
 $("#proposal-status-filter").addEventListener("change",()=>{proposalCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});

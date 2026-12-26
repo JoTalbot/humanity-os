@@ -145,3 +145,8 @@ The source viewer provides **Copy document reference** independently of passage 
 ## Downloading verified extracted text
 
 The source viewer offers **Download extracted text** when indexed chunks are available. The action reconstructs the complete text in Unicode code-point order, checks chunk ordinals, declared chunk count, contiguous coverage and overlapping characters, then verifies the UTF-8 bytes against the document SHA-256 before creating a plain-text download. Missing, malformed, conflicting, incomplete or hash-mismatched content fails closed without producing a file. The filename is reduced to a safe final path component and receives an `.extracted.txt` suffix. Pending verification is discarded if the selected workspace or authentication session changes. This is a download of the indexed extracted text, not the original PDF/DOCX bytes; use **Download original** for the uploaded source.
+
+
+## Filtering local agent run history
+
+The Agents workspace can filter the latest 30 loaded runs by their actual status values and search case-insensitively across agent ID, tool name, status, start timestamp, run ID, and error code. Status choices are derived from the returned records rather than assuming a fixed lifecycle vocabulary. The result count is explicit about the loaded 30-run window; filtering and clearing are local and issue no additional API requests. Clear filters restores the loaded records and returns keyboard focus to the search field. Changing workspace or signing out clears the run list and filter state so records from the previous workspace are not left visible. The browser regression covers dynamic statuses, multi-field search, combined filters, empty results, clearing, and the absence of extra requests.
