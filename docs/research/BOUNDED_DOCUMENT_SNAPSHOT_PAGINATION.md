@@ -192,3 +192,22 @@ The shared SQLite admission prototype now treats an unrepresentable aggregate `S
 The regression seeds two individually valid, unexpired reservations whose row total exceeds the SQLite integer range, attempts another reservation, verifies the normalized quota rejection, and confirms no third reservation was inserted. The handler intentionally converts only SQLite's explicit `integer overflow` operational error; lock, I/O, and other database failures continue to propagate rather than being mislabeled as quota exhaustion.
 
 This is a research-prototype robustness fix, not a production persistence or capacity claim. The usage-reporting method still exposes SQLite aggregate behavior directly and may need a separately designed bounded/saturating reporting contract if adversarial or corrupted ledgers are in scope. No production source, schema, route, API, or runtime behavior changed.
+
+
+## Bounded-cost admission accounting follow-up (R437)
+
+The exact Python integer scan added for SQLite aggregate correctness is portable across SQLite versions, but it holds the `BEGIN IMMEDIATE` writer reservation while visiting every active reservation. Its admission cost is therefore O(active reservations), and the critical-section duration grows with aggregate cardinality. The existing contention benchmark intentionally exposes this cost, but does not yet compare an alternative accounting representation.
+
+A candidate bounded-cost design is **expiry-bucketed counters**:
+
+1. Keep the reservation table as the source of truth, with its indexed `expires_at` and `(principal_id, expires_at)` access paths.
+2. Maintain transactional global counters keyed by integer `expires_at`, and principal counters keyed by `(principal_id, expires_at)`. Each bucket stores reservation count, rows, and UTF-8 identifier bytes.
+3. Under the same `BEGIN IMMEDIATE` transaction, reserve increments the global and principal bucket matching the reservation's expiry and inserts the reservation. Release first reads the reservation's principal/expiry/weights, deletes it, and decrements those exact buckets only when the delete succeeds.
+4. For admission at server-derived integer second `now`, sum only buckets with `expires_at > now`. Since every accepted reservation has an integer expiry in the inclusive range `now + 1` through `now + 900`, there can be at most 900 distinct live expiry buckets at that instant, independent of reservation count. Global and per-principal accounting are therefore O(TTL-seconds) rather than O(active reservations).
+5. Delete zero-valued buckets and expired buckets transactionally. Reconciliation must compare counters with the reservation source of truth offline or in a bounded maintenance task; counters are derived indexes, not independent authority.
+
+The 900-bucket bound depends on all of these invariants: expiry is an integer number of seconds; the 900-second TTL is enforced at every write boundary; production derives `now` from one trusted server clock; and every insert, release, expiry reclamation, and counter update shares one transaction. If callers can choose arbitrary expiries, use sub-second precision, bypass the admission API, or write inconsistent clocks, the bound and counter correctness do not hold.
+
+The design intentionally trades an O(N) scan for bounded aggregation over at most 900 expiry keys, plus extra writes and index/storage overhead. It does not remove SQLite's single-writer serialization, and it does not make SQLite suitable for multi-host/network-filesystem coordination. A prototype should compare (a) current exact streaming scan, (b) expiry-bucketed counters, and (c) a plain aggregate query on SQLite versions where its overflow semantics are known. The benchmark matrix should include low/high active cardinality, many principals, expiry churn, release churn, 1/2/4/8/16 workers, both DELETE and WAL modes, and a deliberately delayed cleanup backlog.
+
+Correctness gates for such a prototype: independent-process overbooking remains impossible; reserve/release/expiry are atomic with their counters; repeated release is idempotent; exact totals match a full source-of-truth scan after randomized operation sequences; policy mismatch still fails closed; and crash/reopen preserves counter invariants. Performance results must report p50/p95/max lock-hold and operation latency, active reservation count, bucket count, cleanup work, and integrity/reconciliation status. No implementation, benchmark result, or production recommendation is claimed by this design note.
