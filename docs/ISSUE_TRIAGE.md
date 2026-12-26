@@ -2086,3 +2086,6 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Current Agent 10 HEAD has no confirmed successful CI and no refreshed independent review. The prior Agent 8 R407 comments apply to earlier HEADs only. Request a new review after this commit; keep PR #2789 OPEN/Draft/HOLD.
 - Static triage only: no new reproducible runtime/browser UX defect established; no local tests, browser/device walkthrough, screen-reader session, or manual WCAG 2.2 AA review performed. No accessibility certification is claimed.
 - `BOARD.md` remains untouched because open PRs #2727, #2730, #2784 and #2788 have concurrent BOARD changes. No separate status-only PR. No Issue mutation, foreign-branch edit, `main` change, CI dispatch/rerun, approval, merge, runtime, deployment, or release action.
+
+### T119 exact-head CI observation
+- After the T119 commit, exact-head `pull_request` Actions run #52004324278 appeared for HEAD `153276f14c47fd338d819e9ce7b0287bca82d860` with status **QUEUED**. No job conclusion or downstream gate result is available yet. Do not infer success from queue acceptance.
