@@ -1032,9 +1032,15 @@ async function verifyAgentRunFilters() {
     const choices = page.locator("#workspace-choice");
     const workspaceIds = await choices.locator("option").evaluateAll(options => options.map(option => option.value));
     if (!workspaceIds.length) throw new Error("Workspace re-selection offered no active memberships.");
+    if (workspaceIds.length > 1 && !initialWorkspaceId) {
+      throw new Error("Cannot verify an alternate workspace without the initial workspace ID.");
+    }
     const alternateWorkspaceId = initialWorkspaceId
       ? workspaceIds.find(id => id !== initialWorkspaceId)
       : null;
+    if (workspaceIds.length > 1 && !alternateWorkspaceId) {
+      throw new Error("Workspace re-selection offered no ID distinct from the initial workspace.");
+    }
     selectedAlternateWorkspace = Boolean(alternateWorkspaceId);
     await choices.selectOption(alternateWorkspaceId || workspaceIds[0]);
     await page.locator("#workspace-select-form button[type='submit']").click();
