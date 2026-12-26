@@ -579,6 +579,54 @@ def test_concurrent_cpu_aggregation_classifies_execution_outcomes():
 
 
 
+def test_timeout_cleanup_bounds_every_process_wait(monkeypatch):
+    class NeverReapedProcess:
+        def __init__(self):
+            self.wait_timeouts = []
+
+        def wait(self, timeout=None):
+            self.wait_timeouts.append(timeout)
+            if timeout is None:
+                raise AssertionError("cleanup must never perform an unbounded wait")
+            raise subprocess.TimeoutExpired(["synthetic-child"], timeout)
+
+    process = NeverReapedProcess()
+    termination_calls = []
+
+    reaped = _MODULE._bounded_terminate_and_reap(
+        process,
+        lambda: termination_calls.append("kill"),
+        wait_timeout=0.01,
+    )
+
+    assert reaped is False
+    assert process.wait_timeouts == [0.01, 0.01]
+    assert termination_calls == ["kill", "kill"]
+
+
+def test_timeout_cleanup_returns_when_process_is_reaped():
+    class ReapedProcess:
+        def __init__(self):
+            self.wait_timeouts = []
+
+        def wait(self, timeout=None):
+            self.wait_timeouts.append(timeout)
+            return -9
+
+    process = ReapedProcess()
+    termination_calls = []
+
+    reaped = _MODULE._bounded_terminate_and_reap(
+        process,
+        lambda: termination_calls.append("kill"),
+        wait_timeout=0.01,
+    )
+
+    assert reaped is True
+    assert process.wait_timeouts == [0.01]
+    assert termination_calls == ["kill"]
+
+
 def test_run_child_bounded_times_out_when_descendant_keeps_pipe_open():
     if os.name != "posix":
         pytest.skip("process-group descendant cleanup is POSIX-specific")
