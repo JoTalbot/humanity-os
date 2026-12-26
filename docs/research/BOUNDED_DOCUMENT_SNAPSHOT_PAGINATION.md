@@ -147,3 +147,8 @@ The SQLite contention benchmark now fails closed when its reported throughput do
 Worker setup/barrier failures are now returned as structured degraded results where possible. The parent drains worker results while processes are active, detects workers that exit without returning a result, and terminates workers that exceed the bounded overall deadline. This prevents a missing child result from being mistaken for a successful partial run and improves failure diagnosis.
 
 This is harness correctness hardening, not a performance result. No local benchmark, Ruff, or repository pytest execution is claimed in this update. Exact-head CI and refreshed independent review remain required; the branch still needs Agent 4 reconciliation of its shared Outbox path and divergent ancestry. The benchmark remains synthetic and local-filesystem-only.
+
+### SQLite concurrency source cross-check (R430)
+- SQLite documents that `BEGIN IMMEDIATE` starts a write transaction immediately and can return `SQLITE_BUSY` when another writer is active: https://www.sqlite.org/lang_transaction.html.
+- WAL permits readers and a writer to proceed concurrently, but still permits only one writer at a time; WAL shared-memory coordination is same-host and is not supported across network filesystems. Long-lived readers can also prevent checkpoints from completing: https://www.sqlite.org/wal.html.
+- These documented constraints support the benchmark's narrow interpretation: it measures contention among independent local processes contending for one SQLite writer, not scalable parallel write throughput or multi-host admission. The checkpoint/WAL measurements are diagnostic only and do not establish durability or production suitability.
