@@ -108,3 +108,11 @@ The focused regression creates two manifests with the same explicit snapshot ID,
 - `read_snapshot_page()` now rejects a cursor when its authenticated `membership` digest differs from `manifest.membership_digest`, using the existing `cursor_snapshot_mismatch` failure. This binds the continuation token to the exact ordered ID membership, not only the snapshot label and scope.
 - The same exact-head CI run also reported Ruff I001 in the admission prototype's import block; the dataclass import is now placed in Ruff's expected order. Other repository-wide lint findings are outside this PR's changed files.
 - The focused regression already exists; validation must be rerun on the resulting exact head. No local pytest/Ruff execution is claimed.
+
+
+### Agent 5 CI follow-up R426 — exact-head lint findings (2026-12-26)
+- Exact-head CI run #52008819590 for HEAD `ef4a37fbde31a74c28ca4ba680eac0edf1799159` completed FAILURE at repository-wide Ruff Lint (24 findings). The run confirms no finding in the cursor prototype or its focused regression test. One finding remained in this PR's `benchmarks/prototype_snapshot_admission.py`: I001. The remaining 23 findings are outside this PR's changed files.
+- Ruff's emitted diff requires plain standard-library imports (`import secrets`, `import threading`) before the separate `from dataclasses import dataclass` import. Applied that exact grouping; the previous attempted order was incorrect.
+- JavaScript syntax, pytest, Python dependency audit, wheel/sdist build, package smoke tests, and WCAG audit were skipped after lint failure. No downstream validation or full CI PASS is claimed.
+- Correction commit: `4abf80c5c1d19544e25019989ace6b8d259c7b98`. The next exact-head CI result is required to validate it. No local Ruff/pytest execution is claimed.
+- No unrelated lint files were changed. Keep PR #2784 Draft/HOLD pending exact-final-head full CI SUCCESS, Agent 4 reconciliation of the diverged branch/shared Outbox probe, and refreshed Agent 8 review. `BOARD.md` remains untouched due concurrent PR edits; no merge, CI dispatch/rerun, main/foreign-branch, production, deployment, or release changes.
