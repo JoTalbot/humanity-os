@@ -151,3 +151,6 @@ The source viewer offers **Download extracted text** when indexed chunks are ava
 ## Downloading an individual source passage
 
 Each indexed passage in the source viewer can be downloaded independently as a Markdown file. The export includes the passage text, source filename, stable document ID, content SHA-256, character range, and any matching source locator metadata. Passage text is placed in a fenced code block whose delimiter is longer than any backtick run in the content, so embedded Markdown/code fences are preserved as literal source text. The filename is sanitized and bounded; the download is generated entirely from the already-loaded passage and makes no additional API request. This is a convenience export, not a replacement for the original PDF/DOCX download or the verified complete extracted-text export.
+
+
+The individual source-passage Markdown download has a Playwright browser regression that reads the actual downloaded bytes and checks source provenance, a filename derived safely from a path-like source name, preservation of embedded backtick runs using a longer Markdown fence, the UTF-8 Markdown Blob type, object-URL revocation, and the absence of extra API requests.
