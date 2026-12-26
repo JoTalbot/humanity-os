@@ -80,6 +80,11 @@ def verify_complete_enumeration(
     if any(type(value) is not int or value <= 0 for value in bounds):
         return EnumerationDecision("incomplete", reason="invalid_bounds")
     if (
+        max_pages > 32 or max_receipts > 10_000 or page_size > 100
+        or max_page_bytes > 65_536 or max_receipt_id_chars > 256
+    ):
+        return EnumerationDecision("incomplete", reason="invalid_bounds")
+    if (
         type(operation_id) is not str or not operation_id or len(operation_id) > 256
         or type(scope_fingerprint) is not str or not scope_fingerprint
         or len(scope_fingerprint) > 256
