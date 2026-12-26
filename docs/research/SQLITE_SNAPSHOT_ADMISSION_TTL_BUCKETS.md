@@ -111,3 +111,18 @@ exact conservation after arbitrary operation interleavings. The test is
 deterministic and uses only the standard library plus the existing pytest
 suite. It has been committed but not executed locally; exact-head CI is
 required before treating it as validated.
+
+
+## Fault-injection atomicity regressions
+
+The focused probe now injects SQLite trigger failures after the reservation
+ledger has begun changing: a bucket insert failure during `reserve()`, and a
+bucket update failure during `release()`. Both operations must roll back the
+entire transaction. The reserve case checks that neither reservation nor
+global/principal bucket nor the logical-clock advance survives; the release
+case checks that the reservation row and bucket totals remain unchanged.
+
+These tests validate transaction rollback under deterministic SQL statement
+failure. They do not simulate process termination, filesystem failure, power
+loss, WAL recovery, or storage-device durability. Those remain separate
+crash/reopen and deployment-environment experiments.
