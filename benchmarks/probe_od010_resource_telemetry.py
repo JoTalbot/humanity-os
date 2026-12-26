@@ -202,8 +202,8 @@ def run_one(
             "elapsed_ms": round(elapsed_ms, 3),
             "stdout_truncated": False,
             "stderr_truncated": result["stderr_truncated"],
-            "measurement_outcome": "completed-child",
             **child,
+            "measurement_outcome": "completed-child",
         }
     except subprocess.TimeoutExpired:
         return {
