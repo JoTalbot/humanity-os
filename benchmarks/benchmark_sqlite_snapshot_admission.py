@@ -98,6 +98,10 @@ def run_benchmark(workers: int, operations: int, timeout: float, journal_mode: s
         started = time.perf_counter()
         for process in processes:
             process.start()
+        worker_results = [
+            results.get(timeout=max(120, operations * workers * 2))
+            for _ in processes
+        ]
         for process in processes:
             process.join(timeout=max(120, operations * workers * 2))
             if process.is_alive():
@@ -108,7 +112,6 @@ def run_benchmark(workers: int, operations: int, timeout: float, journal_mode: s
                 raise RuntimeError(f"benchmark_worker_exit:{process.exitcode}")
         elapsed = time.perf_counter() - started
 
-        worker_results = [results.get(timeout=10) for _ in processes]
         latencies = [
             sample for result in worker_results for sample in result["latencies_ms"]
         ]
