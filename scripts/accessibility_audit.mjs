@@ -1459,6 +1459,95 @@ async function verifyBinaryDocumentUpload() {
   console.log("Browser PDF/DOCX upload regression passed: exact bytes, MIME type, filename, PDF-only OCR consent, and refresh failure.");
 }
 
+
+async function verifySourcePassageMarkdownDownload() {
+  const passage = "Literal source passage with four backticks: ```` and a second line.";
+  const fixture = {
+    id: "passage-markdown-download-fixture",
+    filename: "../../Quarterly report.pdf",
+    media_type: "application/pdf",
+    character_count: passage.length,
+    chunk_count: 1,
+    content_hash: "a".repeat(64),
+    chunks: [{
+      id: "passage-markdown-chunk",
+      ordinal: 0,
+      start_offset: 0,
+      end_offset: passage.length,
+      content: passage
+    }],
+    source: {
+      parser: "pypdf",
+      parser_version: "fixture",
+      page_count: 1,
+      source_locators: [{ kind: "pdf_page", page: 3, start_offset: 0, end_offset: passage.length }]
+    }
+  };
+  let documentRequests = 0;
+  await page.route("**/v1/documents?limit=50", async route => {
+    documentRequests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) });
+  });
+  await page.route("**/v1/documents/passage-markdown-download-fixture", async route => {
+    documentRequests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture) });
+  });
+  await page.evaluate(() => {
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    const revokeObjectURL = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      window.__passageBlobType = blob.type;
+      return createObjectURL(blob);
+    };
+    URL.revokeObjectURL = url => {
+      window.__passageRevokedUrl = url;
+      revokeObjectURL(url);
+    };
+  });
+  await page.locator('[data-tab="documents"]').click();
+  const card = page.locator("#documents-list article").filter({ hasText: fixture.filename });
+  await card.waitFor({ state: "visible" });
+  await card.getByRole("button", { name: "Open source" }).click();
+  const viewer = page.locator("#document-source-view");
+  await viewer.waitFor({ state: "visible" });
+  const downloadPromise = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Download passage (.md)" }).click();
+  const download = await downloadPromise;
+  if (download.suggestedFilename() !== "Quarterly-report-passage-1.md") {
+    throw new Error("Source-passage Markdown download did not sanitize the path and filename.");
+  }
+  const stream = await download.createReadStream();
+  if (!stream) throw new Error("Source-passage Markdown download stream was unavailable.");
+  const received = [];
+  for await (const chunk of stream) received.push(chunk);
+  const payload = Buffer.concat(received);
+  const markdown = payload.toString("utf8");
+  if (!Buffer.from(markdown, "utf8").equals(payload) ||
+      !markdown.includes("# Passage 1") ||
+      !markdown.includes("- Source file: ../../Quarterly report.pdf") ||
+      !markdown.includes("- Document ID: passage-markdown-download-fixture") ||
+      !markdown.includes("- SHA-256: " + fixture.content_hash) ||
+      !markdown.includes("- Character range: 0–" + passage.length) ||
+      !markdown.includes("- Source locator: PDF page 3") ||
+      !markdown.includes(passage) ||
+      !markdown.includes("`````\n" + passage + "\n`````")) {
+    throw new Error("Source-passage Markdown payload omitted provenance, exact source text, or a safe fence.");
+  }
+  await page.waitForFunction(() => typeof window.__passageRevokedUrl === "string");
+  const downloadMetadata = await page.evaluate(() => ({
+    blobType: window.__passageBlobType,
+    revoked: window.__passageRevokedUrl
+  }));
+  if (downloadMetadata.blobType !== "text/markdown;charset=utf-8" ||
+      !downloadMetadata.revoked ||
+      documentRequests !== 2) {
+    throw new Error("Source-passage download used the wrong Blob type, failed URL cleanup, or made an unexpected API request.");
+  }
+  await page.unroute("**/v1/documents/passage-markdown-download-fixture");
+  await page.unroute("**/v1/documents?limit=50");
+  console.log("Browser source-passage Markdown regression passed: exact payload, provenance, safe filename, embedded backtick fence, Blob type, URL cleanup, and no extra API request.");
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
@@ -1494,7 +1583,7 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
-    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); await verifyExtractedTextDownload(); }
+    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); await verifyExtractedTextDownload(); await verifySourcePassageMarkdownDownload(); }
     if (tab === "notes") await verifyNotesBulkExport();
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");
