@@ -86,3 +86,16 @@ def test_benchmark_rejects_case_count_beyond_fixed_corpus() -> None:
     )
     assert completed.returncode == 2
     assert "invalid choice: 7" in completed.stderr
+
+
+def test_benchmark_default_runs_entire_fixed_corpus() -> None:
+    completed = subprocess.run(
+        ["python", str(PROBE_PATH)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=10,
+    )
+    summary = json.loads(completed.stdout)
+    assert summary == {"cases": 6, "accepted": 3, "rejected": 3}
