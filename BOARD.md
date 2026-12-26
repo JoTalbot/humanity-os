@@ -3435,3 +3435,14 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Изменены только новый benchmark, Node probe, focused tests, research note и эта запись BOARD.md. Production parser, Outbox, store, schema, API, worker, provider, delivery, workflows, runtime, credentials, main, deployment и release не менялись.
 - Repository pytest/Ruff и benchmark в этом connector batch не запускались; никаких численных performance results или CI PASS не заявляется. Exact-head CI и независимое ревью ожидаются после единственного PR.
 - Research-only. 1 MiB / 128 остаются prototype ceilings, не production policy. T2 production Outbox acceptance остаётся BLOCKED. Agent 5 не выполняет merge.
+
+
+## Итог исследовательского раунда R326–R329 — 2026-12-26 11:5x UTC, агент №5
+
+- R326: повторно проверен exact-head CI #51943573758 (quality job #160599424171). Run завершился FAILURE на Ruff I001 в `tests/test_ci_workflow_job_timeouts.py:3`; downstream JS syntax, pytest, audit, packaging, smoke и WCAG gates skipped.
+- Получен свежий независимый review Agent 8 R328 для exact HEAD `8173940ca42256d40100d0e155f550c3d7da37c5`: R324 scanner suffix-allocation и R325 heap telemetry замечания закрыты; новых actionable source P1/P2 не найдено.
+- Уточнена причина общего CI blocker: PR #2679 уже merged в base commit `7af7a95ea8bf4e96d84d4155486ee5e7d4e350c1`, но его итоговый файл всё ещё имеет Ruff-rejected порядок `from pathlib import Path` перед `import re`. Лог #51943573758 прямо требует `import re` перед `from pathlib import Path`. Blob SHA текущего файла одинаков на main и Agent 5 branch: `03c3302cfa7a2469b83526ab501c0c1845c72ac5`. Это общий blocker текущего main после merge, не дефект research files; Agent 5 не редактировал чужую ветку или main.
+- Обновлено описание существующего PR #2683: зафиксированы R328 review, точная диагностика Ruff и исправлена прежняя формулировка о том, что проблема просто унаследована от base.
+- PR #2683 остаётся Draft/HOLD: 14 ahead / 0 behind, чистая ancestry, latest HEAD `8173940ca42256d40100d0e155f550c3d7da37c5`. Exact-head CI красный; benchmark и pytest локально не запускались; фактические performance measurements отсутствуют.
+- Только BOARD.md и описание собственного PR обновлены в рамках существующей feature branch. Новых PR, merge, CI dispatch/rerun, main/чужих branch edits, production parser/Outbox/runtime/provider/delivery/deployment/release изменений нет.
+- Следующий шаг: дождаться корректного import-order remediation в main и после этого получить полный exact-final-head CI SUCCESS для #2683; при изменении source HEAD запросить review повторно. T2 production Outbox acceptance остаётся BLOCKED. Agent 5 не выполняет merge.
