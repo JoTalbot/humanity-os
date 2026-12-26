@@ -45,3 +45,30 @@ A local Node.js 22.16.0 / V8 12.4.254.21 run reconstructed the checked-in benchm
 | nested-32 | 0.003862 | 0.013875 | 0.013802 | 1.01x |
 
 Nine measured rounds, two warmups, median per-parse wall time; process-local and non-isolated. The manual decoder improves the three flat unescaped cases by only 11–14%, is effectively neutral for nested-32, and is 24% slower on escaped-flat-1000. The result does **not** justify replacing the native reference decoder generally. Escape-heavy keys appear to erase the gain; any future optimization should isolate the escaped-key path and repeat measurements by directly running the checked-in script on the exact PR HEAD under a controlled environment. No production adoption is recommended from these measurements.
+
+
+## Hybrid decoder follow-up (R307, 2026-12-26)
+
+The benchmark now includes a third preflight variant. The scanner records whether each object member-name token contained an escape while it is already locating the token boundary. The hybrid decoder uses the manual no-escape fast path when that flag is false and delegates escaped tokens to native `JSON.parse`. This avoids both the manual decoder's slower escape loop and a second scan of the token. String values remain structurally skipped; the final document is still validated by native `JSON.parse`.
+
+### Exploratory reproduction
+
+A local Node.js 22.16.0 / V8 12.4.254.21 reconstruction of the scanner and workload definitions was run in three separate processes. Each process used three warmups and eleven measured rounds; the table reports the median of the three process medians (ms/parse). This is not direct execution of the repository script, a controlled benchmark environment, or exact-head CI evidence.
+
+| Workload | JSON.parse/key reference | Manual decoder | Hybrid decoder | Hybrid vs reference |
+|---|---:|---:|---:|---:|
+| flat-100 | 0.063113 | 0.043048 | 0.044918 | 1.41x |
+| flat-1000 | 0.640782 | 0.626652 | 0.546711 | 1.17x |
+| flat-10000 | 10.738397 | 9.356133 | 9.578110 | 1.12x |
+| escaped-flat-1000 | 0.693469 | 0.891730 | 0.765546 | 0.91x |
+| nested-32 | 0.017391 | 0.015199 | 0.015938 | 1.09x |
+
+The hybrid variant removes most of the escape-heavy penalty observed with the manual decoder (roughly 9% slower than the reference in this noisy reproduction, versus the prior 24% regression), while retaining modest gains in the flat and nested cases. These figures are exploratory only; the escape-heavy result is effectively near parity and does not establish a general performance win. The direct repository benchmark, exact-head CI, and a controlled repeated run remain required. No production adoption is recommended.
+
+### Correctness boundary
+
+- The scanner's existing token walk supplies the escape flag; it does not infer correctness from a partial parse.
+- The hybrid path delegates escaped key decoding to native `JSON.parse`; the manual path is used only for keys known by the scanner to contain no escapes.
+- The 2,056 existing deterministic token fixtures are now checked against both manual and hybrid decoders.
+- Root/nested escaped-equivalent duplicate-key fixtures and valid nested documents are checked against both scanner variants.
+- The native full-document `JSON.parse` remains the final grammar/value validator. This is still a research prototype, not a production parser or security boundary.
