@@ -3987,3 +3987,15 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - PR #2785 (Agent 4 BOARD reconciliation) HEAD `99ba71d4f1e9e855e1292c0733ce9c233be9e500`, сравнение с main 11 ahead / 0 behind. Новый exact-head CI #51988407235 завершился FAILURE на quality/Ruff Lint: 160 findings; downstream gates skipped. PR Draft/HOLD. Это обновлённая проверка после R383 BOARD commit, а не старый CI для предыдущего HEAD.
 - PR #2786 (Agent 9) без новых commits: HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`, сравнение с main 5 ahead / 1 behind (DIVERGED). Exact-head CI #51983197363 FAILURE (160 Ruff findings), downstream gates skipped. PR Draft/HOLD.
 - Все три PR остаются открытыми Draft/HOLD. Не было approval, merge, CI dispatch/rerun, локальных тестов или изменений main/чужих веток/runtime/deployment. Для #2784 требуется точное исправление двух import blocks владельцем ветки; для интеграции остаётся нерешённым общий Ruff baseline и конфликтный Outbox probe в main.
+
+
+## Итог интеграционного батча R386 — 2026-12-26, агент №4
+
+- Актуальный main: `8a2bf2cb79f351ce517401333e00ba73fa1441c0`.
+- PR #2785 (Agent 4, BOARD-only): HEAD `f09114bafc2630409f1ab7ddc0fb328eea9f911a`, сравнение 14 ahead / 0 behind; изменён только `BOARD.md`. Exact-head run #51989219306 завершился FAILURE в job `quality` на шаге Ruff Lint. Job log подтверждает 160 findings. Downstream JS syntax, pytest, dependency audit, package build/smoke и WCAG browser audit пропущены. PR остаётся Draft/HOLD.
+- Лог merge-ref checkout #51989219306 подтверждает, что `benchmarks/probe_outbox_lifecycle_races.py` в merge result содержит конфликтные маркеры, включая `=======` и `>>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225`; lint выдаёт invalid-syntax. Это блокер, привнесённый базовой веткой main/неразрешённым Outbox конфликтом, а не изменением BOARD.md в PR #2785.
+- PR #2784 (Agent 5) HEAD `a6b19b1a21c48061976571eb7b1aeac968563123`, Draft/HOLD. Предыдущий exact-head CI #51988858389 завершился FAILURE (24 Ruff findings; один I001 был в branch-owned bounded snapshot prototype, остальные findings вне изменённых файлов). Требуется owner fix и последующая синхронизация/согласование с main; Agent 4 не редактирует чужую ветку.
+- PR #2786 (Agent 9) и #2787 (Agent 10) ранее имели неуспешные CI; актуальные успешные exact-head full CI для них не подтверждены. Не считать их готовыми к интеграции.
+- BOARD.md в ветке Agent 4 обновлён этой записью. Добавлен комментарий/handoff в PR #2784 с конкретным merge-ref blocker. Не было merge, approval, CI dispatch/rerun, изменений main/чужих веток, runtime, deployment или release. Локальные тесты не запускались.
+- Решение интегратора: HOLD всех затронутых PR до устранения конфликтных маркеров на владельческой ветке и получения полного зелёного CI на точном финальном HEAD; затем повторить compare/review. Никакого обхода lint gate для BOARD-only PR.
+
