@@ -101,3 +101,10 @@ This removes repeated aggregate summation and temporary active-reservation tuple
 A cursor now authenticates the SHA-256 digest of the exact ordered resource-ID membership in addition to snapshot ID, scope, offset, version, and expiry. This closes a replay ambiguity in the research model: if two manifests were accidentally assigned the same snapshot ID and shared the same scope and expiry, a cursor from one manifest could otherwise be accepted by the other and continue at an offset in a different ID sequence. create_snapshot computes the digest from a canonical UTF-8 JSON representation of the ordered ID tuple; cursor verification compares it to the server-side manifest before using the offset.
 
 The focused regression creates two manifests with the same explicit snapshot ID, scope, and expiry but different ordered memberships, then verifies that a cursor from the first is rejected against the second. This is defense in depth, not a replacement for cryptographically random unique snapshot IDs or server-side immutable manifest storage. No production route, persistence, or authorization code is changed.
+
+
+### Cursor membership replay fix R425 — 2026-12-26
+- Refreshed independent review caught that cursor decoding validated the membership digest's type but the page-read comparison did not compare it with the server-side manifest. The same-ID/scope/expiry replay regression therefore exposed a real fail-open path.
+- `read_snapshot_page()` now rejects a cursor when its authenticated `membership` digest differs from `manifest.membership_digest`, using the existing `cursor_snapshot_mismatch` failure. This binds the continuation token to the exact ordered ID membership, not only the snapshot label and scope.
+- The same exact-head CI run also reported Ruff I001 in the admission prototype's import block; the dataclass import is now placed in Ruff's expected order. Other repository-wide lint findings are outside this PR's changed files.
+- The focused regression already exists; validation must be rerun on the resulting exact head. No local pytest/Ruff execution is claimed.
