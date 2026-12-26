@@ -49,6 +49,30 @@
       "value": {},
       "canonical_utf8": "{}",
       "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "id": "whitespace-and-key-order",
+      "raw_json": "{ \"z\" : [true, null, 0], \"a\" : \"x\" }",
+      "canonical_utf8": "{\"a\":\"x\",\"z\":[true,null,0]}",
+      "sha256": "3f10c90485d70373faee9b07a0d2bffa481699eb862a258c1349cf053fc0127a"
+    },
+    {
+      "id": "escaped-unicode-and-slash",
+      "raw_json": "{\"text\":\"caf\\u00e9\\/x\"}",
+      "canonical_utf8": "{\"text\":\"café/x\"}",
+      "sha256": "7ecf5f2a6ba27a946e5b127ad9d16bb3dcb900dc89a65abfefa8a4c42d257315"
+    },
+    {
+      "id": "nested-arrays-and-object-order",
+      "raw_json": "[[],[1,{\"b\":2,\"a\":1}],[\"🌍\",false]]",
+      "canonical_utf8": "[[],[1,{\"a\":1,\"b\":2}],[\"🌍\",false]]",
+      "sha256": "b1fa912d4d2d5ba87bd3060d7db28406a7165dde5477d22ee1cc7d317c505e2e"
+    },
+    {
+      "id": "all-json-control-escapes",
+      "raw_json": "{\"controls\":\"\\u0000\\b\\f\\n\\r\\t\"}",
+      "canonical_utf8": "{\"controls\":\"\\u0000\\b\\f\\n\\r\\t\"}",
+      "sha256": "206f3c9ed866fba8dc1f6702d7aa5ca9a4c9f2cf3c39cad9b4129579a4b179f9"
     }
   ],
   "rejected": [
@@ -126,6 +150,21 @@
       "id": "invalid-utf8-sequence",
       "raw_utf8_hex": "7b226e223aff7d",
       "reason": "wire input must decode as strict UTF-8"
+    },
+    {
+      "id": "escaped-duplicate-object-key",
+      "raw_json": "{\"a\":1,\"\\u0061\":2}",
+      "reason": "duplicate keys are compared after JSON string escape decoding"
+    },
+    {
+      "id": "trailing-comma-object",
+      "raw_json": "{\"a\":1,}",
+      "reason": "trailing commas are not valid JSON"
+    },
+    {
+      "id": "unescaped-control-character",
+      "raw_json": "{\"s\":\"line\nbreak\"}",
+      "reason": "control characters must be escaped inside JSON strings"
     }
   ],
   "notes": [

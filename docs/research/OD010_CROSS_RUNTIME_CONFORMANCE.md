@@ -4,33 +4,41 @@
 
 ## Scope
 
-This follow-up turns the the shared restricted-profile vectors into executable, independent raw-byte runners:
+Two standalone runners consume one shared restricted-profile vector corpus:
 
 - `benchmarks/probe_od010_json_conformance.py`
 - `benchmarks/probe_od010_json_conformance.mjs`
 
-Both runners load the same checked-in vector file, parse raw UTF-8 bytes, canonicalize independently, and verify accepted canonical UTF-8 strings plus SHA-256 digests. They also require all negative vectors to fail before a parsed value is returned.
+Both parse raw UTF-8 bytes, canonicalize independently, and verify accepted canonical UTF-8 strings plus SHA-256 digests. Negative vectors must fail before a parsed value is returned. Accepted vectors may provide a non-canonical `raw_json` spelling; the runners must normalize it to the declared canonical bytes.
 
-## Important implementation detail
+## Parser boundary
 
-Python uses `object_pairs_hook` to reject duplicate keys before dictionary construction. JavaScript does not rely on `JSON.parse()` for objects: its small recursive-descent parser tracks each object's keys while reading raw input, because `JSON.parse()` has already discarded duplicate-key evidence by the time it returns.
+Python uses `object_pairs_hook` to reject duplicate keys before dictionary construction. JavaScript uses a small recursive-descent parser because `JSON.parse()` discards duplicate-key evidence. Both reject duplicate keys after escape decoding, so `"a"` and `"\\u0061"` are the same key.
 
-The profile is deliberately narrow: ASCII object keys, Unicode scalar strings, non-negative safe integers, arrays preserving order, compact output, and lexicographically sorted keys. Neither implementation claims RFC 8785/JCS compatibility.
+The profile is deliberately narrow: ASCII object keys, Unicode scalar strings, non-negative safe integers, arrays preserving order, compact output, and lexicographically sorted keys. It does not claim RFC 8785/JCS compatibility.
 
-## Run
+## Coverage
+
+The shared corpus now includes:
+
+- 9 accepted cases: canonical and alternate whitespace/key-order spellings, escaped-vs-literal Unicode, slash escaping, nested arrays, object ordering, and JSON control escapes.
+- 18 rejected cases: duplicate keys (including escaped-equivalent keys and nested duplicates), numeric-domain/token violations, malformed JSON structure/escapes, non-ASCII keys, lone surrogates, BOM, and malformed UTF-8 bytes.
+- Every accepted case fixes the exact canonical UTF-8 bytes and SHA-256 digest.
+
+Run:
 
 ```sh
 python benchmarks/probe_od010_json_conformance.py
 node benchmarks/probe_od010_json_conformance.mjs
 ```
 
-Each runner should report 5 accepted and 15 rejected vectors. They are standalone probes and are not automatically run by repository CI unless a future, separately reviewed change wires them into a test target.
+The probes are standalone and are not automatically run by repository CI unless a future, separately reviewed change wires them into a test target.
 
-## Evidence boundary
+## Evidence boundary and next gates
 
-- Shared vectors are control fixtures, not a complete grammar or schema conformance suite. The negative set includes duplicate keys, numeric-domain/token violations, malformed JSON structure and string escapes, non-ASCII keys, a lone surrogate, a UTF-8 BOM, negative zero, nested duplicate keys, and malformed UTF-8 bytes (represented as hex so the fixture itself remains valid UTF-8).
+- These are deterministic control fixtures, not a complete grammar/schema suite or property-based fuzzing.
 - The runners do not validate the OD-010 envelope schema, authenticated principal/workspace binding, authorization, replay semantics, or dispatch.
-- No PICKLANG or PROLEPSIS/WEAVE implementation is exercised; those runtimes require their own independent implementation and review.
+- No PICKLANG or PROLEPSIS/WEAVE implementation is exercised; those runtimes need independent implementations and review.
 - No production code, API, schema, dependencies, CI workflow, ACL, runtime dispatch, or external side effect is changed.
 - Hashes detect accidental byte mismatch; they do not authenticate producers or protect against maliciously chosen payloads.
 - The deterministic 1,000-case differential corpus is now documented below; broader property-based generation, grammar coverage, schema/auth/replay semantics, and independent security review remain follow-up gates.
@@ -91,3 +99,8 @@ The deterministic generator now distinguishes two previously misclassified cases
 ### Exact resource-boundary and width cases (consolidated)
 
 The isolated subprocess sweep now probes nesting depths 63, 64, and 65 around the proposed depth-64 candidate, and exact UTF-8 raw JSON document sizes 262,143, 262,144, and 262,145 bytes around the proposed 256 KiB candidate. `wire_bytes` counts the complete JSON document including envelope syntax, not only the string payload. The sweep also includes shallow wide arrays and objects with 1,000, 10,000, and 50,000 immediate values/members, because depth and byte length alone do not characterize allocation pressure. These are observational cases only: they do not enforce a bound or establish a normative contract. The expanded sweep has not been executed on this consolidated branch.
+- Hashes detect accidental mismatch only; they do not authenticate producers.
+- Remaining gates: bounded-depth/size behavior, property-based generation, malformed UTF-8/escape fuzzing, schema validation, and cross-runtime execution in every intended runtime.
+
+
+The corpus now tests normalization of alternate legal JSON spellings as well as rejection boundaries. This improves parser/canonicalizer fixture coverage but does not close OD-010 or establish production interoperability.
