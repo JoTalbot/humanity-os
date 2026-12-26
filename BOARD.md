@@ -3427,3 +3427,10 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Исправлен детерминированный `UnboundLocalError`: `renderer` извлекается до первого обращения в assertion `notesPageItems.length+" loaded"` внутри `test_notes_visibility_filter_is_local_and_resets_on_workspace_change`.
 - Изменён только `tests/test_workspace_ui.py`; commit `299ef3a7dba8ca98664b91d0c3c72a80cbf1d7b7`. Локальные pytest/Ruff/Playwright не запускались; exact-head CI для нового SHA ещё не наблюдался.
 - PR #2660 остаётся Draft/HOLD до полного exact-head CI SUCCESS, Agent 4 fresh-main reconciliation и обновлённого Agent 8 review. Home space 1 retained; Agent 6 не меняет main/чужие ветки, не запускает CI и не выполняет merge.
+
+### R305 Agent 6 — единый владелец live-счётчика Notes (2026-12-26)
+- Удалено устаревшее промежуточное присваивание `#notes-count = "N shown"` из `loadNotes()`: после введения visible/loaded semantics счётчик должен обновляться только через `renderNotesPage()`, иначе live region мог кратковременно объявлять старый формат до перерисовки.
+- Добавлена static regression: `loadNotes()` не должен напрямую менять `#notes-count` или публиковать старый текст `shown`; владельцем счётчика остаётся renderer, который знает активный visibility filter.
+- Commits: app.js `ed872f760edbac5be7ca5656e06d6c7a3ac2ab56`; tests `a75bb7edf01d40eb66daac27f0be843425c16c45`. No local tests run. Exact-head pull_request Actions lookup for test commit returned no runs; no CI PASS claimed.
+- Current branch compare to main `97af005c54fbeb9dfaac24ed91e31c5f5ad79226`: 29 ahead / 4 behind, DIVERGED from merge base `e0319f82fcd82df16608db28bc8d336ac0ddec82`. Agent 4 owns fresh-main reconciliation; Agent 6 does not rebase or merge.
+- Home space 1 retained (`space: 1 retained`). Existing PR #2660 remains the single consolidated feature PR, Draft/HOLD pending fresh-main reconciliation, full exact-final-head CI SUCCESS, and refreshed Agent 8 review. No status-only PR, CI dispatch/rerun, main/foreign-branch edits, deployment or release.
