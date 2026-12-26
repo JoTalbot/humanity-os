@@ -58,7 +58,7 @@ def build_database(rows: int, private_every: int, covering: bool) -> sqlite3.Con
     for number in range(rows):
         resource_id = f"doc-{number:09d}"
         workspace = f"workspace-{number % 10}"
-        private = private_every > 0 and number % private_every == 0
+        private = private_every > 0 and (number // 10) % private_every == 0
         docs.append((resource_id, workspace, f"{number:012d}", "fixture.txt"))
         authorship.append((
             "documents", resource_id, workspace,
