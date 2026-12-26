@@ -89,29 +89,8 @@ def run_one(
 
 
 def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
-    """Preserve per-child CPU counters and sum only complete measurements."""
+    """Preserve child CPU counters and classify incomplete measurements."""
     process_cpu: list[dict[str, object]] = []
-    for item in results:
-        user = item.get("cpu_user_microseconds")
-        system = item.get("cpu_system_microseconds")
-        if (
-            isinstance(user, int)
-            and not isinstance(user, bool)
-            and user >= 0
-            and isinstance(system, int)
-            and not isinstance(system, bool)
-            and system >= 0
-            and isinstance(item.get("accepted"), bool)
-        ):
-            process_cpu.append(
-                {
-                    "repeat": item.get("repeat"),
-                    "accepted": item["accepted"],
-                    "cpu_user_microseconds": user,
-                    "cpu_system_microseconds": system,
-                }
-            )
-
     missing_by_acceptance = {
         "accepted_true": 0,
         "accepted_false": 0,
@@ -120,23 +99,32 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
     for item in results:
         user = item.get("cpu_user_microseconds")
         system = item.get("cpu_system_microseconds")
-        has_measurement = (
+        accepted = item.get("accepted")
+        if (
             isinstance(user, int)
             and not isinstance(user, bool)
             and user >= 0
             and isinstance(system, int)
             and not isinstance(system, bool)
             and system >= 0
-            and isinstance(item.get("accepted"), bool)
-        )
-        if not has_measurement:
-            accepted = item.get("accepted")
-            category = (
-                "accepted_true" if accepted is True
-                else "accepted_false" if accepted is False
-                else "acceptance_invalid"
+            and isinstance(accepted, bool)
+        ):
+            process_cpu.append(
+                {
+                    "repeat": item.get("repeat"),
+                    "accepted": accepted,
+                    "cpu_user_microseconds": user,
+                    "cpu_system_microseconds": system,
+                }
             )
-            missing_by_acceptance[category] += 1
+            continue
+
+        category = (
+            "accepted_true" if accepted is True
+            else "accepted_false" if accepted is False
+            else "acceptance_invalid"
+        )
+        missing_by_acceptance[category] += 1
 
     return {
         "process_cpu": process_cpu,
