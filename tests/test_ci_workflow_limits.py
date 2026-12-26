@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 
 
 def _job_timeout(workflow: str, job_name: str) -> int:
@@ -57,3 +58,38 @@ def test_ci_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
     except AssertionError:
         return
     raise AssertionError("CI quality job borrowed a sibling job timeout")
+
+
+def test_release_jobs_have_finite_runtime_bounds() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    validate_timeout = _job_timeout(workflow, "validate")
+    publish_timeout = _job_timeout(workflow, "publish")
+    assert 1 <= validate_timeout <= 60
+    assert 1 <= publish_timeout <= 15
+
+
+def test_release_timeout_guard_rejects_missing_and_non_integer_values() -> None:
+    for workflow in (
+        "jobs:\\n  validate:\\n    runs-on: ubuntu-latest",
+        "jobs:\\n  publish:\\n    timeout-minutes: unlimited",
+    ):
+        try:
+            _job_timeout(workflow, "validate" if "validate:" in workflow else "publish")
+        except AssertionError:
+            continue
+        raise AssertionError("Release timeout guard accepted an absent or invalid timeout")
+
+
+def test_release_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
+    workflow = (
+        "jobs:\\n"
+        "  validate:\\n"
+        "    runs-on: ubuntu-latest\\n"
+        "  publish:\\n"
+        "    timeout-minutes: 10\\n"
+    )
+    try:
+        _job_timeout(workflow, "validate")
+    except AssertionError:
+        return
+    raise AssertionError("Release validate job borrowed a sibling publish timeout")
