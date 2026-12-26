@@ -233,8 +233,8 @@ def recover(sender_path: str | Path, receiver_path: str | Path,
 def snapshot(path: str | Path, operation_id: str) -> tuple[Any, ...]:
     with closing(connect(path)) as db:
         row = db.execute(
-            "SELECT state, envelope_digest, receipt FROM operations
-            WHERE operation_id=?",
+            """SELECT state, envelope_digest, receipt FROM operations
+            WHERE operation_id=?""",
             (operation_id,),
         ).fetchone()
         events = db.execute(
