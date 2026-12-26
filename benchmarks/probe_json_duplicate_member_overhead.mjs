@@ -7,8 +7,8 @@ import { performance } from "node:perf_hooks";
 
 function assertNoDuplicateMembers(source) {
   let index = 0;
-  const fail = (message) => { throw new SyntaxError(`${message} at code-unit-offset ${index}`); };
-  const whitespace = () => { while (/[\\t\\n\\r ]/.test(source[index] ?? "")) index += 1; };
+  const fail = (message) => { throw new SyntaxError(message + " at code-unit-offset " + index); };
+  const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
   function stringToken() {
     const start = index;
     if (source[index] !== '"') fail("expected JSON string");
@@ -16,7 +16,7 @@ function assertNoDuplicateMembers(source) {
     while (index < source.length) {
       const char = source[index];
       if (char === '"') { index += 1; return JSON.parse(source.slice(start, index)); }
-      if (char === "\\\\") { index += 1; if (index >= source.length) fail("unterminated escape"); index += 1; continue; }
+      if (char === "\\") { index += 1; if (index >= source.length) fail("unterminated escape"); index += 1; continue; }
       if (char.charCodeAt(0) < 0x20) fail("unescaped control character");
       index += 1;
     }
@@ -51,7 +51,7 @@ function assertNoDuplicateMembers(source) {
     const rest = source.slice(index);
     const literal = /^(?:true|false|null)/.exec(rest);
     if (literal) { index += literal[0].length; return; }
-    const number = /^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/.exec(rest);
+    const number = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(rest);
     if (number) { index += number[0].length; return; }
     fail("invalid JSON value");
   }
@@ -60,11 +60,11 @@ function assertNoDuplicateMembers(source) {
 }
 
 function makeFlat(count) {
-  return `{${Array.from({ length: count }, (_, i) => `${JSON.stringify(`field_${i}`)}:${i}`).join(",")}}`;
+  return "{" + Array.from({ length: count }, (_, i) => JSON.stringify("field_" + i) + ":" + i).join(",") + "}";
 }
 function makeNested(depth) {
   let value = "0";
-  for (let i = 0; i < depth; i += 1) value = `{"level_${i}":${value}}`;
+  for (let i = 0; i < depth; i += 1) value = '{"level_' + i + '":' + value + "}";
   return value;
 }
 function median(values) {
@@ -100,7 +100,7 @@ const results = cases.map(({ name, input, iterations }) => {
     overhead_ratio: Number((guardedMs / nativeMs).toFixed(2)),
   };
 });
-process.stdout.write(`${JSON.stringify({
+process.stdout.write(JSON.stringify({
   benchmark: "synthetic duplicate-member preflight overhead",
   node: process.version,
   v8: process.versions.v8,
@@ -108,4 +108,4 @@ process.stdout.write(`${JSON.stringify({
   warmup_runs: 3,
   statistic: "median per-parse wall time; process-local, non-isolated",
   results,
-}, null, 2)}\\n`);
+}, null, 2) + "\n");
