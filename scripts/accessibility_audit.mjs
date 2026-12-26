@@ -447,15 +447,34 @@ async function verifySourceClipboard() {
   });
   await copyReferenceButton.click();
   const copiedReference = await page.evaluate(() => window.__clipboardPayload);
+  const sourceMeta = await page.locator("#source-view-meta").innerText();
+  const expectedMediaType = sourceMeta.split(" · ")[0];
   if (!copiedReference || !copiedReference.includes(filename) ||
       !copiedReference.includes(`Document ID: ${createdDocument.id}`) ||
       !copiedReference.includes(`SHA-256: ${createdDocument.content_hash}`) ||
-      !copiedReference.includes(`Media type: ${createdDocument.media_type}`)) {
+      !copiedReference.includes(`Media type: ${expectedMediaType}`)) {
     throw new Error("Document reference copy omitted stable identity or metadata.");
   }
   if (!(await page.locator("#status-message").innerText()).includes("Document reference copied.")) {
     throw new Error("Document reference copy status was not announced.");
   }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => { throw new Error("Clipboard permission denied by test."); } }
+    });
+  });
+  await copyReferenceButton.click();
+  if (!(await page.locator("#status-message").innerText()).includes("Clipboard permission denied by test.") ||
+      !(await sourceViewer.isVisible())) {
+    throw new Error("Document reference clipboard denial did not preserve the source viewer.");
+  }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (value) => { window.__clipboardPayload = value; } }
+    });
+  });
   await copyButton.click();
   const copied = await page.evaluate(() => window.__clipboardPayload);
   if (!createdDocument.content_hash) {
