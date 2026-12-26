@@ -18,6 +18,8 @@ class Consistency(StrEnum):
 @dataclass(frozen=True)
 class LookupEvidence:
     result: str
+    authenticated: bool
+    scope_matches: bool
     consistency: Consistency
     age_lower_bound_seconds: int
     age_upper_bound_seconds: int
@@ -67,6 +69,15 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         if evidence.minimum_receipt_retention_seconds == 0:
             raise ValueError("minimum receipt retention must be positive")
 
+    if not isinstance(evidence.authenticated, bool) or not isinstance(evidence.scope_matches, bool):
+        raise TypeError("authentication and scope evidence must be booleans")
+    if not evidence.authenticated:
+        return Decision("lookup_unauthenticated", False, True, None)
+    if not evidence.scope_matches:
+        return Decision("lookup_scope_mismatch", False, True, None)
+    if not isinstance(evidence.consistency, Consistency):
+        return Decision("negative_not_authoritative", False, True, None)
+
     if evidence.result == "exact_receipt":
         return Decision("delivered_reconciled", False, False, None)
     if evidence.result == "conflicting_receipt":
@@ -108,6 +119,8 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
 def run_scenarios() -> None:
     base = LookupEvidence(
         result="not_found",
+        authenticated=True,
+        scope_matches=True,
         consistency=Consistency.BOUNDED_STALENESS,
         age_lower_bound_seconds=20,
         age_upper_bound_seconds=25,
