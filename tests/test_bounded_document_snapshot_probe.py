@@ -1,10 +1,11 @@
 """Focused contract tests for bounded snapshot pagination research probe."""
+import pytest
+
 from benchmarks.prototype_bounded_document_snapshot import (
     MAX_SNAPSHOT_ID_BYTES,
     create_snapshot,
     read_snapshot_page,
 )
-import pytest
 
 
 KEY = b"research-only-test-key-material-32-bytes!!"
