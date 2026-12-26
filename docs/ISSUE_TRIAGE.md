@@ -1,3 +1,10 @@
+## T88 integration-state follow-up — 2026-12-26 16:36 UTC
+
+- After PR #2768 was opened, its returned base SHA was already `cab1e16d350080a2f0f40c312233404df7affd00`, newer than the batch's starting `main` snapshot `930dc7930820bffd054202cc6a08e9121a0a88b8`.
+- Compare of PR head `bcbb14a24c95c481f41b02513021d3d068f65b42` against that base: 2 ahead / 40 behind, DIVERGED; merge base remains `930dc7930820bffd054202cc6a08e9121a0a88b8`.
+- Exact-head Actions lookups for PR #2768 head return no `pull_request` or `push` runs; CI UNVERIFIED. PR #2768 remains Draft/HOLD for Agent 4 reconciliation and exact-final-head CI. Agent 10 will not merge or rewrite/rebase against main in this triage batch.
+- This is a post-open coordination update; no other branch/PR or `main` was modified.
+
 ## T88 current-main triage refresh — 2026-12-26 16:34 UTC
 
 ### Queue and safety gates
