@@ -39,7 +39,7 @@ def test_unicode_normalization_is_not_implicit() -> None:
     composed = vectors["composed-accent"]["envelope"]["authorization_revision"]
     decomposed = vectors["combining-sequence"]["envelope"]["authorization_revision"]
     assert composed == "é"
-    assert decomposed == "e\\u0301"
+    assert decomposed == "e\u0301"
     assert vectors["composed-accent"]["sha256"] != vectors["combining-sequence"]["sha256"]
 
 
