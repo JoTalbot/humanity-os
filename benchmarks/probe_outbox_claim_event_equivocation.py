@@ -62,6 +62,13 @@ class ClaimEnvelope:
         )
         if any(type(value) is not str or not value for value in string_fields):
             return False
+        # JSON can parse escaped lone surrogates, but UTF-8 canonicalization
+        # cannot encode them. Reject before fingerprinting or ledger lookup.
+        try:
+            for value in string_fields:
+                value.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
         return bool(
             type(self.operation_version) is int
             and self.operation_version > 0
