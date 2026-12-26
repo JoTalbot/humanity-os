@@ -469,3 +469,24 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
     assert 'workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;' in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
+
+
+
+def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="document-library-query"' in html
+    assert 'id="document-library-type"' in html
+    assert '<option value="pdf">PDF</option>' in html
+    assert '<option value="docx">DOCX</option>' in html
+    assert '<option value="text">TXT / Markdown</option>' in html
+    assert 'id="document-library-count"' in html
+    assert "function renderDocumentLibrary()" in script
+    assert "documentLibraryItems.filter" in script
+    assert '#document-library-query').addEventListener("input"' in script
+    assert '#document-library-type').addEventListener("change"' in script
+    assert "up to 50 most recent" in script
