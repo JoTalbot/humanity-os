@@ -32,6 +32,7 @@ def canonical_envelope(envelope: dict[str, Any]) -> str:
             raise ValueError(f"{field} must be a non-empty string")
     if (
         not isinstance(envelope["schema_version"], int)
+        or isinstance(envelope["schema_version"], bool)
         or envelope["schema_version"] < 1
     ):
         raise ValueError("schema_version must be a positive integer")
