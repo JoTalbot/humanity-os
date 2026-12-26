@@ -113,3 +113,15 @@ These cases are diagnostic stress inputs, not production traffic distributions. 
 ### R315 review follow-up: workload inventory contract
 
 Agent 8's independent review found that the short smoke test did not assert the two default-only stress workloads existed. The benchmark now exposes `--list-workloads`, which emits only deterministic workload metadata and exits before timing loops. A focused pytest checks the exact seven-workload inventory, the 50,000-member wide case, and the 265-code-unit maximum key in the long-prefix case. This protects the R315 workload contract without running the expensive full benchmark or introducing timing thresholds.
+
+
+## Duplicate-position rejection workloads (R316, 2026-12-26)
+
+The default benchmark now also measures duplicate-key preflight rejection at two positions in otherwise 50,000-member objects:
+
+- `duplicate-early-50000`: the second member repeats the first key, exercising fail-fast rejection with most of the input remaining unread.
+- `duplicate-late-50000`: the final member repeats the first key, forcing the scanner to traverse and retain the preceding unique keys before rejection.
+
+Both inputs contain exactly 50,000 object members. Their rejection timings are reported separately for reference, manual, and hybrid preflight decoders. Native `JSON.parse` is intentionally not presented as a comparable duplicate-rejection baseline because it accepts duplicate object names and keeps the last value. The short `--smoke` path remains unchanged; `--list-workloads` exposes the two cases and their expected duplicate positions without timing.
+
+These are synthetic fail-fast/late-fail probes. Results are process-local measurements, not controlled memory/RSS evidence, production traffic distributions, or latency guarantees. No production adoption or safe object-size limit is inferred.
