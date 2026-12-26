@@ -8,6 +8,7 @@ import { performance } from "node:perf_hooks";
 
 const JSON_LITERAL_RE = /(?:true|false|null)/y;
 const JSON_NUMBER_RE = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+const MAX_NESTING_DEPTH = 128;
 
 const SIMPLE_ESCAPES = Object.freeze({
   '"': '"',
@@ -81,9 +82,12 @@ function assertNoDuplicates(source, decodeKey) {
     }
     fail("unterminated JSON string");
   }
-  function value() {
+  function value(depth = 1) {
     whitespace();
     const char = source[index];
+    if ((char === "{" || char === "[") && depth > MAX_NESTING_DEPTH) {
+      fail("maximum JSON nesting depth exceeded (" + MAX_NESTING_DEPTH + ")");
+    }
     if (char === "{") {
       index += 1;
       whitespace();
@@ -97,7 +101,7 @@ function assertNoDuplicates(source, decodeKey) {
         whitespace();
         if (source[index] !== ":") fail("expected colon");
         index += 1;
-        value();
+        value(depth + 1);
         whitespace();
         if (source[index] === "}") { index += 1; return; }
         if (source[index] !== ",") fail("expected comma or closing brace");
@@ -109,7 +113,7 @@ function assertNoDuplicates(source, decodeKey) {
       whitespace();
       if (source[index] === "]") { index += 1; return; }
       while (true) {
-        value();
+        value(depth + 1);
         whitespace();
         if (source[index] === "]") { index += 1; return; }
         if (source[index] !== ",") fail("expected comma or closing bracket");
@@ -127,7 +131,7 @@ function assertNoDuplicates(source, decodeKey) {
     if (number) { index = JSON_NUMBER_RE.lastIndex; return; }
     fail("invalid JSON value");
   }
-  value();
+  value(1);
   whitespace();
   if (index !== source.length) fail("trailing JSON data");
 }
@@ -213,6 +217,17 @@ function verifyDecoderSemantics() {
   }
 }
 
+const nestedContainers = (depth) => "[".repeat(depth) + "0" + "]".repeat(depth);
+for (const decoder of [referenceDecoder, decodeJsonString, hybridDecoder]) {
+  assertNoDuplicates(nestedContainers(MAX_NESTING_DEPTH), decoder);
+  assert.throws(
+    () => assertNoDuplicates(nestedContainers(MAX_NESTING_DEPTH + 1), decoder),
+    /maximum JSON nesting depth exceeded/,
+  );
+}
+// The explicit scanner policy is stricter than native parsing on this boundary.
+assert.doesNotThrow(() => JSON.parse(nestedContainers(MAX_NESTING_DEPTH + 1)));
+
 function makeFlat(count, escaped = false) {
   return "{" + Array.from({ length: count }, (_, i) => {
     const key = escaped ? JSON.stringify("field_" + i).replace("f", "\\u0066") : JSON.stringify("field_" + i);
@@ -286,6 +301,7 @@ process.stdout.write(JSON.stringify({
   decoder_scope: "object member names only",
   differential_string_tokens: 2056,
   scalar_token_fixtures: 14,
+  max_nesting_depth: MAX_NESTING_DEPTH,
   statistic: "median per-parse wall time; process-local, non-isolated",
   results,
 }, null, 2) + "\n");
