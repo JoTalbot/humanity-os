@@ -27,9 +27,9 @@ The Bayesian posterior marginalizes over a discrete \`mu\` grid and the stated I
 - Cluster sizes: balanced (8 rows per source) and unequal (repeating 4, 8, 16), independent of latent prevalence.
 - 100 outer repetitions per scenario; 25 bootstrap repetitions per outer sample.
 - 36 scenarios, deterministic seeds, standard-library-only implementation.
-- Conservative work estimate: 60,480,000 under the 100,000,000 cap.
+- Conservative work estimate: 81,984,000 work units under the 100,000,000 cap.
 
-The budget includes both hierarchical posterior grids for every outer sample: 31 mean-prevalence points × 3 low-ICC values plus 31 × 6 broad-ICC values (279 likelihood evaluations per group), in addition to cluster generation and bootstrap row visits. At 25 bootstrap replicates, 165 outer repetitions estimate 99,792,000 operations; 166 estimate 100,396,800 and must be rejected by the cap.
+The budget includes both hierarchical posterior grids for every outer sample: 31 mean-prevalence points × 3 low-ICC values plus 31 × 6 broad-ICC values (279 likelihood evaluations per group), cluster generation, and bootstrap row visits. It also includes four beta quantiles per outer sample (two Clopper–Pearson and two Jeffreys endpoints), each bounded at 64 bisection steps, for 256 beta-CDF evaluations. Each CDF uses at most 400 continued-fraction loop iterations (two 200-iteration coefficient loops). These are conservative additive work units, not wall-clock estimates; the bound deliberately assumes the maximum continued-fraction iterations for every CDF. With 25 bootstrap replicates, the corrected default is 81,984,000 units. The outer-replicate boundary is 121 → 99,200,640 (allowed) and 122 → 100,020,480 (rejected).
 
 Run:
 
