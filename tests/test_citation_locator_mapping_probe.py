@@ -88,10 +88,15 @@ def test_rejects_boolean_offsets_and_invalid_ranges() -> None:
 def test_result_digest_is_stable() -> None:
     probe = _probe()
     digest = hashlib.sha256(b"x").hexdigest()
-    args = dict(source_sha256=digest, source_text_length=10,
-                chunk_start=1, chunk_end=9,
-                locators=[{"kind": "pdf_page", "page": 1,
-                           "start_offset": 0, "end_offset": 10}])
+    args = {
+        "source_sha256": digest,
+        "source_text_length": 10,
+        "chunk_start": 1,
+        "chunk_end": 9,
+        "locators": [
+            {"kind": "pdf_page", "page": 1, "start_offset": 0, "end_offset": 10}
+        ],
+    }
     result = probe["map_chunk_to_source_locators"](**args)
     assert probe["canonical_result_sha256"](result) == probe["canonical_result_sha256"](
         probe["map_chunk_to_source_locators"](**args)
