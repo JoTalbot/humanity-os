@@ -42,6 +42,10 @@ def _ci_job_timeouts(workflow: str) -> dict[str, int]:
     """Parse CI YAML and return every job timeout, failing closed on invalid structure."""
     try:
         document = yaml.load(workflow, Loader=_UniqueKeyLoader)
+    except yaml.constructor.ConstructorError as error:
+        if "duplicate mapping key" in str(error):
+            raise AssertionError("CI workflow must not contain duplicate mapping keys") from error
+        raise AssertionError("CI workflow must be valid YAML") from error
     except yaml.YAMLError as error:
         raise AssertionError("CI workflow must be valid YAML") from error
 
@@ -129,5 +133,5 @@ def test_ci_timeout_guard_rejects_duplicate_job_keys() -> None:
         "  quality:\n"
         "    timeout-minutes: 25\n"
     )
-    with pytest.raises(yaml.constructor.ConstructorError, match="duplicate mapping key"):
+    with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _ci_job_timeouts(workflow)
