@@ -71,6 +71,9 @@ def workflow_job_timeouts(workflow: str, workflow_name: str) -> dict[str, int]:
 
     timeouts: dict[str, int] = {}
     for job_name, job in jobs.items():
+        assert isinstance(job_name, str) and job_name, (
+            f"{workflow_name} job identifiers must be non-empty strings"
+        )
         assert isinstance(job, dict), f"{workflow_name} job {job_name!r} must be a mapping"
         timeout = job.get("timeout-minutes")
         assert isinstance(timeout, int) and not isinstance(timeout, bool), (
