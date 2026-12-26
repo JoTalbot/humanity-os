@@ -39,7 +39,7 @@ Authentication and exact provider/account/region/endpoint/side-effect scope are 
 
 After those checks, classify the lookup result before consulting negative-consistency metadata:
 
-- `exact_receipt` reconciles the original operation as `delivered_reconciled`, even if negative-lookup consistency is unknown or receipt-retention metadata is absent. Positive receipt evidence is not a claim that a negative result would be authoritative.
+- `exact_receipt` reconciles the original operation as `delivered_reconciled` only when the observed receipt SHA-256 matches the expected immutable-envelope SHA-256. Missing digest evidence becomes `receipt_digest_missing`; malformed digests are rejected; mismatches become `receipt_conflict`. A matching positive receipt remains valid even if negative-lookup consistency is unknown or receipt-retention metadata is absent. Positive receipt evidence is not a claim that a negative result would be authoritative. The model also requires explicit provenance labels: the expected digest must be supplied by the persisted immutable-envelope adapter, and the observed digest by the authenticated, exact-provider/account/region/endpoint/side-effect receipt adapter. Missing or incorrect provenance becomes `receipt_digest_untrusted`. These labels represent a trusted adapter boundary; the synthetic probe does not itself authenticate providers, read production storage, or prove that an adapter is honest. Production code must derive these values from those trusted sources rather than copying caller-supplied digest strings or provenance labels.
 - `conflicting_receipt` becomes `receipt_conflict` and requires manual reconciliation; it never authorizes replay.
 - `unavailable` becomes `lookup_unavailable`; it never authorizes replay.
 - Only `not_found` requires a recognized consistency contract, bounded timing, and guaranteed minimum receipt retention.
@@ -50,7 +50,10 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 
 | Evidence | Result | Replay same key |
 |---|---|---|
-| Exact receipt in authenticated exact scope | `delivered_reconciled` | No |
+| Exact receipt with matching envelope digest in authenticated exact scope | `delivered_reconciled` | No |
+| Exact receipt with missing digest | `receipt_digest_missing` | No |
+| Exact receipt with mismatching digest | `receipt_conflict` | No |
+| Exact receipt with untrusted or missing provenance | `receipt_digest_untrusted` | No |
 | Conflicting receipt in authenticated exact scope | `receipt_conflict` | No |
 | Lookup unavailable | `lookup_unavailable` | No |
 | Lookup unauthenticated or wrong provider scope | `lookup_unauthenticated` / `lookup_scope_mismatch` | No |
@@ -62,7 +65,7 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 
 ## Acceptance scenarios
 
-The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; exact/conflicting/unavailable lookup results; exact receipt with unknown consistency and absent retention; unauthenticated and wrong-scope lookups; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
+The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; exact/conflicting/unavailable lookup results; matching, mismatching, missing and malformed receipt-digest evidence; missing expected-envelope digest; trusted and untrusted digest provenance; exact receipt with unknown consistency and absent retention; unauthenticated and wrong-scope lookups; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
 
 ## Limitations
 

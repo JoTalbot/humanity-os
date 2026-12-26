@@ -19,6 +19,7 @@ sys.modules[_SPEC.name] = probe
 _SPEC.loader.exec_module(probe)
 
 Consistency = probe.Consistency
+DigestSource = probe.DigestSource
 LookupEvidence = probe.LookupEvidence
 classify_lookup = probe.classify_lookup
 
@@ -37,6 +38,7 @@ def evidence() -> LookupEvidence:
         clock_uncertainty_seconds=2,
         safety_margin_seconds=3,
         minimum_receipt_retention_seconds=100,
+        expected_envelope_sha256="a" * 64,
     )
 
 
@@ -83,7 +85,6 @@ def test_missing_receipt_retention_never_authorizes_replay(evidence: LookupEvide
 @pytest.mark.parametrize(
     ("result", "expected"),
     [
-        ("exact_receipt", "delivered_reconciled"),
         ("conflicting_receipt", "receipt_conflict"),
         ("unavailable", "lookup_unavailable"),
     ],
@@ -106,7 +107,14 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
             **{
                 **evidence.__dict__,
                 "result": "exact_receipt",
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                "observed_receipt_digest_source": (
+                    DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+                ),
                 "consistency": Consistency.UNKNOWN,
+                "observed_receipt_sha256": "a" * 64,
                 "minimum_receipt_retention_seconds": None,
             }
         )
@@ -114,6 +122,122 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
     assert decision.state == "delivered_reconciled"
     assert not decision.may_replay_same_key
     assert not decision.manual_review_required
+
+
+
+def test_exact_receipt_requires_matching_immutable_envelope_digest(
+    evidence: LookupEvidence,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                "observed_receipt_digest_source": (
+                    DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+                ),
+                "observed_receipt_sha256": "a" * 64,
+            }
+        )
+    )
+    assert decision.state == "delivered_reconciled"
+    assert not decision.may_replay_same_key
+    assert not decision.manual_review_required
+
+
+def test_exact_receipt_rejects_untrusted_digest_provenance(
+    evidence: LookupEvidence,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "observed_receipt_sha256": "a" * 64,
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                # The receipt digest is not marked as coming from the trusted,
+                # authenticated exact-scope receipt adapter.
+                "observed_receipt_digest_source": None,
+            }
+        )
+    )
+    assert decision.state == "receipt_digest_untrusted"
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
+
+
+def test_exact_receipt_missing_expected_envelope_digest_requires_review(
+    evidence: LookupEvidence,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_sha256": None,
+                "observed_receipt_sha256": "a" * 64,
+            }
+        )
+    )
+    assert decision.state == "receipt_digest_missing"
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
+
+
+@pytest.mark.parametrize(
+    ("observed", "expected_state"),
+    [
+        ("b" * 64, "receipt_conflict"),
+        (None, "receipt_digest_missing"),
+    ],
+)
+def test_exact_receipt_digest_mismatch_or_absence_never_reconciles(
+    evidence: LookupEvidence,
+    observed: str | None,
+    expected_state: str,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                "observed_receipt_digest_source": (
+                    DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+                ),
+                "observed_receipt_sha256": observed,
+            }
+        )
+    )
+    assert decision.state == expected_state
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
+
+
+def test_exact_receipt_rejects_malformed_digest(evidence: LookupEvidence) -> None:
+    with pytest.raises(ValueError, match="64-character SHA-256"):
+        classify_lookup(
+            LookupEvidence(
+                **{
+                    **evidence.__dict__,
+                    "result": "exact_receipt",
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                "observed_receipt_digest_source": (
+                    DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+                ),
+                    "observed_receipt_sha256": "not-a-digest",
+                }
+            )
+        )
 
 
 def test_conflicting_receipt_is_not_gated_by_negative_consistency(

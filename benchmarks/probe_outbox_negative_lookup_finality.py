@@ -15,6 +15,13 @@ class Consistency(StrEnum):
     UNKNOWN = "unknown"
 
 
+class DigestSource(StrEnum):
+    """Trusted adapter provenance labels, not values inferred from receipt payloads."""
+
+    PERSISTED_IMMUTABLE_ENVELOPE = "persisted_immutable_envelope"
+    AUTHENTICATED_EXACT_SCOPE_RECEIPT = "authenticated_exact_scope_receipt"
+
+
 @dataclass(frozen=True)
 class LookupEvidence:
     result: str
@@ -28,6 +35,10 @@ class LookupEvidence:
     clock_uncertainty_seconds: int
     safety_margin_seconds: int
     minimum_receipt_retention_seconds: int | None
+    expected_envelope_sha256: str | None = None
+    observed_receipt_sha256: str | None = None
+    expected_envelope_digest_source: DigestSource | None = None
+    observed_receipt_digest_source: DigestSource | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +91,27 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     # needed to interpret a negative lookup. Authenticate and scope-check first,
     # then reconcile a positive result before inspecting negative consistency.
     if evidence.result == "exact_receipt":
+        expected = evidence.expected_envelope_sha256
+        observed = evidence.observed_receipt_sha256
+        if expected is None or observed is None:
+            return Decision("receipt_digest_missing", False, True, None)
+        if (
+            evidence.expected_envelope_digest_source
+            is not DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+            or evidence.observed_receipt_digest_source
+            is not DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+        ):
+            return Decision("receipt_digest_untrusted", False, True, None)
+        if (
+            not isinstance(expected, str)
+            or not isinstance(observed, str)
+            or len(expected) != 64
+            or len(observed) != 64
+            or any(char not in "0123456789abcdefABCDEF" for char in expected + observed)
+        ):
+            raise ValueError("receipt digests must be 64-character SHA-256 hex strings")
+        if expected.lower() != observed.lower():
+            return Decision("receipt_conflict", False, True, None)
         return Decision("delivered_reconciled", False, False, None)
     if evidence.result == "conflicting_receipt":
         return Decision("receipt_conflict", False, True, None)
@@ -168,6 +200,14 @@ def run_scenarios() -> None:
         LookupEvidence(**{
             **base.__dict__,
             "result": "exact_receipt",
+            "expected_envelope_sha256": "a" * 64,
+            "observed_receipt_sha256": "a" * 64,
+            "expected_envelope_digest_source": (
+                DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+            ),
+            "observed_receipt_digest_source": (
+                DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+            ),
         })
     ).state == "delivered_reconciled"
     assert not classify_lookup(
