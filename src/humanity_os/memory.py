@@ -104,16 +104,39 @@ class MemoryStore:
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-        migration_rows = (
-            connection.execute("SELECT version, name FROM schema_migrations").fetchall()
-            if "schema_migrations" in tables else []
-        )
+        migration_rows = []
+        if "schema_migrations" in tables:
+            try:
+                migration_columns = {
+                    row["name"]
+                    for row in connection.execute(
+                        "PRAGMA table_info(schema_migrations)"
+                    )
+                }
+                if not {"version", "name"}.issubset(migration_columns):
+                    raise PermissionError(
+                        "Memory events require a valid resource authorship migration marker"
+                    )
+                migration_rows = connection.execute(
+                    "SELECT version, name FROM schema_migrations"
+                ).fetchall()
+                migration_versions = [int(row["version"]) for row in migration_rows]
+            except (sqlite3.Error, ValueError, TypeError, KeyError) as exc:
+                raise PermissionError(
+                    "Memory events require a valid resource authorship migration marker"
+                ) from exc
+        else:
+            migration_versions = []
+
         marker = next(
-            (row for row in migration_rows if int(row["version"]) == 5),
+            (
+                row for row in migration_rows
+                if int(row["version"]) == 5
+            ),
             None,
         )
         workspace_migration_reached = any(
-            int(row["version"]) >= 5 for row in migration_rows
+            version >= 5 for version in migration_versions
         )
 
         # Any surviving workspace identity primitive proves this is not a
