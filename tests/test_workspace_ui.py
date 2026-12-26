@@ -168,6 +168,9 @@ def test_notes_visibility_filter_is_local_and_resets_on_workspace_change(tmp_pat
     assert '$("#notes-count")' in renderer
     assert "shown" not in renderer
     assert "api(" not in renderer
+    load_notes = script.split("async function loadNotes()", 1)[1].split("async function", 1)[0]
+    assert '$("#notes-count")' not in load_notes
+    assert '" shown"' not in load_notes
     assert '$("#note-visibility-filter").addEventListener("change",renderNotesPage)' in script
 
 
