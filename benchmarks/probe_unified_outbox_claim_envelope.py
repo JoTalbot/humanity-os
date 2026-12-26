@@ -139,9 +139,6 @@ def claim(path: Path, envelope: ClaimEnvelope, *, authorized: bool = True) -> st
         except sqlite3.IntegrityError:
             connection.rollback()
             return "uniqueness_conflict"
-        except Exception:
-            connection.rollback()
-            raise
 
 
 def run_probe(path: Path, workers: int = 12) -> dict[str, int]:
