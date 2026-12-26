@@ -434,8 +434,8 @@ if (process.argv.includes("--memory")) {
   const variants = names.map((name) => {
     const samples = byDecoder[name];
     const metricNames = [
-      "heap_used_delta_bytes", "rss_delta_bytes",
-      "during_scan_heap_used_bytes", "during_scan_rss_bytes",
+      "baseline_heap_used_bytes", "during_scan_heap_used_bytes", "heap_used_delta_bytes",
+      "baseline_rss_bytes", "during_scan_rss_bytes", "rss_delta_bytes",
       "post_scan_gc_heap_used_bytes", "post_scan_gc_rss_bytes",
     ];
     return {
