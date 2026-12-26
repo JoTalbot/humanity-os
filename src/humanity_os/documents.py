@@ -110,19 +110,6 @@ class DocumentStore:
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-        migration_rows = (
-            connection.execute(
-                "SELECT version, name FROM schema_migrations"
-            ).fetchall()
-            if "schema_migrations" in tables else []
-        )
-        marker = next(
-            (row for row in migration_rows if int(row["version"]) == 5),
-            None,
-        )
-        workspace_migration_reached = any(
-            int(row["version"]) >= 5 for row in migration_rows
-        )
         identity_tables = {
             "principals",
             "workspaces",
@@ -134,27 +121,70 @@ class DocumentStore:
             "resource_authorship",
         }
         has_identity_marker = bool(tables & identity_tables)
-
-        if not workspace_migration_reached and has_identity_marker:
-            raise PermissionError(
-                "Documents require a valid resource authorship migration marker"
-            )
-        if not workspace_migration_reached:
-            if principal_id != OWNER_PRINCIPAL_ID:
-                raise PermissionError(
-                    "Resource authorship registry is required for document access"
+        workspace_data_tables = {"documents", "document_chunks", "document_sources"}
+        has_workspace_data_marker = any(
+            "workspace_id" in {
+                row["name"] for row in connection.execute(
+                    f'PRAGMA table_info("{table}")'
                 )
-            # Compatibility is limited to genuine pre-workspace owner databases.
-            return False
-        if marker is None or marker["name"] != "resource_authorship_registry":
+            }
+            for table in tables & workspace_data_tables
+        )
+
+        # The ledger's existence is itself evidence that schema migrations have
+        # begun. Never reinterpret an empty, truncated, or malformed ledger as
+        # a genuine pre-workspace database and fall back to owner-only visibility.
+        if "schema_migrations" in tables:
+            ledger_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(schema_migrations)"
+                )
+            }
+            if not {"version", "name"}.issubset(ledger_columns):
+                raise PermissionError(
+                    "Documents require an intact schema migration ledger"
+                )
+            try:
+                migration_rows = connection.execute(
+                    "SELECT version, name FROM schema_migrations"
+                ).fetchall()
+                parsed_versions = [
+                    (int(row["version"]), row["name"]) for row in migration_rows
+                ]
+            except (TypeError, ValueError, sqlite3.Error) as exc:
+                raise PermissionError(
+                    "Documents require an intact schema migration ledger"
+                ) from exc
+
+            marker = next(
+                (name for version, name in parsed_versions if version == 5),
+                None,
+            )
+            workspace_migration_reached = any(
+                version >= 5 for version, _ in parsed_versions
+            )
+            if (
+                not workspace_migration_reached
+                or marker != "resource_authorship_registry"
+                or "resource_authorship" not in tables
+            ):
+                raise PermissionError(
+                    "Documents require a valid resource authorship migration marker"
+                )
+            return True
+
+        # Without a ledger, any surviving identity table or workspace-scoped
+        # domain column proves this is not a safely identifiable legacy database.
+        if has_identity_marker or has_workspace_data_marker:
             raise PermissionError(
                 "Documents require a valid resource authorship migration marker"
             )
-        if "resource_authorship" not in tables:
+        if principal_id != OWNER_PRINCIPAL_ID:
             raise PermissionError(
-                "Documents require the resource authorship registry"
+                "Resource authorship registry is required for document access"
             )
-        return True
+        # Compatibility is limited to positively identified pre-workspace owner DBs.
+        return False
 
     @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
