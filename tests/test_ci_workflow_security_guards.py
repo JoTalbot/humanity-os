@@ -1,7 +1,7 @@
 """Fail-closed security regression guards for GitHub Actions workflows."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
@@ -19,12 +19,15 @@ def _job_block(workflow: str, job: str, next_job: str | None = None) -> str:
     start = re.search(rf"(?m)^  {re.escape(job)}:\s*$", workflow)
     assert start, f"missing {job} job"
     end = (
-        re.search(r"(?m)^  [a-zA-Z0-9_-]+:\s*$", workflow[start.end() :])
+        re.search(
+            rf"(?m)^  {re.escape(next_job)}:\s*$",
+            workflow[start.end() :],
+        )
         if next_job
         else None
     )
     if next_job:
-        assert end and workflow[start.end() :].startswith(f"  {next_job}:")
+        assert end, f"missing {next_job} job after {job}"
         return workflow[start.start() : start.end() + end.start()]
     return workflow[start.start() :]
 
