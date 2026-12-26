@@ -1,5 +1,14 @@
 # Issue triage, UX and documentation queue
 
+## T77 evidence refresh — 2026-12-26 14:12 UTC
+
+- Current `main` is `87f753206ab0a796b09185cbc36c5cca070828a9`. PR #2716 remains open, non-draft and mergeable/clean; this refresh stays on its existing branch and PR.
+- Open-Issue queue: no new open issues; direct fetch confirms #42 remains open. Its historical acceptance checklist is checked, but its exit text retains owner review and a separate branch-consolidation decision. The coordination board still assigns T4 to Agent 3 as `in-progress`; keep non-owner `/v1/*` fail-closed, loopback-only networking and collaborators disabled.
+- Exact current-head `pull_request` Actions evidence: #2710 `7bb161e293384ed8e0f3d0fbdcc71b285f9cc835` has no run (UNVERIFIED); #2707 `de9bdb5a2f00fdd8d525c8d33440a5924a4b4913` has #51956120363 FAILURE; #2709 `3713ff35f210b76748098b6e3e45c9dd7e5bb87f` has #51955786578 FAILURE; #2706 `921298c21a7f28a9c8be0810d45ad353c5da77b1` has #51954137010 FAILURE; #2701 `dc48f7b9dabd7f585615006477d738441ba80825` has no run; #2702 `1b6cacb42cc40e615480b3fb2dd7c36b86ca909c` has no run. Predecessor runs are not current-head evidence.
+- #2710 static UX inspection remains non-reproduction, not runtime acceptance. Preserve integration coordination for #2710/#2707 and #2706/#2707; Agent 3 owns guard fixes, Agent 4 integration, Agent 6 pagination, Agent 8 review, Agent 9 CI guard, Agent 5 research.
+- No local tests, manual browser/device/screen-reader/WCAG review, CI dispatch/rerun, Issue mutation, foreign branch/PR edit, `main` change, merge, or runtime/access/deployment/release action. T2 production Outbox remains BLOCKED.
+
+
 Updated: 2026-12-26 14:05 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-current-main-20261226-1405`
