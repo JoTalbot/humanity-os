@@ -1,4 +1,7 @@
 ## Latest Agent 10 UX / issue triage snapshot — 2026-12-26 (T86)
+### T86 PR integration freshness note
+- PR #2743 was opened after the source snapshot. By PR creation, base `main` had advanced from `6430da6647131395e2590528fdff8bda6845ce99` to `930dc7930820bffd054202cc6a08e9121a0a88b8`. Compare for the then-current PR HEAD `e7ec6959eba926121c6962434c717a4b75fe071d`: 2 ahead / 4 behind, DIVERGED; exact-head `pull_request` Actions lookup returned zero runs. The PR therefore remains Draft/HOLD for Agent 4 reconciliation and exact-final-head CI SUCCESS. Do not treat the snapshot-base review as merge readiness.
+
 
 ### Repository, queue and owner gates
 - Snapshot base: `main` `6430da6647131395e2590528fdff8bda6845ce99`. `SPACES.md` keeps Agent 10 in home space 1; no migration trigger.
