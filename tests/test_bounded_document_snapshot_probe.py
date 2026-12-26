@@ -196,3 +196,13 @@ def test_empty_page_with_cursor_must_continue_to_later_visible_members():
     third, final_cursor = read(manifest, visible_ids, cursor=next_cursor)
     assert third == ["d5"]
     assert final_cursor is None
+
+
+def test_cursor_with_non_ascii_signature_is_rejected_as_invalid():
+    manifest = make_snapshot()
+    _, cursor = read(manifest, {"d1", "d2", "d3", "d4"})
+    assert cursor is not None
+    body, _ = cursor.rsplit(".", 1)
+    malformed = body + "." + "é" * 32
+    with pytest.raises(ValueError, match="invalid_cursor"):
+        read(manifest, {"d1", "d2", "d3", "d4"}, cursor=malformed)
