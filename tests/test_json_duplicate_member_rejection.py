@@ -1,5 +1,6 @@
 """Regression tests for raw JSON duplicate-member rejection in Python and Node."""
 
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -7,9 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks.probe_json_duplicate_members import parse_json_rejecting_duplicates
-
 ROOT = Path(__file__).resolve().parents[1]
+PROBE_PATH = ROOT / "benchmarks" / "probe_json_duplicate_members.py"
+SPEC = importlib.util.spec_from_file_location("json_duplicate_member_probe", PROBE_PATH)
+assert SPEC and SPEC.loader
+PROBE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PROBE)
 NODE_CHECK = ROOT / "scripts" / "check_json_duplicate_members.mjs"
 
 
@@ -25,18 +29,24 @@ NODE_CHECK = ROOT / "scripts" / "check_json_duplicate_members.mjs"
 )
 def test_python_rejects_duplicate_members_at_any_depth(raw: str) -> None:
     with pytest.raises(ValueError, match="duplicate JSON object member"):
-        parse_json_rejecting_duplicates(raw)
+        PROBE.parse_json_rejecting_duplicates(raw)
 
 
 @pytest.mark.parametrize("raw", ['{"a":1}', '{"outer":{"x":1},"y":[1,2]}', '[]'])
 def test_python_accepts_unique_members(raw: str) -> None:
-    parse_json_rejecting_duplicates(raw)
+    PROBE.parse_json_rejecting_duplicates(raw)
 
 
 def test_node_rejects_duplicate_members_before_json_parse() -> None:
     if shutil.which("node") is None:
         pytest.skip("Node.js is unavailable")
-    for raw in ['{"a":1,"a":2}', '{"outer":{"x":1,"x":2}}', '[{"a":1,"a":2}]', '{"a":1,"\\u0061":2}']:
+    raw_documents = [
+        '{"a":1,"a":2}',
+        '{"outer":{"x":1,"x":2}}',
+        '[{"a":1,"a":2}]',
+        '{"a":1,"\\u0061":2}',
+    ]
+    for raw in raw_documents:
         completed = subprocess.run(
             ["node", str(NODE_CHECK)],
             input=raw,
