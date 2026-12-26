@@ -497,14 +497,16 @@ table as sufficient evidence that workspace authorship migration had been
 completed. That is not safe: a damaged database can retain the table while
 losing or renaming the exact version-5 migration marker.
 
-The document access guard now checks the migration ledger and the durable
-workspace identity tables before allowing document operations. A workspace-era
-database must contain version 5 with the exact
-`resource_authorship_registry` name and the registry table itself. Missing or
-renamed markers fail closed for document create, read, list, search, source
-retrieval, provenance verification, and deletion. The legacy owner-only path
-is retained only when no workspace identity markers or completed v5 migration
-remain; non-owner access does not use that fallback.
+The document access guard now checks the migration ledger and durable
+workspace markers before allowing document operations. The existence of a
+`schema_migrations` table is itself evidence that migrations have begun: an
+empty ledger, a ledger missing required columns, malformed version values, a
+missing/renamed v5 marker, or a missing authorship registry all fail closed.
+Surviving identity tables or workspace-scoped `workspace_id` columns also
+prevent legacy fallback when the ledger is absent. The legacy owner-only path
+is retained only for a positively identified pre-workspace database with no
+migration ledger, identity tables, or workspace-scoped data columns; non-owner
+access does not use that fallback.
 
 Focused regressions exercise both a deleted v5 row and a renamed v5 marker,
 then assert that each denied operation preserves the complete document,
