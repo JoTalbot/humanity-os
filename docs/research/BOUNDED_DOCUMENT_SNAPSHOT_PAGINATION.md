@@ -71,7 +71,7 @@ count, visible count, and UTF-8 ID bytes. Narrow the matrix with `--rows`,
 python benchmarks/benchmark_bounded_document_snapshot.py --rows 1000 --page-sizes 25 100 --visibility 1.0 0.1 0.0 --repeats 3
 ```
 
-The default 30 repetitions provide a less fragile empirical tail estimate than five samples (where p95 collapses to the maximum). For more stable percentile estimates, use `--repeats 100` or higher on a controlled host; the harness accepts 1–1,000 repetitions and rejects values outside that range. There are deliberately no timing assertions because shared CI runners are noisy.
+The default 30 repetitions provide a less fragile empirical tail estimate than five samples (where p95 collapses to the maximum). Reported p95 values use the nearest-rank definition (`ceil(n * 0.95)`), avoiding the upward rank shift caused by applying the percentile to `n - 1`. For more stable percentile estimates, use `--repeats 100` or higher on a controlled host; the harness accepts 1–1,000 repetitions and rejects values outside that range. There are deliberately no timing assertions because shared CI runners are noisy.
 The deterministic visibility distribution includes sparse and all-invisible
 windows; traversal is cursor-driven, so empty pages do not terminate the scan.
 The fixed HMAC key and in-memory manifest are benchmark fixtures only. Results
