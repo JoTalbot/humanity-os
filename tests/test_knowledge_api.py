@@ -574,6 +574,55 @@ def test_knowledge_updates_create_immutable_revision_history(tmp_path):
     assert revisions[0]["change_reason"] == "updated via API"
 
 
+@pytest.mark.parametrize("damage", ["missing_v5_marker", "renamed_v5_marker"])
+def test_knowledge_reads_fail_closed_when_authorship_history_is_damaged(tmp_path, damage):
+    database = tmp_path / f"knowledge-authorship-{damage}.sqlite3"
+    client = TestClient(create_app(str(database)))
+    created = client.post("/v1/knowledge", json={
+        "kind": "claim", "title": "Private history", "content": "Protected revision content"
+    })
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+    store = KnowledgeStore(str(database))
+
+    with sqlite3.connect(database) as connection:
+        if damage == "missing_v5_marker":
+            cursor = connection.execute(
+                "DELETE FROM schema_migrations WHERE version = 5"
+            )
+        else:
+            cursor = connection.execute(
+                "UPDATE schema_migrations SET name = ? WHERE version = 5",
+                ("damaged_resource_authorship_registry",),
+            )
+        assert cursor.rowcount == 1
+
+    def snapshot():
+        with sqlite3.connect(database) as connection:
+            return {
+                "knowledge": connection.execute(
+                    "SELECT * FROM knowledge ORDER BY id"
+                ).fetchall(),
+                "revisions": connection.execute(
+                    "SELECT * FROM knowledge_revisions ORDER BY record_id, revision"
+                ).fetchall(),
+                "authorship": connection.execute(
+                    "SELECT * FROM resource_authorship ORDER BY resource_type, resource_id"
+                ).fetchall(),
+            }
+
+    before = snapshot()
+    operations = (
+        lambda: store.get(record_id),
+        lambda: store.list(),
+        lambda: store.list_revisions(record_id),
+    )
+    for operation in operations:
+        with pytest.raises(PermissionError, match="authorship migration marker"):
+            operation()
+        assert snapshot() == before
+
+
 def test_revision_history_rejects_unknown_record_and_bounds_limit(tmp_path):
     client = TestClient(create_app(str(tmp_path / "revisions.sqlite3")))
     assert client.get("/v1/knowledge/missing/revisions").status_code == 404
