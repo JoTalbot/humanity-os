@@ -561,3 +561,22 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     assert "download.createReadStream()" in browser_audit
     assert "Buffer.concat(chunks).equals(payload)" in browser_audit
     assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
+
+
+def test_document_source_viewer_can_copy_a_stable_document_reference(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+
+    assert 'id="copy-document-reference"' in home.text
+    assert 'copyReferenceButton.onclick=()=>copyDocumentReference(doc)' in script
+    assert "async function copyDocumentReference(doc)" in script
+    assert '"HUMANITY OS document reference"' in script
+    assert '"Document ID: "+singleLine(doc.id)' in script
+    assert '"SHA-256: "+singleLine(doc.content_hash)' in script
+    assert "navigator.clipboard.writeText(reference)" in script
+    assert 'notify("Document reference copied.")' in script
+    assert 'Clipboard access is unavailable in this browser context.' in script

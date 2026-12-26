@@ -323,6 +323,8 @@ async function openDocumentSource(documentId,selectedChunkId=null){
   const downloadButton=$("#download-original-source");
   downloadButton.classList.toggle("hidden",!source.parser);
   downloadButton.onclick=()=>downloadOriginalDocumentSource(documentId,doc.filename);
+  const copyReferenceButton=$("#copy-document-reference");
+  copyReferenceButton.onclick=()=>copyDocumentReference(doc);
   const locators=source.source_locators||[];
   renderList($("#document-source-chunks"),doc.chunks||[],"This document has no indexed source chunks.",chunk=>{
    const card=element("article","item source-chunk"+(chunk.id===selectedChunkId?" source-chunk-selected":""));
@@ -353,6 +355,26 @@ async function copySourcePassage(chunk,doc,locators){
   await navigator.clipboard.writeText(chunk.content+"\n\n"+sourceDetails+locatorDetails);
   notify("Source passage and citation copied.");
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
+}
+async function copyDocumentReference(doc){
+ const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
+ const source=doc.source||{};
+ const reference=[
+  "HUMANITY OS document reference",
+  "Filename: "+singleLine(doc.filename),
+  "Document ID: "+singleLine(doc.id),
+  "Media type: "+singleLine(doc.media_type),
+  "Extracted characters: "+singleLine(doc.character_count),
+  "Chunks: "+singleLine(doc.chunk_count),
+  "SHA-256: "+singleLine(doc.content_hash),
+  ...(source.parser?["Parser: "+singleLine(source.parser),"Parser version: "+singleLine(source.parser_version)]:[]),
+  ...(source.page_count?["Pages: "+singleLine(source.page_count)]:[])
+ ].join("\n");
+ try{
+  if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");
+  await navigator.clipboard.writeText(reference);
+  notify("Document reference copied.");
+ }catch(error){notify(error.message||"Could not copy document reference.",true);}
 }
 async function downloadOriginalDocumentSource(documentId,filename){
  const workspaceId=selectedWorkspaceId;

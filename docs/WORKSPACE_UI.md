@@ -135,3 +135,9 @@ The loaded Documents window can be sorted locally by its existing recent-first A
 ## Exporting the filtered Documents list
 
 The Documents library offers **Download filtered CSV** for the currently loaded records. The export uses the same filename/type filters and local sort order shown on screen, and includes document ID, filename, media type, extracted character count, chunk count, and content hash. It does not fetch additional pages or source contents: the file is explicitly limited to the up-to-50 most recent records already loaded in the workspace. The CSV is UTF-8 with a BOM for spreadsheet compatibility, quotes every cell, and prefixes spreadsheet formula-leading text values with an apostrophe to reduce formula-injection risk. The action is disabled when the current filters match no loaded documents.
+
+
+
+## Copying a document reference
+
+The source viewer provides **Copy document reference** independently of passage copying. It places the document filename, stable document ID, media type, extracted character and chunk counts, and SHA-256 content hash on the clipboard; parser/version and page count are included when available. This is useful when citing or discussing a whole source rather than a particular passage. The action uses the browser Clipboard API only after an explicit click. If clipboard access is unavailable or denied, the viewer stays open and a visible status explains the failure.
