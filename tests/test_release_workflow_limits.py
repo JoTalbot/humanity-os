@@ -108,3 +108,19 @@ def test_release_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
     )
     with pytest.raises(AssertionError, match="valid YAML"):
         _release_job_timeouts(workflow)
+
+
+
+def test_release_timeout_guard_rejects_nested_duplicate_mapping_keys() -> None:
+    workflow = (
+        "jobs:\\n"
+        "  validate:\\n"
+        "    timeout-minutes: 45\\n"
+        "    steps:\\n"
+        "      - name: malformed environment\\n"
+        "        env:\\n"
+        "          MODE: safe\\n"
+        "          MODE: unsafe\\n"
+    )
+    with pytest.raises(AssertionError, match="duplicate mapping keys"):
+        _release_job_timeouts(workflow)
