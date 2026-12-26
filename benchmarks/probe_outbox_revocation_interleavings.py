@@ -11,6 +11,7 @@ from itertools import permutations
 
 EVENTS = (
     "claim",
+    "claim_retry",
     "revoke",
     "expire",
     "late_success",
@@ -34,7 +35,7 @@ class State:
 
 def apply(state: State, event: str) -> None:
     """Apply one event; outcome identity is bound to attempt and token."""
-    if event == "claim":
+    if event in {"claim", "claim_retry"}:
         if state.capability_active and state.state == "pending":
             state.claim_count += 1
             state.attempt_id = "attempt-1"
@@ -120,7 +121,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
     result = run_probe()
-    assert result["schedules"] == 5040
+    assert result["schedules"] == 40320
     assert result["distinct_final_states"] >= 2
     print("PASS: " + ", ".join(f"{key}={value}" for key, value in result.items()))
 
