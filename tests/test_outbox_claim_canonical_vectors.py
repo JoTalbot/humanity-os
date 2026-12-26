@@ -5,6 +5,7 @@ import importlib.util
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -15,6 +16,7 @@ PROBE = ROOT / "benchmarks" / "probe_outbox_claim_event_equivocation.py"
 SPEC = importlib.util.spec_from_file_location("claim_equivocation_probe", PROBE)
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 
 
@@ -55,4 +57,4 @@ def test_javascript_runtime_matches_the_same_golden_vectors() -> None:
         text=True,
         timeout=10,
     )
-    assert json.loads(result.stdout) == {"vectors": 5, "verified": True}
+    assert json.loads(result.stdout) == {"vectors": 6, "verified": True}
