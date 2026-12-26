@@ -489,3 +489,21 @@ variants, or cross-resource relationships. T4 remains in progress. Preserve
 the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled
 collaborator access. Automated axe results are not manual WCAG 2.2 AA
 conformance certification; manual review remains deferred.
+
+
+## Malformed authorship migration ledger fails closed — 2026-12-26
+
+The shared MemoryStore authorship-history guard validates the migration-ledger
+shape before reading its version/name pairs. A workspace-era database with a
+missing `name` column, unreadable ledger, or invalid version value is denied
+with `PermissionError`; SQLite parsing errors must not escape as raw storage
+exceptions or trigger legacy compatibility fallback. A genuinely pre-workspace
+owner-local database with no durable identity markers and no migration ledger
+retains its existing compatibility path.
+
+The existing FTS5 parity probe creates a version-only migration ledger after
+DocumentStore initialization and asserts that both the production search path
+and the candidate path fail closed. This change normalizes that damaged-ledger
+failure; it does not accept any additional store adapter or complete T4.
+Exact-final-head CI and independent review remain required. Preserve non-owner
+`/v1/*` denial, loopback-only networking, and disabled collaborator access.
