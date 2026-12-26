@@ -70,8 +70,8 @@ def test_release_jobs_have_finite_runtime_bounds() -> None:
 
 def test_release_timeout_guard_rejects_missing_and_non_integer_values() -> None:
     for workflow in (
-        "jobs:\\n  validate:\\n    runs-on: ubuntu-latest",
-        "jobs:\\n  publish:\\n    timeout-minutes: unlimited",
+        "jobs:\n  validate:\n    runs-on: ubuntu-latest",
+        "jobs:\n  publish:\n    timeout-minutes: unlimited",
     ):
         try:
             _job_timeout(workflow, "validate" if "validate:" in workflow else "publish")
@@ -82,11 +82,11 @@ def test_release_timeout_guard_rejects_missing_and_non_integer_values() -> None:
 
 def test_release_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
     workflow = (
-        "jobs:\\n"
-        "  validate:\\n"
-        "    runs-on: ubuntu-latest\\n"
-        "  publish:\\n"
-        "    timeout-minutes: 10\\n"
+        "jobs:\n"
+        "  validate:\n"
+        "    runs-on: ubuntu-latest\n"
+        "  publish:\n"
+        "    timeout-minutes: 10\n"
     )
     try:
         _job_timeout(workflow, "validate")
