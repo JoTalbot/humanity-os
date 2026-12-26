@@ -78,8 +78,8 @@ def run_once(row_count: int, page_size: int, visibility_ratio: float) -> dict[st
 def benchmark_case(
     row_count: int, page_size: int, visibility_ratio: float, repeats: int = 30
 ) -> dict[str, int | float]:
-    if type(repeats) is not int or not 1 <= repeats <= 100:
-        raise ValueError("repeats must be between 1 and 100")
+    if type(repeats) is not int or not 1 <= repeats <= 1_000:
+        raise ValueError("repeats must be between 1 and 1000")
     samples = [run_once(row_count, page_size, visibility_ratio) for _ in range(repeats)]
     expected_visible = int(row_count * visibility_ratio)
     if any(sample["visible_count"] != expected_visible for sample in samples):
