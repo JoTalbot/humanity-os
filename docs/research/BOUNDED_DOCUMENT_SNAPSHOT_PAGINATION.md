@@ -176,3 +176,10 @@ The SQLite admission ledger now persists a SHA-256 fingerprint of its canonical 
 A regression opens one database with a principal snapshot limit of five, verifies that a second instance configured for six is rejected, and confirms that a fresh instance using the original policy can still reserve, inspect, and release successfully. The policy fingerprint is integrity/consistency metadata, not authentication: it does not protect the database from a writer that can alter the SQLite file. It also does not coordinate different database files or replace a centralized policy/configuration rollout.
 
 This change is limited to the research-only prototype, its focused test, and this note. No production API/schema/runtime or deployment behavior changed. No local pytest/Ruff or benchmark result is claimed; exact-head CI and refreshed independent review remain required.
+
+
+## Reservation TTL boundary regression (R434)
+
+The shared SQLite admission regression suite now checks the exact 15-minute reservation TTL boundary: 900 seconds is accepted, while 901 seconds and a zero-length reservation are rejected with `invalid_expiry`. This makes the intended inclusive upper bound and exclusive lower bound explicit rather than relying only on an over-limit example.
+
+This is a test-only contract clarification. No production source, schema, API, or runtime behavior changed. The new regression has been committed to the existing Agent 5 research branch; exact-head CI must validate it. The branch remains divergent from live `main`, and Agent 4 retains shared Outbox/ancestry reconciliation. `BOARD.md` remains untouched because concurrent PR edits make a safe append unavailable.
