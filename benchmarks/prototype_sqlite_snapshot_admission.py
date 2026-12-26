@@ -6,6 +6,8 @@ This is a prototype, not production persistence or a deployment recommendation.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import secrets
 import sqlite3
@@ -64,6 +66,8 @@ class SQLiteSnapshotAdmission:
             raise ValueError("database_must_be_file_backed")
         self._limits = limits
         self._timeout = normalized_timeout
+        policy_payload = json.dumps(vars(limits), sort_keys=True, separators=(",", ":"))
+        self._policy_fingerprint = hashlib.sha256(policy_payload.encode("utf-8")).hexdigest()
         with closing(self._connect()) as connection:
             connection.execute(
                 """
@@ -84,6 +88,31 @@ class SQLiteSnapshotAdmission:
                 "CREATE INDEX IF NOT EXISTS idx_snapshot_admission_principal_expiry "
                 "ON snapshot_admission_reservations(principal_id, expires_at)"
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS snapshot_admission_policy (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    fingerprint TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                stored_policy = connection.execute(
+                    "SELECT fingerprint FROM snapshot_admission_policy WHERE singleton = 1"
+                ).fetchone()
+                if stored_policy is None:
+                    connection.execute(
+                        "INSERT INTO snapshot_admission_policy (singleton, fingerprint) "
+                        "VALUES (1, ?)",
+                        (self._policy_fingerprint,),
+                    )
+                elif stored_policy["fingerprint"] != self._policy_fingerprint:
+                    raise ValueError("quota_policy_mismatch")
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._database, timeout=self._timeout)
