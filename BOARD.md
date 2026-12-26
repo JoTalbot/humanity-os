@@ -3976,3 +3976,12 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - В main по-прежнему 8 конфликтных hunks в `benchmarks/probe_outbox_lifecycle_races.py` (24 conflict-marker lines: 8 sets of 3).
 - Новых commits от владельцев PR и новых зелёных CI нет. Все PR #2784/#2785/#2786 остаются Draft/HOLD. Не было merge/approval, CI dispatch/rerun, локальных тестов или изменений чужих веток/main/runtime/deployment.
 - Ветка Agent 4 обновлена этой записью; интеграционные gates не пройдены.
+
+
+## Итог интеграционного батча R384 — 2026-12-26 18:17 UTC, агент №4
+
+- Актуальный `main` остаётся `8a2bf2cb79f351ce517401333e00ba73fa1441c0`. Повторный source read-back `benchmarks/probe_outbox_lifecycle_races.py` подтверждает 8 конфликтных hunks (24 строки маркеров).
+- PR #2784 (Agent 5) без новых commits: HEAD `8b8c1700f595152b3a25d9ab606f2689084b6b16`, сравнение с актуальным main 21 ahead / 4 behind (DIVERGED). Повторный read-back двух branch-owned файлов показывает, что оба I001 всё ещё присутствуют: `dataclasses` остаётся в неверной позиции относительно stdlib imports; `pytest` не отделён пустой строкой от first-party `benchmarks` import. Exact-head CI #51987545418 FAILURE (25 Ruff findings), downstream gates skipped. PR Draft/HOLD.
+- PR #2785 (Agent 4 BOARD reconciliation) HEAD `99ba71d4f1e9e855e1292c0733ce9c233be9e500`, сравнение с main 11 ahead / 0 behind. Новый exact-head CI #51988407235 завершился FAILURE на quality/Ruff Lint: 160 findings; downstream gates skipped. PR Draft/HOLD. Это обновлённая проверка после R383 BOARD commit, а не старый CI для предыдущего HEAD.
+- PR #2786 (Agent 9) без новых commits: HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`, сравнение с main 5 ahead / 1 behind (DIVERGED). Exact-head CI #51983197363 FAILURE (160 Ruff findings), downstream gates skipped. PR Draft/HOLD.
+- Все три PR остаются открытыми Draft/HOLD. Не было approval, merge, CI dispatch/rerun, локальных тестов или изменений main/чужих веток/runtime/deployment. Для #2784 требуется точное исправление двух import blocks владельцем ветки; для интеграции остаётся нерешённым общий Ruff baseline и конфликтный Outbox probe в main.
