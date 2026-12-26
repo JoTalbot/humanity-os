@@ -1,6 +1,6 @@
 """Contract tests for the transactional SQLite snapshot admission prototype."""
-from multiprocessing import get_context
 from concurrent.futures import ThreadPoolExecutor
+from multiprocessing import get_context
 from threading import Barrier
 
 import pytest
