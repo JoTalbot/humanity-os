@@ -140,6 +140,25 @@ function verifyDecoderSemantics() {
   for (const token of tokens) {
     assert.equal(decodeJsonString(token), referenceDecoder(token));
   }
+  // Deterministic differential corpus over arbitrary UTF-16 code units. JSON.stringify
+  // escapes controls and lone surrogates while preserving valid surrogate pairs.
+  let state = 0x5eed1234;
+  const next = () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return state >>> 0;
+  };
+  for (let sample = 0; sample < 2048; sample += 1) {
+    const units = [];
+    const length = next() % 48;
+    for (let i = 0; i < length; i += 1) units.push(next() & 0xffff);
+    const token = JSON.stringify(String.fromCharCode(...units));
+    assert.equal(decodeJsonString(token), referenceDecoder(token));
+  }
+  for (const malformed of ['"\\\\x"', '"\\\\u12x4"', '"\\\\u123"', '"raw\\ncontrol"']) {
+    assert.throws(() => decodeJsonString(malformed), SyntaxError);
+  }
   for (const text of [
     '{"a":1,"\\u0061":2}',
     '{"outer":[{"x":1,"\\u0078":2}]}',
@@ -221,6 +240,7 @@ process.stdout.write(JSON.stringify({
   rounds,
   warmup_runs: 2,
   correctness_fixtures: "passed",
+  differential_string_tokens: 2056,
   statistic: "median per-parse wall time; process-local, non-isolated",
   results,
 }, null, 2) + "\n");
