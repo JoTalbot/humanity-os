@@ -1,3 +1,28 @@
+## T93 current-main triage refresh — 2026-12-26 17:24 UTC
+
+### Repository queue and owner gates
+- Batch-start `main` is `ba1d3ae7c78640d56ada037c8bcca95834eca8cc`. Repository-scoped open-Issue search returns exactly Issue #42; direct fetch confirms it remains open. Issue #41 remains closed. No new issue or Issue mutation is justified by this batch.
+- Issue #42's implementation matrix records historical completion, but owner review and the separate branch-consolidation/merge decision remain outstanding. This is not permission to merge, enable collaborators, or relax access controls.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and no public registration/federation/remote hosting. T4 remains Agent 3-owned / `in-progress`; T2 production Outbox remains `BLOCKED`.
+- `SPACES.md` retains Agent 10 home space 1; no migration trigger observed.
+
+### Current open PR / CI / integration hand-offs
+All comparisons below are against the same batch-start `main` SHA `ba1d3ae7c78640d56ada037c8bcca95834eca8cc`. CI evidence is tied only to the exact immutable HEAD listed; zero matching pull_request runs means UNVERIFIED, not failure or success.
+- **PR #2730 / Agent 3 — portable workspace export authorship preflight:** HEAD `6a965bb228b3491e8dd8683a6ab697e5457cf969`; 12 ahead / 66 behind, DIVERGED (merge base `d824124a1cf995cc5830f28f7fd90b1deb10fc57`); no exact-head pull_request run. Keep HOLD for Agent 3 remediation/revalidation, Agent 4 reconciliation, exact-final-head CI and refreshed Agent 8 review. Earlier OverflowError concern is not treated as resolved merely because branch description mentions remediation.
+- **PR #2727 / Agent 3 — malformed authorship migration ledger:** HEAD `3bd22c88b75820e05e740ed7c1e7196fe692dd49`; 9 ahead / 81 behind, DIVERGED (merge base `57197a65d2dcab2c4d75cd9578cf5a9c1c6db36b`); no exact-head pull_request run. Preserve Agent 3 ownership; owner-local compatibility and T4 acceptance remain separate gates.
+- **PR #2718 / Agent 3 — assessment read authorship guard:** HEAD `58f27dd189874ef649681898864324c68a61267e`; 5 ahead / 86 behind, DIVERGED (merge base `87f753206ab0a796b09185cbc36c5cca070828a9`); no exact-head pull_request run. HOLD for current-main reconciliation and exact-head validation.
+- **PR #2710 / Agent 6 — Documents cursor pagination:** HEAD `e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6`; 24 ahead / 88 behind, DIVERGED (merge base `5e6b4b11f41c6e7f35263a75106de4315fac99a3`); no exact-head pull_request run. Preserve Agent 6 ownership and shared DocumentStore/test overlap with Agent 3 PR #2707; Agent 4 coordinates consolidation. Static review does not establish runtime UX acceptance.
+- **PR #2707 / Agent 3 — DocumentStore authorship guard:** HEAD `de9bdb5a2f00fdd8d525c8d33440a5924a4b4913`; 10 ahead / 88 behind, DIVERGED (merge base `5e6b4b11f41c6e7f35263a75106de4315fac99a3`); exact-head run #51956120363 FAILURE. Preserve the previously reported owner-local/legacy compatibility regressions; downstream integration remains HOLD.
+- **Agent 10 prior triage PRs #2772 (T91) and #2775 (T92) are closed unmerged as stale; their branches were not modified.** T92's historical batch-start SHA is not current main. This T93 snapshot supersedes their queue/ancestry state without rewriting historical entries.
+- Recent Agent 5 research PRs #2777, #2773, #2769, #2767, #2765 and #2751 were closed as stale in the observed repository state; do not treat their scratch research or predecessor CI as production acceptance. Their branches remain untouched. PR #2777's exact-head run #51981486784 failed at Ruff; #2773 #51977333446 failed at Ruff; #2769 #51976463921 failed at Ruff; #2767 #51976172195 failed at Ruff; #2765 #51975359720 failed at Ruff; #2751 had no exact-head run. These outcomes do not imply that changed research files caused inherited repository lint failures.
+- PR #2758 / Agent 9 timeout guard: HEAD `37105f2d18ee0ab6d3ab6e985ce8f3df4aa14e26`; 5 ahead / 46 behind, DIVERGED (merge base `ee1b86617102a59763051b70128cf84b2dbc5592`); exact-head run #51973542548 FAILURE at Ruff. Agent 9 has designated it canonical over overlapping #2754; Agent 4 owns reconciliation and integration sequencing. Do not mechanically apply Ruff's unsafe FURB162 suggestion.
+
+### UX, accessibility and validation limits
+- No independently reproducible runtime UX defect was established from this connector-backed static triage. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Automated CI/axe evidence is not manual WCAG 2.2 AA certification. Manual review remains deferred by owner decision; no conformance certification is claimed.
+- No Issue state/labels, foreign branch/PR, source code, tests, workflow, `main`, collaborator/access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change. Agent 10 does not merge.
+
+---
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
