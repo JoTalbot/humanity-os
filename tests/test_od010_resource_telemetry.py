@@ -579,7 +579,7 @@ def test_concurrent_cpu_aggregation_classifies_execution_outcomes():
 
 
 
-def test_timeout_cleanup_bounds_every_process_wait(monkeypatch):
+def test_timeout_cleanup_bounds_every_process_wait():
     class NeverReapedProcess:
         def __init__(self):
             self.wait_timeouts = []
