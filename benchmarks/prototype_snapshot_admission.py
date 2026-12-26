@@ -49,7 +49,7 @@ class SnapshotAdmission:
 
     def __init__(self, limits: QuotaLimits) -> None:
         if not isinstance(limits, QuotaLimits):
-            raise ValueError("invalid_limits")
+            raise TypeError("invalid_limits")
         self._limits = limits
         self._reservations: dict[str, Reservation] = {}
         self._lock = threading.Lock()
