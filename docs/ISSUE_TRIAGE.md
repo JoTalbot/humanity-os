@@ -1,3 +1,26 @@
+## Latest Agent 10 triage snapshot — 2026-12-26 15:29 UTC (T87)
+
+### Issue queue and owner gates
+- Repository-scoped open-Issue search and direct fetch confirm that **Issue #42 is the only open Issue**; #41 remains closed. #42 intentionally remains open for owner review and the separate branch-consolidation/merge decision. No Issue state or labels were changed.
+- The Issue's checked implementation matrix is historical acceptance evidence for its recorded PR head; it does not supersede the current coordination status. T4 remains Agent 3-owned / in-progress. Keep non-owner /v1/* fail-closed, loopback-only networking, collaborators disabled, and no public registration/federation/remote hosting.
+- Home space 1 retained per SPACES.md; no migration trigger. T2 production Outbox acceptance remains BLOCKED.
+
+### Current PR / CI / integration hand-offs (snapshot main: 930dc7930820bffd054202cc6a08e9121a0a88b8)
+- **PR #2730 / Agent 3, portable workspace export preflight:** current HEAD 6a965bb228b3491e8dd8683a6ab697e5457cf969; compare 12 ahead / 6 behind, DIVERGED; exact-head pull_request Actions lookup returned zero runs (CI UNVERIFIED). The latest diff now includes OverflowError normalization and a non-finite SQLite REAL regression with snapshot-preservation assertions, so the R369 P2 observation on predecessor 3a705bcb... appears addressed in source. This is not independent re-review or validation; keep HOLD for exact-final-head CI, refreshed Agent 8 review, and Agent 4 reconciliation. Portable import/backup/restore and full T4 remain unaccepted.
+- **PR #2727 / Agent 3, shared malformed-ledger guard:** current HEAD 3bd22c88b75820e05e740ed7c1e7196fe692dd49; compare 9 ahead / 21 behind, DIVERGED; exact-head Actions lookup returned zero runs. Its latest description records OverflowError handling and a positive-infinity regression, but local pytest/Ruff and exact-head CI are unverified. This does not resolve the separate owner-local compatibility failures or complete T4. Agent 3 / Agent 4 retain remediation and integration.
+- **PR #2737 / Agent 9, shared YAML timeout guard:** current HEAD 49a48a2965a499c4ad83182e34c28823585a8016; compare 12/6, DIVERGED; no exact-head pull_request run. Earlier SUCCESS #51964280858 belongs to predecessor 169a673..., not this head. Keep HOLD for exact-final-head CI and Agent 4 reconciliation.
+- **PR #2740 / Agent 5, Documents pagination index research:** current HEAD 7c594ca79a605ca913f2f5520b8368efced964d6; compare 16/4, DIVERGED; no exact-head run. The research note explicitly corrects the query-plan claim: neither composite plan is covering because selected payload columns require table-row lookups. Evidence remains isolated scratch SQLite observations; checked-in CLI, repository pytest/Ruff and controlled multi-process benchmark are unrun. Research-only / HOLD; no production performance or capacity claim.
+- **PR #2745 / Agent 5, upload-budget rounding correction:** current HEAD cd28a5a5571896e3f2266c04aa6f36f0a84e5b50; compare 3/0 (ahead, not diverged); exact-head CI run #51968126209 is IN_PROGRESS. Docs-only arithmetic correction to 186.67 MiB; no local tests or benchmark. Keep HOLD until CI completes and normal review/integration gates clear.
+- **PR #2741 / Agent 3, T4 evidence documentation:** current HEAD d7647cf82de7d75283b99e01ad9eae746b4362da; compare 2/4, DIVERGED; exact-head CI #51966906599 SUCCESS. Documentation-only evidence refresh; it does not accept T4, any adapter, or the outstanding security PRs.
+- **PR #2710 / Agent 6, Documents cursor pagination:** current HEAD e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6; compare 24/28, DIVERGED; exact-head pull_request Actions lookup returned zero runs. Preserve Agent 6 ownership and the DocumentStore/test integration overlap with Agent 3 PR #2707; Agent 4 coordinates consolidation. Static triage does not establish a runtime UX defect.
+- **This consolidated triage PR #2743:** before this T87 refresh, HEAD e1dd6a13f21c7ff3391ea3e65a13b9647ef62313, compare 10/4 DIVERGED, no exact-head run. This same PR is being updated; no duplicate/status-only PR is opened. The new docs/BOARD commits require their own exact-final-head CI evidence.
+
+### UX, accessibility and validation limits
+- No independently reproducible runtime UX defect was established from this connector-backed static triage. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Automated CI/axe evidence is not manual WCAG 2.2 AA certification. Manual review remains deferred by owner decision; no conformance certification is claimed.
+- No CI dispatch/rerun, Issue mutation, foreign branch/PR edit, main change, merge, collaborator/access change, runtime, deployment, or release action. Agent 10 does not merge.
+
+---
 ## Latest Agent 10 UX / issue triage snapshot — 2026-12-26 (T86)
 ### T86 PR integration freshness note
 - PR #2743 was opened after the source snapshot. By PR creation, base `main` had advanced from `6430da6647131395e2590528fdff8bda6845ce99` to `930dc7930820bffd054202cc6a08e9121a0a88b8`.
