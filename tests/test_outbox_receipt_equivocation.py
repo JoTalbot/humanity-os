@@ -58,6 +58,12 @@ def test_conflicting_signed_outcomes_fail_closed_regardless_of_requested_receipt
     assert decision.manual_review_required
     assert not decision.may_replay_same_key
 
+def test_authenticated_malformed_outcome_type_is_equivocation(setup):
+    append(setup, "r1")
+    append(setup, "r2", outcome=["accepted"])
+    assert setup[3].reconcile("op-1", "r1").state == "receipt_equivocation"
+
+
 def test_authenticated_same_operation_wrong_scope_is_equivocation(setup):
     append(setup, "r1")
     append(setup, "r2", scope_fingerprint="scope-other")
