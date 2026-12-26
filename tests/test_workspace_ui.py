@@ -637,5 +637,7 @@ def test_agent_run_filters_are_local_dynamic_and_cover_run_metadata(tmp_path):
     assert 'await api("/v1/agents/runs?limit=30")' in script
     assert "async function verifyAgentRunFilters()" in browser_audit
     assert "workspaceIds.find(id => id !== initialWorkspaceId)" in browser_audit
+    assert "Cannot verify an alternate workspace without the initial workspace ID." in browser_audit
+    assert "Workspace re-selection offered no ID distinct from the initial workspace." in browser_audit
     assert "await verifyAgentRunFilters();" in browser_audit
     assert "Changing run filters issued an unexpected additional API request." in browser_audit
