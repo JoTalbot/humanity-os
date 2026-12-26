@@ -1205,6 +1205,15 @@ async function verifyOriginalSourceDownloadSignOut() {
   await card.waitFor({ state: "visible" });
   await card.getByRole("button", { name: "Open source" }).click();
   await page.locator("#document-source-view").waitFor({ state: "visible" });
+  await page.evaluate(() => {
+    const originalBlob = Response.prototype.blob;
+    window.__originalSourceBlobConsumed = false;
+    Response.prototype.blob = async function() {
+      const blob = await originalBlob.call(this);
+      if (this.url.includes("/v1/documents/original-download-fixture/source")) window.__originalSourceBlobConsumed = true;
+      return blob;
+    };
+  });
   const downloads = [];
   const onDownload = download => downloads.push(download);
   page.on("download", onDownload);
@@ -1215,7 +1224,7 @@ async function verifyOriginalSourceDownloadSignOut() {
   const sourceResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/v1/documents/original-download-fixture/source");
   releaseSource();
   await sourceResponse;
-  await page.waitForTimeout(150);
+  await page.waitForFunction(() => window.__originalSourceBlobConsumed === true);
   page.off("download", onDownload);
   const status = await page.locator("#status-message").innerText();
   if (downloads.length !== 0 || status.includes("Original source downloaded.")) throw new Error("A pending original-source response triggered a private download after sign-out.");
@@ -1368,7 +1377,7 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
-    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); await verifyOriginalSourceDownloadSignOut(); }
+    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); }
     if (tab === "notes") await verifyNotesBulkExport();
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");
@@ -1377,6 +1386,8 @@ try {
       await verifyWorkspaceExportDownload();
     }
   }
+
+  await verifyOriginalSourceDownloadSignOut();
 
   await page.keyboard.press("Tab");
   const focusVisible = await page.evaluate(() => {
