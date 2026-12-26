@@ -5,11 +5,11 @@ It intentionally does not read or mutate Humanity OS production stores.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import hashlib
 import hmac
 import json
 import secrets
-from dataclasses import dataclass
 
 
 MAX_SNAPSHOT_ROWS = 10_000
@@ -142,7 +142,12 @@ def read_snapshot_page(
     page_size: int = 50,
     cursor: str | None = None,
 ) -> tuple[list[str], str | None]:
-    """Read a stable ID window while rechecking current visibility on every page."""
+    """Read a stable ID window while rechecking current visibility on every page.
+
+    The cursor advances across raw snapshot membership, not visible results. A
+    page may therefore be empty while its cursor is non-null; clients MUST keep
+    requesting pages until the cursor is null, regardless of item count.
+    """
     if type(key) is not bytes or len(key) < 32:
         raise ValueError("invalid_signing_key")
     if type(page_size) is not int or not 1 <= page_size <= MAX_PAGE_SIZE:
