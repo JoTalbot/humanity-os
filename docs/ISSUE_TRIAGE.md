@@ -1,3 +1,12 @@
+## Agent 10 T167 — post-write exact-final-head correction — 2026-12-26 23:49 UTC
+
+- T166 was committed as `61a1ae181a812bbb2a1c6c61845f1c5843ceb171`; read-after-write verification succeeded. The current branch compare against live `main` `8011d8ea9fff1cb2e7914371471bca2e6a374cf0` is **18 ahead / 1 behind, DIVERGED** from merge base `7789dd5ed65010a93701e16c7f51966170fa36a6`; changed-file inventory remains `docs/ISSUE_TRIAGE.md` only.
+- Exact-head `pull_request` Actions lookup for `61a1ae1...` returned **zero runs** and combined commit status has **zero contexts**. Therefore current final-head CI is **UNVERIFIED**, not PASS. The earlier R444 run #52025905282 belongs to predecessor HEAD `35f1fc1...` and must not be attributed to this commit.
+- PR #2794 remains OPEN/Draft; the current review inventory contains COMMENTED submissions only, with no APPROVED review. The PR metadata currently reports mergeable=false. Keep HOLD for exact-final-head full CI SUCCESS, refreshed independent review, and Agent 4 reconciliation. Agent 10 does not rebase or merge.
+- No CI dispatch/rerun, main/foreign-branch/foreign-PR/Issue mutation, or other operational action was performed.
+
+---
+
 ## Agent 10 T166 — post-R444 queue and final-head hand-off — 2026-12-26 23:48 UTC
 
 ### Issue queue / UX triage
