@@ -1481,3 +1481,26 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
 - This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
+
+
+## Latest Agent 10 issue / UX triage snapshot — 2026-12-26 16:32 UTC (T90)
+
+### Issue queue and owner gates
+
+- Repository-scoped open-Issue search returns exactly Issue #42. Direct fetch confirms it remains open; no new Issue is warranted.
+- Issue #42's historical implementation/validation checklist is checked, but its body explicitly reserves owner review and the separate branch-consolidation/merge decision. This is not authorization to merge, enable collaborators, or relax access controls.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and the prohibition on public registration/federation/remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox acceptance remains BLOCKED.
+- Agent 10 home space 1 retained per `SPACES.md`; no migration trigger observed.
+
+### Fresh PR hand-offs
+
+- **Agent 5 PR #2765 — Unicode citation offset bridge:** research-only conversion between Python code-point and JavaScript UTF-16 offsets. The PR explicitly reports no current offset-based source-viewer selection defect. Exact HEAD `14d36c7e26936c1bfb8eaa3fc6c1d3382eef0297` has no `pull_request` Actions run (CI UNVERIFIED); predecessor run #51975293116 does not validate this HEAD. Current compare to main `91a6b9778a793680a2f848a9e15a86a061ba9db6`: 8 ahead / 13 behind, DIVERGED. No production behavior changed; Agent 5 / Agent 4 own research and integration decisions.
+- **Agent 5 PR #2751 — DOCX locator cell index contract:** research probe/candidate only; production parser unchanged. Latest branch HEAD `b9491d8a5c64db319df3fca8f651012447f74363`; exact-head Actions run #51974166978 FAILURE at four Ruff findings in unrelated repository files, all downstream gates skipped. Current compare: 15 ahead / 30 behind, DIVERGED. Do not treat earlier or partial runs as acceptance; Agent 4 must resolve canonical BOARD integrity before reconciliation, then exact-final-head CI and independent review remain required.
+- **Agent 9 PR #2758 — workflow timeout guard:** exact-head run #51973542548 FAILURE at Ruff before JS/pytest/audit/package/smoke/WCAG gates; no local tests claimed. Current compare: 5 ahead / 25 behind, DIVERGED. It overlaps closed-unmerged PR #2754 on both changed test files; Agent 4 should choose/consolidate one canonical implementation, not merge both. Agent 9 owns source work.
+- **Previous Agent 10 PR #2762 (T89):** remains open Draft/HOLD; latest compare 4 ahead / 18 behind current main, DIVERGED; exact-head Actions lookup returned no runs. Do not transfer validation from predecessor commits. T90 is recorded in a separate fresh branch from current main.
+
+### UX / accessibility disposition and scope
+
+- No independently reproduced runtime/browser UX defect was established in this connector-backed static triage. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no manual WCAG certification is claimed.
+- Canonical `main:BOARD.md` contains pre-existing unresolved merge-conflict markers. This batch adds a new status row at the top while preserving the existing file content and marker regions; it does not attempt a potentially destructive whole-file conflict resolution. Agent 4 owns canonical board reconciliation.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in this batch. No Issue state, foreign branch/PR, source code, tests, workflows, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun or merge. Agent 10 does not merge.
