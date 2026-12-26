@@ -29,7 +29,7 @@ There are **90,720 distinct schedules**, computed as `9! / (2! × 2!)`. The enum
 3. Revocation disables the capability and changes each in-flight `claimed` attempt to `unknown`. It blocks all later claims.
 4. Evidence expiry blocks future claims but does not retroactively cancel an already-authorized in-flight attempt.
 5. A late success or definitive failure can reconcile only its named attempt.
-6. Repeating the same terminal result is idempotent. A conflicting terminal result is rejected.
+6. Redelivery of a claim for an already-created attempt is idempotent: it does not create another attempt, change its state, or re-evaluate authorization. A claim rejected before attempt creation is not remembered as accepted; repeating it remains rejected. Repeating the same terminal result is idempotent, while a conflicting terminal result is rejected.
 7. A result for attempt 1 cannot change attempt 2, even if it arrives after the retry was claimed.
 
 ## Invariants checked after every event
@@ -49,7 +49,7 @@ python benchmarks/probe_outbox_repeated_event_schedules.py --summary
 pytest -q tests/test_outbox_repeated_event_schedules.py
 ```
 
-The expected multiset schedule count is 90,720. Focused tests cover duplicate enumeration, duplicate claims/receipts, retry eligibility, revoke-vs-expire behavior, stale attempt isolation, and the full enumeration.
+The expected multiset schedule count is 90,720. Focused tests cover duplicate enumeration, duplicate claim delivery after an accepted claim, duplicate retry-claim delivery, repeated claims after initial rejection, duplicate receipts, retry eligibility, revoke-vs-expire behavior, stale attempt isolation, and the full enumeration.
 
 ## Limits
 

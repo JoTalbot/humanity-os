@@ -45,8 +45,17 @@ class Model:
 
     def _claim(self, attempt: int) -> None:
         prior = self.attempts.get(attempt)
+        if prior is not None:
+            # A redelivered claim for an already-created attempt is the same
+            # event, not a new authorization decision or another attempt.
+            if self.claim_authorized.get(attempt) is True:
+                self.idempotent_events[f"claim_{attempt}"] += 1
+            else:
+                self.rejected_events[f"claim_{attempt}"] += 1
+            return
+
         retry_eligible = attempt == 2 and self.attempts.get(1) is AttemptState.FAILED
-        first_eligible = attempt == 1 and prior is None
+        first_eligible = attempt == 1
         if not (first_eligible or retry_eligible):
             self.rejected_events[f"claim_{attempt}"] += 1
             return
