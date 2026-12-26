@@ -615,6 +615,7 @@ def test_document_source_viewer_supports_previous_next_passage_navigation(tmp_pa
     )
     home = client.get("/")
     script = client.get("/static/app.js").text
+    browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text(encoding="utf-8")
 
     assert 'id="source-chunk-previous"' in home.text
     assert 'id="source-chunk-next"' in home.text
@@ -630,3 +631,7 @@ def test_document_source_viewer_supports_previous_next_passage_navigation(tmp_pa
     assert 'previous.disabled=true;previous.onclick=null' in script
     assert 'next.disabled=true;next.onclick=null' in script
     assert 'position.textContent="No passage selected"' in script
+    assert 'async function verifySourceClipboard()' in browser_audit
+    assert 'Source passage navigation did not initialize at the unselected state.' in browser_audit
+    assert 'Passage navigation unexpectedly fetched the document more than once.' in browser_audit
+    assert 'Closing the source viewer did not reset navigation controls and status.' in browser_audit
