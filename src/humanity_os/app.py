@@ -1234,10 +1234,13 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 30,
         cursor: Annotated[str | None, Query(max_length=1024)] = None,
     ) -> dict:
-        return documents.list_page(
-            limit=limit, cursor=cursor, workspace_id=request.state.workspace_id,
-            principal_id=request.state.principal_id,
-        )
+        try:
+            return documents.list_page(
+                limit=limit, cursor=cursor, workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/v1/documents/{document_id}")
     def get_document(document_id: str, request: Request) -> dict:
