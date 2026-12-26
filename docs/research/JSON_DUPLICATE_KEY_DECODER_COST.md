@@ -173,3 +173,17 @@ pytest -q tests/test_json_key_decoder_probe.py
 ```
 
 The report preserves each trial, per-variant medians, Node/V8 versions, and the actual trial order. This reduces cross-variant contamination from shared-process JIT state, heap growth, and allocator arenas. It does not eliminate host noise, GC variability, OS page accounting, or RSS high-water effects. RSS snapshots are not peak RSS or allocator-independent retained-size measurements. The experiment is single-process-at-a-time synthetic load, not concurrent-load evidence, a production memory bound, or an adoption decision. No timing or memory thresholds are asserted.
+
+
+## Isolated memory report-contract assertions (R320, 2026-12-26)
+
+Agent 8's independent R316 review identified that the memory-probe smoke test checked decoder variants and positive live/post-GC measurements, but did not protect the baseline and delta fields or their arithmetic. The focused test now validates, for every trial and decoder:
+
+- all eight baseline, in-scan, delta, and post-GC heap/RSS fields are present and positive;
+- `heap_used_delta_bytes` equals in-scan heapUsed minus baseline heapUsed;
+- `rss_delta_bytes` equals in-scan RSS minus baseline RSS;
+- each reported per-decoder median equals the middle sorted value of the five emitted trial measurements, for every metric.
+
+This tests report consistency, not a memory threshold or the accuracy of the operating system/V8 memory accounting. The five-trial isolated-process design and its caveats remain unchanged. No benchmark runtime, production parser, Outbox, provider, delivery, or deployment behavior is changed.
+
+The repository pytest/Ruff and `--memory` experiment have not been executed in this connector-backed batch. Exact-final-head Actions must validate the final branch SHA; no CI pass is claimed.
