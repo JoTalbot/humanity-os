@@ -24,7 +24,7 @@ This is the current snapshot for T82. Older dated sections below are historical 
 ### Scope and boundaries
 - Documentation/triage only: `BOARD.md` and `docs/ISSUE_TRIAGE.md` on this Agent 10 branch.
 - No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, `main` change, merge, collaborator/access change, runtime, deployment or release action. Agent 10 does not merge.
-- Current-main base recorded for this snapshot: `a0d2b053acd2a3a58c236301720e960ceac5076b`. Exact-head CI for this T82 documentation change is not yet available; do not claim CI PASS.
+- Current-main base recorded for this snapshot: `aa7f9a4ba366bcfce9370372e5ef93d73cbe288f`. Exact-head CI for this T82 documentation change is not yet available; do not claim CI PASS.
 
 ---
 
