@@ -6,7 +6,7 @@ function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -542,6 +542,12 @@ async function loadAgentRuns(){
   const option=element("option","",id);option.value=id;profile.append(option);
  }
  profile.value=agentRunItems.some(run=>run.agent_id===previousProfile)?previousProfile:"all";
+ const status=$("#agent-run-status-filter");const previousStatus=status.value;
+ status.replaceChildren(element("option","","All statuses"));status.lastElementChild.value="all";
+ for(const value of [...new Set(agentRunItems.map(run=>run.status))].filter(Boolean).sort()){
+  const option=element("option","",value);option.value=value;status.append(option);
+ }
+ status.value=agentRunItems.some(run=>run.status===previousStatus)?previousStatus:"all";
  renderAgentRuns();
  renderList($("#overview-agent-runs"),agentRunItems.slice(0,4),"No agent runs yet.",run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id));
