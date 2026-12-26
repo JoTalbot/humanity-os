@@ -65,7 +65,7 @@ def test_worker_exit_failure_reaps_every_started_child():
     before = {child.pid for child in multiprocessing.active_children()}
     def stalled_after_result(database, action, start, results):
         start.wait()
-        results.put((action, True))
+        results.send((action, True))
         time.sleep(5)
 
     try:
@@ -87,7 +87,7 @@ def test_sigterm_ignoring_workers_are_killed_and_reaped():
     def ignore_terminate(database, action, start, results):
         start.wait()
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        results.put((action, "ready"))
+        results.send((action, "ready"))
         time.sleep(30)
 
     with pytest.raises(RuntimeError, match="did not exit"):
@@ -97,3 +97,101 @@ def test_sigterm_ignoring_workers_are_killed_and_reaped():
 
     after = {child.pid for child in multiprocessing.active_children()}
     assert after == before
+
+
+class _CleanupConnection:
+    def __init__(self):
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+
+
+def _cleanup_pipe_pairs():
+    return [(_CleanupConnection(), _CleanupConnection()) for _ in range(2)]
+
+
+class _CleanupWorker:
+    def __init__(
+        self, pid, *, terminate_error=False, join_error=False, join_error_dead=False
+    ):
+        self.pid = pid
+        self.alive = True
+        self.terminate_error = terminate_error
+        self.join_error = join_error
+        self.join_error_dead = join_error_dead
+        self.terminate_calls = 0
+        self.kill_calls = 0
+        self.join_calls = 0
+
+    def is_alive(self):
+        return self.alive
+
+    def terminate(self):
+        self.terminate_calls += 1
+        if self.terminate_error:
+            raise OSError("simulated TERM failure")
+        if not self.join_error:
+            self.alive = False
+
+    def kill(self):
+        self.kill_calls += 1
+        self.alive = False
+
+    def join(self, timeout=None):
+        self.join_calls += 1
+        assert timeout is not None and timeout < 2
+        if self.join_error and self.join_calls == 1:
+            if self.join_error_dead:
+                self.alive = False
+            raise OSError("simulated join failure")
+
+
+def test_cleanup_failure_for_one_worker_does_not_skip_siblings():
+    first = _CleanupWorker(101, terminate_error=True)
+    second = _CleanupWorker(102)
+    result_pipes = _cleanup_pipe_pairs()
+
+    with pytest.raises(RuntimeError, match="cleanup had"):
+        PROBE["_cleanup_processes"]([first, second], result_pipes)
+
+    assert first.terminate_calls == 1
+    assert first.kill_calls == 1
+    assert not first.alive
+    assert second.terminate_calls == 1
+    assert second.kill_calls == 0
+    assert not second.alive
+    assert first.join_calls == 2
+    assert second.join_calls == 1
+    assert all(connection.closed for pair in result_pipes for connection in pair)
+
+
+def test_cleanup_escalates_after_join_error_and_closes_pipe_endpoints():
+    first = _CleanupWorker(201, join_error=True)
+    second = _CleanupWorker(202)
+    result_pipes = _cleanup_pipe_pairs()
+
+    with pytest.raises(RuntimeError, match="cleanup had"):
+        PROBE["_cleanup_processes"]([first, second], result_pipes)
+
+    assert first.kill_calls == 1
+    assert not first.alive
+    assert second.terminate_calls == 1
+    assert not second.alive
+    assert all(connection.closed for pair in result_pipes for connection in pair)
+
+
+def test_cleanup_retries_reap_after_join_error_on_already_dead_worker():
+    first = _CleanupWorker(301, join_error=True, join_error_dead=True)
+    second = _CleanupWorker(302)
+    result_pipes = _cleanup_pipe_pairs()
+
+    with pytest.raises(RuntimeError, match="cleanup had"):
+        PROBE["_cleanup_processes"]([first, second], result_pipes)
+
+    assert not first.alive
+    assert first.kill_calls == 0
+    assert first.join_calls == 2
+    assert second.terminate_calls == 1
+    assert not second.alive
+    assert all(connection.closed for pair in result_pipes for connection in pair)
