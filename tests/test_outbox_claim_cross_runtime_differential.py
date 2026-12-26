@@ -112,24 +112,35 @@ def test_default_json_parsers_collapse_duplicate_members_last_value_wins() -> No
     assert json.loads(parsed_cli_result[0]["canonical_json"])["workspace_id"] == "shadow-value"
 
 
-def test_canonicalization_preserves_nfc_and_nfd_as_distinct_wire_values() -> None:
-    """Canonically equivalent Unicode spellings are not silently normalized."""
+def test_canonicalization_preserves_nfc_and_nfd_for_all_opaque_text_fields() -> None:
+    """No opaque identifier field is silently Unicode-normalized by either runtime."""
     if shutil.which("node") is None:
         pytest.skip("Node.js is unavailable")
     nfc = "café"
     nfd = unicodedata.normalize("NFD", nfc)
     assert nfc != nfd
     base = PROBE.build_corpus(1)[0]
-    envelopes = [
-        {**base, "workspace_id": nfc},
-        {**base, "workspace_id": nfd},
-    ]
-    python_bytes = [PROBE.canonical_python(item) for item in envelopes]
-    assert python_bytes[0] != python_bytes[1]
-    assert hashlib.sha256(python_bytes[0]).digest() != hashlib.sha256(python_bytes[1]).digest()
+    opaque_text_fields = (
+        "event_id",
+        "attempt_id",
+        "operation_id",
+        "workspace_id",
+        "authorization_revision",
+    )
+    envelopes = []
+    expected_pairs = []
+    for field in opaque_text_fields:
+        normalized = {**base, field: f"{field}-{nfc}"}
+        decomposed = {**base, field: f"{field}-{nfd}"}
+        normalized_bytes = PROBE.canonical_python(normalized)
+        decomposed_bytes = PROBE.canonical_python(decomposed)
+        assert normalized_bytes != decomposed_bytes
+        assert hashlib.sha256(normalized_bytes).digest() != hashlib.sha256(decomposed_bytes).digest()
+        envelopes.extend((normalized, decomposed))
+        expected_pairs.extend((normalized_bytes, decomposed_bytes))
 
     completed = subprocess.run(
-        ["node", str(ROOT / "scripts" / "check_outbox_claim_cross_runtime.mjs")],
+        [ "node", str(ROOT / "scripts" / "check_outbox_claim_cross_runtime.mjs") ],
         input=json.dumps(envelopes, ensure_ascii=True),
         capture_output=True,
         text=True,
@@ -139,14 +150,13 @@ def test_canonicalization_preserves_nfc_and_nfd_as_distinct_wire_values() -> Non
     )
     node_results = json.loads(completed.stdout)
     assert [item["canonical_json"] for item in node_results] == [
-        item.decode("utf-8") for item in python_bytes
+        item.decode("utf-8") for item in expected_pairs
     ]
     assert [item["sha256"] for item in node_results] == [
-        hashlib.sha256(item).hexdigest() for item in python_bytes
+        hashlib.sha256(item).hexdigest() for item in expected_pairs
     ]
-    assert node_results[0]["sha256"] != node_results[1]["sha256"]
-
-
+    for index in range(0, len(node_results), 2):
+        assert node_results[index]["sha256"] != node_results[index + 1]["sha256"]
 def test_unicode_scalar_edge_values_match_python_and_node() -> None:
     """Pin scalar boundaries and formatting characters beyond the random corpus."""
     if shutil.which("node") is None:
