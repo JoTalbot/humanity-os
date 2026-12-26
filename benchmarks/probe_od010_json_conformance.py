@@ -3,6 +3,7 @@
 Research-only. This is not a production protocol parser or authorization boundary.
 Run: python benchmarks/probe_od010_json_conformance.py
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -13,12 +14,11 @@ from pathlib import Path
 from typing import Any
 
 MAX_SAFE_INTEGER = 2**53 - 1
-VECTORS = Path(__file__).with_name("od010_json_conformance_vectors.json")
 
+VECTORS = Path(__file__).with_name("od010_json_conformance_vectors.json")
 
 class ProfileError(ValueError):
     """Input is outside the restricted OD-010 JSON profile."""
-
 
 def _pairs_no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
@@ -28,7 +28,6 @@ def _pairs_no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result[key] = value
     return result
 
-
 def _parse_integer(token: str) -> int:
     if token.startswith("-"):
         raise ProfileError("negative integer tokens are outside the profile")
@@ -37,14 +36,11 @@ def _parse_integer(token: str) -> int:
         raise ProfileError("integer outside 0..2^53-1")
     return value
 
-
 def _reject_fraction(token: str) -> None:
     raise ProfileError(f"fractional/exponent number is not allowed: {token}")
 
-
 def _reject_constant(token: str) -> None:
     raise ProfileError(f"non-finite constant is not allowed: {token}")
-
 
 def _validate_value(value: Any) -> None:
     if isinstance(value, str):
@@ -65,7 +61,6 @@ def _validate_value(value: Any) -> None:
             raise ProfileError("integer outside 0..2^53-1")
     else:
         raise ProfileError(f"unsupported value type: {type(value).__name__}")
-
 
 def parse_wire(raw: bytes) -> Any:
     """Parse raw UTF-8 JSON while preserving duplicate-key evidence."""
@@ -90,7 +85,6 @@ def parse_wire(raw: bytes) -> Any:
     _validate_value(value)
     return value
 
-
 def canonical_bytes(value: Any) -> bytes:
     _validate_value(value)
     try:
@@ -105,7 +99,6 @@ def canonical_bytes(value: Any) -> bytes:
         raise ProfileError(str(exc)) from exc
     return encoded
 
-
 def peak_rss_measurement() -> dict[str, int | str]:
     """Normalize ru_maxrss and retain its platform-specific raw unit."""
     raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
@@ -116,7 +109,6 @@ def peak_rss_measurement() -> dict[str, int | str]:
         "peak_rss_raw_unit": raw_unit,
         "peak_rss_bytes": raw if raw_unit == "bytes" else raw * 1024,
     }
-
 
 def main() -> int:
     if len(sys.argv) == 3 and sys.argv[1] == "--raw-input":
@@ -154,7 +146,6 @@ def main() -> int:
             raise AssertionError(f"negative vector unexpectedly accepted: {vector['id']}")
     print(f"PASS accepted={len(accepted)} rejected={len(rejected)} total={len(accepted)+len(rejected)}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
