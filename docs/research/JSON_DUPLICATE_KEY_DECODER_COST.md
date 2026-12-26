@@ -105,7 +105,7 @@ The default benchmark now supplements the five short smoke workloads with two st
 - `wide-50000`: one object with 50,000 distinct short member names. This increases the duplicate-detection Set cardinality and total retained-key count without relying on wall-clock thresholds.
 - `long-prefix-1000`: 1,000 distinct keys sharing a 256-code-unit prefix. This exercises long-key hashing/equality and retained key material while keeping object width bounded.
 
-Each result reports deterministic structural metadata: member count, maximum decoded key length in UTF-16 code units, and total decoded key code units. The short `--smoke` path intentionally retains the original five workloads so CI remains bounded; it asserts the metadata fields are present and internally consistent. The full default run reports timings for seven workloads.
+Each result reports deterministic structural metadata: member count, maximum decoded key length in UTF-16 code units, and total decoded key code units. The short `--smoke` path intentionally retains the original five workloads so CI remains bounded; it asserts the metadata fields are present and internally consistent. The full default run reports timings for seven valid-input workloads plus two duplicate-rejection workloads.
 
 These cases are diagnostic stress inputs, not production traffic distributions. They do not establish a safe maximum object width, memory ceiling, or latency SLO. No hard timing threshold is introduced because process-local microbenchmark noise would make such a gate misleading. A controlled RSS/concurrency study and exact-head CI remain separate evidence requirements. The scanner remains research-only and native `JSON.parse` remains the final grammar/value validator.
 
@@ -128,3 +128,18 @@ These are synthetic fail-fast/late-fail probes. Results are process-local measur
 
 
 Each duplicate-position fixture is first checked against all three preflight decoder variants (each must reject with a duplicate-member error) and native `JSON.parse` (must accept the syntactically valid document). The report exposes `duplicate_position_fixtures` (eight assertions for the two full-run cases); the bounded smoke run reports zero because it intentionally omits these expensive cases.
+
+
+## Retained-key memory snapshot (R317, 2026-12-26)
+
+The benchmark adds an opt-in process-memory probe for the hybrid preflight over a 50,000-member flat object:
+
+```bash
+node --expose-gc benchmarks/probe_json_key_decoder.mjs --memory
+```
+
+The input string is built before the baseline snapshot. Explicit garbage collection runs before that baseline and again after the scanner returns. An optional scanner callback samples `process.memoryUsage()` at the root object's closing brace, while the duplicate-detection `Set` is still live. The report includes baseline and in-scan `heapUsed`/RSS, their deltas, and post-scan-GC values. The normal timing path is unchanged unless `--memory` is supplied.
+
+This is deliberately a **single in-process snapshot**, not peak RSS, allocator-independent retained-size accounting, a concurrent-load result, or a production memory bound. RSS may not fall after collection because V8 and the operating system manage arenas and pages independently of JavaScript object reachability. Results are diagnostic and should be compared only across repeated runs on the same Node/V8 and host configuration. The benchmark now also emits the R316 `duplicate_rejection_results` array and its eight full-run correctness assertions in the machine-readable report; smoke mode reports an empty result array and zero stress fixtures.
+
+No production parser/runtime/Outbox/provider/delivery changes are made. T2 production Outbox acceptance remains BLOCKED.
