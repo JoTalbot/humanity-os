@@ -448,12 +448,12 @@ def test_run_concurrency_wires_child_cpu_telemetry_into_result(monkeypatch):
 
 def test_run_one_malformed_child_protocol_is_a_rejected_sample_and_cleans_up(monkeypatch):
     outputs = (
-        "[]\\n",
-        '{"status":"ok"}\\n',
-        '{"accepted":"true"}\\n',
+        "[]\n",
+        '{"status":"ok"}\n',
+        '{"accepted":"true"}\n',
         "",
-        "not-json\\n",
-        ("[" * 10000) + "0" + ("]" * 10000) + "\\n",
+        "not-json\n",
+        ("[" * 10000) + "0" + ("]" * 10000) + "\n",
     )
     for output in outputs:
         observed = {}
