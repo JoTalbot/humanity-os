@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Probe Outbox lease expiry versus same-attempt late outcome reconciliation.
 
 This is a disposable SQLite state-machine experiment, not the production store.
@@ -6,11 +5,11 @@ This is a disposable SQLite state-machine experiment, not the production store.
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
 import multiprocessing
 import sqlite3
 import tempfile
 import uuid
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
