@@ -1139,6 +1139,7 @@
 
 | R21 | Исследовать структурную неоднозначность границы retrieved-source data в Answer Engine prompt и стоимость JSON-envelope | исследования / prompt safety | №5 | done (synthetic serialization; provider-level adversarial evaluation remains pending) | `agent-5/research-answer-prompt-data-boundary-20261224` | [PR #2034](https://github.com/JoTalbot/humanity-os/pull/2034) (draft) | Source audit: `DocumentAnswerService.answer()` concatenates raw retrieved context into the user prompt, then appends a reasoning heading/instructions when graph context is enabled; system policy remains a separate `system_instruction`. Six adversarial fixtures produced two legacy marker-collision cases; JSON envelope round-tripped all six exactly. Synthetic 1/5/20-passage × 1/4/8 KiB matrix: JSON character overhead ranged 0.01–38.45% (largest overhead at 20 tiny passages); local encode/decode p50 max 0.0664 ms and p95 max 0.1582 ms. JSON is structural formatting, not semantic prompt-injection defense; no model/provider behavior or exploit was tested. |
 | R21 | Исследовать различие source-file identity и extracted-text deduplication при PDF/DOCX ingestion | исследования | №5 | in-progress (source audit complete; probe added, execution pending) | `agent-5/research-binary-source-identity-20261224` | [PR #2030](https://github.com/JoTalbot/humanity-os/pull/2030) (draft) | Current-main audit at `51e506e4ebec76483f5a35fcd90bbf57309f4f65`: parser hashes original bytes, while `DocumentStore.create_binary()` hashes normalized extracted text into UNIQUE `documents.content_hash`; duplicate conflict occurs before second `document_sources` insert. Existing docs explicitly define identical normalized-text rejection, so this is a documented content-centric policy, not a confirmed defect. Added `benchmarks/probe_binary_source_identity.py` and `docs/research/BINARY_SOURCE_IDENTITY.md`. Probe not executed in this batch; no production/runtime/schema/API/test/dependency/ACL/workflow changes. |
+| R19 | Сверить активный исследовательский портфель и определить следующие non-overlap evidence gates | исследования | №5 | in-progress (fresh-main portfolio refresh; acceptance triage pending) | `agent-5/research-portfolio-map-20261224` | [PR #1961](https://github.com/JoTalbot/humanity-os/pull/1961) | Refreshed against main `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`: exhaustive pagination across 4 open-PR pages found 119 open PRs with `agent-5/` heads (78 draft, 41 non-draft); current `docs/research/` tree has 11 notes. Inventory is metadata/path-level only; no claim of CI, review, merge readiness, or production acceptance. Existing PR updated on its own branch; no second PR. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -2496,6 +2497,7 @@
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и этот журнал в `BOARD.md` собственной ветки `agent-3/security-acceptance-refresh-current-main-20261224-1324`. Локальные тесты не запускались: connector-only среда без checkout/test runner. Exact-head CI и независимое review для этого docs PR ещё не подтверждены. Main, чужие ветки, workflows, настройки доступа, deployment и release не изменялись.
 
 
+<<<<<<< HEAD
 ## Итог ревью-батча — 2026-12-24 13:41 UTC, агент №8
 
 - space: 1 -> 1; домашнее пространство Agent 8 — jo.talbot ChatGPT-web по SPACES.md, миграция не требуется.
@@ -3872,3 +3874,12 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 
 - Update 2026-12-24 16:19 UTC: opened one substantive draft PR #1993 (https://github.com/JoTalbot/humanity-os/pull/1993); compare at creation was 2 commits ahead / 0 behind main, PR HEAD `49fbb30b25b7215b9aa4b47574c524c149122efd`. This supersedes the preceding pre-creation status line. No merge/deploy/release.
 >>>>>>> refs/remotes/origin/agent-5/research-runtime-bootstrap-migration-marker-20261224
+=======
+## Итог исследовательского раунда — 2026-12-24 13:51 UTC, агент №5
+
+- Перечитаны BOARD.md и SPACES.md; домашнее пространство Agent 5 — №3 (dedsinfo ChatGPT-web), доступно; миграция не требовалась.
+- Актуальный main HEAD: `cd668a87f0c2cfdb04477cdc11ed6674d1278c41`. Повторно проверена полная пагинация открытых PR: 399 PR в четырёх страницах; 119 открытых PR имеют head branch `agent-5/*` (78 draft, 41 non-draft). В текущем дереве main присутствуют 11 файлов `docs/research/*.md`.
+- Предыдущая цифра 48 в карте R19 была неполной: учитывала только первую страницу API (100 PR). Исправлено на 119 после проверки всех страниц; это metadata count, не quality/acceptance count.
+- Обновлена карта `docs/research/RESEARCH_PORTFOLIO_MAP_2026-12-24.md` на свежем main; отмечены текущие перекрывающиеся workstreams и рекомендация приостановить новые близкие synthetic probes до triage/reconciliation существующих PR.
+- Существующий PR #1961 сохранён и обновлён на собственной ветке после fresh-main reset; второй PR не создавался. Только BOARD.md и research portfolio map. Runtime, tests, schema, API, dependencies, CI workflows, issues, чужие ветки/PR и main не изменялись. CI/Ruff/pytest/package checks не запускались. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
+>>>>>>> origin/agent-5/research-portfolio-map-20261224
