@@ -265,6 +265,44 @@ function flatWorkload(name, count, { escaped = false, prefixLength = 0, iteratio
     total_key_utf16_units: totalKeyUnits,
   };
 }
+function duplicateFlatWorkload(name, count, duplicatePosition, iterations) {
+  const keys = duplicatePosition === "early"
+    ? ["field_0", "field_0", ...Array.from({ length: count - 2 }, (_, i) => "field_" + (i + 2))]
+    : [...Array.from({ length: count - 1 }, (_, i) => "field_" + i), "field_0"];
+  const input = "{" + keys.map((key, index) => JSON.stringify(key) + ":" + index).join(",") + "}";
+  const keyLengths = keys.map((key) => key.length);
+  return {
+    name,
+    input,
+    iterations,
+    object_member_count: count,
+    max_key_utf16_units: Math.max(...keyLengths),
+    total_key_utf16_units: keyLengths.reduce((sum, length) => sum + length, 0),
+    expected_duplicate: true,
+    duplicate_position: duplicatePosition,
+  };
+}
+
+function measureDuplicateRejection(fn, input, iterations, rounds) {
+  const expectReject = () => {
+    try {
+      fn(input);
+    } catch (error) {
+      if (error instanceof SyntaxError) return;
+      throw error;
+    }
+    throw new Error("duplicate-key preflight unexpectedly accepted input");
+  };
+  for (let i = 0; i < 2; i += 1) expectReject();
+  const samples = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const start = performance.now();
+    for (let i = 0; i < iterations; i += 1) expectReject();
+    samples.push((performance.now() - start) / iterations);
+  }
+  return median(samples);
+}
+
 function makeNested(depth) {
   let value = "0";
   for (let i = 0; i < depth; i += 1) value = '{"level_' + i + '":' + value + "}";
@@ -307,18 +345,23 @@ const cases = [
 // Keep stress workloads out of the short CI smoke path. The default run adds a
 // much wider object and long common-prefix keys to expose Set/cardinality and
 // key-retention costs that the small smoke fixtures intentionally avoid.
+const duplicateCases = [];
 if (!smoke) {
   cases.push(
     flatWorkload("wide-50000", 50000, { iterations: 2 }),
     flatWorkload("long-prefix-1000", 1000, { prefixLength: 256, iterations: 10 }),
+  );
+  duplicateCases.push(
+    duplicateFlatWorkload("duplicate-early-50000", 50000, "early", 2),
+    duplicateFlatWorkload("duplicate-late-50000", 50000, "late", 2),
   );
 }
 // Expose workload shape without running timing loops. This lets CI verify the
 // default-only stress cases and their deterministic metadata cheaply.
 if (process.argv.includes("--list-workloads")) {
   process.stdout.write(JSON.stringify({
-    workloads: cases.map(({ name, object_member_count, max_key_utf16_units, total_key_utf16_units }) => ({
-      name, object_member_count, max_key_utf16_units, total_key_utf16_units,
+    workloads: [...cases, ...duplicateCases].map(({ name, object_member_count, max_key_utf16_units, total_key_utf16_units, expected_duplicate = false, duplicate_position = null }) => ({
+      name, object_member_count, max_key_utf16_units, total_key_utf16_units, expected_duplicate, duplicate_position,
     })),
   }, null, 2) + "\n");
   process.exit(0);
@@ -352,6 +395,16 @@ const results = cases.map(({ name, input, iterations }) => {
     hybrid_vs_reference_speedup: Number((referenceMs / hybridMs).toFixed(2)),
   };
 });
+const duplicateRejectionResults = duplicateCases.map(({ name, input, iterations }) => ({
+  name,
+  object_member_count: 50000,
+  json_bytes: Buffer.byteLength(input, "utf8"),
+  duplicate_detection_position: name.includes("-early-") ? "second member" : "last member",
+  reference_preflight_rejection_median_ms: Number(measureDuplicateRejection((text) => assertNoDuplicates(text, referenceDecoder), input, iterations, rounds).toFixed(6)),
+  manual_preflight_rejection_median_ms: Number(measureDuplicateRejection((text) => assertNoDuplicates(text, decodeJsonString), input, iterations, rounds).toFixed(6)),
+  hybrid_preflight_rejection_median_ms: Number(measureDuplicateRejection((text) => assertNoDuplicates(text, hybridDecoder), input, iterations, rounds).toFixed(6)),
+}));
+
 process.stdout.write(JSON.stringify({
   benchmark: "synthetic JSON duplicate-key decoder comparison",
   node: process.version,
