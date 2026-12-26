@@ -12,8 +12,8 @@ RELEASE_WORKFLOW = REPOSITORY_ROOT / ".github" / "workflows" / "release.yml"
 def _release_identity_step() -> str:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     match = re.search(
-        r"      - name: Validate release identity, license and main ancestry\\n"
-        r"(?P<step>.*?)(?=\\n      - name: )",
+        r"      - name: Validate release identity, license and main ancestry\n"
+        r"(?P<step>.*?)(?=\n      - name: )",
         workflow,
         re.DOTALL,
     )
@@ -32,7 +32,7 @@ def test_manual_release_dispatch_is_restricted_to_current_main() -> None:
 def test_tag_release_requires_ancestry_from_main() -> None:
     step = _release_identity_step()
 
-    assert 'else\\n  git merge-base --is-ancestor "$GITHUB_SHA" origin/main\\nfi' in step
+    assert 'else\n  git merge-base --is-ancestor "$GITHUB_SHA" origin/main\nfi' in step
 
 
 def test_release_identity_validation_precedes_dependency_install_and_upload() -> None:
