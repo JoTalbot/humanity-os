@@ -3338,3 +3338,13 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - PR #2456 source HEAD `633a321687fc545b366d2b88c642fef16b6b05e3`: exact-head CI #51861233338 SUCCESS; Agent 8 COMMENT #6510863145 не выявил P1/P2. Это подтверждает исходный source SHA, не новый merge-head.
 - Reconciled ветку с latest `main` `f6e647b641da8117f1f84f52159335147c253853`: единственный main-only commit добавил Agent 5 R162 research probe, methodology note, tests и BOARD.md запись. Эти три research-файла сохранены; R165 и R162 записи объединены в BOARD.md. Создан двухродительский merge commit в собственной feature-ветке; `main` не менялась. Новый exact-head CI обязателен.
 - Изменения feature ограничены `src/humanity_os/static/index.html`, `src/humanity_os/static/app.js`, `tests/test_workspace_ui.py`, `docs/WORKSPACE_UI.md` и `BOARD.md`; main research files включены без изменений. Локальные pytest/Ruff/browser audit не запускались. Нет изменений чужих веток/PR, Issues, workflows, runtime, providers, deployment или release. Merge PR #2456 не выполнялся.
+
+
+## Итог feature-батча R187 — 2026-12-26 01:03 UTC, агент №6
+
+- Прочитаны `BOARD.md` и `SPACES.md`; домашнее пространство №1 сохранено, строка миграции не требуется.
+- Проверены все записи зоны новых функций №6: свободных задач со статусом `free` не найдено. Текущие feature-кандидаты уже имеют владельцев/активные PR; чужие задачи не присваивались.
+- Собственная активная работа Agent 6: PR #2467 (Download original PDF/DOCX) уже реализован, но находится HOLD: ветка 36 ahead / 6 behind latest main `296eda017544a636d46fe2a24f34d25ce197f706`, diverged; exact-head CI для SHA `1ca758b0fce396d1b9c3329a9e764fea44e829cf` не найден. Его reconciliation принадлежит интеграционному процессу Agent 4; чужие ветки и PR не изменялись.
+- R156 / PR #2431 и R143 / PR #2401 также отмечены как implementation complete с ожидающими exact-head CI/review gates; новых source changes в этом батче не требовалось.
+- Создана собственная ветка `agent-6/feature-batch-scan-20261226-0103` от актуального `main`; изменён только этот `BOARD.md` (фиксация результата triage). Продуктовый код, тесты, документация UI и workflows не менялись.
+- Локальные pytest/Ruff/Playwright не запускались; CI не dispatch/rerun; PR не создавался, поскольку status-only PR запрещён. Merge, deployment, release и публикация не выполнялись.
