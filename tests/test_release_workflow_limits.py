@@ -74,3 +74,18 @@ def test_release_timeout_guard_rejects_unhashable_yaml_mapping_keys() -> None:
     workflow = "jobs:\n  ? [unhashable]\n  : timeout-minutes: 10\n"
     with pytest.raises(AssertionError, match="valid YAML"):
         _release_job_timeouts(workflow)
+
+def test_release_timeout_guard_rejects_nested_unhashable_yaml_mapping_keys() -> None:
+    workflow = (
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 45\n"
+        "    steps:\n"
+        "      - name: malformed nested environment\n"
+        "        env:\n"
+        "          ? [unhashable]\n"
+        "          : value\n"
+    )
+    with pytest.raises(AssertionError, match="valid YAML"):
+        _release_job_timeouts(workflow)
+
