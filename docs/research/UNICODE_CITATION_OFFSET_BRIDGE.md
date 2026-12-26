@@ -4,7 +4,7 @@
 
 ## Problem
 
-The source and chunk offset contract currently uses Python string offsets. Python indexes Unicode code points, while JavaScript string indexing and `String.slice()` use UTF-16 code units. These coordinate systems agree for basic multilingual-plane characters but diverge after astral characters such as many emoji. A UI that applies a backend offset directly to a JavaScript string can highlight the wrong substring after the first astral character.
+The source and chunk offset contract currently uses Python string offsets. Python indexes Unicode code points, while JavaScript string indexing and `String.slice()` use UTF-16 code units. These coordinate systems agree for basic multilingual-plane characters but diverge after astral characters such as many emoji. A future UI selection/highlighting feature that applies backend offsets directly to JavaScript string APIs could select the wrong substring after the first astral character. Static inspection of the current browser viewer found that it renders chunk text as text and uses `Array.from()` for one code-point length check; no current offset-based text-selection defect was confirmed.
 
 For example, in `A😀Б`, the Python range for `Б` is `[2, 3)`; the corresponding JavaScript UTF-16 range is `[3, 4)`.
 
