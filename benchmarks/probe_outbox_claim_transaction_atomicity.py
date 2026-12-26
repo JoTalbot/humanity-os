@@ -5,13 +5,11 @@ import hashlib
 import json
 import re
 import sqlite3
-
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Barrier
-
 
 _HEX_256 = re.compile(r"^[0-9a-f]{64}$")
 
