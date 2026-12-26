@@ -4,6 +4,7 @@
  * The native JSON.parse remains responsible for full JSON grammar/value parsing.
  */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 
 const JSON_LITERAL_RE = /(?:true|false|null)/y;
@@ -369,54 +370,94 @@ for (const workload of duplicateCases) {
   assert.doesNotThrow(() => JSON.parse(workload.input));
 }
 
-// Opt-in single-process memory snapshot. Run with --expose-gc so the baseline
-// and post-scan snapshots follow explicit collections. The callback samples
-// memory while the root object's Set is live; this is not a peak-RSS profiler.
-if (process.argv.includes("--memory")) {
-  if (typeof global.gc !== "function") {
-    process.stderr.write("memory probe requires: node --expose-gc benchmarks/probe_json_key_decoder.mjs --memory\n");
-    process.exit(2);
-  }
+// Isolated-process memory experiment. The parent starts a fresh Node/V8
+// process for every decoder/trial; each child owns one scan and exits before
+// the next trial. Trial order rotates to reduce systematic order bias.
+const memoryWorkerArg = process.argv.indexOf("--memory-worker");
+const memoryWorker = memoryWorkerArg >= 0 ? process.argv[memoryWorkerArg + 1] : null;
+const decoderByName = new Map([
+  ["reference", referenceDecoder],
+  ["manual", decodeJsonString],
+  ["hybrid", hybridDecoder],
+]);
+if (memoryWorker) {
+  if (typeof global.gc !== "function") throw new Error("memory worker requires --expose-gc");
+  const decoder = decoderByName.get(memoryWorker);
+  if (!decoder) throw new Error("unknown memory worker decoder: " + memoryWorker);
   const input = makeFlat(50000);
-  const variants = [
-    ["reference", referenceDecoder],
-    ["manual", decodeJsonString],
-    ["hybrid", hybridDecoder],
-  ];
-  const measurements = [];
-  for (const [name, decoder] of variants) {
-    global.gc();
-    const baseline = process.memoryUsage();
-    let duringScan;
-    assertNoDuplicates(input, decoder, (snapshot) => { duringScan = snapshot; });
-    global.gc();
-    const afterGc = process.memoryUsage();
-    if (!duringScan || duringScan.object_member_count !== 50000) {
-      throw new Error("memory probe did not observe the 50,000-key root Set for " + name);
-    }
-    measurements.push({
-      decoder: name,
-      object_member_count: duringScan.object_member_count,
-      baseline_heap_used_bytes: baseline.heapUsed,
-      during_scan_heap_used_bytes: duringScan.memory.heapUsed,
-      heap_used_delta_bytes: duringScan.memory.heapUsed - baseline.heapUsed,
-      baseline_rss_bytes: baseline.rss,
-      during_scan_rss_bytes: duringScan.memory.rss,
-      rss_delta_bytes: duringScan.memory.rss - baseline.rss,
-      post_scan_gc_heap_used_bytes: afterGc.heapUsed,
-      post_scan_gc_rss_bytes: afterGc.rss,
-    });
+  global.gc();
+  const baseline = process.memoryUsage();
+  let duringScan;
+  assertNoDuplicates(input, decoder, (snapshot) => { duringScan = snapshot; });
+  global.gc();
+  const afterGc = process.memoryUsage();
+  if (!duringScan || duringScan.object_member_count !== 50000) {
+    throw new Error("memory worker did not observe the 50,000-key root Set");
   }
   process.stdout.write(JSON.stringify({
-    benchmark: "synthetic JSON duplicate-key retained-key memory comparison",
+    decoder: memoryWorker,
+    object_member_count: duringScan.object_member_count,
+    baseline_heap_used_bytes: baseline.heapUsed,
+    during_scan_heap_used_bytes: duringScan.memory.heapUsed,
+    heap_used_delta_bytes: duringScan.memory.heapUsed - baseline.heapUsed,
+    baseline_rss_bytes: baseline.rss,
+    during_scan_rss_bytes: duringScan.memory.rss,
+    rss_delta_bytes: duringScan.memory.rss - baseline.rss,
+    post_scan_gc_heap_used_bytes: afterGc.heapUsed,
+    post_scan_gc_rss_bytes: afterGc.rss,
+  }) + "\\n");
+  process.exit(0);
+}
+if (process.argv.includes("--memory")) {
+  const names = [...decoderByName.keys()];
+  const trials = 5;
+  const byDecoder = Object.fromEntries(names.map((name) => [name, []]));
+  const trialOrder = [];
+  for (let trial = 0; trial < trials; trial += 1) {
+    const order = names.map((_, index) => names[(index + trial) % names.length]);
+    if (trial % 2 === 1) order.reverse();
+    trialOrder.push(order);
+    for (const name of order) {
+      const child = spawnSync(process.execPath, [
+        "--expose-gc", process.argv[1], "--memory-worker", name,
+      ], { encoding: "utf8", maxBuffer: 1024 * 1024 });
+      if (child.status !== 0) {
+        throw new Error("memory child failed (" + name + ", trial " + trial + "): " + child.stderr);
+      }
+      byDecoder[name].push({ trial: trial + 1, ...JSON.parse(child.stdout) });
+    }
+  }
+  const median = (values) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  const variants = names.map((name) => {
+    const samples = byDecoder[name];
+    const metricNames = [
+      "heap_used_delta_bytes", "rss_delta_bytes",
+      "during_scan_heap_used_bytes", "during_scan_rss_bytes",
+      "post_scan_gc_heap_used_bytes", "post_scan_gc_rss_bytes",
+    ];
+    return {
+      decoder: name,
+      trials: samples,
+      medians: Object.fromEntries(metricNames.map((metric) => [
+        metric, median(samples.map((sample) => sample[metric])),
+      ])),
+    };
+  });
+  process.stdout.write(JSON.stringify({
+    benchmark: "synthetic JSON duplicate-key retained-key isolated-process memory comparison",
     node: process.version,
     v8: process.versions.v8,
     object_member_count: 50000,
-    json_bytes: Buffer.byteLength(input, "utf8"),
-    measurement: "sequential same-process snapshots while each root Set is live; explicit GC before each baseline and after each scan",
-    variants: measurements,
-    caveat: "three sequential same-process snapshots, not isolated-process comparison, peak RSS, allocator-independent retained size, concurrency result, or production memory bound"
-  }, null, 2) + "\n");
+    trials_per_decoder: trials,
+    processes: trials * names.length,
+    trial_order: trialOrder,
+    measurement: "one fresh Node/V8 child process per decoder per trial; explicit GC before baseline and after scan; root Set sampled while live",
+    variants,
+    caveat: "isolated processes reduce cross-variant heap/JIT/allocator contamination, but RSS deltas remain process snapshots rather than peak RSS or retained-size accounting; synthetic single-thread workload, not concurrency or production memory bound",
+  }, null, 2) + "\\n");
   process.exit(0);
 }
 
