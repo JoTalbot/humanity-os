@@ -14,7 +14,7 @@ SPEC.loader.exec_module(MODULE)
 
 def test_ten_mib_model_accounts_for_join_and_base64_live_copies():
     result = MODULE.estimate_live_representations(10 * 1024 * 1024, 64 * 1024)
-    assert result["chunk_count_upper_bound"] == 160
+    assert result["chunk_count_if_chunks_at_most_assumed_max"] == 160
     assert result["base64_characters"] == 13_981_016
     assert result["join_phase_payload_bytes"] == 20 * 1024 * 1024
     assert result["base64_phase_payload_bytes"] == 48_933_552
@@ -27,6 +27,6 @@ def test_model_rejects_invalid_or_boolean_inputs(source_bytes, chunk_bytes):
         MODULE.estimate_live_representations(source_bytes, chunk_bytes)
 
 
-def test_partial_final_chunk_is_counted():
+def test_partial_final_chunk_is_counted_conditionally():
     result = MODULE.estimate_live_representations(65_537, 65_536)
-    assert result["chunk_count_upper_bound"] == 2
+    assert result["chunk_count_if_chunks_at_most_assumed_max"] == 2
