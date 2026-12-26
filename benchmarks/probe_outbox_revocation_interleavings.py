@@ -6,7 +6,6 @@ Synthetic, dependency-free model only. No provider or production store is contac
 from __future__ import annotations
 
 import argparse
-
 from dataclasses import dataclass, field
 from itertools import permutations
 
