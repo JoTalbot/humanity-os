@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 from itertools import permutations
 
 
-
 EVENTS = (
     "claim",
     "claim_retry",
@@ -25,6 +24,7 @@ EVENTS = (
 @dataclass
 class State:
     capability_active: bool = True
+    evidence_valid: bool = True
     state: str = "pending"
     attempt_id: str | None = None
     claim_token: str | None = None
@@ -35,9 +35,9 @@ class State:
 
 
 def apply(state: State, event: str) -> None:
-    """Apply one event; outcome identity is bound to attempt and token."""
+    """Apply one event; capability, evidence, and attempt identity are distinct."""
     if event in {"claim", "claim_retry"}:
-        if state.capability_active and state.state == "pending":
+        if state.capability_active and state.evidence_valid and state.state == "pending":
             state.claim_count += 1
             state.attempt_id = "attempt-1"
             state.claim_token = "token-1"
@@ -45,12 +45,19 @@ def apply(state: State, event: str) -> None:
             state.audit.append("claimed")
         return
 
-    if event in {"revoke", "expire"}:
+    if event == "revoke":
         state.capability_active = False
         if state.state == "claimed":
             state.state = "unknown"
             state.audit.append("unknown")
-        state.audit.append(event)
+        state.audit.append("revoke")
+        return
+
+    if event == "expire":
+        # Expiry invalidates evidence for future claims. It is not a capability
+        # revocation and does not retroactively cancel an already-authorized claim.
+        state.evidence_valid = False
+        state.audit.append("expire")
         return
 
     outcome = "delivered" if event in {"late_success", "duplicate_success"} else "failed"
@@ -101,6 +108,8 @@ def check_invariants(state: State) -> None:
         assert not state.capability_active
     if state.state in {"unknown", "delivered", "failed"}:
         assert state.claim_count == 1
+    if not state.evidence_valid and state.state == "pending":
+        assert state.claim_count == 0, "expired evidence allowed a claim"
 
 
 def _run(schedule: tuple[str, ...]) -> State:
@@ -116,11 +125,18 @@ def run_probe() -> dict[str, int]:
     final_states = {_run(schedule).state for schedule in schedules}
     accepted = sum(bool(_run(schedule).accepted_outcomes) for schedule in schedules)
     rejected = sum(_run(schedule).rejected_outcomes for schedule in schedules)
+    expired_claims = sum(
+        (lambda state: not state.evidence_valid and state.claim_count == 1)(
+            _run(schedule)
+        )
+        for schedule in schedules
+    )
     return {
         "schedules": len(schedules),
         "distinct_final_states": len(final_states),
         "schedules_with_accepted_outcome": accepted,
         "rejected_outcome_events": rejected,
+        "schedules_with_expired_evidence_after_claim": expired_claims,
     }
 
 
