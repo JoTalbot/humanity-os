@@ -6,6 +6,7 @@ from threading import Barrier
 import pytest
 
 from benchmarks.prototype_sqlite_snapshot_admission import (
+    MAX_SQLITE_INTEGER,
     QuotaExceeded,
     QuotaLimits,
     SQLiteSnapshotAdmission,
@@ -160,6 +161,9 @@ def test_reservation_survives_store_reconstruction_and_release_is_idempotent(tmp
         ({"principal_id": "alice", "rows": 1, "id_bytes": -1, "now": 1, "expires_at": 2}, "id_bytes"),
         ({"principal_id": "alice", "rows": 1, "id_bytes": 1, "now": 2, "expires_at": 2}, "expiry"),
         ({"principal_id": "alice", "rows": 1, "id_bytes": 1, "now": 1, "expires_at": 902}, "expiry"),
+        ({"principal_id": "alice", "rows": MAX_SQLITE_INTEGER + 1, "id_bytes": 1, "now": 1, "expires_at": 2}, "rows"),
+        ({"principal_id": "alice", "rows": 1, "id_bytes": MAX_SQLITE_INTEGER + 1, "now": 1, "expires_at": 2}, "id_bytes"),
+        ({"principal_id": "alice", "rows": 1, "id_bytes": 1, "now": 1, "expires_at": MAX_SQLITE_INTEGER + 1}, "expires_at"),
     ],
 )
 def test_invalid_reservation_inputs_fail_closed(tmp_path, kwargs, message):
@@ -168,7 +172,22 @@ def test_invalid_reservation_inputs_fail_closed(tmp_path, kwargs, message):
         store.reserve(**kwargs)
 
 
-@pytest.mark.parametrize("timeout", [float("nan"), float("inf"), float("-inf")])
-def test_non_finite_sqlite_timeout_is_rejected(tmp_path, timeout):
+@pytest.mark.parametrize(
+    "timeout",
+    [float("nan"), float("inf"), float("-inf"), 10**1000, True, "5"],
+)
+def test_invalid_sqlite_timeout_is_rejected(tmp_path, timeout):
     with pytest.raises(ValueError, match="invalid_timeout"):
         SQLiteSnapshotAdmission(tmp_path / "timeout.sqlite3", limits(), timeout=timeout)
+
+
+def test_quota_limits_must_fit_sqlite_integer_storage():
+    with pytest.raises(ValueError, match="invalid_global_rows"):
+        limits(global_rows=MAX_SQLITE_INTEGER + 1)
+
+
+@pytest.mark.parametrize("now", [-1, MAX_SQLITE_INTEGER + 1, True])
+def test_usage_rejects_invalid_or_unstorable_clock_values(tmp_path, now):
+    store = SQLiteSnapshotAdmission(tmp_path / "usage-clock.sqlite3", limits())
+    with pytest.raises(ValueError, match="invalid_now"):
+        store.usage(now=now)
