@@ -45,9 +45,34 @@ python benchmarks/probe_clustered_interval_comparison.py --groups 10 --prevalenc
 
 ## Exploratory results
 
-The original 36-scenario sweep used floor/ceil order-statistic endpoints for the whole-cluster bootstrap. With 25 bootstrap replicates this selected the sample minimum and maximum, rather than interpolated 2.5th and 97.5th percentiles. That implementation over-expanded the bootstrap interval and invalidates the previously reported cluster-bootstrap coverage and width summaries. The endpoint calculation has been corrected to linear interpolation at position `q × (B − 1)`; the corrected full sweep must be rerun before reporting cluster-bootstrap results. The non-bootstrap interval results are unaffected by this correction.
+An independent in-session Python reproduction of the corrected 36-scenario design used the same scenario order and seed schedule, SciPy beta quantiles for the IID comparison intervals, and the corrected linear-interpolated cluster-bootstrap endpoints. All 36 scenarios completed in 32.95 seconds. This is an independent reproduction, not execution of the committed benchmark script; the exact-head CI remains responsible for validating the committed code and focused tests.
 
-Each scenario has 100 outer repetitions, so the maximum binomial Monte Carlo standard error is 5 percentage points; small differences remain exploratory and are not calibration evidence.
+Ranges below are minimum and maximum empirical coverage across the 12 scenarios at each prevalence. Mean widths are averaged across those same scenarios.
+
+| Prevalence | Method | Coverage range | Mean width |
+|---:|---|---:|---:|
+| 1% | Clopper-Pearson IID | 76–97% | 0.038 |
+| 1% | Wilson IID | 85–96% | 0.037 |
+| 1% | Jeffreys IID | 68–96% | 0.031 |
+| 1% | Cluster bootstrap | 28–80% | 0.023 |
+| 1% | Beta-binomial, low-ICC prior | 20–99% | 0.030 |
+| 1% | Beta-binomial, broad-ICC prior | 71–99% | 0.076 |
+| 5% | Clopper-Pearson IID | 63–99% | 0.072 |
+| 5% | Wilson IID | 61–97% | 0.068 |
+| 5% | Jeffreys IID | 61–99% | 0.065 |
+| 5% | Cluster bootstrap | 67–92% | 0.078 |
+| 5% | Beta-binomial, low-ICC prior | 67–99% | 0.068 |
+| 5% | Beta-binomial, broad-ICC prior | 89–100% | 0.120 |
+| 30% | Clopper-Pearson IID | 64–94% | 0.147 |
+| 30% | Wilson IID | 64–91% | 0.140 |
+| 30% | Jeffreys IID | 61–91% | 0.140 |
+| 30% | Cluster bootstrap | 81–91% | 0.190 |
+| 30% | Beta-binomial, low-ICC prior | 75–95% | 0.176 |
+| 30% | Beta-binomial, broad-ICC prior | 83–97% | 0.213 |
+
+Zero-positive outer-sample fractions ranged from 8–71% at 1% prevalence, 0–17% at 5%, and 0% at 30%.
+
+Each scenario has 100 outer repetitions, so the maximum binomial Monte Carlo standard error is 5 percentage points. These results remain exploratory and do not establish nominal coverage or real-world calibration.
 
 ## Interpretation
 
