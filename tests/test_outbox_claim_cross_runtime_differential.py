@@ -1,7 +1,9 @@
 """Regression tests for deterministic cross-runtime Outbox canonicalization."""
 
 import importlib.util
+import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -32,6 +34,31 @@ def test_python_canonicalization_rejects_invalid_versions_and_surrogates() -> No
     malformed = {**envelope, "workspace_id": "bad-\ud800"}
     with pytest.raises(UnicodeEncodeError):
         PROBE.canonical_python(malformed)
+
+
+
+def test_node_canonicalizer_rejects_malformed_envelopes() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    valid = PROBE.build_corpus(1)[0]
+    invalid_envelopes = [
+        {**valid, "workspace_id": "bad-\\ud800"},
+        {**valid, "operation_version": 2**53},
+        {**valid, "payload_sha256": "g" * 64},
+        {**valid, "unexpected": "field"},
+        {key: value for key, value in valid.items() if key != "attempt_id"},
+    ]
+    for envelope in invalid_envelopes:
+        completed = subprocess.run(
+            ["node", str(ROOT / "scripts" / "check_outbox_claim_cross_runtime.mjs")],
+            input=json.dumps([envelope], ensure_ascii=True),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=10,
+        )
+        assert completed.returncode != 0
 
 
 def test_python_and_node_match_deterministic_unicode_corpus() -> None:
