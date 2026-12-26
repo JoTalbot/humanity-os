@@ -3,7 +3,6 @@
 This is a bounded state-machine model only. It does not access a store,
 provider, credential, or network.
 """
-from __future__ import annotations
 
 import argparse
 import hashlib
@@ -11,7 +10,6 @@ import json
 import re
 from dataclasses import dataclass, field
 from enum import StrEnum
-
 
 _HEX_256 = re.compile(r"^[0-9a-f]{64}$")
 
