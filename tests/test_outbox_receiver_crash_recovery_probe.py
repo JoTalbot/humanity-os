@@ -92,3 +92,30 @@ def test_sender_event_log_rejects_mutation_and_deletion(tmp_path, statement):
     final = probe.snapshot(sender, "op-1")
     assert final["events"] == ["enqueued"]
     assert final["integrity"] == "ok"
+
+
+@pytest.mark.parametrize(
+    "statement",
+    (
+        "UPDATE receipts SET receipt='forged' WHERE idempotency_key='key-1'",
+        "DELETE FROM receipts WHERE idempotency_key='key-1'",
+    ),
+)
+def test_receiver_receipt_is_immutable_and_durable(tmp_path, statement):
+    sender = tmp_path / "sender.sqlite"
+    receiver = tmp_path / "receiver.sqlite"
+    probe.initialize(sender, receiver)
+    digest = probe.enqueue(sender, "op-1", "key-1", {"body": "hello"})
+    receipt = probe.receiver_accept(receiver, "key-1", digest)
+
+    with sqlite3.connect(receiver) as db, pytest.raises(
+        sqlite3.IntegrityError, match="receiver receipts are immutable"
+    ):
+        db.execute(statement)
+
+    with sqlite3.connect(receiver) as db:
+        assert db.execute(
+            "SELECT payload_digest, receipt FROM receipts WHERE idempotency_key=?",
+            ("key-1",),
+        ).fetchone() == (digest, receipt)
+        assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
