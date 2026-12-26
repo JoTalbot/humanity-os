@@ -345,15 +345,18 @@ def test_branch_pruning_workflow_remains_read_only() -> None:
         )
 
 
+
 def test_yaml_merge_keys_preserve_overrides_and_reject_explicit_duplicates() -> None:
     """Keep SafeLoader merge semantics without allowing duplicate explicit keys."""
     inherited = (
         "defaults: &defaults\\n"
         "  timeout-minutes: 10\\n"
-        "jobs: *defaults\\n"
+        "jobs:\\n"
+        "  audit:\\n"
+        "    <<: *defaults\\n"
     )
     document = _load_workflow(inherited)
-    assert document["jobs"]["timeout-minutes"] == 10
+    assert document["jobs"]["audit"]["timeout-minutes"] == 10
 
     override = (
         "defaults: &defaults\\n"
