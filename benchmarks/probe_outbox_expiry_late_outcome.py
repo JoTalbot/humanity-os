@@ -8,6 +8,7 @@ import argparse
 from contextlib import closing
 import multiprocessing
 from pathlib import Path
+import signal
 import sqlite3
 import tempfile
 import time
@@ -268,6 +269,7 @@ def _cleanup_processes(
 
 
 def _hang_worker() -> None:
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
     while True:
         time.sleep(1)
 
