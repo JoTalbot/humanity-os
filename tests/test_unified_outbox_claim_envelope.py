@@ -1,13 +1,19 @@
+import runpy
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 
-from benchmarks.probe_unified_outbox_claim_envelope import (
-    ClaimEnvelope,
-    claim,
-    initialize,
+_PROBE = runpy.run_path(
+    str(
+        Path(__file__).resolve().parents[1]
+        / "benchmarks"
+        / "probe_unified_outbox_claim_envelope.py"
+    )
 )
+ClaimEnvelope = _PROBE["ClaimEnvelope"]
+claim = _PROBE["claim"]
+initialize = _PROBE["initialize"]
 
 
 def envelope(**changes: object) -> ClaimEnvelope:
