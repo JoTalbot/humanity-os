@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 
 import pytest
-
 
 _PROBE_PATH = (
     Path(__file__).resolve().parents[1]
