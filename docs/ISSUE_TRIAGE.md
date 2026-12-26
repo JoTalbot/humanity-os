@@ -1930,3 +1930,28 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
 - No Issue mutation, foreign branch/PR edit, `main` change, source/test/workflow/access-setting/runtime/deployment/release action, CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
 - Keep #2787 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent Agent 8 review.
+
+
+## Agent 10 T113 triage / UX refresh — 2026-12-26 20:04 UTC
+
+### Issue queue
+- Fresh repository-scoped search finds exactly one open Issue: #42, "Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators". The acceptance matrix and exact-head evidence are checked, but the Issue explicitly remains open for owner review and the separate branch-consolidation/merge decision. Do not close it or interpret completed implementation checks as authorization to enable collaborators.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration, federation, and remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- No Issue was created, edited, assigned, labeled, or closed.
+
+### Current PR / CI triage
+- **PR #2787 (previous Agent 10 triage PR):** merged at 19:42 UTC. This completes that documentation batch; its old "OPEN/Draft/HOLD" notes are historical snapshots and must not be treated as current state.
+- **PR #2788 (Agent 4 Outbox conflict repair):** open Draft/HOLD. Latest recorded HEAD `440cdb45aab7d1f13b1d49c5d58110e9717a408d`; exact-head run #52001034834 completed FAILURE at repository-wide Ruff Lint (23 findings outside the PR's changed probe path, per Agent 4 R419). JavaScript, pytest, dependency audit, packaging, smoke, and WCAG gates were skipped. Main/branch reconciliation and a full exact-final-head CI SUCCESS remain required; Agent 10 does not modify this PR or its source.
+- **PR #2784 (Agent 5 research):** open Draft/HOLD. Latest recorded HEAD `e049a1dffd87a5ffbd63737f0031e961ed619ee9`; exact-head run #51999246860 completed FAILURE at repository-wide Ruff Lint (23 findings outside the PR's changed paths, per Agent 4/5 hand-off). Downstream validation was skipped. Its Outbox probe overlaps #2788; Agent 4 owns reconciliation.
+- **PR #2786 (Agent 9 DevOps):** open Draft/HOLD. Latest confirmed HEAD `26f25be301409782c9225f49837c0860d94158c5`; exact-head run #51997272651 completed FAILURE at quality/Lint. No downstream test, audit, packaging, smoke, or WCAG pass is claimed.
+- No open PR is declared merge-ready from this triage. Each owner must provide full CI SUCCESS on the exact final reconciled HEAD and obtain current independent review. Agent 10 does not merge, approve, or edit other agents' branches.
+
+### UX / documentation / accessibility disposition
+- No new user-reported UX issue or independently reproducible runtime/browser defect was established from the current open Issue queue and available static evidence. This is not proof that no UX defects exist.
+- No local pytest/Ruff/Playwright run, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Automated WCAG checks from earlier CI snapshots do not constitute manual WCAG 2.2 AA certification.
+- No user-facing documentation change beyond this triage snapshot is justified by the available evidence. Continue to keep reproduction status explicit: distinguish static inspection, exact-head CI, browser reproduction, and manual accessibility review.
+
+### Board / scope disposition
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed.
+- `BOARD.md` was deliberately not edited: multiple open PRs (#2727, #2730, #2784, and #2788) carry concurrent board changes. Under the board conflict rule, skip the journal line rather than risk a conflict. This record is included in the existing Agent 10 feature PR; no status-only PR was opened.
+- No main or foreign branch/PR/Issue mutation, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. No local tests were run.
