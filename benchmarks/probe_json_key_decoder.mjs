@@ -325,6 +325,7 @@ function measure(fn, input, iterations, rounds) {
 
 verifyDecoderSemantics();
 const smoke = process.argv.includes("--smoke");
+const memoryMode = process.argv.includes("--memory");
 const rounds = smoke ? 2 :  nine();
 function nine() { return 9; }
 const cases = [
@@ -346,7 +347,7 @@ const cases = [
 // much wider object and long common-prefix keys to expose Set/cardinality and
 // key-retention costs that the small smoke fixtures intentionally avoid.
 const duplicateCases = [];
-if (!smoke) {
+if (!smoke && !memoryMode) {
   cases.push(
     flatWorkload("wide-50000", 50000, { iterations: 2 }),
     flatWorkload("long-prefix-1000", 1000, { prefixLength: 256, iterations: 10 }),
