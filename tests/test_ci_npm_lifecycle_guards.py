@@ -1,7 +1,7 @@
 """Regression guards for browser-audit npm installation in CI and Release."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
