@@ -31,6 +31,7 @@ def test_json_key_decoder_probe_reports_correctness_and_comparison_metrics() -> 
     assert report["max_nesting_depth"] == 128
     assert report["nesting_boundary_fixtures"] == 16
     assert report["duplicate_position_fixtures"] == 0
+    assert report["duplicate_rejection_results"] == []
     assert report["rounds"] == 2
     assert len(report["results"]) == 5
     for result in report["results"]:
@@ -57,7 +58,9 @@ def test_json_key_decoder_probe_lists_default_stress_workloads() -> None:
         check=True,
         timeout=30,
     )
-    workloads = json.loads(completed.stdout)["workloads"]
+    inventory = json.loads(completed.stdout)
+    assert inventory["duplicate_position_fixtures"] == 8
+    workloads = inventory["workloads"]
     by_name = {workload["name"]: workload for workload in workloads}
     assert set(by_name) == {
         "flat-100",
@@ -81,3 +84,24 @@ def test_json_key_decoder_probe_lists_default_stress_workloads() -> None:
         assert by_name[name]["object_member_count"] == 50_000
         assert by_name[name]["expected_duplicate"] is True
         assert by_name[name]["duplicate_position"] == position
+
+
+def test_json_key_decoder_memory_probe_reports_live_set_snapshot() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    completed = subprocess.run(
+        ["node", "--expose-gc", str(BENCHMARK), "--memory"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=30,
+    )
+    report = json.loads(completed.stdout)
+    assert report["benchmark"] == "synthetic JSON duplicate-key retained-key memory snapshot"
+    assert report["object_member_count"] == 50_000
+    assert report["json_bytes"] > 0
+    assert report["decoder"] == "hybrid"
+    assert report["during_scan_heap_used_bytes"] > 0
+    assert report["during_scan_rss_bytes"] > 0
+    assert report["caveat"].startswith("single snapshot, not peak RSS")
