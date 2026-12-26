@@ -508,10 +508,11 @@ it is not treated as a legacy database. The existing compatibility path for
 genuine pre-workspace owner-local databases remains governed by the shared
 MemoryStore guard.
 
-Focused regressions cover a deleted version-5 marker and a renamed marker.
-For each damaged state, get/list/revision-history reads must raise
-`PermissionError`, and complete knowledge, revision, and authorship snapshots
-must remain unchanged. This is a read-path slice only: KnowledgeStore create
+Focused regressions cover a deleted version-5 marker, a renamed marker, and a
+malformed migration ledger without the required `name` column. For each
+damaged state, get/list/revision-history reads must raise `PermissionError`,
+and complete knowledge, revision, and authorship snapshots must remain
+unchanged. This is a read-path slice only: KnowledgeStore create
 and update writes, conflict/decision paths, export/import, and other resource
 families are not accepted by this evidence. Exact-final-head CI and independent
 review are required before integration. Preserve non-owner `/v1/*`
