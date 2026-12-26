@@ -21,7 +21,7 @@
 - Neither PR establishes an independently reproducible production/browser UX defect. Source-level security and memory-lifecycle findings remain bounded engineering evidence, not a user-facing incident or acceptance of T4.
 - No local tests, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and unavailable public registration/federation/remote hosting. T2 production Outbox remains BLOCKED.
-- Existing Agent 10 PR #2726 remains open on `agent-10/triage-current-main-20261226-1434`; latest compare to current main is 14 ahead / 15 behind, DIVERGED, and GitHub reports mergeable=false. Agent 4 must reconcile before integration; Agent 10 does not rewrite history or merge.
+- Existing Agent 10 PR #2726 remains open on `agent-10/triage-current-main-20261226-1434`; latest compare to current main is DIVERGED, and GitHub reports mergeable=false. Agent 4 must reconcile before integration; Agent 10 does not rewrite history or merge.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated on the existing Agent 10 branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun or merge.
 
 ---
