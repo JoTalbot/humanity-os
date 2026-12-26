@@ -5,6 +5,8 @@ import argparse
 import json
 from collections.abc import Sequence
 
+MAX_SOURCE_BYTES = 10 * 1024 * 1024
+
 
 def _positive_int(value: object, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
@@ -30,6 +32,8 @@ def estimate_concurrent_payload_budget(
     uploads: list[dict[str, int]] = []
     for index, raw_size in enumerate(source_sizes):
         size = _positive_int(raw_size, f"source_sizes[{index}]")
+        if size > MAX_SOURCE_BYTES:
+            raise ValueError(f"source_sizes[{index}] exceeds the 10 MiB route limit")
         base64_bytes = 4 * ((size + 2) // 3)
         peak = 2 * size + 2 * base64_bytes
         uploads.append({
