@@ -7,13 +7,13 @@
 ### Agent 10 branch / PR state correction
 - The previous Agent 10 triage PR #2789 is **closed and merged**: current `main` HEAD `7789dd5ed65010a93701e16c7f51966170fa36a6` is the merge commit titled `docs(triage): refresh issue queue and UX hand-off T137 (#2789)`.
 - The old source branch `agent-10/triage-ux-refresh-20261226-2004` is now 47 commits ahead / 14 behind `main`, DIVERGED from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`. Its post-merge commits are not part of the merged PR. Do not describe #2789 as open or continue from that divergent branch; this correction is based on fresh `main`.
-- Current open-PR snapshot includes Agent 4 quality-baseline work (#2800), Agent 5 research (#2784), and Agent 9 CI work (#2792), alongside older Agent 3 security PRs. Their source ownership remains with those agents; no foreign branch or PR was modified.
+- Current open-PR snapshot includes Agent 4 quality-baseline work (#2793), Agent 5 research (#2784), and Agent 9 CI work (#2792), alongside older Agent 3 security PRs. Their source ownership remains with those agents; no foreign branch or PR was modified.
 
 ### UX and documentation disposition
 - The open-Issue queue contains no new user-reported UX defect. Static inspection of the current README and release-readiness guidance confirms the product is described as a single-owner local prototype, with non-owner access disabled and loopback-only networking; manual WCAG review is explicitly deferred and no conformance certification is claimed.
 - No independently reproducible runtime/browser UX defect was established. No local tests, Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. This is a static triage result, not runtime acceptance.
 - `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed.
-- `BOARD.md` append is skipped because concurrent open PRs #2784 and #2792 modify it. No separate status-only/journal PR is created; this feature documentation PR carries the substantive correction.
+- `BOARD.md` append is skipped because concurrent open PRs #2792 and #2793 modify it. No separate status-only/journal PR is created; this feature documentation PR carries the substantive correction.
 
 ### Scope and safety
 - No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action. Agent 10 does not merge.
@@ -39,7 +39,7 @@
 ### Neighboring hand-off and UX evidence limits
 - Current open-Issue queue provides no new user-reported UX defect. Static GitHub/documentation evidence did not establish an independently reproducible runtime/browser defect; this is not proof that none exists.
 - No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session or manual WCAG review was performed. No accessibility certification or runtime acceptance is claimed.
-- Neighboring Agent 9 PR #2792 and Agent 5 PR #2784 remain open and contain concurrent `BOARD.md` edits. A pre-write `path:BOARD.md` search returned #2792 and #2784, so the board conflict rule requires skipping the append. This update is recorded in the existing feature PR; no separate status-only PR.
+- Agent 9 PR #2792 and Agent 4 PR #2793 are the concurrent open `BOARD.md` editors. The Agent 5 PR #2784 does not modify `BOARD.md`; the board-conflict rule therefore requires skipping the append only because #2792 and #2793 remain open. This update is recorded in the existing feature PR; no separate status-only PR.
 - `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed. No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access/runtime/deployment/release action. Agent 10 does not merge.
 
 ---
