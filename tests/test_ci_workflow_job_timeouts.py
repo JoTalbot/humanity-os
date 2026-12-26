@@ -1,9 +1,9 @@
 """Regression guard for bounded GitHub Actions CI job runtimes."""
 
 from pathlib import Path
+
 import pytest
 from workflow_job_timeouts import workflow_job_timeouts
-import re
 
 CI_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "ci.yml"
 
