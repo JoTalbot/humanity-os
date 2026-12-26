@@ -72,3 +72,16 @@ The hybrid variant removes most of the escape-heavy penalty observed with the ma
 - The 2,056 existing deterministic token fixtures are now checked against both manual and hybrid decoders.
 - Root/nested escaped-equivalent duplicate-key fixtures and valid nested documents are checked against both scanner variants.
 - The native full-document `JSON.parse` remains the final grammar/value validator. This is still a research prototype, not a production parser or security boundary.
+
+## Scanner cursor optimization follow-up (R311)
+
+A source audit found a second cost in the duplicate-key scanner, independent of the member-name decoder: every primitive JSON value built `source.slice(index)` before trying the literal and number regular expressions. On large flat objects this creates a suffix string/view per scalar and adds avoidable per-value work to the scanner benchmark. The scanner now uses precompiled sticky regular expressions with `lastIndex` set to the current cursor, matching directly against the original source.
+
+The correctness fixture set now also checks eight valid primitive tokens (`true`, `false`, `null`, integer, decimal, and exponent forms) and six malformed tokens (`truely`, leading-zero integer, incomplete fraction/exponent, repeated sign, and `NaN`). The final native `JSON.parse` remains the full grammar validator; the scanner is not promoted to a parser or trust boundary.
+
+### Exploratory scanner-only measurement
+
+A local Node 22.16.0 microprobe scanned a synthetic flat object with 10,000 numeric members. Seven samples each performed 20 scans; median per scan was 1.200 ms for suffix-based matching and 0.977 ms for sticky matching (about 1.23x in this isolated probe). This is a small scanner-only reproduction, not the checked-in end-to-end benchmark, a controlled performance study, or exact-head CI evidence. The direct repository benchmark and exact-final-head CI remain required before drawing conclusions about the full duplicate-key preflight.
+
+No production parser, authentication, Outbox, store, API, worker, provider, delivery, or runtime path is changed. No general production adoption is recommended from this probe.
+
