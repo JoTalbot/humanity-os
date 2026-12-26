@@ -1,9 +1,10 @@
 """Regression tests for bounded GitHub Release workflow job runtimes."""
 
+import re
 from pathlib import Path
+
 import pytest
 from workflow_job_timeouts import workflow_job_timeouts
-import re
 
 RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
