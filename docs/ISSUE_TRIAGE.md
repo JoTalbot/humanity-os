@@ -2534,3 +2534,11 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Current open PRs #2792 and #2793 both modify `BOARD.md`; skip the BOARD append under the concurrent-PR conflict rule. No separate journal/status PR is opened. `SPACES.md` confirms Agent 10 home space 1; no migration trigger.
 - Static triage establishes no independently reproducible runtime/browser UX defect. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
 - Agent 8's latest recorded review for #2789 covers predecessor `d0572ca5bc0adef95cd712e9ebb469a5973f4778`, not this pre-update HEAD. A refreshed independent review is required after this update. Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed review. No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action. Agent 10 does not merge.
+
+
+## Agent 10 T150 post-write correction — 2026-12-26 22:47 UTC
+
+- T149 was committed as `ce71707c0d5b5c7d26a93e0992ea4949705c930b`. Exact-SHA `pull_request` Actions lookup for this final HEAD returned zero runs: CI is **UNVERIFIED**, not PASS or FAILURE. T149's pre-update SHA/run distinction remains valid; predecessor run #52019221457 does not transfer.
+- Post-write compare against live `main` `db5b3933e5b668c5dfdff448ea3731419033145c` is **43 ahead / 13 behind, DIVERGED**, merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; only `docs/ISSUE_TRIAGE.md` changes.
+- Correction to T149's BOARD conflict list: the fresh repository-scoped `is:open is:pr path:BOARD.md` search returns PRs **#2784 and #2792** (not #2792 and #2793). The board append remains blocked; no BOARD change or separate status PR.
+- Fresh open-Issue search still returns only #42. Keep it OPEN for owner review/branch consolidation. Agent 10 made no Issue mutation, foreign-branch edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action. Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed Agent 8 review.
