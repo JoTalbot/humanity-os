@@ -532,3 +532,18 @@ schema/row validation, target safety backup, and destination-owner authorship
 reconstruction remain distinct controls and require their own acceptance evidence.
 Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and
 collaborator access disabled.
+
+
+## Portable export overflow regression — 2026-12-26
+
+The portable export preflight also normalizes `OverflowError` raised while
+parsing migration-ledger versions. SQLite can store a non-finite REAL value
+such as positive infinity even when the column was intended to hold integer
+migration versions. Such a ledger is malformed and must produce the same
+fail-closed `PermissionError` as other damaged migration metadata, not leak
+an uncaught conversion exception.
+
+A focused export regression inserts a non-finite REAL migration version and
+asserts that export is denied while the knowledge, revision, and authorship
+snapshots remain unchanged. This is a narrow malformed-ledger regression; it
+does not accept other export/import paths or complete T4.
