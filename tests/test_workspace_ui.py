@@ -111,6 +111,33 @@ def test_source_viewer_can_copy_passage_with_source_provenance(tmp_path):
     assert "describeSourceLocator" in script
     assert "Clipboard access is unavailable" in script
 
+def test_notes_page_sort_is_local_stable_and_resets_on_workspace_change(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="note-sort"' in html
+    assert '<option value="recent">Recent (server order)</option>' in html
+    assert '<option value="title-asc">Title A–Z</option>' in html
+    assert '<option value="title-desc">Title Z–A</option>' in html
+    assert '<option value="kind-asc">Kind A–Z</option>' in html
+    assert "let notesPageItems=[]" in script
+    assert "function renderNotesPage()" in script
+    assert 'notesPageItems=items;\\n renderNotesPage();' in script
+    assert 'items.sort(byTitle)' in script
+    assert 'items.sort((a,b)=>byTitle(b,a))' in script
+    assert 'items.sort(byKind)' in script
+    assert '$("#note-sort").addEventListener("change",renderNotesPage)' in script
+    reset = script.split("function setSelectedWorkspaceId", 1)[1].split("let statusTimeout", 1)[0]
+    assert 'notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();' in reset
+    renderer = script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
+    assert 'api(' not in renderer
+    assert 'notesPageItems.slice()' in renderer
+
+
 def test_notes_search_ignores_stale_out_of_order_responses(tmp_path):
     from pathlib import Path
 
