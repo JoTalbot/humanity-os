@@ -30,7 +30,7 @@ The machine-readable source of truth is `benchmarks/outbox_claim_canonical_vecto
 |---|---|
 | `ascii` | Baseline field order, compact separators, digest |
 | `multibyte` | UTF-8 encoding of accented, CJK, and emoji text |
-| `combining-sequence` | Explicit no-normalization behavior |
+| `composed-accent` / `combining-sequence` | Same text in NFC/NFD forms; explicit no-normalization behavior |
 | `control-escapes` | Newline, tab, quote, and backslash escaping |
 | `astral-plane` | Non-BMP scalar encoding |
 
