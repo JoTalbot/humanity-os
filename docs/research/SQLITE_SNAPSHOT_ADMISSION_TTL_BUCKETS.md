@@ -145,3 +145,16 @@ This is defensive storage-integrity coverage for the prototype; it is not a
 migration strategy for an already-created database whose tables predate these
 constraints, nor does it replace reconciliation of ledger drift.
 
+## Missing-bucket corruption guard
+
+The release path now requires exactly one aggregate bucket row to be updated
+for each scope. If an aggregate row is missing, release raises
+`corrupt_bucket_ledger` and rolls back the reservation deletion and any
+earlier scope update in the same transaction. This prevents a damaged
+aggregate ledger from silently accepting a release that would increase drift.
+
+A focused regression deletes the principal bucket before release, forcing the
+global decrement to happen first and the principal update to miss. It then
+checks that the exception restores the reservation and global bucket exactly.
+This is a fail-closed response to a detected missing row; it does not provide
+automatic repair or prove recovery from arbitrary database corruption.
