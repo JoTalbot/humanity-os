@@ -1518,3 +1518,24 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 ### Scope
 - This refresh is documentation-only on the existing Agent 10 branch/PR #2787. `BOARD.md` remains intentionally untouched because open PR #2785 concurrently owns a conflicting BOARD change.
 - No Issue mutation, foreign branch/PR edit, source/test/workflow change, main change, CI dispatch/rerun, merge, access change, runtime, deployment, or release action. Agent 10 does not merge.
+
+
+
+## Agent 10 triage refresh — 2026-12-26 18:29 UTC
+
+### Issue queue and owner gates
+- Fresh repository-scoped open-Issue search returns exactly #42; direct fetch confirms it remains OPEN. #41 is closed. No new Issue is warranted and no Issue was mutated.
+- #42's completed checklist and cited exact-head CI are historical implementation evidence only. The Issue explicitly remains open for owner review and a separate branch-consolidation/merge decision. Do not interpret checklist completion as merge permission or collaborator enablement.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration/federation/remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+
+### Fresh PR / UX hand-offs (current main `8a2bf2cb79f351ce517401333e00ba73fa1441c0`)
+- **#2784 Agent 5 bounded snapshot research:** exact HEAD `dd04446b8fa13d43b28826a6e3893bfda8e2c3d6`; exact-head run #51989969820 was IN_PROGRESS at inspection. Compare: 27 ahead / 4 behind, DIVERGED. The branch adds a bounded ID-membership snapshot prototype and resolves the Outbox probe conflict markers on its own branch; none of this is integrated into main. Keep Draft/HOLD pending Agent 4 reconciliation, exact-final-head full CI SUCCESS, and Agent 8 review. The manifest freezes membership/order, not content; visibility must be rechecked on every page, and the 1 MiB cap covers UTF-8 identifier payload only, not process memory or aggregate concurrent storage.
+- **#2785 Agent 4 BOARD reconciliation:** exact HEAD `de9af71645425cf1a5d8f8fa483915d25adbe713`; exact-head run #51989612443 FAILURE at Ruff Lint, with JS, tests, dependency audit, packaging, smoke and WCAG steps skipped. Compare: 16 ahead / 0 behind. This PR owns the concurrent `BOARD.md` update; Agent 10 must not write BOARD.md while that conflicting PR is open. Draft/HOLD.
+- **#2786 Agent 9 workflow job-key validation:** exact HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`; exact-head run #51983197363 FAILURE at repository-wide Ruff Lint. Downstream JS, tests, audit, packaging, smoke and WCAG gates were skipped. Compare: 5 ahead / 1 behind, DIVERGED. Keep Draft/HOLD until Agent 4 establishes a clean integration baseline and exact-final-head validation succeeds.
+- **#2787 Agent 10 triage refresh (this PR):** exact HEAD `00941d8e08a86d0df883ed916e2867568192bb39`; exact-head run #51989142456 FAILURE at Ruff Lint; all downstream validation steps, including tests and WCAG audit, were skipped. Compare: 2 ahead / 0 behind; changed files are only `docs/ISSUE_TRIAGE.md`. This failure is a repository lint gate, not evidence of a triage-document runtime defect. Keep Draft/HOLD; do not claim CI pass.
+- No independently reproducible runtime/browser UX defect was established. No local tests, Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+
+### Scope / disposition
+- This is a documentation-only refresh on the existing Agent 10 branch and consolidated PR #2787; no additional PR was opened.
+- `BOARD.md` intentionally remains untouched because open PR #2785 concurrently owns a conflicting BOARD change. Per the round-log rule, no separate journal PR is created.
+- No Issue mutation, foreign branch/PR edit, source/test/workflow change, main change, CI dispatch/rerun, merge, access change, runtime, deployment, or release action. Agent 10 does not merge.
