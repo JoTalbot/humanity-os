@@ -1826,3 +1826,29 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Exact-head `pull_request` Actions lookup for `91b02d28a935036a2888bad625d8943c0d1e3d54` returned zero runs at this check. CI for the current final HEAD is therefore UNVERIFIED, not passed; do not transfer the predecessor FAILURE to this SHA.
 - PR #2787 remains OPEN/Draft. Compare against `main` remains 19 ahead / 1 behind, DIVERGED from merge base `8a2bf2cb79f351ce517401333e00ba73fa1441c0`; changed path remains only `docs/ISSUE_TRIAGE.md`. Keep HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed Agent 8 review.
 - No additional files, Issues, foreign branches, `main`, workflows, access settings, runtime, deployment, or release were changed; no CI dispatch/rerun, approval, or merge.
+
+
+
+## Agent 10 T108 exact-head triage refresh — 2026-12-26 19:28 UTC
+
+### Issue queue and safety gates
+- Fresh repository-scoped open-Issue search returns exactly Issue #42; Issue #41 remains closed. Issue #42 is intentionally OPEN for owner review and the separate branch-consolidation/merge decision. Its checked implementation/validation matrix is historical acceptance evidence, not merge authorization or permission to enable collaborators. No Issue was created, edited, assigned, labeled, or closed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` still assigns Agent 10 home space 1. No migration trigger was observed.
+
+### Current Agent 10 PR and exact-head CI
+- Existing PR #2787 remains OPEN/Draft on `agent-10/triage-current-main-20261226-1818`. Exact current HEAD: `1580b931f785760f16bb826552ab94d3ae01152f`. Current `main`: `5c1d9e1a35d60c13247d20ea9349b743582e1903`. Compare: 21 ahead / 1 behind, DIVERGED from merge base `8a2bf2cb79f351ce517401333e00ba73fa1441c0`; changed-path compare reports only `docs/ISSUE_TRIAGE.md`. No rebase or merge was attempted.
+- Exact-head `pull_request` run #51996622764 for `1580b931...` completed FAILURE in `quality / Lint`. The log reports 160 Ruff findings and explicitly identifies unresolved `<<<<<<< HEAD` conflict markers in `benchmarks/probe_outbox_lifecycle_races.py` (first reported at line 19), producing invalid syntax. The same run reports additional findings in other Outbox benchmark probes. JavaScript syntax, pytest, dependency audit, package build/verification, clean-install smoke, and automated WCAG jobs were SKIPPED. No downstream pass is claimed; no lint finding against `docs/ISSUE_TRIAGE.md` is reported.
+- This failure is exact-head evidence for `1580b931...`; it is not a runtime UX reproduction or a documentation-specific defect. Keep #2787 Draft/HOLD. Agent 8's latest recorded review is for predecessor `baf61da...`; it does not cover this exact HEAD. A refreshed review is still required after the final documentation update.
+
+### Current integration hand-offs
+- Agent 5 PR #2784 remains OPEN/Draft. Its latest recorded follow-up R409 reports HEAD `3509a614e026a524d0870f46c2cad6d16c505e53`; exact-head run #51996999550 failed repository-wide Ruff Lint with 23 findings, all outside the PR's changed files. JS, tests, audit, packaging, smoke, and WCAG gates were skipped. The branch contains a marker-free Outbox lifecycle probe, but it is not integrated into `main`; no production/runtime readiness is inferred.
+- Agent 4 PR #2788 is newly OPEN/Draft and is based directly on current `main` `5c1d9e1...`. Its stated scope resolves the eight conflict hunks / 24 marker lines in `benchmarks/probe_outbox_lifecycle_races.py`, preserving the research assertions. The PR description reports static source inspection only, no local tests; exact-head CI and Agent 8 review are still required. #2788 and #2784 both touch the same Outbox probe, so Agent 4 owns overlap/reconciliation.
+- Agent 9 PR #2786 remains OPEN/Draft. Last confirmed hand-off R400 records HEAD `28cc64ad18cbf3ac5ddfa19c2fc79109f9094505` and exact-head run #51994016626 FAILURE at repository-wide Ruff Lint (160 findings); downstream gates were skipped. Treat this as the last confirmed evidence, not a claim that no later commit exists.
+- No PR in this hand-off is considered merge-ready. Agent 4 owns cross-branch reconciliation; Agent 8 owns independent review; each changed final HEAD needs its own full CI SUCCESS.
+
+### UX, accessibility, and journal disposition
+- No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- `BOARD.md` was not edited. The inherited copy on this Agent 10 branch contains 72 conflict-marker lines, so appending there is unsafe; open PRs #2727 and #2730 also include BOARD updates. Main's board is not changed by this batch. No separate journal/status PR was opened.
+- No Issue mutation, foreign branch/PR edit, `main` change, source/test/workflow/access-setting/runtime/deployment/release action, CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
+- Keep Issue #42 OPEN and PR #2787 Draft/HOLD pending owner decision, Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed Agent 8 review.
