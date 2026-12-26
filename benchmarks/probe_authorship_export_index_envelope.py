@@ -18,7 +18,6 @@ import tempfile
 import time
 from pathlib import Path
 
-
 INDEXES = {
     "current": (
         "CREATE INDEX idx_resource_authorship_scope "
