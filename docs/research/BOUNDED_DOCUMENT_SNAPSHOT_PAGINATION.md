@@ -79,3 +79,21 @@ measure Python-model overhead, not SQLite query plans, persistence, RSS,
 concurrent workspaces, network latency, or production capacity. Production
 comparison must separately measure persistence/cleanup, current-visibility
 query cost, aggregate quota pressure, and concurrent snapshot churn.
+
+
+## Aggregate heap amplification probe (R411)
+
+Run `python benchmarks/benchmark_bounded_snapshot_memory.py` to measure
+`tracemalloc` retained and peak allocations for independent manifests at
+1/5/10 concurrent snapshots and 1,000/10,000 IDs per snapshot. The report
+includes UTF-8 identifier payload bytes, traced retained/peak bytes, and their
+ratio. Identifiers are unique per snapshot so aggregate concurrency is not
+hidden by shared string objects.
+
+These measurements are interpreter- and workload-specific. `tracemalloc`
+does not equal process RSS and may omit native allocator, SQLite, OS page,
+fragmentation, and other-process costs. The result is evidence that an
+identifier-payload cap is not an aggregate heap quota, not a production
+capacity number. Production still needs global and per-principal admission
+quotas, reservation/release semantics, TTL cleanup, and backpressure; those
+controls must be measured with the actual persistence backend and workers.
