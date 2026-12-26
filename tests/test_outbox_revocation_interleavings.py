@@ -29,6 +29,7 @@ def test_revocation_before_claim_prevents_claim() -> None:
     state = probe.State()
     probe.apply(state, "revoke")
     probe.apply(state, "claim")
+    probe.apply(state, "claim_retry")
     assert state.state == "pending"
     assert state.claim_count == 0
 
