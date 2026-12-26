@@ -61,12 +61,12 @@ def test_release_timeout_guard_rejects_malformed_yaml_and_duplicate_job_keys() -
 
 def test_release_timeout_guard_rejects_unhashable_yaml_mapping_keys() -> None:
     workflow = (
-        "jobs:\\n"
-        "  validate:\\n"
-        "    timeout-minutes: 45\\n"
-        "  ? [unhashable, key]\\n"
-        "  :\\n"
-        "    timeout-minutes: 10\\n"
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 45\n"
+        "  ? [unhashable, key]\n"
+        "  :\n"
+        "    timeout-minutes: 10\n"
     )
     with pytest.raises(AssertionError, match="hashable"):
         _release_job_timeouts(workflow)
