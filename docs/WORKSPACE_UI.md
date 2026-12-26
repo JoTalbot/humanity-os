@@ -130,3 +130,8 @@ The document source viewer exposes separate **Open original** and **Download ori
 ## Sorting the document library
 
 The loaded Documents window can be sorted locally by its existing recent-first API order, filename ascending or descending, or extracted text length (largest first). Sorting composes with filename and file-type filters and does not issue additional requests, alter server-side ordering, or claim to sort by original binary file size. Changing workspaces resets sorting to the default recent-first order. The browser regression checks all sort directions and confirms that sorting preserves the original API order when reset.
+
+
+## Documents library pagination
+
+The Documents library loads 50 records at a time from the authenticated, workspace-scoped list endpoint. “Load more documents” requests the next offset and appends only after the response still belongs to the selected workspace and request generation. Filename/type filters and local sorting apply to all records loaded so far; Refresh and workspace changes return to the first page. The API bounds offsets to one million and retains deterministic newest-first ordering by created timestamp and document ID. Pagination is offset-based, so concurrent inserts or deletes between page requests can shift page boundaries; refresh the list to reconcile it with the latest ordering.
