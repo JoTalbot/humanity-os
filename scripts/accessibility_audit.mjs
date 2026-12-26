@@ -1161,7 +1161,6 @@ async function verifyNotesBulkExport() {
 }
 
 async function verifyDocumentSourceWorkspaceInvalidation() {
-  await page.locator('[data-tab="documents"]').click();
   const fixture = {
     items: [{
       id: "source-race-doc", filename: "Private-Workspace-Source.pdf",
@@ -1172,6 +1171,7 @@ async function verifyDocumentSourceWorkspaceInvalidation() {
   await page.route("**/v1/documents?limit=50", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify(fixture)
   }));
+  await page.locator('[data-tab="documents"]').click();
   await page.locator("#documents-list").getByText("Private-Workspace-Source.pdf", { exact: true }).waitFor();
 
   let releaseDetail;
