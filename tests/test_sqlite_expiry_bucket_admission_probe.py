@@ -146,3 +146,69 @@ def test_expiry_boundary_is_inclusive_for_reclamation_and_ttl_is_bounded(tmp_pat
 
     with pytest.raises(ValueError, match="invalid_expiry"):
         store.reserve("alice", rows=1, id_bytes=1, now=200, expires_at=1101)
+
+
+def test_reserve_rolls_back_all_ledgers_when_bucket_insert_fails(tmp_path):
+    database = tmp_path / "reserve-atomicity.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            CREATE TRIGGER reject_bucket_insert
+            BEFORE INSERT ON snapshot_quota_buckets
+            BEGIN
+                SELECT RAISE(ABORT, 'injected_bucket_write_failure');
+            END
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="injected_bucket_write_failure"):
+        reserve(store)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_bucket_reservations"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_quota_buckets"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_bucket_clock"
+        ).fetchone()[0] == 0
+
+
+def test_release_rolls_back_reservation_delete_when_bucket_update_fails(tmp_path):
+    database = tmp_path / "release-atomicity.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            CREATE TRIGGER reject_bucket_update
+            BEFORE UPDATE ON snapshot_quota_buckets
+            BEGIN
+                SELECT RAISE(ABORT, 'injected_bucket_update_failure');
+            END
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="injected_bucket_update_failure"):
+        store.release(reservation.token)
+
+    with sqlite3.connect(database) as connection:
+        persisted = connection.execute(
+            """
+            SELECT principal_id, rows, id_bytes, expires_at
+            FROM snapshot_bucket_reservations WHERE token=?
+            """,
+            (reservation.token,),
+        ).fetchone()
+        global_bucket = connection.execute(
+            """
+            SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets
+            WHERE scope='g' AND expires_at=?
+            """,
+            (reservation.expires_at,),
+        ).fetchone()
+    assert persisted == ("alice", 2, 20, reservation.expires_at)
+    assert global_bucket == (1, 2, 20)
