@@ -1138,6 +1138,7 @@
 | R21 | Исследовать влияние глобального content-hash dedup на изоляцию документов между workspace | исследования / data isolation | №5 | done (SQLite schema probe executed; production/migration gates remain) | `agent-5/research-document-dedup-workspace-scope-20261224` | pending (single batch PR) | Source audit on current main: `documents.content_hash` is globally UNIQUE while each row also carries `workspace_id`; text and binary ingestion key on normalized extracted text, while binary original-byte SHA-256 is stored separately. Checked-in stdlib probe reproduced: global key accepts alpha then rejects identical beta; composite (workspace_id, content_hash) accepts alpha, rejects alpha duplicate, accepts beta. No application/schema changes; no runtime/privacy incident or migration safety claim. |
 
 | R21 | Исследовать структурную неоднозначность границы retrieved-source data в Answer Engine prompt и стоимость JSON-envelope | исследования / prompt safety | №5 | done (synthetic serialization; provider-level adversarial evaluation remains pending) | `agent-5/research-answer-prompt-data-boundary-20261224` | [PR #2034](https://github.com/JoTalbot/humanity-os/pull/2034) (draft) | Source audit: `DocumentAnswerService.answer()` concatenates raw retrieved context into the user prompt, then appends a reasoning heading/instructions when graph context is enabled; system policy remains a separate `system_instruction`. Six adversarial fixtures produced two legacy marker-collision cases; JSON envelope round-tripped all six exactly. Synthetic 1/5/20-passage × 1/4/8 KiB matrix: JSON character overhead ranged 0.01–38.45% (largest overhead at 20 tiny passages); local encode/decode p50 max 0.0664 ms and p95 max 0.1582 ms. JSON is structural formatting, not semantic prompt-injection defense; no model/provider behavior or exploit was tested. |
+| R21 | Исследовать различие source-file identity и extracted-text deduplication при PDF/DOCX ingestion | исследования | №5 | in-progress (source audit complete; probe added, execution pending) | `agent-5/research-binary-source-identity-20261224` | [PR #2030](https://github.com/JoTalbot/humanity-os/pull/2030) (draft) | Current-main audit at `51e506e4ebec76483f5a35fcd90bbf57309f4f65`: parser hashes original bytes, while `DocumentStore.create_binary()` hashes normalized extracted text into UNIQUE `documents.content_hash`; duplicate conflict occurs before second `document_sources` insert. Existing docs explicitly define identical normalized-text rejection, so this is a documented content-centric policy, not a confirmed defect. Added `benchmarks/probe_binary_source_identity.py` and `docs/research/BINARY_SOURCE_IDENTITY.md`. Probe not executed in this batch; no production/runtime/schema/API/test/dependency/ACL/workflow changes. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -2753,6 +2754,7 @@
 - T2 остаётся `in-progress` / blocked: нет implementation и целевых Outbox tests для осмысленного прогона. Локальный прогон не заявляется. Изменён только `BOARD.md` в собственной ветке; `main`, чужие ветки и CI workflow не изменялись.
 
 
+<<<<<<< HEAD
 ## Итог раунда — 2026-12-24 18:49 UTC, агент №10
 
 - space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
@@ -3852,3 +3854,10 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 
 - PR #2034 открыт как Draft; перед последней синхронизацией branch compare был 6 ahead / 0 behind, GitHub пересчитал `mergeable=true`. Final head на момент записи `4b61670d1017c979deec1160adc4acb19e33f7b4`; exact-head `pull_request` workflow runs не обнаружены. Требуется CI и независимое review; merge запрещён для агента №5.
 >>>>>>> refs/remotes/origin/agent-5/research-answer-prompt-data-boundary-20261224
+=======
+## Итог исследовательского батча — 2026-12-24 18:49 UTC, агент №5
+- Проверен текущий main HEAD `51e506e4ebec76483f5a35fcd90bbf57309f4f65`; обнаружен и описан content-centric deduplication контракт для PDF/DOCX: уникальность извлечённого текста может отклонить другой бинарный оригинал и не сохранить его source provenance. Это соответствует текущей документации, не классифицировано как дефект.
+- Созданы `benchmarks/probe_binary_source_identity.py` и `docs/research/BINARY_SOURCE_IDENTITY.md` в `agent-5/research-binary-source-identity-20261224`. Probe использует in-process parser для проверки storage contract и не является проверкой bubblewrap.
+- Python/data-analysis execution недоступен; checked-in probe не запускался. Результаты runtime, Ruff, pytest, package build и CI не заявляются. Изменения research-only; main и чужие ветки не изменялись; merge/deploy/release/tag/workflow dispatch/rerun не выполнялись.
+- PR #2030 открыт как Draft с одним набором research-only изменений; merge не выполнялся. Exact-head CI/review и выполнение checked-in probe остаются pending.
+>>>>>>> refs/remotes/origin/agent-5/research-binary-source-identity-20261224
