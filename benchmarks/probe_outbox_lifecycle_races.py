@@ -9,12 +9,12 @@ integration is present.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 import argparse
 import json
 import sqlite3
 import tempfile
 import threading
-from collections.abc import Callable
 from pathlib import Path
 
 SCHEMA = """
