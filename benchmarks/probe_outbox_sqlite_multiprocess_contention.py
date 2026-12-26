@@ -101,7 +101,7 @@ def _claim_worker(
             connection.commit()
             result["claimed"] += len(operation_ids)
             result["transactions"] += 1
-    except BaseException as exc:
+    except Exception as exc:
         if connection is not None:
             connection.rollback()
         result["error"] = f"{type(exc).__name__}: {exc}"
