@@ -112,6 +112,15 @@ def _claim_worker(
 
 
 
+def _join_workers_until_deadline(
+    workers: list[multiprocessing.Process],
+    deadline: float,
+) -> None:
+    """Join all workers against one shared monotonic scenario deadline."""
+    for worker in workers:
+        worker.join(timeout=max(0.0, deadline - time.monotonic()))
+
+
 def _terminate_workers_with_escalation(
     workers: list[multiprocessing.Process],
     termination_grace_seconds: float = 2.0,
@@ -190,23 +199,20 @@ def run_scenario(
         for worker in workers:
             worker.start()
         deadline = started + 120
-        for worker in workers:
-            worker.join(timeout=max(0.0, deadline - time.monotonic()))
+        _join_workers_until_deadline(workers, deadline)
         elapsed = time.monotonic() - started
 
-        alive = _terminate_workers_with_escalation(workers)
-        if alive:
+        timed_out = [worker.name for worker in workers if worker.is_alive()]
+        survivors = _terminate_workers_with_escalation(workers)
+        if survivors:
             raise RuntimeError(
                 "workers remained alive after bounded TERM/KILL cleanup: "
-                f"{alive}"
+                f"{survivors}"
             )
-        timed_out = [
-            worker.name
-            for worker in workers
-            if worker.exitcode is None
-        ]
         if timed_out:
-            raise RuntimeError(f"workers exceeded 120-second scenario deadline: {timed_out}")
+            raise RuntimeError(
+                f"workers exceeded 120-second scenario deadline: {timed_out}"
+            )
         failed = [worker.exitcode for worker in workers if worker.exitcode != 0]
         if failed:
             raise RuntimeError(f"worker process exit codes: {failed}")
