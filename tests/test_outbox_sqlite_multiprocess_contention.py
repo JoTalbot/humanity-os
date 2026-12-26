@@ -109,6 +109,6 @@ def test_worker_deadline_is_shared_across_processes(monkeypatch: pytest.MonkeyPa
     workers = [FakeWorker(f"worker-{index}") for index in range(4)]
     monkeypatch.setattr(PROBE.time, "monotonic", lambda: now[0])
     PROBE._join_workers_until_deadline(workers, deadline=10.05)
-    assert sum(worker.timeouts for worker in workers, []) <= 0.0500001
+    assert sum(sum(worker.timeouts) for worker in workers) <= 0.0500001
     assert workers[0].timeouts[0] == pytest.approx(0.05)
     assert all(worker.timeouts[0] == 0 for worker in workers[1:])
