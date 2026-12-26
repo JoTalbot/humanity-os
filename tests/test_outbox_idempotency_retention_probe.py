@@ -65,7 +65,7 @@ def test_receiver_forget_policy_can_accept_key_again_after_expiry():
     first = receiver.accept("key-1", "digest-1", now=0)
     second = receiver.accept("key-1", "digest-1", now=10)
 
-    assert first == second
+    assert first != second
     assert receiver.lookup("key-1", 10) is not None
 
 
