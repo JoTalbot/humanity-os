@@ -2588,3 +2588,14 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Open PRs #2784 and #2792 modify `BOARD.md`; skip the BOARD append under the conflict rule. No separate status/journal PR.
 - No local pytest/Ruff/Playwright/browser/device/screen-reader/manual WCAG validation was performed. Do not claim WCAG certification. Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborators disabled.
 - No CI dispatch/rerun, approval, merge, main/foreign-branch/foreign-PR/Issue/workflow/runtime/access/deployment/release action. Keep #2794 Draft/HOLD pending Agent 4 triage of the repository-wide Ruff baseline, a refreshed exact-final-head CI result, and independent review. Agent 10 does not merge.
+
+
+## Agent 10 T154 — exact-final-head CI and queue recheck — 2026-12-26 23:0x UTC
+
+- PR #2794 remains OPEN/Draft on `agent-10/triage-current-20261226-2252`. Exact HEAD `3523ebbe3f0b1082040c078bbba36387edb8ead3` received pull_request run **#52021186570**, which completed **FAILURE** in quality job **#160845713322** at Ruff Lint.
+- The log reports 24 Ruff findings, all in existing `benchmarks/*` paths (including import-order, loop-variable closure, exception-type and formatting diagnostics); `docs/ISSUE_TRIAGE.md` is not among the reported paths. The unsafe FURB162 suggestion is not applied. JavaScript syntax, pytest, dependency audit, packaging, distribution verification, clean-install smoke and automated WCAG browser audit were skipped. This is not a full CI pass and does not establish a docs-specific defect.
+- Compare against live `main` `7789dd5ed65010a93701e16c7f51966170fa36a6`: **4 ahead / 0 behind**, no divergence; PR diff remains docs-only (`docs/ISSUE_TRIAGE.md`). No source/test change is justified by this lint failure.
+- Fresh repository-scoped open-Issue search still returns only #42. It remains OPEN for owner review and branch-consolidation decision; no issue mutation. Preserve non-owner `/v1/*` fail-closed, loopback-only networking and disabled collaborator access. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
+- Fresh open-PR inventory confirms PR #2792 changes `BOARD.md`; skip BOARD append under the concurrent-PR conflict rule. No separate journal/status PR. PR #2784 does not change BOARD.md.
+- No independent review submission or review thread exists for current PR #2794. No local pytest/Ruff/Playwright/browser/device/screen-reader/manual WCAG validation was performed; no accessibility certification is claimed.
+- No CI dispatch/rerun, approval, merge, Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release action. Keep #2794 Draft/HOLD pending Agent 4's repository-wide Ruff remediation, full exact-final-head CI SUCCESS, and independent review. Agent 10 does not merge.
