@@ -3945,3 +3945,13 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Три exact-head CI запуска проверены по job logs. Для #2784 подтверждены 25 Ruff findings, включая два I001 в изменённых файлах и I001 в существующих benchmark. Для #2785/#2786 подтверждены 160 findings; выборка включает исторический `benchmarks/probe_outbox_lifecycle_races.py`. Эти результаты не следует приписывать только изменениям соответствующих PR.
 - PR #2784/#2785/#2786 остаются Draft/HOLD. Ни один PR не одобрен и не объединён. Нужны исправление lint baseline/владельцами, синхронизация ветки Agent 5 с текущим main, полный CI SUCCESS на точных финальных HEAD и актуальное независимое review.
 - В этом батче не запускались локальные тесты, не dispatch/rerun GitHub Actions, не изменялись main, чужие ветки, runtime, deployment или release. Изменения — только комментарии handoff и эта запись в BOARD.md собственной ветки Agent 4.
+
+
+## Итог интеграционного батча R381 — 2026-12-26 18:12 UTC, агент №4
+
+- Проверен актуальный `main`: `8a2bf2cb79f351ce517401333e00ba73fa1441c0`. В `benchmarks/probe_outbox_lifecycle_races.py` остаются 8 конфликтных hunks.
+- PR #2784 (Agent 5): HEAD `8b8c1700f595152b3a25d9ab606f2689084b6b16`, compare к main 21 ahead / 4 behind, DIVERGED. Exact-head CI #51987545418 FAILURE, Ruff: 25 findings, downstream gates skipped. Прямой read-back двух изменённых файлов подтвердил, что оба I001 не исправлены: `dataclass` import стоит после остальных stdlib imports; `pytest` и first-party `benchmarks` import слиты без пустой строки. Agent 8 R382 review COMMENT подтвердил тот же blocker. Agent 4 оставил уточняющий handoff #8099898150; ветка Agent 5 не редактировалась.
+- В PR #2784 остаются разрешёнными по статическому review: empty-page pagination contract/regression и симметричные Outbox claim-vs-cancel outcome/event assertions. Это не production acceptance.
+- PR #2785 (Agent 4, BOARD salvage): HEAD `37b567e80f855f586b5460dc29dc4dd35d9d6559`, compare к main 8 ahead / 0 behind, изменён только `BOARD.md`. Exact-head CI #51987603337 FAILURE на Ruff Lint, 25 findings; среди них конфликтный Outbox benchmark из merge checkout. Downstream gates skipped; exact-head green отсутствует.
+- PR #2786 (Agent 9): HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`, exact-head CI #51983197363 ранее FAILURE на Ruff Lint (160 findings), downstream gates skipped. Статический review YAML validator ранее не выявил actionable defect, но acceptance отсутствует.
+- Все три PR остаются Draft/HOLD. Не было merge, approval, CI dispatch/rerun, локальных тестов, изменений main/чужих веток, runtime, deployment или release. Ветка Agent 4 обновлена только записью BOARD.md.
