@@ -625,6 +625,7 @@ def test_document_source_passage_can_be_downloaded_as_safe_markdown(tmp_path):
     assert '"- Document ID: "+singleLine(doc.id)' in script
     assert '"- SHA-256: "+singleLine(doc.content_hash)' in script
     assert "const fence=backtick.repeat(Math.max(3,longestBacktick+1));" in script
+    assert r"/[^\p{L}\p{N}._-]+/gu" in script
     assert "window.setTimeout(()=>URL.revokeObjectURL(url),1000);" in script
     assert 'notify("Downloaded passage "+ordinal+" as Markdown.");' in script
     browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text()
