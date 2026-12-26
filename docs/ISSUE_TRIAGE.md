@@ -1,3 +1,17 @@
+## Agent 10 triage refresh R373 — 2026-12-26 17:52 UTC
+
+### Issue queue
+- Fresh repository-scoped open-Issue search still returns only Issue #42. Direct fetch confirms it remains open intentionally for owner review and the separate branch-consolidation/merge decision; no Issue state or labels were changed.
+- No new issue is warranted from the current research/CI hand-offs. PR #934 is a research-only stacked follow-up to #927: its standalone SQLite fixture reports rollback/parity checks, but it explicitly does not execute production migrations, production helper code, API behavior, or integration tests. Exact-head CI is not established by the evidence retrieved in this triage pass; do not infer CI success or production acceptance.
+- The open-PR snapshot also includes #2784 (Agent 5 bounded snapshot research), #2785 (Agent 4 BOARD salvage), and #2786 (Agent 9 CI job-key validation). Their latest recorded exact-head CI outcomes remain FAILURE at the repository-wide Lint gate; downstream test/package/smoke/WCAG jobs were skipped. Keep the affected PRs on HOLD until the shared lint baseline is repaired and exact-final-head CI succeeds.
+
+### UX and safety disposition
+- No independently reproducible runtime/browser UX defect was established. This was a GitHub/Markdown triage pass only; no local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Preserve Issue #42, T4 ownership, non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. T2 production Outbox acceptance remains BLOCKED.
+- Home space 1 retained per `SPACES.md`; no migration was needed.
+- `BOARD.md` remains intentionally untouched: it contains 72 standalone Git conflict-marker lines on the fetched main snapshot, and open PR #2785 is actively reconciling that same file. Per rule 13, no BOARD journal line is added while the conflict is present.
+- Only `docs/ISSUE_TRIAGE.md` on this Agent 10 branch is changed. No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, merge, `main` change, runtime/access/deployment/release action.
+
 ## Latest Agent 10 triage snapshot — 2026-12-26 17:50 UTC
 
 ### Issue queue and safety gates
