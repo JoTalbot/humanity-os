@@ -62,6 +62,10 @@ def initialize(sender_path: str | Path, receiver_path: str | Path) -> None:
                 payload_digest TEXT NOT NULL,
                 receipt TEXT NOT NULL
             );
+            CREATE TRIGGER receipts_no_update BEFORE UPDATE ON receipts
+            BEGIN SELECT RAISE(ABORT, 'receiver receipts are immutable'); END;
+            CREATE TRIGGER receipts_no_delete BEFORE DELETE ON receipts
+            BEGIN SELECT RAISE(ABORT, 'receiver receipts are immutable'); END;
         """)
 
 
