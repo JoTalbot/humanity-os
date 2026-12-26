@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib
 import pathlib
 import sys
 
@@ -11,7 +12,7 @@ PROBE_PATH = (
     / "probe_outbox_sqlite_multiprocess_contention.py"
 )
 sys.path.insert(0, str(PROBE_PATH.parent))
-import probe_outbox_sqlite_multiprocess_contention as PROBE
+PROBE = importlib.import_module("probe_outbox_sqlite_multiprocess_contention")
 
 
 def test_multiprocess_claims_are_unique_and_durable() -> None:
