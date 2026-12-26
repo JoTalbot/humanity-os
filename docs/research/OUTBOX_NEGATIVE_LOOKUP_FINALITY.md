@@ -39,7 +39,8 @@ Only the `proven_not_applied` state permits a retry with the **same persisted id
 |---|---|---|
 | Exact receipt | `delivered_reconciled` | No |
 | Conflicting receipt | `receipt_conflict` | No |
-| Lookup unavailable | `lookup_unavailable` | No |\n| Lookup unauthenticated or wrong provider scope | `lookup_unauthenticated` / `lookup_scope_mismatch` | No |
+| Lookup unavailable | `lookup_unavailable` | No |
+| Lookup unauthenticated or wrong provider scope | `lookup_unauthenticated` / `lookup_scope_mismatch` | No |
 | Negative lookup, consistency unknown | `negative_not_authoritative` | No |
 | Negative lookup before finality horizon | `negative_not_final` | No |
 | Negative lookup at/after possible receipt expiry | `negative_after_retention` | No |
