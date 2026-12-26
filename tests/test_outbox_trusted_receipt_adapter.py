@@ -118,6 +118,36 @@ def test_authenticated_but_wrong_envelope_digest_is_rejected(setup):
     assert adapter.reconcile("op-1", "receipt-1").state == "receipt_payload_mismatch"
 
 
+def test_non_ascii_signature_fails_closed(setup):
+    _, store, envelope_bytes, adapter = setup
+    body, _ = probe.make_receipt(
+        receipt_id="receipt-1",
+        operation_id="op-1",
+        idempotency_key="idem-1",
+        scope_fingerprint="scope-1",
+        envelope=envelope_bytes,
+        provider_key=b"test-only-provider-signing-key",
+    )
+    store.append_receipt("receipt-1", body, "é" * 64)
+    assert adapter.reconcile("op-1", "receipt-1").state == "receipt_authentication_failed"
+
+
+def test_signed_receipt_with_non_string_outcome_fails_closed(setup):
+    key, store, envelope_bytes, adapter = setup
+    body = probe.canonical_json(
+        {
+            "receipt_id": "receipt-1",
+            "operation_id": "op-1",
+            "idempotency_key": "idem-1",
+            "scope_fingerprint": "scope-1",
+            "envelope_sha256": probe.digest(envelope_bytes),
+            "outcome": ["accepted"],
+        }
+    )
+    store.append_receipt("receipt-1", body, probe.sign_provider_receipt(body, key))
+    assert adapter.reconcile("op-1", "receipt-1").state == "receipt_outcome_unknown"
+
+
 def test_noncanonical_signed_receipt_is_rejected(setup):
     key, store, _, adapter = setup
     body = b'{"receipt_id":"receipt-1", "operation_id":"op-1"}'
