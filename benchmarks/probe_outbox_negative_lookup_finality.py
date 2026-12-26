@@ -202,8 +202,12 @@ def run_scenarios() -> None:
             "result": "exact_receipt",
             "expected_envelope_sha256": "a" * 64,
             "observed_receipt_sha256": "a" * 64,
-            "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
-            "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
+            "expected_envelope_digest_source": (
+                DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+            ),
+            "observed_receipt_digest_source": (
+                DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+            ),
         })
     ).state == "delivered_reconciled"
     assert not classify_lookup(
