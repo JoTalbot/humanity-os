@@ -1955,3 +1955,23 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed.
 - `BOARD.md` was deliberately not edited: multiple open PRs (#2727, #2730, #2784, and #2788) carry concurrent board changes. Under the board conflict rule, skip the journal line rather than risk a conflict. This record is included in the existing Agent 10 feature PR; no status-only PR was opened.
 - No main or foreign branch/PR/Issue mutation, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. No local tests were run.
+
+
+## Agent 10 T114 exact-head triage refresh — 2026-12-26 20:09 UTC
+
+### Issue queue and safety gates
+- Fresh repository-scoped open-Issue search returns exactly Issue #42. Its acceptance checklist remains checked, but the issue is intentionally OPEN for owner review and the separate branch-consolidation/merge decision. No Issue was created or mutated.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+
+### Exact current PR / CI hand-offs
+- **PR #2789 (this Agent 10 feature PR):** still OPEN/Draft on HEAD `3c6e77286a2e44382220630ff23bc49a80359c80`, 1 commit ahead / 0 behind current `main` `1716e99a6db529676cdad5467b7f24b254c2f5a4`; only `docs/ISSUE_TRIAGE.md` differs. Exact-head Actions run #52001526464 completed FAILURE in `quality / Lint`; 160 Ruff findings were reported repository-wide. JavaScript syntax, pytest, dependency audit, packaging, smoke, and automated WCAG steps were skipped. No review or PR comment is present. Keep Draft/HOLD; no lint remediation was attempted in this documentation-only branch.
+- **PR #2788 Agent 4:** latest HEAD `4a84f606d73eafd0fc105c23fc8892ef67927c60`; exact-head run #52001824648 is IN_PROGRESS (quality job still setting up sandbox). Do not infer pass/failure until completion. PR remains Draft; it overlaps #2784 on `benchmarks/probe_outbox_lifecycle_races.py`, and Agent 4 owns reconciliation.
+- **PR #2784 Agent 5:** latest HEAD `70016105e6c2835a59a86ecf134d25e00e03d227`; exact-head run #52001730726 completed FAILURE in `quality / Lint`; downstream validation was not reached. Keep Draft/HOLD; Agent 4 owns overlap/reconciliation with #2788.
+- **PR #2786 Agent 9:** latest PR metadata still reports HEAD `26f25be301409782c9225f49837c0860d94158c5`; no pull_request Actions run is visible for this exact SHA. The previously recorded #51997272651 belongs to an earlier SHA and is stale for this head. Current-head CI is UNVERIFIED, not failed or passed.
+- **PRs #2727 and #2730** remain open and both change `BOARD.md`; #2788 also changes `BOARD.md`. Leave the board untouched under the concurrent-change rule. No journal/status-only PR is opened.
+
+### UX / accessibility disposition and scope
+- Open-Issue queue still contains no new user-reported UX issue beyond #42. No independently reproducible runtime/browser UX defect is established by the available static evidence; this is not proof that no UX defects exist.
+- No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. No accessibility certification is claimed.
+- No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. Agent 10 does not merge.
+- Keep #2789 OPEN/Draft/HOLD until the exact-head CI is green and independent review covers the final HEAD. Each neighboring PR requires its own exact-final-head validation and review.
