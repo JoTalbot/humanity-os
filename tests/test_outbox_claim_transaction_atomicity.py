@@ -1,3 +1,4 @@
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
@@ -29,7 +30,7 @@ def test_exact_concurrent_redelivery_has_one_acceptance(tmp_path: Path) -> None:
 def test_conflicting_event_id_race_has_one_winner(tmp_path: Path) -> None:
     database = tmp_path / "claims.sqlite"
     initialize(database)
-    results = race(database, 12, lambda i: envelope(digest=str(i) * 64))
+    results = race(database, 12, lambda i: envelope(digest=f"{i:064x}"))
     assert results.count("accepted") == 1
     assert results.count("event_equivocation") == 11
 
@@ -58,9 +59,9 @@ def test_identity_survives_connection_reopen(tmp_path: Path) -> None:
     assert claim(database, envelope(digest="b" * 64)) == "event_equivocation"
     assert claim(database, envelope(event_id="evt-2")) == "attempt_already_bound"
 
- 
+
+
 def test_noncanonical_or_malformed_payload_digests_fail_closed(tmp_path: Path) -> None:
-    import sqlite3
 
     database = tmp_path / "claims.sqlite"
     initialize(database)
@@ -74,8 +75,6 @@ def test_noncanonical_or_malformed_payload_digests_fail_closed(tmp_path: Path) -
 def test_lone_surrogates_in_all_envelope_strings_fail_before_fingerprint(
     tmp_path: Path,
 ) -> None:
-    import sqlite3
-
     database = tmp_path / "claims.sqlite"
     initialize(database)
     malformed = (
