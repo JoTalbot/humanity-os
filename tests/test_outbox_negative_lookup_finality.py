@@ -32,6 +32,8 @@ def evidence() -> LookupEvidence:
         queried_idempotency_key="idem-001",
         persisted_scope_fingerprint="sha256:scope-a",
         lookup_scope_fingerprint="sha256:scope-a",
+        expected_envelope_digest=None,
+        observed_receipt_digest=None,
         consistency=Consistency.BOUNDED_STALENESS,
         age_lower_bound_seconds=20,
         age_upper_bound_seconds=25,
@@ -109,6 +111,8 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
             **{
                 **evidence.__dict__,
                 "result": "exact_receipt",
+                "expected_envelope_digest": "a" * 64,
+                "observed_receipt_digest": "a" * 64,
                 "consistency": Consistency.UNKNOWN,
                 "minimum_receipt_retention_seconds": None,
             }
@@ -210,3 +214,34 @@ def test_positive_receipt_still_requires_exact_key_and_scope_binding(
     )
     assert decision.state == "lookup_key_mismatch"
     assert not decision.may_replay_same_key
+
+
+@pytest.mark.parametrize(
+    ("expected_digest", "observed_digest", "expected_state"),
+    [
+        ("a" * 64, "a" * 64, "delivered_reconciled"),
+        ("a" * 64, "b" * 64, "receipt_digest_mismatch"),
+        (None, "a" * 64, "receipt_digest_unverified"),
+        ("A" * 64, "A" * 64, "receipt_digest_unverified"),
+        ("not-a-digest", "not-a-digest", "receipt_digest_unverified"),
+    ],
+)
+def test_exact_receipt_requires_matching_canonical_envelope_digest(
+    evidence: LookupEvidence,
+    expected_digest: str | None,
+    observed_digest: str | None,
+    expected_state: str,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_digest": expected_digest,
+                "observed_receipt_digest": observed_digest,
+            }
+        )
+    )
+    assert decision.state == expected_state
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required is (expected_state != "delivered_reconciled")
