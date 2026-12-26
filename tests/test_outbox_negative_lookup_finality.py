@@ -83,7 +83,6 @@ def test_missing_receipt_retention_never_authorizes_replay(evidence: LookupEvide
 @pytest.mark.parametrize(
     ("result", "expected"),
     [
-        ("exact_receipt", "delivered_reconciled"),
         ("conflicting_receipt", "receipt_conflict"),
         ("unavailable", "lookup_unavailable"),
     ],
@@ -111,9 +110,62 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
             }
         )
     )
-    assert decision.state == "delivered_reconciled"
+    assert decision.state == "receipt_unverified"
     assert not decision.may_replay_same_key
-    assert not decision.manual_review_required
+    assert decision.manual_review_required
+
+
+@pytest.mark.parametrize(
+    ("expected_digest", "observed_digest", "expected_state"),
+    [
+        (None, "a" * 64, "receipt_unverified"),
+        ("a" * 64, None, "receipt_unverified"),
+        ("a" * 64, "b" * 64, "receipt_payload_mismatch"),
+        ("not-a-sha256", "not-a-sha256", "receipt_unverified"),
+    ],
+)
+def test_exact_receipt_rejects_missing_malformed_or_mismatching_digests(
+    evidence: LookupEvidence,
+    expected_digest: str | None,
+    observed_digest: str | None,
+    expected_state: str,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "consistency": Consistency.UNKNOWN,
+                "minimum_receipt_retention_seconds": None,
+                "expected_envelope_sha256": expected_digest,
+                "observed_receipt_sha256": observed_digest,
+            }
+        )
+    )
+    assert decision.state == expected_state
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
+
+
+def test_caller_controlled_matching_digests_do_not_reconcile_receipt(
+    evidence: LookupEvidence,
+) -> None:
+    # An attacker/caller can populate both ordinary dataclass fields with any
+    # matching 64-hex value. The probe has no trusted adapter or byte provenance.
+    arbitrary_digest = "a" * 64
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_sha256": arbitrary_digest,
+                "observed_receipt_sha256": arbitrary_digest,
+            }
+        )
+    )
+    assert decision.state == "receipt_digest_match_unverified"
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
 
 
 def test_conflicting_receipt_is_not_gated_by_negative_consistency(
