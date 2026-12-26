@@ -1531,7 +1531,8 @@ async function verifyAgentRunHistoryExport() {
         payload.count !== 1 || !Array.isArray(payload.runs) || payload.runs.length !== 1 ||
         Object.keys(payload.runs[0]).sort().join(",") !== expectedKeys.join(",") ||
         payload.runs[0].id !== fixture.id || payload.runs[0].agent_id !== fixture.agent_id ||
-        payload.runs[0].tool_name !== fixture.tool_name ||
+        payload.runs[0].tool_name !== fixture.tool_name || payload.runs[0].status !== fixture.status ||
+        payload.runs[0].started_at !== fixture.started_at || payload.runs[0].error_code !== fixture.error_code ||
         JSON.stringify(payload).includes("PRIVATE_")) {
       throw new Error("Agent run history export leaked non-metadata fields or changed the declared snapshot.");
     }
