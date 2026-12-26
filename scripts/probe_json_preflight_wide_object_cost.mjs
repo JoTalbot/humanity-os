@@ -3,12 +3,12 @@ import { performance } from "node:perf_hooks";
 
 const MAX_BYTES = 1_048_576;
 const LITERAL = /(true|false|null)/y;
-const NUMBER = /-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/y;
+const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
 function scan(s) {
   let i = 0;
   const ws = () => {
-    while (/[\\t\\n\\r ]/.test(s[i] ?? "")) i++;
+    while (/[\t\n\r ]/.test(s[i] ?? "")) i++;
   };
   const fail = (message) => {
     throw new SyntaxError(message);
@@ -23,7 +23,7 @@ function scan(s) {
         i++;
         return JSON.parse(s.slice(start, i));
       }
-      if (s[i] === "\\\\") {
+      if (s[i] === "\\") {
         i += 2;
         continue;
       }
