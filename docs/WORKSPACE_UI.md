@@ -150,3 +150,7 @@ The source viewer offers **Download extracted text** when indexed chunks are ava
 ## Sorting the current Notes page
 
 The Notes list can be sorted locally by title (A–Z or Z–A) or knowledge kind while preserving the default recent-first server order as the reset option. Sorting only rearranges the current page of up to 30 records already returned for the active search; it does not fetch more records, alter the cursor, change the server's search/ranking semantics, or claim to sort the complete workspace. Changing workspaces clears the rendered page and resets sorting to recent order. The browser regression verifies each order and confirms that sort changes issue no additional API requests.
+
+## Filtering Notes by visibility
+
+The Notes list can be filtered by Private, Shared, or Public visibility, or reset to All visibility levels. This filter is strictly local to the currently loaded page of up to 30 records; it does not change permissions, query the server, alter pagination, or fetch hidden records. The visible count distinguishes the filtered records from the number loaded. Changing workspaces clears the page and resets visibility to All. The browser regression covers each visibility value and confirms that filter changes issue no additional API requests.
