@@ -25,10 +25,8 @@ def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cases", type=int, default=6)
+    parser.add_argument("--cases", type=int, choices=range(1, 7), default=6)
     args = parser.parse_args()
-    if not 1 <= args.cases <= 100:
-        raise ValueError("cases must be in [1, 100]")
     samples = [
         '{"a":1}',
         '{"a":1,"a":2}',
