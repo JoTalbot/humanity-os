@@ -412,9 +412,9 @@ if (process.argv.includes("--memory")) {
 if (process.argv.includes("--list-workloads")) {
   process.stdout.write(JSON.stringify({
     workloads: [...cases, ...duplicateCases].map(({ name, object_member_count, max_key_utf16_units, total_key_utf16_units, expected_duplicate = false, duplicate_position = null }) => ({
-      duplicate_position_fixtures: duplicateCases.length * 4,
       name, object_member_count, max_key_utf16_units, total_key_utf16_units, expected_duplicate, duplicate_position,
     })),
+    duplicate_position_fixtures: duplicateCases.length * 4,
   }, null, 2) + "\n");
   process.exit(0);
 }
