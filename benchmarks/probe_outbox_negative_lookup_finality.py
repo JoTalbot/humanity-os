@@ -2,18 +2,23 @@
 
 Synthetic, dependency-free policy probe. It never contacts a provider or production store.
 """
+
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
 from enum import StrEnum
 
+"""Model when a receiver's negative lookup is final enough to permit retry.
+
+Synthetic, dependency-free policy probe. It never contacts a provider or
+production store.
+"""
 
 class Consistency(StrEnum):
     LINEARIZABLE = "linearizable"
     BOUNDED_STALENESS = "bounded_staleness"
     UNKNOWN = "unknown"
-
 
 @dataclass(frozen=True)
 class LookupEvidence:
@@ -34,7 +39,6 @@ class LookupEvidence:
     expected_envelope_sha256: str | None = None
     observed_receipt_sha256: str | None = None
 
-
 @dataclass(frozen=True)
 class Decision:
     state: str
@@ -42,13 +46,11 @@ class Decision:
     manual_review_required: bool
     finality_horizon_seconds: int | None
 
-
 def _require_duration(name: str, value: int) -> None:
     if not isinstance(value, int) or isinstance(value, bool):
         raise TypeError(f"{name} must be an integer")
     if value < 0:
         raise ValueError(f"{name} cannot be negative")
-
 
 def classify_lookup(evidence: LookupEvidence) -> Decision:
     """Fail closed unless a negative lookup is authoritative, final, and unexpired."""
@@ -151,7 +153,6 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
 
     return Decision("proven_not_applied", True, False, finality_horizon)
 
-
 def run_scenarios() -> None:
     base = LookupEvidence(
         result="not_found",
@@ -219,13 +220,11 @@ def run_scenarios() -> None:
         })
     ).may_replay_same_key
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
     run_scenarios()
     print("PASS: negative lookup finality, retention and fail-closed scenarios")
-
 
 if __name__ == "__main__":
     main()
