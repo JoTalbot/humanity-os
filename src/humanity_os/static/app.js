@@ -179,7 +179,7 @@ function renderNotesPage(){
  if(sort==="title-asc")items.sort(byTitle);
  else if(sort==="title-desc")items.sort((a,b)=>byTitle(b,a));
  else if(sort==="kind-asc")items.sort(byKind);
- $("#note-count").textContent=items.length+" visible · "+notesPageItems.length+" loaded";
+ $("#notes-count").textContent=items.length+" visible · "+notesPageItems.length+" loaded";
  renderList($("#notes-list"),items,"No matching notes.",note=>{
   const card=itemCard(note.title,note.content,note.kind+" · "+note.visibility+" · revision "+note.revision+" · "+note.id);
   const actions=element("div","item-actions");
@@ -214,7 +214,7 @@ async function loadNotes(){
  if(!isCurrent())return;
  const items=result.items||[];
  notesNextCursor=result.next_cursor||null;
- $("#note-count").textContent=items.length+" shown";
+ $("#notes-count").textContent=items.length+" shown";
  $("#notes-page").textContent="Page "+page;
  $("#notes-prev").disabled=page===1;
  $("#notes-next").disabled=!notesNextCursor;
