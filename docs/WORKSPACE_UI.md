@@ -145,3 +145,8 @@ The source viewer provides **Copy document reference** independently of passage 
 ## Downloading verified extracted text
 
 The source viewer offers **Download extracted text** when indexed chunks are available. The action reconstructs the complete text in Unicode code-point order, checks chunk ordinals, declared chunk count, contiguous coverage and overlapping characters, then verifies the UTF-8 bytes against the document SHA-256 before creating a plain-text download. Missing, malformed, conflicting, incomplete or hash-mismatched content fails closed without producing a file. The filename is reduced to a safe final path component and receives an `.extracted.txt` suffix. Pending verification is discarded if the selected workspace or authentication session changes. This is a download of the indexed extracted text, not the original PDF/DOCX bytes; use **Download original** for the uploaded source.
+
+
+## Sorting the current Notes page
+
+The Notes list can be sorted locally by title (A–Z or Z–A) or knowledge kind while preserving the default recent-first server order as the reset option. Sorting only rearranges the current page of up to 30 records already returned for the active search; it does not fetch more records, alter the cursor, change the server's search/ranking semantics, or claim to sort the complete workspace. Changing workspaces clears the rendered page and resets sorting to recent order. The browser regression verifies each order and confirms that sort changes issue no additional API requests.

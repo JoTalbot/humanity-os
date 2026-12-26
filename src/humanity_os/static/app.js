@@ -6,7 +6,7 @@ function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -169,7 +169,31 @@ async function exportNotesAsMarkdown(){
  }catch(error){notify(error.message||"Could not export notes.",true);}
  finally{button.disabled=false;}
 }
-let notesQuery=null;let notesCursorStack=[null];let notesNextCursor=null;let notesLoadGeneration=0;
+let notesQuery=null;let notesCursorStack=[null];let notesNextCursor=null;let notesLoadGeneration=0;let notesPageItems=[];
+function renderNotesPage(){
+ const sort=$("#note-sort").value;
+ const items=notesPageItems.slice();
+ const byTitle=(a,b)=>String(a.title||"").localeCompare(String(b.title||""),undefined,{numeric:true,sensitivity:"base"});
+ const byKind=(a,b)=>String(a.kind||"").localeCompare(String(b.kind||""),undefined,{numeric:true,sensitivity:"base"})||byTitle(a,b);
+ if(sort==="title-asc")items.sort(byTitle);
+ else if(sort==="title-desc")items.sort((a,b)=>byTitle(b,a));
+ else if(sort==="kind-asc")items.sort(byKind);
+ renderList($("#notes-list"),items,"No matching notes.",note=>{
+  const card=itemCard(note.title,note.content,note.kind+" · "+note.visibility+" · revision "+note.revision+" · "+note.id);
+  const actions=element("div","item-actions");
+  actions.append(actionButton("Copy note",()=>copyNoteContent(note)));
+  actions.append(actionButton("Download Markdown",()=>downloadNoteAsMarkdown(note)));
+  actions.append(actionButton("Edit",()=>openNoteEditor(note)));
+  actions.append(actionButton("History",()=>openNoteHistory(note.id)));
+  actions.append(actionButton("Delete",async()=>{
+   if(!window.confirm("Permanently delete this knowledge record? Its immutable revision history will be removed with it."))return;
+   try{await api("/v1/knowledge/"+encodeURIComponent(note.id),{method:"DELETE"});invalidateNoteHistory();notify("Knowledge record deleted.");$("#note-editor").classList.add("hidden");$("#note-history-panel").classList.add("hidden");await loadNotes();}
+   catch(error){notify(error.message,true);}
+  },true));
+  card.append(actions);
+  return card;
+ });
+}
 async function loadNotes(){
  const query=$("#note-search").value.trim();
  if(query!==notesQuery){notesQuery=query;notesCursorStack=[null];}
@@ -192,21 +216,8 @@ async function loadNotes(){
  $("#notes-page").textContent="Page "+page;
  $("#notes-prev").disabled=page===1;
  $("#notes-next").disabled=!notesNextCursor;
- renderList($("#notes-list"),items,"No matching notes.",note=>{
-  const card=itemCard(note.title,note.content,note.kind+" · "+note.visibility+" · revision "+note.revision+" · "+note.id);
-  const actions=element("div","item-actions");
-  actions.append(actionButton("Copy note",()=>copyNoteContent(note)));
-  actions.append(actionButton("Download Markdown",()=>downloadNoteAsMarkdown(note)));
-  actions.append(actionButton("Edit",()=>openNoteEditor(note)));
-  actions.append(actionButton("History",()=>openNoteHistory(note.id)));
-  actions.append(actionButton("Delete",async()=>{
-   if(!window.confirm("Permanently delete this knowledge record? Its immutable revision history will be removed with it."))return;
-   try{await api("/v1/knowledge/"+encodeURIComponent(note.id),{method:"DELETE"});invalidateNoteHistory();notify("Knowledge record deleted.");$("#note-editor").classList.add("hidden");$("#note-history-panel").classList.add("hidden");await loadNotes();}
-   catch(error){notify(error.message,true);}
-  },true));
-  card.append(actions);
-  return card;
- });
+ notesPageItems=items;
+ renderNotesPage();
  if(page===1)renderList($("#overview-notes"),items.slice(0,4),"No notes yet.",note=>itemCard(note.title,note.content.slice(0,160),note.kind+" · "+note.id));
 }
 function openNoteEditor(note){invalidateNoteHistory();$("#note-editor-title").textContent="Edit knowledge record";$("#note-edit-id").value=note.id;$("#note-edit-kind").value=note.kind;$("#note-edit-title").value=note.title;$("#note-edit-content").value=note.content;$("#note-edit-visibility").value=note.visibility;$("#note-editor").classList.remove("hidden");$("#note-history-panel").classList.add("hidden");$("#note-editor").scrollIntoView({behavior:"auto",block:"start"});$("#note-edit-title").focus();}
@@ -729,6 +740,7 @@ $("#note-edit-cancel").addEventListener("click",()=>$("#note-editor").classList.
 $("#note-history-close").addEventListener("click",()=>{invalidateNoteHistory();$("#note-history-panel").classList.add("hidden");});
 $("#note-history-filter").addEventListener("input",renderNoteHistory);
 $("#note-search").addEventListener("input",()=>{$("#clear-note-search").disabled=!$("#note-search").value;window.clearTimeout(statusTimeout);statusTimeout=window.setTimeout(()=>loadNotes().catch(error=>notify(error.message,true)),220);});
+$("#note-sort").addEventListener("change",renderNotesPage);
 $("#clear-note-search").addEventListener("click",()=>{$("#note-search").value="";notesCursorStack=[null];notesQuery=null;$("#note-search").dispatchEvent(new Event("input",{bubbles:true}));$("#note-search").focus();});
 $("#export-notes").addEventListener("click",()=>exportNotesAsMarkdown());
 $("#refresh-notes").addEventListener("click",()=>loadNotes().catch(error=>notify(error.message,true)));

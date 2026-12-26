@@ -1092,6 +1092,47 @@ async function verifyNotesSearchRace() {
 }
 
 
+async function verifyNotesLocalSorting() {
+  await page.locator('[data-tab="notes"]').click();
+  const captured = [];
+  await page.route("**/v1/knowledge?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("q") !== "sort-fixture") return route.continue();
+    captured.push(url.searchParams.get("q"));
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [
+          { id: "note-z", title: "Zulu note", content: "Zulu body", kind: "procedure", visibility: "private", revision: 1 },
+          { id: "note-a", title: "Alpha note", content: "Alpha body", kind: "claim", visibility: "private", revision: 1 },
+          { id: "note-b", title: "Beta note", content: "Beta body", kind: "observation", visibility: "private", revision: 1 }
+        ],
+        next_cursor: null
+      })
+    });
+  });
+  await page.locator("#note-search").fill("sort-fixture");
+  await page.locator("#notes-list").getByText("Zulu note", { exact: true }).waitFor();
+  const titles = async () => page.locator("#notes-list article .item-title").allTextContents();
+  const sort = page.locator("#note-sort");
+  await sort.selectOption("title-asc");
+  let values = await titles();
+  if (values[0] !== "Alpha note" || values[1] !== "Beta note" || values[2] !== "Zulu note") throw new Error("Notes title A-Z sort returned an unexpected order.");
+  await sort.selectOption("title-desc");
+  values = await titles();
+  if (values[0] !== "Zulu note" || values[1] !== "Beta note" || values[2] !== "Alpha note") throw new Error("Notes title Z-A sort returned an unexpected order.");
+  await sort.selectOption("kind-asc");
+  values = await titles();
+  if (values[0] !== "Alpha note" || values[1] !== "Beta note" || values[2] !== "Zulu note") throw new Error("Notes kind sort returned an unexpected order.");
+  await sort.selectOption("recent");
+  values = await titles();
+  if (values[0] !== "Zulu note" || values[1] !== "Alpha note" || values[2] !== "Beta note") throw new Error("Resetting Notes sort did not preserve server order.");
+  if (captured.length !== 1) throw new Error("Changing Notes sort issued additional network requests.");
+  await page.unroute("**/v1/knowledge?*");
+  console.log("Browser Notes sort regression passed: title ascending/descending, kind order, recent-order reset, and local-only sorting.");
+}
+
 async function verifyNotesBulkExport() {
   const filteredNotesResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
@@ -1474,6 +1515,7 @@ try {
   await verifyNotesSearchShortcut();
   await verifyNotesSearchClear();
   await verifyNotesSearchRace();
+  await verifyNotesLocalSorting();
   await verifyNotesHistoryRace();
   await verifyNotesHistoryFilter();
   await verifyDocumentLibraryFilters();
