@@ -243,17 +243,13 @@ def estimate_work(
     size_mode_count: int, outer: int, bootstrap: int,
 ) -> int:
     # Work units: row visits, beta-binomial likelihood evaluations, beta-CDF
-    # evaluations, and continued-fraction loop iterations. Worst-case row
-    # count is 16G; each outer sample evaluates four beta quantiles (two
-    # Clopper-Pearson and two Jeffreys endpoints), each with 64 CDF bisections.
-    # Each CDF can execute at most 2 * 200 continued-fraction iterations.
+    # evaluations. Worst-case row count is 16G; each outer sample evaluates
+    # four beta quantiles (two Clopper-Pearson and two Jeffreys endpoints),
+    # each with 64 CDF bisections. One complete regularized-beta CDF call is
+    # one work unit; its continued fraction is bounded by two 200-step loops.
     grid_evaluations = len(MU_GRID) * (len(LOW_RHO_PRIOR) + len(BROAD_RHO_PRIOR))
     beta_cdf_evaluations = BETA_QUANTILE_COUNT * BETA_BISECTION_STEPS
-    beta_fraction_iterations = beta_cdf_evaluations * BETA_FRACTION_MAX_STEPS
-    per_group = (
-        16 + bootstrap * 17 + grid_evaluations
-        + beta_cdf_evaluations + beta_fraction_iterations
-    )
+    per_group = 16 + bootstrap * 17 + grid_evaluations + beta_cdf_evaluations
     return (
         sum(groups) * prevalence_count * icc_count
         * size_mode_count * outer * per_group
