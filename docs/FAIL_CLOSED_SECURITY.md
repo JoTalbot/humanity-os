@@ -489,3 +489,32 @@ variants, or cross-resource relationships. T4 remains in progress. Preserve
 the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled
 collaborator access. Automated axe results are not manual WCAG 2.2 AA
 conformance certification; manual review remains deferred.
+
+
+## KnowledgeStore reads require intact authorship migration history — 2026-12-26
+
+KnowledgeStore record reads, paginated list reads, and revision-history reads
+must not infer authorship integrity from the presence of the
+`resource_authorship` table alone. A damaged workspace-era migration ledger
+can retain that table while losing or renaming the exact version-5
+`resource_authorship_registry` marker.
+
+The current-main follow-up on
+`agent-3/knowledge-store-read-authorship-fail-closed-20261226` invokes the
+existing MemoryStore migration-history guard before `KnowledgeStore.get()`,
+`KnowledgeStore.list()`, and `KnowledgeStore.list_revisions()`. A malformed
+ledger that cannot be inspected is converted to an explicit permission denial;
+it is not treated as a legacy database. The existing compatibility path for
+genuine pre-workspace owner-local databases remains governed by the shared
+MemoryStore guard.
+
+Focused regressions cover a deleted version-5 marker, a renamed marker, and a
+malformed migration ledger without the required `name` column. For each
+damaged state, get/list/revision-history reads must raise `PermissionError`,
+and complete knowledge, revision, and authorship snapshots must remain
+unchanged. This is a read-path slice only: KnowledgeStore create
+and update writes, conflict/decision paths, export/import, and other resource
+families are not accepted by this evidence. Exact-final-head CI and independent
+review are required before integration. Preserve non-owner `/v1/*`
+fail-closed behavior, loopback-only networking, and disabled collaborator
+access.
