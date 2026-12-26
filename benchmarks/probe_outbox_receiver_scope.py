@@ -205,7 +205,8 @@ def recover(sender_path: str | Path, receiver_path: str | Path,
     with closing(connect(receiver_path)) as db:
         receipt = db.execute(
             """SELECT envelope_digest, receipt FROM receipts
-            WHERE provider=? AND provider_account=? AND tenant=?\n            AND idempotency_key=?""",
+            WHERE provider=? AND provider_account=? AND tenant=?
+            AND idempotency_key=?""",
             (provider, account, tenant, key),
         ).fetchone()
     if receipt is None:
