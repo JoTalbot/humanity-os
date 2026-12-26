@@ -1232,9 +1232,10 @@ def create_app(
     def list_documents(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
     ) -> dict[str, list[dict]]:
         return {"items": documents.list(
-            limit=limit, workspace_id=request.state.workspace_id,
+            limit=limit, offset=offset, workspace_id=request.state.workspace_id,
             principal_id=request.state.principal_id,
         )}
 
