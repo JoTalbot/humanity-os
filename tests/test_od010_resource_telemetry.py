@@ -258,6 +258,7 @@ def test_run_one_timeout_is_a_bounded_rejection_and_cleans_up(monkeypatch):
     assert observed["timeout"] == 60
     assert result["accepted"] is False
     assert result["error_tail"] == "timeout"
+    assert result["measurement_outcome"] == "timeout"
     assert result["elapsed_ms"] == 60000
     assert not observed["raw_path"].exists()
 
@@ -277,6 +278,7 @@ def test_run_one_nonzero_child_exit_preserves_context_and_cleans_up(monkeypatch)
 
     assert result["accepted"] is False
     assert result["error_tail"] == "synthetic parser rejection"
+    assert result["measurement_outcome"] == "non-zero-exit"
     assert not observed["raw_path"].exists()
 
 
@@ -305,6 +307,7 @@ def test_run_one_broken_start_barrier_does_not_launch_child_and_cleans_up(monkey
 
     assert result["accepted"] is False
     assert result["error_tail"] == "concurrency start barrier broken"
+    assert result["measurement_outcome"] == "start-barrier-failure"
     assert not observed["raw_path"].exists()
 
 
@@ -352,6 +355,7 @@ def test_run_one_rejects_truncated_stdout_instead_of_parsing_partial_json(monkey
     assert result["accepted"] is False
     assert result["stdout_truncated"] is True
     assert "exceeded bounded capture limit" in result["error_tail"]
+    assert result["measurement_outcome"] == "invalid-output"
 
 
 def test_concurrent_cpu_aggregation_preserves_children_and_marks_missing():
