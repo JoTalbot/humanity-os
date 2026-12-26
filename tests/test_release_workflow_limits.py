@@ -8,7 +8,6 @@ from workflow_job_timeouts import workflow_job_timeouts
 RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
-
 def _release_job_timeouts(workflow: str) -> dict[str, int]:
     """Parse Release YAML and return every job timeout, failing closed on invalid structure."""
     return workflow_job_timeouts(workflow, "Release")
