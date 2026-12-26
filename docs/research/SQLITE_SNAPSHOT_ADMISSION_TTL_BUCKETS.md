@@ -1,0 +1,70 @@
+# TTL-bucketed SQLite snapshot admission: bounded aggregation prototype
+
+## Research question
+
+R436 replaced SQL `SUM()` with an exact Python integer scan while holding `BEGIN IMMEDIATE`. This avoids SQLite-version-dependent aggregate overflow/rounding, but the accounting cost is O(A) in active reservations for every admission, where A is the number of live snapshots. Under contention, that scan extends the serialized write-transaction critical section.
+
+Can the aggregate be made exact while bounding the accounting scan independently of active reservation cardinality?
+
+## Proposed invariant
+
+The prototype stores global and per-principal counters grouped by the reservation's integer-second `expires_at`. The maximum TTL is 900 seconds. All operations that admit or report usage advance one database-wide logical clock in a `BEGIN IMMEDIATE` transaction; clock regression is rejected.
+
+At a successful operation with logical time t, every unexpired reservation must have an expiry in:
+
+`{t + 1, t + 2, ..., t + 900}`
+
+There are at most 900 distinct integer expiry values. Since the logical clock is monotonically non-decreasing, a later operation cannot make an already-expired bucket live again. Therefore global and per-principal totals can be accumulated from at most 900 bucket rows per scope, regardless of whether there are 900 or 9 million active reservations.
+
+This is a cardinality bound on the bucket scan, not a latency or throughput claim.
+
+## Prototype
+
+`benchmarks/prototype_sqlite_expiry_bucket_admission.py` implements:
+- Global and per-principal counters for snapshots, rows, and UTF-8 identifier bytes, keyed by `(scope, expires_at)`.
+- Reservation rows retained for idempotent release and exact bucket decrements.
+- Atomic reservation, bucket update, expiry purge, and quota check under `BEGIN IMMEDIATE`.
+- Exact Python-integer accumulation over the bounded bucket set; no SQL `SUM()`.
+- A persistent database-wide monotonic logical clock and rejection of time regression.
+- A quota-policy fingerprint to prevent multiple processes from applying different limits to one ledger.
+
+`tests/test_sqlite_expiry_bucket_admission_probe.py` covers the 900-bucket upper bound, exact expiry reclamation, clock regression, release idempotence, global/principal quota enforcement, policy mismatch, and concurrent connections attempting to overbook.
+
+## Critical assumptions and risks
+
+1. **One trusted logical clock.** All writers and readers must use the same database clock contract. Callers must not supply arbitrary wall clocks. A process with a faster clock can advance the watermark and cause slower callers to be rejected; clock regression is intentionally fail-closed. A production API should obtain time inside the storage layer from one injected clock source, not accept a caller-provided timestamp.
+2. **Integer-second TTL.** The 900-bucket proof depends on integer-second expiry and a hard 900-second TTL. Millisecond expiry or longer TTL changes the bound.
+3. **Reservation lifecycle atomicity.** Reservation insertion and both counter increments commit together. Release removes the reservation and decrements both scopes in the same transaction. Expiry cleanup removes reservation rows and buckets in the same transaction.
+4. **Crash consistency.** SQLite transaction atomicity protects the row/counter update pair, but crash recovery, filesystem durability, backup/restore, and corruption handling still need dedicated tests.
+5. **Scope cardinality.** Per-principal counters add at most one row per principal per expiry bucket. The global bound is 900; total bucket rows across all principals can still scale with active principals.
+6. **Hot global row contention.** Every admission writes the global expiry bucket and takes `BEGIN IMMEDIATE`; this is still a single-writer design. The prototype reduces aggregation work, not SQLite's writer serialization.
+7. **Migration and reconciliation.** A production rollout needs a versioned backfill from reservation rows, transactional dual-write or maintenance-window migration, and a reconciliation routine that detects counter drift. No migration is implemented here.
+8. **No multi-host shared-storage claim.** SQLite WAL and locking assumptions remain local-host concerns; this does not make a shared network filesystem a safe distributed coordination layer.
+
+## Comparison with R436
+
+| Design | Admission accounting work | Exactness | Main cost |
+|---|---:|---|---|
+| SQL `SUM()` | O(A) in SQLite | Version-dependent overflow/rounding behavior | Aggregate implementation semantics |
+| Python streaming scan | O(A) in Python | Exact arbitrary-precision integers | Long serialized transaction at high A |
+| TTL expiry buckets | O(min(A, 900)) per scope | Exact if transactional counters remain consistent | Counter maintenance, global writer contention, migration/reconciliation |
+
+The bucket design trades read/scan work for write amplification and stronger invariants. It is a candidate for measurement, not an automatic replacement.
+
+## Benchmark plan (not yet executed)
+
+Use the existing `benchmarks/benchmark_sqlite_snapshot_admission.py` as a contention baseline, then add a paired aggregation experiment:
+- Active reservations: 1k, 10k, 100k, and 1M.
+- Distinct expiry buckets: 1, 10, 100, and 900.
+- Principals: 1, 100, and 10k, with skewed and uniform distributions.
+- Journal modes: DELETE and WAL, same-host local filesystem.
+- Measure reserve p50/p95/p99, transaction duration, rows visited, bucket rows visited, DB/WAL growth, and release/expiry cleanup cost.
+- Include a skewed hot-principal case and concurrent reserve/release workloads.
+- Assert exact equality between recomputed reservation totals and stored bucket totals after every workload.
+- Run crash/reopen and deliberate counter-corruption experiments before any production decision.
+
+No benchmark numbers or production capacity claims are made in this research batch.
+
+## Status
+
+Research-only prototype and focused regression tests added to the Agent 5 research branch. Exact-head CI and execution of the new tests/benchmarks are pending; no production source, schema, route, ACL, or runtime integration is included.
