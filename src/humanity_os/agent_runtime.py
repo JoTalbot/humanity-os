@@ -1,4 +1,5 @@
 """Constrained local agent runtime with explicit capability allowlists."""
+
 from __future__ import annotations
 
 import hashlib
@@ -23,29 +24,6 @@ from humanity_os.schema import (
 )
 from humanity_os.store import KnowledgeStore
 
-
-class SearchToolInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    query: str = Field(min_length=1, max_length=200)
-    limit: int = Field(default=10, ge=1, le=10)
-
-
-class ContextToolInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    query: str = Field(min_length=2, max_length=200)
-    passage_limit: int = Field(default=5, ge=1, le=10)
-    max_context_chars: int = Field(default=4_000, ge=512, le=8_000)
-
-
-class MemoryProposalToolInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    title: str = Field(min_length=1, max_length=200)
-    content: str = Field(min_length=1, max_length=10_000)
-    rationale: str = Field(min_length=1, max_length=2_000)
-    source_document_id: str | None = Field(default=None, max_length=128)
-    source_chunk_id: str | None = Field(default=None, max_length=128)
-
-
 AGENT_PROFILES = {
     "researcher": {
         "id": "researcher",
@@ -60,7 +38,6 @@ AGENT_PROFILES = {
         "tools": ["documents.search", "documents.context", "memory.propose"],
     },
 }
-
 
 TOOL_CATALOG = {
     "knowledge.search": {
@@ -89,10 +66,35 @@ TOOL_CATALOG = {
     },
 }
 
+__all__ = [
+    "AGENT_PROFILES",
+    "TOOL_CATALOG",
+    "AgentRunLeaseLost",
+    "AgentRuntime",
+    "AgentRuntimeStore",
+]
+
+class SearchToolInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=1, max_length=200)
+    limit: int = Field(default=10, ge=1, le=10)
+
+class ContextToolInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=2, max_length=200)
+    passage_limit: int = Field(default=5, ge=1, le=10)
+    max_context_chars: int = Field(default=4_000, ge=512, le=8_000)
+
+class MemoryProposalToolInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=10_000)
+    rationale: str = Field(min_length=1, max_length=2_000)
+    source_document_id: str | None = Field(default=None, max_length=128)
+    source_chunk_id: str | None = Field(default=None, max_length=128)
 
 class AgentRunLeaseLost(RuntimeError):
     """Raised when a worker no longer owns a live agent run lease."""
-
 
 class AgentRuntimeStore:
     """Persist minimal run metadata and append-only invocation events."""
@@ -668,7 +670,6 @@ class AgentRuntimeStore:
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
-
 class AgentRuntime:
     """Invoke one allowlisted local tool per explicit owner request."""
 
@@ -873,13 +874,3 @@ class AgentRuntime:
             raise
         finally:
             stop_heartbeat()
-
-
-
-__all__ = [
-    "AGENT_PROFILES",
-    "TOOL_CATALOG",
-    "AgentRunLeaseLost",
-    "AgentRuntime",
-    "AgentRuntimeStore",
-]
