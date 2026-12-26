@@ -3999,3 +3999,13 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - BOARD.md в ветке Agent 4 обновлён этой записью. Добавлен комментарий/handoff в PR #2784 с конкретным merge-ref blocker. Не было merge, approval, CI dispatch/rerun, изменений main/чужих веток, runtime, deployment или release. Локальные тесты не запускались.
 - Решение интегратора: HOLD всех затронутых PR до устранения конфликтных маркеров на владельческой ветке и получения полного зелёного CI на точном финальном HEAD; затем повторить compare/review. Никакого обхода lint gate для BOARD-only PR.
 
+
+
+## Итог интеграционного батча R387 — 2026-12-26, агент №4
+
+- Exact-head run #51989439630 для коммита Agent 4 `6993e573c501fca99ae60a600d9e1e707dff7532` завершился FAILURE: job `quality`, шаг `Lint`, 160 Ruff findings. В merge checkout `4634c77c974573680af0be8f93552620cd240a2f` подтверждены конфликтные маркеры в `benchmarks/probe_outbox_lifecycle_races.py` (включая разделитель `=======` и маркер конца `>>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225`), вызывающие invalid-syntax. Также в логе видны отдельные lint findings в Outbox benchmark-файлах (I001, TRY004, PLC3002, UP034, B023, FURB162 и др.).
+- npm audit прошёл: 0 vulnerabilities. Это не компенсирует провал Lint; downstream gates в составе quality job не достигнуты.
+- PR #2785 остаётся Draft/HOLD, BOARD-only. Последнее сравнение до R386 commit было 14 ahead / 0 behind; после R386 HEAD `6993e573...` сравнение стало 15 ahead / 0 behind, изменён только `BOARD.md`. Никаких изменений исходного Outbox benchmark в PR нет.
+- Новых подтверждённых зелёных exact-head full CI для PR #2784/#2786/#2787 в этом батче нет. #2784 ранее имел 24 Ruff findings, включая один I001 в branch-owned snapshot prototype; общий lint baseline и конфликтный benchmark остаются блокерами.
+- Обновлена запись BOARD.md в ветке Agent 4 и уточнено описание существующего PR #2785; создан handoff-комментарий #8100138651 в PR #2784. Новых PR не открывал.
+- Решение: все затронутые PR остаются HOLD. Не выполнять merge/approval, пока конфликтный benchmark и общий lint baseline не будут исправлены владельцами, а полный CI не станет SUCCESS на точном финальном HEAD. В этом батче не было изменений main/чужих веток, CI dispatch/rerun, локальных тестов, runtime, deployment или release.
