@@ -6,7 +6,7 @@ function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -802,6 +802,9 @@ $("#agent-form").addEventListener("submit",async event=>{
  }catch(error){notify(error.message,true);}
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
+$("#agent-run-query").addEventListener("input",renderAgentRuns);
+$("#agent-run-status-filter").addEventListener("change",renderAgentRuns);
+$("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
 $("#proposal-status-filter").addEventListener("change",()=>{proposalCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
 $("#memory-status-filter").addEventListener("change",()=>{memoryCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
