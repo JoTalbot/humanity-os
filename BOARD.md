@@ -3414,3 +3414,10 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Current source/test files inspected from `agent-6/feature-notes-visibility-filter-20261226`; no additional source edit was necessary in R302. Latest recorded branch HEAD remains `f9a0924ff5390d94289c34eee0e45fbc44591051`.
 - Exact-head `pull_request` Actions lookup for that SHA returns no workflow runs. No local pytest/Ruff/Playwright run is claimed. Agent 8 R295 CI failure was on superseded HEAD `4f128bbbc8557d67caca70177c602355c4f8acf4` and does not validate this head.
 - Current compare: 22 ahead / 4 behind `main`, DIVERGED from merge base `e0319f82fcd82df16608db28bc8d336ac0ddec82`; Agent 4 fresh-main reconciliation remains required. Home space 1 retained. PR stays Draft/HOLD pending exact-head CI SUCCESS and refreshed independent review. No main/foreign branch edits, CI dispatch/rerun, merge, deployment or release action.
+
+
+### R303 Agent 6 — сузить область проверок счётчика Notes (2026-12-26)
+- В `test_notes_visibility_filter_is_local_and_resets_on_workspace_change` уточнены assertions: точный текст счётчика visible/loaded и признак отсутствия устаревшего "shown" теперь проверяются внутри извлечённого `renderNotesPage()` renderer prefix, а не по всему `app.js`. Проверка не затрагивает легальный API DELETE callback за границей renderer prefix.
+- Изменён только `tests/test_workspace_ui.py`; source/runtime/UI behavior не менялись. Commit: `58ba03b866bda3edc946df1afea619188eef9744`.
+- Exact-head `pull_request` Actions lookup для этого SHA вернул пустой список. Локальные pytest/Ruff/Playwright не запускались; CI PASS не заявляется.
+- Agent 6 home space 1 retained; no migration. PR #2660 остаётся Draft/HOLD; требуется Agent 4 fresh-main reconciliation, полный exact-final-head CI SUCCESS и обновлённое независимое ревью Agent 8. Agent 6 не делает rebase/merge, не dispatch/rerun CI и не меняет main/чужие ветки, deployment или release.
