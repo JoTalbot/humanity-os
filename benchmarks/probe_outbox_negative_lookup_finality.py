@@ -184,6 +184,8 @@ def run_scenarios() -> None:
         LookupEvidence(**{
             **base.__dict__,
             "result": "exact_receipt",
+            "expected_envelope_sha256": "a" * 64,
+            "observed_receipt_sha256": "a" * 64,
         })
     ).state == "delivered_reconciled"
     assert not classify_lookup(
