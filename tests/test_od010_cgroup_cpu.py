@@ -87,12 +87,26 @@ def test_counter_delta_never_reports_negative_work_after_counter_reset():
 
 
 def test_counter_delta_reports_complete_monotonic_snapshot():
-    result = _MODULE.counter_delta(
-        {"usage_usec": 100, "nr_throttled": 5},
-        {"usage_usec": 160, "nr_throttled": 8},
-    )
+    required = {
+        "usage_usec": 100,
+        "nr_periods": 10,
+        "nr_throttled": 5,
+        "throttled_usec": 40,
+    }
+    after = {
+        "usage_usec": 160,
+        "nr_periods": 14,
+        "nr_throttled": 8,
+        "throttled_usec": 75,
+    }
+    result = _MODULE.counter_delta(required, after)
     assert result == {
-        "deltas": {"nr_throttled": 3, "usage_usec": 60},
+        "deltas": {
+            "nr_periods": 4,
+            "nr_throttled": 3,
+            "throttled_usec": 35,
+            "usage_usec": 60,
+        },
         "counter_decreased": [],
         "complete": True,
     }
