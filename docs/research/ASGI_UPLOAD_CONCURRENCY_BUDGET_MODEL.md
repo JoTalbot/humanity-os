@@ -20,7 +20,7 @@ For a set of concurrently live uploads, this tool sums each upload's own modeled
 
 This is intentionally conservative with respect to phase alignment: it assumes every request may be charged its individual worst phase at once. It does not model request scheduling, phase skew, memory release timing, Python allocator reuse, or server buffering. For equal-size requests, the arithmetic scales linearly with concurrency.
 
-Example: four simultaneous 10 MiB uploads produce a payload-only arithmetic budget of 195,734,208 bytes (~186.68 MiB). This is not process RSS and must not be presented as an expected production peak.
+Example: four simultaneous 10 MiB uploads produce a payload-only arithmetic budget of 195,734,208 bytes (~186.67 MiB). This is not process RSS and must not be presented as an expected production peak.
 
 ## Chunk-size caveat
 
