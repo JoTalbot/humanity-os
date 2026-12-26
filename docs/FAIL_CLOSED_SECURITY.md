@@ -489,3 +489,35 @@ variants, or cross-resource relationships. T4 remains in progress. Preserve
 the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled
 collaborator access. Automated axe results are not manual WCAG 2.2 AA
 conformance certification; manual review remains deferred.
+
+
+## T4 evidence refresh — current main 2026-12-26
+
+This refresh supersedes the older 2026-12-24 snapshot above for coordination purposes. The inspected current-main reference is `bd0180f35ec9c58d370512964c219f3f77d78dc3`. It is an evidence ledger, not an acceptance declaration.
+
+### Integrated narrow slices
+
+- **Authentication audit write scope (PR #2148):** missing workspace scope is rejected and the associated mutation is rolled back; exact-head CI run `51723925470` was recorded as successful.
+- **Memory lifecycle event writes (PR #2154):** approve/reject/archive require intact v5 authorship history, with guards before private-scope lookup and inside the mutation path. The integration record does not establish a separately verified green exact-head run; none is claimed here.
+- **Document source-detachment producer (PR #2157):** delete checks the MemoryStore authorship migration guard before clearing source references or appending `source_detached`; missing/renamed marker regressions preserve full rows. No exact-head CI success is claimed.
+- **Derived reasoning writes (PR #2161):** run/compare paths check authorship before graph traversal and inside the write transaction. This does not accept reasoning reads or event consumers; no exact-head CI run is claimed.
+- **Claim/Evidence assessment writes (PR #2163):** create paths validate marker/registry and persist assessment plus authorship atomically; exact-head CI `51742830972` succeeded on source HEAD `e245c6682c098a1c9be2311451ba4ec39e9da4cc`. Reads remain unaccepted.
+- **Derived decision writes (PR #2167):** marker/registry checks run before source resolution and inside the transaction; exact-main push CI `51737778333` succeeded on integrated commit `955bf6a0cd0fcc48bbf149741aedfa3aa695bd74`.
+
+### Outstanding exact-head work — do not infer acceptance
+
+The latest coordination snapshot records the following Agent 3 PR heads as failing CI and diverged from current main:
+
+| PR | Exact HEAD | Exact-head CI | Compare to main | Status |
+|---|---|---|---|---|
+| #2706 | `921298c21a7f28a9c8be0810d45ad353c5da77b1` | `51954137010` FAILURE | 4 ahead / 7 behind | HOLD; Agent 3 owns remediation |
+| #2707 | `de9bdb5a2f00fdd8d525c8d33440a5924a4b4913` | `51956120363` FAILURE | 10 ahead / 6 behind | HOLD; DocumentStore implementation/test overlap with PR #2710 |
+| #2709 | `3713ff35f210b76748098b6e3e45c9dd7e5bb87f` | `51955786578` FAILURE | 8 ahead / 6 behind | HOLD; Agent 3 owns remediation |
+
+PR #2710 (Agent 6) is separately reported as exact-head CI **unverified** with 22 ahead / 6 behind; it overlaps #2707 in DocumentStore implementation/tests. PR #2706/#2707 also overlap in DocumentStore marker-guard/tests. Preserve branch ownership and let Agent 4 coordinate reconciliation; do not edit these foreign/parallel branches or combine their changes without coordination. Prior green runs on predecessor SHAs do not validate these exact heads.
+
+### Current acceptance boundary
+
+The merged write slices above are deliberately narrow. DocumentStore reads/list/binary creation and source access, KnowledgeStore private reads/revisions, assessment reads, export/import variants, event reads/list/export, and cross-resource attachment/relationship traversal are not collectively accepted by this evidence. T4 remains `in-progress`; this refresh does not close the task or authorize collaboration.
+
+Keep all existing safety boundaries unchanged: non-owner `/v1/*` requests fail closed, the service remains loopback-only, and collaborators remain disabled. No manual keyboard/screen-reader WCAG review or WCAG conformance certification is claimed. Automated axe checks, where present in CI, are not a substitute for manual conformance review.
