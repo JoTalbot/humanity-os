@@ -24,7 +24,7 @@ def test_contention_benchmark_preserves_exact_accounting() -> None:
 @pytest.mark.parametrize(
     ("workers", "operations", "timeout"),
     [
-        (1, 1, 0.1),
+        (0, 1, 0.1),
         (33, 1, 0.1),
         (2, 0, 0.1),
         (2, 501, 0.1),
