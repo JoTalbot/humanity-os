@@ -775,3 +775,39 @@ def test_reasoning_run_reads_default_and_explicit_none_are_owner_workspace_scope
     assert application.state.reasoning_engine.get(
         owner_run.id, workspace_id=None
     ).id == owner_run.id
+
+
+def test_reasoning_run_rolls_back_when_authorship_insert_is_not_confirmed(tmp_path, monkeypatch):
+    database = tmp_path / "reasoning-authorship-insert.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _record(client, "Unattributed reasoning")
+    claim = _claim(client, record, "A proposition requiring attribution")
+
+    import humanity_os.reasoning as reasoning_module
+
+    with sqlite3.connect(database) as connection:
+        before_runs = connection.execute(
+            "SELECT id, created_at, payload, workspace_id FROM reasoning_runs ORDER BY id"
+        ).fetchall()
+        before_authorship = connection.execute(
+            "SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id, "
+            "visibility, created_at FROM resource_authorship ORDER BY resource_type, resource_id"
+        ).fetchall()
+
+    monkeypatch.setattr(reasoning_module, "record_resource_authorship", lambda *args, **kwargs: False)
+    with pytest.raises(PermissionError, match="persisted resource authorship"):
+        client.post("/v1/reasoning/runs", json={
+            "query": "Require a durable author",
+            "root_claim_id": claim["id"],
+        })
+
+    with sqlite3.connect(database) as connection:
+        after_runs = connection.execute(
+            "SELECT id, created_at, payload, workspace_id FROM reasoning_runs ORDER BY id"
+        ).fetchall()
+        after_authorship = connection.execute(
+            "SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id, "
+            "visibility, created_at FROM resource_authorship ORDER BY resource_type, resource_id"
+        ).fetchall()
+    assert after_runs == before_runs
+    assert after_authorship == before_authorship
