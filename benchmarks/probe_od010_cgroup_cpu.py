@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
@@ -32,6 +33,7 @@ _COUNTER_KEYS = {
     "burst_usec",
 }
 _KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_THROTTLING_KEYS = {"usage_usec", "nr_periods", "nr_throttled", "throttled_usec"}
 
 
 def parse_cpu_stat(text: str) -> dict[str, int]:
@@ -88,7 +90,7 @@ def counter_delta(before: dict[str, int], after: dict[str, int]) -> dict[str, An
         else:
             deltas[key] = after[key] - before[key]
     return {"deltas": deltas, "counter_decreased": decreased,
-            "complete": not decreased and "usage_usec" in deltas}
+            "complete": not decreased and _THROTTLING_KEYS.issubset(deltas)}
 
 
 def _current_leaf() -> tuple[Path | None, str]:
@@ -111,12 +113,12 @@ def _current_leaf() -> tuple[Path | None, str]:
 
 def _read_snapshot(leaf: Path) -> tuple[dict[str, int], dict[str, Any] | None]:
     stat = parse_cpu_stat((leaf / "cpu.stat").read_text(encoding="ascii"))
+    if not _THROTTLING_KEYS.issubset(stat):
+        raise ValueError("cpu.stat does not expose the required throttling counters")
     max_path = leaf / "cpu.max"
-    cpu_max = (
-        parse_cpu_max(max_path.read_text(encoding="ascii"))
-        if max_path.is_file()
-        else None
-    )
+    if not max_path.is_file():
+        raise ValueError("cpu.max is unavailable; CPU controller may not be enabled")
+    cpu_max = parse_cpu_max(max_path.read_text(encoding="ascii"))
     return stat, cpu_max
 
 
@@ -213,7 +215,8 @@ def main() -> int:
     parser.add_argument("--duration-seconds", type=float, default=2)
     parser.add_argument("--worker", action="store_true")
     args = parser.parse_args()
-    if args.duration_seconds <= 0 or args.duration_seconds > MAX_DURATION_SECONDS:
+    if (not math.isfinite(args.duration_seconds) or args.duration_seconds <= 0
+            or args.duration_seconds > MAX_DURATION_SECONDS):
         parser.error(f"--duration-seconds must be > 0 and <= {MAX_DURATION_SECONDS}")
     if args.worker:
         return _worker(args.duration_seconds)
