@@ -76,8 +76,5 @@ def test_branch_audit_refreshes_open_pr_protection_before_reporting_candidates()
 def test_branch_audit_runs_are_serialized_without_cancelling_queued_audits() -> None:
     workflow = _workflow()
 
-    assert re.search(
-        r"(?ms)^concurrency:\n  group: \\$\\{\\{ github\\.workflow \\}\\}\\n  queue: max$",
-        workflow,
-    )
+    assert "concurrency:\n  group: ${{ github.workflow }}\n  queue: max\n" in workflow
     assert "cancel-in-progress: true" not in workflow
