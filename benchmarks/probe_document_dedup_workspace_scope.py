@@ -6,7 +6,6 @@ This is a SQLite schema micro-probe, not an application integration test.
 
 import sqlite3
 
-
 CONTENT_HASH = "sha256:normalized-text-fixture"
 
 
