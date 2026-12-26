@@ -70,23 +70,56 @@ def test_release_timeout_guard_checks_all_jobs_independently() -> None:
     assert _release_job_timeouts(workflow) == {"validate": 45, "publish": 10}
 
 
-def test_release_timeout_guard_rejects_unhashable_yaml_mapping_keys() -> None:
-    workflow = "jobs:\n  ? [unhashable]\n  : timeout-minutes: 10\n"
+def test_release_timeout_guard_rejects_non_string_job_identifiers() -> None:
+    workflow = "jobs:\n  7:\n    timeout-minutes: 10\n"
+    with pytest.raises(AssertionError, match="identifiers"):
+        _release_job_timeouts(workflow)
+
+
+def test_release_timeout_guard_rejects_empty_job_identifiers() -> None:
+    workflow = 'jobs:\n  "":\n    timeout-minutes: 10\n'
+    with pytest.raises(AssertionError, match="identifiers"):
+        _release_job_timeouts(workflow)
+
+
+def test_release_timeout_guard_rejects_unhashable_mapping_keys() -> None:
+    workflow = (
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 45\n"
+        "  ? [unhashable, key]\n"
+        "  :\n"
+        "    timeout-minutes: 10\n"
+    )
     with pytest.raises(AssertionError, match="valid YAML"):
         _release_job_timeouts(workflow)
 
 
-def test_release_timeout_guard_rejects_nested_unhashable_yaml_mapping_keys() -> None:
+def test_release_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
     workflow = (
         "jobs:\n"
         "  validate:\n"
         "    timeout-minutes: 45\n"
         "    steps:\n"
-        "      - name: malformed nested environment\n"
+        "      - name: malformed metadata\n"
         "        env:\n"
-        "          ? [unhashable]\n"
+        "          ? [unhashable, nested, key]\n"
         "          : value\n"
     )
     with pytest.raises(AssertionError, match="valid YAML"):
         _release_job_timeouts(workflow)
 
+
+def test_release_timeout_guard_rejects_nested_duplicate_mapping_keys() -> None:
+    workflow = (
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 45\n"
+        "    steps:\n"
+        "      - name: malformed environment\n"
+        "        env:\n"
+        "          MODE: safe\n"
+        "          MODE: unsafe\n"
+    )
+    with pytest.raises(AssertionError, match="duplicate mapping keys"):
+        _release_job_timeouts(workflow)
