@@ -76,6 +76,12 @@ def test_release_timeout_guard_rejects_non_string_job_identifiers() -> None:
         _release_job_timeouts(workflow)
 
 
+def test_release_timeout_guard_rejects_empty_job_identifiers() -> None:
+    workflow = 'jobs:\n  "":\n    timeout-minutes: 10\n'
+    with pytest.raises(AssertionError, match="identifiers"):
+        _release_job_timeouts(workflow)
+
+
 def test_release_timeout_guard_rejects_unhashable_mapping_keys() -> None:
     workflow = (
         "jobs:\n"
