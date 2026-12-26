@@ -443,3 +443,31 @@ def test_run_concurrency_wires_child_cpu_telemetry_into_result(monkeypatch):
     assert result["cpu_measurement_missing_count"] == 2
     assert result["cpu_user_microseconds_total"] == 125
     assert result["cpu_system_microseconds_total"] == 25
+
+
+def test_run_one_malformed_child_protocol_is_a_rejected_sample_and_cleans_up(monkeypatch):
+    outputs = (
+        "[]\\n",
+        '{"status":"ok"}\\n',
+        '{"accepted":"true"}\\n',
+        "",
+        "not-json\\n",
+    )
+    for output in outputs:
+        observed = {}
+
+        def fake_run(command, **kwargs):
+            observed["raw_path"] = Path(command[-1])
+            return SimpleNamespace(returncode=0, stdout=output, stderr="")
+
+        monkeypatch.setattr(_MODULE.subprocess, "run", fake_run)
+        result = _MODULE.run_one(
+            "python", "malformed-child-output", b'{"x":1}', repeat=0
+        )
+
+        assert result["accepted"] is False
+        assert result["error_tail"].startswith(
+            ("harness protocol error:", "harness error:")
+        )
+        assert "raw_path" in observed
+        assert not observed["raw_path"].exists()
