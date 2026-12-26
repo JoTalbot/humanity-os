@@ -577,6 +577,8 @@ def test_extracted_document_text_download_is_integrity_checked_and_workspace_bou
     assert 'extractedButton.onclick=()=>downloadExtractedDocumentText(doc)' in script
     assert "chunk.start_offset" in script
     assert "chunk.end_offset" in script
+    assert "Array.from(content)" in script
+    assert "Array.from(textContent).length" in script
     assert 'crypto.subtle.digest("SHA-256"' in script
     assert "Extracted text integrity check failed; no file was downloaded." in script
     assert "Document chunks do not reconstruct the complete extracted text." in script

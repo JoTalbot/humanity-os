@@ -409,11 +409,12 @@ async function downloadExtractedDocumentText(doc){
   for(let index=0;index<chunks.length;index+=1){
    const chunk=chunks[index];
    const start=Number(chunk.start_offset),end=Number(chunk.end_offset),content=chunk.content;
-   if(Number(chunk.ordinal)!==index||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||typeof content!=="string"||start<0||end<=start||end-start!==content.length||end>expectedLength||start>cursor||(index===0&&start!==0)||end<=cursor)throw new Error("Document chunks are incomplete or inconsistent; download was stopped.");
-   textContent+=content.slice(Math.max(0,cursor-start));
+   const codePoints=typeof content==="string"?Array.from(content):[];
+   if(Number(chunk.ordinal)!==index||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||typeof content!=="string"||start<0||end<=start||end-start!==codePoints.length||end>expectedLength||start>cursor||(index===0&&start!==0)||end<=cursor)throw new Error("Document chunks are incomplete or inconsistent; download was stopped.");
+   textContent+=codePoints.slice(Math.max(0,cursor-start)).join("");
    cursor=end;
   }
-  if(cursor!==expectedLength||textContent.length!==expectedLength)throw new Error("Document chunks do not reconstruct the complete extracted text.");
+  if(cursor!==expectedLength||Array.from(textContent).length!==expectedLength)throw new Error("Document chunks do not reconstruct the complete extracted text.");
   if(!globalThis.crypto?.subtle)throw new Error("This browser cannot verify the document integrity required for download.");
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(textContent));
   const hash=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
