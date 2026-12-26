@@ -104,21 +104,65 @@ class DocumentStore:
     def _has_authorship_registry(
         connection: sqlite3.Connection, principal_id: str | None,
     ) -> bool:
-        """Return registry availability, denying unsafe current-schema fallback."""
-        exists = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-        ).fetchone() is not None
-        if exists:
-            return True
-        has_schema_migrations = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-        ).fetchone() is not None
-        if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
-            raise PermissionError(
-                "Resource authorship registry is required for document access"
+        """Require intact v5 authorship history once workspace migration began."""
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
-        # Compatibility is limited to pre-migration, local-owner databases.
-        return False
+        }
+        migration_rows = (
+            connection.execute("SELECT version, name FROM schema_migrations").fetchall()
+            if "schema_migrations" in tables else []
+        )
+        marker = next(
+            (row for row in migration_rows if int(row["version"]) == 5),
+            None,
+        )
+        workspace_migration_reached = any(
+            int(row["version"]) >= 5 for row in migration_rows
+        )
+
+        identity_tables = {
+            "principals",
+            "workspaces",
+            "workspace_memberships",
+            "service_identities",
+            "principal_credentials",
+            "workspace_capability_grants",
+            "workspace_invitations",
+            "resource_authorship",
+        }
+        has_identity_marker = bool(tables & identity_tables)
+        if "knowledge" in tables:
+            knowledge_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(knowledge)")
+            }
+            has_identity_marker = has_identity_marker or "workspace_id" in knowledge_columns
+
+        if not workspace_migration_reached and has_identity_marker:
+            raise PermissionError(
+                "Documents require a valid resource authorship migration marker"
+            )
+        if not workspace_migration_reached:
+            if principal_id != OWNER_PRINCIPAL_ID:
+                raise PermissionError(
+                    "Documents require the resource authorship registry"
+                )
+            # Preserve only genuine pre-workspace owner-local databases.
+            return False
+
+        if marker is None or marker["name"] != "resource_authorship_registry":
+            raise PermissionError(
+                "Documents require a valid resource authorship migration marker"
+            )
+        registry = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if registry is None:
+            raise PermissionError(
+                "Documents require the resource authorship registry"
+            )
+        return True
 
     @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
@@ -235,6 +279,10 @@ class DocumentStore:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
+        # Reject damaged workspace identity before spending resources in the
+        # isolated parser. Repeat the guard inside the persistence transaction below.
+        with self._connect() as connection:
+            self._has_authorship_registry(connection, actor_id)
         parsed = parse_document_isolated(filename, data, ocr_enabled=ocr_enabled)
         if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
             raise ValueError("Content-Type does not match the detected document format")
