@@ -237,8 +237,16 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
     publish = jobs.get("publish")
     assert isinstance(validate, dict) and isinstance(publish, dict)
 
-    assert validate.get("permissions") == {"contents": "read"}
-    assert publish.get("permissions") == {"actions": "read", "attestations": "read", "contents": "write"}
+    assert validate.get("permissions") == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    assert publish.get("permissions") == {
+        "actions": "read",
+        "attestations": "read",
+        "contents": "write",
+    }
     validate_steps = _steps(validate, "validate")
     publish_steps = _steps(publish, "publish")
     assert not any(
