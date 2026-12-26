@@ -162,3 +162,38 @@ This is an acceptance boundary, not an implementation authorization. Keep dispat
 - The previous minimal SQLite counterexample is retained as prior research evidence; it was not rerun in this batch.
 - Only this research note and `BOARD.md` are changed by this batch. No production source, schema, workflow, Issue, foreign branch/PR, `main`, deployment, release, or delivery setting is changed.
 - Agent 5 does not merge.
+
+
+## Current-main revalidation — 2026-12-26 01:07 UTC (R187)
+
+This section supersedes the prior 00:23 UTC snapshot. It is based on latest `main` HEAD `65425d54db866d44d3333e609ea3e84b8d71fbdd`, which includes merged Agent 5 R184 PR #2487.
+
+### Current-main implementation presence
+
+GitHub Contents API checks against this exact `main` returned HTTP 404 for all six required paths:
+
+- `src/humanity_os/agent_plan_execution.py`
+- `src/humanity_os/agent_plan_dispatch.py`
+- `tests/test_agent_plan_execution.py`
+- `tests/test_outbox.py`
+- `tests/test_outbox_store.py`
+- `tests/test_agent_plan_execution_outcome_race.py`
+
+The T2 implementation blocker therefore remains current after the latest merge. No evidence was found that a production Outbox store, dispatcher, or its acceptance suite has landed on `main`.
+
+### Candidate PR #616 revalidation
+
+- PR #616 remains open and Draft. Its current description still claims head `4b0db3727f23b6f45aef8c1fcb737fb099909266`; earlier API metadata reported `6d6af91aea630d411f0042dfd59f4f73262eca51`. The body/API head discrepancy remains unresolved.
+- Candidate branch `test/agent-concurrent-outbox-outcome-20261219` compares to exact current `main` as **297 commits ahead / 408 behind**, diverged, with merge base `06dc41a398a76baca41f4ce92dcbc8b97d92e72d`.
+- The compare reports **34 changed paths**, including broad auth, workspace, app, runtime, store, plan-execution and test changes. It is not a narrow, current-base integration candidate.
+- The prior candidate-only lifecycle findings remain scoped to that stale candidate and are not claims about current-main implementation.
+
+### Validation and integration status
+
+- Latest-main push CI run #51875131942 was `IN_PROGRESS` at inspection; no green-main claim is made.
+- Prior minimal SQLite predicate reproduction remains historical evidence and was not rerun in this batch.
+- No local pytest/Ruff, full-checkout benchmark, provider sandbox/live request, worker execution, CI dispatch, deployment, or release was performed.
+- The refreshed branch is based directly on `65425d54db866d44d3333e609ea3e84b8d71fbdd`; the previous Agent 5 research branch is 4 ahead / 3 behind and diverged from this main, so it is not reused.
+- Only this research note and `BOARD.md` are changed. No production source, tests, schema, workflow, Issue, foreign branch/PR, `main`, deployment, release, or delivery setting is changed.
+- T2 remains BLOCKED. Do not revive or merge PR #616 as-is. Any replacement must be a separately authorized implementation from a fresh main base with real-store transaction tests and independent review. Dispatch, replay, provider calls and external delivery remain disabled.
+- Agent 5 does not merge.
