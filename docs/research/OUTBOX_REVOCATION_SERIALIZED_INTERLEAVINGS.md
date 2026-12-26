@@ -10,7 +10,8 @@ The existing revocation contract describes the important pairwise orders (claim 
 
 Eight events are enumerated in all 8! = 40,320 permutations:
 
-- initial claim;\n- a later retry-claim attempt;
+- initial claim;
+- a later retry-claim attempt;
 - capability revocation;
 - capability evidence expiry;
 - late success for the original attempt;
@@ -18,7 +19,7 @@ Eight events are enumerated in all 8! = 40,320 permutations:
 - duplicate success for the original attempt;
 - success carrying a wrong attempt identity.
 
-The model binds accepted outcomes to one immutable attempt ID and claim token. Revocation/expiry disable future claims. If either occurs after claim while the operation is still claimed, the operation becomes unknown. A late outcome can reconcile claimed/unknown only for that original attempt. Duplicate identical outcomes are idempotent; conflicting terminal outcomes and wrong-attempt results are rejected.
+The model binds accepted outcomes to one immutable attempt ID and claim token. Revocation/expiry disable future claims. If either occurs after claim while the operation is still claimed, the operation becomes unknown. A late outcome can reconcile claimed/unknown only for that original attempt. A duplicate of an already accepted identical outcome is idempotent even after terminal reconciliation; a conflicting terminal outcome and a wrong-attempt result are rejected.
 
 ## Safety invariants
 
@@ -31,11 +32,11 @@ Checked after every event in every schedule:
 5. Unknown or terminal reconciliation retains exactly one original attempt.
 6. Revocation/expiry never authorizes a new attempt.
 
-The regression suite also pins revoke-before-claim, late-success-after-revoke, duplicate idempotence, wrong-attempt rejection, and conflicting-outcome rejection.
+The regression suite pins revoke-before-claim, late-success-after-revoke, duplicate idempotence after terminal reconciliation, wrong-attempt rejection, and conflicting-outcome rejection.
 
 ## Interpretation
 
-This is exhaustive only over the stated seven-event finite model and its serialization semantics. It does not explore simultaneous database transactions, scheduler fairness, process crashes, storage durability, SQL isolation, network delivery, provider idempotency, or every possible transition. The accepted late result is modeled as already authenticated and correctly scoped; authentication and scope verification remain external prerequisites.
+This is exhaustive only over the stated eight-event finite model and its serialization semantics. It does not explore simultaneous database transactions, scheduler fairness, process crashes, storage durability, SQL isolation, network delivery, provider idempotency, or every possible transition. The accepted late result is modeled as already authenticated and correctly scoped; authentication and scope verification remain external prerequisites.
 
 A passing result demonstrates internal consistency of this abstract transition contract, not production Outbox acceptance. Real-store acceptance must still use independent connections/processes, fault injection, complete operation/attempt/event snapshots, and provider-specific sandbox evidence.
 
