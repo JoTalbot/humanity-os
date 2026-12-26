@@ -5,12 +5,12 @@ It intentionally does not read or mutate Humanity OS production stores.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import hashlib
 import hmac
 import json
 import secrets
-
-from dataclasses import dataclass
 
 
 MAX_SNAPSHOT_ROWS = 10_000
@@ -108,9 +108,13 @@ def _decode_cursor(token: str, key: bytes) -> dict[str, object]:
     body, signature = token.split(".", 1)
     try:
         payload = bytes.fromhex(body)
+        signature_bytes = bytes.fromhex(signature)
     except ValueError as error:
         raise ValueError("invalid_cursor") from error
-    if not hmac.compare_digest(_sign(payload, key), signature):
+    if len(signature_bytes) != hashlib.sha256().digest_size or signature_bytes.hex() != signature:
+        raise ValueError("invalid_cursor_signature")
+    expected_signature = hmac.new(key, payload, hashlib.sha256).digest()
+    if not hmac.compare_digest(expected_signature, signature_bytes):
         raise ValueError("invalid_cursor_signature")
     try:
         decoded = json.loads(payload)
