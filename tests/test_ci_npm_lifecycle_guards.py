@@ -12,7 +12,7 @@ WORKFLOWS = (
 
 def _npm_ci_commands(workflow_text: str) -> list[str]:
     """Return each npm ci invocation, including inline YAML and chained commands."""
-    return re.findall(r"(?<![\\w./-])npm\\s+ci\\b([^;&|\\n]*)", workflow_text)
+    return re.findall(r"(?<![\w./-])npm\s+ci\b([^;&|\n]*)", workflow_text)
 
 
 def test_npm_ci_guard_checks_each_chained_invocation() -> None:
