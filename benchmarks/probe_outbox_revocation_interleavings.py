@@ -52,23 +52,26 @@ def apply(state: State, event: str) -> None:
         state.audit.append(event)
         return
 
+    outcome = "delivered" if event in {"late_success", "duplicate_success"} else "failed"
     if event == "wrong_attempt_success":
         state.rejected_outcomes += 1
         state.audit.append("rejected_wrong_attempt")
         return
 
-    outcome = "delivered" if event in {"late_success", "duplicate_success"} else "failed"
-    if (
-        state.attempt_id != "attempt-1"
-        or state.claim_token != "token-1"
-        or state.state not in {"claimed", "unknown"}
-    ):
+    if state.attempt_id != "attempt-1" or state.claim_token != "token-1":
         state.rejected_outcomes += 1
         state.audit.append("rejected_late_outcome")
         return
 
+    # A duplicate of the already accepted outcome remains idempotent even
+    # after the operation has reached its terminal state.
     if outcome in state.accepted_outcomes:
         state.audit.append("duplicate_outcome_noop")
+        return
+
+    if state.state not in {"claimed", "unknown"}:
+        state.rejected_outcomes += 1
+        state.audit.append("rejected_late_outcome")
         return
 
     if state.accepted_outcomes:
@@ -84,8 +87,11 @@ def apply(state: State, event: str) -> None:
 def check_invariants(state: State) -> None:
     """Safety properties that must hold after every serialized event."""
     assert state.claim_count <= 1, "one logical operation acquired multiple attempts"
-    assert not (state.capability_active is False and state.state == "pending"
-                and state.claim_count > 0), "revoked attempt was reset to pending"
+    assert not (
+        state.capability_active is False
+        and state.state == "pending"
+        and state.claim_count > 0
+    ), "revoked attempt was reset to pending"
     assert len(state.accepted_outcomes) <= 1, "conflicting terminal outcomes accepted"
     if state.state in {"delivered", "failed"}:
         assert state.attempt_id == "attempt-1"
