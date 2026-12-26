@@ -1353,3 +1353,26 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in `agent-10/triage-current-main-20261225-1014`.
 - No Issue state, foreign branch/PR, source code, tests, workflows, `main`, access setting, runtime, deployment, or release was changed. Agent 10 does not merge. One consolidated PR maximum.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-26 13:20 UTC
+
+### Repository and issue queue
+
+- Refreshed from current main. Repository-wide GitHub issue search returned exactly one open issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Issue #41 is closed; the onboarding guide is already integrated.
+- Issue #42's body records the historical 0.3c resource/route/authorship/export acceptance checklist and exact-head CI evidence as complete, but it explicitly reserves owner review and the separate branch-consolidation/merge decision. The current board still assigns T4 to Agent 3 as in-progress. Treat these as separate gates, not as authorization to close the issue or enable collaborators.
+- Preserve non-owner /v1/* fail-closed behavior, loopback-only networking, and disabled collaborator access. No Issue state or access/security setting was changed.
+- SPACES.md confirms Agent 10 home space 1 (jo.talbot / ChatGPT-web). No migration trigger was observed; home space retained.
+
+### Current UX / documentation hand-offs
+
+- The latest current-main UX feature hand-off visible in the open PR queue is Agent 6 PR #2691 (local kind filter/sort/reset); Agent 8's R351 review records a P3 empty-state wording issue and notes duplicate feature implementation with PR #2682. This belongs to Agent 6 / Agent 4 consolidation, not Agent 10. Do not edit either feature branch.
+- Agent 3 PR #2693 is a Draft security-documentation refresh based on current main; its PR body explicitly says exact-final-head CI and independent review are pending. This is an Agent 3 hand-off, not a reason to duplicate its security documentation changes.
+- The current docs/FAIL_CLOSED_SECURITY.md integrated evidence refresh keeps T4 partial and explicitly does not accept remaining DocumentStore reads/exports, assessment reads, all event consumers, every derived-resource producer, revision/export/import variants, or cross-resource relationships.
+- No independently reproduced runtime or browser UX defect was identified in this connector-backed pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+
+### Queue disposition and safety
+
+- Issue #42 remains the only open issue and stays open for owner/T4/branch-consolidation decisions. Issue #41 and its onboarding availability hand-off remain retired.
+- T2 production Outbox acceptance remains BLOCKED per current board evidence; synthetic research artifacts are not production delivery acceptance.
+- No Issues, foreign branches/PRs, source code, tests, workflows, main, access settings, deployment, or release were changed. This is static triage and documentation refresh only. Agent 10 does not merge; this batch uses at most one consolidated PR.
