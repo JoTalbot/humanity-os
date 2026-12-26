@@ -7,7 +7,6 @@ from benchmarks.prototype_bounded_document_snapshot import (
     read_snapshot_page,
 )
 
-
 KEY = b"research-only-test-key-material-32-bytes!!"
 
 
