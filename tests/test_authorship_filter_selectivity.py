@@ -41,7 +41,9 @@ def test_probe_rejects_invalid_bounds(rows, private_every, repeats):
 
 
 def test_non_owner_private_rows_are_not_returned():
-    result = PROBE.run_probe(rows=1_000, private_every=2, repeats=1)
-    assert result["results"][0]["visible_rows_returned"] == result["results"][1][
-        "visible_rows_returned"
-    ]
+    result = PROBE.run_variant(
+        rows=1_000, private_every=2, repeats=1, covering=False
+    )
+    assert result["result_ids"]
+    assert all(int(resource_id.removeprefix("doc-")) % 2 == 1
+               for resource_id in result["result_ids"])
