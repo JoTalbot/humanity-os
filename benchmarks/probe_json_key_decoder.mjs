@@ -356,6 +356,18 @@ if (!smoke) {
     duplicateFlatWorkload("duplicate-late-50000", 50000, "late", 2),
   );
 }
+// Prove that both stress inputs are syntactically valid JSON but rejected
+// by every duplicate-key preflight implementation at the intended position.
+for (const workload of duplicateCases) {
+  for (const decoder of [referenceDecoder, decodeJsonString, hybridDecoder]) {
+    assert.throws(
+      () => assertNoDuplicates(workload.input, decoder),
+      /duplicate object member/,
+    );
+  }
+  assert.doesNotThrow(() => JSON.parse(workload.input));
+}
+
 // Expose workload shape without running timing loops. This lets CI verify the
 // default-only stress cases and their deterministic metadata cheaply.
 if (process.argv.includes("--list-workloads")) {
