@@ -27,7 +27,9 @@ The Bayesian posterior marginalizes over a discrete \`mu\` grid and the stated I
 - Cluster sizes: balanced (8 rows per source) and unequal (repeating 4, 8, 16), independent of latent prevalence.
 - 100 outer repetitions per scenario; 25 bootstrap repetitions per outer sample.
 - 36 scenarios, deterministic seeds, standard-library-only implementation.
-- Conservative work estimate: 52,668,000 under the 100,000,000 cap.
+- Conservative work estimate: 60,480,000 under the 100,000,000 cap.
+
+The budget includes both hierarchical posterior grids for every outer sample: 31 mean-prevalence points × 3 low-ICC values plus 31 × 6 broad-ICC values (279 likelihood evaluations per group), in addition to cluster generation and bootstrap row visits. At 25 bootstrap replicates, 165 outer repetitions estimate 99,792,000 operations; 166 estimate 100,396,800 and must be rejected by the cap.
 
 Run:
 
