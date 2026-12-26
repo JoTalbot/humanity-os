@@ -1,10 +1,10 @@
 """Regression tests for bounded GitHub Release workflow job runtimes."""
 
+import pathlib
 import re
-from pathlib import Path
 
 
-RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
+RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
 def _job_block(workflow: str, job_name: str) -> str:
