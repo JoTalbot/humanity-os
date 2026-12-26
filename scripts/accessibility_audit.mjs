@@ -937,6 +937,46 @@ async function verifyNotesHistoryFilter() {
   console.log("Browser Notes revision-history filter regression passed: revision number, actor, timestamp, snapshot title/content, change reason, empty state, and reset.");
 }
 
+
+async function verifyDocumentLibraryFilters() {
+  let documentListRequests = 0;
+  const fixtures = [
+    { id: "filter-alpha-pdf", filename: "Alpha-Report.PDF", character_count: 120, chunk_count: 2, media_type: "application/pdf", content_hash: "a".repeat(64) },
+    { id: "filter-beta-docx", filename: "Beta-Research.docx", character_count: 240, chunk_count: 3, media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", content_hash: "b".repeat(64) },
+    { id: "filter-gamma-md", filename: "Gamma-Notes.md", character_count: 80, chunk_count: 1, media_type: "text/markdown", content_hash: "c".repeat(64) },
+    { id: "filter-delta-txt", filename: "Delta-Log.txt", character_count: 60, chunk_count: 1, media_type: "text/plain", content_hash: "d".repeat(64) }
+  ];
+  await page.route("**/v1/documents?limit=50", async route => {
+    documentListRequests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
+  });
+  await page.locator('[data-tab="documents"]').click();
+  await page.locator("#refresh-documents").click();
+  await page.locator("#documents-list").getByText("Alpha-Report.PDF", { exact: true }).waitFor();
+  const query = page.locator("#document-library-query");
+  const type = page.locator("#document-library-type");
+  await query.fill("ALPHA");
+  await page.waitForFunction(() => document.querySelector("#document-library-count")?.textContent.startsWith("1 of 4"));
+  if (await page.locator("#documents-list article").count() !== 1) throw new Error("Filename filter did not match case-insensitively.");
+  await query.fill("");
+  await type.selectOption("pdf");
+  await page.waitForFunction(() => document.querySelector("#document-library-count")?.textContent.startsWith("1 of 4"));
+  if (await page.locator("#documents-list").getByText("Alpha-Report.PDF", { exact: true }).count() !== 1) throw new Error("PDF filter returned the wrong document.");
+  await type.selectOption("docx");
+  if (await page.locator("#documents-list").getByText("Beta-Research.docx", { exact: true }).count() !== 1) throw new Error("DOCX filter returned the wrong document.");
+  await type.selectOption("text");
+  if (await page.locator("#documents-list article").count() !== 2) throw new Error("TXT/Markdown filter did not include both supported text extensions.");
+  await query.fill("no-such-file");
+  await page.locator("#documents-list").getByText("No documents match these filters.", { exact: true }).waitFor();
+  if (await page.locator("#documents-list article").count() !== 0) throw new Error("Combined filename/type filters retained non-matching documents.");
+  await query.fill("");
+  await type.selectOption("all");
+  if (await page.locator("#documents-list article").count() !== 4) throw new Error("Resetting document filters did not restore the loaded library.");
+  if (documentListRequests !== 1) throw new Error("Changing document filters unexpectedly issued a server request.");
+  await page.unroute("**/v1/documents?limit=50");
+  console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering.");
+}
+
 async function verifyNotesSearchRace() {
   await page.locator('[data-tab="notes"]').click();
   await page.waitForFunction(() => document.querySelector("#notes-page")?.textContent === "Page 1");
@@ -1178,6 +1218,7 @@ try {
   await verifyNotesSearchRace();
   await verifyNotesHistoryRace();
   await verifyNotesHistoryFilter();
+  await verifyDocumentLibraryFilters();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
