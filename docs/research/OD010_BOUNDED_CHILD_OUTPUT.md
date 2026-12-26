@@ -35,3 +35,24 @@ The memory bound applies to retained user-space output per child (at most 128 Ki
 - The flood regression is a deterministic correctness test, not an RSS benchmark. No RSS, throughput, latency, or capacity result is claimed.
 - The standalone OD-010 telemetry sweep was not run.
 - No production parser/runtime/API/schema, workflow, provider, Outbox, deployment, release, or `main` changes were made. T2 production Outbox acceptance remains BLOCKED.
+
+
+## Execution-stage missingness classification
+
+Each child result now carries a bounded `measurement_outcome` label:
+`completed-child`, `non-zero-exit`, `timeout`,
+`start-barrier-failure`, `invalid-output`, `decode-error`, or
+`process-launch-error`. The concurrent aggregate reports
+`cpu_measurement_missing_by_execution_outcome` alongside the existing
+acceptance-based breakdown. Missing, malformed, or future-unknown labels are
+counted as `outcome-unclassified`; the buckets must sum exactly to the
+missing CPU-measurement count.
+
+These are harness-observed stages, not diagnoses of OS, runtime, scheduler,
+or kernel root causes. A completed child with absent CPU counters remains an
+unresolved telemetry omission. A child with valid counters is counted as
+measured regardless of whether its parser acceptance result is true or false.
+
+The two research changes are intentionally combined here: execution-stage
+classification is layered onto `_run_child_bounded()`; no
+`subprocess.run(capture_output=True)` fallback is reintroduced.
