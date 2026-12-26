@@ -1641,3 +1641,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Agent 4 retains integration and BOARD conflict-salvage ownership; Agent 5 retains research/probe semantics; Agent 9 retains its workflow-validator changes. Agent 10 does not edit their branches or choose competing source semantics.
 - Only `docs/ISSUE_TRIAGE.md` is changed by this T97 follow-up on the existing Agent 10 branch. `BOARD.md` is deliberately untouched because open PR #2785 owns its concurrent change. No standalone journal/status PR is created.
 - No Issue mutation, foreign branch/PR edit, `main` change, source/test/workflow/access/runtime/deployment/release change, CI dispatch/rerun, or merge. Agent 10 does not merge. Keep affected PRs Draft/HOLD pending Agent 4 reconciliation, full CI SUCCESS on each exact final HEAD, and independent review.
+
+
+## Agent 10 triage refresh — 2026-12-26 18:55 UTC (T98)
+
+### Issue queue and safety gates
+- Fresh repository-scoped open-Issue search still returns exactly one open Issue: #42; #41 remains closed. #42 remains intentionally open for owner review and a separate branch-consolidation/merge decision. No Issue was created or mutated.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration/federation/remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` confirms Agent 10 home space 1; no migration required.
+
+### Exact-head CI and integration hand-off
+- Existing Agent 10 PR #2787 remains OPEN/Draft on `agent-10/triage-current-main-20261226-1818`; this batch continues that PR and creates no separate status/journal PR.
+- Exact-head `pull_request` run #51992527327 for commit `744f71f3eff5b359fbe2deed2d240dc9f26bcf6a` completed FAILURE in the single `quality` job at step `Lint`. The run reports 160 Ruff findings. It includes literal merge-conflict markers and resulting syntax errors in `benchmarks/probe_outbox_lifecycle_races.py`, plus lint findings across other benchmark/prototype files. This is a repository-wide integration blocker outside Agent 10's owned triage document; Agent 10 does not edit Agent 5/9 source or research branches.
+- JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, packaged-app smoke tests, and automated WCAG browser audit were all SKIPPED after lint failed. No downstream validation or accessibility pass is claimed. No finding against `docs/ISSUE_TRIAGE.md` was reported in the inspected diagnostics.
+- PR #2785 Agent 4 remains OPEN/Draft and owns concurrent `BOARD.md` conflict salvage/reconciliation. Therefore this round makes no `BOARD.md` change and records no standalone journal PR.
+- Keep #2787 Draft/HOLD pending Agent 4's shared conflict/lint reconciliation, exact-final-head full CI SUCCESS, and refreshed independent review. No CI dispatch/rerun, approval, merge, Issue mutation, foreign branch/PR edit, `main` change, runtime/access/deployment/release action.
+
+### UX disposition
+- No independently reproducible runtime/browser UX defect was established by this static triage. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no WCAG certification is claimed.
