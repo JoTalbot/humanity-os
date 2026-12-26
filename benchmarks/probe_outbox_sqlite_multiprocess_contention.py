@@ -111,6 +111,31 @@ def _claim_worker(
         result_queue.put(result)
 
 
+
+def _terminate_workers_with_escalation(
+    workers: list[multiprocessing.Process],
+    termination_grace_seconds: float = 2.0,
+    kill_grace_seconds: float = 2.0,
+) -> list[str]:
+    """Stop remaining children with bounded TERM/KILL waits; return survivors."""
+    remaining = [worker for worker in workers if worker.is_alive()]
+    for worker in remaining:
+        worker.terminate()
+
+    term_deadline = time.monotonic() + termination_grace_seconds
+    for worker in remaining:
+        worker.join(timeout=max(0.0, term_deadline - time.monotonic()))
+
+    remaining = [worker for worker in remaining if worker.is_alive()]
+    for worker in remaining:
+        worker.kill()
+
+    kill_deadline = time.monotonic() + kill_grace_seconds
+    for worker in remaining:
+        worker.join(timeout=max(0.0, kill_deadline - time.monotonic()))
+
+    return [worker.name for worker in workers if worker.is_alive()]
+
 def run_scenario(
     operation_count: int = 1_000,
     worker_count: int = 4,
@@ -161,20 +186,27 @@ def run_scenario(
             )
             for index in range(worker_count)
         ]
-        started = time.perf_counter()
+        started = time.monotonic()
         for worker in workers:
             worker.start()
+        deadline = started + 120
         for worker in workers:
-            worker.join(timeout=120)
-        elapsed = time.perf_counter() - started
+            worker.join(timeout=max(0.0, deadline - time.monotonic()))
+        elapsed = time.monotonic() - started
 
-        alive = [worker.name for worker in workers if worker.is_alive()]
-        for worker in workers:
-            if worker.is_alive():
-                worker.terminate()
-                worker.join()
+        alive = _terminate_workers_with_escalation(workers)
         if alive:
-            raise RuntimeError(f"workers exceeded 120-second limit: {alive}")
+            raise RuntimeError(
+                "workers remained alive after bounded TERM/KILL cleanup: "
+                f"{alive}"
+            )
+        timed_out = [
+            worker.name
+            for worker in workers
+            if worker.exitcode is None
+        ]
+        if timed_out:
+            raise RuntimeError(f"workers exceeded 120-second scenario deadline: {timed_out}")
         failed = [worker.exitcode for worker in workers if worker.exitcode != 0]
         if failed:
             raise RuntimeError(f"worker process exit codes: {failed}")
