@@ -1,3 +1,26 @@
+## Agent 10 T152 — post-merge issue queue and UX hand-off (2026-12-26 22:52 UTC)
+
+### Current queue and ownership
+- Repository-scoped `is:issue is:open` search returns exactly Issue #42. Its implementation/validation checklist is checked, but its explicit exit condition remains owner review and the separate branch-consolidation decision. Keep it OPEN; no issue mutation or new issue is justified by current evidence.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration/federation/remote hosting. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
+
+### Agent 10 branch / PR state correction
+- The previous Agent 10 triage PR #2789 is **closed and merged**: current `main` HEAD `7789dd5ed65010a93701e16c7f51966170fa36a6` is the merge commit titled `docs(triage): refresh issue queue and UX hand-off T137 (#2789)`.
+- The old source branch `agent-10/triage-ux-refresh-20261226-2004` is now 47 commits ahead / 14 behind `main`, DIVERGED from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`. Its post-merge commits are not part of the merged PR. Do not describe #2789 as open or continue from that divergent branch; this correction is based on fresh `main`.
+- Current open-PR snapshot includes Agent 4 quality-baseline work (#2800), Agent 5 research (#2784), and Agent 9 CI work (#2792), alongside older Agent 3 security PRs. Their source ownership remains with those agents; no foreign branch or PR was modified.
+
+### UX and documentation disposition
+- The open-Issue queue contains no new user-reported UX defect. Static inspection of the current README and release-readiness guidance confirms the product is described as a single-owner local prototype, with non-owner access disabled and loopback-only networking; manual WCAG review is explicitly deferred and no conformance certification is claimed.
+- No independently reproducible runtime/browser UX defect was established. No local tests, Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. This is a static triage result, not runtime acceptance.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed.
+- `BOARD.md` append is skipped because concurrent open PRs #2784 and #2792 modify it. No separate status-only/journal PR is created; this feature documentation PR carries the substantive correction.
+
+### Scope and safety
+- No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action. Agent 10 does not merge.
+- Keep the new PR Draft/HOLD pending exact-final-head CI and Agent 4 integration; no test or CI PASS is claimed.
+
+---
+
 ### T143 post-commit correction — final-head validation
 - T143 documentation commit is `048deea22a35ace8938fb4a982158ce18914d821` (read-after-write verified). PR #2789 now points to this exact HEAD; commit-scoped `pull_request` workflow lookup returns zero runs. Therefore final-head CI is **UNVERIFIED**, not PASS. The FAILURE #52016979262 above belongs to the immediately preceding HEAD `ebacd5c...` and is retained only as predecessor evidence.
 - The PR remains OPEN/Draft; Agent 4 reconciliation and refreshed Agent 8 review are still required. No additional source or board changes were made.
