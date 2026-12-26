@@ -24,10 +24,10 @@ def _has_ignore_scripts_flag(command_args: str) -> bool:
     except ValueError:
         return False
 
-    if any(
-        any(marker in token for marker in ("$", "`", "{", "}"))
-        for token in tokens
-    ):
+    # shlex does not execute Bash expansions. Reject substitutions, brace/glob,
+    # tilde, process-substitution and redirection syntax conservatively.
+    shell_expansion_markers = ("$", "`", "{", "}", "*", "?", "[", "]", "~", "<", ">", "(", ")", "\\")
+    if any(any(marker in token for marker in shell_expansion_markers) for token in tokens):
         # Static inspection cannot safely evaluate shell expansions that may add
         # a later --no-ignore-scripts argument at runtime. Brace expansion is
         # rejected conservatively even when shlex treats it as a literal token.
@@ -111,6 +111,21 @@ def test_npm_ci_guard_rejects_dynamic_shell_arguments() -> None:
     assert not _has_ignore_scripts_flag(
         " --ignore-scripts {--ignore-scripts,--no-ignore-scripts}"
     )
+
+
+
+def test_npm_ci_guard_rejects_glob_tilde_and_process_expansion() -> None:
+    """Bash pathname, tilde and process expansion are outside the static grammar."""
+    unsafe_arguments = (
+        " --ignore-scripts *",
+        " --ignore-scripts ?",
+        " --ignore-scripts [ab]",
+        " --ignore-scripts ~/extra-flags",
+        " --ignore-scripts <(printf '%s' --no-ignore-scripts)",
+        " --ignore-scripts >(cat)",
+        " --ignore-scripts $((1 + 1))",
+    )
+    assert all(not _has_ignore_scripts_flag(arguments) for arguments in unsafe_arguments)
 
 
 def test_browser_audit_npm_install_disables_lifecycle_scripts() -> None:
