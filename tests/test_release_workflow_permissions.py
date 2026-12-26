@@ -1,10 +1,10 @@
 """Regression tests for least-privilege GitHub Release publication."""
 
+import pathlib
 import re
-from pathlib import Path
 
 
-RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
+RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
 def _job_block(workflow: str, job_name: str) -> str:
@@ -24,7 +24,7 @@ def _job_permissions(job: str) -> dict[str, str]:
     assert match is not None, "release job must declare explicit permissions"
     return {
         name: access
-        for name, access in re.findall(r"^      ([a-z-]+): ([a-z]+)$", match.group(1), re.M)
+        for name, access in re.findall(r"^      ([a-z-]+): ([a-z]+)$", match.group(1), re.MULTILINE)
     }
 
 
