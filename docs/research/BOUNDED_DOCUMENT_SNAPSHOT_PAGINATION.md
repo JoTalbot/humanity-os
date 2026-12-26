@@ -76,3 +76,10 @@ These measurements are interpreter- and workload-specific. `tracemalloc` does no
 ## Tracer ownership follow-up (R412)
 
 The memory probe now detects whether `tracemalloc` is already active. It stops tracing only when it started the tracer itself. If a caller already owns an active tracing session, the probe preserves it and reports `peak_traced_bytes: null`, because obtaining an isolated peak would require resetting the caller's peak counter and mutating caller state. Retained traced bytes remain a process-wide delta in that case and may include allocations from concurrent work; use an isolated process for clean measurements.
+
+
+## Aggregate admission quota prototype (R418)
+
+The memory probe demonstrates that a per-snapshot identifier-byte cap does not bound aggregate live manifests. `benchmarks/prototype_snapshot_admission.py` adds a separate process-local admission ledger with atomic, lock-protected reservations across global and per-principal snapshot-count, row-count, and identifier-byte limits. Reservations count immediately and are reclaimed on explicit release or expiry. The focused tests cover global/per-principal rejection, release idempotence, expiry reclamation, strict bool-vs-int validation, and 32 concurrent contenders against a five-reservation principal quota.
+
+This prototype deliberately does not claim durable or multi-process safety. A production implementation must place reservation accounting and manifest lifecycle in a shared transactional store, make reserve/manifest-create/release crash-safe, and define cleanup/reconciliation for abandoned reservations. The in-process lock only proves that threads sharing one Python object cannot overbook its counters. It does not coordinate workers or hosts.
