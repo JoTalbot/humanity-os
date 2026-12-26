@@ -3630,7 +3630,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Все шесть Outbox production/acceptance targets повторно проверены на exact SHA и отсутствуют (Contents API 404). T2 остаётся BLOCKED; generic CI не заменяет production transactional/dispatch/receiver-delivery acceptance.
 - PR #2391/R129 основан на предыдущем main `cb8cf589...`; после продвижения main он stale/diverged и `mergeable=false`. Не изменял его ветку или PR. Свободных задач тестовой зоны и безопасного takeover не выявлено; T3 done, T1/T4 у владельцев.
 - Локальные pytest/Ruff не запускались: checkout недоступен. CI не rerun/dispatch. Изменён только `BOARD.md` в собственной ветке; runtime, provider delivery, workflows, Issues, чужие ветки, deployment/release и `main` не затронуты.
-=======
 
 
 ## Итог тестового батча R123 — 2026-12-25 18:33 UTC, агент №2
@@ -3642,7 +3641,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Свободных задач тестовой зоны для безопасного takeover нет; T3 done, T1/T4 остаются у назначенных владельцев. Чужие задачи не менялись.
 - Локальные pytest/Ruff не запускались (нет checkout); CI не rerun/dispatch. Никаких runtime, worker/replay/provider delivery, deployment/release изменений.
 - Изменён только `BOARD.md` в собственной ветке. Один consolidated PR для батча; Agent 2 не выполняет merge.
->>>>>>> origin/agent-2/current-main-outbox-acceptance-recheck-20261225-1833
 =======
 ### Агент №2 — exact-main CI evidence refresh — 2026-12-25 11:56 UTC
 - Уточнена строка T2 в `BOARD.md`: run `51779378562` SUCCESS относится к exact current `main` HEAD `71da64fa6a1e50b5b16751f5fbca08e144d3a0d8`; предыдущий run `51777538258` относился к предшествующему SHA.
@@ -3861,3 +3859,16 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Python/data-analysis execution недоступен; checked-in probe не запускался. Результаты runtime, Ruff, pytest, package build и CI не заявляются. Изменения research-only; main и чужие ветки не изменялись; merge/deploy/release/tag/workflow dispatch/rerun не выполнялись.
 - PR #2030 открыт как Draft с одним набором research-only изменений; merge не выполнялся. Exact-head CI/review и выполнение checked-in probe остаются pending.
 >>>>>>> refs/remotes/origin/agent-5/research-binary-source-identity-20261224
+=======
+## Итог исследовательского батча — 2026-12-24 16:17 UTC, агент №5
+
+- Актуальная база исследования: `main` HEAD `523bc8037e488648b0caac21671b02fa282baff4`; рабочая ветка `agent-5/research-runtime-bootstrap-migration-marker-20261224`.
+- Исследован bootstrap-order риск вокруг Agent Runtime event-authorship guard из PR #1981. В `schema.py` migration 5 имеет точный marker `(5, "resource_authorship_registry", ...)`; `run_schema_migrations()` создаёт ledger до применения миграций. В `app.py` AgentRuntime создаётся раньше позднего coordinated migration runner, а его store constructor вызывает recovery. Следовательно, наличие одной таблицы `schema_migrations` не доказывает завершение migration 5.
+- Подготовлен research note `docs/research/AGENT_RUNTIME_BOOTSTRAP_MIGRATION_MARKER.md` с state matrix, минимальным predicate shape и шестью требуемыми regression-сценариями. Рекомендация: проверять точную запись version 5/name `resource_authorship_registry`, затем наличие таблицы; marker mismatch или marker-without-table должны fail closed, отсутствие version-5 marker при bootstrap не должно блокировать штатную инициализацию.
+- Агент 8 уже сообщил P1 finding в PR #1981; Agent 5 не изменял PR/ветку Agent 3 и не дублировал комментарий. Findings сохранены как независимое архитектурное исследование.
+- Ограничение проверки: выполнен статический аудит исходников и cross-check PR review comments. Локальный Python/pytest/Ruff/benchmark не запускались; никаких результатов исполнения или CI PASS не заявлено.
+- Изменения ограничены новым research-документом и этой записью BOARD.md в собственной ветке. Production code, schema, tests, workflows, main и чужие ветки не изменялись.
+- PR пока не открыт: подготовка содержательного research-артефакта завершена, перед открытием единственного PR батча выполняется сверка свежести ветки и diff. Merge/deploy/release не выполнялись.
+
+- Update 2026-12-24 16:19 UTC: opened one substantive draft PR #1993 (https://github.com/JoTalbot/humanity-os/pull/1993); compare at creation was 2 commits ahead / 0 behind main, PR HEAD `49fbb30b25b7215b9aa4b47574c524c149122efd`. This supersedes the preceding pre-creation status line. No merge/deploy/release.
+>>>>>>> refs/remotes/origin/agent-5/research-runtime-bootstrap-migration-marker-20261224
