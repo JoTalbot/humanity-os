@@ -1,6 +1,8 @@
 (() => {
 "use strict";
 let csrfToken = null;
+let authSessionGeneration = 0;
+function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$("#download-original-source");if(downloadButton)downloadButton.disabled=false;}
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
@@ -22,7 +24,7 @@ async function api(path,options={}){
  if(!response.ok){const detail=data&&typeof data==="object"?data.detail:null;throw new Error(detail||"Request failed ("+response.status+")");}
  return data;
 }
-function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
+function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
 function handleNotesSearchShortcut(event){
  if(!csrfToken||workspaceView.classList.contains("hidden"))return;
  if(event.defaultPrevented||event.isComposing||event.repeat)return;
@@ -318,6 +320,9 @@ async function openDocumentSource(documentId,selectedChunkId=null){
   const originalButton=$("#open-original-source");
   originalButton.classList.toggle("hidden",!source.parser);
   originalButton.onclick=()=>window.open("/v1/documents/"+encodeURIComponent(documentId)+"/source","_blank","noopener");
+  const downloadButton=$("#download-original-source");
+  downloadButton.classList.toggle("hidden",!source.parser);
+  downloadButton.onclick=()=>downloadOriginalDocumentSource(documentId,doc.filename);
   const locators=source.source_locators||[];
   renderList($("#document-source-chunks"),doc.chunks||[],"This document has no indexed source chunks.",chunk=>{
    const card=element("article","item source-chunk"+(chunk.id===selectedChunkId?" source-chunk-selected":""));
@@ -348,6 +353,42 @@ async function copySourcePassage(chunk,doc,locators){
   await navigator.clipboard.writeText(chunk.content+"\n\n"+sourceDetails+locatorDetails);
   notify("Source passage and citation copied.");
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
+}
+async function downloadOriginalDocumentSource(documentId,filename){
+ const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
+ const sessionGeneration=authSessionGeneration;
+ const button=$("#download-original-source");
+ button.disabled=true;
+ try{
+  const headers=new Headers();
+  if(workspaceId)headers.set("X-Humanity-Workspace",workspaceId);
+  const response=await fetch("/v1/documents/"+encodeURIComponent(documentId)+"/source",{headers,credentials:"same-origin",cache:"no-store"});
+  if(!response.ok){
+   const raw=await response.text();let data=null;
+   try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
+   const detail=data&&typeof data==="object"?data.detail:null;
+   throw new Error(detail||"Request failed ("+response.status+")");
+  }
+  const blob=await response.blob();
+  if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch||authSessionGeneration!==sessionGeneration)return;
+  const url=URL.createObjectURL(blob);
+  const candidate=String(filename||"original-document").split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g,"_").trim();
+  const safeFilename=candidate&&candidate!=="."&&candidate!==".."?candidate:"original-document";
+  const link=document.createElement("a");
+  link.href=url;
+  link.download=safeFilename;
+  link.hidden=true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notify("Original source downloaded.");
+ }catch(error){
+  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration)notify(error.message||"Could not download original source.",true);
+ }finally{
+  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration)button.disabled=false;
+ }
 }
 function sourceAction(documentId,chunkId){
  return actionButton("Open source passage",()=>openDocumentSource(documentId,chunkId));
@@ -547,6 +588,7 @@ $("#copy-invitation-link").addEventListener("click",async()=>{
 $("#refresh-invitations").addEventListener("click",()=>loadInvitations().catch(error=>notify(error.message,true)));
 $("#refresh-members").addEventListener("click",()=>loadMembers().catch(error=>notify(error.message,true)));
 async function routeAuthenticatedSession(session){
+ invalidateAuthSession();
  $("#workspace-select-view").classList.add("hidden");
  if(session.role!=="owner"){
   setSignedIn(false);
@@ -566,6 +608,7 @@ async function routeAuthenticatedSession(session){
 $("#login-form").addEventListener("submit",async event=>{
  event.preventDefault();
  try{
+  invalidateAuthSession();
   setSelectedWorkspaceId(null);
   const handle=$("#login-handle").value.trim();
   const result=handle
@@ -597,8 +640,8 @@ $("#workspace-select-form").addEventListener("submit",async event=>{
  try{const session=await api("/auth/session");await routeAuthenticatedSession(session);}
  catch(error){setSelectedWorkspaceId(null);notify(error.message,true);}
 });
-$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
-logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+$("#member-access-signout").addEventListener("click",async()=>{invalidateAuthSession();try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+logoutButton.addEventListener("click",async()=>{invalidateAuthSession();try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSelectedWorkspaceId(null);clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-form").addEventListener("submit",async event=>{event.preventDefault();const id=$("#note-edit-id").value;try{await api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({kind:$("#note-edit-kind").value,title:$("#note-edit-title").value,content:$("#note-edit-content").value,visibility:$("#note-edit-visibility").value})});$("#note-editor").classList.add("hidden");notify("Knowledge record updated. A new immutable revision was recorded.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-cancel").addEventListener("click",()=>$("#note-editor").classList.add("hidden"));
@@ -674,6 +717,7 @@ $("#password-change-form").addEventListener("submit",async event=>{
  const next=$("#new-password").value;
  if(next!==$("#confirm-new-password").value){notify("The new passwords do not match.",true);return;}
  try{
+  invalidateAuthSession();
   await api("/auth/password",{method:"POST",body:JSON.stringify({current_password:$("#current-password").value,new_password:next})});
   csrfToken=null;clearRememberedWorkspaceTab();$("#password-change-form").reset();setSignedIn(false);notify("Password changed. All sessions were revoked. Sign in with the new password.");
  }catch(error){notify(error.message,true);}
