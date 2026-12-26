@@ -19,20 +19,22 @@ This is a narrow protocol-validation inconsistency. It does not demonstrate an a
 ## Prototype
 
 - `benchmarks/probe_docx_locator_cell_index_contract.py` builds a bounded synthetic DOCX worker response and calls the current parent validator.
-- The same cases are checked against a candidate strict contract requiring exact integer type, sequential index equality, string cell text, and the existing 256-cell / 1,000,000-character bounds.
+- The same cases are checked against a candidate strict contract requiring exact cell keys (`cell`, `text`), exact integer type, sequential index equality, string cell text, and the existing 256-cell / 1,000,000-character bounds.
+- The production worker constructs each cell as exactly `{"cell": index, "text": value}`. The parent currently accepts extra cell keys because it does not compare the cell object's key set; the candidate rejects unknown fields to keep the protocol closed.
 - `tests/test_docx_locator_cell_index_contract_probe.py` covers valid indices, booleans, floats, strings, nulls, wrong/duplicate/skipped indices, malformed text, and size bounds.
 
-Expected probe result: current validator accepts boolean and integral-float indices; the strict candidate rejects them. Valid integer indices remain accepted.
+Expected probe result: current validator accepts boolean and integral-float indices and ignores unknown extra cell fields; the strict candidate rejects all three malformed shapes. Valid integer indices with the exact two-key shape remain accepted.
 
 ## Recommended production correction
 
 In the DOCX cell loop, require all of the following before accepting a cell:
 
 1. `isinstance(cell, dict)`;
-2. `type(cell.get("cell")) is int`;
-3. `cell["cell"] == expected_index`;
-4. `isinstance(cell.get("text"), str)`;
-5. `len(cell["text"]) <= MAX_EXTRACTED_CHARS`.
+2. `set(cell) == {"cell", "text"}`;
+3. `type(cell.get("cell")) is int`;
+4. `cell["cell"] == expected_index`;
+5. `isinstance(cell.get("text"), str)`;
+6. `len(cell["text"]) <= MAX_EXTRACTED_CHARS`.
 
 Add parent-boundary regressions for `True`, `False`, `1.0`, and `0.0` so Python's bool/int and float/int equality cannot silently widen the protocol. This research batch does not modify production code.
 
