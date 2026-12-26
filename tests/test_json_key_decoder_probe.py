@@ -34,6 +34,9 @@ def test_json_key_decoder_probe_reports_correctness_and_comparison_metrics() -> 
     assert len(report["results"]) == 5
     for result in report["results"]:
         assert result["utf8_bytes"] > 0
+        assert result["object_member_count"] > 0
+        assert result["max_key_utf16_units"] > 0
+        assert result["total_key_utf16_units"] >= result["max_key_utf16_units"]
         assert result["native_parse_median_ms"] > 0
         assert result["json_parse_key_preflight_median_ms"] > 0
         assert result["manual_decoder_preflight_median_ms"] > 0
