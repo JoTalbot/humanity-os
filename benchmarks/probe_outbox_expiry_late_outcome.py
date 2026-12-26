@@ -5,15 +5,15 @@ This is a disposable SQLite state-machine experiment, not the production store.
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
 import multiprocessing
-from pathlib import Path
 import signal
 import sqlite3
 import tempfile
 import time
-from typing import Any
 import uuid
+from contextlib import closing
+from pathlib import Path
+from typing import Any
 
 
 SCHEMA = """
