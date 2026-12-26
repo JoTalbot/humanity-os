@@ -56,7 +56,10 @@ def test_node_wide_object_acceptance(mode: str, expected: bool) -> None:
         check=True,
         timeout=10,
     )
-    assert json.loads(completed.stdout)["accepted"] is expected
+    result = json.loads(completed.stdout)
+    assert result["accepted"] is expected
+    assert isinstance(result["heap_used_bytes"], int)
+    assert result["heap_used_bytes"] > 0
 
 
 def test_node_wide_object_25k_duplicate_last() -> None:
