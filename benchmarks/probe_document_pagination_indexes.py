@@ -35,7 +35,8 @@ QUERIES = {
 
 def percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
-    index = max(0, min(len(ordered) - 1, int((len(ordered) - 1) * fraction + 0.999999)))
+    candidate = int((len(ordered) - 1) * fraction + 0.999999)
+    index = max(0, min(len(ordered) - 1, candidate))
     return ordered[index]
 
 
@@ -72,8 +73,10 @@ def build_database(rows: int) -> sqlite3.Connection:
         workspace_id = f"workspace-{number % 10}"
         created_at = f"2026-12-{(number % 28) + 1:02d}T{number:012d}Z"
         documents.append(
-            (document_id, workspace_id, created_at, "fixture.txt", "text/plain",
-             f"hash-{number}", 100, 1, "ready")
+            (
+                document_id, workspace_id, created_at, "fixture.txt", "text/plain",
+                f"hash-{number}", 100, 1, "ready",
+            )
         )
         private = number % 7 == 0
         authorship.append(
