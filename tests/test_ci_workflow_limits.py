@@ -57,3 +57,10 @@ def test_ci_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
     except AssertionError:
         return
     raise AssertionError("CI quality job borrowed a sibling job timeout")
+
+
+def test_release_jobs_have_finite_runtime_bounds() -> None:
+    release_workflow = ROOT / ".github" / "workflows" / "release.yml"
+    workflow = release_workflow.read_text(encoding="utf-8")
+    assert 1 <= _job_timeout(workflow, "validate") <= 60
+    assert 1 <= _job_timeout(workflow, "publish") <= 30
