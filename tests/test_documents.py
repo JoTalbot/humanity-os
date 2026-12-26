@@ -1325,3 +1325,5 @@ def test_document_list_api_returns_cursor_pages(tmp_path):
     assert len(first["items"]) == 2
     assert len(second["items"]) == 1
     assert second["next_cursor"] is None
+    invalid = client.get("/v1/documents", params={"limit": 2, "cursor": "not-a-valid-cursor"})
+    assert invalid.status_code == 422
