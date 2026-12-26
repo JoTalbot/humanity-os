@@ -78,7 +78,9 @@ def claim_batch(
         raise
 
 
-def run_scenario(operation_count: int = 1_000, batch_size: int = 32) -> dict[str, int | float]:
+def run_scenario(
+    operation_count: int = 1_000, batch_size: int = 32
+) -> dict[str, int | float]:
     if not 1 <= operation_count <= MAX_OPERATIONS:
         raise ValueError(f"operation_count must be in [1, {MAX_OPERATIONS}]")
     if not 1 <= batch_size <= MAX_BATCH_SIZE:
@@ -127,7 +129,11 @@ def run_scenario(operation_count: int = 1_000, batch_size: int = 32) -> dict[str
         raise AssertionError("durable row counts do not match claimed IDs")
     if transactions != expected_transactions:
         raise AssertionError(
-            f"expected {expected_transactions} productive transactions, got {transactions}"
+            (
+                "expected "
+                f"{expected_transactions} productive transactions, "
+                f"got {transactions}"
+            )
         )
 
     return {
