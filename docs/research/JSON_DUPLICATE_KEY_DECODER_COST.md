@@ -96,3 +96,15 @@ This also prevents the recursive research scanner from relying on the JavaScript
 ### Native parser mixed-container boundary assertion (R313)
 
 The checked-in benchmark now explicitly passes both arrays-only and alternating array/object documents at depths 128 and 129 through native `JSON.parse`. The research scanner still accepts depth 128 and rejects 129 for all three decoder variants. This makes the distinction between the scanner's resource ceiling and native JSON grammar executable for both nesting shapes, rather than relying on the earlier isolated reproduction for mixed containers.
+
+
+## Adversarial width and key-retention workloads (R315, 2026-12-26)
+
+The default benchmark now supplements the five short smoke workloads with two stress shapes:
+
+- `wide-50000`: one object with 50,000 distinct short member names. This increases the duplicate-detection Set cardinality and total retained-key count without relying on wall-clock thresholds.
+- `long-prefix-1000`: 1,000 distinct keys sharing a 256-code-unit prefix. This exercises long-key hashing/equality and retained key material while keeping object width bounded.
+
+Each result reports deterministic structural metadata: member count, maximum decoded key length in UTF-16 code units, and total decoded key code units. The short `--smoke` path intentionally retains the original five workloads so CI remains bounded; it asserts the metadata fields are present and internally consistent. The full default run reports timings for seven workloads.
+
+These cases are diagnostic stress inputs, not production traffic distributions. They do not establish a safe maximum object width, memory ceiling, or latency SLO. No hard timing threshold is introduced because process-local microbenchmark noise would make such a gate misleading. A controlled RSS/concurrency study and exact-head CI remain separate evidence requirements. The scanner remains research-only and native `JSON.parse` remains the final grammar/value validator.
