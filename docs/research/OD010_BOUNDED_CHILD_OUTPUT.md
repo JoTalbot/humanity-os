@@ -1,0 +1,37 @@
+# OD-010 bounded child-output capture
+
+**Status: research-harness resource-bound correction. No production limit or capacity claim.**
+
+## Finding
+
+The telemetry driver previously used `subprocess.run(capture_output=True)`. Its 60-second timeout bounded elapsed child execution, but Python retained the complete stdout and stderr in memory until process completion. Any post-hoc truncation of an error string happened after that allocation. A noisy or compromised child could therefore make the parent harness retain arbitrarily large output during the timeout window.
+
+## Implemented harness contract
+
+The research driver now uses `_run_child_bounded()`:
+
+- stdout and stderr are drained concurrently by dedicated reader threads, avoiding the classic full-pipe deadlock;
+- each stream retains only its trailing 64 KiB by default, with an 8 KiB read chunk;
+- excess bytes are discarded while draining continues, and a per-stream truncation flag is recorded;
+- truncated stdout is rejected as an invalid measurement rather than attempting to parse potentially incomplete JSON;
+- stderr diagnostics retain a bounded tail, preserving the most recent failure context;
+- the existing 60-second timeout remains, and POSIX timeout cleanup kills the dedicated child process group so descendants do not keep inherited pipes open;
+- temporary raw-input cleanup remains in the caller's `finally` block.
+
+The memory bound applies to retained user-space output per child (at most 128 KiB plus fixed read/thread/runtime overhead), not to total process RSS, kernel pipe buffers, descendants' own memory, or the operating system as a whole. It is not a sandbox or a production parser limit.
+
+## Regression coverage added
+
+- bounded tail retention and explicit truncation on a large synthetic byte stream;
+- simultaneous stdout/stderr flood beyond the pipe buffer, proving both streams continue draining while retained buffers stay at the configured limit;
+- preservation of terminal markers in the retained tails;
+- rejection of truncated stdout instead of parsing partial JSON;
+- existing success, non-zero exit, timeout, barrier failure, and temporary-file cleanup contracts retained.
+
+## Validation and evidence limits
+
+- Changes were made through GitHub Contents API; no local checkout was available.
+- pytest and Ruff were not run in this batch. Exact-head CI is required before treating the tests as verified.
+- The flood regression is a deterministic correctness test, not an RSS benchmark. No RSS, throughput, latency, or capacity result is claimed.
+- The standalone OD-010 telemetry sweep was not run.
+- No production parser/runtime/API/schema, workflow, provider, Outbox, deployment, release, or `main` changes were made. T2 production Outbox acceptance remains BLOCKED.
