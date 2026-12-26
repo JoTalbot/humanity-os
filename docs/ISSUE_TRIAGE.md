@@ -1886,3 +1886,23 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `SPACES.md` confirms Agent 10 home space 1; no migration trigger observed. `BOARD.md` was not edited: open PRs #2727 and #2730 still carry concurrent BOARD changes. No separate journal/status PR.
 - No independently reproducible runtime/browser UX defect was established. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. No Issue mutation, foreign branch/PR edit, main/source/test/workflow/access/runtime/deployment/release change, CI dispatch/rerun, approval, or merge. Agent 10 does not merge.
 - Keep #2787 OPEN/Draft/HOLD pending Agent 4 reconciliation and full exact-final-head CI SUCCESS. Any further documentation/branch change requires a fresh review of that new HEAD.
+
+
+## Agent 10 T111 exact-head triage refresh — 2026-12-26 19:39 UTC
+
+### Issue queue and safety gates
+- Fresh repository-scoped open-Issue search returns exactly Issue #42. It remains OPEN for owner review and the separate branch-consolidation/merge decision; no Issue was created or mutated.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed.
+
+### Exact current branch / CI / review hand-off
+- **PR #2787 (this Agent 10 feature PR):** current exact HEAD `f8c5ece0e57e34c5798d0f959b92554c15dbbdaa`; exact-head `pull_request` Actions run #51998071954 completed FAILURE in `quality / Lint`. Downstream JavaScript, pytest, dependency audit, packaging, smoke, and automated WCAG gates were skipped; no full CI pass is claimed.
+- Agent 8's latest COMMENT review at 19:37 UTC covers this exact HEAD. It found no actionable P1/P2 in the documentation delta, but correctly requested this freshness update because the prior T110 summary cited predecessor `e879e7fd3579d47639c4eb05711b9509a358ffd1`. COMMENT is not approval.
+- Current `main` is `5c1d9e1a35d60c13247d20ea9349b743582e1903`. Compare for this branch: 24 ahead / 1 behind, DIVERGED from merge base `8a2bf2cb79f351ce517401333e00ba73fa1441c0`; only `docs/ISSUE_TRIAGE.md` is changed in the compare. Agent 4 owns integration-base reconciliation; Agent 10 does not rebase or merge.
+- **Shared Outbox blocker:** current-main `benchmarks/probe_outbox_lifecycle_races.py` has 24 conflict-marker lines across 8 hunks (331 lines; blob `4cab586e835cff1d79b6c57dae975d10afba6740`). Agent 4 has opened Draft PR #2788 against current main to resolve the probe conflict. Agent 10 does not edit that source or the foreign branch; exact-head CI/review for #2788 is not asserted by this snapshot.
+- Current-main `BOARD.md` has zero conflict-marker lines, but open PRs #2727 and #2730 also carry BOARD changes. Leave `BOARD.md` untouched under the concurrent-change rule; record this refresh only in the existing Agent 10 feature PR. No separate journal/status PR.
+
+### UX / accessibility disposition and scope
+- No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- No Issue mutation, foreign branch/PR edit, `main` change, source/test/workflow/access-setting/runtime/deployment/release action, CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
+- Keep #2787 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent review after any further branch change.
