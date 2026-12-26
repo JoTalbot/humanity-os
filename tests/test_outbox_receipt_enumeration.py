@@ -149,3 +149,40 @@ def test_non_json_page_values_fail_closed():
     item = page(0, None, None, ["r1", "r2", "r3"], complete=True)
     item["receipt_ids"] = [object()]
     assert verify([item]).reason == "page_encoding"
+
+
+def test_structural_limits_are_checked_before_json_encoding(monkeypatch):
+    def forbidden_encoder(*args, **kwargs):
+        raise AssertionError("encoding must not run before structural preflight")
+
+    monkeypatch.setattr(probe, "bounded_canonical_json", forbidden_encoder)
+    too_many = page(0, None, None, ["r1", "r2", "r3"], complete=True)
+    assert verify([too_many], page_size=2).reason == "page_contract"
+
+    oversized_id = page(0, None, None, ["x" * 1024], total=1, complete=True)
+    assert verify([oversized_id], max_receipt_id_chars=32).reason == "invalid_receipt_id"
+
+    oversized_cursor = page(
+        0, None, "c" * 1024, ["r1"], total=2, complete=False
+    )
+    assert verify([oversized_cursor]).reason == "page_contract"
+
+
+def test_bounded_encoder_stops_at_byte_budget():
+    with pytest.raises(ValueError, match="page_byte_limit"):
+        probe.bounded_canonical_json({"payload": "x" * 1024}, 64)
+
+    encoded = probe.bounded_canonical_json({"id": "r1"}, 64)
+    assert encoded == b'{"id":"r1"}'
+    assert len(encoded) <= 64
+
+
+def test_page_encoding_budget_rejects_before_signature_verification():
+    item = page(0, None, None, ["r1", "r2", "r3"], complete=True)
+    assert verify([item], max_page_bytes=16).reason == "page_byte_limit"
+
+
+def test_expected_scope_tokens_must_be_bounded_strings():
+    item = page(0, None, None, ["r1", "r2", "r3"], complete=True)
+    assert verify([item], operation_id="x" * 257).reason == "invalid_scope"
+    assert verify([item], scope_fingerprint="x" * 257).reason == "invalid_scope"
