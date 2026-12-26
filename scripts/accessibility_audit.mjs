@@ -972,6 +972,7 @@ async function verifyNotesHistoryFilter() {
 
 async function verifyAgentRunFilters() {
   let runListRequests = 0;
+  let initialWorkspaceId = null;
   const fixtures = [
     { id: "run-filter-101", agent_id: "researcher", tool_name: "web_search", status: "succeeded", started_at: "2026-12-26T07:00:00Z", error_code: null },
     { id: "run-filter-102", agent_id: "curator", tool_name: "memory_propose", status: "failed", started_at: "2026-12-26T07:01:00Z", error_code: "provider_timeout" },
@@ -980,6 +981,7 @@ async function verifyAgentRunFilters() {
   ];
   await page.route("**/v1/agents/runs?limit=30", async route => {
     runListRequests += 1;
+    initialWorkspaceId = route.request().headers()["x-humanity-workspace"] || null;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
   });
   await page.locator('[data-tab="agents"]').click();
@@ -1012,9 +1014,12 @@ async function verifyAgentRunFilters() {
   await page.unroute("**/v1/agents/runs?limit=30");
   let releaseReload;
   let signalReload;
+  let reloadWorkspaceId = null;
+  let selectedAlternateWorkspace = false;
   const reloadStarted = new Promise(resolve => { signalReload = resolve; });
   const pendingReload = new Promise(resolve => { releaseReload = resolve; });
   await page.route("**/v1/agents/runs?limit=30", async route => {
+    reloadWorkspaceId = route.request().headers()["x-humanity-workspace"] || null;
     signalReload();
     await pendingReload;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
@@ -1024,6 +1029,11 @@ async function verifyAgentRunFilters() {
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   if (await page.locator("#workspace-select-view").isVisible()) {
+    const choices = page.locator("#workspace-choice");
+    const workspaceIds = await choices.locator("option").evaluateAll(options => options.map(option => option.value));
+    if (!workspaceIds.length) throw new Error("Workspace re-selection offered no active memberships.");
+    selectedAlternateWorkspace = workspaceIds.length > 1;
+    await choices.selectOption(workspaceIds[selectedAlternateWorkspace ? 1 : 0]);
     await page.locator("#workspace-select-form button[type='submit']").click();
   }
   await page.locator("#workspace-view").waitFor({ state: "visible" });
@@ -1031,6 +1041,9 @@ async function verifyAgentRunFilters() {
   const clearedBeforeReloadResponse =
     await page.locator("#agent-runs").getByText("researcher · web_search", { exact: true }).count() === 0 &&
     await page.locator("#agent-run-count").textContent() === "Showing 0 of 0 loaded runs (latest 30).";
+  if (selectedAlternateWorkspace && (!initialWorkspaceId || !reloadWorkspaceId || reloadWorkspaceId === initialWorkspaceId)) {
+    throw new Error("The re-selection flow did not issue the run-list request for a different workspace.");
+  }
   releaseReload();
   await page.locator("#agent-runs").getByText("No agent runs match these filters.", { exact: true }).waitFor();
   await page.unroute("**/v1/agents/runs?limit=30");
@@ -1038,7 +1051,7 @@ async function verifyAgentRunFilters() {
     throw new Error("Previous-workspace agent runs remained visible until the next workspace response completed.");
   }
 
-  console.log("Browser agent-run filter regression passed: dynamic statuses, profile isolation, case-insensitive error-code search, run-ID search, and no filter-triggered requests.");
+  console.log("Browser agent-run filter regression passed: dynamic statuses, profile isolation, case-insensitive error-code search, run-ID search, no filter-triggered requests, and immediate run-history clearing on workspace re-selection (alternate membership selected when available).");
 }
 
 
