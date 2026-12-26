@@ -28,6 +28,8 @@ class LookupEvidence:
     clock_uncertainty_seconds: int
     safety_margin_seconds: int
     minimum_receipt_retention_seconds: int | None
+    expected_envelope_sha256: str | None = None
+    observed_receipt_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,20 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     # needed to interpret a negative lookup. Authenticate and scope-check first,
     # then reconcile a positive result before inspecting negative consistency.
     if evidence.result == "exact_receipt":
+        expected = evidence.expected_envelope_sha256
+        observed = evidence.observed_receipt_sha256
+        if expected is None or observed is None:
+            return Decision("receipt_digest_missing", False, True, None)
+        if (
+            not isinstance(expected, str)
+            or not isinstance(observed, str)
+            or len(expected) != 64
+            or len(observed) != 64
+            or any(char not in "0123456789abcdefABCDEF" for char in expected + observed)
+        ):
+            raise ValueError("receipt digests must be 64-character SHA-256 hex strings")
+        if expected.lower() != observed.lower():
+            return Decision("receipt_conflict", False, True, None)
         return Decision("delivered_reconciled", False, False, None)
     if evidence.result == "conflicting_receipt":
         return Decision("receipt_conflict", False, True, None)
