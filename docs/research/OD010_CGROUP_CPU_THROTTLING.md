@@ -25,7 +25,7 @@ python benchmarks/probe_od010_cgroup_cpu.py --workers 4 --duration-seconds 3
 ## Measurement contract
 
 - `cpu.max` quota divided by period is a configured CPU quota in CPU-equivalents, not observed utilization.
-- `cpu.stat usage_usec` is aggregate cgroup CPU time and includes every task in that cgroup during the sample.
+- `cpu.stat usage_usec` is aggregate cgroup CPU time and includes tasks in descendant cgroups.
 - `cpu.stat`'s `nr_throttled` and `throttled_usec` are non-hierarchical: they count throttling caused by this cgroup's own bandwidth limit, not inherited ancestor throttling.\n- `cpu.stat.local`'s `throttled_usec`, when present, measures throttling on this cgroup's runqueues and may include inherited ancestor bandwidth limits. If the file is unavailable, the probe reports that metric as unavailable, not zero.\n- See the [Linux kernel cgroup-v2 CPU interface documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html#cpu-interface-files) for the kernel-defined scopes.
 - The path resolver proves that the harness is in the resolved cgroup leaf, but cannot prove the leaf is exclusive or free of unrelated workloads. The operator must use a dedicated disposable leaf; output explicitly says exclusivity is not verifiable.
 - Counter deltas are only meaningful for a stable cgroup whose counters were not reset or recreated between snapshots.
