@@ -8,12 +8,14 @@ The telemetry harness treated child stdout as trusted JSON after a successful pr
 
 `run_one()` now accepts a successful child response only when the final stdout line decodes to a JSON object whose `accepted` field is a literal boolean. Invalid protocol shapes become a rejected harness sample with a diagnostic. The existing `finally` cleanup remains responsible for removing the raw input file.
 
-The regression exercises five malformed outputs: JSON array, missing `accepted`, string-valued `accepted`, empty stdout, and invalid JSON. Every case must be rejected and its temporary raw-input file removed.
+The regression exercises six malformed outputs: JSON array, missing `accepted`, string-valued `accepted`, empty stdout, invalid JSON, and deeply nested JSON that triggers Python's decoder recursion limit. `RecursionError` is converted into a rejected harness sample, and every case asserts temporary raw-input cleanup.
 
 ## Scope and evidence limits
 
 - Research telemetry harness and focused tests only; no production parser/runtime/API/schema changes.
-- GitHub Contents operations only in this batch.
+- Agent 8 R348 follow-up: catch `RecursionError` from deeply nested child JSON so a worker future cannot abort the concurrency sweep.
+- Agent 8 R348 also identified Ruff B023 in the loop-based regression; the fake child runner now binds per-iteration values through default arguments.
+- GitHub Contents operations only; no local pytest/Ruff execution in this follow-up.
 - pytest, Ruff, full OD-010 serial/concurrency sweep, and benchmark were not run.
 - No RSS, CPU, latency, throughput, capacity, or production-readiness claim is made.
 - Exact-final-head CI and independent review remain required.
