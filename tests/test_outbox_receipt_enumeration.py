@@ -148,7 +148,7 @@ def test_page_byte_budget_and_receipt_id_length_are_enforced():
 def test_non_json_page_values_fail_closed():
     item = page(0, None, None, ["r1", "r2", "r3"], complete=True)
     item["receipt_ids"] = [object()]
-    assert verify([item]).reason == "page_encoding"
+    assert verify([item]).reason == "invalid_receipt_id"
 
 
 def test_structural_limits_are_checked_before_json_encoding(monkeypatch):
