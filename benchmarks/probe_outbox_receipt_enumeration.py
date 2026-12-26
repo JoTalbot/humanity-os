@@ -123,6 +123,7 @@ def verify_complete_enumeration(
             or type(page["snapshot_id"]) is not str or not page["snapshot_id"]
             or len(page["snapshot_id"]) > 256
             or type(page["page_index"]) is not int or page["page_index"] != index
+            or page["cursor_in"] != expected_cursor
             or (
                 page["cursor_in"] is not None
                 and (
@@ -138,7 +139,7 @@ def verify_complete_enumeration(
                 )
             )
             or type(page["total_count"]) is not int
-            or page["total_count"] < 0 or page["total_count"] > max_receipts
+            or page["total_count"] < 0
             or type(page["complete"]) is not bool
             or not isinstance(page["receipt_ids"], list)
             or len(page["receipt_ids"]) > page_size
@@ -153,6 +154,11 @@ def verify_complete_enumeration(
         ):
             return EnumerationDecision(
                 "incomplete", pages_read=index, reason="invalid_receipt_id"
+            )
+
+        if page["total_count"] > max_receipts:
+            return EnumerationDecision(
+                "incomplete", pages_read=index, reason="receipt_limit"
             )
 
         unsigned = {name: page[name] for name in PAGE_FIELDS}
