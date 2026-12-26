@@ -19,7 +19,7 @@ def _npm_ci_commands(workflow_text: str) -> list[str]:
 def _has_ignore_scripts_flag(command_args: str) -> bool:
     """Require the effective final boolean value to disable lifecycle scripts."""
     try:
-        tokens = shlex.split(command_args)
+        tokens = shlex.split(command_args, comments=True)
     except ValueError:
         return False
 
@@ -75,6 +75,13 @@ def test_npm_ci_guard_uses_last_effective_flag_value() -> None:
     assert _has_ignore_scripts_flag(" --ignore-scripts=false --ignore-scripts")
     assert _has_ignore_scripts_flag(" --ignore-scripts=true")
     assert _has_ignore_scripts_flag(" --ignore-scripts -- --no-ignore-scripts")
+
+
+def test_npm_ci_guard_ignores_shell_comments_and_quoted_comment_text() -> None:
+    """A flag in a shell comment or quoted argument must not satisfy the guard."""
+    assert not _has_ignore_scripts_flag(" # --ignore-scripts")
+    assert not _has_ignore_scripts_flag(' " # --ignore-scripts"')
+    assert _has_ignore_scripts_flag(" --ignore-scripts # --no-ignore-scripts")
 
 
 def test_browser_audit_npm_install_disables_lifecycle_scripts() -> None:
