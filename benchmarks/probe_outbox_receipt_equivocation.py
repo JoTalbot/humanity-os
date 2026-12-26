@@ -141,6 +141,7 @@ class ReceiptEquivocationAdapter:
             if (value.get("idempotency_key") != stored_key
                     or value.get("scope_fingerprint") != stored_scope
                     or value.get("envelope_sha256") != envelope_digest
+                    or not isinstance(value.get("outcome"), str)
                     or value.get("outcome") not in {"accepted", "rejected"}):
                 return Decision("receipt_equivocation", True, False, authenticated_count)
             outcomes.add(value["outcome"])
