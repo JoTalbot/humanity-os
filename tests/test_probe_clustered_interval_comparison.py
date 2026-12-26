@@ -1,4 +1,5 @@
 """Tests for the synthetic clustered interval comparison probe."""
+import ast
 import random
 import runpy
 from pathlib import Path
@@ -22,6 +23,31 @@ make_clusters = _PROBE["make_clusters"]
 simulate_scenario = _PROBE["simulate_scenario"]
 _percentile = _PROBE["_percentile"]
 
+
+
+def test_beta_fraction_loop_uses_the_declared_update_budget():
+    source_path = (
+        Path(__file__).resolve().parents[1]
+        / "benchmarks"
+        / "probe_clustered_interval_comparison.py"
+    )
+    module = ast.parse(source_path.read_text(encoding="utf-8"))
+    function = next(
+        node for node in module.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_beta_fraction"
+    )
+    loops = [node for node in ast.walk(function) if isinstance(node, ast.For)]
+    assert len(loops) == 1
+    assert ast.unparse(loops[0].iter) == (
+        "range(1, BETA_FRACTION_MAX_STEPS // "
+        "BETA_FRACTION_UPDATES_PER_ITERATION + 1)"
+    )
+    assert _PROBE["BETA_FRACTION_UPDATES_PER_ITERATION"] == 2
+    assert (
+        _PROBE["BETA_FRACTION_MAX_STEPS"]
+        % _PROBE["BETA_FRACTION_UPDATES_PER_ITERATION"]
+        == 0
+    )
 
 def test_beta_quantile_matches_uniform_distribution():
     assert beta_quantile(0.025, 1.0, 1.0) == pytest.approx(0.025, abs=1e-10)
