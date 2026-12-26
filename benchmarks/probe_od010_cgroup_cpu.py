@@ -98,6 +98,95 @@ def parse_cpu_max(text: str) -> dict[str, Any]:
             "quota_cpus": quota / period, "quota_kind": "limited"}
 
 
+
+_PSI_AVG_RE = re.compile(r"^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$")
+
+
+def parse_cpu_pressure(text: str) -> dict[str, dict[str, int | float]]:
+    """Parse cgroup-v2 cpu.pressure; retain snapshots, not rolling-average deltas."""
+    result: dict[str, dict[str, int | float]] = {}
+    expected = {"avg10", "avg60", "avg300", "total"}
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        fields = line.split()
+        if len(fields) != 5 or fields[0] not in {"some", "full"}:
+            raise ValueError(f"invalid cpu.pressure line {line_number}")
+        kind = fields[0]
+        if kind in result:
+            raise ValueError(f"duplicate cpu.pressure line: {kind}")
+        values: dict[str, int | float] = {}
+        for field in fields[1:]:
+            if "=" not in field:
+                raise ValueError(f"invalid cpu.pressure field on line {line_number}")
+            key, raw_value = field.split("=", 1)
+            if key not in expected or key in values:
+                raise ValueError(f"unknown or duplicate cpu.pressure field: {key}")
+            if key == "total":
+                if not raw_value.isascii() or not raw_value.isdecimal():
+                    raise ValueError("invalid cpu.pressure total")
+                values[key] = int(raw_value)
+            else:
+                if not _PSI_AVG_RE.fullmatch(raw_value):
+                    raise ValueError(f"invalid cpu.pressure {key}")
+                value = float(raw_value)
+                if not math.isfinite(value) or not 0 <= value <= 100:
+                    raise ValueError(f"cpu.pressure {key} must be between 0 and 100")
+                values[key] = value
+        if set(values) != expected:
+            raise ValueError(f"cpu.pressure line {line_number} is incomplete")
+        result[kind] = values
+    if "some" not in result:
+        raise ValueError("cpu.pressure is missing required some line")
+    return result
+
+
+def cpu_pressure_delta(
+    before: dict[str, dict[str, int | float]] | None,
+    after: dict[str, dict[str, int | float]] | None,
+) -> dict[str, Any]:
+    """Classify optional PSI availability and monotonic cumulative totals."""
+    if before is None and after is None:
+        return {
+            "available": False,
+            "stable": True,
+            "reason": "cpu.pressure unavailable at both snapshots",
+        }
+    if before is None or after is None:
+        return {
+            "available": False,
+            "stable": False,
+            "availability_changed": True,
+            "reason": "cpu.pressure availability changed during experiment",
+        }
+    if before.keys() != after.keys():
+        return {
+            "available": True,
+            "stable": False,
+            "line_set_changed": True,
+            "reason": "cpu.pressure line availability changed during experiment",
+        }
+    deltas: dict[str, int] = {}
+    decreased: list[str] = []
+    for kind in sorted(before):
+        previous = before[kind]["total"]
+        current = after[kind]["total"]
+        if not isinstance(previous, int) or not isinstance(current, int):
+            return {
+                "available": True,
+                "stable": False,
+                "reason": "cpu.pressure total is not an integer",
+            }
+        if current < previous:
+            decreased.append(kind)
+        else:
+            deltas[kind] = current - previous
+    return {
+        "available": True,
+        "stable": not decreased,
+        "counter_decreased": decreased,
+        "total_usec_delta": deltas,
+        "scope": "per-cgroup CPU runqueue pressure; not CPU bandwidth throttling",
+    }
+
 def counter_delta(before: dict[str, int], after: dict[str, int]) -> dict[str, Any]:
     """Return monotonic deltas; report resets/decreases instead of negative work."""
     deltas: dict[str, int] = {}
@@ -181,7 +270,13 @@ def _read_snapshot(
         if local_path.is_file()
         else None
     )
-    return stat, cpu_max, local_throttled_usec
+    pressure_path = leaf / "cpu.pressure"
+    cpu_pressure = (
+        parse_cpu_pressure(pressure_path.read_text(encoding="ascii"))
+        if pressure_path.is_file()
+        else None
+    )
+    return stat, cpu_max, local_throttled_usec, cpu_pressure
 
 
 def _worker(duration_seconds: float) -> int:
@@ -234,7 +329,7 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
         return {"status": "skipped", "reason": resolution,
                 "attribution": "unavailable"}
     try:
-        before, cpu_max, local_before = _read_snapshot(leaf)
+        before, cpu_max, local_before, pressure_before = _read_snapshot(leaf)
     except (OSError, UnicodeError, ValueError) as exc:
         return {
             "status": "skipped",
@@ -245,9 +340,10 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
     worker_result = _run_workers(workers, duration_seconds)
     elapsed = time.monotonic() - started
     try:
-        after, cpu_max_after, local_after = _read_snapshot(leaf)
+        after, cpu_max_after, local_after, pressure_after = _read_snapshot(leaf)
         delta = counter_delta(before, after)
         local_delta = local_counter_delta(local_before, local_after)
+        pressure_delta = cpu_pressure_delta(pressure_before, pressure_after)
         cpu_max_stable = quota_snapshot_stable(cpu_max, cpu_max_after)
     except (OSError, UnicodeError, ValueError) as exc:
         return {
@@ -261,7 +357,7 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
         }
     return {
         "status": "completed" if delta["complete"] and local_delta["stable"]
-        and cpu_max_stable and worker_result.get("workers_completed") == workers
+        and pressure_delta["stable"] and cpu_max_stable and worker_result.get("workers_completed") == workers
         else "incomplete",
         "cgroup_resolution": resolution,
         "cgroup_leaf": str(leaf),
@@ -276,6 +372,9 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
         "after": after,
         "delta": delta,
         "local_throttling": local_delta,
+        "cpu_pressure_before": pressure_before,
+        "cpu_pressure_after": pressure_after,
+        "cpu_pressure_delta": pressure_delta,
         "worker_result": worker_result,
         "interpretation": {
             "usage_usec": (
@@ -287,6 +386,9 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
             ),
             "cpu.stat.local.throttled_usec": (
                 "local runqueue throttling; may include ancestor bandwidth limits"
+            ),
+            "cpu.pressure.some": (
+                "per-cgroup CPU runqueue pressure; separate from bandwidth throttling"
             ),
             "quota_cpus": (
                 "configured quota divided by period, not observed CPU utilization"
