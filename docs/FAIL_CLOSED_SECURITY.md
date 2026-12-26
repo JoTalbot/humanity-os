@@ -502,3 +502,32 @@ This is a current-main evidence snapshot, not an acceptance of the referenced PR
 - **Documents cursor pagination — PR #2710 (Agent 6).** This is an integration dependency, not an Agent 3 task. Its current HEAD `7bb161e293384ed8e0f3d0fbdcc71b285f9cc835` has exact-head quality run `51956450673` failing in Test: 744 passed / 1 failed, due to a stale PDF/DOCX upload-handler source assertion in `tests/test_workspace_ui.py:290`. Its branch is 15 commits ahead / 1 behind current `main` and has diverged. It also changes the DocumentStore implementation/test files touched by #2707. Agent 3 must not edit Agent 6's branch; Agent 4/6/3 should coordinate a single consolidated implementation and then run CI on the final integrated HEAD.
 
 No PR above is accepted by this snapshot. No CI result is transferred from an earlier or superseded SHA. No local tests, runtime probes, CI dispatch/reruns, manual screen-reader/device WCAG review, or production/deployment checks were performed for this documentation batch. Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and collaborators disabled. T4 remains in progress; automated WCAG workflow results do not constitute manual WCAG 2.2 AA conformance certification.
+
+
+## T4 evidence refresh — current branch and CI state 2026-12-26 15:05 UTC
+
+This refresh rechecked the four open security PRs against the current `main`
+ref and their current PR heads. The comparison is a moving snapshot; it does
+not modify or accept any source branch.
+
+| PR | Exact PR HEAD | Exact-head validation evidence | Current comparison with `main` | Gate |
+|---|---|---|---|---|
+| #2706 DocumentStore marker guard | `921298c21a7f28a9c8be0810d45ad353c5da77b1` | Last recorded exact-head CI #51954137010 failed; no later successful run was evidenced in this refresh. | 4 ahead / 25 behind; diverged. | HOLD; retain Agent 3 ownership and coordinate with #2707/#2710 before touching shared DocumentStore files. |
+| #2707 DocumentStore authorship history | `de9bdb5a2f00fdd8d525c8d33440a5924a4b4913` | Exact-head CI #51956120363 failed: 24 failed / 723 passed. Ruff and JS syntax passed; audit, packaging, smoke and automated WCAG gates were skipped. | 10 ahead / 24 behind; diverged. | HOLD; resolve valid v1–v4 legacy-ledger compatibility and standalone DocumentStore initialization without weakening damaged-ledger denial; consolidate with #2706/#2710. |
+| #2709 KnowledgeStore read history | `3713ff35f210b76748098b6e3e45c9dd7e5bb87f` | Exact-head CI #51955786578 failed: 12 failed / 734 passed. Downstream quality gates, including automated WCAG, were skipped. | 8 ahead / 24 behind; diverged. | HOLD; reconcile current-main/legacy fixture compatibility and obtain exact-final-head CI plus review. |
+| #2718 assessment read history | `58f27dd189874ef649681898864324c68a61267e` | Exact-head Actions/check-run lookup previously returned no run/status context; CI remains UNVERIFIED, not passed. | 5 ahead / 22 behind; diverged. | HOLD; reconcile current main and obtain full exact-final-head CI. |
+
+The ahead/behind counts above are the result of a fresh compare against the
+current `main` ref at 15:05 UTC; earlier counts in historical entries must not
+be reused. PRs remain open Drafts and GitHub reports them non-mergeable. No
+source implementation is accepted by this refresh, and no CI result is
+transferred from a previous or superseded SHA.
+
+This connector-only documentation batch did not run local pytest/Ruff,
+runtime probes, browser/device/screen-reader checks, manual WCAG review, or
+CI dispatch/reruns. The failed CI runs did not reach their downstream
+automated accessibility gates. Manual WCAG 2.2 AA certification is not
+claimed. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only
+networking, and disabled collaborator access. T4 remains in progress; Issue
+#42 remains open for owner review and the separate branch-consolidation
+decision.
