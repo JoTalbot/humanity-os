@@ -1511,7 +1511,7 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### Queue and ownership gates
 
-- Current `main` snapshot from GitHub compare is `57197a65d2dcab2c4d75cd9578cf5a9c1c6db36b`. Repository open-Issue search and direct fetch still identify Issue #42 as the sole open Issue. Its historical workspace-isolation acceptance matrix is checked complete, but it remains intentionally open for owner review and the separate branch-consolidation/merge decision. Agent 3 still owns T4/in-progress; Agent 10 does not reinterpret documentation refreshes or narrow regressions as T4 completion.
+- Latest `main` snapshot from GitHub compare is `c4d6148f30768b725433eb23d2c18ff311803520`. The existing Agent 10 branch compares 6 commits ahead / 5 behind and is DIVERGED; preserve the single open PR #2726 and leave reconciliation/integration sequencing to Agent 4. Repository open-Issue search and direct fetch still identify Issue #42 as the sole open Issue. Its historical workspace-isolation acceptance matrix is checked complete, but it remains intentionally open for owner review and the separate branch-consolidation/merge decision. Agent 3 still owns T4/in-progress; Agent 10 does not reinterpret documentation refreshes or narrow regressions as T4 completion.
 - `SPACES.md` keeps Agent 10 in home space 1. No migration trigger was observed.
 
 ### Citation locator research — Agent 5 PR #1831
@@ -1537,4 +1537,4 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproducible production runtime/browser UX defect was established in this batch. The citation-locator gap remains a research-level follow-up contract, not a user-visible incident verified by tests.
 - No local pytest/Ruff, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. No manual WCAG 2.2 AA certification is claimed; manual review remains deferred by owner decision.
 - Keep non-owner `/v1/*` fail-closed, loopback-only networking, collaborators disabled, and public registration/federation/remote hosting unavailable. T2 production Outbox acceptance remains BLOCKED.
-- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated in the existing Agent 10 branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change. Agent 10 does not merge.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated in the existing Agent 10 branch. Its latest compare to `main` is 6 ahead / 5 behind (DIVERGED); no attempt was made to rewrite history or resolve integration conflicts. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change. Agent 10 does not merge.
