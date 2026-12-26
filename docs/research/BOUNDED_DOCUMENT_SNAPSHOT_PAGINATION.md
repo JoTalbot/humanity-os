@@ -13,6 +13,7 @@ This research probe models a **server-side bounded manifest**:
 3. Keep the manifest server-side. The client receives only a compact HMAC-authenticated cursor containing snapshot ID, next raw offset, scope digest, version, and expiry.
 4. On every page, re-check workspace/principal/filter binding, cursor signature, expiry, and current resource visibility. Revoked or deleted resources are skipped; new resources are not added.
 5. Advance the cursor over the frozen ID sequence, not over the filtered visible result. This prevents a revoked ID from causing repeated scans or unstable page boundaries.
+6. Clients MUST continue while `next_cursor` is non-null, even when the current page contains zero visible items. An empty page is not end-of-results; the raw membership window may contain only deleted or newly unauthorized IDs while later snapshot members remain visible.
 
 The 1 MiB limit applies only to the sum of UTF-8 resource-ID payload bytes. It excludes Python object overhead, tuple/list pointers, SQLite row/index overhead, manifest metadata, allocator fragmentation, and concurrent snapshots. It is a research guardrail, not a measured memory or storage budget.
 
@@ -22,7 +23,7 @@ The 1 MiB limit applies only to the sum of UTF-8 resource-ID payload bytes. It e
 | --- | --- |
 | New resource | Not included |
 | Existing resource deleted | Skipped |
-| Visibility/authorship revoked | Skipped on next page |
+| Visibility/authorship revoked | Skipped on next page; a page may be empty while later members remain |
 | Resource content edited | Current content may be observed unless content versions are also frozen |
 | Filter or principal changes | Snapshot rejected |
 | Snapshot TTL expires | Snapshot rejected |
@@ -31,7 +32,7 @@ This is intentionally **membership/order snapshotting**, not a content snapshot.
 
 ## Prototype evidence
 
-The standard-library-only probe in benchmarks/prototype_bounded_document_snapshot.py models a frozen manifest, 10,000-row cap, 1 MiB UTF-8 identifier-byte cap, strict type checks, HMAC cursor, scope binding, expiry, and per-page current-visibility filtering. Focused tests cover insert exclusion, deletion/revocation, cross-scope replay, tampering, expiry, duplicate/oversized membership, multi-byte identifier expansion, and Python bool-as-int rejection.
+The standard-library-only probe in benchmarks/prototype_bounded_document_snapshot.py models a frozen manifest, 10,000-row cap, 1 MiB UTF-8 identifier-byte cap, strict type checks, HMAC cursor, scope binding, expiry, and per-page current-visibility filtering. Focused tests cover insert exclusion, deletion/revocation, cross-scope replay, tampering, expiry, duplicate/oversized membership, multi-byte identifier expansion, Python bool-as-int rejection, and an all-invisible raw page followed by a later visible page. The cursor is the continuation signal: clients must not stop merely because `items` is empty.
 
 The additional byte budget closes a gap in a row-count-only bound: 10,000 identifiers each at the 256-character limit can consume multiple MiB when represented as multibyte UTF-8. The check is deterministic over encoded identifier payload, not a proxy for actual RSS or full persisted size.
 
