@@ -157,3 +157,12 @@ This is harness correctness hardening, not a performance result. No local benchm
 ## Benchmark input hardening (2026-12-26)
 
 The SQLite admission prototype and its contention benchmark reject non-finite lock timeouts (NaN, positive infinity, and negative infinity) as well as zero/negative values. A non-finite timeout is not a meaningful bounded wait: allowing it through can fail later inside the SQLite connection layer or produce platform-dependent behavior. Focused parameterized regressions cover all three non-finite values. This is input validation only; it does not establish contention performance or change the research-only/local-filesystem scope.
+
+
+## SQLite integer and timeout boundary follow-up (R432)
+
+The SQLite-backed admission prototype now validates every integer that will be persisted or bound into SQLite against the signed 64-bit SQLite INTEGER range. This includes quota limits, requested row/byte counts, and the injected clock/expiry values. Previously, arbitrarily large Python integers passed the prototype's type/range checks but could raise a low-level `OverflowError` only when bound to SQLite; aggregate `SUM` could also encounter SQLite's signed-integer limit. The prototype now rejects out-of-range values as explicit `ValueError` input failures before opening a transaction.
+
+Timeout normalization also catches conversion overflow for very large Python integers and rejects booleans and non-numeric values, while retaining the existing finite-positive requirement. Regressions cover the largest representable SQLite integer boundary, one-above-maximum inputs, non-finite and oversized timeouts, invalid usage clocks, and oversized quota limits.
+
+This is input-boundary hardening for the research prototype, not a production quota policy. A production implementation must still derive time server-side, enforce application-specific practical caps far below SQLite's storage ceiling, and define durable reservation/manifest lifecycle coupling. No production source, schema, route, or API was changed. No local pytest/Ruff or benchmark result is claimed; exact-head CI and refreshed independent review remain required.
