@@ -454,7 +454,7 @@ def test_portable_import_rejects_safety_backup_on_sqlite_sidecar(tmp_path):
 
 def test_workspace_export_fails_closed_on_unversioned_table_schema_change(tmp_path):
     database = tmp_path / "workspace.sqlite3"
-    KnowledgeStore(database)
+    store = KnowledgeStore(database)
     with sqlite3.connect(database) as connection:
         connection.execute("ALTER TABLE knowledge ADD COLUMN future_secret TEXT")
 
