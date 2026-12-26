@@ -12,6 +12,15 @@ The prototype requires every page to bind operation ID and exact provider scope;
 
 The terminal page must have no continuation cursor and the accumulated unique receipt count must equal the signed snapshot total. The caller receives receipt IDs only after the entire chain passes. Any failure returns `incomplete` with no IDs, so a caller cannot accidentally reconcile from a partial prefix.
 
+## Resource-bound encoding correction (R372)
+
+Independent review found that the original implementation serialized a complete page before checking the byte, item-count, and receipt-ID limits. That ordering could allocate an oversized duplicate representation before rejection.
+
+The verifier now performs structural preflight first: exact field types, bounded scope/snapshot/cursor tokens, receipt count, and every receipt-ID length are checked before JSON encoding. It then uses JSONEncoder.iterencode() and accumulates UTF-8 fragments only while the running byte count remains within max_page_bytes; the first fragment that would exceed the budget is rejected without appending it. The page schema is flat and all string fragments are length-bounded before this encoder is called.
+
+Focused regressions replace the bounded encoder with a sentinel that fails if it is invoked for oversized lists, IDs, or cursors. Additional cases verify byte-budget stopping and bounded caller scope tokens. This establishes ordering and a bounded retained serialization buffer for this synthetic probe; it is not a process-RSS guarantee, a hostile-input HTTP parser bound, or evidence about a provider SDK's allocations.
+
+
 ## Reproduction
 
 ```bash
