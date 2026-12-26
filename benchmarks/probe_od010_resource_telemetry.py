@@ -128,45 +128,118 @@ def _run_child_bounded(
     return captured
 
 
+MEASUREMENT_OUTCOMES = frozenset({
+    "completed-child",
+    "non-zero-exit",
+    "timeout",
+    "start-barrier-failure",
+    "invalid-output",
+    "decode-error",
+    "process-launch-error",
+})
+
+
 def run_one(
     runtime: str, case_id: str, raw: bytes, repeat: int,
     start_barrier: threading.Barrier | None = None,
 ) -> dict[str, object]:
-    with tempfile.NamedTemporaryFile(prefix="od010-raw-", suffix=".json", delete=False) as handle:
-        handle.write(raw)
-        raw_path = Path(handle.name)
+    raw_path: Path | None = None
+    base = {"runtime": runtime, "case": case_id, "repeat": repeat}
     try:
+        with tempfile.NamedTemporaryFile(
+            prefix="od010-raw-", suffix=".json", delete=False
+        ) as handle:
+            handle.write(raw)
+            raw_path = Path(handle.name)
         if start_barrier is not None:
             start_barrier.wait(timeout=60)
         started = time.perf_counter()
-        result = _run_child_bounded(command_for(runtime, raw_path), cwd=ROOT, timeout=60)
+        result = _run_child_bounded(
+            command_for(runtime, raw_path), cwd=ROOT, timeout=60
+        )
         elapsed_ms = (time.perf_counter() - started) * 1000
         if result["stdout_truncated"]:
-            return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                    "accepted": False, "elapsed_ms": round(elapsed_ms, 3),
-                    "error_tail": "child stdout exceeded bounded capture limit",
-                    "stdout_truncated": True, "stderr_truncated": result["stderr_truncated"]}
+            return {
+                **base,
+                "accepted": False,
+                "elapsed_ms": round(elapsed_ms, 3),
+                "error_tail": "child stdout exceeded bounded capture limit",
+                "stdout_truncated": True,
+                "stderr_truncated": result["stderr_truncated"],
+                "measurement_outcome": "invalid-output",
+            }
         if result["returncode"] != 0:
-            return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                    "accepted": False, "elapsed_ms": round(elapsed_ms, 3),
-                    "error_tail": (result["stderr"] or result["stdout"])[-500:],
-                    "stdout_truncated": False, "stderr_truncated": result["stderr_truncated"]}
-        child = json.loads(str(result["stdout"]).strip().splitlines()[-1])
-        return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": child["accepted"], "elapsed_ms": round(elapsed_ms, 3),
-                "stdout_truncated": False, "stderr_truncated": result["stderr_truncated"],
-                **child}
+            return {
+                **base,
+                "accepted": False,
+                "elapsed_ms": round(elapsed_ms, 3),
+                "error_tail": (result["stderr"] or result["stdout"])[-500:],
+                "stdout_truncated": False,
+                "stderr_truncated": result["stderr_truncated"],
+                "measurement_outcome": "non-zero-exit",
+            }
+        try:
+            child = json.loads(str(result["stdout"]).strip().splitlines()[-1])
+        except (json.JSONDecodeError, UnicodeError):
+            return {
+                **base,
+                "accepted": False,
+                "elapsed_ms": round(elapsed_ms, 3),
+                "error_tail": "child output could not be decoded as JSON",
+                "measurement_outcome": "decode-error",
+            }
+        if not isinstance(child, dict) or not isinstance(child.get("accepted"), bool):
+            return {
+                **base,
+                "accepted": False,
+                "elapsed_ms": round(elapsed_ms, 3),
+                "error_tail": "child output has an invalid result shape",
+                "measurement_outcome": "invalid-output",
+            }
+        return {
+            **base,
+            "accepted": child["accepted"],
+            "elapsed_ms": round(elapsed_ms, 3),
+            "stdout_truncated": False,
+            "stderr_truncated": result["stderr_truncated"],
+            "measurement_outcome": "completed-child",
+            **child,
+        }
     except subprocess.TimeoutExpired:
-        return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": False, "elapsed_ms": 60000, "error_tail": "timeout"}
+        return {
+            **base,
+            "accepted": False,
+            "elapsed_ms": 60000,
+            "error_tail": "timeout",
+            "measurement_outcome": "timeout",
+        }
     except threading.BrokenBarrierError:
-        return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": False, "elapsed_ms": 0, "error_tail": "concurrency start barrier broken"}
-    except (OSError, ValueError, UnicodeError, IndexError) as exc:
-        return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": False, "elapsed_ms": 0, "error_tail": f"harness error: {exc}"}
+        return {
+            **base,
+            "accepted": False,
+            "elapsed_ms": 0,
+            "error_tail": "concurrency start barrier broken",
+            "measurement_outcome": "start-barrier-failure",
+        }
+    except OSError as exc:
+        return {
+            **base,
+            "accepted": False,
+            "elapsed_ms": 0,
+            "error_tail": f"process launch error: {exc}",
+            "measurement_outcome": "process-launch-error",
+        }
+    except (ValueError, UnicodeError, IndexError, KeyError, TypeError) as exc:
+        return {
+            **base,
+            "accepted": False,
+            "elapsed_ms": 0,
+            "error_tail": f"invalid child output: {exc}",
+            "measurement_outcome": "invalid-output",
+        }
     finally:
-        raw_path.unlink(missing_ok=True)
+        if raw_path is not None:
+            raw_path.unlink(missing_ok=True)
 
 
 def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
@@ -177,6 +250,10 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
         "accepted_false": 0,
         "acceptance_invalid": 0,
     }
+    missing_by_execution_outcome = {
+        outcome: 0 for outcome in sorted(MEASUREMENT_OUTCOMES)
+    }
+    missing_by_execution_outcome["outcome-unclassified"] = 0
     for item in results:
         user = item.get("cpu_user_microseconds")
         system = item.get("cpu_system_microseconds")
@@ -206,12 +283,17 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
             else "acceptance_invalid"
         )
         missing_by_acceptance[category] += 1
+        outcome = item.get("measurement_outcome")
+        if not isinstance(outcome, str) or outcome not in MEASUREMENT_OUTCOMES:
+            outcome = "outcome-unclassified"
+        missing_by_execution_outcome[outcome] += 1
 
     return {
         "process_cpu": process_cpu,
         "cpu_measurement_count": len(process_cpu),
         "cpu_measurement_missing_count": len(results) - len(process_cpu),
         "cpu_measurement_missing_by_acceptance": missing_by_acceptance,
+        "cpu_measurement_missing_by_execution_outcome": missing_by_execution_outcome,
         "cpu_user_microseconds_total": sum(
             int(item["cpu_user_microseconds"]) for item in process_cpu
         ),
