@@ -26,7 +26,9 @@ def _has_ignore_scripts_flag(command_args: str) -> bool:
 
     # shlex does not execute Bash expansions. Reject substitutions, brace/glob,
     # tilde, process-substitution and redirection syntax conservatively.
-    shell_expansion_markers = ("$", "`", "{", "}", "*", "?", "[", "]", "~", "<", ">", "(", ")", "\\")
+    shell_expansion_markers = (
+        "$", "`", "{", "}", "*", "?", "[", "]", "~", "<", ">", "(", ")", "\\"
+    )
     if any(any(marker in token for marker in shell_expansion_markers) for token in tokens):
         # Static inspection cannot safely evaluate shell expansions that may add
         # a later --no-ignore-scripts argument at runtime. Brace expansion is
