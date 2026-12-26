@@ -75,7 +75,8 @@ def test_clock_regression_is_rejected_without_mutating_reservations(tmp_path):
 
 
 def test_release_updates_global_and_principal_buckets_exactly(tmp_path):
-    store = SQLiteExpiryBucketAdmission(tmp_path / "release.sqlite3", limits())
+    database = tmp_path / "release.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
     first = reserve(store, "alice", rows=3, id_bytes=30)
     reserve(store, "alice", rows=5, id_bytes=50)
     reserve(store, "bob", rows=7, id_bytes=70)
@@ -84,7 +85,7 @@ def test_release_updates_global_and_principal_buckets_exactly(tmp_path):
     assert store.release(first.token) is False
     assert store.usage(now=100) == {"snapshots": 2, "rows": 12, "id_bytes": 120}
 
-    with sqlite3.connect(store._database) as connection:
+    with sqlite3.connect(database) as connection:
         alice = connection.execute(
             """
             SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets
