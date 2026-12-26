@@ -30,3 +30,14 @@ def test_benchmark_case_reports_shape_without_timing_thresholds():
 def test_benchmark_rejects_out_of_range_parameters(kwargs, message):
     with pytest.raises(ValueError, match=message):
         run_once(**kwargs)
+
+
+def test_benchmark_accepts_more_than_one_hundred_repetitions():
+    result = benchmark_case(row_count=1, page_size=1, visibility_ratio=1.0, repeats=101)
+    assert result["repeats"] == 101
+
+
+@pytest.mark.parametrize("repeats", [0, 1_001, True])
+def test_benchmark_rejects_invalid_repeat_counts(repeats):
+    with pytest.raises(ValueError, match="repeats"):
+        benchmark_case(row_count=1, page_size=1, visibility_ratio=1.0, repeats=repeats)
