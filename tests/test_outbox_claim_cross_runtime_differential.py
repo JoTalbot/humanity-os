@@ -98,17 +98,13 @@ def test_default_json_parsers_collapse_duplicate_members_last_value_wins() -> No
 
     assert json.loads(raw_json)["workspace_id"] == "shadow-value"
     completed = subprocess.run(
-        [
-            "node",
-            "-e",
-            "const fs=require('node:fs');"
-            "process.stdout.write(JSON.parse(fs.readFileSync(0,'utf8')).workspace_id)",
-        ],
-        input=raw_json,
+        ["node", str(ROOT / "scripts" / "check_outbox_claim_cross_runtime.mjs")],
+        input="[" + raw_json + "]",
         capture_output=True,
         text=True,
         encoding="utf-8",
         check=True,
         timeout=10,
     )
-    assert completed.stdout == "shadow-value"
+    parsed_cli_result = json.loads(completed.stdout)
+    assert json.loads(parsed_cli_result[0]["canonical_json"])["workspace_id"] == "shadow-value"
