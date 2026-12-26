@@ -194,14 +194,18 @@ class SQLiteExpiryBucketAdmission:
         totals = {"snapshots": 0, "rows": 0, "id_bytes": 0}
         for row in connection.execute(
             """
-            SELECT snapshots, rows, id_bytes
+            SELECT expires_at, snapshots, rows, id_bytes
             FROM snapshot_quota_buckets WHERE scope=?
             """,
             (scope,),
         ):
+            if type(row["expires_at"]) is not int or row["expires_at"] < 0:
+                raise ValueError("corrupt_bucket_ledger")
             for key in totals:
                 value = row[key]
                 if type(value) is not int or value < 0:
+                    raise ValueError("corrupt_bucket_ledger")
+                if key == "snapshots" and value == 0:
                     raise ValueError("corrupt_bucket_ledger")
                 totals[key] += value
         return totals
