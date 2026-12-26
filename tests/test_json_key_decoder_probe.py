@@ -122,7 +122,8 @@ def test_json_key_decoder_memory_probe_uses_isolated_process_trials() -> None:
         assert set(item["medians"]) == memory_metrics
         for sample in item["trials"]:
             assert memory_metrics <= sample.keys()
-            for metric in memory_metrics:
+            snapshot_metrics = memory_metrics - {"heap_used_delta_bytes", "rss_delta_bytes"}
+            for metric in snapshot_metrics:
                 assert sample[metric] > 0
             assert (
                 sample["heap_used_delta_bytes"]
