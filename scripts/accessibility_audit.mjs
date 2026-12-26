@@ -1464,7 +1464,7 @@ async function verifySourcePassageMarkdownDownload() {
   const passage = "Literal source passage with four backticks: ```` and a second line.";
   const fixture = {
     id: "passage-markdown-download-fixture",
-    filename: "../../Quarterly report.pdf",
+    filename: "../../Квартальний звіт.pdf",
     media_type: "application/pdf",
     character_count: passage.length,
     chunk_count: 1,
@@ -1513,7 +1513,7 @@ async function verifySourcePassageMarkdownDownload() {
   const downloadPromise = page.waitForEvent("download");
   await viewer.getByRole("button", { name: "Download passage (.md)" }).click();
   const download = await downloadPromise;
-  if (download.suggestedFilename() !== "Quarterly-report-passage-1.md") {
+  if (download.suggestedFilename() !== "Квартальний-звіт-passage-1.md") {
     throw new Error("Source-passage Markdown download did not sanitize the path and filename.");
   }
   const stream = await download.createReadStream();
