@@ -13,7 +13,6 @@ _PROBE = runpy.run_path(
     )
 )
 BROAD_RHO_PRIOR = _PROBE["BROAD_RHO_PRIOR"]
-LOW_RHO_PRIOR = _PROBE["LOW_RHO_PRIOR"]
 MAX_WORK = _PROBE["MAX_WORK"]
 beta_quantile = _PROBE["beta_quantile"]
 binomial_intervals = _PROBE["binomial_intervals"]
