@@ -43,11 +43,18 @@ def test_late_outcome_after_revocation_reconciles_original_attempt_only() -> Non
     assert state.claim_count == 1
     assert state.accepted_outcomes == {"delivered"}
     assert "duplicate_outcome_noop" in state.audit
+    assert state.rejected_outcomes == 0
 
 
 def test_wrong_attempt_and_conflicting_outcome_are_rejected() -> None:
     state = probe.State()
-    for event in (\n        "claim", "revoke", "wrong_attempt_success", "late_success", "late_failure"\n    ):
+    for event in (
+        "claim",
+        "revoke",
+        "wrong_attempt_success",
+        "late_success",
+        "late_failure",
+    ):
         probe.apply(state, event)
         probe.check_invariants(state)
     assert state.state == "delivered"
