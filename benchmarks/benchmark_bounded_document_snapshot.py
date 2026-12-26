@@ -29,13 +29,15 @@ def run_once(row_count: int, page_size: int, visibility_ratio: float) -> dict[st
         raise ValueError("row_count must be between 0 and 10000")
     if type(page_size) is not int or not 1 <= page_size <= 100:
         raise ValueError("page_size must be between 1 and 100")
-    if not 0.0 <= visibility_ratio <= 1.0:
+    if type(visibility_ratio) not in (int, float) or not 0.0 <= visibility_ratio <= 1.0:
         raise ValueError("visibility_ratio must be between 0 and 1")
     resource_ids = [f"document-{index:05d}" for index in range(row_count)]
-    threshold = int(visibility_ratio * 10_000)
+    visible_target = int(row_count * visibility_ratio)
     visible_ids = {
-        resource_id for index, resource_id in enumerate(resource_ids)
-        if (index * 7_919) % 10_000 < threshold
+        resource_id
+        for index, resource_id in enumerate(resource_ids)
+        if row_count and index * visible_target // row_count
+        != (index + 1) * visible_target // row_count
     }
     started = time.perf_counter()
     manifest = create_snapshot(
@@ -73,7 +75,9 @@ def run_once(row_count: int, page_size: int, visibility_ratio: float) -> dict[st
     }
 
 
-def benchmark_case(row_count: int, page_size: int, visibility_ratio: float, repeats: int = 5) -> dict[str, int | float]:
+def benchmark_case(
+    row_count: int, page_size: int, visibility_ratio: float, repeats: int = 5
+) -> dict[str, int | float]:
     if type(repeats) is not int or not 1 <= repeats <= 100:
         raise ValueError("repeats must be between 1 and 100")
     samples = [run_once(row_count, page_size, visibility_ratio) for _ in range(repeats)]
@@ -88,9 +92,15 @@ def benchmark_case(row_count: int, page_size: int, visibility_ratio: float, repe
         "id_payload_bytes": samples[0]["id_payload_bytes"],
         "create_seconds_p50": statistics.median(s["create_seconds"] for s in samples),
         "traversal_seconds_p50": statistics.median(s["traversal_seconds"] for s in samples),
-        "traversal_seconds_p95": _percentile([s["traversal_seconds"] for s in samples], 0.95),
-        "page_latency_p50_seconds": statistics.median(s["page_latency_p50_seconds"] for s in samples),
-        "page_latency_p95_seconds": _percentile([s["page_latency_p95_seconds"] for s in samples], 0.95),
+        "traversal_seconds_p95": _percentile(
+            [s["traversal_seconds"] for s in samples], 0.95
+        ),
+        "page_latency_p50_seconds": statistics.median(
+            s["page_latency_p50_seconds"] for s in samples
+        ),
+        "page_latency_p95_seconds": _percentile(
+            [s["page_latency_p95_seconds"] for s in samples], 0.95
+        ),
     }
 
 
