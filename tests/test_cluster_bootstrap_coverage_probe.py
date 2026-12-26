@@ -85,3 +85,25 @@ def test_default_cli_work_estimate_fits_safety_cap():
 def test_large_workload_exceeds_safety_cap():
     estimated = estimate_work(DEFAULT_GROUPS, len(DEFAULT_ICCS), 1_000, 200)
     assert estimated > MAX_WORK
+
+
+def test_rare_prevalence_scenario_reports_requested_target():
+    result = simulate_scenario(
+        groups=10,
+        intraclass_correlation=0.3,
+        size_mode="unequal",
+        outer_replicates=12,
+        bootstrap_replicates=40,
+        seed=23,
+        prevalence=0.02,
+    )
+    assert result["prevalence"] == 0.02
+    assert 0.0 <= result["cluster_bootstrap_coverage"] <= 1.0
+    assert 0.0 <= result["row_bootstrap_coverage"] <= 1.0
+
+
+def test_work_estimate_scales_with_prevalence_scenarios():
+    single = estimate_work(DEFAULT_GROUPS, len(DEFAULT_ICCS), 100, 200)
+    multiple = estimate_work(DEFAULT_GROUPS, len(DEFAULT_ICCS), 100, 200, 3)
+    assert single == 97_626_000
+    assert multiple == single * 3

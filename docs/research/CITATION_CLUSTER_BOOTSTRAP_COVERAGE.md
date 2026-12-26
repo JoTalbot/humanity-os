@@ -1,7 +1,7 @@
 # Source-lineage cluster bootstrap: empirical coverage study
 
 **Status:** research-only synthetic simulation, not a release gate  
-**Study:** `synthetic_source_lineage_cluster_bootstrap_coverage_v1`  
+**Study:** `synthetic_source_lineage_cluster_bootstrap_coverage_v2`  
 **Related implementation:** PR #2422, optional source-lineage cluster bootstrap in the offline citation evaluator
 
 ## Question
@@ -10,7 +10,7 @@ The evaluator's cluster-bootstrap mode requires at least ten distinct source gro
 
 ## Design
 
-- Outcome: binary synthetic claim-label indicator, with target prevalence 0.30.
+- Outcome: binary synthetic claim-label indicator. Default target prevalence is 0.30; the CLI accepts multiple prevalence values (for example 0.02, 0.05, and 0.30) to expose rare-positive behavior.
 - Independent unit: source-lineage cluster, not claim row.
 - Cluster prevalence: beta-distributed latent probability followed by binomial row outcomes. The beta-binomial construction controls the intraclass correlation (ICC).
 - Cluster counts: 5, 10, 20, and 40. Five groups are included only as a stress diagnostic, not as an endorsement.
@@ -30,7 +30,7 @@ python benchmarks/probe_cluster_bootstrap_coverage.py
 A quick deterministic smoke-sized run:
 
 ```sh
-python benchmarks/probe_cluster_bootstrap_coverage.py --groups 5,10 --icc 0,0.3 --outer-replicates 20 --bootstrap-replicates 50
+python benchmarks/probe_cluster_bootstrap_coverage.py --groups 5,10 --icc 0,0.3 --prevalence 0.02,0.3 --outer-replicates 20 --bootstrap-replicates 50
 ```
 
 The probe is deliberately not wired into production evaluation and does not modify the evaluator's acceptance policy.
@@ -45,8 +45,8 @@ The probe is deliberately not wired into production evaluation and does not modi
 
 ## Limitations
 
-This is a controlled beta-binomial model, not a realistic annotation process. It assumes correct source-group IDs, independent clusters, a fixed target prevalence, no label noise, no reviewer dependence across groups, and cluster size independent of latent prevalence. It does not cover source-lineage graph misspecification, dataset shift, missing-not-at-random labels, adjudication bias, multiclass macro-F1, or rare-class interval behavior. The output cannot validate semantic entailment, calibrate a model, or establish production answer quality.
+This is a controlled beta-binomial model, not a realistic annotation process. It assumes correct source-group IDs, independent clusters, a fixed target prevalence, no label noise, no reviewer dependence across groups, and cluster size independent of latent prevalence. It does not cover source-lineage graph misspecification, dataset shift, missing-not-at-random labels, adjudication bias, or multiclass macro-F1. Rare-prevalence scenarios are now exposed as diagnostics, but this remains a binary model and does not validate rare-class behavior in real adjudicated corpora. The output cannot validate semantic entailment, calibrate a model, or establish production answer quality.
 
 ## Decision
 
-Keep cluster bootstrap as an optional research metric with explicit group-count and work bounds. Do not describe the ten-group floor as a statistical guarantee. Before using intervals to compare evaluators, run a larger study with informative cluster sizes, skewed group distributions, rare classes, multiple prevalence levels, and independent human-annotator clusters, then validate assumptions against a versioned adjudicated corpus.
+Keep cluster bootstrap as an optional research metric with explicit group-count and work bounds. Do not describe the ten-group floor as a statistical guarantee. Before using intervals to compare evaluators, run a larger study with informative cluster sizes, skewed group distributions, multiclass/rare-class outcomes, multiple prevalence levels, and independent human-annotator clusters, then validate assumptions against a versioned adjudicated corpus.
