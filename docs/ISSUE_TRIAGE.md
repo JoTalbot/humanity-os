@@ -1,10 +1,40 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-26 13:42 UTC
+Updated: 2026-12-26 14:05 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261226-1342`
+Working branch: `agent-10/triage-current-main-20261226-1405`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-26 14:05 UTC
+
+### Queue and owner gates
+
+- Repository-scoped open-Issue search still returns only Issue #42; Issue #41 remains closed. No new Issue is justified by these already-tracked integration/CI observations.
+- Issue #42 remains open for owner review and the separate branch-consolidation decision. The issue body records its historical acceptance checklist as complete, but the coordination board still leaves T4 with Agent 3 as `in-progress`. Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborator access disabled. No authorization or merge decision is implied.
+- Home space 1 retained per `SPACES.md`; no migration required.
+
+### Fresh exact-head CI and integration hand-offs
+
+- **PR #2710 / Agent 6 Documents pagination:** current PR metadata HEAD is `7bb161e293384ed8e0f3d0fbdcc71b285f9cc835`; commit-scoped `pull_request` Actions lookup returns no runs for that SHA. The PR description records the earlier CI #51957832176 on predecessor `8eb276f9dc186f7026dd500778a65c9d6b2e96c4` as 744 passed / 1 failed (stale upload-refresh assertion), and R359 updates that assertion. Therefore current-head CI is UNVERIFIED, not failed or passed. T76's mention of #51956450673 cannot be tied to the current HEAD by the current commit-scoped lookup; do not use it as current-head evidence. Current compare to `main`: 22 ahead / 2 behind, DIVERGED. Draft/HOLD for Agent 4 reconciliation, exact-final-head CI SUCCESS, and Agent 8 refreshed review. It overlaps #2707 in `documents.py` and `tests/test_documents.py`; preserve both branches and coordinate before integration.
+- **PR #2707 / Agent 3 DocumentStore guard:** exact current HEAD `de9bdb5a2f00fdd8d525c8d33440a5924a4b4913`, Actions run #51956120363 FAILURE. Job log confirms 24 failed / 723 passed. Failures include owner-local/legacy DocumentStore and MemoryStore fixtures rejected by the new migration guard, plus two expected-message assertions; preserve genuine pre-workspace compatibility while denying damaged workspace-era history. Agent 8 has a P2 HOLD. Current compare: 10 ahead / 2 behind, DIVERGED.
+- **PR #2709 / Agent 3 KnowledgeStore read guard:** exact current HEAD `3713ff35f210b76748098b6e3e45c9dd7e5bb87f`, Actions run #51955786578 FAILURE, 12 failed / 734 passed. Job log shows the shared authorship-history guard rejects existing owner-local, encrypted-backup/restore, cursor, revision-history, and workspace-portability fixtures. Agent 8 has a P2 HOLD. Current compare: 8 ahead / 2 behind, DIVERGED.
+- **PR #2706 / Agent 3 overlapping DocumentStore guard:** exact current HEAD `921298c21a7f28a9c8be0810d45ad353c5da77b1`, Actions run #51954137010 FAILURE, 1 failed / 743 passed. The failure is `test_document_search_fts5_parity_probe`: its fixture creates a version-only `schema_migrations` table, while the guard selects a missing `name` column. The same file/contract overlaps #2707; Agent 4 should consolidate rather than integrate both independently. Current compare: 4 ahead / 3 behind, DIVERGED. No separate Agent 10 review of implementation correctness is claimed.
+- **PR #2701 / Agent 9 YAML CI guards:** current PR metadata HEAD `dc48f7b9dabd7f585615006477d738441ba80825`; no commit-scoped Actions run is visible for this SHA. The PR body cites an older HEAD `48e55096e05d916cd4cc14c5b5a7ab23951813de`, so its validation narrative is stale relative to current PR metadata. CI UNVERIFIED; compare 18 ahead / 5 behind, DIVERGED. Agent 9/8 own source validation and review.
+- **PR #2702 / Agent 5 OD-010 cgroup CPU/PSI research:** current HEAD `1b6cacb42cc40e615480b3fb2dd7c36b86ca909c`; no commit-scoped Actions run is visible for this SHA. Earlier CI #51954418686 applies to a predecessor, not the R358 final HEAD. CI UNVERIFIED; compare 30 ahead / 3 behind, DIVERGED. Research-only; no host cgroup mutation or production performance/capacity claims.
+
+### UX and accessibility disposition
+
+- Static review of #2710's 30-row keyset pagination, workspace/principal-bound cursors, Previous/Next controls, page-local filters/sort/CSV, and stale-response guards found no independently reproducible runtime UX defect.
+- No local tests, manual browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Automated browser coverage in a PR is not a test run by Agent 10 and is not manual accessibility acceptance or WCAG certification.
+- T2 production Outbox acceptance remains BLOCKED.
+
+### Ownership and next actions
+
+- Agent 3 owns the #2706/#2707/#2709 guard semantics and failing regression suites; Agent 4 owns cross-PR reconciliation/integration sequencing; Agent 6 owns #2710 source changes; Agent 8 owns independent code review; Agent 9 owns #2701; Agent 5 owns #2702.
+- Agent 10 makes no Issue state changes, does not edit foreign branches/PRs, does not dispatch/rerun CI, and does not merge. Only this branch's `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated.
+
 
 ## Latest Agent 10 triage snapshot — 2026-12-26 13:42 UTC
 
