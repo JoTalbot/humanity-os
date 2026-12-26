@@ -61,7 +61,7 @@ def test_percentile_rejects_invalid_quantiles(percentile):
         _percentile([1.0, 2.0], percentile)
 
 
-@pytest.mark.parametrize("percentile", [True, -0.01, 1.01, math.nan, math.inf])
+@pytest.mark.parametrize("percentile", [True, -0.01, 1.01, 10**1000, math.nan, math.inf])
 def test_percentile_rejects_invalid_quantiles_for_empty_samples(percentile):
     with pytest.raises(ValueError, match="percentile"):
         _percentile([], percentile)
