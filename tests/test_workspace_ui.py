@@ -606,3 +606,23 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
+
+
+
+def test_document_source_passage_can_be_downloaded_as_safe_markdown(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+
+    assert 'actionButton("Download passage (.md)",()=>downloadSourcePassageMarkdown(chunk,doc,matches))' in script
+    assert "function downloadSourcePassageMarkdown(chunk,doc,locators)" in script
+    assert 'type:"text/markdown;charset=utf-8"' in script
+    assert 'link.download=filenameBase+"-passage-"+ordinal+".md"' in script
+    assert '"- Document ID: "+singleLine(doc.id)' in script
+    assert '"- SHA-256: "+singleLine(doc.content_hash)' in script
+    assert 'const fence="\`".repeat(Math.max(3,longestBacktick+1));' in script
+    assert "window.setTimeout(()=>URL.revokeObjectURL(url),1000);" in script
+    assert 'notify("Downloaded passage "+ordinal+" as Markdown.");' in script
