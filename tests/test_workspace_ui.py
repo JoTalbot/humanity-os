@@ -627,6 +627,7 @@ def test_agent_run_filters_are_local_dynamic_and_cover_run_metadata(tmp_path):
     assert 'id="agent-run-status-filter"' in home.text
     assert 'id="agent-run-profile-filter"' in home.text
     assert 'id="agent-run-count"' in home.text
+    assert 'agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";renderAgentRuns();' in script
     assert "agentRunItems.filter" in script
     assert 'run.agent_id!==profile' in script
     assert 'run.status!==status' in script
