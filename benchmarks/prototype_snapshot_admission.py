@@ -5,10 +5,9 @@ a durable or multi-process quota store and is not used by production routes.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import secrets
 import threading
+from dataclasses import dataclass
 
 
 MAX_RESERVATION_TTL_SECONDS = 900
