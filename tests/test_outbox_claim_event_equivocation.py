@@ -167,3 +167,28 @@ def test_lone_surrogate_strings_fail_closed_before_fingerprinting() -> None:
             ledger.attempts,
         ) == before
         assert ledger.rejected_claims == 1
+
+
+def test_operation_version_must_be_a_positive_javascript_safe_integer() -> None:
+    maximum = (1 << 53) - 1
+    valid = MODULE.sample_envelope(operation_version=maximum)
+    assert valid.is_well_formed()
+
+    invalid_values = (0, -1, maximum + 1, True, 1.0, "3", None)
+    for value in invalid_values:
+        ledger = MODULE.ClaimLedger()
+        event = MODULE.sample_envelope(operation_version=value)
+        before = (
+            dict(ledger.accepted_event_fingerprints),
+            dict(ledger.attempt_event_ids),
+            dict(ledger.attempt_envelopes),
+            dict(ledger.attempts),
+        )
+        assert ledger.claim(event) == "malformed"
+        assert (
+            ledger.accepted_event_fingerprints,
+            ledger.attempt_event_ids,
+            ledger.attempt_envelopes,
+            ledger.attempts,
+        ) == before
+        assert ledger.rejected_claims == 1
