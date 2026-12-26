@@ -3,12 +3,14 @@
 Synthetic SQLite/HMAC research only. No provider or production store is contacted.
 """
 from __future__ import annotations
+
 import argparse
 import hashlib
 import hmac
 import json
 import sqlite3
 from dataclasses import dataclass
+from typing import ClassVar
 
 def canonical_json(value: dict[str, object]) -> bytes:
     encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -85,8 +87,10 @@ def make_receipt(*, receipt_id: str, operation_id: str, idempotency_key: str,
 
 class ReceiptEquivocationAdapter:
     """Reconciles only when all authenticated receipts for the operation agree."""
-    FIELDS = {"receipt_id", "operation_id", "idempotency_key",
-              "scope_fingerprint", "envelope_sha256", "outcome"}
+    FIELDS: ClassVar[set[str]] = {
+        "receipt_id", "operation_id", "idempotency_key",
+        "scope_fingerprint", "envelope_sha256", "outcome",
+    }
 
     def __init__(self, store: ReceiptStore, provider_key: bytes) -> None:
         self.store = store
