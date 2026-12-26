@@ -135,6 +135,24 @@ def test_exact_receipt_requires_matching_immutable_envelope_digest(
     assert not decision.manual_review_required
 
 
+def test_exact_receipt_missing_expected_envelope_digest_requires_review(
+    evidence: LookupEvidence,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_sha256": None,
+                "observed_receipt_sha256": "a" * 64,
+            }
+        )
+    )
+    assert decision.state == "receipt_digest_missing"
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
+
+
 @pytest.mark.parametrize(
     ("observed", "expected_state"),
     [
