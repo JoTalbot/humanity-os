@@ -145,6 +145,32 @@ def _terminate_workers_with_escalation(
 
     return [worker.name for worker in workers if worker.is_alive()]
 
+def _start_workers(
+    workers: list[multiprocessing.Process],
+) -> None:
+    """Start children atomically from the parent's cleanup perspective.
+
+    If a later Process.start() fails, every earlier child is terminated and
+    reaped before the startup error escapes to the caller.
+    """
+    started: list[multiprocessing.Process] = []
+    try:
+        for worker in workers:
+            worker.start()
+            started.append(worker)
+    except (OSError, RuntimeError, ValueError) as exc:
+        survivors = _terminate_workers_with_escalation(started)
+        for worker in started:
+            if not worker.is_alive():
+                worker.close()
+        if survivors:
+            raise RuntimeError(
+                "workers survived cleanup after partial startup failure: "
+                f"{survivors}"
+            ) from exc
+        raise
+
+
 def run_scenario(
     operation_count: int = 1_000,
     worker_count: int = 4,
@@ -196,8 +222,12 @@ def run_scenario(
             for index in range(worker_count)
         ]
         started = time.monotonic()
-        for worker in workers:
-            worker.start()
+        try:
+            _start_workers(workers)
+        except (OSError, RuntimeError, ValueError):
+            results.close()
+            results.cancel_join_thread()
+            raise
         deadline = started + 120
         _join_workers_until_deadline(workers, deadline)
         elapsed = time.monotonic() - started
@@ -224,6 +254,9 @@ def run_scenario(
             except queue.Empty as exc:
                 raise RuntimeError("worker exited without returning a result") from exc
         results.close()
+        results.join_thread()
+        for worker in workers:
+            worker.close()
 
         errors = [item["error"] for item in worker_results if item["error"]]
         if errors:
