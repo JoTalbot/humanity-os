@@ -502,6 +502,7 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert "documentSourceLoadGeneration+=1;" in script
     assert "agentRunItems=[];" in script
     assert '$("#export-agent-runs").disabled=true;' in script
+    assert script.count('renderList($("#agent-runs"),[],"No agent runs yet.",()=>null);') >= 2
     assert "clearDocumentSourceViewer();" in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
 
