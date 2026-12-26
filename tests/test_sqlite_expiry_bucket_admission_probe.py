@@ -318,3 +318,58 @@ def test_usage_fails_closed_on_zero_snapshot_bucket(tmp_path):
 
     with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
         store.usage(now=100)
+
+
+@pytest.mark.parametrize("scope", ["g", "p:alice"])
+@pytest.mark.parametrize("delta", [-1, 1])
+def test_consistency_audit_detects_plausible_bucket_counter_drift(
+    tmp_path, scope, delta
+):
+    database = tmp_path / f"drift-{scope.replace(':', '-')}-{delta}.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reserve(store, "alice", rows=5, id_bytes=50)
+    reserve(store, "alice", rows=7, id_bytes=70)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            UPDATE snapshot_quota_buckets
+            SET rows = rows + ?
+            WHERE scope=? AND expires_at=160
+            """,
+            (delta, scope),
+        )
+        corrupted = connection.execute(
+            """
+            SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets
+            WHERE scope=? AND expires_at=160
+            """,
+            (scope,),
+        ).fetchone()
+
+    # Both under-count and over-count remain superficially plausible.
+    assert corrupted[0] == 2
+    assert corrupted[1] > 0
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.audit_consistency()
+
+    # The audit is diagnostic only: it must not silently repair the ledger.
+    with sqlite3.connect(database) as connection:
+        unchanged = connection.execute(
+            """
+            SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets
+            WHERE scope=? AND expires_at=160
+            """,
+            (scope,),
+        ).fetchone()
+    assert unchanged == corrupted
+
+
+def test_consistency_audit_reports_exact_reservation_and_bucket_counts(tmp_path):
+    database = tmp_path / "consistent-ledger.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reserve(store, "alice", rows=3, id_bytes=30, ttl=10)
+    reserve(store, "alice", rows=4, id_bytes=40, ttl=20)
+    reserve(store, "bob", rows=5, id_bytes=50, ttl=10)
+
+    assert store.audit_consistency() == {"reservations": 3, "buckets": 4}
