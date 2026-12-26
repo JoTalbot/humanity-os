@@ -343,3 +343,37 @@ def test_branch_pruning_workflow_remains_read_only() -> None:
         assert not re.search(pattern, workflow), (
             f"branch audit must not call destructive API methods: {pattern}"
         )
+
+
+def test_yaml_merge_keys_preserve_overrides_and_reject_explicit_duplicates() -> None:
+    """Keep SafeLoader merge semantics without allowing duplicate explicit keys."""
+    inherited = (
+        "defaults: &defaults\\n"
+        "  timeout-minutes: 10\\n"
+        "jobs: *defaults\\n"
+    )
+    document = _load_workflow(inherited)
+    assert document["jobs"]["timeout-minutes"] == 10
+
+    override = (
+        "defaults: &defaults\\n"
+        "  timeout-minutes: 10\\n"
+        "jobs:\\n"
+        "  audit:\\n"
+        "    <<: *defaults\\n"
+        "    timeout-minutes: 20\\n"
+    )
+    document = _load_workflow(override)
+    assert document["jobs"]["audit"]["timeout-minutes"] == 20
+
+    duplicate = (
+        "defaults: &defaults\\n"
+        "  timeout-minutes: 10\\n"
+        "jobs:\\n"
+        "  audit:\\n"
+        "    <<: *defaults\\n"
+        "    timeout-minutes: 20\\n"
+        "    timeout-minutes: 30\\n"
+    )
+    with pytest.raises(AssertionError, match="duplicate mapping keys"):
+        _load_workflow(duplicate)
