@@ -156,7 +156,6 @@ def test_ci_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
         _ci_job_timeouts(workflow)
 
 
-
 def test_ci_timeout_guard_rejects_nested_duplicate_mapping_keys() -> None:
     workflow = (
         "jobs:\n"
