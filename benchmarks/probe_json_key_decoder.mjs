@@ -405,7 +405,7 @@ if (memoryWorker) {
     rss_delta_bytes: duringScan.memory.rss - baseline.rss,
     post_scan_gc_heap_used_bytes: afterGc.heapUsed,
     post_scan_gc_rss_bytes: afterGc.rss,
-  }) + "\\n");
+  }) + "\n");
   process.exit(0);
 }
 if (process.argv.includes("--memory")) {
@@ -457,7 +457,7 @@ if (process.argv.includes("--memory")) {
     measurement: "one fresh Node/V8 child process per decoder per trial; explicit GC before baseline and after scan; root Set sampled while live",
     variants,
     caveat: "isolated processes reduce cross-variant heap/JIT/allocator contamination, but RSS deltas remain process snapshots rather than peak RSS or retained-size accounting; synthetic single-thread workload, not concurrency or production memory bound",
-  }, null, 2) + "\\n");
+  }, null, 2) + "\n");
   process.exit(0);
 }
 
