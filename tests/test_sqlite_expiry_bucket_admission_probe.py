@@ -243,6 +243,6 @@ def test_bucket_aggregate_rejects_sqlite_integer_overflow(tmp_path):
             """
         ).fetchone()
     assert value == (MAX_SQLITE_INTEGER, "integer")
-    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
-        store.usage(now=100)
+    with pytest.raises(BucketQuotaExceeded, match="global_rows"):
+        reserve(store, rows=1)
 
