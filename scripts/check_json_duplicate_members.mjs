@@ -91,7 +91,7 @@ for await (const chunk of process.stdin) {
   }
   chunks.push(buffer);
 }
-const input = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, inputBytes));
+// Preserve a leading UTF-8 BOM as U+FEFF so the JSON scanner rejects it, matching Python json.loads.\nconst input = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks, inputBytes));
 assertNoDuplicateMembers(input);
 const parsed = JSON.parse(input);
 process.stdout.write(JSON.stringify({ accepted: true, top_level_type: Array.isArray(parsed) ? "array" : typeof parsed }));
