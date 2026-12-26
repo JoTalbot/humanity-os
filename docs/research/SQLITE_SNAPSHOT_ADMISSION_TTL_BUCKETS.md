@@ -93,3 +93,21 @@ global writer lock, bucket maintenance, realistic storage latency, or tail
 latency under contention. Do not use these ratios as a production sizing
 estimate. The checked-in paired benchmark is the reproducible starting point
 for subsequent same-host runs against the actual prototype implementations.
+
+
+## Deterministic lifecycle conservation probe
+
+Added `tests/test_sqlite_expiry_bucket_model_probe.py`, a seeded 600-operation
+lifecycle test that interleaves reservations, releases, and logical-time
+advances across multiple principals. After every operation it independently
+recomputes expected reservation membership and global/per-principal
+`(snapshots, rows, id_bytes)` totals from the reservation ledger, then
+compares those values with the persisted bucket table. It also performs a
+final expiry sweep and requires both ledgers to become empty.
+
+This checks a stronger invariant than isolated reserve/release examples:
+reservation rows and every corresponding aggregate bucket must remain in
+exact conservation after arbitrary operation interleavings. The test is
+deterministic and uses only the standard library plus the existing pytest
+suite. It has been committed but not executed locally; exact-head CI is
+required before treating it as validated.
