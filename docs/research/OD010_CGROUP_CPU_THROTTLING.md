@@ -11,9 +11,9 @@ OD-010 currently records per-child process CPU time and memory telemetry. Those 
 `benchmarks/probe_od010_cgroup_cpu.py` is a bounded, read-only cgroup-v2 experiment:
 
 - Reuses the existing OD-010 cgroup membership-to-mount resolver and refuses to run when a unique visible leaf cannot be resolved.
-- Strictly parses `cpu.stat` counters and `cpu.max`; duplicate keys, malformed values, negative counters, missing `usage_usec`, and invalid periods/quotas fail closed.
+- Strictly parses `cpu.stat` counters and `cpu.max`; duplicate keys, malformed values, negative counters, missing required throttling counters, unavailable `cpu.max`, and invalid periods/quotas fail closed.
 - Captures before/after snapshots and reports monotonic deltas. A counter decrease is reported as a reset and makes the result incomplete; negative deltas are never fabricated.
-- Runs 1–16 bounded CPU workers for 0–30 seconds (default: one worker for two seconds), with timeout and child cleanup.
+- Runs 1–16 bounded CPU workers for a positive duration up to 30 seconds (default: one worker for two seconds), with timeout and child cleanup.
 - Never writes or resets cgroup control files or counters.
 
 Example, from a dedicated disposable cgroup-v2 leaf:
