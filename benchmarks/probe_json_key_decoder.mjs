@@ -6,6 +6,9 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 
+const JSON_LITERAL_RE = /(?:true|false|null)/y;
+const JSON_NUMBER_RE = /-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/y;
+
 const SIMPLE_ESCAPES = Object.freeze({
   '"': '"',
   "\\": "\\",
@@ -114,11 +117,14 @@ function assertNoDuplicates(source, decodeKey) {
       }
     }
     if (char === '"') { stringToken(false); return; }
-    const rest = source.slice(index);
-    const literal = /^(?:true|false|null)/.exec(rest);
-    if (literal) { index += literal[0].length; return; }
-    const number = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(rest);
-    if (number) { index += number[0].length; return; }
+    // Sticky expressions match at the current cursor without allocating a
+    // copy of the entire remaining suffix for every scalar value.
+    JSON_LITERAL_RE.lastIndex = index;
+    const literal = JSON_LITERAL_RE.exec(source);
+    if (literal) { index = JSON_LITERAL_RE.lastIndex; return; }
+    JSON_NUMBER_RE.lastIndex = index;
+    const number = JSON_NUMBER_RE.exec(source);
+    if (number) { index = JSON_NUMBER_RE.lastIndex; return; }
     fail("invalid JSON value");
   }
   value();
@@ -171,6 +177,22 @@ function verifyDecoderSemantics() {
   for (const malformed of ['"\\x"', '"\\u12x4"', '"\\u123"', '"raw' + String.fromCharCode(10) + 'control"']) {
     assert.throws(() => decodeJsonString(malformed), SyntaxError);
     assert.throws(() => hybridDecoder(malformed), SyntaxError);
+  }
+  const validScalars = ["true", "false", "null", "0", "-0", "12.34", "1e+2", "-3.5E-2"];
+  const invalidScalars = ["truely", "01", "1.", "1e", "--1", "NaN"];
+  for (const scalar of validScalars) {
+    const text = '{"value":' + scalar + '}';
+    assertNoDuplicates(text, referenceDecoder);
+    assertNoDuplicates(text, decodeJsonString);
+    assertNoDuplicates(text, hybridDecoder);
+    JSON.parse(text);
+  }
+  for (const scalar of invalidScalars) {
+    const text = '{"value":' + scalar + '}';
+    assert.throws(() => assertNoDuplicates(text, referenceDecoder), SyntaxError);
+    assert.throws(() => assertNoDuplicates(text, decodeJsonString), SyntaxError);
+    assert.throws(() => assertNoDuplicates(text, hybridDecoder), SyntaxError);
+    assert.throws(() => JSON.parse(text), SyntaxError);
   }
   for (const text of [
     '{"a":1,"\\u0061":2}',
@@ -263,6 +285,7 @@ process.stdout.write(JSON.stringify({
   correctness_fixtures: "passed",
   decoder_scope: "object member names only",
   differential_string_tokens: 2056,
+  scalar_token_fixtures: 14,
   statistic: "median per-parse wall time; process-local, non-isolated",
   results,
 }, null, 2) + "\n");
