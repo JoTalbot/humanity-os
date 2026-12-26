@@ -54,7 +54,7 @@ Both implementations must match the frozen canonical JSON text and digest for al
 
 - These vectors prove agreement for the six frozen examples only; they are not exhaustive language-runtime conformance.
 - They do not prove signature authenticity, key custody, transaction isolation, uniqueness under concurrency, durable storage, broker ordering, provider idempotency, or receiver behavior.
-- The current Python probe validates ordinary scalar types and digest shape, but the R259 concurrent SQLite prototype separately needs to enforce the same 64-character digest and Unicode-scalar constraints before serialization/transaction lookup.
+- The separate R262 follow-up in PR #2629 adds fail-closed UTF-8 scalar validation to the R258 probe; this R263 vector set uses valid scalar text and does not duplicate that guard. Agent 4 should reconcile both research branches together. The R259 concurrent SQLite prototype separately needs the same 64-character digest and Unicode-scalar constraints before serialization/transaction lookup.
 - Production adoption needs a versioned schema, strict scalar validation, cross-language vectors owned by the protocol, explicit normalization policy, and compatibility tests across supported runtime versions.
 
 No production Outbox/store/schema/API/worker/provider/delivery/workflow/runtime/credentials/deployment/release changes are included. T2 production Outbox acceptance remains BLOCKED.
