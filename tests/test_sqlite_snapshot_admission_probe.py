@@ -262,3 +262,40 @@ def test_contention_benchmark_uses_one_shared_quota_policy_and_reaps_workers():
     assert report["accepted_reservations"] == 2
     assert report["process_exit_codes"] == [0, 0]
     assert report["missing_worker_results"] == 0
+
+
+@pytest.mark.parametrize("field", ["rows", "id_bytes"])
+def test_usage_reports_exact_totals_beyond_signed_sqlite_integer(tmp_path, field):
+    database = tmp_path / f"usage-overflow-{field}.sqlite3"
+    configured = limits(
+        global_rows=MAX_SQLITE_INTEGER,
+        principal_rows=MAX_SQLITE_INTEGER,
+        global_id_bytes=MAX_SQLITE_INTEGER,
+        principal_id_bytes=MAX_SQLITE_INTEGER,
+    )
+    store = SQLiteSnapshotAdmission(database, configured)
+    half_plus_one = MAX_SQLITE_INTEGER // 2 + 1
+    rows = half_plus_one if field == "rows" else 0
+    id_bytes = half_plus_one if field == "id_bytes" else 0
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """
+            INSERT INTO snapshot_admission_reservations
+                (token, principal_id, rows, id_bytes, expires_at)
+            VALUES (?, ?, ?, ?, 500)
+            """,
+            [
+                ("seed-a", "alice", rows, id_bytes),
+                ("seed-b", "alice", rows, id_bytes),
+            ],
+        )
+
+    usage = store.usage(now=100)
+    assert usage == {
+        "snapshots": 2,
+        "rows": half_plus_one * 2 if field == "rows" else 0,
+        "id_bytes": half_plus_one * 2 if field == "id_bytes" else 0,
+    }
+
+    with pytest.raises(QuotaExceeded, match="aggregate_usage_overflow"):
+        store.reserve("alice", rows=0, id_bytes=0, now=100, expires_at=160)
