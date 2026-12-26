@@ -516,14 +516,34 @@ async function loadAgents(){
  await loadAgentTools();
  await loadAgentRuns();
 }
+let agentRunItems=[];
+function renderAgentRuns(){
+ const status=$("#agent-run-status-filter").value;
+ const profile=$("#agent-run-profile-filter").value;
+ const query=$("#agent-run-query").value.trim().toLocaleLowerCase();
+ const filtered=agentRunItems.filter(run=>{
+  if(status!=="all"&&run.status!==status)return false;
+  if(profile!=="all"&&run.agent_id!==profile)return false;
+  if(query&&!([run.agent_id,run.tool_name,run.status,run.started_at,run.id,run.error_code||""].join(" ").toLocaleLowerCase().includes(query)))return false;
+  return true;
+ });
+ $("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";
+ renderList($("#agent-runs"),filtered,"No agent runs match these filters.",run=>
+  itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
+}
 async function loadAgentRuns(){
  const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewAgentRunsLoadGeneration;
  let result;try{result=await api("/v1/agents/runs?limit=30");}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
  if(requestId!==overviewAgentRunsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
- const items=result.items||[];
- renderList($("#agent-runs"),items,"No agent runs yet.",run=>
-  itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
- renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet.",run=>
+ agentRunItems=result.items||[];
+ const profile=$("#agent-run-profile-filter");const previousProfile=profile.value;
+ profile.replaceChildren(element("option","","All profiles"));profile.lastElementChild.value="all";
+ for(const id of [...new Set(agentRunItems.map(run=>run.agent_id))].sort()){
+  const option=element("option","",id);option.value=id;profile.append(option);
+ }
+ profile.value=agentRunItems.some(run=>run.agent_id===previousProfile)?previousProfile:"all";
+ renderAgentRuns();
+ renderList($("#overview-agent-runs"),agentRunItems.slice(0,4),"No agent runs yet.",run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id));
 }
 let proposalCursorStack=[null];let proposalNextCursor=null;let memoryCursorStack=[null];let memoryNextCursor=null;
