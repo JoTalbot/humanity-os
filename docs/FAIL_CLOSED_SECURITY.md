@@ -433,3 +433,59 @@ access disabled.
 The ClaimAssessmentStore and EvidenceAssessmentStore authorship-integrity guards described above were integrated through PR #2163 on 2026-12-25. The PR's exact source HEAD was `e245c6682c098a1c9be2311451ba4ec39e9da4cc`; exact-head CI run `51742830972` completed successfully. Both create paths check the exact version-5 migration marker and authorship registry before parent lookup, then hold an immediate SQLite write transaction across the assessment and authorship inserts. A missing or invalid marker, missing registry, or unsuccessful authorship insert prevents the write from committing. Four focused regressions cover both stores against missing-registry and invalid-marker states and compare complete assessment/authorship snapshots before and after denial.
 
 This integration evidence applies only to the two assessment create/write boundaries. It does not accept assessment reads, other derived-resource producers, all Store adapters, or the complete T4 matrix. The connector-only batch did not run local pytest or Ruff. Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and collaborator access disabled.
+
+
+
+## Integrated fail-closed slices — evidence refresh 2026-12-26
+
+The following entries record narrow changes that have since been integrated into
+`main`. They supersede neither the historical branch snapshots above nor the
+remaining T4 acceptance gates. Merge status is not equivalent to complete
+resource acceptance; CI evidence is recorded only where an exact run and result
+were present in the repository board at this refresh.
+
+- **Authentication audit scope (PR #2148):** the read and write paths now reject
+  a missing `auth_audit_events.workspace_id` scope. The writer supplies
+  `OWNER_WORKSPACE_ID` explicitly; EnrollmentStore audit writes share the
+  state-transition transaction so a missing scope rolls back the associated
+  invitation or membership mutation. Exact-head CI run `51723925470`
+  succeeded on PR source HEAD
+  `0326c54fa905f1ff600122c400cbc1ecf8785866`. This does not establish typed
+  actor attribution or every audit/domain-event producer and consumer.
+- **Memory lifecycle events (PR #2154):** proposal create/approve/reject/archive/
+  restore event writes require intact v5 authorship migration history, with
+  guards inside the mutation transaction. The initial CI attempt failed on a
+  lifecycle ordering regression; the follow-up moved the guard ahead of private
+  scope lookup in approve/reject/archive before the PR was merged. Do not treat
+  the initial failed run as a pass or infer a separately recorded green exact-
+  head run from the merge entry.
+- **Document source-detachment producer (PR #2157):** `DocumentStore.delete()`
+  checks the MemoryStore authorship migration guard before clearing source
+  references or appending `source_detached` events. Missing and renamed v5
+  markers are covered by full-row preservation regressions. The recorded merge
+  entry does not provide exact-head CI evidence; none is claimed here.
+- **Derived reasoning runs (PR #2161):** run creation and comparison check
+  authorship integrity before graph traversal and again inside the immediate
+  write transaction, preventing a report without its authorship row. This is
+  limited to derived reasoning writes; the board records the merge but no
+  exact-head CI run identifier for this slice.
+- **Claim/evidence assessment writes (PR #2163):** both create paths validate
+  the exact v5 marker and registry before parent lookup and commit assessment
+  plus authorship atomically. Four focused regressions cover missing registry
+  and invalid marker for both stores. Exact-head CI run `51742830972`
+  succeeded on source HEAD
+  `e245c6682c098a1c9be2311451ba4ec39e9da4cc`. Assessment reads remain outside
+  this write-slice evidence.
+- **Derived decision writes (PR #2167):** `KnowledgeStore.create_decision()`
+  checks the v5 marker/registry before source resolution and inside the
+  immediate transaction, and requires authorship insertion to succeed before
+  commit. The recorded exact-main push CI run `51737778333` succeeded on
+  integrated main commit `955bf6a0cd0fcc48bbf149741aedfa3aa695bd74`.
+
+These entries document integrated, narrow write/read boundaries only. They do
+not accept the remaining DocumentStore read/list/export paths, assessment reads,
+all event consumers, every derived-resource producer, revision/export/import
+variants, or cross-resource relationships. T4 remains in progress. Preserve
+the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled
+collaborator access. Automated axe results are not manual WCAG 2.2 AA
+conformance certification; manual review remains deferred.
