@@ -96,6 +96,22 @@ def test_receipt_replay_under_different_row_id_is_not_authenticated(setup):
     store.append_receipt("r2", body, signature)
     assert setup[3].reconcile("op-1", "r2").state == "receipt_authentication_failed"
 
+
+def test_authenticated_lone_surrogate_receipt_fails_closed_as_equivocation(setup):
+    append(setup, "r1")
+    key, store, _envelope, _adapter = setup
+    body = (
+        b'{"envelope_sha256":"' + b"a" * 64
+        + b'","idempotency_key":"idem-1","operation_id":"op-1",'
+        + b'"outcome":"accepted","receipt_id":"r2\\ud800",'
+        + b'"scope_fingerprint":"scope-1"}'
+    )
+    store.append_receipt("r2", body, probe.sign(body, key))
+    decision = setup[3].reconcile("op-1", "r1")
+    assert decision.state == "receipt_equivocation"
+    assert decision.manual_review_required
+    assert not decision.may_replay_same_key
+
 def test_missing_or_unrelated_operation_stays_unverified(setup):
     append(setup, "r1")
     assert setup[3].reconcile("missing", "r1").state == "receipt_unverified"
