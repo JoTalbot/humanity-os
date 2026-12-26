@@ -1,7 +1,7 @@
 """Regression guards for browser-audit npm installation in CI and Release."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,5 +25,5 @@ def test_browser_audit_npm_install_disables_lifecycle_scripts() -> None:
             f"{workflow.name} must retain the high-severity dependency audit"
         )
         assert "npx playwright install --with-deps chromium" in text, (
-            f"{workflow.name} must install the browser explicitly after lifecycle hooks are disabled"
+            f"{workflow.name} must explicitly install Chromium for the browser audit"
         )
