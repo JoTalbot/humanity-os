@@ -1,7 +1,6 @@
 """Regression guards for browser-audit npm installation in CI and Release."""
 
 import re
-
 from pathlib import Path
 
 
@@ -16,7 +15,7 @@ def test_browser_audit_npm_install_disables_lifecycle_scripts() -> None:
     """Keep dependency installation fail-closed against npm lifecycle hooks."""
     for workflow in WORKFLOWS:
         text = workflow.read_text(encoding="utf-8")
-        commands = re.findall(r"(?m)^\s*npm\s+ci(?:\s+[^\n]*)?$", text)
+        commands = re.findall(r"(?m)^\\s*npm\\s+ci(?:\\s+[^\\n]*)?$", text)
 
         assert commands, f"{workflow.name} must install the locked npm graph with npm ci"
         assert all("--ignore-scripts" in command for command in commands), (
