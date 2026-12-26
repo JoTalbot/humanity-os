@@ -237,9 +237,10 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
                 "current-process-cgroup-leaf; exclusivity-not-verifiable"
             ),
         }
+    local_counter_stable = not local_delta.get("counter_decreased", False)
     return {
-        "status": "completed" if delta["complete"] and
-                  worker_result.get("workers_completed") == workers else "incomplete",
+        "status": "completed" if delta["complete"] and local_counter_stable
+        and worker_result.get("workers_completed") == workers else "incomplete",
         "cgroup_resolution": resolution,
         "cgroup_leaf": str(leaf),
         "attribution": "current-process-cgroup-leaf; exclusivity-not-verifiable",
