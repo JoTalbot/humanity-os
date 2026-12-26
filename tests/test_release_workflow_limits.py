@@ -9,11 +9,11 @@ RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "releas
 
 def _job_timeout(workflow: str, job_name: str) -> int:
     match = re.search(
-        rf"(?ms)^  {re.escape(job_name)}:\\n(.*?)(?=^  [A-Za-z0-9_-]+:\\n|\\Z)",
+        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
         workflow,
     )
     assert match is not None, f"release workflow is missing the {job_name!r} job"
-    timeout = re.search(r"(?m)^    timeout-minutes: ([0-9]+)\\s*$", match.group(1))
+    timeout = re.search(r"(?m)^    timeout-minutes: ([0-9]+)\s*$", match.group(1))
     assert timeout is not None, f"release {job_name!r} job must have a job-level timeout"
     return int(timeout.group(1))
 
