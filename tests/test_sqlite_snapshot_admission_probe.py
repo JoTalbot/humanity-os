@@ -166,3 +166,9 @@ def test_invalid_reservation_inputs_fail_closed(tmp_path, kwargs, message):
     store = SQLiteSnapshotAdmission(tmp_path / "invalid.sqlite3", limits())
     with pytest.raises(ValueError, match=message):
         store.reserve(**kwargs)
+
+
+@pytest.mark.parametrize("timeout", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_sqlite_timeout_is_rejected(tmp_path, timeout):
+    with pytest.raises(ValueError, match="invalid_timeout"):
+        SQLiteSnapshotAdmission(tmp_path / "timeout.sqlite3", limits(), timeout=timeout)
