@@ -111,3 +111,54 @@ The tests must exercise the candidate store, not only a synthetic state machine 
 - Current-main repository CI is green on `f0e20aecaa48eebe4e036661cbeaa67b77b728e4` (run `51805725955`); this does not validate candidate PR #616 or Outbox lifecycle behavior.
 - No production source, tests, schema, workflow, Issue, foreign branch/PR, `main`, deployment, release, or delivery setting was changed.
 - Agent 5 does not merge.
+
+
+## Current-main revalidation — 2026-12-26
+
+This section supersedes the older repository snapshot above. The candidate-specific findings remain scoped to PR #616 and must not be read as evidence about code present on `main`.
+
+### Fresh repository and candidate lineage
+
+- Audited `main` HEAD: `0821e7e6708cf7a272a186ccfbde62c59e88ac51` (merge commit for PR #2472, 2026-12-26 00:20:28 UTC).
+- PR #616 remains open and draft. GitHub API reports candidate HEAD `6d6af91aea630d411f0042dfd59f4f73262eca51`, while its PR description still names `4b0db3727f23b6f45aef8c1fcb737fb099909266` as the current head. The mismatch is unresolved.
+- Candidate branch `test/agent-concurrent-outbox-outcome-20261219` compares to current `main` as **297 commits ahead / 405 behind**, diverged, with merge base `06dc41a398a76baca41f4ce92dcbc8b97d92e72d`.
+- The candidate diff spans 34 paths, including broad changes to `app.py`, `auth.py`, `workspaces.py`, `agent_runtime.py`, the new plan execution/dispatch modules, and extensive tests. This is not a narrow isolated Outbox patch and is not a safe integration base.
+
+### Current-main implementation presence
+
+GitHub Contents API checks against the audited `main` returned 404 for each of these six paths:
+
+- `src/humanity_os/agent_plan_execution.py`
+- `src/humanity_os/agent_plan_dispatch.py`
+- `tests/test_agent_plan_execution.py`
+- `tests/test_outbox.py`
+- `tests/test_outbox_store.py`
+- `tests/test_agent_plan_execution_outcome_race.py`
+
+The current recursive main tree contains Outbox research probes and methodology documents, but no production execution store, dispatcher, or corresponding acceptance-test suite. This confirms that T2 remains an implementation blocker, not merely a missing CI run.
+
+### Candidate-only lifecycle risks retained
+
+The earlier static review of PR #616's API-reported candidate source head identified two coupled gaps: successful `complete_step()` does not reject unresolved Outbox rows, and `claim_outbox_operation()` selects pending rows without checking parent execution/step eligibility in the same transaction. The minimal SQLite predicate reproduction in the earlier section demonstrates the second gap. These are findings about the stale candidate snapshot, not claims that current `main` contains those functions.
+
+### Recommended next engineering boundary
+
+Do not revive or merge PR #616 as-is. A replacement implementation should be split from a fresh current-main base and establish, in the real store and its SQLite transaction boundaries:
+
+1. A single explicit state policy for pending/claimed/unknown/delivered/failed/cancelled operations and parent execution/step completion.
+2. Atomic enqueue plus append-only event persistence.
+3. Claim eligibility joined to parent execution and step state inside `BEGIN IMMEDIATE`, with conditional update row-count verification.
+4. Completion blocked while unresolved operations remain.
+5. Cancellation and lease recovery semantics that cancel definitely-unsent pending work but convert possibly-sent claimed work to `unknown` and revoke stale credentials.
+6. Independent-process races for claim vs cancel/recovery and claim vs final completion, with full durable snapshots and event-history assertions.
+7. Receiver idempotency/reconciliation only after endpoint/account/region-specific capability is verified; no blind retry from `unknown`.
+
+This is an acceptance boundary, not an implementation authorization. Keep dispatch, replay, provider calls, and external delivery disabled until the owner-approved implementation passes exact-head CI and independent review.
+
+### Evidence limits and scope
+
+- Connector-backed GitHub repository contents, tree, PR metadata, and commit comparison were inspected; no local checkout was available.
+- No repository pytest/Ruff run, benchmark, provider sandbox/live request, worker execution, CI dispatch, deployment, or release was performed.
+- The previous minimal SQLite counterexample is retained as prior research evidence; it was not rerun in this batch.
+- Only this research note and `BOARD.md` are changed by this batch. No production source, schema, workflow, Issue, foreign branch/PR, `main`, deployment, release, or delivery setting is changed.
+- Agent 5 does not merge.
