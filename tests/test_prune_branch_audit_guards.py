@@ -42,7 +42,7 @@ def test_branch_audit_never_uses_a_write_or_delete_operation() -> None:
     assert "git branch -D" not in script
     assert "git update-ref" not in script
     assert "gh api" not in script
-    destructive_request = r"(?i)\\b(method\\s*=\\s*DELETE|request\\.delete|deleteRef|delete_ref)\\b"
+    destructive_request = r"(?i)\b(method\s*=\s*DELETE|request\.delete|deleteRef|delete_ref)\b"
     assert not re.search(destructive_request, script)
     assert "READ-ONLY AUDIT: no remote refs are modified or deleted." in script
 
