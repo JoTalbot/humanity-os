@@ -126,7 +126,7 @@ def test_notes_page_sort_is_local_stable_and_resets_on_workspace_change(tmp_path
     assert '<option value="kind-asc">Kind A–Z</option>' in html
     assert "let notesPageItems=[]" in script
     assert "function renderNotesPage()" in script
-    assert 'notesPageItems=items;\\n renderNotesPage();' in script
+    assert 'notesPageItems=items;\n renderNotesPage();' in script
     assert 'items.sort(byTitle)' in script
     assert 'items.sort((a,b)=>byTitle(b,a))' in script
     assert 'items.sort(byKind)' in script
