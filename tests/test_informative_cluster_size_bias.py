@@ -1,7 +1,7 @@
 """Tests for informative cluster-size estimand diagnostics."""
 
-from pathlib import Path
 import runpy
+from pathlib import Path
 
 import pytest
 
