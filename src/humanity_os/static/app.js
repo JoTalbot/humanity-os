@@ -362,12 +362,13 @@ async function copySourcePassage(chunk,doc,locators){
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
 }
 function downloadSourcePassageMarkdown(chunk,doc,locators){
- const singleLine=value=>String(value??"").replace(/[\\r\\n]+/g," ").trim()||"Not recorded";
+ const singleLine=value=>String(value??"").split(String.fromCharCode(13)).join(" ").split(String.fromCharCode(10)).join(" ").trim()||"Not recorded";
  const ordinal=Number.isInteger(chunk.ordinal)&&chunk.ordinal>=0?chunk.ordinal+1:1;
  const sourceName=singleLine(doc.filename);
  const locatorLines=(locators||[]).map(describeSourceLocator).map(singleLine);
- const longestBacktick=Math.max(0,...(String(chunk.content??"").match(/\`+/g)||[]).map(value=>value.length));
- const fence="\`".repeat(Math.max(3,longestBacktick+1));
+ const backtick=String.fromCharCode(96);
+ const longestBacktick=Math.max(0,...(String(chunk.content??"").match(new RegExp(backtick+"+","g"))||[]).map(value=>value.length));
+ const fence=backtick.repeat(Math.max(3,longestBacktick+1));
  const metadata=[
   "# Passage "+ordinal,
   "",
@@ -382,8 +383,8 @@ function downloadSourcePassageMarkdown(chunk,doc,locators){
   fence,
   ""
  ];
- const filenameBase=sourceName.split(/[\\/]/).pop().replace(/\\.[^.]+$/,"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,70)||"document";
- const blob=new Blob([metadata.join("\\n")],{type:"text/markdown;charset=utf-8"});
+ const filenameBase=sourceName.split(/[\\/]/).pop().replace(/\.[^.]+$/,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,70)||"document";
+ const blob=new Blob([metadata.join(String.fromCharCode(10))],{type:"text/markdown;charset=utf-8"});
  const url=URL.createObjectURL(blob);
  const link=document.createElement("a");
  link.href=url;
