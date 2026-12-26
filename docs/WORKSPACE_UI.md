@@ -141,3 +141,7 @@ The Documents library offers **Download filtered CSV** for the currently loaded 
 ## Copying a document reference
 
 The source viewer provides **Copy document reference** independently of passage copying. It places the document filename, stable document ID, media type, extracted character and chunk counts, and SHA-256 content hash on the clipboard; parser/version and page count are included when available. This is useful when citing or discussing a whole source rather than a particular passage. The action uses the browser Clipboard API only after an explicit click. If clipboard access is unavailable or denied, the viewer stays open and a visible status explains the failure.
+
+## Downloading verified extracted text
+
+The source viewer offers **Download extracted text** when indexed chunks are available. The action reconstructs the complete text in Unicode code-point order, checks chunk ordinals, declared chunk count, contiguous coverage and overlapping characters, then verifies the UTF-8 bytes against the document SHA-256 before creating a plain-text download. Missing, malformed, conflicting, incomplete or hash-mismatched content fails closed without producing a file. The filename is reduced to a safe final path component and receives an `.extracted.txt` suffix. Pending verification is discarded if the selected workspace or authentication session changes. This is a download of the indexed extracted text, not the original PDF/DOCX bytes; use **Download original** for the uploaded source.
