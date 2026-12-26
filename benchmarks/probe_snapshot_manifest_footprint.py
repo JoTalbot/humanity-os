@@ -40,6 +40,10 @@ def shallow_manifest_bytes(resource_ids: tuple[str, ...]) -> int:
 
 
 def measure_heap(rows: int, active_snapshots: int, id_length: int) -> dict[str, int]:
+    if type(rows) is not int or not 1 <= rows <= MAX_ROWS:
+        raise ValueError("rows_out_of_range")
+    if type(id_length) is not int or not 1 <= id_length <= MAX_ID_LENGTH:
+        raise ValueError("id_length_out_of_range")
     if type(active_snapshots) is not int or not 1 <= active_snapshots <= 1_000:
         raise ValueError("active_snapshots_out_of_range")
     # Keep a synthetic probe from allocating an accidentally enormous fixture.
