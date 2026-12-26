@@ -454,6 +454,7 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
     )
+    home = client.get("/")
     script = client.get("/static/app.js").text
 
     assert 'id="overview-documents"' in home.text
@@ -613,7 +614,6 @@ def test_document_source_passage_can_be_downloaded_as_safe_markdown(tmp_path):
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
     )
-    home = client.get("/")
     script = client.get("/static/app.js").text
 
     assert 'actionButton("Download passage (.md)",()=>downloadSourcePassageMarkdown(chunk,doc,matches))' in script
