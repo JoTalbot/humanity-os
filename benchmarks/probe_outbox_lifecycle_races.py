@@ -1,7 +1,3 @@
-#!/usr/bin/env python3
-
-
-
 """Research-only SQLite model for Outbox lifecycle transition races.
 
 This is a synthetic state machine, not HUMANITY OS production code. It uses
@@ -163,7 +159,7 @@ def race(path: Path, contenders: list[Callable[[Path], object]]) -> list[object]
         try:
             gate.wait(timeout=5)
             results[index] = action(path)
-        except Exception as exc:  # surfaced after all threads have joined
+        except Exception as exc:  # noqa: BLE001 - collect worker failures for main-thread reporting
             errors.append(exc)
 
     threads = [
