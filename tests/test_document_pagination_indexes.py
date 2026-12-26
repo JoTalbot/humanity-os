@@ -22,4 +22,7 @@ def test_document_pagination_index_probe_reports_equivalent_query_shapes(
     assert len(report["variants"]) == 3
     assert {variant["rows_returned"] for variant in report["variants"]} == {30}
     assert all(variant["query_plan"] for variant in report["variants"])
-    assert all(set(variant["latency_ms"]) == {"p50", "p95", "samples"} for variant in report["variants"])
+    assert all(
+        set(variant["latency_ms"]) == {"p50", "p95", "samples"}
+        for variant in report["variants"]
+    )
