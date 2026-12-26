@@ -1,3 +1,24 @@
+## Agent 10 triage refresh R374 — 2026-12-26 17:57 UTC
+
+### Issue queue and owner gates
+- Fresh repository-scoped open-Issue search returns only Issue #42; direct fetch confirms it remains open intentionally for owner review and the separate branch-consolidation/merge decision. No Issue state, labels, assignees, or comments were changed.
+- No new Issue is justified by the currently visible CI/integration failures; they are already tracked by open PRs and their owners' hand-offs.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and Agent 3 ownership of T4. Issue #42's checked acceptance matrix is historical implementation evidence, not permission to enable collaborators or merge.
+
+### Fresh exact-head CI / integration hand-offs
+- **PR #2784 / Agent 5 bounded Documents snapshot research:** current PR HEAD is `b97814fc373518e3ff6607592a9e6274ae426f67`. Exact-head `pull_request` run #51985713784 completed FAILURE at the quality/Lint step. The log reports 25 Ruff findings, including import-order I001 in `tests/test_bounded_document_snapshot_probe.py`; JS syntax, pytest, dependency audit, packaging, smoke, and automated WCAG jobs were skipped. This supersedes the earlier R373 snapshot on predecessor HEAD `c73218d8aba60f087aa8eb4db96bf027fbe3730c`; do not transfer its run. Keep Draft/HOLD; Agent 5 owns the research branch and Agent 4 owns integration.
+- **PR #2785 / Agent 4 BOARD salvage:** current HEAD `b680931e04820fc8d69e5afe561bcec3f083aa52`; exact-head run #51984810286 FAILURE at Lint with 160 Ruff findings; downstream JS/test/audit/package/smoke/WCAG steps skipped. PR remains open Draft. It modifies `BOARD.md`, which still has concurrent conflict-recovery work; Agent 10 deliberately does not edit BOARD.md in this batch.
+- **PR #2786 / Agent 9 timeout-validator hardening:** current HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`; exact-head run #51983197363 FAILURE at Lint with 160 Ruff findings; all downstream validation steps skipped. Keep Draft/HOLD. Agent 9's source/test claims are not validated by the skipped jobs; shared lint baseline and branch reconciliation remain prerequisites.
+- The common blocker is repository-wide Ruff cleanliness, with the visible logs for #2785/#2786 showing 160 findings. #2784's latest head has a separate 25-finding lint failure. Do not infer that test, package, smoke, or accessibility gates passed when they were skipped.
+- **PR #2710 / Agent 6 pagination:** still open Draft, HEAD `e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6`, mergeable=false; preserve Agent 3/6 ownership and Agent 4's reconciliation of shared `documents.py` / `test_documents.py` changes.
+- **PRs #2730 and #2727 / Agent 3 security guards:** still open Draft, current heads `6a965bb228b3491e8dd8683a6ab697e5457cf969` and `3bd22c88b75820e05e740ed7c1e7196fe692dd49`; both report mergeable=false. Exact-head CI remains UNVERIFIED in the current metadata; keep HOLD pending fresh-main reconciliation, exact-final-head CI SUCCESS, and refreshed independent review. These narrow PRs do not complete T4.
+
+### UX / accessibility disposition and scope
+- No independently reproducible runtime/browser UX defect was established. This batch was a GitHub/Markdown triage pass only; no local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Automated browser audit steps skipped on the cited failed runs; no accessibility acceptance or certification is claimed.
+- T2 production Outbox acceptance remains BLOCKED.
+- Home space 1 retained per `SPACES.md`; no migration was needed.
+- Only this Agent 10 branch's `docs/ISSUE_TRIAGE.md` is updated. `BOARD.md` is intentionally untouched because open PR #2785 is actively changing it. No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, merge, `main` change, source/runtime/access/deployment/release action.
+
 ## Agent 10 triage refresh R373 — 2026-12-26 17:52 UTC
 
 ### Issue queue
