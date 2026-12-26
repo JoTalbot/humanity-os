@@ -6,6 +6,7 @@ Run from a full checkout:
 Research-only. Requires Python, Node.js, and (for aggregate peak memory)
 a writable cgroup-v2 memory.peak file. No production limit is inferred.
 """
+
 from __future__ import annotations
 
 import concurrent.futures
@@ -23,12 +24,16 @@ from pathlib import Path
 from typing import TextIO
 
 ROOT = Path(__file__).resolve().parent
-PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
-JS_RUNNER = ROOT / "probe_od010_json_conformance.mjs"
-REPEATS = 5
-CONCURRENCY_REPEATS = 5
-WORKERS = (1, 4, 16)
 
+PYTHON_RUNNER = ROOT / "probe_od010_json_conformance.py"
+
+JS_RUNNER = ROOT / "probe_od010_json_conformance.mjs"
+
+REPEATS = 5
+
+CONCURRENCY_REPEATS = 5
+
+WORKERS = (1, 4, 16)
 
 def cases() -> list[tuple[str, bytes]]:
     values: list[tuple[str, bytes]] = []
@@ -44,12 +49,10 @@ def cases() -> list[tuple[str, bytes]]:
         values.extend(((f"wide-array-{count}", array), (f"wide-object-{count}", obj)))
     return values
 
-
 def command_for(runtime: str, raw_path: Path) -> list[str]:
     if runtime == "python":
         return [sys.executable, str(PYTHON_RUNNER), "--raw-input", str(raw_path)]
     return ["node", str(JS_RUNNER), "--raw-input", str(raw_path)]
-
 
 def run_one(
     runtime: str, case_id: str, raw: bytes, repeat: int,
@@ -86,7 +89,6 @@ def run_one(
                 "accepted": False, "elapsed_ms": 0, "error_tail": f"harness error: {exc}"}
     finally:
         raw_path.unlink(missing_ok=True)
-
 
 def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
     """Preserve child CPU counters and classify incomplete measurements."""
@@ -139,7 +141,6 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
         ),
     }
 
-
 def startup_baseline(runtime: str) -> dict[str, object]:
     command = [sys.executable, "-c", "pass"] if runtime == "python" else ["node", "-e", ""]
     samples = []
@@ -150,7 +151,6 @@ def startup_baseline(runtime: str) -> dict[str, object]:
     return {"runtime": runtime, "samples_ms": [round(x, 3) for x in samples],
             "median_ms": round(statistics.median(samples), 3)}
 
-
 def _unescape_mountinfo_path(value: str) -> str:
     return (
         value.replace("\\040", " ")
@@ -158,7 +158,6 @@ def _unescape_mountinfo_path(value: str) -> str:
         .replace("\\012", "\n")
         .replace("\\134", "\\")
     )
-
 
 def _resolve_cgroup_v2_leaf(
     membership: str, mountinfo: str
@@ -221,7 +220,6 @@ def _resolve_cgroup_v2_leaf(
         return next(iter(candidates)), "resolved-current-process-cgroup-v2-leaf"
     return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
 
-
 def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
     """Resolve this process's unified membership through its cgroup2 mount."""
     try:
@@ -240,7 +238,6 @@ def _current_cgroup_v2_leaf() -> tuple[Path | None, str]:
         return _resolve_cgroup_v2_leaf(membership, mountinfo)
     except (OSError, RuntimeError, StopIteration, ValueError) as exc:
         return None, f"cgroup-v2-membership-preflight-error:{type(exc).__name__}"
-
 
 def _dedicated_cgroup_leaf_preflight(leaf: Path) -> tuple[bool, str]:
     """Reject shared leaves and visible descendants before resetting memory.peak."""
@@ -263,7 +260,6 @@ def _dedicated_cgroup_leaf_preflight(leaf: Path) -> tuple[bool, str]:
         return True, "cgroup-leaf-has-only-harness-pid-and-no-descendants"
     except (OSError, UnicodeError, ValueError) as exc:
         return False, f"cgroup-leaf-isolation-preflight-error:{type(exc).__name__}"
-
 
 def cgroup_peak_file() -> tuple[Path | None, str]:
     # Ambient/root telemetry may be observed but is never attributable and is
@@ -299,7 +295,6 @@ def cgroup_peak_file() -> tuple[Path | None, str]:
     except (OSError, RuntimeError, ValueError) as exc:
         return None, f"configured-cgroup-preflight-error:{type(exc).__name__}"
 
-
 def _reset_cgroup_peak_handle(
     handle: TextIO, before_current: int | None
 ) -> tuple[int | None, int | None, bool]:
@@ -319,7 +314,6 @@ def _reset_cgroup_peak_handle(
         return peak_before, reset_value, verified
     except (OSError, ValueError):
         return None, None, False
-
 
 def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict[str, object]:
     peak_file, attribution_preflight = cgroup_peak_file()
@@ -435,7 +429,6 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         "cgroup_memory_current_after_bytes": after_current,
     }
 
-
 def main() -> int:
     if shutil.which("node") is None:
         raise SystemExit("Node.js is required; no result claimed")
@@ -458,6 +451,56 @@ def main() -> int:
                 print(json.dumps({"concurrency": run_concurrency(runtime, wide, workers, repeat)}, sort_keys=True))
     return 0
 
+def _resolve_cgroup_mount_leaf(
+    membership: str, mount_root: str, mount_point: str
+) -> tuple[Path | None, str]:
+    """Map membership into one cgroup2 mount, rejecting its visible root."""
+    member_path = Path(membership)
+    root_path = Path(mount_root)
+    try:
+        relative = member_path.relative_to(root_path)
+    except ValueError:
+        return None, "membership-outside-visible-cgroup-mount-root"
+    if not relative.parts:
+        return None, "membership-is-visible-cgroup-mount-root"
+    leaf = Path(mount_point).joinpath(*relative.parts).resolve(strict=True)
+    if not leaf.is_dir():
+        return None, "resolved-cgroup-membership-is-not-a-directory"
+    return leaf, "resolved-current-process-cgroup-v2-leaf"
+
+def _resolve_cgroup_v2_mount_views(
+    membership: str, mountinfo_text: str
+) -> tuple[Path | None, str]:
+    """Resolve every visible cgroup2 view and reject ambiguous attribution."""
+    candidates: set[Path] = set()
+    visible_root_match = False
+    for line in mountinfo_text.splitlines():
+        fields = line.split()
+        try:
+            separator = fields.index("-")
+        except ValueError:
+            continue
+        if len(fields) <= max(separator + 1, 4) or fields[separator + 1] != "cgroup2":
+            continue
+        mount_root = Path(_unescape_mountinfo_path(fields[3]))
+        mount_point = Path(_unescape_mountinfo_path(fields[4]))
+        leaf, mapping_status = _resolve_cgroup_mount_leaf(
+            membership, str(mount_root), str(mount_point)
+        )
+        if mapping_status == "membership-is-visible-cgroup-mount-root":
+            visible_root_match = True
+        elif leaf is not None:
+            candidates.add(leaf)
+
+    # A mount view that exposes the membership as its root does not prove a
+    # dedicated child leaf. Multiple distinct mappings are also ambiguous.
+    if visible_root_match:
+        return None, "current-process-is-at-visible-cgroup-mount-root"
+    if len(candidates) > 1:
+        return None, "cgroup-v2-membership-maps-to-multiple-visible-leaves"
+    if len(candidates) == 1:
+        return next(iter(candidates)), "resolved-current-process-cgroup-v2-leaf"
+    return None, "cgroup-v2-membership-does-not-map-to-visible-mount"
 
 if __name__ == "__main__":
     raise SystemExit(main())

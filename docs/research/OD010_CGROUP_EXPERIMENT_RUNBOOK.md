@@ -44,3 +44,10 @@ These tests validate path-mapping logic only. They do not prove that a real host
 The telemetry harness now resolves the configured path against the current process's cgroup-v2 leaf and checks that `cgroup.procs` contains only the harness PID and that `cgroup.stat` reports no visible or dying descendants. Any unavailable or inconsistent isolation metadata skips the reset and marks aggregate memory unattributable.
 
 This check cannot prevent a privileged external actor from migrating processes or creating descendants immediately after preflight. A real experiment still requires a disposable leaf with controlled membership, followed by full-checkout synthetic fixtures, exact-head CI, and an isolated runtime measurement. No production limit is inferred.
+## Follow-up implementation and validation gate
+
+The fail-closed preflight is now implemented in `benchmarks/probe_od010_resource_telemetry.py`. It resolves the unified membership through the cgroup2 mount root, rejects the visible mount root (there is no child path proving a dedicated leaf), and accepts an explicit peak path only when it matches the resolved process leaf and its sibling `memory.current` is readable. It evaluates all visible cgroup2 mount views before accepting attribution: any view that exposes the membership as its mount root, or multiple distinct resolved leaf paths, causes a fail-closed result rather than selecting the first match.
+
+A follow-up review also corrected mountinfo octal `\\134` decoding to produce exactly one literal backslash. Focused regressions cover this decoding, visible-root rejection, mount-root-relative mapping, and membership outside the visible mount.
+
+The PR-head CI for the initial preflight change passed, but the post-merge push workflow was cancelled. The follow-up edge-case tests must pass on their exact PR head before this code is treated as validated. No full-checkout telemetry run, dedicated-cgroup reset, JSONL dataset, aggregate-memory measurement, or production capacity claim is asserted.
