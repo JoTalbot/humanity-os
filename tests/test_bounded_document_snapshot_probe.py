@@ -1,11 +1,10 @@
 """Focused contract tests for bounded snapshot pagination research probe."""
-import pytest
-
 from benchmarks.prototype_bounded_document_snapshot import (
     MAX_SNAPSHOT_ID_BYTES,
     create_snapshot,
     read_snapshot_page,
 )
+import pytest
 
 
 KEY = b"research-only-test-key-material-32-bytes!!"
@@ -144,3 +143,22 @@ def test_bool_is_not_accepted_as_page_size_or_ttl():
             now=100,
             ttl_seconds=True,
         )
+
+
+
+def test_empty_page_with_cursor_must_continue_to_later_visible_members():
+    manifest = make_snapshot(("d1", "d2", "d3", "d4", "d5"))
+    visible_ids = {"d3", "d4", "d5"}
+
+    first, cursor = read(manifest, visible_ids)
+    assert first == []
+    assert cursor is not None
+
+    # The client contract is cursor-driven, not item-count-driven.
+    second, next_cursor = read(manifest, visible_ids, cursor=cursor)
+    assert second == ["d3", "d4"]
+    assert next_cursor is not None
+
+    third, final_cursor = read(manifest, visible_ids, cursor=next_cursor)
+    assert third == ["d5"]
+    assert final_cursor is None
