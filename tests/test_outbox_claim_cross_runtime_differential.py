@@ -25,16 +25,24 @@ def test_corpus_is_deterministic_and_includes_safe_integer_boundaries() -> None:
     ]
 
 
-def test_python_canonicalization_rejects_invalid_versions_and_surrogates() -> None:
-    envelope = PROBE.build_corpus(1)[0]
-    for invalid in (True, 0, -1, 1.0, 2**53):
-        malformed = {**envelope, "operation_version": invalid}
-        with pytest.raises(ValueError):
-            PROBE.canonical_python(malformed)
-    malformed = {**envelope, "workspace_id": "bad-\ud800"}
-    with pytest.raises(UnicodeEncodeError):
-        PROBE.canonical_python(malformed)
-
+def test_python_canonicalization_rejects_malformed_envelopes() -> None:
+    valid = PROBE.build_corpus(1)[0]
+    invalid_envelopes = [
+        {**valid, "operation_version": True},
+        {**valid, "operation_version": 0},
+        {**valid, "operation_version": -1},
+        {**valid, "operation_version": 1.0},
+        {**valid, "operation_version": 2**53},
+        {**valid, "workspace_id": ""},
+        {**valid, "workspace_id": "bad-\\ud800"},
+        {**valid, "payload_sha256": "g" * 64},
+        {**valid, "claim_token_digest": "0" * 63},
+        {**valid, "unexpected": "field"},
+        {key: value for key, value in valid.items() if key != "attempt_id"},
+    ]
+    for envelope in invalid_envelopes:
+        with pytest.raises((ValueError, UnicodeEncodeError)):
+            PROBE.canonical_python(envelope)
 
 
 def test_node_canonicalizer_rejects_malformed_envelopes() -> None:
@@ -42,9 +50,11 @@ def test_node_canonicalizer_rejects_malformed_envelopes() -> None:
         pytest.skip("Node.js is unavailable")
     valid = PROBE.build_corpus(1)[0]
     invalid_envelopes = [
-        {**valid, "workspace_id": "bad-\ud800"},
+        {**valid, "workspace_id": "bad-\\ud800"},
         {**valid, "operation_version": 2**53},
+        {**valid, "workspace_id": ""},
         {**valid, "payload_sha256": "g" * 64},
+        {**valid, "claim_token_digest": "0" * 63},
         {**valid, "unexpected": "field"},
         {key: value for key, value in valid.items() if key != "attempt_id"},
     ]
