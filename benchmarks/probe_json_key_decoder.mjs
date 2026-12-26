@@ -54,7 +54,7 @@ function decodeJsonString(token, hasEscape = undefined) {
   return result;
 }
 
-function assertNoDuplicates(source, decodeKey) {
+function assertNoDuplicates(source, decodeKey, onObjectComplete = undefined) {
   let index = 0;
   const fail = (message) => { throw new SyntaxError(message + " at code-unit-offset " + index); };
   const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
@@ -92,7 +92,7 @@ function assertNoDuplicates(source, decodeKey) {
       index += 1;
       whitespace();
       const keys = new Set();
-      if (source[index] === "}") { index += 1; return; }
+      if (source[index] === "}") { index += 1; onObjectComplete?.({ object_member_count: 0, memory: process.memoryUsage() }); return; }
       while (true) {
         whitespace();
         const key = stringToken();
@@ -103,7 +103,7 @@ function assertNoDuplicates(source, decodeKey) {
         index += 1;
         value(depth + 1);
         whitespace();
-        if (source[index] === "}") { index += 1; return; }
+        if (source[index] === "}") { index += 1; onObjectComplete?.({ object_member_count: keys.size, memory: process.memoryUsage() }); return; }
         if (source[index] !== ",") fail("expected comma or closing brace");
         index += 1;
       }
@@ -368,11 +368,51 @@ for (const workload of duplicateCases) {
   assert.doesNotThrow(() => JSON.parse(workload.input));
 }
 
+// Opt-in single-process memory snapshot. Run with --expose-gc so the baseline
+// and post-scan snapshots follow explicit collections. The callback samples
+// memory while the root object's Set is live; this is not a peak-RSS profiler.
+if (process.argv.includes("--memory")) {
+  if (typeof global.gc !== "function") {
+    process.stderr.write("memory probe requires: node --expose-gc benchmarks/probe_json_key_decoder.mjs --memory\\n");
+    process.exit(2);
+  }
+  const input = makeFlat(50000);
+  global.gc();
+  const baseline = process.memoryUsage();
+  let duringScan;
+  assertNoDuplicates(input, hybridDecoder, (snapshot) => { duringScan = snapshot; });
+  global.gc();
+  const afterGc = process.memoryUsage();
+  if (!duringScan || duringScan.object_member_count !== 50000) {
+    throw new Error("memory probe did not observe the 50,000-key root Set");
+  }
+  process.stdout.write(JSON.stringify({
+    benchmark: "synthetic JSON duplicate-key retained-key memory snapshot",
+    node: process.version,
+    v8: process.versions.v8,
+    object_member_count: duringScan.object_member_count,
+    json_bytes: Buffer.byteLength(input, "utf8"),
+    decoder: "hybrid",
+    measurement: "single process.memoryUsage snapshot while root Set is live; explicit GC before baseline and after scan",
+    baseline_heap_used_bytes: baseline.heapUsed,
+    during_scan_heap_used_bytes: duringScan.memory.heapUsed,
+    heap_used_delta_bytes: duringScan.memory.heapUsed - baseline.heapUsed,
+    baseline_rss_bytes: baseline.rss,
+    during_scan_rss_bytes: duringScan.memory.rss,
+    rss_delta_bytes: duringScan.memory.rss - baseline.rss,
+    post_scan_gc_heap_used_bytes: afterGc.heapUsed,
+    post_scan_gc_rss_bytes: afterGc.rss,
+    caveat: "single snapshot, not peak RSS, allocator-independent retained size, concurrency result, or production memory bound"
+  }, null, 2) + "\\n");
+  process.exit(0);
+}
+
 // Expose workload shape without running timing loops. This lets CI verify the
 // default-only stress cases and their deterministic metadata cheaply.
 if (process.argv.includes("--list-workloads")) {
   process.stdout.write(JSON.stringify({
     workloads: [...cases, ...duplicateCases].map(({ name, object_member_count, max_key_utf16_units, total_key_utf16_units, expected_duplicate = false, duplicate_position = null }) => ({
+      duplicate_position_fixtures: duplicateCases.length * 4,
       name, object_member_count, max_key_utf16_units, total_key_utf16_units, expected_duplicate, duplicate_position,
     })),
   }, null, 2) + "\n");
@@ -429,6 +469,8 @@ process.stdout.write(JSON.stringify({
   scalar_token_fixtures: 14,
   max_nesting_depth: MAX_NESTING_DEPTH,
   nesting_boundary_fixtures: 16,
+  duplicate_position_fixtures: duplicateCases.length * 4,
+  duplicate_rejection_results: duplicateRejectionResults,
   statistic: "median per-parse wall time; process-local, non-isolated",
   results,
 }, null, 2) + "\n");
