@@ -88,7 +88,6 @@ def run_one(
         raw_path.unlink(missing_ok=True)
 
 
-
 def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
     """Preserve per-child CPU counters and sum only complete measurements."""
     process_cpu: list[dict[str, object]] = []
@@ -102,11 +101,12 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
             and isinstance(system, int)
             and not isinstance(system, bool)
             and system >= 0
+            and isinstance(item.get("accepted"), bool)
         ):
             process_cpu.append(
                 {
                     "repeat": item.get("repeat"),
-                    "accepted": bool(item.get("accepted")),
+                    "accepted": item["accepted"],
                     "cpu_user_microseconds": user,
                     "cpu_system_microseconds": system,
                 }
@@ -123,6 +123,7 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
             int(item["cpu_system_microseconds"]) for item in process_cpu
         ),
     }
+
 
 def startup_baseline(runtime: str) -> dict[str, object]:
     command = [sys.executable, "-c", "pass"] if runtime == "python" else ["node", "-e", ""]
