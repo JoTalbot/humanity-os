@@ -135,3 +135,8 @@ The loaded Documents window can be sorted locally by its existing recent-first A
 ## Exporting the filtered Documents list
 
 The Documents library offers **Download filtered CSV** for the currently loaded records. The export uses the same filename/type filters and local sort order shown on screen, and includes document ID, filename, media type, extracted character count, chunk count, and content hash. It does not fetch additional pages or source contents: the file is explicitly limited to the up-to-50 most recent records already loaded in the workspace. The CSV is UTF-8 with a BOM for spreadsheet compatibility, quotes every cell, and prefixes spreadsheet formula-leading text values with an apostrophe to reduce formula-injection risk. The action is disabled when the current filters match no loaded documents.
+
+
+## Resetting document library filters
+
+The Documents library provides **Clear filters** to restore the filename query, file-type filter, and sort order to their defaults in one action. The control is disabled while the defaults are already active. Resetting is local to the loaded document window: it does not issue another API request, fetch additional pages, or change stored documents. The browser regression verifies all three controls and the full loaded list are restored without a network reload.

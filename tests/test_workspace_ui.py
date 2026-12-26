@@ -489,6 +489,10 @@ def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path
     assert '<option value="docx">DOCX</option>' in html
     assert '<option value="text">TXT / Markdown</option>' in html
     assert 'id="document-library-count"' in html
+    assert 'id="reset-document-library-filters"' in html
+    assert "function resetDocumentLibraryFilters()" in script
+    assert '$("#reset-document-library-filters").disabled=!$("#document-library-query").value.trim()&&$("#document-library-type").value==="all"&&$("#document-library-sort").value==="recent";' in script
+    assert '$("#reset-document-library-filters").addEventListener("click",resetDocumentLibraryFilters);' in script
     assert "function renderDocumentLibrary()" in script
     assert "function getFilteredDocumentLibraryItems()" in script
     assert "function csvDocumentCell(value)" in script

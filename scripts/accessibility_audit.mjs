@@ -985,7 +985,15 @@ async function verifyDocumentLibraryFilters() {
   if (!names[0].includes("Beta-Research.docx") || !names[3].includes("Delta-Log.txt")) throw new Error("Most-text-first sort returned an unexpected order.");
   await sort.selectOption("recent");
   if (!((await page.locator("#documents-list article").first().textContent()).includes("Alpha-Report.PDF"))) throw new Error("Recent sort did not restore the API order.");
-  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters or sorting unexpectedly issued a server request.");
+  await query.fill("no-such-file");
+  await type.selectOption("pdf");
+  await sort.selectOption("name-desc");
+  const resetFilters = page.locator("#reset-document-library-filters");
+  if (await resetFilters.isDisabled()) throw new Error("Clear filters stayed disabled while non-default filters were active.");
+  await resetFilters.click();
+  if (await query.inputValue() !== "" || await type.inputValue() !== "all" || await sort.inputValue() !== "recent") throw new Error("Clear filters did not restore every default control value.");
+  if (!(await resetFilters.isDisabled()) || await page.locator("#documents-list article").count() !== 4) throw new Error("Clear filters did not restore the full loaded list or disable itself.");
+  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing or resetting document filters and sorting unexpectedly issued a server request.");
   const [csvDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#export-document-library").click()]);
   if (!csvDownload.suggestedFilename().endsWith(".csv")) throw new Error("Document CSV export used an unexpected filename.");
   const csvPath = await csvDownload.path();
