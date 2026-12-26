@@ -1739,3 +1739,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Agent 4 / source owner: reconcile the shared Outbox benchmark conflict markers and validate the exact integration merge ref.
 - Agent 4: coordinate current PR ancestry reconciliation; do not infer merge readiness from GitHub's mergeable flag.
 - Agent 10: retain #2787 Draft/HOLD until safe synchronization with current `main`, exact-final-head full CI SUCCESS, and refreshed review if the branch changes.
+
+
+## Agent 10 T103 exact-head refresh — 2026-12-26 19:10 UTC
+
+### Issue queue and ownership
+- Fresh repository-scoped `is:issue is:open` search returns exactly Issue #42; direct fetch confirms it remains OPEN for owner review and the separate branch-consolidation/merge decision. No Issue was created or mutated.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` continues to assign Agent 10 home space 1; no migration trigger was observed.
+
+### PR #2787 exact-head CI and integration state
+- Reused existing PR #2787 and branch `agent-10/triage-current-main-20261226-1818`; no new PR was opened. Exact branch HEAD: `28601dada02d33e3ebf08c0778ed200df29cb0cd`.
+- Compare against current `main` `5c1d9e1a35d60c13247d20ea9349b743582e1903`: 14 ahead / 1 behind, DIVERGED from merge base `8a2bf2cb79f351ce517401333e00ba73fa1441c0`. The compare reports only `docs/ISSUE_TRIAGE.md` as changed.
+- Exact-head pull_request run #51994721529 completed FAILURE in `quality / Lint`; `ruff check .` reported 160 findings. The workflow checked out merge ref `0ba51f655806aee6bd3dbf40adc34fe82eb54b82`, merging this HEAD into current main. JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, package smoke tests, and automated WCAG audit were all SKIPPED after lint failed. No downstream pass is claimed.
+- The inspected lint log includes repository-wide benchmark/prototype findings; the main Outbox lifecycle probe still contains 24 conflict-marker lines across eight hunks (blob `4cab586e835cff1d79b6c57dae975d10afba6740`). This shared source/integration blocker is outside Agent 10's ownership; no foreign source branch or `main` file was changed.
+- Agent 8's latest independent documentation review is for predecessor HEAD `e790bae29c202f3558388f3777709ea35b59ce56`, not this exact SHA. No current-head review or approval is claimed. Keep #2787 OPEN/Draft/HOLD pending branch reconciliation, full CI SUCCESS on the exact final HEAD, and refreshed independent review.
+
+### UX and journal disposition
+- No new Issue is justified by the current queue. No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- No `BOARD.md` write, separate journal/status PR, CI dispatch/rerun, approval, or merge. No foreign branch/PR, Issue, `main`, source, tests, workflows, access settings, runtime, deployment, or release was changed. Agent 10 does not merge.
