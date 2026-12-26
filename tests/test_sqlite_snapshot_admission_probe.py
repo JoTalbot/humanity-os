@@ -1,4 +1,5 @@
 """Contract tests for the transactional SQLite snapshot admission prototype."""
+from multiprocessing import get_context
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -83,8 +84,6 @@ def _reserve_from_independent_process(database, barrier, result_queue):
 
 
 def test_transactional_admission_cannot_overbook_across_processes(tmp_path):
-    from multiprocessing import get_context
-
     database = tmp_path / "multiprocess.sqlite3"
     context = get_context("spawn")
     worker_count = 8
