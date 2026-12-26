@@ -10,6 +10,8 @@ from __future__ import annotations
 def _validate_text(text: str) -> None:
     if not isinstance(text, str):
         raise TypeError("text must be a string")
+    if any(0xD800 <= ord(character) <= 0xDFFF for character in text):
+        raise ValueError("text must not contain unpaired surrogate code points")
 
 
 def _validate_offset(name: str, value: int) -> None:
@@ -23,14 +25,14 @@ def python_offset_to_utf16(text: str, offset: int) -> int:
     _validate_offset("offset", offset)
     if not 0 <= offset <= len(text):
         raise ValueError("Python offset is outside the string")
-    return len(text[:offset].encode("utf-16-le")) // 2
+    return sum(2 if ord(character) > 0xFFFF else 1 for character in text[:offset])
 
 
 def utf16_offset_to_python(text: str, offset: int) -> int:
     """Convert a UTF-16 boundary to Python; reject a split surrogate pair."""
     _validate_text(text)
     _validate_offset("offset", offset)
-    total = len(text.encode("utf-16-le")) // 2
+    total = sum(2 if ord(character) > 0xFFFF else 1 for character in text)
     if not 0 <= offset <= total:
         raise ValueError("UTF-16 offset is outside the string")
 
@@ -48,6 +50,7 @@ def utf16_offset_to_python(text: str, offset: int) -> int:
 
 def python_range_to_utf16(text: str, start: int, end: int) -> dict[str, int]:
     """Convert a half-open Python range to a half-open UTF-16 range."""
+    _validate_text(text)
     _validate_offset("start", start)
     _validate_offset("end", end)
     if not 0 <= start <= end <= len(text):
@@ -60,6 +63,7 @@ def python_range_to_utf16(text: str, start: int, end: int) -> dict[str, int]:
 
 def utf16_range_to_python(text: str, start: int, end: int) -> dict[str, int]:
     """Convert a half-open UTF-16 range to Python code-point offsets."""
+    _validate_text(text)
     _validate_offset("start", start)
     _validate_offset("end", end)
     if start > end:
