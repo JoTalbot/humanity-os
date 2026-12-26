@@ -218,10 +218,20 @@ function verifyDecoderSemantics() {
 }
 
 const nestedContainers = (depth) => "[".repeat(depth) + "0" + "]".repeat(depth);
+const nestedMixedContainers = (depth) => {
+  const openers = Array.from({ length: depth }, (_, index) => index % 2 === 0 ? "[" : '{"x":');
+  const closers = [...openers].reverse().map((token) => token === "[" ? "]" : "}");
+  return openers.join("") + "0" + closers.join("");
+};
 for (const decoder of [referenceDecoder, decodeJsonString, hybridDecoder]) {
   assertNoDuplicates(nestedContainers(MAX_NESTING_DEPTH), decoder);
   assert.throws(
     () => assertNoDuplicates(nestedContainers(MAX_NESTING_DEPTH + 1), decoder),
+    /maximum JSON nesting depth exceeded/,
+  );
+  assertNoDuplicates(nestedMixedContainers(MAX_NESTING_DEPTH), decoder);
+  assert.throws(
+    () => assertNoDuplicates(nestedMixedContainers(MAX_NESTING_DEPTH + 1), decoder),
     /maximum JSON nesting depth exceeded/,
   );
 }
