@@ -495,7 +495,14 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert 'renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet."' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
     assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
-    assert 'workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
+    assert "workspaceSelectionEpoch+=1;" in script
+    assert "invalidateNoteHistory();" in script
+    assert "overviewDocumentsLoadGeneration+=1;" in script
+    assert "overviewAgentRunsLoadGeneration+=1;" in script
+    assert "documentSourceLoadGeneration+=1;" in script
+    assert "agentRunItems=[];" in script
+    assert '$("#export-agent-runs").disabled=true;' in script
+    assert "clearDocumentSourceViewer();" in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
 
 
@@ -544,7 +551,8 @@ def test_document_source_viewer_is_cleared_and_pending_loads_invalidated_on_work
     script = client.get("/static/app.js").text
     assert "let documentSourceLoadGeneration=0;" in script
     assert "function clearDocumentSourceViewer()" in script
-    assert 'documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
+    assert "documentSourceLoadGeneration+=1;" in script
+    assert "clearDocumentSourceViewer();" in script
     assert "const workspaceId=selectedWorkspaceId;" in script
     assert "const workspaceEpoch=workspaceSelectionEpoch;" in script
     assert "requestId===documentSourceLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch" in script
