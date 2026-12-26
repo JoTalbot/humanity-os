@@ -33,8 +33,30 @@ def test_duplicate_claim_and_duplicate_receipt_are_idempotent() -> None:
     model.apply("success_1")
     model.apply("success_1")
     assert model.attempts[1] is MODULE.AttemptState.DELIVERED
+    assert model.idempotent_events["claim_1"] == 1
     assert model.idempotent_events["delivered_1"] == 1
-    assert model.rejected_events["claim_1"] == 1
+    assert model.rejected_events["claim_1"] == 0
+
+
+def test_duplicate_retry_claim_is_idempotent_without_changing_attempt_state() -> None:
+    model = MODULE.Model()
+    model.apply("claim_1")
+    model.apply("failure_1")
+    model.apply("claim_2")
+    model.apply("claim_2")
+    assert model.attempts[2] is MODULE.AttemptState.CLAIMED
+    assert model.idempotent_events["claim_2"] == 1
+    assert model.rejected_events["claim_2"] == 0
+
+
+def test_repeated_claim_after_initial_rejection_is_not_idempotent() -> None:
+    model = MODULE.Model()
+    model.apply("revoke")
+    model.apply("claim_1")
+    model.apply("claim_1")
+    assert 1 not in model.attempts
+    assert model.idempotent_events["claim_1"] == 0
+    assert model.rejected_events["claim_1"] == 2
 
 
 def test_retry_requires_definitive_failure_and_fresh_authorization() -> None:
