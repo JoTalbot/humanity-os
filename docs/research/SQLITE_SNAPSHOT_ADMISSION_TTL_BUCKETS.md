@@ -145,6 +145,18 @@ This is defensive storage-integrity coverage for the prototype; it is not a
 migration strategy for an already-created database whose tables predate these
 constraints, nor does it replace reconciliation of ledger drift.
 
+## Malformed-bucket corruption guard
+
+The aggregate reader now validates the bucket key as well as its counters:
+expiry values must remain non-negative SQLite integers, and persisted bucket
+rows must have a positive snapshot count. A malformed text expiry can evade
+the numeric expiry purge under SQLite's storage-class comparison rules; a
+zero-snapshot row is likewise impossible in a correctly maintained ledger.
+Both are rejected as `corrupt_bucket_ledger` rather than included in quota
+totals. Focused regressions inject each malformed row and require usage
+accounting to fail closed. This detects these ledger shapes; it does not
+repair them or establish general corruption recovery.
+
 ## Missing-bucket corruption guard
 
 The release path now requires exactly one aggregate bucket row to be updated
