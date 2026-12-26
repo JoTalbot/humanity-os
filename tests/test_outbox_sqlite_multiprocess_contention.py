@@ -6,6 +6,7 @@ import pathlib
 import signal
 import sys
 import time
+from typing import Any
 
 import pytest
 
@@ -68,7 +69,7 @@ def test_invalid_scenario_limits_are_rejected(kwargs: dict, message: str) -> Non
 
 
 
-def _ignore_termination_worker(ready: multiprocessing.synchronize.Event) -> None:
+def _ignore_termination_worker(ready: Any) -> None:
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     ready.set()
     while True:
@@ -100,7 +101,9 @@ def test_worker_cleanup_escalates_to_kill_with_bounded_waits() -> None:
         worker.close()
 
 
-def test_worker_deadline_is_shared_across_processes(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_worker_deadline_is_shared_across_processes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     now = [10.0]
 
     class FakeWorker:
