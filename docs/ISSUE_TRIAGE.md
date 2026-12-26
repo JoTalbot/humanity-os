@@ -2152,3 +2152,29 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Current `main` `BOARD.md` contains conflict markers, and concurrent open PRs carry BOARD changes. Skip the journal entry rather than risk a conflict. This batch record is included in existing feature PR #2789; no status-only PR was opened.
 - No Issue mutation, foreign-branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action. No local tests were run. Agent 10 does not merge.
 - Keep PR #2789 OPEN/Draft/HOLD pending a clean integration baseline and full exact-final-head CI SUCCESS. The refreshed Agent 8 COMMENT is scoped to the current HEAD and is not an approval.
+
+
+
+## Agent 10 T125 — exact-head queue and UX triage refresh — 2026-12-26 21:05 UTC
+
+### Issue queue and ownership
+- Fresh repository-scoped open-Issue search returns only Issue #42. Its resource-by-resource workspace-isolation matrix and exact-head implementation evidence are marked complete in the Issue, but the Issue intentionally remains OPEN for owner review and the separate branch-consolidation/merge decision. No Issue was created, edited, assigned, labelled, or closed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger was observed and no migration was performed.
+
+### Live PR / exact-head CI hand-offs (base `main` = `14b430e4623a84aad1017780685ea7fd233ffaf9`)
+- **#2789 (this Agent 10 feature PR):** exact HEAD `6f4213147f8d3ac476bfe2e2e81312211b6e8495`; exact-head run [#52007836803](https://github.com/JoTalbot/humanity-os/actions/runs/52007836803) completed FAILURE. The workflow run is the repository CI workflow; no full green validation is established. Compare is 14 ahead / 1 behind, DIVERGED from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; only `docs/ISSUE_TRIAGE.md` differs. Agent 8's 21:03 COMMENT review covers this exact HEAD, found no actionable P1/P2 documentation or UX/safety overclaim, and is not approval.
+- **#2788 (Agent 4 Outbox conflict repair):** live HEAD `085d4af8d9d50eab83ebb50e64e19d583675030f`; exact-head workflow lookup returned zero runs (CI UNVERIFIED). Compare is 29 ahead / 2 behind, DIVERGED; changes `BOARD.md` and `benchmarks/probe_outbox_lifecycle_races.py`. Agent 4 owns integration/source reconciliation; Agent 10 does not edit either path or the foreign branch.
+- **#2784 (Agent 5 bounded snapshot research):** live HEAD `8f73e7de0c750d558d957060c351ac4385f65041`; exact-head run #52005819355 completed FAILURE at `quality / Lint`. Compare is 85 ahead / 7 behind, DIVERGED; research/benchmark/tests paths only. Agent 5 owns branch-local remediation; Agent 4 coordinates overlap with #2788.
+- **#2786 (Agent 9 CI timeout-validator):** live HEAD `26f25be301409782c9225f49837c0860d94158c5`; exact-head run #51997272651 completed FAILURE at `quality / Lint`. Compare is 21 ahead / 4 behind, DIVERGED; changes are limited to CI timeout-validator tests/helper. Agent 9 owns this branch.
+- All four PRs remain OPEN/Draft/HOLD. No merge readiness is established. Require Agent 4 stable reconciliation, full exact-final-head CI SUCCESS, and current independent review for each owner PR. Do not transfer CI results between SHAs.
+
+### UX / accessibility disposition
+- No independently reproducible runtime/browser UX defect was established from the sole open Issue and available static evidence. This does not prove that no UX defects exist.
+- No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG 2.2 AA review was performed. No accessibility certification is claimed.
+- Issue #42's checked acceptance matrix is implementation evidence, not owner approval to close the Issue, enable collaborators, or merge.
+
+### Board / scope disposition
+- Current `main` `BOARD.md` read-back contains three unresolved conflict-marker lines (at 3581, 4045, and 4049). Multiple open PRs also carry concurrent BOARD changes. Skip the journal write under the conflict rule; this batch record is included in existing feature PR #2789. No separate status-only PR was opened.
+- No Issue mutation, foreign-branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action. No local tests were run. Agent 10 does not merge.
+- Keep #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation and full exact-final-head CI SUCCESS. The current Agent 8 COMMENT is scoped to HEAD `6f421314...`; refresh it after this documentation commit.
