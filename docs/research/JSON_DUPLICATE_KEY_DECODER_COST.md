@@ -143,3 +143,19 @@ The input string is built before the baseline snapshot. Explicit garbage collect
 This is deliberately a **single in-process snapshot**, not peak RSS, allocator-independent retained-size accounting, a concurrent-load result, or a production memory bound. RSS may not fall after collection because V8 and the operating system manage arenas and pages independently of JavaScript object reachability. Results are diagnostic and should be compared only across repeated runs on the same Node/V8 and host configuration. The benchmark now also emits the R316 `duplicate_rejection_results` array and its eight full-run correctness assertions in the machine-readable report; smoke mode reports an empty result array and zero stress fixtures.
 
 No production parser/runtime/Outbox/provider/delivery changes are made. T2 production Outbox acceptance remains BLOCKED.
+
+
+## Comparative retained-key memory snapshots (R318, 2026-12-26)
+
+The opt-in `--memory` mode now samples all three preflight variants over the same deterministic 50,000-member object: reference (`JSON.parse` per key), manual key decoder, and hybrid decoder. For each variant it explicitly collects before recording the baseline, samples `process.memoryUsage()` at the root object's closing brace while the duplicate-detection `Set` remains live, then collects again and records the post-scan snapshot.
+
+The variants run sequentially in one process. This makes the comparison reproducible with one command and exposes the per-variant snapshot structure to a focused test, but it is **not** an isolated-process experiment: V8 allocator arenas, JIT state, heap growth and RSS high-water behavior can carry across variants. Order effects are possible. Compare repeated runs on the same Node/V8 and host; do not interpret RSS deltas as retained object size or peak memory. A follow-up controlled experiment would run each variant in a fresh child process and repeat/order-randomize trials.
+
+Run with:
+
+```bash
+node --expose-gc benchmarks/probe_json_key_decoder.mjs --memory
+pytest -q tests/test_json_key_decoder_probe.py
+```
+
+The smoke test checks that all three decoder variants report a live-set snapshot and post-GC values. It intentionally asserts no memory thresholds. This remains synthetic diagnostic research, not a production memory bound, concurrency result, or adoption decision.
