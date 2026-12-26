@@ -24,7 +24,6 @@ simulate_scenario = _PROBE["simulate_scenario"]
 _percentile = _PROBE["_percentile"]
 
 
-
 def test_beta_fraction_loop_uses_the_declared_update_budget():
     source_path = (
         Path(__file__).resolve().parents[1]
@@ -48,6 +47,7 @@ def test_beta_fraction_loop_uses_the_declared_update_budget():
         % _PROBE["BETA_FRACTION_UPDATES_PER_ITERATION"]
         == 0
     )
+
 
 def test_beta_quantile_matches_uniform_distribution():
     assert beta_quantile(0.025, 1.0, 1.0) == pytest.approx(0.025, abs=1e-10)
