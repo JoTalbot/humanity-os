@@ -102,7 +102,14 @@ def test_json_key_decoder_memory_probe_uses_isolated_process_trials() -> None:
     assert report["object_member_count"] == 50_000
     assert report["trials_per_decoder"] == 5
     assert report["processes"] == 15
-    assert len(report["trial_order"]) == 5
+    assert report["child_timeout_ms"] == 30_000
+    assert report["trial_order"] == [
+        ["reference", "manual", "hybrid"],
+        ["reference", "hybrid", "manual"],
+        ["hybrid", "reference", "manual"],
+        ["hybrid", "manual", "reference"],
+        ["manual", "hybrid", "reference"],
+    ]
     assert report["measurement"].startswith("one fresh Node/V8 child process")
     variants = {item["decoder"]: item for item in report["variants"]}
     assert set(variants) == {"reference", "manual", "hybrid"}
@@ -136,3 +143,22 @@ def test_json_key_decoder_memory_probe_uses_isolated_process_trials() -> None:
         for metric in memory_metrics:
             values = sorted(sample[metric] for sample in item["trials"])
             assert item["medians"][metric] == values[len(values) // 2]
+
+
+def test_json_key_decoder_memory_child_timeout_is_enforced() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    completed = subprocess.run(
+        ["node", str(BENCHMARK), "--memory-timeout-probe"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=10,
+    )
+    report = json.loads(completed.stdout)
+    assert report == {
+        "timeout_ms": 25,
+        "error_code": "ETIMEDOUT",
+        "terminated": True,
+    }
