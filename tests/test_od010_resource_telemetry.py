@@ -6,7 +6,6 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 
 _MODULE_PATH = (
     Path(__file__).resolve().parents[1]
