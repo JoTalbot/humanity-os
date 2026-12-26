@@ -4,7 +4,6 @@ import pytest
 
 from benchmarks.prototype_provider_consent import validate_consent_envelope
 
-
 NOW = datetime(2026, 12, 26, 14, 0, tzinfo=UTC)
 EXPECTED = {
     "provider_id": "provider-a",
