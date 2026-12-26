@@ -21,7 +21,9 @@ python benchmarks/probe_snapshot_manifest_footprint.py --rows 10000 --active-sna
 The standard-library-only probe generates unique fixed-width ASCII IDs,
 measures tuple-plus-string shallow heap size, captures a `tracemalloc`
 allocation delta for multiple active manifests, and measures compact JSON
-serialization bytes. It does not import production code.
+serialization bytes. It does not import production code. A conservative
+128 MiB estimated-allocation guard rejects oversized synthetic runs before
+allocating the fixture; this guard protects the probe itself, not production.
 
 ## Isolated scratch observations
 
