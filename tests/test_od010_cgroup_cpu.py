@@ -178,3 +178,70 @@ def test_quota_snapshot_stability_requires_exact_before_after_match():
     assert _MODULE.quota_snapshot_stable(before, dict(before))
     changed = {**before, "quota_microseconds": 100000, "quota_cpus": 1.0}
     assert not _MODULE.quota_snapshot_stable(before, changed)
+
+
+
+def test_parse_cpu_pressure_preserves_some_and_optional_full_lines():
+    result = _MODULE.parse_cpu_pressure(
+        "some avg10=1.25 avg60=2.50 avg300=3.75 total=12345\n"
+        "full avg10=0.00 avg60=0.10 avg300=0.20 total=45\n"
+    )
+    assert result == {
+        "some": {"avg10": 1.25, "avg60": 2.5, "avg300": 3.75, "total": 12345},
+        "full": {"avg10": 0.0, "avg60": 0.1, "avg300": 0.2, "total": 45},
+    }
+
+
+def test_parse_cpu_pressure_rejects_missing_duplicate_and_malformed_fields():
+    invalid = (
+        "",
+        "full avg10=0 avg60=0 avg300=0 total=0\n",
+        "some avg10=0 avg60=0 avg300=0 total=0\nsome avg10=0 avg60=0 avg300=0 total=1\n",
+        "some avg10=0 avg60=0 avg300=0 total=0 extra=1\n",
+        "some avg10=0 avg60=0 avg300=0 total=-1\n",
+        "some avg10=NaN avg60=0 avg300=0 total=1\n",
+        "some avg10=100.01 avg60=0 avg300=0 total=1\n",
+        "some avg10=0 avg10=1 avg60=0 avg300=0 total=1\n",
+        "some avg10=0 avg60=0 avg300=0 total=1.5\n",
+    )
+    for raw in invalid:
+        try:
+            _MODULE.parse_cpu_pressure(raw)
+        except ValueError:
+            continue
+        raise AssertionError(f"invalid cpu.pressure input was accepted: {raw!r}")
+
+
+def test_cpu_pressure_delta_reports_monotonic_totals_without_subtracting_averages():
+    before = {
+        "some": {"avg10": 1.0, "avg60": 2.0, "avg300": 3.0, "total": 100},
+    }
+    after = {
+        "some": {"avg10": 0.5, "avg60": 1.5, "avg300": 2.5, "total": 145},
+    }
+    result = _MODULE.cpu_pressure_delta(before, after)
+    assert result["available"] is True
+    assert result["stable"] is True
+    assert result["total_usec_delta"] == {"some": 45}
+    assert "avg10" not in result
+
+
+def test_cpu_pressure_delta_treats_absence_transitions_and_resets_as_incomplete():
+    assert _MODULE.cpu_pressure_delta(None, None)["stable"] is True
+    assert _MODULE.cpu_pressure_delta(None, {"some": {"total": 1}})["stable"] is False
+    before = {"some": {"avg10": 0.0, "avg60": 0.0, "avg300": 0.0, "total": 10}}
+    after = {"some": {"avg10": 0.0, "avg60": 0.0, "avg300": 0.0, "total": 2}}
+    reset = _MODULE.cpu_pressure_delta(before, after)
+    assert reset["stable"] is False
+    assert reset["counter_decreased"] == ["some"]
+
+
+def test_cpu_pressure_delta_marks_line_set_change_as_incomplete():
+    before = {"some": {"avg10": 0.0, "avg60": 0.0, "avg300": 0.0, "total": 10}}
+    after = {
+        **before,
+        "full": {"avg10": 0.0, "avg60": 0.0, "avg300": 0.0, "total": 0},
+    }
+    result = _MODULE.cpu_pressure_delta(before, after)
+    assert result["stable"] is False
+    assert result["line_set_changed"] is True
