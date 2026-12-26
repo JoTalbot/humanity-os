@@ -17,6 +17,15 @@ def _construct_unique_mapping(
         if key_node.tag == "tag:yaml.org,2002:merge":
             continue
         key = loader.construct_object(key_node, deep=deep)
+        try:
+            hash(key)
+        except TypeError as error:
+            raise yaml.constructor.ConstructorError(
+                None,
+                None,
+                "unhashable mapping key",
+                key_node.start_mark,
+            ) from error
         if key in explicit_keys:
             raise yaml.constructor.ConstructorError(
                 None,
