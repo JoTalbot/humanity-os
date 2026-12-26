@@ -62,7 +62,8 @@ def _claim_worker(
                 connection.execute("BEGIN IMMEDIATE")
             except sqlite3.OperationalError as exc:
                 result["lock_wait_seconds"] += time.perf_counter() - lock_started
-                if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
+                message = str(exc).lower()
+                if "locked" not in message and "busy" not in message:
                     raise
                 result["busy_retries"] += 1
                 consecutive_busy += 1
@@ -130,7 +131,11 @@ def run_scenario(
     with tempfile.TemporaryDirectory(prefix="outbox-contention-") as directory:
         database = pathlib.Path(directory) / "probe.sqlite"
         with sqlite3.connect(database) as connection:
-            connection.execute(f"PRAGMA journal_mode = {journal_mode}")
+            effective_journal_mode = str(
+                connection.execute(
+                    f"PRAGMA journal_mode = {journal_mode}"
+                ).fetchone()[0]
+            ).upper()
             connection.executescript(SCHEMA)
             connection.executemany(
                 "INSERT INTO operation(workspace_id, state) "
@@ -216,7 +221,7 @@ def run_scenario(
         "operations": operation_count,
         "workers": worker_count,
         "batch_size": batch_size,
-        "journal_mode": journal_mode,
+        "journal_mode": effective_journal_mode,
         "busy_timeout_ms": busy_timeout_ms,
         "claimed": claimed_count,
         "pending": pending_count,
@@ -240,7 +245,12 @@ def main() -> None:
     parser.add_argument("--operations", type=int, default=1_000)
     parser.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4, 8])
     parser.add_argument("--batch-sizes", type=int, nargs="+", default=[1, 8, 32, 128])
-    parser.add_argument("--journal-modes", choices=["DELETE", "WAL"], nargs="+", default=["DELETE", "WAL"])
+    parser.add_argument(
+        "--journal-modes",
+        choices=["DELETE", "WAL"],
+        nargs="+",
+        default=["DELETE", "WAL"],
+    )
     parser.add_argument("--busy-timeout-ms", type=int, default=5_000)
     args = parser.parse_args()
     for mode in args.journal_modes:
