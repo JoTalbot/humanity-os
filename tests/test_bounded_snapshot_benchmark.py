@@ -1,7 +1,13 @@
 """Correctness checks for the synthetic bounded-snapshot benchmark."""
+import math
+
 import pytest
 
-from benchmarks.benchmark_bounded_document_snapshot import benchmark_case, run_once
+from benchmarks.benchmark_bounded_document_snapshot import (
+    _percentile,
+    benchmark_case,
+    run_once,
+)
 
 
 def test_benchmark_traverses_all_visible_members_even_after_empty_pages():
@@ -41,3 +47,15 @@ def test_benchmark_accepts_more_than_one_hundred_repetitions():
 def test_benchmark_rejects_invalid_repeat_counts(repeats):
     with pytest.raises(ValueError, match="repeats"):
         benchmark_case(row_count=1, page_size=1, visibility_ratio=1.0, repeats=repeats)
+
+
+def test_percentile_uses_nearest_rank_for_small_and_large_samples():
+    assert _percentile(list(range(1, 21)), 0.95) == 19
+    assert _percentile(list(range(1, 101)), 0.95) == 95
+    assert _percentile([], 0.95) == 0.0
+
+
+@pytest.mark.parametrize("percentile", [True, -0.01, 1.01, math.nan, math.inf])
+def test_percentile_rejects_invalid_quantiles(percentile):
+    with pytest.raises(ValueError, match="percentile"):
+        _percentile([1.0, 2.0], percentile)
