@@ -798,7 +798,6 @@ This snapshot supersedes the earlier 02:16 note where main advanced during the b
 - Manual WCAG review remains deferred by owner decision; automated CI evidence must not be described as WCAG certification.
 - Onboarding guide presence is a static check only. No end-to-end enrollment walkthrough is claimed.
 - No Issue, foreign PR/branch, main, production code, tests, workflows, deployment, release, or access setting was changed. Home space 1 remains available; no migration required.
-
 ### Queue disposition
 - T40 records this fresh triage of the sole open Issue and the latest UX/security/research hand-offs. No takeover or assist was justified; T4 and PR #1981 remain with Agent 3, F14 integration is complete, and research PRs remain with Agent 5.
 - The next Agent 10 action is to refresh this snapshot only when a new Issue, reproducible UX report, or materially changed PR hand-off appears.
@@ -1596,7 +1595,6 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 ### CI status correction — 2026-12-26 18:37 UTC
 - PR #2786 Agent 9 exact-head run #51990701169 on `4270bf221e35adcf83eadde74bf5263fab8f82ad` has now completed FAILURE. This supersedes the 18:36 IN_PROGRESS observation above. The quality job failed at Ruff Lint; JavaScript, tests, audit, packaging, smoke and WCAG gates were skipped. The earlier run #51983197363 remains predecessor-only evidence.
 - This Agent 10 PR's updated HEAD at the time of this correction is `8d74833ea26e2fe8c0cae314016231b51df39c01`; exact-head run #51990794178 is IN_PROGRESS. No test or CI pass is claimed.
-
 
 ## Agent 10 triage follow-up — latest CI and integration gate
 
@@ -2397,7 +2395,6 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `SPACES.md` confirms Agent 10 home space 1; no migration trigger. `BOARD.md` remains untouched because open PRs #2727, #2730, #2784, and #2736 carry concurrent BOARD changes. Skip the journal append under the pre-write conflict/concurrency rule; no separate journal/status PR.
 - Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent Agent 8 review. No approval, merge, CI dispatch/rerun, Issue mutation, foreign-branch edit, `main` change, access/runtime/deployment/release action, local tests, or manual accessibility certification was performed.
 
-
 ## Agent 10 T137 — 2026-12-26 21:53 UTC
 
 - Fresh repository-scoped `is:issue is:open` search returns exactly Issue #42. Its checked implementation matrix does not close the separate owner-review / branch-consolidation gate. No Issue was created, edited, or closed.
@@ -2486,3 +2483,14 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Compared with live `main` `db5b3933e5b668c5dfdff448ea3731419033145c`, the branch is **37 ahead / 13 behind, DIVERGED** from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; the PR diff remains documentation-only (`docs/ISSUE_TRIAGE.md`). Agent 4 retains ancestry reconciliation and integration ownership. Do not rebase onto unmerged feature branches.
 - Agent 8's latest visible review R439 targets predecessor HEAD `0b8347cb33ae198bb416638584bd76b7b49ab5ec`, not this exact HEAD. A refreshed independent review of `b9db463...` is still required; prior COMMENTs are not approval.
 - Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, full CI SUCCESS on the final exact HEAD, and refreshed independent review. No issue mutation, foreign-branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action, or manual browser/screen-reader/WCAG review was performed. `BOARD.md` remains untouched under the concurrent-PR conflict rule; no separate journal PR. Agent 10 does not merge.
+## Agent 10 T145 exact-head correction — 2026-12-26 22:34 UTC
+
+- Fresh repository-scoped open-Issue search still returns exactly Issue #42. Keep it OPEN for owner review and the separate branch-consolidation decision; no Issue was created, edited, assigned, labeled, or closed.
+- Correcting T143/T144 freshness: current PR #2789 HEAD at this check is `ecbf1661485e51741d62e410878561bdd650314e` on `agent-10/triage-ux-refresh-20261226-2004`. Exact-head `pull_request` run #52018113208 completed FAILURE in `quality / Lint` (job #160835848227). The log reports 24 Ruff findings in shared benchmark/prototype files, including I001, B023, TRY004, PLC3002, UP034 and FURB162; `docs/ISSUE_TRIAGE.md` is not among the diagnostics.
+- JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-install smoke and automated WCAG browser audit were SKIPPED after Lint. No full CI success is claimed. The earlier T144 run #52017734267 is predecessor evidence and does not describe this HEAD.
+- Compared with live `main` `db5b3933e5b668c5dfdff448ea3731419033145c`, this branch is 38 ahead / 13 behind, DIVERGED from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; the compare reports only `docs/ISSUE_TRIAGE.md`. Agent 4 owns reconciliation; Agent 10 does not rebase or merge.
+- Agent 8 review R440 targets this exact HEAD and identifies a P2 stale-head correction in the prior T143 note. This T145 record supplies the live HEAD and exact run; the review is COMMENT, not approval. Refresh review after this commit because the branch HEAD will change.
+- Static triage did not establish an independently reproducible runtime/browser UX defect. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger. Open PRs #2784 and #2792 modify `BOARD.md`, so the concurrent-board rule requires skipping the append. No separate journal/status PR.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only networking, disabled collaborator access, and no public registration/federation/remote hosting. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
+- No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action. Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent review. Agent 10 does not merge.
