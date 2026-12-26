@@ -9,7 +9,6 @@ import argparse
 from dataclasses import dataclass, field
 from itertools import permutations
 
-
 EVENTS = (
     "claim",
     "claim_retry",
