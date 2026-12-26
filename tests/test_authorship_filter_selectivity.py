@@ -45,5 +45,5 @@ def test_non_owner_private_rows_are_not_returned():
         rows=1_000, private_every=2, repeats=1, covering=False
     )
     assert result["result_ids"]
-    assert all(int(resource_id.removeprefix("doc-")) % 2 == 1
+    assert all((int(resource_id.removeprefix("doc-")) // 10) % 2 == 1
                for resource_id in result["result_ids"])
