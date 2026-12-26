@@ -385,13 +385,13 @@ def test_yaml_merge_keys_preserve_overrides_and_reject_explicit_duplicates() -> 
 def test_duplicate_keys_are_rejected_inside_nested_workflow_mappings() -> None:
     """Duplicate detection must recurse into step metadata, not only top-level jobs."""
     workflow = (
-        "jobs:\\n"
-        "  audit:\\n"
-        "    steps:\\n"
-        "      - name: Audit\\n"
-        "        env:\\n"
-        "          SAFE_MODE: '1'\\n"
-        "          SAFE_MODE: '0'\\n"
+        "jobs:\n"
+        "  audit:\n"
+        "    steps:\n"
+        "      - name: Audit\n"
+        "        env:\n"
+        "          SAFE_MODE: '1'\n"
+        "          SAFE_MODE: '0'\n"
     )
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _load_workflow(workflow)
