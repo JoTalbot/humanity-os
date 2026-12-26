@@ -22,7 +22,8 @@ The concurrency result now includes:
 - `cpu_measurement_count` and
   `cpu_measurement_missing_count`: explicit coverage accounting.
 
-Counters must be non-negative integers; booleans and incomplete/malformed
+Counters must be non-negative integers and the acceptance outcome must be a
+boolean; booleans-as-counters, malformed outcomes, and incomplete/malformed
 pairs are not accepted. A child that times out or exits before emitting its
 telemetry is counted as missing rather than assigned zero CPU time.
 
@@ -36,9 +37,10 @@ startup, input-file reading, parsing, canonicalization, and hashing.
 
 ## Validation boundary
 
-A focused regression covers two complete child measurements, missing
-telemetry, boolean-counter rejection, per-child preservation, and aggregate
-arithmetic. The existing child-runner test also asserts CPU fields survive
+Focused regressions cover two complete child measurements, missing
+telemetry, boolean-counter and malformed-outcome rejection, per-child
+preservation, aggregate arithmetic, and end-to-end wiring through
+`run_concurrency()`. The existing child-runner test also asserts CPU fields survive
 `run_one()`. Tests, Ruff, and the complete 18-shape × 5-repeat × 2-runtime
 sweep were not executed in this connector-backed batch. Exact-head CI is
 pending. No CPU, RSS, latency, throughput, concurrency-capacity, or production
