@@ -152,3 +152,8 @@ This is harness correctness hardening, not a performance result. No local benchm
 - SQLite documents that `BEGIN IMMEDIATE` starts a write transaction immediately and can return `SQLITE_BUSY` when another writer is active: https://www.sqlite.org/lang_transaction.html.
 - WAL permits readers and a writer to proceed concurrently, but still permits only one writer at a time; WAL shared-memory coordination is same-host and is not supported across network filesystems. Long-lived readers can also prevent checkpoints from completing: https://www.sqlite.org/wal.html.
 - These documented constraints support the benchmark's narrow interpretation: it measures contention among independent local processes contending for one SQLite writer, not scalable parallel write throughput or multi-host admission. The checkpoint/WAL measurements are diagnostic only and do not establish durability or production suitability.
+
+
+## Benchmark input hardening (2026-12-26)
+
+The SQLite admission prototype and its contention benchmark reject non-finite lock timeouts (NaN, positive infinity, and negative infinity) as well as zero/negative values. A non-finite timeout is not a meaningful bounded wait: allowing it through can fail later inside the SQLite connection layer or produce platform-dependent behavior. Focused parameterized regressions cover all three non-finite values. This is input validation only; it does not establish contention performance or change the research-only/local-filesystem scope.
