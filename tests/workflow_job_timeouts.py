@@ -17,14 +17,22 @@ def _construct_unique_mapping(
         if key_node.tag == "tag:yaml.org,2002:merge":
             continue
         key = loader.construct_object(key_node, deep=deep)
-        if key in explicit_keys:
+        try:
+            if key in explicit_keys:
+                raise yaml.constructor.ConstructorError(
+                    None,
+                    None,
+                    f"duplicate mapping key {key!r}",
+                    key_node.start_mark,
+                )
+            explicit_keys.add(key)
+        except TypeError as error:
             raise yaml.constructor.ConstructorError(
                 None,
                 None,
-                f"duplicate mapping key {key!r}",
+                "unhashable mapping key",
                 key_node.start_mark,
-            )
-        explicit_keys.add(key)
+            ) from error
 
     # Keep SafeLoader's YAML anchor / merge semantics while rejecting duplicate
     # explicit keys. An explicit value may intentionally override an inherited key.
@@ -46,6 +54,10 @@ def workflow_job_timeouts(workflow: str, workflow_name: str) -> dict[str, int]:
         if "duplicate mapping key" in str(error):
             raise AssertionError(
                 f"{workflow_name} workflow must not contain duplicate mapping keys"
+            ) from error
+        if "unhashable mapping key" in str(error):
+            raise AssertionError(
+                f"{workflow_name} workflow mapping keys must be hashable"
             ) from error
         raise AssertionError(f"{workflow_name} workflow must be valid YAML") from error
     except yaml.YAMLError as error:
