@@ -130,10 +130,14 @@ if __name__ == "__main__":
                 "adversarial_probe": adversarial_probe(),
                 "size_probe": size_probe(),
                 "limits": [
-                    "No model adherence, refusal, jailbreak resistance, "
-                    "or security bypass was measured.",
-                    "No production provider, tokenizer, transport, "
-                    "or end-to-end request was exercised.",
+                    (
+                        "No model adherence, refusal, jailbreak resistance, "
+                        "or security bypass was measured."
+                    ),
+                    (
+                        "No production provider, tokenizer, transport, "
+                        "or end-to-end request was exercised."
+                    ),
                     "Timings are local microbenchmarks, not production SLOs.",
                 ],
             },
