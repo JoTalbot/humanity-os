@@ -45,30 +45,9 @@ python benchmarks/probe_clustered_interval_comparison.py --groups 10 --prevalenc
 
 ## Exploratory results
 
-Ranges below are the minimum and maximum empirical coverage across the 12 scenarios at each prevalence. Mean widths are averaged across those same scenarios. Each scenario has only 100 outer repetitions, so the maximum binomial Monte Carlo standard error is 5 percentage points; differences of a few points are not meaningful here.
+The original 36-scenario sweep used floor/ceil order-statistic endpoints for the whole-cluster bootstrap. With 25 bootstrap replicates this selected the sample minimum and maximum, rather than interpolated 2.5th and 97.5th percentiles. That implementation over-expanded the bootstrap interval and invalidates the previously reported cluster-bootstrap coverage and width summaries. The endpoint calculation has been corrected to linear interpolation at position `q × (B − 1)`; the corrected full sweep must be rerun before reporting cluster-bootstrap results. The non-bootstrap interval results are unaffected by this correction.
 
-| Prevalence | Method | Coverage range | Mean width |
-|---:|---|---:|---:|
-| 1% | Clopper-Pearson IID | 76–97% | 0.038 |
-| 1% | Wilson IID | 85–96% | 0.037 |
-| 1% | Jeffreys IID | 68–96% | 0.031 |
-| 1% | Cluster bootstrap | 29–80% | 0.027 |
-| 1% | Beta-binomial, low-ICC prior | 20–99% | 0.030 |
-| 1% | Beta-binomial, broad-ICC prior | 71–99% | 0.076 |
-| 5% | Clopper-Pearson IID | 63–99% | 0.072 |
-| 5% | Wilson IID | 61–97% | 0.068 |
-| 5% | Jeffreys IID | 61–99% | 0.065 |
-| 5% | Cluster bootstrap | 74–97% | 0.089 |
-| 5% | Beta-binomial, low-ICC prior | 67–99% | 0.068 |
-| 5% | Beta-binomial, broad-ICC prior | 89–100% | 0.120 |
-| 30% | Clopper-Pearson IID | 64–94% | 0.147 |
-| 30% | Wilson IID | 64–91% | 0.140 |
-| 30% | Jeffreys IID | 61–91% | 0.140 |
-| 30% | Cluster bootstrap | 85–95% | 0.220 |
-| 30% | Beta-binomial, low-ICC prior | 75–95% | 0.176 |
-| 30% | Beta-binomial, broad-ICC prior | 83–97% | 0.213 |
-
-Zero-positive outer-sample fractions ranged from 8–71% across the 1% prevalence scenarios, 0–17% at 5%, and 0% at 30%.
+Each scenario has 100 outer repetitions, so the maximum binomial Monte Carlo standard error is 5 percentage points; small differences remain exploratory and are not calibration evidence.
 
 ## Interpretation
 

@@ -170,9 +170,22 @@ def cluster_bootstrap_interval(
         for _ in range(replicates)
     ]
     estimates.sort()
+    return (_percentile(estimates, 0.025), _percentile(estimates, 0.975))
+
+
+def _percentile(sorted_values: Sequence[float], probability: float) -> float:
+    """Linear-interpolated percentile of an already sorted sample."""
+    if not sorted_values:
+        raise ValueError("at least one value is required")
+    if not 0.0 <= probability <= 1.0:
+        raise ValueError("probability must be between zero and one")
+    position = probability * (len(sorted_values) - 1)
+    lower = math.floor(position)
+    upper = math.ceil(position)
+    weight = position - lower
     return (
-        estimates[math.floor(0.025 * (replicates - 1))],
-        estimates[math.ceil(0.975 * (replicates - 1))],
+        sorted_values[lower] * (1.0 - weight)
+        + sorted_values[upper] * weight
     )
 
 

@@ -20,6 +20,7 @@ estimate_work = _PROBE["estimate_work"]
 hierarchical_interval = _PROBE["hierarchical_interval"]
 make_clusters = _PROBE["make_clusters"]
 simulate_scenario = _PROBE["simulate_scenario"]
+_percentile = _PROBE["_percentile"]
 
 
 def test_beta_quantile_matches_uniform_distribution():
@@ -78,3 +79,15 @@ def test_scenario_reports_all_methods_and_zero_event_fraction():
         assert result[f"{method}_mean_width"] >= 0.0
         assert result[f"{method}_coverage_mcse"] >= 0.0
     assert 0.0 <= result["zero_positive_outer_fraction"] <= 1.0
+
+
+def test_cluster_bootstrap_percentiles_interpolate_instead_of_using_extrema():
+    sample = [0.0, 10.0, 20.0, 30.0, 40.0]
+    assert _percentile(sample, 0.025) == pytest.approx(1.0)
+    assert _percentile(sample, 0.975) == pytest.approx(39.0)
+    assert _percentile(sample, 0.0) == 0.0
+    assert _percentile(sample, 1.0) == 40.0
+    with pytest.raises(ValueError):
+        _percentile([], 0.5)
+    with pytest.raises(ValueError):
+        _percentile(sample, 1.1)
