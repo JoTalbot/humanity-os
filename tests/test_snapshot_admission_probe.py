@@ -78,6 +78,32 @@ def test_reservation_accepts_the_maximum_snapshot_ttl():
     assert reservation.expires_at - 100 == 900
 
 
+def test_usage_counters_stay_consistent_across_release_and_expiry():
+    admission = SnapshotAdmission(limits())
+    alice = reserve(admission, "alice", rows=7, id_bytes=70, now=100)
+    reserve(admission, "bob", rows=11, id_bytes=110, now=100)
+    reserve(admission, "alice", rows=13, id_bytes=130, now=200)
+
+    assert admission.usage(now=200) == {
+        "snapshots": 3,
+        "rows": 31,
+        "id_bytes": 310,
+    }
+    assert admission.release(alice.token) is True
+    assert admission.usage(now=200) == {
+        "snapshots": 2,
+        "rows": 24,
+        "id_bytes": 240,
+    }
+
+    # The remaining Alice reservation expires; Bob's later lease remains live.
+    assert admission.usage(now=260) == {
+        "snapshots": 1,
+        "rows": 11,
+        "id_bytes": 110,
+    }
+
+
 def test_concurrent_reservations_cannot_overbook_a_principal():
     admission = SnapshotAdmission(limits(principal_snapshots=5))
 
