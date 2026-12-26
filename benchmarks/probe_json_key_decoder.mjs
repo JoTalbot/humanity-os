@@ -313,6 +313,16 @@ if (!smoke) {
     flatWorkload("long-prefix-1000", 1000, { prefixLength: 256, iterations: 10 }),
   );
 }
+// Expose workload shape without running timing loops. This lets CI verify the
+// default-only stress cases and their deterministic metadata cheaply.
+if (process.argv.includes("--list-workloads")) {
+  process.stdout.write(JSON.stringify({
+    workloads: cases.map(({ name, object_member_count, max_key_utf16_units, total_key_utf16_units }) => ({
+      name, object_member_count, max_key_utf16_units, total_key_utf16_units,
+    })),
+  }, null, 2) + "\n");
+  process.exit(0);
+}
 const results = cases.map(({ name, input, iterations }) => {
   const nativeMs = measure((text) => JSON.parse(text), input, iterations, rounds);
   const referenceMs = measure((text) => {
