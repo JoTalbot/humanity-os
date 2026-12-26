@@ -66,8 +66,17 @@ def test_json_key_decoder_probe_lists_default_stress_workloads() -> None:
         "nested-32",
         "wide-50000",
         "long-prefix-1000",
+        "duplicate-early-50000",
+        "duplicate-late-50000",
     }
     assert by_name["wide-50000"]["object_member_count"] == 50_000
     assert by_name["long-prefix-1000"]["object_member_count"] == 1_000
     assert by_name["long-prefix-1000"]["max_key_utf16_units"] == 265
     assert by_name["long-prefix-1000"]["total_key_utf16_units"] > 265_000
+    for name, position in (
+        ("duplicate-early-50000", "early"),
+        ("duplicate-late-50000", "late"),
+    ):
+        assert by_name[name]["object_member_count"] == 50_000
+        assert by_name[name]["expected_duplicate"] is True
+        assert by_name[name]["duplicate_position"] == position
