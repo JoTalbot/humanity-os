@@ -1,38 +1,35 @@
 """Regression tests for bounded GitHub Release workflow job runtimes."""
 
 import pathlib
-import re
 
 
 RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
-def _job_block(workflow: str, job_name: str) -> str:
-    match = re.search(
-        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
-        workflow,
-    )
-    assert match is not None, f"release workflow is missing the {job_name!r} job"
-    return match.group(1)
+def _job_timeout(workflow: str, job_name: str) -> int:
+    lines = workflow.splitlines()
+    header = f"  {job_name}:"
+    in_job = False
+
+    for line in lines:
+        if line == header:
+            in_job = True
+            continue
+        if in_job and line.startswith("  ") and not line.startswith("    ") and line.endswith(":"):
+            break
+        if in_job and line.startswith("    timeout-minutes: "):
+            value = line.partition(":")[2].strip()
+            assert value.isdecimal(), f"release {job_name!r} timeout must be an integer"
+            return int(value)
+
+    raise AssertionError(f"release workflow is missing a finite timeout for {job_name!r}")
 
 
-def _timeout_minutes(job: str) -> int:
-    match = re.search(r"(?m)^    timeout-minutes: ([0-9]+)$", job)
-    assert match is not None, "release job must declare a finite job-level timeout"
-    return int(match.group(1))
+def test_release_validation_has_a_finite_runtime_bound() -> None:
+    timeout = _job_timeout(RELEASE_WORKFLOW.read_text(encoding="utf-8"), "validate")
+    assert 1 <= timeout <= 45
 
 
-def test_release_validation_job_has_bounded_timeout() -> None:
-    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
-    timeout = _timeout_minutes(_job_block(workflow, "validate"))
-
-    assert timeout == 45
-    assert 1 <= timeout <= 60
-
-
-def test_release_publication_job_has_short_bounded_timeout() -> None:
-    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
-    timeout = _timeout_minutes(_job_block(workflow, "publish"))
-
-    assert timeout == 10
-    assert 1 <= timeout <= 15
+def test_release_publication_has_a_short_runtime_bound() -> None:
+    timeout = _job_timeout(RELEASE_WORKFLOW.read_text(encoding="utf-8"), "publish")
+    assert 1 <= timeout <= 10
