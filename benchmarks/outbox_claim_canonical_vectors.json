@@ -1,0 +1,97 @@
+{
+  "profile": "humanity-os-outbox-claim-envelope-v1",
+  "encoding": "UTF-8",
+  "unicode_normalization": "none",
+  "vectors": [
+    {
+      "name": "ascii",
+      "envelope": {
+        "authorization_revision": "approval-rev-7",
+        "attempt_id": "attempt-001",
+        "claim_token_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "event_id": "evt-001",
+        "operation_id": "operation-001",
+        "operation_version": 3,
+        "payload_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "workspace_id": "workspace-001"
+      },
+      "canonical_json": "{\"attempt_id\":\"attempt-001\",\"authorization_revision\":\"approval-rev-7\",\"claim_token_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"event_id\":\"evt-001\",\"operation_id\":\"operation-001\",\"operation_version\":3,\"payload_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace_id\":\"workspace-001\"}",
+      "sha256": "6d72758d0268b6e954648c5ee87047550ed2ec7499c862c03a26461e390975df"
+    },
+    {
+      "name": "multibyte",
+      "envelope": {
+        "authorization_revision": "approval-rev-7",
+        "attempt_id": "attempt-001",
+        "claim_token_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "event_id": "evt-001",
+        "operation_id": "op-café",
+        "operation_version": 3,
+        "payload_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "workspace_id": "workspace-東京-😀"
+      },
+      "canonical_json": "{\"attempt_id\":\"attempt-001\",\"authorization_revision\":\"approval-rev-7\",\"claim_token_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"event_id\":\"evt-001\",\"operation_id\":\"op-café\",\"operation_version\":3,\"payload_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace_id\":\"workspace-東京-😀\"}",
+      "sha256": "225bf116392568b089930c1177e53885058d1893f1a6a34eb5e5a5817609c8ea"
+    },
+    {
+      "name": "composed-accent",
+      "envelope": {
+        "authorization_revision": "é",
+        "attempt_id": "attempt-001",
+        "claim_token_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "event_id": "evt-001",
+        "operation_id": "operation-001",
+        "operation_version": 3,
+        "payload_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "workspace_id": "workspace-001"
+      },
+      "canonical_json": "{\"attempt_id\":\"attempt-001\",\"authorization_revision\":\"é\",\"claim_token_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"event_id\":\"evt-001\",\"operation_id\":\"operation-001\",\"operation_version\":3,\"payload_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace_id\":\"workspace-001\"}",
+      "sha256": "b8df32fa32b4685a74a56a1d9d456abd0c3b2f28496135051ef84b510573aa1f"
+    },
+    {
+      "name": "combining-sequence",
+      "envelope": {
+        "authorization_revision": "é",
+        "attempt_id": "attempt-001",
+        "claim_token_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "event_id": "evt-001",
+        "operation_id": "operation-001",
+        "operation_version": 3,
+        "payload_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "workspace_id": "workspace-001"
+      },
+      "canonical_json": "{\"attempt_id\":\"attempt-001\",\"authorization_revision\":\"é\",\"claim_token_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"event_id\":\"evt-001\",\"operation_id\":\"operation-001\",\"operation_version\":3,\"payload_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace_id\":\"workspace-001\"}",
+      "sha256": "80d1c108ff9546144a5c5edf46a6a7970e3dabc57eebaf7571a47c87e4e009ae"
+    },
+    {
+      "name": "control-escapes",
+      "envelope": {
+        "authorization_revision": "approval-rev-7",
+        "attempt_id": "attempt-001",
+        "claim_token_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "event_id": "evt-\n\t\"\\end",
+        "operation_id": "operation-001",
+        "operation_version": 3,
+        "payload_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "workspace_id": "workspace-001"
+      },
+      "canonical_json": "{\"attempt_id\":\"attempt-001\",\"authorization_revision\":\"approval-rev-7\",\"claim_token_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"event_id\":\"evt-\\n\\t\\\"\\\\end\",\"operation_id\":\"operation-001\",\"operation_version\":3,\"payload_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace_id\":\"workspace-001\"}",
+      "sha256": "3e23001ab96018ac0b33bda6aabff10281cb759e31ae677d8a4e3d84a4c87506"
+    },
+    {
+      "name": "astral-plane",
+      "envelope": {
+        "authorization_revision": "approval-rev-7",
+        "attempt_id": "attempt-𝄞",
+        "claim_token_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "event_id": "evt-001",
+        "operation_id": "operation-001",
+        "operation_version": 3,
+        "payload_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "workspace_id": "workspace-001"
+      },
+      "canonical_json": "{\"attempt_id\":\"attempt-𝄞\",\"authorization_revision\":\"approval-rev-7\",\"claim_token_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"event_id\":\"evt-001\",\"operation_id\":\"operation-001\",\"operation_version\":3,\"payload_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace_id\":\"workspace-001\"}",
+      "sha256": "7df5a810b8bb0545792d5a673d40a4acdb05bebe747d4a82564bed545763eeb3"
+    }
+  ]
+}
