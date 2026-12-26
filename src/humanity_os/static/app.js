@@ -214,7 +214,6 @@ async function loadNotes(){
  if(!isCurrent())return;
  const items=result.items||[];
  notesNextCursor=result.next_cursor||null;
- $("#notes-count").textContent=items.length+" shown";
  $("#notes-page").textContent="Page "+page;
  $("#notes-prev").disabled=page===1;
  $("#notes-next").disabled=!notesNextCursor;
