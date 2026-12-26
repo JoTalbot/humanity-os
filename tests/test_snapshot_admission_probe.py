@@ -80,9 +80,11 @@ def test_reservation_accepts_the_maximum_snapshot_ttl():
 
 def test_usage_counters_stay_consistent_across_release_and_expiry():
     admission = SnapshotAdmission(limits())
-    alice = reserve(admission, "alice", rows=7, id_bytes=70, now=100)
-    reserve(admission, "bob", rows=11, id_bytes=110, now=100)
-    reserve(admission, "alice", rows=13, id_bytes=130, now=200)
+    alice = admission.reserve(
+        "alice", rows=7, id_bytes=70, now=100, expires_at=260
+    )
+    admission.reserve("bob", rows=11, id_bytes=110, now=100, expires_at=400)
+    admission.reserve("alice", rows=13, id_bytes=130, now=200, expires_at=260)
 
     assert admission.usage(now=200) == {
         "snapshots": 3,
