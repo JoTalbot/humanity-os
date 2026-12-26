@@ -1,0 +1,147 @@
+"""Regressions for the TTL-bucketed SQLite quota-accounting prototype."""
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
+
+from benchmarks.prototype_sqlite_expiry_bucket_admission import (
+    MAX_TTL_SECONDS,
+    BucketQuotaExceeded,
+    BucketLimits,
+    SQLiteExpiryBucketAdmission,
+)
+
+
+def limits(**overrides):
+    values = {
+        "global_snapshots": 2_000,
+        "principal_snapshots": 2_000,
+        "global_rows": 100_000,
+        "principal_rows": 100_000,
+        "global_id_bytes": 10_000_000,
+        "principal_id_bytes": 10_000_000,
+    }
+    values.update(overrides)
+    return BucketLimits(**values)
+
+
+def reserve(store, principal="alice", *, rows=2, id_bytes=20, now=100, ttl=60):
+    return store.reserve(
+        principal, rows=rows, id_bytes=id_bytes, now=now, expires_at=now + ttl
+    )
+
+
+def test_expiry_bucket_count_is_bounded_by_integer_ttl_domain(tmp_path):
+    database = tmp_path / "bounded.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    for ttl in range(1, MAX_TTL_SECONDS + 1):
+        reserve(store, rows=1, id_bytes=1, ttl=ttl)
+
+    with sqlite3.connect(database) as connection:
+        global_buckets = connection.execute(
+            "SELECT COUNT(*) FROM snapshot_quota_buckets WHERE scope='g'"
+        ).fetchone()[0]
+        principal_buckets = connection.execute(
+            "SELECT COUNT(*) FROM snapshot_quota_buckets WHERE scope='p:alice'"
+        ).fetchone()[0]
+
+    assert global_buckets == MAX_TTL_SECONDS
+    assert principal_buckets == MAX_TTL_SECONDS
+    assert store.usage(now=100) == {
+        "snapshots": MAX_TTL_SECONDS,
+        "rows": MAX_TTL_SECONDS,
+        "id_bytes": MAX_TTL_SECONDS,
+    }
+
+
+def test_expired_buckets_are_reclaimed_before_quota_admission(tmp_path):
+    store = SQLiteExpiryBucketAdmission(
+        tmp_path / "reclaim.sqlite3", limits(global_snapshots=1, principal_snapshots=1)
+    )
+    reserve(store, now=100, ttl=10)
+    replacement = reserve(store, now=110, ttl=10, rows=7, id_bytes=70)
+    assert replacement.expires_at == 120
+    assert store.usage(now=110) == {"snapshots": 1, "rows": 7, "id_bytes": 70}
+
+
+def test_clock_regression_is_rejected_without_mutating_reservations(tmp_path):
+    store = SQLiteExpiryBucketAdmission(tmp_path / "clock.sqlite3", limits())
+    reservation = reserve(store, now=100)
+    with pytest.raises(ValueError, match="clock_regression"):
+        store.reserve("bob", rows=1, id_bytes=1, now=99, expires_at=109)
+    assert store.usage(now=100) == {"snapshots": 1, "rows": 2, "id_bytes": 20}
+    assert store.release(reservation.token) is True
+
+
+def test_release_updates_global_and_principal_buckets_exactly(tmp_path):
+    store = SQLiteExpiryBucketAdmission(tmp_path / "release.sqlite3", limits())
+    first = reserve(store, "alice", rows=3, id_bytes=30)
+    reserve(store, "alice", rows=5, id_bytes=50)
+    reserve(store, "bob", rows=7, id_bytes=70)
+
+    assert store.release(first.token) is True
+    assert store.release(first.token) is False
+    assert store.usage(now=100) == {"snapshots": 2, "rows": 12, "id_bytes": 120}
+
+    with sqlite3.connect(store._database) as connection:
+        alice = connection.execute(
+            """
+            SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets
+            WHERE scope='p:alice' AND expires_at=160
+            """
+        ).fetchone()
+    assert alice == (1, 5, 50)
+
+
+def test_global_and_principal_quotas_are_checked_before_bucket_write(tmp_path):
+    store = SQLiteExpiryBucketAdmission(
+        tmp_path / "quotas.sqlite3",
+        limits(global_rows=10, principal_rows=8),
+    )
+    reserve(store, "alice", rows=5)
+    with pytest.raises(BucketQuotaExceeded, match="principal_rows"):
+        reserve(store, "alice", rows=4)
+    reserve(store, "bob", rows=5)
+    with pytest.raises(BucketQuotaExceeded, match="global_rows"):
+        reserve(store, "carol", rows=1)
+    assert store.usage(now=100)["rows"] == 10
+
+
+def test_independent_connections_cannot_overbook_bucket_counters(tmp_path):
+    database = tmp_path / "concurrent.sqlite3"
+    configured = limits(principal_snapshots=4)
+    stores = [SQLiteExpiryBucketAdmission(database, configured) for _ in range(24)]
+    barrier = Barrier(len(stores))
+
+    def attempt(store):
+        barrier.wait()
+        try:
+            reserve(store)
+        except BucketQuotaExceeded:
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=len(stores)) as pool:
+        accepted = list(pool.map(attempt, stores))
+
+    assert sum(accepted) == 4
+    assert stores[0].usage(now=100) == {"snapshots": 4, "rows": 8, "id_bytes": 80}
+
+
+def test_quota_policy_mismatch_fails_closed(tmp_path):
+    database = tmp_path / "policy.sqlite3"
+    SQLiteExpiryBucketAdmission(database, limits(principal_rows=100))
+    with pytest.raises(ValueError, match="quota_policy_mismatch"):
+        SQLiteExpiryBucketAdmission(database, limits(principal_rows=101))
+
+
+def test_expiry_boundary_is_inclusive_for_reclamation_and_ttl_is_bounded(tmp_path):
+    store = SQLiteExpiryBucketAdmission(tmp_path / "boundary.sqlite3", limits())
+    reservation = reserve(store, now=100, ttl=MAX_TTL_SECONDS)
+    assert store.usage(now=100)["snapshots"] == 1
+    assert store.usage(now=100 + MAX_TTL_SECONDS)["snapshots"] == 0
+    assert store.release(reservation.token) is False
+
+    with pytest.raises(ValueError, match="invalid_expiry"):
+        store.reserve("alice", rows=1, id_bytes=1, now=200, expires_at=1101)
