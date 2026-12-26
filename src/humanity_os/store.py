@@ -52,7 +52,7 @@ class KnowledgeStore:
 
         try:
             MemoryStore._require_event_authorship_registry(connection)
-        except sqlite3.OperationalError as exc:
+        except (sqlite3.Error, ValueError, TypeError, KeyError) as exc:
             # A malformed migration ledger is not evidence of a valid legacy DB.
             raise PermissionError(
                 "Knowledge access requires an intact resource authorship migration marker"
