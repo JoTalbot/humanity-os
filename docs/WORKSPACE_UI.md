@@ -119,7 +119,7 @@ The Overview dashboard shows up to four recent source documents and four recent 
 
 ## Document library filters
 
-The Documents library can be filtered immediately by filename and by file type (PDF, DOCX, or TXT/Markdown). Filtering is local to the current authenticated library response and does not issue additional requests or change server-side search semantics. The count explicitly reports the filtered subset of the up-to-50 most recent loaded documents; use Refresh after uploads or deletions to reload that window. Filters do not persist across reloads or workspace changes. Changing workspaces also clears the open source viewer and invalidates pending source-detail requests, so passages from the previous workspace cannot remain visible or appear after a delayed response.
+The Documents library loads 30 records per page through the existing authenticated `/v1/documents` endpoint. Previous/Next navigation follows an opaque keyset cursor bound to the selected workspace and principal; a missing cursor starts at page one, while an explicitly empty or malformed cursor is rejected with HTTP 422. It does not fetch the complete library or expose offset-based browsing. Filename/type filters, sorting, and CSV export operate only on the currently loaded page, and the count explicitly reports that page's matching/loaded records. The CSV contains filename, media type, character count, chunk count, and content hash; it is UTF-8 with a BOM, quotes every cell, and prefixes spreadsheet formula-leading text values with an apostrophe to reduce formula-injection risk. Workspace changes reset pagination, clear the previous page and source viewer, and invalidate pending source-detail requests.
 
 
 ## Downloading original PDF and DOCX sources
