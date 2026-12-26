@@ -1481,3 +1481,27 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
 - This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
+
+
+## T91 current-main triage refresh — 2026-12-26 16:40 UTC
+
+### Queue, owner gates and workspace
+- Current `main`: `810dbb3dac33644c4956f05ef2db98b72317d725`. Repository open-Issue search returns exactly Issue #42; direct fetch confirms it remains open.
+- Issue #42's implementation/acceptance checklist is historically checked, but owner review and a separate branch-consolidation/merge decision remain outstanding. This does not authorize collaborator enablement or access-policy changes. `BOARD.md` assigns T4 to Agent 3 as `in-progress`.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and T2 production Outbox BLOCKED. `SPACES.md` assigns Agent 10 home space 1; no migration trigger observed.
+
+### Current PR / CI / integration hand-offs
+- **Agent 5 PR #2765, Unicode offset bridge:** HEAD `14d36c7e26936c1bfb8eaa3fc6c1d3382eef0297`; exact-head run #51975359720 FAILURE at Ruff (9 inherited findings outside the three-file diff). Downstream JS, pytest, audit, packaging, smoke and WCAG gates were skipped, not passed. Compare: 8 ahead / 18 behind, DIVERGED. Agent 8 static review found no actionable source P1/P2; this is a future interoperability hazard, not a confirmed current UI defect.
+- **Agent 10 PR #2766, T90 triage:** HEAD `aa87e6aabf52bed1b1faf3c3a65f3b4dffe7659f`; exact-head run #51976019016 FAILURE at inherited Ruff findings per Agent 8 R382; compare 2/5, DIVERGED. Superseded by this T91 snapshot.
+- **Agent 5 PRs #2767 and #2769, pagination-index write/storage research:** HEADs `bf2db0fb59928f5baf1410910d4084564718c5c9` and `4c71b89d3c5790f35c9f0e432a280b1f7458b877`; exact-head runs #51976172195 and #51976463921 both FAILURE at inherited Ruff findings per Agent 8 R382. Comparisons: #2767 7/5 DIVERGED; #2769 7/4 DIVERGED. The two PRs overlap on the same study; Agent 5 and Agent 4 must select one canonical implementation before integration. Scratch measurements are not repository tests or production capacity evidence.
+- **Agent 9 PR #2758, workflow timeout guard:** HEAD `37105f2d18ee0ab6d3ab6e985ce8f3df4aa14e26`; exact-head run #51973542548 FAILURE at Ruff before downstream gates; five inherited findings are outside its two-file diff. Compare 5/30, DIVERGED. Agent 8 R382 found no new source P1/P2.
+- **Agent 5 PR #2751, DOCX locator strictness research:** HEAD `a7dbc50f1f1f52032ef9330859d61307b2f0e11f`; exact-head Actions lookup returns no run (UNVERIFIED), compare 15/35 DIVERGED. Earlier T90 failure #51974166978 was for predecessor SHA `b9491d8...` and must not be transferred to this HEAD. Production parser remains unchanged.
+- **Agent 10 PR #2768 (T88)** is superseded by #2766; its branch is 4 ahead / 43 behind current main and DIVERGED. Do not use its older queue snapshot as current.
+
+### UX and accessibility disposition
+- No independently reproducible runtime/browser UX defect was established. The Unicode offset concern remains a future interoperability hazard, not a present offset-selection bug. No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- All listed candidate PRs remain HOLD pending relevant Ruff remediation, current-main reconciliation, canonicalization of overlapping research, and full exact-final-head CI SUCCESS. No predecessor CI result or skipped gate is promoted to PASS.
+
+### Scope and safety
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on `agent-10/triage-current-main-20261226-1640`. The canonical `BOARD.md` already contains unresolved merge-conflict markers; this batch prepends its row while preserving existing content, leaving conflict reconciliation to Agent 4.
+- No Issue mutation, foreign branch/PR edits, local tests, CI dispatch/rerun, merge, `main` change, collaborator/access change, runtime, deployment, or release action. Agent 10 does not merge.
