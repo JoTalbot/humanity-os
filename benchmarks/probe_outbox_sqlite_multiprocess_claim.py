@@ -107,7 +107,7 @@ def _worker(
             except Exception:
                 connection.rollback()
                 raise
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - relay every worker failure to the parent process
         result_queue.put({"worker_id": worker_id, "error": repr(error)})
         return
     finally:
