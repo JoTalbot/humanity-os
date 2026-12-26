@@ -1114,7 +1114,7 @@ async function verifyNotesLocalSorting() {
   });
   await page.locator("#note-search").fill("sort-fixture");
   await page.locator("#notes-list").getByText("Zulu note", { exact: true }).waitFor();
-  const titles = async () => (await page.locator("#notes-list article").allTextContents()).map(text => text.split("\\n")[0].trim());
+  const titles = async () => page.locator("#notes-list article .item-title").allTextContents();
   const sort = page.locator("#note-sort");
   await sort.selectOption("title-asc");
   let values = await titles();
