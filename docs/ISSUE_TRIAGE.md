@@ -1852,3 +1852,25 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `BOARD.md` was not edited. The inherited copy on this Agent 10 branch contains 72 conflict-marker lines, so appending there is unsafe; open PRs #2727 and #2730 also include BOARD updates. Main's board is not changed by this batch. No separate journal/status PR was opened.
 - No Issue mutation, foreign branch/PR edit, `main` change, source/test/workflow/access-setting/runtime/deployment/release action, CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
 - Keep Issue #42 OPEN and PR #2787 Draft/HOLD pending owner decision, Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed Agent 8 review.
+
+
+
+## Agent 10 T109 exact-head triage refresh — 2026-12-26 19:33 UTC
+
+### Issue queue and safety gates
+- Fresh repository-scoped search returns exactly one open Issue: #42. Its acceptance matrix is checked, but the Issue explicitly remains open for owner review and the separate branch-consolidation/merge decision. No Issue was created or mutated.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration, federation, or remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
+- `SPACES.md` retains Agent 10 home space 1; no migration trigger was observed.
+
+### Exact current PR / CI hand-offs (main `5c1d9e1a35d60c13247d20ea9349b743582e1903`)
+- **#2787 Agent 10 (this PR):** exact HEAD before this T109 update is `86db11219e14af741032c7f524d5dae0deead832`. Exact-head run #51997263202 completed FAILURE in `quality / Lint`; downstream validation did not run. Compare against current main: 22 ahead / 1 behind, DIVERGED from merge base `8a2bf2cb79f351ce517401333e00ba73fa1441c0`; changed path is only `docs/ISSUE_TRIAGE.md`. The prior Agent 8 review R404 covers predecessor `cd096544...`, not this exact HEAD. Keep Draft/HOLD; request refreshed independent review after this documentation update and require full exact-final-head CI SUCCESS.
+- **#2784 Agent 5:** HEAD `3509a614e026a524d0870f46c2cad6d16c505e53`; exact-head run #51996999550 completed FAILURE at Ruff Lint (23 findings outside its changed files); downstream JS/tests/audit/package/smoke/WCAG gates were skipped. Its Outbox probe is marker-free on the branch, but remains unintegrated. Draft/HOLD.
+- **#2785 Agent 4:** now CLOSED/MERGED (PR head `4f6c77bec66326d8b2d20ecd44e3bef1b67911ba`). This reconciles the BOARD history in main; it does not resolve the Outbox source conflict.
+- **#2786 Agent 9:** HEAD `26f25be301409782c9225f49837c0860d94158c5`; exact-head run #51997272651 completed FAILURE at `quality / Lint`; downstream validation skipped. Draft/HOLD.
+- **#2788 Agent 4:** HEAD `8b8fdad7fe2c29cb5b3cf469688eacdc1a148197`; exact-head run #51996707689 completed FAILURE at `quality / Lint`; downstream validation skipped. Static read-back confirms its branch's `benchmarks/probe_outbox_lifecycle_races.py` is marker-free (266 lines), while current main still contains 24 conflict-marker lines (331 lines; blob `4cab586e835cff1d79b6c57dae975d10afba6740`). Agent 4 owns source reconciliation; Agent 10 does not modify this file or another agent's branch.
+- Current main `BOARD.md` read-back has zero conflict-marker lines. However, open PRs #2727 and #2730 also carry BOARD changes; Agent 10 leaves BOARD untouched under the concurrent-change rule and records this refresh only in the existing feature PR. No separate status/journal PR is opened.
+
+### UX / accessibility disposition and scope
+- No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- No Issue mutation, foreign branch/PR edit, `main` change, source/test/workflow/access-setting/runtime/deployment/release action, CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
+- Keep #2787 Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent Agent 8 review.
