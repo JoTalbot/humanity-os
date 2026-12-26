@@ -43,3 +43,8 @@ The focused regression now compares two visually equivalent but byte-distinct wo
 ## Explicit Unicode scalar edge fixtures
 
 The deterministic corpus now has a focused boundary regression for formatting and scalar values that are easy to miss in randomized sampling: DEL/C1 controls, soft hyphen, combining grapheme joiner, Arabic letter mark, zero-width joiner, bidi isolates, variation selector, an embedded U+FEFF, Unicode noncharacters, a private-use scalar, a regional-indicator flag, a ZWJ emoji sequence, and U+10FFFF. These are valid Unicode scalar values (the noncharacters are still scalar values); lone surrogates remain rejected. The test compares exact canonical UTF-8 JSON and SHA-256 from Python and Node for every fixture. This strengthens boundary coverage but is not exhaustive Unicode proof.
+
+
+## NFC/NFD preservation across opaque identifiers
+
+The normalization regression now applies to every non-digest text identifier in the eight-field envelope: `event_id`, `attempt_id`, `operation_id`, `workspace_id`, and `authorization_revision`. For each field, the test substitutes NFC and NFD spellings, requires distinct Python canonical bytes and SHA-256 values, and compares the exact canonical JSON and digest from the independent Node implementation. Digest fields remain constrained hexadecimal values and are not Unicode identifiers. This closes the earlier scope gap where only `workspace_id` had an explicit normalization pair. The test is still finite regression evidence, not exhaustive Unicode proof or production protocol approval.
