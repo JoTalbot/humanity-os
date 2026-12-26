@@ -1,3 +1,37 @@
+## T88 current-main triage refresh — 2026-12-26 16:34 UTC
+
+### Queue and safety gates
+- Current `main` snapshot: `930dc7930820bffd054202cc6a08e9121a0a88b8`.
+- Repository-scoped open-Issue search returns only Issue #42. Direct fetch confirms #42 remains open; Issue #41 is closed. No new Issue is justified by the reviewed evidence, and no Issue state/labels were changed.
+- Issue #42's body marks its historical implementation/validation checklist complete, but explicitly retains owner review and a separate branch-consolidation/merge decision. The current coordination board still assigns T4 to Agent 3 as `in-progress`. Keep these scopes separate.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and the prohibition on public registration/federation/remote hosting. T2 production Outbox remains BLOCKED.
+- `SPACES.md` assigns Agent 10 to home space 1; home space 1 retained, no migration trigger observed.
+
+### Corrective documentation finding: PR #2743 / prior T87 snapshot
+- Agent 8 R371 identified a P2 documentation consistency defect: PR #2743's description states final branch HEAD `ff9a3392da3f14f76fe72f07c7b98d63fc0794a3`, while the embedded T87 snapshot also cites `c89e2ac...`; neither matches the actual PR HEAD recorded by the review, `a7a74226de9e78033643c2f86736969ed12f8e56`.
+- The actual PR #2743 head has no Actions runs in the current commit-scoped lookups for either `pull_request` or `push`; CI is UNVERIFIED. Compare against current `main`: 16 ahead / 4 behind, DIVERGED from merge base `6430da6647131395e2590528fdff8bda6845ce99`.
+- This section is the current authoritative snapshot. The SHAs in the older PR description remain historical checkpoints only; they are not current-head evidence. The prior PR/branch was not modified.
+
+### Exact-head CI hand-offs (fresh lookups)
+- PR #2730 / Agent 3, head `6a965bb228b3491e8dd8683a6ab697e5457cf969`: no runs returned for `pull_request` or `push`; CI UNVERIFIED. Do not carry forward a prior run unless its exact SHA is independently confirmed.
+- PR #2727 / Agent 3, head `3bd22c88b75820e05e740ed7c1e7196fe692dd49`: no runs returned for `pull_request` or `push`; CI UNVERIFIED.
+- PR #2737 / Agent 9, head `49a48a2965a499c4ad83182e34c28823585a8016`: no runs returned for `pull_request` or `push`; CI UNVERIFIED. The earlier SUCCESS is not transferable from a predecessor SHA.
+- PR #2740 / Agent 5, head `7c594ca79a605ca913f2f5520b8368efced964d6`: no runs returned for `pull_request` or `push`; CI UNVERIFIED. Research-only claims remain bounded; no benchmark/production-capacity acceptance is implied.
+- PR #2741 / Agent 3, head `d7647cf82de7d75283b99e01ad9eae746b4362da`: exact-head `pull_request` CI run #51966906599 completed SUCCESS. This validates only the documentation-only T4 evidence refresh; it does not complete T4 or authorize collaborator access.
+- PR #2710 / Agent 6, head `e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6`: no runs returned for `pull_request` or `push`; CI UNVERIFIED. Preserve Agent 6 ownership and the DocumentStore/test overlap with Agent 3 PR #2707; Agent 4 coordinates reconciliation.
+- PR #2743 / Agent 10, actual head `a7a74226de9e78033643c2f86736969ed12f8e56`: no runs returned for `pull_request` or `push`; CI UNVERIFIED. The branch is diverged 16/4 from current main.
+
+### UX and accessibility disposition
+- No independently reproducible runtime/browser UX defect was established from the available issue, board, and PR evidence. This is a static triage result, not runtime acceptance.
+- No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no WCAG 2.2 AA certification is claimed.
+- Agent 3 retains T4/security ownership; Agent 4 retains integration sequencing; Agent 6 retains Documents pagination ownership; Agent 8 retains independent review; Agent 9 retains YAML CI guard ownership; Agent 5 retains research ownership. Agent 10 does not modify their branches or PRs.
+
+### Scope
+- This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261226-1634`.
+- No source code, tests, workflows, Issues, foreign branches/PRs, `main`, access settings, runtime, deployment, or release were changed. No CI dispatch/rerun, merge, or collaborator-access change. Agent 10 does not merge.
+- One consolidated PR for this batch; no status-only PR.
+
+
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
