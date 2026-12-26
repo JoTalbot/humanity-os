@@ -104,21 +104,57 @@ class DocumentStore:
     def _has_authorship_registry(
         connection: sqlite3.Connection, principal_id: str | None,
     ) -> bool:
-        """Return registry availability, denying unsafe current-schema fallback."""
-        exists = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-        ).fetchone() is not None
-        if exists:
-            return True
-        has_schema_migrations = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-        ).fetchone() is not None
-        if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
-            raise PermissionError(
-                "Resource authorship registry is required for document access"
+        """Require intact v5 authorship history for every workspace-era database."""
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
-        # Compatibility is limited to pre-migration, local-owner databases.
-        return False
+        }
+        migration_rows = (
+            connection.execute(
+                "SELECT version, name FROM schema_migrations"
+            ).fetchall()
+            if "schema_migrations" in tables else []
+        )
+        marker = next(
+            (row for row in migration_rows if int(row["version"]) == 5),
+            None,
+        )
+        workspace_migration_reached = any(
+            int(row["version"]) >= 5 for row in migration_rows
+        )
+        identity_tables = {
+            "principals",
+            "workspaces",
+            "workspace_memberships",
+            "service_identities",
+            "principal_credentials",
+            "workspace_capability_grants",
+            "workspace_invitations",
+            "resource_authorship",
+        }
+        has_identity_marker = bool(tables & identity_tables)
+
+        if not workspace_migration_reached and has_identity_marker:
+            raise PermissionError(
+                "Documents require a valid resource authorship migration marker"
+            )
+        if not workspace_migration_reached:
+            if principal_id != OWNER_PRINCIPAL_ID:
+                raise PermissionError(
+                    "Resource authorship registry is required for document access"
+                )
+            # Compatibility is limited to genuine pre-workspace owner databases.
+            return False
+        if marker is None or marker["name"] != "resource_authorship_registry":
+            raise PermissionError(
+                "Documents require a valid resource authorship migration marker"
+            )
+        if "resource_authorship" not in tables:
+            raise PermissionError(
+                "Documents require the resource authorship registry"
+            )
+        return True
 
     @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
