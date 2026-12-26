@@ -117,11 +117,26 @@ def _run_child_bounded(
         elif process.poll() is None:
             process.kill()
 
+    def terminate_and_reap() -> bool:
+        """Bound post-timeout termination and direct-child reaping."""
+        terminate_group()
+        try:
+            process.wait(timeout=5)
+            return True
+        except subprocess.TimeoutExpired:
+            # A second kill is harmless and closes a narrow race with a child
+            # that was still starting its exit path when the first signal ran.
+            terminate_group()
+            try:
+                process.wait(timeout=5)
+                return True
+            except subprocess.TimeoutExpired:
+                return False
+
     try:
         returncode = process.wait(timeout=max(0.0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
-        terminate_group()
-        process.wait()
+        terminate_and_reap()
         for reader in readers:
             reader.join(timeout=5)
         raise
@@ -131,7 +146,7 @@ def _run_child_bounded(
     for reader in readers:
         reader.join(timeout=max(0.0, deadline - time.monotonic()))
     if any(reader.is_alive() for reader in readers):
-        terminate_group()
+        terminate_and_reap()
         for reader in readers:
             reader.join(timeout=5)
         raise subprocess.TimeoutExpired(command, timeout)
