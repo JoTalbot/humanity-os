@@ -644,7 +644,6 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "A hash mismatch emitted a download." in browser_audit
 
 
-
 def test_agent_run_history_json_export_is_metadata_only(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
