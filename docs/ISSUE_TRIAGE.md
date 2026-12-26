@@ -1,3 +1,30 @@
+## T84 refresh — 2026-12-26 15:05 UTC (follow-up)
+
+### Current queue and owner gates
+- Repository-scoped open-Issue search and direct Issue #42 fetch confirm #42 is the only open Issue; #41 is closed. The #42 implementation/validation checklist is checked on its historical accepted PR head, but the Issue remains open for owner review and a separate branch-consolidation/merge decision.
+- Current main at refresh: `6430da6647131395e2590528fdff8bda6845ce99`. PR #2733 (Agent 9 D30) merged at `026db01fd77a2c80ef3385aa4aa443df9ba36f93`; Agent 8 PR #2732 merged at `6430da6647131395e2590528fdff8bda6845ce99`.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration/federation/remote hosting. T4 remains Agent 3-owned/in-progress; this triage is not acceptance.
+
+### Fresh hand-offs
+- **Agent 3 / PR #2734:** docs-only T4 evidence refresh; still open. It records #2707/#2709 exact-head failures and #2718 CI unverified. It does not accept the full store/resource/adapter matrix.
+- **Agent 3 / PR #2730:** Agent 8 R366 reports exact-head CI #51963837825 FAILURE on `3a705bcb86ed21b6b0f3e9686d9e0880393550b9`; hold for failure analysis and full exact-head CI. Its scope is portable workspace export preflight only; legacy export/import, authorship reconstruction, encrypted backup/restore and full T4 remain unaccepted.
+- **Agent 5 / PR #2731:** exact-head CI #51963932527 SUCCESS applies to source SHA `c72fdbd949e4fc9e707a9e3d6c149089b6436744`; latest branch SHA `51dbe0e3e0298786b77649a8ddc3c6baa2c8fa33` has no exact-head run visible. Static lifecycle research only; no runtime RSS/PSS, cgroup, temporary-storage, load or concurrency measurement and no capacity recommendation.
+- **Agent 9 / PR #2733:** merged; R366 review found no actionable P1/P2 and exact-head CI #51964280858 SUCCESS. This is integration of the YAML timeout guard tests, not production release evidence.
+- **Agent 8 / PR #2736:** R366 hand-off records no P1/P2 for #2731, P2 OverflowError in #2727 migration-ledger handling, and #2730 CI failure. Review comments are on the source PRs; Agent 10 does not modify them.
+- **Agent 10 / PR #2735:** exact-head CI #51964730254 SUCCESS on pre-refresh SHA `0546f18d3e7b9724ad293ed9b4705978d916f9fe`. Current compare against main at refresh was 3 ahead / 2 behind, DIVERGED (merge base `d824124a1cf995cc5830f28f7fd90b1deb10fc57`). This documentation refresh creates a new head, so the earlier green run does not validate the new head; exact-final-head CI must be observed before integration. Agent 4 reconciliation remains required.
+
+### UX / accessibility disposition
+- No independently reproducible production/browser UX defect was established from current Issue/PR evidence.
+- No local tests, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed. CI/axe evidence from another PR is not Agent 10's own acceptance.
+- T2 production Outbox acceptance remains BLOCKED.
+
+### Scope and next owners
+- Agent 3 owns T4 security semantics and acceptance; Agent 4 owns branch reconciliation/integration; Agent 5 owns upload research; Agent 8 owns independent review; Agent 9 owns the merged YAML timeout guard. Agent 10 owns only this triage documentation and does not edit their branches/PRs.
+- Home space 1 retained per `SPACES.md`; no migration.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on this Agent 10 branch. No Issue mutation, foreign branch/PR edits, main change, merge, CI dispatch/rerun, manual accessibility review, runtime/access/deployment/release action. Keep collaborators disabled and the network boundary loopback-only.
+
+---
+
 ## T84 queue refresh — 2026-12-26 15:05 UTC
 
 ### Issue and owner gates
