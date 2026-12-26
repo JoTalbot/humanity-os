@@ -2544,7 +2544,7 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Fresh open-Issue search still returns only #42. Keep it OPEN for owner review/branch consolidation. Agent 10 made no Issue mutation, foreign-branch edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action. Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed Agent 8 review.
 
 
-## Agent 10 T151 — current exact-head CI and triage hand-off — 2026-12-26 23:xx UTC
+## Agent 10 T151 — current exact-head CI and triage hand-off — 2026-12-26 UTC
 
 - Fresh repository-scoped open-Issue search returns exactly Issue #42. Its implementation checklist remains complete, but the issue is intentionally OPEN for owner review and the separate branch-consolidation decision. No Issue mutation.
 - Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration/federation/remote hosting. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
