@@ -6,6 +6,7 @@ from threading import Barrier
 import pytest
 
 from benchmarks.prototype_sqlite_expiry_bucket_admission import (
+    MAX_SQLITE_INTEGER,
     MAX_TTL_SECONDS,
     BucketQuotaExceeded,
     BucketLimits,
@@ -212,3 +213,36 @@ def test_release_rolls_back_reservation_delete_when_bucket_update_fails(tmp_path
         ).fetchone()
     assert persisted == ("alice", 2, 20, reservation.expires_at)
     assert global_bucket == (1, 2, 20)
+
+def test_bucket_aggregate_rejects_sqlite_integer_overflow(tmp_path):
+    database = tmp_path / "integer-overflow.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            INSERT INTO snapshot_quota_buckets
+                (scope, expires_at, snapshots, rows, id_bytes)
+            VALUES ('g', 200, 1, ?, 1)
+            """,
+            (MAX_SQLITE_INTEGER,),
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute(
+                """
+                UPDATE snapshot_quota_buckets
+                SET rows = rows + 1
+                WHERE scope='g' AND expires_at=200
+                """
+            )
+
+    with sqlite3.connect(database) as connection:
+        value = connection.execute(
+            """
+            SELECT rows, typeof(rows) FROM snapshot_quota_buckets
+            WHERE scope='g' AND expires_at=200
+            """
+        ).fetchone()
+    assert value == (MAX_SQLITE_INTEGER, "integer")
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.usage(now=100)
+
