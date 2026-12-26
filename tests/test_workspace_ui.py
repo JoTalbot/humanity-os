@@ -124,19 +124,28 @@ def test_notes_page_sort_is_local_and_resets_on_workspace_change(tmp_path):
     assert '<option value="title-asc">Title A–Z</option>' in html
     assert '<option value="title-desc">Title Z–A</option>' in html
     assert '<option value="kind-asc">Kind A–Z</option>' in html
+    assert 'id="note-kind-filter"' in html
+    assert '<option value="all">All kinds</option>' in html
+    assert '<option value="claim">Claim</option>' in html
+    assert '<option value="document">Document</option>' in html
+    assert 'id="notes-kind-count"' in html
     assert "let notesPageItems=[]" in script
     assert "function renderNotesPage()" in script
     assert 'notesPageItems=items;\n renderNotesPage();' in script
+    assert 'notesPageItems.filter(note=>kindFilter==="all"||note.kind===kindFilter)' in script
+    assert '$("#notes-kind-count").textContent="Showing "+items.length+" of "+notesPageItems.length+" loaded notes"' in script
+    assert '$("#note-kind-filter").addEventListener("change",renderNotesPage)' in script
     assert 'items.sort(byTitle)' in script
     assert 'items.sort((a,b)=>byTitle(b,a))' in script
     assert 'items.sort(byKind)' in script
     assert '$("#note-sort").addEventListener("change",renderNotesPage)' in script
     reset = script.split("function setSelectedWorkspaceId", 1)[1].split("let statusTimeout", 1)[0]
-    assert 'notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();' in reset
+    assert 'notesPageItems=[];$("#note-sort").value="recent";$("#note-kind-filter").value="all";renderNotesPage();' in reset
     renderer = script.split("function renderNotesPage()", 1)[1].split('renderList($("#notes-list")', 1)[0]
     assert "api(" not in renderer
     assert 'notesPageItems.slice()' in renderer
     assert 'renderList($("#notes-list"),items' in script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
+    assert 'api(' not in script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
 
 
 def test_notes_search_ignores_stale_out_of_order_responses(tmp_path):
