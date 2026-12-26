@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+import benchmarks.benchmark_sqlite_expiry_bucket_contention as benchmark
 from benchmarks.benchmark_sqlite_expiry_bucket_contention import run_case
 
 
@@ -10,6 +11,7 @@ def test_contention_benchmark_preserves_exact_accounting() -> None:
     result = run_case(workers=2, operations=3, timeout=1.0)
 
     assert result["all_accounting_exact"] is True
+    assert result["benchmark_passed"] is True
     for design in ("reservation_scan", "ttl_bucket"):
         measured = result[design]
         assert measured["attempts"] == 6
@@ -40,3 +42,21 @@ def test_contention_benchmark_rejects_invalid_bounds(
 ) -> None:
     with pytest.raises(ValueError):
         run_case(workers=workers, operations=operations, timeout=timeout)
+
+
+def test_contention_benchmark_fails_on_unexpected_worker_errors(monkeypatch) -> None:
+    def failed_design(*args, **kwargs):
+        return {
+            "attempts": 1,
+            "successful": 0,
+            "sqlite_busy": 0,
+            "other_errors": 1,
+            "accounting_exact": True,
+            "audit_exact": True,
+        }
+
+    monkeypatch.setattr(benchmark, "_run_design", failed_design)
+    result = benchmark.run_case(workers=1, operations=1, timeout=1.0)
+
+    assert result["all_accounting_exact"] is True
+    assert result["benchmark_passed"] is False
