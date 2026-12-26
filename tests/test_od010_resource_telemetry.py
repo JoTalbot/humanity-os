@@ -2,9 +2,14 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import threading
+import time
+
+import pytest
+
 from pathlib import Path
 
 _MODULE_PATH = (
@@ -576,11 +581,7 @@ def test_concurrent_cpu_aggregation_classifies_execution_outcomes():
 
 
 def test_run_child_bounded_times_out_when_descendant_keeps_pipe_open():
-    import os
-    import time
-
     if os.name != "posix":
-        import pytest
         pytest.skip("process-group descendant cleanup is POSIX-specific")
 
     script = (
@@ -588,16 +589,12 @@ def test_run_child_bounded_times_out_when_descendant_keeps_pipe_open():
         "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])"
     )
     started = time.monotonic()
-    try:
+    with pytest.raises(subprocess.TimeoutExpired):
         _MODULE._run_child_bounded(
             [sys.executable, "-c", script],
             cwd=_MODULE.ROOT,
             timeout=0.25,
             output_limit_bytes=1024,
         )
-    except subprocess.TimeoutExpired:
-        pass
-    else:
-        raise AssertionError("inherited descendant pipe must trigger bounded timeout")
 
     assert time.monotonic() - started < 3
