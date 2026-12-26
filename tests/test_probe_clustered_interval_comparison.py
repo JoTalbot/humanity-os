@@ -1,4 +1,5 @@
 """Tests for the synthetic clustered interval comparison probe."""
+import ast
 import random
 import runpy
 from pathlib import Path
@@ -59,6 +60,8 @@ def test_default_work_estimate_fits_cap_and_larger_bootstrap_does_not():
     larger = estimate_work((10, 20, 40), 3, 2, 2, 100, 60)
     assert _PROBE["BETA_QUANTILE_COUNT"] == 4
     assert _PROBE["BETA_BISECTION_STEPS"] == 64
+    assert _PROBE["BETA_FRACTION_ITERATIONS"] == 200
+    assert _PROBE["BETA_FRACTION_UPDATES_PER_ITERATION"] == 2
     assert _PROBE["BETA_FRACTION_MAX_STEPS"] == 400
     assert default == 81_984_000
     assert default <= MAX_WORK
@@ -67,6 +70,38 @@ def test_default_work_estimate_fits_cap_and_larger_bootstrap_does_not():
     assert estimate_work((10, 20, 40), 3, 2, 2, 121, 25) == 99_200_640
     assert estimate_work((10, 20, 40), 3, 2, 2, 122, 25) == 100_020_480
     assert estimate_work((10, 20, 40), 3, 2, 2, 122, 25) > MAX_WORK
+
+
+def test_beta_fraction_iteration_budget_is_bound_to_the_executed_loop():
+    source_path = (
+        Path(__file__).resolve().parents[1]
+        / "benchmarks"
+        / "probe_clustered_interval_comparison.py"
+    )
+    source_tree = ast.parse(source_path.read_text(encoding="utf-8"))
+    fraction_function = next(
+        node for node in source_tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_beta_fraction"
+    )
+    loop = next(
+        node for node in fraction_function.body
+        if isinstance(node, ast.For)
+    )
+    assert isinstance(loop.iter, ast.Call)
+    assert isinstance(loop.iter.func, ast.Name) and loop.iter.func.id == "range"
+    assert ast.unparse(loop.iter.args[1]) == (
+        "BETA_FRACTION_ITERATIONS + 1"
+    )
+    assert sum(
+        isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "aa"
+                for target in node.targets)
+        for node in loop.body
+    ) == _PROBE["BETA_FRACTION_UPDATES_PER_ITERATION"]
+    assert _PROBE["BETA_FRACTION_MAX_STEPS"] == (
+        _PROBE["BETA_FRACTION_ITERATIONS"]
+        * _PROBE["BETA_FRACTION_UPDATES_PER_ITERATION"]
+    )
 
 
 def test_scenario_reports_all_methods_and_zero_event_fraction():
