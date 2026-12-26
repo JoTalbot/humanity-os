@@ -68,3 +68,9 @@ def test_release_timeout_guard_checks_all_jobs_independently() -> None:
         "    timeout-minutes: 10\n"
     )
     assert _release_job_timeouts(workflow) == {"validate": 45, "publish": 10}
+
+
+def test_release_timeout_guard_rejects_unhashable_yaml_mapping_keys() -> None:
+    workflow = "jobs:\n  ? [unhashable]\n  : timeout-minutes: 10\n"
+    with pytest.raises(AssertionError, match="valid YAML"):
+        _release_job_timeouts(workflow)
