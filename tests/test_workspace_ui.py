@@ -143,7 +143,7 @@ def test_notes_page_sort_is_local_and_resets_on_workspace_change(tmp_path):
     assert 'notesPageItems=[];$("#note-sort").value="recent";$("#note-kind-filter").value="all";renderNotesPage();' in reset
     renderer = script.split("function renderNotesPage()", 1)[1].split('renderList($("#notes-list")', 1)[0]
     assert "api(" not in renderer
-    assert 'notesPageItems.slice()' in renderer
+    assert 'notesPageItems.filter(note=>kindFilter===' in renderer
     assert 'renderList($("#notes-list"),items' in script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
     assert 'api(' not in script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
 
