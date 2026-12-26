@@ -395,3 +395,34 @@ def test_duplicate_keys_are_rejected_inside_nested_workflow_mappings() -> None:
     )
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _load_workflow(workflow)
+
+def test_yaml_merge_keys_preserve_nested_step_environment_and_reject_duplicates() -> None:
+    """Apply merge-key semantics recursively inside a real workflow step."""
+    inherited = (
+        "jobs:\\n"
+        "  audit:\\n"
+        "    steps:\\n"
+        "      - name: Audit\\n"
+        "        env:\\n"
+        "          <<: &safe_env\\n"
+        "            SAFE_MODE: '1'\\n"
+        "          SAFE_MODE: '0'\\n"
+    )
+    document = _load_workflow(inherited)
+    step = document["jobs"]["audit"]["steps"][0]
+    assert step["env"]["SAFE_MODE"] == "0"
+
+    duplicate = (
+        "jobs:\\n"
+        "  audit:\\n"
+        "    steps:\\n"
+        "      - name: Audit\\n"
+        "        env:\\n"
+        "          <<: &safe_env\\n"
+        "            SAFE_MODE: '1'\\n"
+        "          SAFE_MODE: '0'\\n"
+        "          SAFE_MODE: '2'\\n"
+    )
+    with pytest.raises(AssertionError, match="duplicate mapping keys"):
+        _load_workflow(duplicate)
+
