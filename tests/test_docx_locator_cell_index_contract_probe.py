@@ -45,6 +45,7 @@ def test_strict_candidate_rejects_non_integer_indices(bad_index):
         [{"cell": 0, "text": "A"}, {"cell": 0, "text": "B"}],
         [{"cell": 0, "text": "A"}, {"cell": 2, "text": "B"}],
         [{"cell": 0, "text": "A"}, {"cell": 1, "text": 7}],
+        [{"cell": 0, "text": "A"}, {"cell": 1, "text": "B", "extra": "ignored"}],
         [{"cell": 0, "text": "A"}, {"cell": 1, "text": "x" * 1_000_001}],
         [{"cell": 0, "text": "A"}] * 257,
     ],
@@ -60,7 +61,7 @@ def test_probe_reproduces_current_worker_accepting_bool_and_float_indices():
         "current_worker_accepts": True,
         "strict_candidate_accepts": True,
     }
-    for name in ("boolean_index", "float_index"):
+    for name in ("boolean_index", "float_index", "unknown_cell_field"):
         assert result[name] == {
             "current_worker_accepts": True,
             "strict_candidate_accepts": False,
