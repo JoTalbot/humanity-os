@@ -1,7 +1,6 @@
 """Regression guard for bounded GitHub Actions CI job runtimes."""
 
 import re
-
 from pathlib import Path
 
 
