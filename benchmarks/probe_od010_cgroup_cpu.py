@@ -99,7 +99,7 @@ def parse_cpu_max(text: str) -> dict[str, Any]:
 
 
 
-_PSI_AVG_RE = re.compile(r"^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$")
+_PSI_AVG_RE = re.compile(r"^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$")
 
 
 def parse_cpu_pressure(text: str) -> dict[str, dict[str, int | float]]:
@@ -256,7 +256,7 @@ def _current_leaf() -> tuple[Path | None, str]:
 
 def _read_snapshot(
     leaf: Path,
-) -> tuple[dict[str, int], dict[str, Any], int | None]:
+) -> tuple[dict[str, int], dict[str, Any], int | None, dict[str, dict[str, int | float]] | None]:
     stat = parse_cpu_stat((leaf / "cpu.stat").read_text(encoding="ascii"))
     if not _THROTTLING_KEYS.issubset(stat):
         raise ValueError("cpu.stat does not expose the required throttling counters")
