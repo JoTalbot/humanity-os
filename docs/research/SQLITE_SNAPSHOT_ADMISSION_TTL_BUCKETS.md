@@ -197,3 +197,26 @@ row counters in global and principal buckets. They require detection and prove
 that the audit does not silently mutate the ledger. A consistent multi-principal
 case checks the audit summary. These tests have not been executed locally in
 the connector-only environment; exact-head CI is still required.
+
+
+## Paired full-reserve benchmark
+
+Added `benchmarks/benchmark_sqlite_expiry_bucket_admission.py` to compare the
+reservation-row scan and TTL-bucket prototypes through their actual
+`reserve()` methods. Each case creates independent file-backed databases,
+seeds equivalent active reservation ledgers, and times connection setup,
+`BEGIN IMMEDIATE`, quota accounting, and reservation insertion. It reports
+p50/p95 reserve latency, median ratio, and exact post-run usage totals.
+
+The default matrix is 1k, 10k, and 100k active reservations with nine measured
+reserve calls per design. The seed setup and database creation are excluded
+from timed samples. A focused test checks exact accounting and rejects invalid
+benchmark bounds.
+
+This closes the gap between the earlier read-only aggregation microbenchmark
+and the complete reserve transaction, but it remains single-process, one
+principal, one expiry second, and no competing writers. It does not measure
+lock contention, SQLITE_BUSY, WAL growth/checkpoint behavior, crash recovery,
+or filesystem durability. No performance result or production capacity claim
+is made until the checked-in benchmark is actually executed on the exact
+validated branch head in a documented environment.
