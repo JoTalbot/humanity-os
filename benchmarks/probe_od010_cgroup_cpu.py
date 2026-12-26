@@ -111,6 +111,42 @@ def counter_delta(before: dict[str, int], after: dict[str, int]) -> dict[str, An
             "complete": not decreased and _THROTTLING_KEYS.issubset(deltas)}
 
 
+def local_counter_delta(before: int | None, after: int | None) -> dict[str, Any]:
+    """Classify optional cpu.stat.local availability and monotonic delta."""
+    if before is None and after is None:
+        return {
+            "available": False,
+            "stable": True,
+            "reason": "cpu.stat.local unavailable at both snapshots",
+        }
+    if before is None or after is None:
+        return {
+            "available": False,
+            "stable": False,
+            "availability_changed": True,
+            "reason": "cpu.stat.local availability changed during experiment",
+        }
+    if after < before:
+        return {
+            "available": True,
+            "stable": False,
+            "counter_decreased": True,
+            "reason": "counter reset or cgroup recreation",
+        }
+    return {
+        "available": True,
+        "stable": True,
+        "counter_decreased": False,
+        "throttled_usec": after - before,
+        "scope": "includes throttling inherited from ancestor bandwidth limits",
+    }
+
+
+def quota_snapshot_stable(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """A quota delta is interpretable only when cpu.max is unchanged."""
+    return before == after
+
+
 def _current_leaf() -> tuple[Path | None, str]:
     if not TELEMETRY_MODULE.is_file():
         return None, "od010-telemetry-resolver-unavailable"
@@ -209,26 +245,10 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
     worker_result = _run_workers(workers, duration_seconds)
     elapsed = time.monotonic() - started
     try:
-        after, _, local_after = _read_snapshot(leaf)
+        after, cpu_max_after, local_after = _read_snapshot(leaf)
         delta = counter_delta(before, after)
-        if local_before is None or local_after is None:
-            local_delta: dict[str, Any] = {
-                "available": False,
-                "reason": "cpu.stat.local unavailable in this cgroup/kernel",
-            }
-        elif local_after < local_before:
-            local_delta = {
-                "available": True,
-                "counter_decreased": True,
-                "reason": "counter reset or cgroup recreation",
-            }
-        else:
-            local_delta = {
-                "available": True,
-                "counter_decreased": False,
-                "throttled_usec": local_after - local_before,
-                "scope": "includes throttling inherited from ancestor bandwidth limits",
-            }
+        local_delta = local_counter_delta(local_before, local_after)
+        cpu_max_stable = quota_snapshot_stable(cpu_max, cpu_max_after)
     except (OSError, UnicodeError, ValueError) as exc:
         return {
             "status": "incomplete",
@@ -239,14 +259,16 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
                 "current-process-cgroup-leaf; exclusivity-not-verifiable"
             ),
         }
-    local_counter_stable = not local_delta.get("counter_decreased", False)
     return {
-        "status": "completed" if delta["complete"] and local_counter_stable
-        and worker_result.get("workers_completed") == workers else "incomplete",
+        "status": "completed" if delta["complete"] and local_delta["stable"]
+        and cpu_max_stable and worker_result.get("workers_completed") == workers
+        else "incomplete",
         "cgroup_resolution": resolution,
         "cgroup_leaf": str(leaf),
         "attribution": "current-process-cgroup-leaf; exclusivity-not-verifiable",
         "cpu_max": cpu_max,
+        "cpu_max_after": cpu_max_after,
+        "cpu_max_stable": cpu_max_stable,
         "workers": workers,
         "requested_duration_seconds": duration_seconds,
         "elapsed_seconds": round(elapsed, 6),
