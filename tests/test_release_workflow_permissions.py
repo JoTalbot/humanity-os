@@ -11,7 +11,7 @@ RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" /
 
 def _job_block(workflow: str, job_name: str) -> str:
     match = re.search(
-        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
+        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
         workflow,
     )
     assert match is not None, f"release workflow is missing the {job_name!r} job"
