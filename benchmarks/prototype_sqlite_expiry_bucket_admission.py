@@ -1,0 +1,316 @@
+"""Research prototype for TTL-bucketed SQLite snapshot quota accounting.
+
+The database-wide logical clock is monotonic and integer-second based. With a
+maximum reservation TTL of 900 seconds, every live reservation expiry is one
+of the next 900 integer seconds, bounding each scope's aggregate scan to at
+most 900 buckets rather than O(active reservations). This is not production
+persistence or a multi-host recommendation.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import secrets
+import sqlite3
+from contextlib import closing
+from dataclasses import dataclass
+from pathlib import Path
+
+MAX_TTL_SECONDS = 900
+MAX_SQLITE_INTEGER = (1 << 63) - 1
+GLOBAL_SCOPE = "g"
+
+
+@dataclass(frozen=True)
+class BucketLimits:
+    global_snapshots: int
+    principal_snapshots: int
+    global_rows: int
+    principal_rows: int
+    global_id_bytes: int
+    principal_id_bytes: int
+
+    def __post_init__(self) -> None:
+        for name, value in vars(self).items():
+            if type(value) is not int or not 1 <= value <= MAX_SQLITE_INTEGER:
+                raise ValueError(f"invalid_{name}")
+
+
+@dataclass(frozen=True)
+class BucketReservation:
+    token: str
+    principal_id: str
+    rows: int
+    id_bytes: int
+    expires_at: int
+
+
+class BucketQuotaExceeded(ValueError):
+    """Raised when a reservation would exceed a configured quota."""
+
+
+class SQLiteExpiryBucketAdmission:
+    """Transactional global/principal quota counters grouped by expiry second."""
+
+    def __init__(
+        self, database: str | Path, limits: BucketLimits, *, timeout: float = 5.0
+    ) -> None:
+        if not isinstance(limits, BucketLimits):
+            raise TypeError("invalid_limits")
+        if type(timeout) not in (int, float):
+            raise ValueError("invalid_timeout")
+        try:
+            normalized_timeout = float(timeout)
+        except (OverflowError, ValueError):
+            raise ValueError("invalid_timeout") from None
+        if not math.isfinite(normalized_timeout) or normalized_timeout <= 0:
+            raise ValueError("invalid_timeout")
+        self._database = str(database)
+        if not self._database or self._database == ":memory:":
+            raise ValueError("database_must_be_file_backed")
+        self._limits = limits
+        self._timeout = normalized_timeout
+        payload = json.dumps(vars(limits), sort_keys=True, separators=(",", ":"))
+        self._fingerprint = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        with closing(self._connect()) as connection:
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS snapshot_bucket_reservations (
+                    token TEXT PRIMARY KEY,
+                    principal_id TEXT NOT NULL,
+                    rows INTEGER NOT NULL CHECK (rows >= 0),
+                    id_bytes INTEGER NOT NULL CHECK (id_bytes >= 0),
+                    expires_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_snapshot_bucket_reservation_expiry
+                    ON snapshot_bucket_reservations(expires_at);
+                CREATE TABLE IF NOT EXISTS snapshot_quota_buckets (
+                    scope TEXT NOT NULL,
+                    expires_at INTEGER NOT NULL,
+                    snapshots INTEGER NOT NULL CHECK (snapshots >= 0),
+                    rows INTEGER NOT NULL CHECK (rows >= 0),
+                    id_bytes INTEGER NOT NULL CHECK (id_bytes >= 0),
+                    PRIMARY KEY (scope, expires_at)
+                );
+                CREATE INDEX IF NOT EXISTS idx_snapshot_quota_bucket_expiry
+                    ON snapshot_quota_buckets(expires_at);
+                CREATE TABLE IF NOT EXISTS snapshot_bucket_policy (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    fingerprint TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS snapshot_bucket_clock (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    last_now INTEGER NOT NULL
+                );
+                """
+            )
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                row = connection.execute(
+                    "SELECT fingerprint FROM snapshot_bucket_policy WHERE singleton=1"
+                ).fetchone()
+                if row is None:
+                    connection.execute(
+                        "INSERT INTO snapshot_bucket_policy VALUES (1, ?)",
+                        (self._fingerprint,),
+                    )
+                elif row["fingerprint"] != self._fingerprint:
+                    raise ValueError("quota_policy_mismatch")
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self._database, timeout=self._timeout)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    @staticmethod
+    def _validate(
+        principal_id: str, rows: int, id_bytes: int, now: int, expires_at: int
+    ) -> None:
+        if type(principal_id) is not str or not principal_id or len(principal_id) > 256:
+            raise ValueError("invalid_principal_id")
+        for name, value in (
+            ("rows", rows), ("id_bytes", id_bytes), ("now", now),
+            ("expires_at", expires_at),
+        ):
+            if type(value) is not int or not 0 <= value <= MAX_SQLITE_INTEGER:
+                raise ValueError(f"invalid_{name}")
+        if expires_at <= now or expires_at - now > MAX_TTL_SECONDS:
+            raise ValueError("invalid_expiry")
+
+    @staticmethod
+    def _advance_clock(connection: sqlite3.Connection, now: int) -> None:
+        row = connection.execute(
+            "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
+        ).fetchone()
+        if row is not None and now < row["last_now"]:
+            raise ValueError("clock_regression")
+        if row is None:
+            connection.execute(
+                "INSERT INTO snapshot_bucket_clock VALUES (1, ?)", (now,)
+            )
+        else:
+            connection.execute(
+                "UPDATE snapshot_bucket_clock SET last_now=? WHERE singleton=1",
+                (now,),
+            )
+
+    @staticmethod
+    def _scope(principal_id: str) -> str:
+        # Prefixing prevents a principal identifier from colliding with global.
+        return "p:" + principal_id
+
+    @staticmethod
+    def _purge_expired(connection: sqlite3.Connection, now: int) -> None:
+        connection.execute(
+            "DELETE FROM snapshot_bucket_reservations WHERE expires_at <= ?", (now,)
+        )
+        connection.execute(
+            "DELETE FROM snapshot_quota_buckets WHERE expires_at <= ?", (now,)
+        )
+
+    @staticmethod
+    def _totals(
+        connection: sqlite3.Connection, scope: str
+    ) -> dict[str, int]:
+        totals = {"snapshots": 0, "rows": 0, "id_bytes": 0}
+        for row in connection.execute(
+            """
+            SELECT snapshots, rows, id_bytes
+            FROM snapshot_quota_buckets WHERE scope=?
+            """,
+            (scope,),
+        ):
+            for key in totals:
+                totals[key] += row[key]
+        return totals
+
+    @staticmethod
+    def _add_bucket(
+        connection: sqlite3.Connection,
+        scope: str,
+        expires_at: int,
+        rows: int,
+        id_bytes: int,
+    ) -> None:
+        connection.execute(
+            """
+            INSERT INTO snapshot_quota_buckets
+                (scope, expires_at, snapshots, rows, id_bytes)
+            VALUES (?, ?, 1, ?, ?)
+            ON CONFLICT(scope, expires_at) DO UPDATE SET
+                snapshots=snapshots + 1,
+                rows=rows + excluded.rows,
+                id_bytes=id_bytes + excluded.id_bytes
+            """,
+            (scope, expires_at, rows, id_bytes),
+        )
+
+    def reserve(
+        self, principal_id: str, *, rows: int, id_bytes: int, now: int,
+        expires_at: int,
+    ) -> BucketReservation:
+        self._validate(principal_id, rows, id_bytes, now, expires_at)
+        token = secrets.token_urlsafe(24)
+        principal_scope = self._scope(principal_id)
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                self._advance_clock(connection, now)
+                self._purge_expired(connection, now)
+                global_usage = self._totals(connection, GLOBAL_SCOPE)
+                principal_usage = self._totals(connection, principal_scope)
+                proposed = {
+                    "global_snapshots": global_usage["snapshots"] + 1,
+                    "principal_snapshots": principal_usage["snapshots"] + 1,
+                    "global_rows": global_usage["rows"] + rows,
+                    "principal_rows": principal_usage["rows"] + rows,
+                    "global_id_bytes": global_usage["id_bytes"] + id_bytes,
+                    "principal_id_bytes": principal_usage["id_bytes"] + id_bytes,
+                }
+                for name, value in proposed.items():
+                    if value > getattr(self._limits, name):
+                        raise BucketQuotaExceeded(name)
+                connection.execute(
+                    """
+                    INSERT INTO snapshot_bucket_reservations
+                        (token, principal_id, rows, id_bytes, expires_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (token, principal_id, rows, id_bytes, expires_at),
+                )
+                self._add_bucket(connection, GLOBAL_SCOPE, expires_at, rows, id_bytes)
+                self._add_bucket(
+                    connection, principal_scope, expires_at, rows, id_bytes
+                )
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+        return BucketReservation(token, principal_id, rows, id_bytes, expires_at)
+
+    def release(self, token: str) -> bool:
+        if type(token) is not str or not token:
+            raise ValueError("invalid_token")
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                reservation = connection.execute(
+                    """
+                    SELECT principal_id, rows, id_bytes, expires_at
+                    FROM snapshot_bucket_reservations WHERE token=?
+                    """,
+                    (token,),
+                ).fetchone()
+                if reservation is None:
+                    connection.commit()
+                    return False
+                connection.execute(
+                    "DELETE FROM snapshot_bucket_reservations WHERE token=?", (token,)
+                )
+                for scope in (GLOBAL_SCOPE, self._scope(reservation["principal_id"])):
+                    connection.execute(
+                        """
+                        UPDATE snapshot_quota_buckets SET
+                            snapshots=snapshots - 1,
+                            rows=rows - ?,
+                            id_bytes=id_bytes - ?
+                        WHERE scope=? AND expires_at=?
+                        """,
+                        (
+                            reservation["rows"], reservation["id_bytes"], scope,
+                            reservation["expires_at"],
+                        ),
+                    )
+                    connection.execute(
+                        """
+                        DELETE FROM snapshot_quota_buckets
+                        WHERE scope=? AND expires_at=? AND snapshots=0
+                          AND rows=0 AND id_bytes=0
+                        """,
+                        (scope, reservation["expires_at"]),
+                    )
+                connection.commit()
+                return True
+            except Exception:
+                connection.rollback()
+                raise
+
+    def usage(self, *, now: int) -> dict[str, int]:
+        if type(now) is not int or not 0 <= now <= MAX_SQLITE_INTEGER:
+            raise ValueError("invalid_now")
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                self._advance_clock(connection, now)
+                self._purge_expired(connection, now)
+                totals = self._totals(connection, GLOBAL_SCOPE)
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+        return totals
