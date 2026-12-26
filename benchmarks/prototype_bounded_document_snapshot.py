@@ -185,6 +185,7 @@ def read_snapshot_page(
         decoded = _decode_cursor(cursor, key)
         if (
             decoded["sid"] != manifest.snapshot_id
+            or decoded["membership"] != manifest.membership_digest
             or decoded["scope"] != manifest.filter_digest
             or decoded["exp"] != manifest.expires_at
         ):
