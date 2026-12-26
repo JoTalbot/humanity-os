@@ -603,6 +603,6 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "authSessionGeneration!==sessionGeneration" in script
     assert "workspaceSelectionEpoch!==workspaceEpoch" in script
     assert "async function verifyExtractedTextDownload()" in browser_audit
-    assert "Multi-chunk astral Unicode" in browser_audit
+    assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
