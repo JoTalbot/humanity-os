@@ -17,15 +17,15 @@ _BENCHMARK_KEY = b"bounded-snapshot-benchmark-key-material"
 
 
 def _percentile(values: list[float], percentile: float) -> float:
-    ordered = sorted(values)
-    if not ordered:
-        return 0.0
     if (
         type(percentile) not in (int, float)
         or not math.isfinite(percentile)
         or not 0.0 <= percentile <= 1.0
     ):
         raise ValueError("percentile must be a finite number between 0 and 1")
+    ordered = sorted(values)
+    if not ordered:
+        return 0.0
     # Nearest-rank: rank=ceil(n*p), converted to a zero-based index.
     index = max(0, min(len(ordered) - 1, math.ceil(len(ordered) * percentile) - 1))
     return ordered[index]
