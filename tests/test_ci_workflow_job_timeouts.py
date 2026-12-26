@@ -114,22 +114,57 @@ def test_ci_timeout_guard_rejects_duplicate_explicit_keys_with_merge_keys() -> N
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _ci_job_timeouts(workflow)
 
-def test_ci_timeout_guard_rejects_unhashable_yaml_mapping_keys() -> None:
-    workflow = "jobs:\n  ? [unhashable]\n  : timeout-minutes: 10\n"
+
+def test_ci_timeout_guard_rejects_non_string_job_identifiers() -> None:
+    workflow = "jobs:\n  7:\n    timeout-minutes: 10\n"
+    with pytest.raises(AssertionError, match="identifiers"):
+        _ci_job_timeouts(workflow)
+
+
+def test_ci_timeout_guard_rejects_empty_job_identifiers() -> None:
+    workflow = 'jobs:\n  "":\n    timeout-minutes: 10\n'
+    with pytest.raises(AssertionError, match="identifiers"):
+        _ci_job_timeouts(workflow)
+
+
+def test_ci_timeout_guard_rejects_unhashable_mapping_keys() -> None:
+    workflow = (
+        "jobs:\n"
+        "  quality:\n"
+        "    timeout-minutes: 20\n"
+        "  ? [unhashable, key]\n"
+        "  :\n"
+        "    timeout-minutes: 10\n"
+    )
     with pytest.raises(AssertionError, match="valid YAML"):
         _ci_job_timeouts(workflow)
 
 
-def test_ci_timeout_guard_rejects_nested_unhashable_yaml_mapping_keys() -> None:
+def test_ci_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
     workflow = (
         "jobs:\n"
         "  quality:\n"
         "    timeout-minutes: 20\n"
         "    steps:\n"
-        "      - name: malformed nested environment\n"
+        "      - name: malformed metadata\n"
         "        env:\n"
-        "          ? [unhashable]\n"
+        "          ? [unhashable, nested, key]\n"
         "          : value\n"
     )
     with pytest.raises(AssertionError, match="valid YAML"):
+        _ci_job_timeouts(workflow)
+
+
+def test_ci_timeout_guard_rejects_nested_duplicate_mapping_keys() -> None:
+    workflow = (
+        "jobs:\n"
+        "  quality:\n"
+        "    timeout-minutes: 20\n"
+        "    steps:\n"
+        "      - name: malformed environment\n"
+        "        env:\n"
+        "          MODE: safe\n"
+        "          MODE: unsafe\n"
+    )
+    with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _ci_job_timeouts(workflow)
