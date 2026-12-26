@@ -51,7 +51,8 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 | Evidence | Result | Replay same key |
 |---|---|---|
 | Exact receipt with matching envelope digest in authenticated exact scope | `delivered_reconciled` | No |
-| Exact receipt with missing digest | `receipt_digest_missing` | No |\n| Exact receipt with mismatching digest | `receipt_conflict` | No |
+| Exact receipt with missing digest | `receipt_digest_missing` | No |
+| Exact receipt with mismatching digest | `receipt_conflict` | No |
 | Exact receipt with untrusted or missing provenance | `receipt_digest_untrusted` | No |
 | Conflicting receipt in authenticated exact scope | `receipt_conflict` | No |
 | Lookup unavailable | `lookup_unavailable` | No |
