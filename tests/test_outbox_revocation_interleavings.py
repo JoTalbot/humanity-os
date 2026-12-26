@@ -23,6 +23,7 @@ def test_all_serialized_event_orders_preserve_safety_invariants() -> None:
     assert result["distinct_final_states"] >= 2
     assert result["schedules_with_accepted_outcome"] > 0
     assert result["rejected_outcome_events"] > 0
+    assert result["schedules_with_expired_evidence_after_claim"] > 0
 
 
 def test_revocation_before_claim_prevents_claim() -> None:
@@ -32,6 +33,34 @@ def test_revocation_before_claim_prevents_claim() -> None:
     probe.apply(state, "claim_retry")
     assert state.state == "pending"
     assert state.claim_count == 0
+    assert state.capability_active is False
+
+
+def test_evidence_expiry_before_claim_prevents_claim_without_revoking_capability() -> None:
+    state = probe.State()
+    probe.apply(state, "expire")
+    probe.apply(state, "claim")
+    probe.apply(state, "claim_retry")
+    assert state.state == "pending"
+    assert state.claim_count == 0
+    assert state.evidence_valid is False
+    assert state.capability_active is True
+
+
+def test_evidence_expiry_after_claim_does_not_revoke_inflight_attempt() -> None:
+    state = probe.State()
+    for event in ("claim", "expire"):
+        probe.apply(state, event)
+        probe.check_invariants(state)
+    assert state.state == "claimed"
+    assert state.capability_active is True
+    assert state.evidence_valid is False
+
+    probe.apply(state, "late_success")
+    probe.check_invariants(state)
+    assert state.state == "delivered"
+    assert state.accepted_outcomes == {"delivered"}
+    assert state.claim_count == 1
 
 
 def test_late_outcome_after_revocation_reconciles_original_attempt_only() -> None:
