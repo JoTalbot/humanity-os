@@ -63,8 +63,9 @@ def _worker(
     empty_polls = 0
     busy_retries = 0
     started = time.perf_counter()
-    connection = connect(database, busy_timeout_ms)
+    connection: sqlite3.Connection | None = None
     try:
+        connection = connect(database, busy_timeout_ms)
         start_barrier.wait(timeout=30)
         while True:
             try:
@@ -111,7 +112,8 @@ def _worker(
         result_queue.put({"worker_id": worker_id, "error": repr(error)})
         return
     finally:
-        connection.close()
+        if connection is not None:
+            connection.close()
 
     result_queue.put(
         {
