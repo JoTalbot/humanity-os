@@ -471,7 +471,7 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert 'renderList($("#overview-agent-runs"),agentRunItems.slice(0,4),"No agent runs yet."' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
     assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
-    assert 'workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
+    assert 'workspaceSelectionEpoch+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";renderAgentRuns();invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
 
 
