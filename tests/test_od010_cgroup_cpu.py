@@ -104,3 +104,17 @@ def test_counter_delta_is_incomplete_when_throttling_fields_are_missing():
     )
     assert result["deltas"] == {"usage_usec": 40}
     assert result["complete"] is False
+
+
+def test_parse_cpu_stat_local_reads_inherited_throttling_counter():
+    assert _MODULE.parse_cpu_stat_local("throttled_usec 321\\n") == 321
+
+
+def test_parse_cpu_stat_local_rejects_missing_duplicate_and_malformed_values():
+    for raw in ("", "usage_usec 1\\n", "throttled_usec 1\\nthrottled_usec 2\\n",
+                "throttled_usec -1\\n", "throttled_usec 1.5\\n"):
+        try:
+            _MODULE.parse_cpu_stat_local(raw)
+        except ValueError:
+            continue
+        raise AssertionError(f"invalid cpu.stat.local input was accepted: {raw!r}")
