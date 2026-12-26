@@ -127,7 +127,7 @@ def test_transactional_admission_cannot_overbook_across_processes(tmp_path):
 
     accepted = [results.get(timeout=5) for _ in processes]
     assert sum(accepted) == 3
-    observer = SQLiteSnapshotAdmission(database, limits())
+    observer = SQLiteSnapshotAdmission(database, limits(principal_snapshots=3))
     assert observer.usage(now=100) == {
         "snapshots": 3,
         "rows": 30,
