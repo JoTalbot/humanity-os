@@ -973,9 +973,21 @@ async function verifyDocumentLibraryFilters() {
   await query.fill("");
   await type.selectOption("all");
   if (await page.locator("#documents-list article").count() !== 4) throw new Error("Resetting document filters did not restore the loaded library.");
-  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters unexpectedly issued a server request.");
+  const sort = page.locator("#document-library-sort");
+  await sort.selectOption("name-asc");
+  let names = await page.locator("#documents-list article").allTextContents();
+  if (!names[0].includes("Alpha-Report.PDF") || !names[1].includes("Beta-Research.docx") || !names[2].includes("Delta-Log.txt") || !names[3].includes("Gamma-Notes.md")) throw new Error("Name A-Z sort returned an unexpected order.");
+  await sort.selectOption("name-desc");
+  names = await page.locator("#documents-list article").allTextContents();
+  if (!names[0].includes("Gamma-Notes.md") || !names[3].includes("Alpha-Report.PDF")) throw new Error("Name Z-A sort returned an unexpected order.");
+  await sort.selectOption("text-desc");
+  names = await page.locator("#documents-list article").allTextContents();
+  if (!names[0].includes("Beta-Research.docx") || !names[3].includes("Delta-Log.txt")) throw new Error("Most-text-first sort returned an unexpected order.");
+  await sort.selectOption("recent");
+  if (!((await page.locator("#documents-list article").first().textContent()).includes("Alpha-Report.PDF"))) throw new Error("Recent sort did not restore the API order.");
+  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters or sorting unexpectedly issued a server request.");
   await page.unroute("**/v1/documents?limit=50");
-  console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering.");
+  console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering, stable recent-order reset, name sorting, and text-length sorting.");
 }
 
 async function verifyNotesSearchRace() {

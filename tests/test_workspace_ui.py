@@ -481,6 +481,10 @@ def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path
     script = client.get("/static/app.js").text
     assert 'id="document-library-query"' in html
     assert 'id="document-library-type"' in html
+    assert 'id="document-library-sort"' in html
+    assert '<option value="name-asc">Name A–Z</option>' in html
+    assert '<option value="name-desc">Name Z–A</option>' in html
+    assert '<option value="text-desc">Most text first</option>' in html
     assert '<option value="pdf">PDF</option>' in html
     assert '<option value="docx">DOCX</option>' in html
     assert '<option value="text">TXT / Markdown</option>' in html
@@ -489,6 +493,9 @@ def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path
     assert "documentLibraryItems.filter" in script
     assert '$("#document-library-query").addEventListener("input"' in script
     assert '$("#document-library-type").addEventListener("change"' in script
+    assert '$("#document-library-sort").addEventListener("change",renderDocumentLibrary)' in script
+    assert 'if(sort==="name-asc")filtered.sort(byName)' in script
+    assert 'else if(sort==="text-desc")filtered.sort' in script
     assert "up to 50 most recent" in script
     browser_audit = (
         Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
