@@ -1009,6 +1009,7 @@ async function verifyDocumentLibraryFilters() {
     throw new Error("Document previous-page navigation did not restore the first cursor.");
   }
   if (documentListRequests !== 3) throw new Error("Document pagination made an unexpected number of requests.");
+  const requestsAfterPagination = documentListRequests;
   const query = page.locator("#document-library-query");
   const type = page.locator("#document-library-type");
   await query.fill("ALPHA");
@@ -1040,7 +1041,7 @@ async function verifyDocumentLibraryFilters() {
   if (!names[0].includes("Beta-Research.docx") || !names[3].includes("Delta-Log.txt")) throw new Error("Most-text-first sort returned an unexpected order.");
   await sort.selectOption("recent");
   if (!((await page.locator("#documents-list article").first().textContent()).includes("Alpha-Report.PDF"))) throw new Error("Recent sort did not restore the API order.");
-  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters or sorting unexpectedly issued a server request: " + documentListRequests + " total requests after baseline " + requestsAfterInitialLoad + "; URLs: " + JSON.stringify(documentListRequestUrls));
+  if (documentListRequests !== requestsAfterPagination) throw new Error("Changing document filters or sorting unexpectedly issued a server request: " + documentListRequests + " total requests after pagination baseline " + requestsAfterPagination + "; URLs: " + JSON.stringify(documentListRequestUrls));
   const [csvDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#export-document-library").click()]);
   if (!csvDownload.suggestedFilename().endsWith(".csv")) throw new Error("Document CSV export used an unexpected filename.");
   const csvPath = await csvDownload.path();
@@ -1051,7 +1052,7 @@ async function verifyDocumentLibraryFilters() {
   await query.fill("no-such-file");
   if (!(await page.locator("#export-document-library").isDisabled())) throw new Error("Document CSV export remained enabled for an empty filtered result.");
   await query.fill("");
-  await page.unroute("**/v1/documents?limit=50");
+  await page.unroute("**/v1/documents?*");
   console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering, stable recent-order reset, name sorting, and text-length sorting.");
 }
 
