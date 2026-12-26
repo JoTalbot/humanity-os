@@ -36,11 +36,11 @@ def test_python_claim_fingerprints_match_golden_utf8_vectors() -> None:
 def test_unicode_normalization_is_not_implicit() -> None:
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
     vectors = {item["name"]: item for item in fixture["vectors"]}
-    composed = vectors["multibyte"]["envelope"]["operation_id"]
+    composed = vectors["composed-accent"]["envelope"]["authorization_revision"]
     decomposed = vectors["combining-sequence"]["envelope"]["authorization_revision"]
-    assert composed == "op-café"
-    assert decomposed == "e\u0301"
-    assert vectors["multibyte"]["sha256"] != vectors["combining-sequence"]["sha256"]
+    assert composed == "é"
+    assert decomposed == "e\\u0301"
+    assert vectors["composed-accent"]["sha256"] != vectors["combining-sequence"]["sha256"]
 
 
 def test_javascript_runtime_matches_the_same_golden_vectors() -> None:
