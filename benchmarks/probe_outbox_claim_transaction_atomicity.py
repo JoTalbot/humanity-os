@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,7 +37,7 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def initialize(path: Path) -> None:
-    with connect(path) as connection:
+    with closing(connect(path)) as connection:
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript("""
             CREATE TABLE IF NOT EXISTS claim_events (
@@ -61,7 +62,7 @@ def claim(path: Path, envelope: ClaimEnvelope, *, authorized: bool = True) -> st
     if any(type(value) is not str or not value for value in values):
         return "malformed"
     fingerprint = envelope.fingerprint()
-    with connect(path) as connection:
+    with closing(connect(path)) as connection:
         try:
             connection.execute("BEGIN IMMEDIATE")
             existing = connection.execute(
