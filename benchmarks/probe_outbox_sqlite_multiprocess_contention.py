@@ -68,7 +68,9 @@ def _claim_worker(
                 result["busy_retries"] += 1
                 consecutive_busy += 1
                 if consecutive_busy > MAX_BUSY_RETRIES:
-                    raise RuntimeError("SQLite writer lock retry budget exhausted") from exc
+                    raise RuntimeError(
+                        "SQLite writer lock retry budget exhausted"
+                    ) from exc
                 time.sleep(min(0.001 * consecutive_busy, 0.025))
                 continue
             result["lock_wait_seconds"] += time.perf_counter() - lock_started
