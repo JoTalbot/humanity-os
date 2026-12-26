@@ -1,6 +1,7 @@
 """Model when a receiver's negative lookup is final enough to permit retry.
 
-Synthetic, dependency-free policy probe. It never contacts a provider or production store.
+Synthetic, dependency-free policy probe. It never contacts a provider or
+production store.
 """
 from __future__ import annotations
 
@@ -19,7 +20,10 @@ class Consistency(StrEnum):
 class LookupEvidence:
     result: str
     authenticated: bool
-    scope_matches: bool
+    persisted_idempotency_key: str | None
+    queried_idempotency_key: str | None
+    persisted_scope_fingerprint: str | None
+    lookup_scope_fingerprint: str | None
     consistency: Consistency
     age_lower_bound_seconds: int
     age_upper_bound_seconds: int
@@ -71,11 +75,24 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         if evidence.minimum_receipt_retention_seconds == 0:
             raise ValueError("minimum receipt retention must be positive")
 
-    if not isinstance(evidence.authenticated, bool) or not isinstance(evidence.scope_matches, bool):
-        raise TypeError("authentication and scope evidence must be booleans")
+    if not isinstance(evidence.authenticated, bool):
+        raise TypeError("authentication evidence must be a boolean")
     if not evidence.authenticated:
         return Decision("lookup_unauthenticated", False, True, None)
-    if not evidence.scope_matches:
+    # Bind lookup identity to the persisted operation, not a caller boolean.
+    key_values = (evidence.persisted_idempotency_key, evidence.queried_idempotency_key)
+    if any(not isinstance(value, str) or not value for value in key_values):
+        return Decision("lookup_key_unbound", False, True, None)
+    if evidence.persisted_idempotency_key != evidence.queried_idempotency_key:
+        return Decision("lookup_key_mismatch", False, True, None)
+
+    scope_values = (
+        evidence.persisted_scope_fingerprint,
+        evidence.lookup_scope_fingerprint,
+    )
+    if any(not isinstance(value, str) or not value for value in scope_values):
+        return Decision("lookup_scope_unbound", False, True, None)
+    if evidence.persisted_scope_fingerprint != evidence.lookup_scope_fingerprint:
         return Decision("lookup_scope_mismatch", False, True, None)
 
     # Positive receipt evidence is independent of the consistency guarantees
@@ -104,7 +121,8 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         return Decision("lookup_unavailable", False, True, None)
     if evidence.result != "not_found":
         raise ValueError(
-            "result must be exact_receipt, conflicting_receipt, not_found, or unavailable"
+            "result must be exact_receipt, conflicting_receipt, not_found, "
+            "or unavailable"
         )
 
     if not isinstance(evidence.consistency, Consistency):
@@ -142,7 +160,10 @@ def run_scenarios() -> None:
     base = LookupEvidence(
         result="not_found",
         authenticated=True,
-        scope_matches=True,
+        persisted_idempotency_key="idem-001",
+        queried_idempotency_key="idem-001",
+        persisted_scope_fingerprint="sha256:scope-a",
+        lookup_scope_fingerprint="sha256:scope-a",
         consistency=Consistency.BOUNDED_STALENESS,
         age_lower_bound_seconds=20,
         age_upper_bound_seconds=25,
