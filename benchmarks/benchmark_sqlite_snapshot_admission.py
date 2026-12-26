@@ -121,12 +121,15 @@ def run_benchmark(
                         break
 
         process_exit_codes = []
+        workers_stopped = True
         for process in processes:
             process.join(timeout=5)
             if process.is_alive():
                 process.terminate()
                 process.join(timeout=5)
             process_exit_codes.append(process.exitcode)
+            if process.is_alive():
+                workers_stopped = False
         elapsed = time.perf_counter() - started
 
         latencies = [
@@ -140,23 +143,44 @@ def run_benchmark(
             for result in worker_results
             if result["worker_error"] is not None
         ]
-        # A missing exit code means the process was not reaped successfully;
-        # never report PASS while a worker may still be alive or mutating SQLite.
-        process_failures = [code for code in process_exit_codes if code != 0]
-        wal_path = Path(str(database) + "-wal")
-        wal_bytes_before_checkpoint = wal_path.stat().st_size if wal_path.exists() else 0
-        checkpoint = keeper.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-        journal_integrity = keeper.execute("PRAGMA integrity_check").fetchone()[0]
-        persisted = keeper.execute(
-            "SELECT COUNT(*), COALESCE(SUM(rows), 0), COALESCE(SUM(id_bytes), 0) "
-            "FROM snapshot_admission_reservations"
-        ).fetchone()
-        wal_bytes_after_checkpoint = wal_path.stat().st_size if wal_path.exists() else 0
+        # Never inspect/checkpoint SQLite while an unreaped worker may still
+        # be writing. A missing exit code is also a failed worker completion.
+        process_failures = [
+            code for code in process_exit_codes if code != 0
+        ] + ([None] if not workers_stopped else [])
+        if workers_stopped:
+            wal_path = Path(str(database) + "-wal")
+            wal_bytes_before_checkpoint = (
+                wal_path.stat().st_size if wal_path.exists() else 0
+            )
+            checkpoint = keeper.execute(
+                "PRAGMA wal_checkpoint(TRUNCATE)"
+            ).fetchone()
+            journal_integrity = keeper.execute(
+                "PRAGMA integrity_check"
+            ).fetchone()[0]
+            persisted = keeper.execute(
+                "SELECT COUNT(*), COALESCE(SUM(rows), 0), COALESCE(SUM(id_bytes), 0) "
+                "FROM snapshot_admission_reservations"
+            ).fetchone()
+            wal_bytes_after_checkpoint = (
+                wal_path.stat().st_size if wal_path.exists() else 0
+            )
+        else:
+            # Do not query or checkpoint a database that may still have a writer.
+            checkpoint = None
+            journal_integrity = "not_checked_worker_alive"
+            persisted = None
+            wal_bytes_before_checkpoint = None
+            wal_bytes_after_checkpoint = None
         keeper.close()
 
         attempted = workers * operations
         accepted = len(latencies)
-        persistence_matches = persisted == (accepted, accepted * 10, accepted * 100)
+        persistence_matches = (
+            workers_stopped
+            and persisted == (accepted, accepted * 10, accepted * 100)
+        )
         all_attempts_accepted = (
             accepted == attempted
             and not failures
@@ -196,9 +220,9 @@ def run_benchmark(
                 "p95_nearest_rank": round(_nearest_rank(latencies, 0.95), 4) if latencies else None,
                 "max": round(max(latencies), 4) if latencies else None,
             },
-            "persisted_reservations": persisted[0],
-            "persisted_rows": persisted[1],
-            "persisted_id_bytes": persisted[2],
+            "persisted_reservations": persisted[0] if persisted else None,
+            "persisted_rows": persisted[1] if persisted else None,
+            "persisted_id_bytes": persisted[2] if persisted else None,
             "wal_bytes_before_truncate": wal_bytes_before_checkpoint,
             "wal_bytes_after_truncate": wal_bytes_after_checkpoint,
             "checkpoint_result": checkpoint,
