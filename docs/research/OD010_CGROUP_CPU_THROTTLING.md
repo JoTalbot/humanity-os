@@ -13,6 +13,8 @@ OD-010 currently records per-child process CPU time and memory telemetry. Those 
 - Reuses the existing OD-010 cgroup membership-to-mount resolver and refuses to run when a unique visible leaf cannot be resolved.
 - Strictly parses `cpu.stat`, optional `cpu.stat.local`, and `cpu.max`; duplicate keys, malformed values, negative counters, missing required `cpu.stat` throttling counters, unavailable `cpu.max`, and invalid periods/quotas fail closed.
 - Captures before/after snapshots and reports monotonic deltas. A counter decrease is reported as a reset and makes the result incomplete; negative deltas are never fabricated.
+- Treats `cpu.stat.local` as stable only when its availability is unchanged across both snapshots. Missing at both snapshots is an unavailable optional metric; appearing or disappearing mid-run makes the experiment incomplete.
+- Captures `cpu.max` before and after the worker interval. A quota/period change makes the result incomplete and both snapshots are reported, rather than attributing the interval to a single configuration.
 - Runs 1–16 bounded CPU workers for a positive duration up to 30 seconds (default: one worker for two seconds), with timeout and child cleanup.
 - Never writes or resets cgroup control files or counters.
 
@@ -32,10 +34,16 @@ python benchmarks/probe_od010_cgroup_cpu.py --workers 4 --duration-seconds 3
 - The path resolver proves that the harness is in the resolved cgroup leaf, but cannot prove the leaf is exclusive or free of unrelated workloads. The operator must use a dedicated disposable leaf; output explicitly says exclusivity is not verifiable.
 - Counter deltas are only meaningful for a stable cgroup whose counters were not reset or recreated between snapshots.
 - A missing controller/file, unresolved leaf, parse failure, or counter decrease must not be interpreted as zero usage or zero throttling.
+- Optional `cpu.stat.local` absence is non-fatal only when absent in both snapshots. A mid-run availability transition is an attribution gap and marks the experiment incomplete.
+- The reported `cpu.max` is a before/after configuration pair. If it changes during the interval, the probe marks the result incomplete; it does not silently label the whole interval with the pre-run quota.
 
 ## Regression coverage
 
 `tests/test_od010_cgroup_cpu.py` covers known/future `cpu.stat` fields, optional `cpu.stat.local` scope, duplicate/missing/malformed/negative values, unlimited and fractional `cpu.max` quotas, invalid quota/period values, monotonic deltas, and counter resets. These are deterministic parser tests; they do not simulate a kernel controller or prove live cgroup attribution.
+
+## Regression coverage
+
+The follow-up tests also cover `cpu.stat.local` absent at both snapshots, appearing/disappearing between snapshots, monotonic deltas and counter resets. A separate quota-stability assertion verifies that before/after `cpu.max` snapshots must match for a completed experiment.
 
 ## Limits and next gate
 
