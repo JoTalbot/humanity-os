@@ -422,7 +422,8 @@ async function downloadExtractedDocumentText(doc){
   if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch||authSessionGeneration!==sessionGeneration)return;
   const candidate=String(doc.filename||"document").split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g,"_").trim();
   const base=candidate&&candidate!=="."&&candidate!==".."?candidate:"document";
-  const safeFilename=base.replace(/\.[^.]*$/,"")+".extracted.txt";
+  const stem=base.replace(/\.[^.]*$/,"").trim();
+  const safeFilename=(stem&&stem!=="."&&stem!==".."?stem:"document")+".extracted.txt";
   const url=URL.createObjectURL(new Blob([textContent],{type:"text/plain;charset=utf-8"}));
   const link=document.createElement("a");
   link.href=url;link.download=safeFilename;link.hidden=true;
