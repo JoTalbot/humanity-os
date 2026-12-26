@@ -809,7 +809,10 @@ $("#agent-form").addEventListener("submit",async event=>{
   await loadAgentRuns();
  }catch(error){notify(error.message,true);}
 });
-$("#agent-run-query").addEventListener("input",renderAgentRuns);\n$("#agent-run-status").addEventListener("change",renderAgentRuns);\n$("#clear-agent-run-filters").addEventListener("click",()=>{$("#agent-run-query").value="";$("#agent-run-status").value="all";renderAgentRuns();$("#agent-run-query").focus();});\n$("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
+$("#agent-run-query").addEventListener("input",renderAgentRuns);
+$("#agent-run-status").addEventListener("change",renderAgentRuns);
+$("#clear-agent-run-filters").addEventListener("click",()=>{$("#agent-run-query").value="";$("#agent-run-status").value="all";renderAgentRuns();$("#agent-run-query").focus();});
+$("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
 $("#proposal-status-filter").addEventListener("change",()=>{proposalCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
 $("#memory-status-filter").addEventListener("change",()=>{memoryCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
