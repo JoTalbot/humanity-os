@@ -93,7 +93,7 @@ def run_one(
     except threading.BrokenBarrierError:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "elapsed_ms": 0, "error_tail": "concurrency start barrier broken"}
-    except (OSError, ValueError, UnicodeError, IndexError) as exc:
+    except (OSError, ValueError, UnicodeError, IndexError, RecursionError) as exc:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "elapsed_ms": 0, "error_tail": f"harness error: {exc}"}
     finally:
