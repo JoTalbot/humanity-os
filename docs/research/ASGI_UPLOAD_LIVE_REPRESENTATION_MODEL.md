@@ -9,6 +9,7 @@ How many payload bytes can be simultaneously represented during the current bina
 ## Source facts inspected on main
 
 - `src/humanity_os/app.py` streams request parts into `body: list[bytes]`, counts their lengths, and calls `b"".join(body)` after enforcing `MAX_SOURCE_BYTES`.
+- The route does not enforce a maximum size for an individual ASGI stream part. The 64 KiB value in this model is an explicit assumption for a conditional chunk-count estimate, not an ASGI/Uvicorn guarantee or application limit.
 - `src/humanity_os/documents.py` receives the joined `bytes` object and evaluates `base64.b64encode(data).decode("ascii")` for the `document_sources.source_bytes_base64` insert.
 - The route's `body` list remains live while the awaited/synchronous `create_binary` call executes. Thus the original chunks can coexist with the joined body and later encoded representations.
 
@@ -25,7 +26,7 @@ For the 10 MiB source limit, the arithmetic model gives:
 - Join phase payload-only live bytes: 20 MiB.
 - Base64 conversion phase payload-only live bytes: 48,933,552 bytes (about 46.67 MiB).
 
-The script `benchmarks/model_asgi_upload_live_bytes.py` makes this calculation reproducible and exposes the assumed maximum ASGI chunk size for a chunk-count upper bound.
+The script `benchmarks/model_asgi_upload_live_bytes.py` makes this calculation reproducible. Its chunk-count field is explicitly conditional on every yielded part being no larger than the supplied `--chunk-bytes` assumption; it is not an upper bound guaranteed by the current route.
 
 ## Interpretation limits
 
