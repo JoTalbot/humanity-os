@@ -489,3 +489,28 @@ variants, or cross-resource relationships. T4 remains in progress. Preserve
 the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled
 collaborator access. Automated axe results are not manual WCAG 2.2 AA
 conformance certification; manual review remains deferred.
+
+
+## DocumentStore — damaged authorship migration marker
+
+DocumentStore operations must validate the exact version-5
+`resource_authorship_registry` migration marker, not merely the presence of
+the `resource_authorship` table. A renamed/missing marker in a database with
+workspace migration evidence is an integrity failure even when the table
+still exists. Preserve legacy owner-only behavior only for a genuine
+pre-workspace database with no durable identity markers.
+
+The current-main follow-up on
+`agent-3/documentstore-marker-fail-closed-20261226` adds this validation to
+DocumentStore reads and writes. Binary document ingestion performs the same
+preflight before invoking the isolated parser and repeats the check inside
+the persistence transaction. The focused regression renames the v5 marker,
+checks denial across get/list/search/source retrieval/verification/delete/
+create, asserts that the binary parser is not invoked, and compares document
+and chunk rows before and after denial.
+
+This is branch-local implementation evidence only. It is not accepted until
+the exact final HEAD passes the full repository CI and receives independent
+review. It does not accept all DocumentStore paths, attachments, export/import,
+or the wider T4 matrix. Keep non-owner `/v1/*` access fail-closed, loopback-only
+networking, and collaborator access disabled.
