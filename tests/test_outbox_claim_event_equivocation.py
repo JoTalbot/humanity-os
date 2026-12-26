@@ -100,3 +100,41 @@ def test_bounded_probe_exercises_all_equivocation_dimensions() -> None:
         "exact_redelivery_idempotent": 1,
         "distinct_event_same_attempt_rejected": 1,
     }
+
+
+
+def test_malformed_runtime_types_fail_closed_before_hash_or_lookup() -> None:
+    malformed_events = (
+        MODULE.sample_envelope(event_id=[]),
+        MODULE.sample_envelope(attempt_id={}),
+        MODULE.sample_envelope(operation_id=None),
+        MODULE.sample_envelope(workspace_id=7),
+        MODULE.sample_envelope(payload_sha256=[]),
+        MODULE.sample_envelope(authorization_revision=False),
+        MODULE.sample_envelope(claim_token_digest=None),
+    )
+    for event in malformed_events:
+        ledger = MODULE.ClaimLedger()
+        before = (
+            dict(ledger.accepted_event_fingerprints),
+            dict(ledger.attempt_event_ids),
+            dict(ledger.attempt_envelopes),
+            dict(ledger.attempts),
+        )
+        assert ledger.claim(event) == "malformed"
+        after = (
+            ledger.accepted_event_fingerprints,
+            ledger.attempt_event_ids,
+            ledger.attempt_envelopes,
+            ledger.attempts,
+        )
+        assert after == before
+        assert ledger.rejected_claims == 1
+
+
+def test_non_envelope_input_fails_closed() -> None:
+    ledger = MODULE.ClaimLedger()
+    assert ledger.claim(None) == "malformed"  # type: ignore[arg-type]
+    assert not ledger.accepted_event_fingerprints
+    assert not ledger.attempt_event_ids
+    assert not ledger.attempts
