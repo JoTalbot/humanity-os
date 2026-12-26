@@ -56,3 +56,23 @@ after repeatable read-side gains are measured on representative data and the
 write, storage, migration, and rollback costs are independently acceptable.
 No production schema, query, API, dependency, workflow, or runtime code is
 changed.
+
+## Isolated scratch observation
+
+An isolated Python scratch implementation equivalent to the probe was run on
+Python 3.13.5 / SQLite 3.46.1 with 100,000 synthetic rows, a 4 KiB page size,
+and ten repetitions. The median of the measured single-transaction insert
+times was 182.17 ms for the workspace-only index and 229.97 ms for the
+composite index (about 26.2% higher in this run). SQLite `dbstat` reported
+2,215,936 index bytes for the workspace-only index and 9,998,336 bytes for
+the composite index, a difference of 7,782,400 bytes (7.42 MiB) per 100,000
+rows. Total allocated database pages were 12,029,952 and 19,812,352 bytes,
+respectively.
+
+The query plan retained the expected read-side distinction: the workspace
+index required a temporary ORDER BY B-tree; the composite index did not.
+These are isolated in-memory scratch observations, not execution of the
+checked-in CLI, repository tests, concurrent-writer/WAL measurements,
+migration timing, or production data. They are directional evidence that
+the read-side gain has a meaningful index-footprint and insert-cost trade-off,
+not a production forecast or an adoption decision.
