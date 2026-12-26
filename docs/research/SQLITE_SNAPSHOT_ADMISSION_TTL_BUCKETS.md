@@ -170,3 +170,30 @@ global decrement to happen first and the principal update to miss. It then
 checks that the exception restores the reservation and global bucket exactly.
 This is a fail-closed response to a detected missing row; it does not provide
 automatic repair or prove recovery from arbitrary database corruption.
+
+
+## Explicit bucket-ledger reconciliation probe
+
+The prototype exposes `audit_consistency()` as a read-only, full-ledger
+integrity check. It derives expected global and per-principal expiry buckets
+from reservation rows, validates persisted storage types and positive bucket
+membership, then requires exact equality of every key and counter. It detects
+missing/extra buckets and plausible positive under-count or over-count drift
+that the bounded hot-path aggregate reader cannot distinguish from valid
+state.
+
+The audit deliberately does not repair counters. On mismatch it raises
+`corrupt_bucket_ledger` and leaves the database unchanged. This defines the
+research prototype's recovery boundary: admission and release remain
+transactionally bounded operations, while drift detection is an explicit
+maintenance/diagnostic scan over active reservation rows. A production design
+must choose and validate an operational policy (for example, periodic
+reconciliation plus fail-closed admission when the last successful audit is
+too old); this prototype does not implement scheduling, freshness enforcement,
+or automatic repair.
+
+Focused regressions inject both understated and overstated but still-positive
+row counters in global and principal buckets. They require detection and prove
+that the audit does not silently mutate the ledger. A consistent multi-principal
+case checks the audit summary. These tests have not been executed locally in
+the connector-only environment; exact-head CI is still required.
