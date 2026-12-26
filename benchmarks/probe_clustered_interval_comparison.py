@@ -33,7 +33,7 @@ def _beta_fraction(a: float, b: float, x: float) -> float:
         d = tiny
     d = 1.0 / d
     h = d
-    for m in range(1, 201):
+    for m in range(1, BETA_FRACTION_MAX_ITERATIONS + 1):
         m2 = 2 * m
         aa = m * (b - m) * x / ((qam + m2) * (a + m2))
         d = 1.0 + aa * d
@@ -83,7 +83,7 @@ def beta_quantile(probability: float, a: float, b: float) -> float:
     if probability == 1.0:
         return 1.0
     lower, upper = 0.0, 1.0
-    for _ in range(64):
+    for _ in range(BETA_QUANTILE_BISECTIONS):
         middle = (lower + upper) / 2.0
         if regularized_beta(middle, a, b) < probability:
             lower = middle
