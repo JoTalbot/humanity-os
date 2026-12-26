@@ -1,6 +1,8 @@
 """Focused regressions for the concurrent SQLite admission benchmark."""
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
 import benchmarks.benchmark_sqlite_expiry_bucket_contention as benchmark
@@ -42,6 +44,25 @@ def test_contention_benchmark_rejects_invalid_bounds(
 ) -> None:
     with pytest.raises(ValueError):
         run_case(workers=workers, operations=operations, timeout=timeout)
+
+
+@pytest.mark.parametrize(
+    ("error_code", "expected"),
+    [
+        (sqlite3.SQLITE_BUSY, True),
+        (sqlite3.SQLITE_BUSY | (2 << 8), True),
+        (sqlite3.SQLITE_LOCKED, False),
+        (None, False),
+    ],
+)
+def test_contention_benchmark_classifies_busy_by_sqlite_code(
+    error_code: int | None, expected: bool
+) -> None:
+    error = sqlite3.OperationalError("database is locked")
+    if error_code is not None:
+        error.sqlite_errorcode = error_code
+
+    assert benchmark._is_sqlite_busy(error) is expected
 
 
 def test_contention_benchmark_fails_on_unexpected_worker_errors(monkeypatch) -> None:
