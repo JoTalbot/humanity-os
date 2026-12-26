@@ -82,12 +82,15 @@ def run_variant(rows: int, private_every: int, repeats: int, covering: bool) -> 
         raise ValueError("repeats must be a positive integer")
     connection = build_database(rows, private_every, covering)
     try:
+        workspace_count = connection.execute(
+            "SELECT COUNT(*) FROM documents WHERE workspace_id = ?", (WORKSPACE,)
+        ).fetchone()[0]
+        offset = max(0, (workspace_count * 9) // 10)
         cursor = connection.execute(
             "SELECT created_at, id FROM documents WHERE workspace_id = ? "
             "ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET ?",
-            (WORKSPACE, max(0, rows // 10 * 9)),
+            (WORKSPACE, offset),
         ).fetchone()
-        # Use a real deep cursor from the selected workspace, not a fabricated key.
         if cursor is None:
             raise ValueError("fixture produced no cursor")
         params = (WORKSPACE, cursor[0], cursor[1], PRINCIPAL, PAGE_SIZE)
