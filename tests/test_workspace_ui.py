@@ -528,7 +528,13 @@ def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path
     assert '$("#document-library-sort").addEventListener("change",renderDocumentLibrary)' in script
     assert 'if(sort==="name-asc")filtered.sort(byName)' in script
     assert 'else if(sort==="text-desc")filtered.sort' in script
-    assert "up to 50 most recent" in script
+    assert "up to 50 most recent" not in script
+    assert "documentPageCursorStack" in script
+    assert 'params.set("cursor",cursor)' in script
+    assert 'id="document-library-prev"' in html
+    assert 'id="document-library-next"' in html
+    assert 'id="document-library-page"' in html
+    assert 'documentPageCursorStack=[null];documentNextCursor=null;' in script
     browser_audit = (
         Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
     ).read_text(encoding="utf-8")
