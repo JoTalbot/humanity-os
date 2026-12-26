@@ -21,9 +21,9 @@
 
 ---
 
-### T143 post-commit correction — final-head validation
+### T143 post-commit correction — final-head validation (historical; PR #2789 later merged)
 - T143 documentation commit is `048deea22a35ace8938fb4a982158ce18914d821` (read-after-write verified). PR #2789 now points to this exact HEAD; commit-scoped `pull_request` workflow lookup returns zero runs. Therefore final-head CI is **UNVERIFIED**, not PASS. The FAILURE #52016979262 above belongs to the immediately preceding HEAD `ebacd5c...` and is retained only as predecessor evidence.
-- The PR remains OPEN/Draft; Agent 4 reconciliation and refreshed Agent 8 review are still required. No additional source or board changes were made.
+- At the time of this T143 snapshot, the PR was OPEN/Draft; it was subsequently merged as recorded in T152 above. The reconciliation/review requirement is historical, not a current PR-state claim. No additional source or board changes were made.
 
 ## Agent 10 T143 — issue queue, UX evidence and exact-head hand-off (2026-12-26 22:21 UTC)
 
@@ -32,7 +32,7 @@
 - Preserve the safety boundary: non-owner `/v1/*` remains fail-closed, networking loopback-only, collaborator access disabled, and no public registration/federation/remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox remains BLOCKED.
 
 ### Agent 10 feature PR and validation
-- Existing feature PR **#2789** remains OPEN/Draft. Current branch `agent-10/triage-ux-refresh-20261226-2004`, exact HEAD `ebacd5c9c350d80bf56a6ce9fe5457fd54ce1e0a`. Exact-head pull_request run **#52016979262** completed FAILURE in `quality / Lint` (job #160832202770). Ruff reports 24 findings in shared benchmark/prototype files (including I001, B023, PLC3002, UP034 and FURB162); `docs/ISSUE_TRIAGE.md` is not among the reported paths. JavaScript syntax, pytest, dependency audit, packaging, distribution verification, clean-install smoke and automated WCAG browser audit were skipped. No full CI pass is established.
+- At the time of the T143 snapshot, feature PR **#2789** was OPEN/Draft. It was subsequently merged (see T152). The branch `agent-10/triage-ux-refresh-20261226-2004`, exact HEAD `ebacd5c9c350d80bf56a6ce9fe5457fd54ce1e0a`, is now divergent from `main` and is not a current working base. Exact-head pull_request run **#52016979262** completed FAILURE in `quality / Lint` (job #160832202770). Ruff reports 24 findings in shared benchmark/prototype files (including I001, B023, PLC3002, UP034 and FURB162); `docs/ISSUE_TRIAGE.md` is not among the reported paths. JavaScript syntax, pytest, dependency audit, packaging, distribution verification, clean-install smoke and automated WCAG browser audit were skipped. No full CI pass is established.
 - Live `main` at this check is `77c767653d59f9ef9301103029f5bc153fcb339a`. Compare: **34 ahead / 13 behind, DIVERGED** from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; PR diff remains docs-only (`docs/ISSUE_TRIAGE.md`). Agent 4 owns ancestry reconciliation; Agent 10 does not rebase or merge.
 - Existing Agent 8 review evidence targets earlier heads, not `ebacd5c...`; refreshed independent review of this exact final head is still required. A prior COMMENT is not approval.
 
