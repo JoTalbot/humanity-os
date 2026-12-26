@@ -1032,8 +1032,11 @@ async function verifyAgentRunFilters() {
     const choices = page.locator("#workspace-choice");
     const workspaceIds = await choices.locator("option").evaluateAll(options => options.map(option => option.value));
     if (!workspaceIds.length) throw new Error("Workspace re-selection offered no active memberships.");
-    selectedAlternateWorkspace = workspaceIds.length > 1;
-    await choices.selectOption(workspaceIds[selectedAlternateWorkspace ? 1 : 0]);
+    const alternateWorkspaceId = initialWorkspaceId
+      ? workspaceIds.find(id => id !== initialWorkspaceId)
+      : null;
+    selectedAlternateWorkspace = Boolean(alternateWorkspaceId);
+    await choices.selectOption(alternateWorkspaceId || workspaceIds[0]);
     await page.locator("#workspace-select-form button[type='submit']").click();
   }
   await page.locator("#workspace-view").waitFor({ state: "visible" });
