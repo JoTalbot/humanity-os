@@ -129,6 +129,8 @@ def test_exact_receipt_requires_matching_immutable_envelope_digest(
             **{
                 **evidence.__dict__,
                 "result": "exact_receipt",
+                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
+                "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
                 "observed_receipt_sha256": "a" * 64,
             }
         )
@@ -194,6 +196,8 @@ def test_exact_receipt_digest_mismatch_or_absence_never_reconciles(
             **{
                 **evidence.__dict__,
                 "result": "exact_receipt",
+                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
+                "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
                 "observed_receipt_sha256": observed,
             }
         )
@@ -210,6 +214,8 @@ def test_exact_receipt_rejects_malformed_digest(evidence: LookupEvidence) -> Non
                 **{
                     **evidence.__dict__,
                     "result": "exact_receipt",
+                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
+                "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
                     "observed_receipt_sha256": "not-a-digest",
                 }
             )
