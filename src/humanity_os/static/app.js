@@ -3,8 +3,8 @@
 let csrfToken = null;
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
-let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -40,6 +40,7 @@ document.addEventListener("keydown",handleNotesSearchShortcut);
 function element(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
 function itemCard(title,copy,meta){const card=element("article","item");card.append(element("h4","item-title",title||"Untitled"));if(copy)card.append(element("p","item-copy",copy));if(meta)card.append(element("div","item-meta",meta));return card;}
 function actionButton(label,action,danger=false){const button=element("button","button "+(danger?"button-danger":"button-secondary"),label);button.type="button";button.addEventListener("click",action);return button;}
+function clearDocumentSourceViewer(){const viewer=$("#document-source-view");if(viewer)viewer.classList.add("hidden");const title=$("#source-view-title");if(title)title.textContent="";const meta=$("#source-view-meta");if(meta)meta.textContent="";const chunks=$("#document-source-chunks");if(chunks)chunks.replaceChildren();}
 function installPasswordVisibilityControls(){
  document.querySelectorAll('input[type="password"]').forEach((input,index)=>{
   if(!input.id)input.id="password-field-"+(index+1);
@@ -302,8 +303,14 @@ function describeSourceLocator(locator){
  return "Source locator";
 }
 async function openDocumentSource(documentId,selectedChunkId=null){
+ const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
+ const requestId=++documentSourceLoadGeneration;
+ const isCurrent=()=>requestId===documentSourceLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch;
+ clearDocumentSourceViewer();
  try{
   const doc=await api("/v1/documents/"+encodeURIComponent(documentId));
+  if(!isCurrent())return;
   const viewer=$("#document-source-view");
   $("#source-view-title").textContent=doc.filename;
   const source=doc.source||{};
@@ -324,13 +331,14 @@ async function openDocumentSource(documentId,selectedChunkId=null){
    card.append(actionButton("Copy passage & source",()=>copySourcePassage(chunk,doc,matches)));
    return card;
   });
+  if(!isCurrent()){clearDocumentSourceViewer();return;}
   viewer.classList.remove("hidden");
   viewer.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
   if(selectedChunkId){
    const selected=document.getElementById("source-chunk-"+selectedChunkId);
    if(selected){selected.scrollIntoView({behavior:"auto",block:"center"});selected.querySelector("pre")?.focus({preventScroll:true});}
   }
- }catch(error){notify(error.message,true);}
+ }catch(error){if(isCurrent())notify(error.message,true);}
 }
 async function copySourcePassage(chunk,doc,locators){
  const sourceDetails="Source: "+doc.filename+" · document "+doc.id+" · SHA-256 "+doc.content_hash+" · characters "+chunk.start_offset+"–"+chunk.end_offset;
@@ -344,7 +352,9 @@ async function copySourcePassage(chunk,doc,locators){
 function sourceAction(documentId,chunkId){
  return actionButton("Open source passage",()=>openDocumentSource(documentId,chunkId));
 }
-async function loadDocuments(){const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewDocumentsLoadGeneration;let result;try{result=await api("/v1/documents?limit=50");}catch(error){if(requestId===overviewDocumentsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}if(requestId!==overviewDocumentsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;const items=result.items||[];$("#document-count").textContent=String(items.length);renderList($("#overview-documents"),items.slice(0,4),"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type);card.append(actionButton("Open source",()=>{setActiveWorkspaceTab("documents");openDocumentSource(doc.id);}));return card;});renderList($("#documents-list"),items,"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type+" · SHA-256 "+doc.content_hash);const actions=element("div","item-actions");actions.append(actionButton("Open source",()=>openDocumentSource(doc.id)));actions.append(actionButton("Delete document",async()=>{if(!window.confirm("Delete this document and its original file? Linked memory will remain, but its source citations will be detached and recorded in memory history."))return;try{await api("/v1/documents/"+encodeURIComponent(doc.id)+"?detach_memory_sources=true",{method:"DELETE"});notify("Document and original source deleted. Linked memory provenance detached.");$("#document-source-view").classList.add("hidden");await loadDocuments();}catch(error){notify(error.message,true);}},true));card.append(actions);return card;});}
+let documentLibraryItems=[];
+function renderDocumentLibrary(){const query=$("#document-library-query").value.trim().toLocaleLowerCase();const type=$("#document-library-type").value;const filtered=documentLibraryItems.filter(doc=>{const filename=String(doc.filename||"").toLocaleLowerCase();const matchesName=!query||filename.includes(query);const lower=filename;const matchesType=type==="all"||(type==="pdf"&&lower.endsWith(".pdf"))||(type==="docx"&&lower.endsWith(".docx"))||(type==="text"&&(/\.(txt|md|markdown)$/i.test(lower)));return matchesName&&matchesType;});$("#document-library-count").textContent=filtered.length+" of "+documentLibraryItems.length+" loaded documents shown (up to 50 most recent).";renderList($("#documents-list"),filtered,documentLibraryItems.length?"No documents match these filters.":"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type+" · SHA-256 "+doc.content_hash);const actions=element("div","item-actions");actions.append(actionButton("Open source",()=>openDocumentSource(doc.id)));actions.append(actionButton("Delete document",async()=>{if(!window.confirm("Delete this document and its original file? Linked memory will remain, but its source citations will be detached and recorded in memory history."))return;try{await api("/v1/documents/"+encodeURIComponent(doc.id)+"?detach_memory_sources=true",{method:"DELETE"});notify("Document and original source deleted. Linked memory provenance detached.");$("#document-source-view").classList.add("hidden");await loadDocuments();}catch(error){notify(error.message,true);}},true));card.append(actions);return card;});}
+async function loadDocuments(){const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewDocumentsLoadGeneration;let result;try{result=await api("/v1/documents?limit=50");}catch(error){if(requestId===overviewDocumentsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}if(requestId!==overviewDocumentsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;const items=result.items||[];$("#document-count").textContent=String(items.length);renderList($("#overview-documents"),items.slice(0,4),"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type);card.append(actionButton("Open source",()=>{setActiveWorkspaceTab("documents");openDocumentSource(doc.id);}));return card;});documentLibraryItems=items;renderDocumentLibrary();}
 async function loadModelCapabilities(){
  const capabilities=await api("/v1/models/capabilities");
  const configured=capabilities.provider_configured;
@@ -622,6 +632,8 @@ $("#answer-form").addEventListener("submit",async event=>{
  }catch(error){notify(error.message,true);}
 });
 $("#close-source-view").addEventListener("click",()=>{$("#document-source-view").classList.add("hidden");$("#refresh-documents").focus();});
+$("#document-library-query").addEventListener("input",renderDocumentLibrary);
+$("#document-library-type").addEventListener("change",renderDocumentLibrary);
 $("#refresh-documents").addEventListener("click",()=>loadDocuments().catch(error=>notify(error.message,true)));
 $("#agent-profile").addEventListener("change",()=>loadAgentTools().catch(error=>notify(error.message,true)));
 $("#agent-tool").addEventListener("change",async()=>{

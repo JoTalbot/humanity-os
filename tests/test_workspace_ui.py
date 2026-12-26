@@ -467,5 +467,52 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert 'renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet."' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
     assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
-    assert 'workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;' in script
+    assert 'workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
+
+
+
+def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="document-library-query"' in html
+    assert 'id="document-library-type"' in html
+    assert '<option value="pdf">PDF</option>' in html
+    assert '<option value="docx">DOCX</option>' in html
+    assert '<option value="text">TXT / Markdown</option>' in html
+    assert 'id="document-library-count"' in html
+    assert "function renderDocumentLibrary()" in script
+    assert "documentLibraryItems.filter" in script
+    assert '$("#document-library-query").addEventListener("input"' in script
+    assert '$("#document-library-type").addEventListener("change"' in script
+    assert "up to 50 most recent" in script
+    browser_audit = (
+        Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
+    ).read_text(encoding="utf-8")
+    assert "async function verifyDocumentLibraryFilters()" in browser_audit
+    assert "await verifyDocumentLibraryFilters();" in browser_audit
+
+
+def test_document_source_viewer_is_cleared_and_pending_loads_invalidated_on_workspace_change(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    assert "let documentSourceLoadGeneration=0;" in script
+    assert "function clearDocumentSourceViewer()" in script
+    assert 'documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
+    assert "const workspaceId=selectedWorkspaceId;" in script
+    assert "const workspaceEpoch=workspaceSelectionEpoch;" in script
+    assert "requestId===documentSourceLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch" in script
+    assert "if(!isCurrent())return;" in script
+    assert "if(isCurrent())notify(error.message,true);" in script
+    browser_audit = (
+        Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
+    ).read_text(encoding="utf-8")
+    assert "async function verifyDocumentSourceWorkspaceInvalidation()" in browser_audit
+    assert "await verifyDocumentSourceWorkspaceInvalidation();" in browser_audit

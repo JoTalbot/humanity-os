@@ -937,6 +937,47 @@ async function verifyNotesHistoryFilter() {
   console.log("Browser Notes revision-history filter regression passed: revision number, actor, timestamp, snapshot title/content, change reason, empty state, and reset.");
 }
 
+
+async function verifyDocumentLibraryFilters() {
+  let documentListRequests = 0;
+  const fixtures = [
+    { id: "filter-alpha-pdf", filename: "Alpha-Report.PDF", character_count: 120, chunk_count: 2, media_type: "application/pdf", content_hash: "a".repeat(64) },
+    { id: "filter-beta-docx", filename: "Beta-Research.docx", character_count: 240, chunk_count: 3, media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", content_hash: "b".repeat(64) },
+    { id: "filter-gamma-md", filename: "Gamma-Notes.md", character_count: 80, chunk_count: 1, media_type: "text/markdown", content_hash: "c".repeat(64) },
+    { id: "filter-delta-txt", filename: "Delta-Log.txt", character_count: 60, chunk_count: 1, media_type: "text/plain", content_hash: "d".repeat(64) }
+  ];
+  await page.route("**/v1/documents?limit=50", async route => {
+    documentListRequests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
+  });
+  await page.locator('[data-tab="documents"]').click();
+  await page.locator("#documents-list").getByText("Alpha-Report.PDF", { exact: true }).waitFor();
+  const requestsAfterInitialLoad = documentListRequests;
+  if (requestsAfterInitialLoad !== 1) throw new Error("Opening the Documents tab did not issue exactly one library load.");
+  const query = page.locator("#document-library-query");
+  const type = page.locator("#document-library-type");
+  await query.fill("ALPHA");
+  await page.waitForFunction(() => document.querySelector("#document-library-count")?.textContent.startsWith("1 of 4"));
+  if (await page.locator("#documents-list article").count() !== 1) throw new Error("Filename filter did not match case-insensitively.");
+  await query.fill("");
+  await type.selectOption("pdf");
+  await page.waitForFunction(() => document.querySelector("#document-library-count")?.textContent.startsWith("1 of 4"));
+  if (await page.locator("#documents-list").getByText("Alpha-Report.PDF", { exact: true }).count() !== 1) throw new Error("PDF filter returned the wrong document.");
+  await type.selectOption("docx");
+  if (await page.locator("#documents-list").getByText("Beta-Research.docx", { exact: true }).count() !== 1) throw new Error("DOCX filter returned the wrong document.");
+  await type.selectOption("text");
+  if (await page.locator("#documents-list article").count() !== 2) throw new Error("TXT/Markdown filter did not include both supported text extensions.");
+  await query.fill("no-such-file");
+  await page.locator("#documents-list").getByText("No documents match these filters.", { exact: true }).waitFor();
+  if (await page.locator("#documents-list article").count() !== 0) throw new Error("Combined filename/type filters retained non-matching documents.");
+  await query.fill("");
+  await type.selectOption("all");
+  if (await page.locator("#documents-list article").count() !== 4) throw new Error("Resetting document filters did not restore the loaded library.");
+  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters unexpectedly issued a server request.");
+  await page.unroute("**/v1/documents?limit=50");
+  console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering.");
+}
+
 async function verifyNotesSearchRace() {
   await page.locator('[data-tab="notes"]').click();
   await page.waitForFunction(() => document.querySelector("#notes-page")?.textContent === "Page 1");
@@ -1119,6 +1160,72 @@ async function verifyNotesBulkExport() {
   console.log("Browser Notes bulk-export regression passed: filtered two-page export, exact note content/metadata, repeated-cursor, malformed-page, and later-page failure and workspace-reselection/no-download cases.");
 }
 
+async function verifyDocumentSourceWorkspaceInvalidation() {
+  const fixture = {
+    items: [{
+      id: "source-race-doc", filename: "Private-Workspace-Source.pdf",
+      character_count: 48, chunk_count: 1, media_type: "application/pdf",
+      content_hash: "e".repeat(64)
+    }]
+  };
+  await page.route("**/v1/documents?limit=50", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(fixture)
+  }));
+  await page.locator('[data-tab="documents"]').click();
+  await page.locator("#documents-list").getByText("Private-Workspace-Source.pdf", { exact: true }).waitFor();
+
+  let releaseDetail;
+  let signalDetail;
+  const pendingDetail = new Promise(resolve => { releaseDetail = resolve; });
+  const detailStarted = new Promise(resolve => { signalDetail = resolve; });
+  await page.route("**/v1/documents/source-race-doc", async route => {
+    signalDetail();
+    await pendingDetail;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: "source-race-doc", filename: "Private-Workspace-Source.pdf",
+        media_type: "application/pdf", character_count: 48, content_hash: "e".repeat(64),
+        source: {}, chunks: [{
+          id: "source-race-chunk", ordinal: 0, start_offset: 0, end_offset: 48,
+          content: "PRIVATE SOURCE FROM THE PREVIOUS WORKSPACE"
+        }]
+      })
+    });
+  });
+  const staleResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/source-race-doc"
+  );
+  await page.locator("#documents-list").getByRole("button", { name: "Open source" }).click();
+  await detailStarted;
+  const viewer = page.locator("#document-source-view");
+  if (await viewer.isVisible()) throw new Error("A previous source viewer remained visible while a new source was loading.");
+
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  releaseDetail();
+  const staleResponse = await staleResponsePromise;
+  await staleResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if (await viewer.isVisible() ||
+      await page.locator("#source-view-title").textContent() !== "" ||
+      await page.getByText("PRIVATE SOURCE FROM THE PREVIOUS WORKSPACE", { exact: true }).count() !== 0) {
+    throw new Error("A delayed document source response repopulated private content after workspace invalidation.");
+  }
+  await page.unroute("**/v1/documents/source-race-doc");
+  await page.unroute("**/v1/documents?limit=50");
+
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  if (await page.locator("#workspace-select-view").isVisible()) {
+    await page.locator("#workspace-select-form button[type='submit']").click();
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  console.log("Browser document-source invalidation regression passed: delayed private source response cannot repopulate viewer after workspace selection is cleared.");
+}
+
 async function verifyBinaryDocumentUpload() {
   const input = page.locator("#document-binary-file");
   const button = page.locator("#upload-binary-document");
@@ -1178,6 +1285,8 @@ try {
   await verifyNotesSearchRace();
   await verifyNotesHistoryRace();
   await verifyNotesHistoryFilter();
+  await verifyDocumentLibraryFilters();
+  await verifyDocumentSourceWorkspaceInvalidation();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");

@@ -115,3 +115,8 @@ Notes revision-history requests are guarded by a monotonically increasing reques
 ## Overview recent activity
 
 The Overview dashboard shows up to four recent source documents and four recent local agent runs alongside the existing Notes and Memory review summaries. Document cards expose filename, media type, size and chunk count only; they do not render source text. Agent cards show profile/tool, run status, timestamp and run ID, not raw tool output. The section header links navigate to Documents and Agents, and each document card can open its corresponding source record. The preview lists reuse the authenticated Documents and Agent Runs endpoints; they do not add network calls or background polling. Each preview request captures the selected workspace ID and selection epoch and ignores stale responses. Signing out invalidates pending preview requests and clears their rendered private summaries.
+
+
+## Document library filters
+
+The Documents library can be filtered immediately by filename and by file type (PDF, DOCX, or TXT/Markdown). Filtering is local to the current authenticated library response and does not issue additional requests or change server-side search semantics. The count explicitly reports the filtered subset of the up-to-50 most recent loaded documents; use Refresh after uploads or deletions to reload that window. Filters do not persist across reloads or workspace changes. Changing workspaces also clears the open source viewer and invalidates pending source-detail requests, so passages from the previous workspace cannot remain visible or appear after a delayed response.
