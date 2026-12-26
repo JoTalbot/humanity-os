@@ -508,6 +508,13 @@ def test_run_one_classifies_invalid_child_output_and_process_launch_error(monkey
     assert failed["measurement_outcome"] == "process-launch-error"
     assert "synthetic executable missing" in failed["error_tail"]
 
+    def decode_error(command, **kwargs):
+        raise UnicodeDecodeError("utf-8", b"\\xff", 0, 1, "invalid byte")
+
+    monkeypatch.setattr(_MODULE.subprocess, "run", decode_error)
+    undecodable = _MODULE.run_one("python", "decode-error", b'{"x":1}', repeat=2)
+    assert undecodable["measurement_outcome"] == "child-output-decode-error"
+
 
 def test_concurrent_cpu_aggregation_classifies_missing_by_execution_stage():
     results = [
@@ -518,6 +525,7 @@ def test_concurrent_cpu_aggregation_classifies_missing_by_execution_stage():
         {"accepted": False, "measurement_outcome": "child-output-invalid"},
         {"accepted": False, "measurement_outcome": "process-launch-error"},
         {"accepted": False, "measurement_outcome": "future-unrecognized-value"},
+        {"accepted": False, "measurement_outcome": ["not", "hashable"]},
         {
             "accepted": True,
             "measurement_outcome": "child-completed",
@@ -537,6 +545,6 @@ def test_concurrent_cpu_aggregation_classifies_missing_by_execution_stage():
         "child-output-invalid": 1,
         "child-output-decode-error": 0,
         "process-launch-error": 1,
-        "outcome-unclassified": 1,
+        "outcome-unclassified": 2,
     }
-    assert sum(by_stage.values()) == telemetry["cpu_measurement_missing_count"] == 7
+    assert sum(by_stage.values()) == telemetry["cpu_measurement_missing_count"] == 8
