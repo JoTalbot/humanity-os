@@ -187,3 +187,20 @@ Agent 8's independent R316 review identified that the memory-probe smoke test ch
 This tests report consistency, not a memory threshold or the accuracy of the operating system/V8 memory accounting. The five-trial isolated-process design and its caveats remain unchanged. No benchmark runtime, production parser, Outbox, provider, delivery, or deployment behavior is changed.
 
 The repository pytest/Ruff and `--memory` experiment have not been executed in this connector-backed batch. Exact-final-head Actions must validate the final branch SHA; no CI pass is claimed.
+
+
+## Bounded memory workers and deterministic trial-order contract (R323, 2026-12-26)
+
+The isolated-process memory mode now gives every child process a 30-second wall-clock timeout. A stalled worker is terminated by Node's synchronous child-process timeout and reported with its decoder, trial index, timeout budget, and spawn error code/message instead of blocking the entire experiment indefinitely.
+
+The report includes `child_timeout_ms`. The focused pytest asserts the complete five-trial order (including the alternating rotations and reversals), rather than merely checking that five order entries exist. A dedicated `--memory-timeout-probe` path starts a deliberately long-lived child with a 25 ms timeout and requires the expected `ETIMEDOUT` result; this protects the timeout handling without waiting for the 30-second experiment budget.
+
+Run:
+
+```bash
+node benchmarks/probe_json_key_decoder.mjs --memory-timeout-probe
+pytest -q tests/test_json_key_decoder_probe.py
+node --expose-gc benchmarks/probe_json_key_decoder.mjs --memory
+```
+
+The timeout is a liveness guard, not a performance threshold. The memory experiment remains synthetic, sequential across isolated child processes, and subject to V8/OS snapshot limitations. It is not peak RSS, concurrent-load evidence, a production memory bound, or an adoption decision. No production parser/runtime/Outbox/provider/delivery behavior is changed.
