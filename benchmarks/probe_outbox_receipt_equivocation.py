@@ -109,7 +109,17 @@ class ReceiptEquivocationAdapter:
             return None
         if not isinstance(value, dict) or set(value) != self.FIELDS:
             return None
-        if canonical_json(value) != body or value.get("receipt_id") != receipt_id:
+        try:
+            canonical = canonical_json(value)
+        except UnicodeEncodeError:
+            # The signature authenticates these malformed bytes. Preserve the
+            # operation binding so reconciliation treats this as equivocation,
+            # rather than silently ignoring it as unauthenticated noise.
+            return {
+                "__malformed_authenticated_canonical_body__": True,
+                "operation_id": value.get("operation_id"),
+            }
+        if canonical != body or value.get("receipt_id") != receipt_id:
             return None
         return value
 
@@ -135,7 +145,15 @@ class ReceiptEquivocationAdapter:
         envelope_digest = digest(envelope)
         for row_id, body, signature in rows:
             value = self._decode(row_id, body, signature)
-            if value is None or value.get("operation_id") != stored_id:
+            if value is None:
+                continue
+            if value.get("__malformed_authenticated_canonical_body__") is True:
+                if value.get("operation_id") == stored_id:
+                    return Decision(
+                        "receipt_equivocation", True, False, authenticated_count + 1
+                    )
+                continue
+            if value.get("operation_id") != stored_id:
                 continue
             authenticated_count += 1
             if (value.get("idempotency_key") != stored_key
