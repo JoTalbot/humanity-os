@@ -51,3 +51,26 @@ The follow-up tests also cover `cpu.stat.local` absent at both snapshots, appear
 - No host cgroup was created or modified, no CPU worker experiment was run, and no RSS/throughput/latency/capacity result is claimed.
 - Exact-head CI, independent review, and a separately authorized experiment in a dedicated disposable cgroup are required before interpreting results.
 - No production quota, worker count, SLO, or capacity limit is recommended.
+
+
+## Per-cgroup CPU pressure (PSI) follow-up (R358)
+
+The probe now optionally snapshots the resolved leaf's `cpu.pressure` file.
+The parser requires the `some` line and accepts an optional `full` line;
+each line must contain exactly `avg10`, `avg60`, `avg300`, and integer
+`total` fields. Averages must be finite percentages in the inclusive
+0–100 range. Duplicate lines/fields, unknown fields, malformed values, and
+missing required `some` data fail closed.
+
+The before/after rolling averages are retained as snapshots and are not
+subtracted: they describe moving windows, not cumulative counters. Only
+monotonic `total` microsecond counters are differenced. Optional-file absence
+at both snapshots is reported as unavailable without fabricating zero; an
+availability or line-set change, or a counter decrease, marks the experiment
+incomplete. The PSI result is an independent signal from `cpu.stat` bandwidth
+throttling. It describes per-cgroup CPU runqueue pressure and does not identify
+a root cause or establish a production capacity/SLO threshold.
+
+The cgroup-v2 PSI interface and line semantics follow the Linux kernel
+documentation: https://docs.kernel.org/accounting/psi.html. No live cgroup
+experiment was run for this follow-up.
