@@ -552,7 +552,7 @@ function exportAgentRunsJson(){
   error_code:typeof run.error_code==="string"?run.error_code:null
  }));
  const payload={schema_version:1,exported_at:exportedAt.toISOString(),scope:"most_recent_loaded_runs",count:runs.length,runs};
- const blob=new Blob([JSON.stringify(payload,null,2)+"\\n"],{type:"application/json;charset=utf-8"});
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
  const url=URL.createObjectURL(blob);
  const link=element("a");
  link.href=url;
