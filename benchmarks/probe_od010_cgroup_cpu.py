@@ -129,7 +129,9 @@ def _current_leaf() -> tuple[Path | None, str]:
         return None, f"od010-telemetry-resolver-error:{type(exc).__name__}"
 
 
-def _read_snapshot(\n    leaf: Path,\n) -> tuple[dict[str, int], dict[str, Any], int | None]:
+def _read_snapshot(
+    leaf: Path,
+) -> tuple[dict[str, int], dict[str, Any], int | None]:
     stat = parse_cpu_stat((leaf / "cpu.stat").read_text(encoding="ascii"))
     if not _THROTTLING_KEYS.issubset(stat):
         raise ValueError("cpu.stat does not expose the required throttling counters")
