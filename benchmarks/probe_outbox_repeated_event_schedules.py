@@ -142,42 +142,46 @@ def run_probe() -> dict[str, object]:
 
     for schedule in unique_schedules():
         model = Model()
+        expiry_after_claim = False
         for event in schedule:
-            before_attempts = dict(model.attempts)
             model.apply(event)
-            totals["rejected_events"] += sum(model.rejected_events.values()) - totals.get("_rejected_seen", 0)
-            totals["_rejected_seen"] = sum(model.rejected_events.values())
-            if event == "expire" and before_attempts:
-                totals["expiry_after_claim_schedules"] += 0  # counted once below per schedule
-        if any(state in (AttemptState.CLAIMED, AttemptState.UNKNOWN,
-                         AttemptState.DELIVERED, AttemptState.FAILED)
-               for state in model.attempts.values()) and schedule.index("expire") > min(
-                   (schedule.index(e) for e in ("claim_1", "claim_2") if e in schedule),
-                   default=len(schedule),
-               ):
+            if event == "expire" and model.attempts:
+                expiry_after_claim = True
+        if expiry_after_claim:
             totals["expiry_after_claim_schedules"] += 1
         if 2 in model.attempts:
             totals["retry_attempt_schedules"] += 1
         if model.revoked and model.attempts:
             totals["revoked_after_claim_schedules"] += 1
-        key = ",".join(f"{attempt}:{state.value}" for attempt, state in sorted(model.attempts.items())) or "no_attempt"
+        key = ",".join(
+            f"{attempt}:{state.value}"
+            for attempt, state in sorted(model.attempts.items())
+        ) or "no_attempt"
         final_states[key] += 1
-        totals["idempotent_event_applications"] += sum(model.idempotent_events.values())
-        totals["accepted_event_applications"] += sum(model.accepted_events.values())
+        totals["idempotent_event_applications"] += sum(
+            model.idempotent_events.values()
+        )
+        totals["accepted_event_applications"] += sum(
+            model.accepted_events.values()
+        )
+        totals["rejected_event_applications"] += sum(
+            model.rejected_events.values()
+        )
         schedules += 1
 
     expected = expected_schedule_count()
     if schedules != expected:
-        raise AssertionError(f"enumerated {schedules} schedules, expected {expected}")
+        raise AssertionError(
+            f"enumerated {schedules} schedules, expected {expected}"
+        )
     return {
         "events": len(EVENTS),
         "unique_schedules": schedules,
         "expected_unique_schedules": expected,
         "final_state_count": len(final_states),
         "final_states": dict(final_states),
-        **{key: value for key, value in totals.items() if not key.startswith("_")},
+        **totals,
     }
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
