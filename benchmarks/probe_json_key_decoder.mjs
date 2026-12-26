@@ -5,6 +5,8 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+
+const MEMORY_CHILD_TIMEOUT_MS = 30_000;
 import { performance } from "node:perf_hooks";
 
 const JSON_LITERAL_RE = /(?:true|false|null)/y;
@@ -380,6 +382,26 @@ const decoderByName = new Map([
   ["manual", decodeJsonString],
   ["hybrid", hybridDecoder],
 ]);
+function spawnMemoryChild(args, timeoutMs = MEMORY_CHILD_TIMEOUT_MS) {
+  return spawnSync(process.execPath, args, {
+    encoding: "utf8",
+    maxBuffer: 1024 * 1024,
+    timeout: timeoutMs,
+  });
+}
+
+if (process.argv.includes("--memory-timeout-probe")) {
+  const child = spawnMemoryChild(["-e", "setTimeout(() => {}, 1000)"], 25);
+  if (child.error?.code !== "ETIMEDOUT") {
+    throw new Error("memory child timeout probe did not produce ETIMEDOUT");
+  }
+  process.stdout.write(JSON.stringify({
+    timeout_ms: 25,
+    error_code: child.error.code,
+    terminated: child.status !== 0,
+  }) + "\\n");
+  process.exit(0);
+}
 if (memoryWorker) {
   if (typeof global.gc !== "function") throw new Error("memory worker requires --expose-gc");
   const decoder = decoderByName.get(memoryWorker);
@@ -418,11 +440,17 @@ if (process.argv.includes("--memory")) {
     if (trial % 2 === 1) order.reverse();
     trialOrder.push(order);
     for (const name of order) {
-      const child = spawnSync(process.execPath, [
+      const child = spawnMemoryChild([
         "--expose-gc", process.argv[1], "--memory-worker", name,
-      ], { encoding: "utf8", maxBuffer: 1024 * 1024 });
-      if (child.status !== 0) {
-        throw new Error("memory child failed (" + name + ", trial " + trial + "): " + child.stderr);
+      ]);
+      if (child.error || child.status !== 0) {
+        const detail = child.error
+          ? (child.error.code || child.error.message)
+          : child.stderr.trim();
+        throw new Error(
+          "memory child failed (" + name + ", trial " + trial
+          + ", timeout " + MEMORY_CHILD_TIMEOUT_MS + "ms): " + detail,
+        );
       }
       byDecoder[name].push({ trial: trial + 1, ...JSON.parse(child.stdout) });
     }
@@ -453,6 +481,7 @@ if (process.argv.includes("--memory")) {
     object_member_count: 50000,
     trials_per_decoder: trials,
     processes: trials * names.length,
+    child_timeout_ms: MEMORY_CHILD_TIMEOUT_MS,
     trial_order: trialOrder,
     measurement: "one fresh Node/V8 child process per decoder per trial; explicit GC before baseline and after scan; root Set sampled while live",
     variants,
