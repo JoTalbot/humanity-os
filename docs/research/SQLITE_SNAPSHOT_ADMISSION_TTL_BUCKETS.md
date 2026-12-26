@@ -242,7 +242,7 @@ The default is four workers, 25 attempts per worker, and a 20 ms SQLite busy
 timeout. Tune `--workers`, `--operations`, and `--timeout` to explore
 contention/latency trade-offs. A busy outcome is reported separately rather
 than treated as a successful admission. Exact post-run accounting is a hard
-benchmark gate; unexpected errors or audit mismatches make the command fail.
+benchmark gate; unexpected errors or audit mismatches make the command fail. The JSON report separates `all_accounting_exact` from `benchmark_passed`: an exact ledger does not turn a run with unexpected worker errors into a passing benchmark.
 
 This is a same-host thread-contention experiment, not a multi-host or
 production workload. It measures concurrent reserve-only calls; it does not
