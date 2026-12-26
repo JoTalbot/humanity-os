@@ -79,18 +79,18 @@ class SQLiteExpiryBucketAdmission:
                 CREATE TABLE IF NOT EXISTS snapshot_bucket_reservations (
                     token TEXT PRIMARY KEY,
                     principal_id TEXT NOT NULL,
-                    rows INTEGER NOT NULL CHECK (rows >= 0),
-                    id_bytes INTEGER NOT NULL CHECK (id_bytes >= 0),
-                    expires_at INTEGER NOT NULL
+                    rows INTEGER NOT NULL CHECK (typeof(rows) = 'integer' AND rows >= 0),
+                    id_bytes INTEGER NOT NULL CHECK (typeof(id_bytes) = 'integer' AND id_bytes >= 0),
+                    expires_at INTEGER NOT NULL CHECK (typeof(expires_at) = 'integer' AND expires_at >= 0)
                 );
                 CREATE INDEX IF NOT EXISTS idx_snapshot_bucket_reservation_expiry
                     ON snapshot_bucket_reservations(expires_at);
                 CREATE TABLE IF NOT EXISTS snapshot_quota_buckets (
                     scope TEXT NOT NULL,
                     expires_at INTEGER NOT NULL,
-                    snapshots INTEGER NOT NULL CHECK (snapshots >= 0),
-                    rows INTEGER NOT NULL CHECK (rows >= 0),
-                    id_bytes INTEGER NOT NULL CHECK (id_bytes >= 0),
+                    snapshots INTEGER NOT NULL CHECK (typeof(snapshots) = 'integer' AND snapshots >= 0),
+                    rows INTEGER NOT NULL CHECK (typeof(rows) = 'integer' AND rows >= 0),
+                    id_bytes INTEGER NOT NULL CHECK (typeof(id_bytes) = 'integer' AND id_bytes >= 0),
                     PRIMARY KEY (scope, expires_at)
                 );
                 CREATE INDEX IF NOT EXISTS idx_snapshot_quota_bucket_expiry
@@ -101,7 +101,7 @@ class SQLiteExpiryBucketAdmission:
                 );
                 CREATE TABLE IF NOT EXISTS snapshot_bucket_clock (
                     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-                    last_now INTEGER NOT NULL
+                    last_now INTEGER NOT NULL CHECK (typeof(last_now) = 'integer' AND last_now >= 0)
                 );
                 """
             )
@@ -186,7 +186,10 @@ class SQLiteExpiryBucketAdmission:
             (scope,),
         ):
             for key in totals:
-                totals[key] += row[key]
+                value = row[key]
+                if type(value) is not int or value < 0:
+                    raise ValueError("corrupt_bucket_ledger")
+                totals[key] += value
         return totals
 
     @staticmethod
