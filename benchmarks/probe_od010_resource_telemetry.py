@@ -72,6 +72,18 @@ def run_one(
                     "accepted": False, "elapsed_ms": round(elapsed_ms, 3),
                     "error_tail": (result.stderr or result.stdout)[-500:]}
         child = json.loads(result.stdout.strip().splitlines()[-1])
+        if not isinstance(child, dict) or not isinstance(child.get("accepted"), bool):
+            return {
+                "runtime": runtime,
+                "case": case_id,
+                "repeat": repeat,
+                "accepted": False,
+                "elapsed_ms": round(elapsed_ms, 3),
+                "error_tail": (
+                    "harness protocol error: child output must be a JSON object "
+                    "with a boolean 'accepted' field"
+                ),
+            }
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": child["accepted"], "elapsed_ms": round(elapsed_ms, 3),
                 **child}
@@ -81,7 +93,7 @@ def run_one(
     except threading.BrokenBarrierError:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "elapsed_ms": 0, "error_tail": "concurrency start barrier broken"}
-    except (OSError, ValueError, UnicodeError, IndexError) as exc:
+    except (OSError, ValueError, UnicodeError, IndexError, RecursionError) as exc:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "elapsed_ms": 0, "error_tail": f"harness error: {exc}"}
     finally:
