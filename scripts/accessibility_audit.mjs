@@ -436,6 +436,7 @@ async function verifySourceClipboard() {
   await documentCard.getByRole("button", { name: "Open source" }).click();
   const sourceViewer = page.locator("#document-source-view");
   await sourceViewer.waitFor({ state: "visible" });
+  const copyReferenceButton = sourceViewer.getByRole("button", { name: "Copy document reference" });
   const copyButton = sourceViewer.getByRole("button", { name: "Copy passage & source" });
 
   await page.evaluate(() => {
@@ -444,6 +445,17 @@ async function verifySourceClipboard() {
       value: { writeText: async (value) => { window.__clipboardPayload = value; } }
     });
   });
+  await copyReferenceButton.click();
+  const copiedReference = await page.evaluate(() => window.__clipboardPayload);
+  if (!copiedReference || !copiedReference.includes(filename) ||
+      !copiedReference.includes(`Document ID: ${createdDocument.id}`) ||
+      !copiedReference.includes(`SHA-256: ${createdDocument.content_hash}`) ||
+      !copiedReference.includes(`Media type: ${createdDocument.media_type}`)) {
+    throw new Error("Document reference copy omitted stable identity or metadata.");
+  }
+  if (!(await page.locator("#status-message").innerText()).includes("Document reference copied.")) {
+    throw new Error("Document reference copy status was not announced.");
+  }
   await copyButton.click();
   const copied = await page.evaluate(() => window.__clipboardPayload);
   if (!createdDocument.content_hash) {
