@@ -90,7 +90,7 @@ async function downloadWorkspaceExport(){
 function downloadNoteRevisionAsMarkdown(revision){
  const snapshot=revision.snapshot||{};
  const title=snapshot.title||"Untitled";
- const filenameBase=title.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,80)||"knowledge-note";
+ const filenameBase=title.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}._-]+/gu,"-").replace(/^-+|-+$/g,"").slice(0,80)||"knowledge-note";
  const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
  const revisionNumber=Number(revision.revision);
  const safeRevision=Number.isSafeInteger(revisionNumber)&&revisionNumber>0?String(revisionNumber):"unknown";
