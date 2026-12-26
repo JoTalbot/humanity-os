@@ -287,7 +287,7 @@ def test_workspace_ui_supports_authenticated_pdf_docx_upload_and_opt_in_ocr(tmp_
     assert 'updateDocumentOcrAvailability' in script
     assert "Run OCR for scanned PDF pages (optional)" in html
     upload_handler = script.split('$("#upload-binary-document").addEventListener("click"', 1)[1].split('$("#document-search-form")', 1)[0]
-    assert "await loadDocuments()" in upload_handler
+    assert "await loadDocuments(true)" in upload_handler
     assert "Source file uploaded, but the document list could not be refreshed." in upload_handler
     assert "Use Refresh to try again." in upload_handler
 
@@ -528,7 +528,13 @@ def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path
     assert '$("#document-library-sort").addEventListener("change",renderDocumentLibrary)' in script
     assert 'if(sort==="name-asc")filtered.sort(byName)' in script
     assert 'else if(sort==="text-desc")filtered.sort' in script
-    assert "up to 50 most recent" in script
+    assert "up to 50 most recent" not in script
+    assert "documentPageCursorStack" in script
+    assert 'params.set("cursor",cursor)' in script
+    assert 'id="document-library-prev"' in html
+    assert 'id="document-library-next"' in html
+    assert 'id="document-library-page"' in html
+    assert 'documentPageCursorStack=[null];documentNextCursor=null;' in script
     browser_audit = (
         Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
     ).read_text(encoding="utf-8")
