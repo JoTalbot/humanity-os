@@ -27,6 +27,7 @@ def test_python_claim_fingerprints_match_golden_utf8_vectors() -> None:
     for vector in fixture["vectors"]:
         envelope = MODULE.ClaimEnvelope(**vector["envelope"])
         assert envelope.is_well_formed(), vector["name"]
+        assert 1 <= envelope.operation_version <= (2**53 - 1)
         canonical = envelope.canonical_bytes()
         assert canonical.decode("utf-8") == vector["canonical_json"], vector["name"]
         assert hashlib.sha256(canonical).hexdigest() == vector["sha256"], vector["name"]
