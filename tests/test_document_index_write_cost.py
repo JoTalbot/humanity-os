@@ -27,5 +27,8 @@ def test_document_index_write_cost_probe_reports_all_index_shapes(
     assert all(item["insert_ms"]["p50"] > 0 for item in report["variants"])
     assert all(item["database_bytes"] > 0 for item in report["variants"])
     composite, workspace = report["variants"][2], report["variants"][1]
-    if composite["secondary_index_bytes"] is not None and workspace["secondary_index_bytes"] is not None:
+    if (
+        composite["secondary_index_bytes"] is not None
+        and workspace["secondary_index_bytes"] is not None
+    ):
         assert composite["secondary_index_bytes"] > workspace["secondary_index_bytes"]
