@@ -4061,3 +4061,10 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 
 
 R322 Agent 5 follow-up: extended the existing R271 differential test with explicit Unicode scalar edge fixtures (DEL/C1, formatting and bidi controls, embedded U+FEFF, noncharacters, private-use scalar, regional-indicator flag, ZWJ emoji sequence, and U+10FFFF). Python and Node outputs are compared byte-for-byte at canonical JSON and SHA-256 levels. Updated the existing R271 research PR #2645; no second/status-only PR. Repository tests and exact-head CI remain unrun/unverified in this connector-only batch. Research-only; T2 remains BLOCKED; no production changes or merge.
+
+
+### R429 follow-up — browser-audit fixture route correction (2026-12-26)
+- Final-head CI run #52018468201 (`2c1407adeb479bff9d6f5424696a207f13b642af`) completed FAILURE only at the WCAG browser audit after Ruff, JS syntax, pytest, dependency audit, distribution build/verification, and both clean-install smoke tests passed.
+- Log diagnosis: `verifyDocumentSourceWorkspaceInvalidation` timed out waiting for `Private-Workspace-Source.pdf`. The browser fixture registered `**/v1/documents?limit=50`, while current `loadDocuments()` sends `limit=30`; the fixture therefore did not intercept the actual list request.
+- Corrected all 10 stale document-list fixture route/unroute patterns in `scripts/accessibility_audit.mjs` from `limit=50` to `limit=30` on this Agent 4 branch. Commit: `85f4593d92baf1a91014829ce66e258d4570ff05`. This is a test-fixture alignment, not a product-code change.
+- New exact-head CI and refreshed Agent 8 review are pending. PR #2793 remains Draft/HOLD; no merge. The branch remains 24 ahead / 5 behind main and diverged; reconciliation is still required after validation. No local tests were run.
