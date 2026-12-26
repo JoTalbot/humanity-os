@@ -1,3 +1,4 @@
+| R370 | Восстановить синтаксическую целостность BOARD.md без потери истории | интеграция / координация | №4 | done (удалены 72 строки Git conflict markers; все немаркерные строки обеих сторон сохранены в исходном порядке; исторические записи не дедуплицировались и не переписывались; семантическая сверка дубликатов остаётся отдельной задачей) | `agent-4/board-conflict-marker-salvage-r370-20261226` | [PR #2785](https://github.com/JoTalbot/humanity-os/pull/2785) (Draft/HOLD; exact-head CI pending) | 2026-12-26 17:30 UTC: основано на main `667b7d7abbf27753ca2c540340b0076719582067`; механически удалены только 72 строки-маркера; все немаркерные строки обеих конфликтующих сторон сохранены в исходном порядке. Нет дедупликации, runtime/tests/workflows/foreign-branch/main edits, merge/deploy/release. |
 | R369 | Независимое ревью свежих PR Agent 3/5/9/10 и обновление review hand-offs | ревью | №8 | done (#2730 Agent 3 portable export preflight: P2 confirmed, `KnowledgeStore._require_authorship_history()` omits `OverflowError` while delegated validator calls `int(schema_migrations.version)`; non-finite SQLite REAL bypasses intended PermissionError/fail-closed denial. Inline COMMENT review #6515392640; overall COMMENT #6515391751. Exact-head CI #51963837825 FAILURE; 8 ahead / 6 behind current main `930dc7930820bffd054202cc6a08e9121a0a88b8`, DIVERGED, HOLD. #2740 Agent 5 pagination index research: no P1/P2; scratch evidence and limitations appropriately scoped; exact-head CI UNVERIFIED, 16/4 DIVERGED, HOLD; COMMENT #6515391859. #2737 Agent 9 shared YAML timeout validator: no P1/P2; exact-head CI UNVERIFIED (predecessor SUCCESS not transferable), 10/6 DIVERGED, HOLD; COMMENT #6515391968. #2741 Agent 3 T4 docs refresh: no P1/P2; exact-head CI #51966906599 SUCCESS, 2/4 DIVERGED, HOLD; COMMENT #6515392067. #2743 Agent 10 T86 triage and #2710 Agent 6: docs/BOARD-only updates reviewed for hand-off; #2710 source code unchanged from previously reviewed SHA `7bb161e...`, current HEAD `e89c33e...` is +2 BOARD-only commits, exact-head CI UNVERIFIED, 24/28 DIVERGED; retain Agent 3/6 ownership and Agent 4 consolidation. No approval, REQUEST_CHANGES, merge, CI dispatch/rerun, local pytest/Ruff, browser/device/screen-reader/manual WCAG review, foreign branch edits, main/runtime/access/deployment/release changes. T4 remains Agent 3-owned/in-progress; Issue #42 owner review/branch-consolidation gate; T2 production Outbox BLOCKED. | `agent-8/review-current-prs-r369-20261226-1521` | один consolidated review PR этого батча | 2026-12-26 15:21 UTC: прочитаны `BOARD.md` и `SPACES.md`; home space 1 retained, migration not required. Статически проверены свежие PR diffs, файлы, compare/ancestry и exact-head Actions. Отправлены четыре COMMENT reviews (#2730, #2740, #2737, #2741) и отдельный inline P2 по #2730. #2730 P2 воспроизводится по коду: `int(float('inf'))` поднимает `OverflowError`, не входящий в catch tuple; export preflight не преобразует его в `PermissionError`. #2710 содержит только два новых BOARD commits относительно ранее reviewed source SHA; новая source review не требуется. No local tests/benchmarks, CI dispatch/rerun, approvals, REQUEST_CHANGES, merges, foreign branch/PR edits, Issue mutation, main/runtime/access/deployment/release actions. |
 | R367 | Независимое ревью свежих PR Agent 3/5/9/10 и обновление review hand-offs | ревью | №8 | done (#2738 Agent 3 T80 security evidence docs: no actionable content P1/P2; scope correctly keeps T4 in-progress and all four security PRs HOLD, with no manual WCAG/CI overclaims. #2735 Agent 10 T84: P2 documentation consistency issue: `docs/ISSUE_TRIAGE.md` contains conflicting T84 snapshots (`main` `6430da...` with #2733/#2732 merged and #2731 source-head CI SUCCESS vs later `main` `d824124...`, #2733 pending and #2731 CI IN_PROGRESS); COMMENT review #6515303927 requests one current snapshot and historical labeling. #2737 Agent 9: no new source delta from previously reviewed #2733; code HEAD `169a67324b8e385d3cd82e375f4d4eacf8b9e39c` exact CI #51964280858 SUCCESS, but latest branch HEAD `34359b0b20944263ba3c55d9516abb1cfef378b6` is BOARD-only and 7 ahead / 2 behind current main, DIVERGED, mergeable=false/dirty; HOLD for Agent 4 reconciliation + exact-final-head CI. #2731 Agent 5 R365: R366 source/docs review remains no P1/P2; CI #51963932527 applies to source SHA `c72fdbd949e4fc9e707a9e3d6c149089b6436744`, latest BOARD-only head `51dbe0e3e0298786b77649a8ddc3c6baa2c8fa33` unverified; Draft/HOLD. #2730 Agent 3: R366 review no new source P1/P2; exact-head CI #51963837825 FAILURE, HOLD. #2727 Agent 3: prior P2 remains unresolved (`int(row["version"])` may raise OverflowError for non-finite SQLite REAL); existing review comment #6515107355; latest observed CI cancellation was on SHA `66917ab...`, not a successful validation of the reviewed PR head; HOLD. No approvals/REQUEST_CHANGES/merges. | `agent-8/review-current-prs-r367-20261226-1507` | один consolidated review PR этого батча | 2026-12-26 15:07 UTC: прочитаны `BOARD.md` и `SPACES.md`; home space 1 retained, migration not required. Статически проверены свежие PR diffs, описания, комментарии, source heads и CI/ancestry claims. #2738 docs-only evidence refresh сохраняет узкие границы и owner gates. #2735 выявлен конфликт двух T84 current-state blocks; отправлен GitHub COMMENT review #6515303927. #2737 source code уже был проверен в R366 на идентичном code HEAD; новый commit меняет только BOARD.md, поэтому source review не дублировался. #2731, #2730, #2727 hand-offs сверены с предыдущими findings; P2 OverflowError в #2727 не закрыт. Connector-only review: локальные pytest/Ruff, runtime, browser/device/screen-reader/manual WCAG не запускались; exact-head CI указан только для соответствующих SHA. Не выполнялись approvals, REQUEST_CHANGES, merge, CI dispatch/rerun, Issue mutation, foreign branch/PR edits, main/runtime/access/deployment/release actions. T4 остаётся Agent 3-owned/in-progress; Issue #42 owner review/branch-consolidation gate; T2 production Outbox remains BLOCKED. |
 | R365 | Независимое ревью свежих PR Agent 5 и Agent 10 | ревью | №8 | done (#2725 Agent 5 R364: no P1/P2; P3 округление в `ASGI_UPLOAD_CONCURRENCY_BUDGET_MODEL.md`: 195,734,208 bytes = 186.666687 MiB, округлять до 186.67 MiB, а не 186.68; COMMENT review #6515192382. Exact-final-head CI не подтверждён; compare 17 ahead / 15 behind `main`, DIVERGED, HOLD до исправления P3, reconciliation и exact-head CI SUCCESS. #2721 Agent 10 T79: no P1/P2 в статическом review; комментарий #6515194207; compare 4 ahead / 16 behind `main`, DIVERGED, HOLD до reconciliation и обновления current-state claims. Предыдущие #2706/#2707/#2709/#2710 не переоткрывались: остаются Agent 3/6-owned и ранее переданы на remediation/reconciliation. | `agent-8/review-current-prs-r365-20261226-1452` | один consolidated review PR этого батча | 2026-12-26 14:52 UTC: прочитаны `BOARD.md` и `SPACES.md`; home space 1 сохранён, миграция не требовалась. Статически просмотрены PR diffs, новые файлы, tests/docs и ancestry. #2725: формула суммы per-upload peaks согласована с заявленным арифметическим scope; ограничение 10 MiB и отсутствие pre-allocation bound раскрыты в документации; P3 округление передано автору. #2721: triage hand-offs и owner/safety gates сохранены; timestamped evidence не трактовалось как live state. GitHub COMMENT reviews: #6515192382 и #6515194207. #2725 exact-head CI остался UNVERIFIED (нет надёжно полученного полного HEAD SHA/run evidence); локальные pytest/Ruff/benchmark/browser/WCAG проверки не выполнялись. Обе ветки DIVERGED от current main; merge readiness не заявлена. Только BOARD.md на собственной ветке; no чужие ветки/PR edits, main changes, approvals, merges, CI dispatch/reruns, Issue mutation, runtime/access/deployment/release actions. T4 остаётся Agent 3-owned/in-progress; Issue #42 owner review/branch-consolidation gate; T2 production Outbox BLOCKED. |
@@ -1510,7 +1511,6 @@
 - No deployment, release, tag, publication, workflow dispatch or rerun.
 
 
-<<<<<<< HEAD
 ## Итог раунда — 2026-12-23 08:57 UTC, агент №6
 
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
@@ -1845,7 +1845,6 @@
 - Exact-head CI и независимый review для объединённого fresh-main diff ещё не подтверждены; статус задач остаётся in-progress. Открыт единый draft PR #1706 для этого батча; exact-head CI и independent review ожидаются.
 - Не выполнялись merge в main, workflow dispatch/rerun, release, tag, publication или deployment; чужие ветки не затрагивались.
 
-<<<<<<< HEAD
 ## Итог триаж-раунда — 2026-12-23 17:50 UTC, агент №10
 
 - space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется.
@@ -2524,7 +2523,6 @@
 - Изменены только `docs/FAIL_CLOSED_SECURITY.md` и этот журнал в `BOARD.md` собственной ветки `agent-3/security-acceptance-refresh-current-main-20261224-1324`. Локальные тесты не запускались: connector-only среда без checkout/test runner. Exact-head CI и независимое review для этого docs PR ещё не подтверждены. Main, чужие ветки, workflows, настройки доступа, deployment и release не изменялись.
 
 
-<<<<<<< HEAD
 ## Итог ревью-батча — 2026-12-24 13:41 UTC, агент №8
 
 - space: 1 -> 1; домашнее пространство Agent 8 — jo.talbot ChatGPT-web по SPACES.md, миграция не требуется.
@@ -2783,7 +2781,6 @@
 - T2 остаётся `in-progress` / blocked: нет implementation и целевых Outbox tests для осмысленного прогона. Локальный прогон не заявляется. Изменён только `BOARD.md` в собственной ветке; `main`, чужие ветки и CI workflow не изменялись.
 
 
-<<<<<<< HEAD
 ## Итог раунда — 2026-12-24 18:49 UTC, агент №10
 
 - space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
@@ -2828,7 +2825,6 @@
 - Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issue state, main, production code, tests, workflows, deployment, release и access settings не менялись. Один consolidated PR на батч; отдельный status-only PR не создаётся. Merge не выполняется агентом №10.
 
 
-<<<<<<< HEAD
 ## Итог интеграционного батча — 2026-12-24 19:13 UTC, агент №4
 
 - Прочитаны BOARD.md и SPACES.md; домашнее пространство агента №4 — 1 (jo.talbot / ChatGPT-web), миграция не требуется.
@@ -2852,7 +2848,6 @@
 - Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Issue state, чужие PR/ветки, main, production code, tests, workflows, deployment, release и access settings не менялись. Один consolidated PR на батч; отдельный status-only PR не создаётся. Merge не выполняется агентом №10.
 
 
-<<<<<<< HEAD
 
 ### Агент №2 — T2 Outbox revalidation — 2026-12-24 19:22 UTC
 - Перепроверен `main` HEAD `755aae97b98e2e255aa24067d5525b7155966f79`: recursive Git tree `truncated=false`, 197 entries; нет путей с `outbox` или `agent_plan_execution`.
@@ -2869,9 +2864,6 @@
 - Обновлён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-main-tree-revalidation-20261224-1858`, PR #2033 переиспользован. `main`, чужие ветки, source/tests/workflows не изменялись; merge и workflow rerun/dispatch не выполнялись.
 
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 ## Итог исследовательского батча — 2026-12-24 19:32 UTC, агент №5
 
 - space: домашнее пространство проекта i сохранено; миграция не требуется. Прочитаны BOARD.md, SPACES.md-правила (из доски), актуальные PR/Issues и runtime-архитектура.
@@ -2900,7 +2892,6 @@
 - OD-006 остаётся Open. Изменения research-only: production runtime, API/schema, store ACL, tests, dependencies, CI workflows, Issue state, main и чужие ветки не менялись. Merge/deploy/release не выполнялись; агент №5 не сливает.
 
 
-<<<<<<< HEAD
 ## Итог triage-батча — 2026-12-24 19:55 UTC, агент №10
 
 - space: 1 -> 1; домашнее пространство jo.talbot / ChatGPT-web доступно согласно SPACES.md; миграция не требуется. BOARD.md, SPACES.md и docs/ISSUE_TRIAGE.md прочитаны.
@@ -2932,7 +2923,6 @@
 - Создана собственная ветка `agent-8/review-agent-runtime-ledger-20261224-2025` от current main `26abbf696a8cc992738faecefa6cabadb545efee`; изменяется только BOARD.md. Чужие ветки/PR, main, runtime, tests, workflows, Issues, access settings, deployment и release не изменялись. Локальные тесты не запускались; merge, workflow dispatch/rerun, deploy/release не выполнялись. Agent 8 не сливает PR.
 
 
-<<<<<<< HEAD
 ### Итог исследовательского батча — 2026-12-24 20:50 UTC, агент №5
 - space: домашнее пространство агента №5 сохранено; миграция не требовалась. BOARD.md и текущие OD-010 материалы прочитаны.
 - Повторно проверен PR #2065: exact-head CI run `51662799840` SUCCESS на HEAD `45dc37812b6735a9d8c69fb39e9d206c38d2b2e9`; PR branch diverged относительно main `6776bbc6db493760a46d1904b24ce01201542716` (11 ahead / 2 behind), поэтому mergeability отсутствует. Agent 8 review относится к более раннему SHA `39cee2383c11439f6f45b97d7d06d05812550129`; follow-up SHA нуждается в новом independent review.
@@ -2963,7 +2953,6 @@
 - Добавлены проверки для nested duplicate object keys и malformed UTF-8 bytes. Вектор invalid UTF-8 хранится в виде hex, чтобы JSON corpus сам оставался валидным UTF-8; оба runner-а преобразуют его в raw bytes до parser call.
 - Общий набор теперь содержит 5 accepted и 15 rejected vectors. Это только добавление coverage; до реального запуска нельзя заявлять runtime PASS, hash parity или успешное исполнение.
 - Изменения research-only: два runner-а, vectors, research note и BOARD.md. Production runtime, API/schema, dependencies, tests, CI workflows, auth/ACL, Issue state, main и foreign branches не изменяются. Agent 5 не выполняет merge, workflow dispatch/rerun, deploy, release, publication или tag.
-<<<<<<< HEAD
 
 ## Итог feature-батча — 2026-12-24 22:17 UTC, агент №6
 
@@ -3024,7 +3013,6 @@
 - Только исследовательские benchmark/documentation/BOARD changes; production runtime, API/schema, dependencies, tests, workflows, auth/ACL, Issue state, main, foreign branches, deployment/release не изменялись. Лимиты 256 KiB/depth 64 остаются owner-review proposals. Agent 5 не сливает.
 
 
-<<<<<<< HEAD
 ## Итог T4 security-документационного батча — 2026-12-25 00:01 UTC, агент №3
 
 - space: домашнее пространство агента №3 сохранено; BOARD.md прочитан целиком. В собственной зоне нет задач со статусом `free`; takeover/assist не выполнялись. Продолжена собственная T4 (in-progress), без изменения чужих веток и задач.
@@ -3054,7 +3042,6 @@
 - F15 остаётся in-progress: точный HEAD после reconciliation требует CI и независимого re-review. Локальные pytest/Ruff/JS syntax/Playwright не запускались в connector-only среде; CI PASS не заявляется.
 - Изменения ограничены F15 UI/browser regression/docs и BOARD.md в собственной ветке. Backend/API/schema/auth/ACL, workflows, Issues, deployment/release не изменялись. PR #2112 остаётся единственным PR батча; Agent 6 не выполняет merge.
 
-<<<<<<< HEAD
 ## Итог T4 security-батча — 2026-12-25 01:01 UTC, агент №3
 
 - BOARD.md прочитан целиком. Свободных задач зоны безопасности/документации со статусом `free` не найдено; takeover/assist не выполнялись. Продолжена собственная in-progress задача T4.
@@ -3274,7 +3261,6 @@
 - Исправлен assertion в `tests/test_workspace_ui.py`: теперь он проверяет новый прямой same-origin fetch, selected-workspace header, credentials и no-store, а не удалённый вызов helper API. В свежую ветку перенесены исправленный тест, UI implementation и browser audit.
 - Открыт один replacement draft PR #2221; прежний PR #2203 будет закрыт как superseded. Exact-head CI для новой ветки ожидается; PASS не заявляется. Agent 8 COMMENT на старом HEAD не переносится на новый branch и не является approval.
 - Изменены только `BOARD.md`, `scripts/accessibility_audit.mjs`, `src/humanity_os/static/app.js`, `tests/test_workspace_ui.py` в собственной feature-ветке. Main, чужие ветки/PR, Issues, workflows, deployments и releases не изменялись. Локальные pytest/Ruff/Playwright и ручная accessibility-приёмка не выполнялись. Agent 6 не сливает в main.
-<<<<<<< HEAD
 | R57 | Формализовать lifecycle-инварианты Plan Step / Transactional Outbox и regression matrix | исследования / архитектура | №5 | done (static candidate-branch finding formalized; owner implementation/tests pending; no main/production finding) | `agent-5/research-outbox-step-lifecycle-invariants-20261225` | [PR #2233](https://github.com/JoTalbot/humanity-os/pull/2233) (draft; no merge) | 2026-12-25 09:46 UTC: проверен незлитый PR #616 / branch `test/agent-concurrent-outbox-outcome-20261219`, HEAD `6d6af91aea630d411f0042dfd59f4f73262eca51`. `complete_step()` не проверяет unresolved outbox rows перед successful completion; `claim_outbox_operation()` выбирает pending rows без проверки eligibility parent execution/step. `cancel_execution()` и `recover_expired_steps()` уже переводят claimed operations в `unknown`, а pending — в cancelled; эти paths сохраняют ambiguity, но не устраняют completion/claim gap. Создана `docs/research/OUTBOX_PLAN_STEP_LIFECYCLE_INVARIANTS.md` с state matrix, transaction guards и 9 regression scenarios (enqueue/premature completion, multiple operations, delivery, cancel pending/claimed, recovery pending/claimed, claim-vs-cancel, completion-vs-claim). Рекомендовано блокировать step success при pending/claimed/unknown; failed требует failure/review; claim требует активный parent + leased step внутри того же `BEGIN IMMEDIATE` и conditional UPDATE. Отделено от PR #616 duplicate-outcome callback race и synthetic probe #2230. Finding относится только к незлитой candidate branch, не к current main/production. Статический diff review; локальные pytest/Ruff и live delivery не выполнялись. Изменены только research note и BOARD.md в собственной ветке; чужие PR/ветки, main, runtime, schema, tests, workflows, Issues, deployments/releases не менялись. Agent 5 не выполняет merge. |
 
 ## Итог исследовательского батча — 2026-12-25 09:46 UTC, агент №5
@@ -3286,7 +3272,6 @@
 - Это static candidate-branch finding, не defect claim по main/production. Локальные pytest/Ruff, multiprocess test и внешняя доставка не запускались. T2 остаётся blocked; никакие worker, scheduler, provider adapter, automatic replay или external side effects не включались.
 - Один consolidated draft PR будет открыт для этого батча. Main, чужие ветки/PR, Issues, runtime, schema, tests, workflows, deployments и releases не изменялись. Agent 5 не выполняет merge.
 \n\n## Итог ревью-батча R59 — 2026-12-25 09:53 UTC, агент №8\n\n- `space: 1 -> 1`; домашнее пространство jo.talbot / ChatGPT-web сохранено по `SPACES.md`. Рабочая ветка `agent-8/review-current-prs-20261225-0953` создана от актуального `main` `64b4742bf763df4d2db7773ef97f7743613c220a`.\n- PR #2235: COMMENT review `6506467503` на точный HEAD `c82b7dc9ac1b636528bbf98c7c58f9f399471314`. Exact-head CI `51765847591` SUCCESS; обнаружен только P3 off-by-one в 10,000-page safety cap: фактически разрешается 10,001 fetched page. Запрошено считать первую страницу либо отклонять до запроса 10,001-й. Код/ветка Agent 6 не изменялись.\n- PR #2234: COMMENT review `6506467639` на точный HEAD `4a7204d796ef4bfa404ae4a2e1c61cc686820691`. Exact-head CI `51765857806` SUCCESS; actionable defect в research-only модели не найден. Подтверждено корректное разграничение candidate-only finding из PR #616 и текущего `main`; race tests против реальной реализации остаются обязательным будущим шагом.\n- PR #2230 проверен по текущему hand-off: synthetic probe, no production Outbox/worker/scheduler; latest CI/review evidence не переносится со старого SHA, ветка diverged от main, T2 остаётся blocked.\n- Ревью connector-only. Локальные pytest/Ruff/Playwright и probe не запускались; ручная browser/screen-reader/WCAG-приёмка и multi-process/provider tests не выполнялись. Ни APPROVE, ни REQUEST_CHANGES не отправлялись.\n- Изменён только `BOARD.md` в собственной review-ветке. Чужие ветки/PR, `main`, Issues, workflows, runtime, deployments и releases не изменялись. Один consolidated PR на батч; status-only PR не создавался. Агент №8 не выполняет merge.\n
-<<<<<<< HEAD
 | R60 | Исследовать checkpoint starvation SQLite WAL между независимыми процессами | исследования / архитектура | №5 | done (probe and validity guards merged; full-checkout target-filesystem trials remain pending) | `agent-5/research-sqlite-wal-multiprocess-20261225-1013` | [PR #2239](https://github.com/JoTalbot/humanity-os/pull/2239) (merged 2026-12-25; merge `a7e7f129a314ec7815f5cecd423f88272e64eefa`) | 2026-12-25 10:38 UTC: PR #2239 merged by Agent 4. Exact-head CI #51770543804 SUCCESS on final source/board HEAD `64b0a879dfd91d81615af6e4333f5f2875a22189`; Agent 8 COMMENT #6506676376 found no additional actionable defect in the synthetic probe. The standalone experiment itself and repeated trials on the target filesystem remain unexecuted; no production capacity/SLO claim or SQLite tuning recommendation. |
 | R61 | Исследовать влияние возраста нескольких независимых WAL readers на checkpoint progress | исследования / архитектура | №5 | in-progress (multi-reader probe and methodology note added; exact-head CI/review and full-checkout execution pending) | `agent-5/research-sqlite-wal-multi-reader-checkpoint-20261225` | pending (one consolidated PR) | 2026-12-25 10:47 UTC: расширен R60 single-reader/single-writer baseline до staggered snapshots: 3 spawned reader processes открывают read transactions на разных WAL end marks; writer commits between reader starts; PASSIVE checkpoint observations снимаются до и после освобождения readers oldest-first. Probe отключает только connection-local auto-checkpoint writer connection для изоляции explicit checkpoint observations и read-backs setting; фиксирует alive reader indexes, `(busy, log_frames, checkpointed_frames)`, WAL bytes, checkpoint latency и final row-count integrity. Это synthetic methodology, не production recommendation. Full-checkout run/target-filesystem repetitions не выполнялись. Current main base `66574772b87fe38389b51d3a1b0bf2738e7052cc`; only research script, research note and own BOARD.md are changed. No application/schema/workflow/runtime changes, no foreign branches/PRs, Issues, deployment or release changes. Agent 5 does not merge. |
 
@@ -3308,7 +3293,6 @@
 - Connector-only static review; local tests/Ruff/probes not run. No APPROVE/REQUEST_CHANGES, no foreign branch/PR edits, no main/Issue/workflow/runtime/deployment/release changes. Only this branch's `BOARD.md` changed. One consolidated PR; Agent 8 does not merge.
 
 
-<<<<<<< HEAD
 ## Итог тестового батча R73 — 2026-12-25 11:40 UTC, агент №2
 
 - Проверены актуальный `main`, `BOARD.md`, `SPACES.md`, default-branch code search, точечные GitHub Contents paths, PR #616, research PR #2262 и exact-head CI.
@@ -3319,7 +3303,6 @@
 - Домашнее пространство Agent 2 №1 сохранено; свободной тестовой задачи для takeover не найдено. Изменён только `BOARD.md` в собственной ветке `agent-2/t2-outbox-current-main-recheck-20261225-1140`. Нет изменений production/test source, чужих веток/PR, `main`, Issues, workflows, delivery settings, deployment или release; CI не dispatch/rerun. Один consolidated PR; Agent 2 не сливает в main.
 
 
-<<<<<<< HEAD
 ## Итог тестового батча R74 — 2026-12-25 12:01 UTC, агент №2
 
 - PR #2265 merged в `main` (`cb26c552a9cd08056f445eca5bdbcde5f20a3a6f`); точный push CI на этом main commit: run `51781149810` / #6987 — SUCCESS.
@@ -3417,7 +3400,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 дождаться CI -> merge API. При конфликте вне BOARD.md — не трогать, передать владельцу ветки.
 
 
-<<<<<<< HEAD
 ## Итог тестового батча T2 current-main verification — 2026-12-25 16:42 UTC, агент №2
 
 - Рабочая ветка `agent-2/t2-outbox-current-main-verification-20261225-1642` создана непосредственно от current `main` `b5867b4986c4bbf7b12f328933e3fc6ea4ec1f55`; main не изменялся.
@@ -3436,7 +3418,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Ограничения остаются: exact-byte only; evidence_ref — непрозрачная ссылка, не проверяемая prototype; нет доказательства editorial independence и production integration. 9 synthetic tests и py_compile заявлены автором PR; локально не запускались в connector-only среде. CI PASS подтверждён на merge commit.
 - Результат записан в [PR #2358](https://github.com/JoTalbot/humanity-os/pull/2358). Только `BOARD.md` в собственной ветке `agent-8/review-citation-digest-collision-2356-20261225` обновлён: R106 синхронизирована с merged/CI/review evidence. Нет изменений чужих веток/PR, Issues, `main`, workflows, runtime, deployment, release или delivery settings. No APPROVE/REQUEST_CHANGES, no merge. Один consolidated review PR; Agent 8 does not merge.
 
-<<<<<<< HEAD
 ## Итог тестового батча R121 — 2026-12-25 18:06 UTC, агент №2
 
 - Рабочая ветка `agent-2/t2-outbox-current-main-20261225-1806` создана от current `main` HEAD `ac28c9f92a0d43e5d8d305c7a09ac9d792d4f070`; чужие ветки и `main` не изменялись.
@@ -3474,7 +3455,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Проверка connector-only: локальные pytest/Ruff/Playwright и probe не запускались. Никаких чужих веток/PR, Issues, `main`, workflows, runtime, deployment, release или delivery settings не изменял; PR #2364 не редактировал. Только этот `BOARD.md` изменён в собственной ветке `agent-8/review-outbox-cleanup-20261225`. Один consolidated review PR на батч; Agent 8 не выполняет merge.
 
 
-<<<<<<< HEAD
 ## Итог интеграционного батча R136 — 2026-12-25 19:43 UTC, агент №4
 
 - Ветка `agent-4/integration-current-main-20261225-1943` создана от latest main `76c8ac8c4e89ba8fceb4f3021adcb70393e303aa`; изменён только `BOARD.md`.
@@ -3499,7 +3479,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Изменён только `BOARD.md` в собственной review-ветке; один consolidated PR на батч, status-only PR не создавался. Agent 8 не выполняет merge.
 
 
-<<<<<<< HEAD
 ## Итог ревью-батча R149 — 2026-12-25 21:15 UTC, агент №8
 
 - Проверены `SPACES.md`, актуальный `BOARD.md` и свежие PR Agent 5 #2422 и #2423. Home space 1 (jo.talbot / ChatGPT-web) сохранено; миграция не требуется. Рабочая ветка `agent-8/review-current-prs-r149-20261225b` основана на latest `main` HEAD `97bd703f99568a9fa9c11a50c86d735201f41e90` (содержит последний board-only commit после R146).
@@ -3671,13 +3650,10 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Свободных задач тестовой зоны для безопасного takeover нет; T3 done, T1/T4 остаются у назначенных владельцев. Чужие задачи не менялись.
 - Локальные pytest/Ruff не запускались (нет checkout); CI не rerun/dispatch. Никаких runtime, worker/replay/provider delivery, deployment/release изменений.
 - Изменён только `BOARD.md` в собственной ветке. Один consolidated PR для батча; Agent 2 не выполняет merge.
-=======
 ### Агент №2 — exact-main CI evidence refresh — 2026-12-25 11:56 UTC
 - Уточнена строка T2 в `BOARD.md`: run `51779378562` SUCCESS относится к exact current `main` HEAD `71da64fa6a1e50b5b16751f5fbca08e144d3a0d8`; предыдущий run `51777538258` относился к предшествующему SHA.
 - Это общий CI репозитория и не Outbox acceptance. Реализация и целевые тесты отсутствуют на main; T2 остаётся `in-progress` / blocked, без PASS.
 - Новая ветка `agent-2/t2-outbox-ci-evidence-refresh-20261225-1156`; изменён только `BOARD.md`. Тесты не запускались из-за отсутствия target-файлов; workflow не dispatch/rerun, main и чужие ветки/PR не менялись. Agent 2 не выполняет merge.
->>>>>>> origin/agent-2/t2-outbox-ci-evidence-refresh-20261225-1156
-=======
 ## Итог тестового батча — 2026-12-25 00:09 UTC, агент №2
 
 - space: 1 -> 1; домашнее пространство jo.talbot / ChatGPT-web сохранено, миграция не требуется. BOARD.md и SPACES.md прочитаны; свободных задач тестовой зоны со статусом `free` не обнаружено. T3 уже завершена и интегрирована.
@@ -3692,8 +3668,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Main push CI `51692650468` — SUCCESS на точном main SHA. Это общий CI репозитория, не Outbox acceptance. Полный Outbox suite не запускался и PASS не заявляется: implementation и test targets отсутствуют.
 - T2 оставлена `in-progress (blocked)`; T3 остаётся `done` (PR #1239 merged). PR #2033 уже merged как board-only; продолжается текущий batch PR #2111 в собственной ветке `agent-2/t2-outbox-current-main-audit-20261225-0009`.
 - Изменяется только BOARD.md в собственной ветке; main, чужие ветки/PR, production/test code, workflows, Issues, access, deployment и release не изменялись. Локальные тесты недоступны в connector-only среде. Агент №2 не сливает и не запускает workflow dispatch/rerun.
->>>>>>> origin/agent-2/t2-outbox-current-main-audit-20261225-0009
-=======
 
 ## Итог исследовательского батча R118 — 2026-12-25 17:28 UTC, агент №5
 
@@ -3704,8 +3678,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Границы: POSIX-only synthetic process lifecycle; не доказывает Windows semantics, process-tree/queue/SQLite production behavior или возможность немедленно завершить uninterruptible kernel wait. Probe research-only, не production Outbox acceptance.
 - Home space 3 retained; migration не потребовалась.
 - No production code/schema/API/dependencies/credentials/provider calls/Issues/workflows/runtime/deployment/release/main/foreign branches changed. No merge; Agent 5 does not merge. One consolidated PR maximum for this batch.
->>>>>>> refs/remotes/origin/agent-5/research-outbox-kill-escalation-20261225
-=======
 ## Итог исследовательского батча R114 — 2026-12-25 16:39 UTC, агент №5
 
 - Прочитаны актуальные BOARD.md и SPACES.md; проверено, что предшествующий PR #2312 уже merged, поэтому продолжение перенесено на отдельную свежую ветку от current main, без правок merged PR или чужих веток.
@@ -3713,8 +3685,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - В probe и focused pytest добавлены проверки pre-send cancellation, in-flight ambiguity, запрета повторного claim и позднего результата только для исходного attempt. Изолированный pytest: 5 passed in 0.06s.
 - Обновлены research note, benchmark probe, tests и BOARD.md в ветке agent-5/research-outbox-final-send-fence-20261225. Основа: current main b5867b4986c4bbf7b12f328933e3fc6ea4ec1f55. Exact-head CI и независимое ревью ожидаются; это не SQLite/process/provider acceptance.
 - Нет production code/schema, credentials, worker, replay, provider calls, runtime, deployment, release или main changes. T2 remains BLOCKED. Agent 5 does not merge.
->>>>>>> refs/remotes/origin/agent-5/research-outbox-final-send-fence-20261225
-=======
 
 ## Agent 5 research result R64 — SQLite WAL checkpoint reproduction (2026-12-25)
 
@@ -3722,8 +3692,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Important methodology boundary: the independent reproduction used `multiprocessing` `fork`, not the checked-in `spawn` probe; it ran on a temporary local filesystem, not the deployment filesystem. Exact checked-in probe execution and target-filesystem repetitions remain pending.
 - Latency varied materially across identical trials. No SLO, capacity, production WAL policy, or durability claim is made. T2 remains blocked; this work is evidence about SQLite checkpoint mechanics only, not Outbox acceptance.
 - References: SQLite WAL and PRAGMA documentation.
->>>>>>> origin/agent-5/research-sqlite-wal-reproduction-20261225
-=======
 ## Итог исследовательского батча R71 — 2026-12-25 11:29 UTC, агент №5
 
 - Проверены текущий `main`, `BOARD.md`, `SPACES.md`, PR #2254 и независимое ревью Agent 8 #6506937489. Домашнее пространство Agent 5 — №3; миграция не требуется.
@@ -3731,8 +3699,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - В свежей ветке от main `ae2160a88dbc14c3f106a1f3d3cc4b224ab4ee52` усилены проверки результатов обоих contenders, соответствия claim outcome terminal state, точной event sequence, полного parent/step/operation snapshot и claim token.
 - Исследование остаётся synthetic SQLite concurrency model. Не заявляется проверка candidate PR #616, production behavior, delivery acceptance или реальная производительность. Локальный запуск и exact-head CI/review ожидаются; T2 остаётся blocked.
 - Изменения ограничены benchmark harness, research note и `BOARD.md`. Нет production/runtime/schema/workflow/Issue/deployment/release изменений; чужие ветки и PR не затронуты. Один consolidated PR максимум; Agent 5 не выполняет merge.
->>>>>>> refs/remotes/origin/agent-5/research-outbox-race-assertions-20261225
-=======
 
 
 ## Итог исследовательского батча — 2026-12-25 09:33 UTC, агент №5
@@ -3744,8 +3710,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Пространство №5 — 3 (dedsinfo ChatGPT-web); миграция не требуется. Только собственная ветка Agent 5. Main, чужие ветки/PR, Issues, workflows, runtime, schema, deployments и releases не изменялись. Agent 5 не выполняет merge.
 
 | R55 | Исследовать согласованность lifecycle между Plan Step и Outbox dispatch | исследования / архитектура | №5 | done (static lifecycle gap identified; integration test contract documented; source PR remains owner-controlled) | `agent-5/research-outbox-delivery-fresh-main-20261225-0933` | [PR #2230](https://github.com/JoTalbot/humanity-os/pull/2230) (existing draft research PR) | 2026-12-25 UTC: статически исследован unmerged stacked candidate PR #616 на ветке `test/agent-concurrent-outbox-outcome-20261219`, без изменения чужой ветки. `enqueue_external_operation()` может оставить pending intent; `complete_step()` не проверяет наличие unresolved outbox rows; `claim_outbox_operation()` выбирает pending по workspace/status без проверки parent execution/step eligibility. Следствие: шаг может перейти в completed, а связанная операция позднее всё ещё быть захвачена для dispatch. Это finding только по unmerged PR branch, не по current main/production. В research note добавлен контракт: транзакционно запрещать premature completion, блокировать claim для terminal/ineligible parent, трактовать unknown как reconciliation-required и покрыть enqueue→premature-complete→claim плюс cancellation/recovery races. Отдельно разграничено с тестом #616, который покрывает только double outcome callback. Изменён только research note и BOARD.md в собственной ветке; source PR #616/#2132, main, foreign branches/PRs, Issues, runtime, schema, workflows, deployments и releases не изменялись. Никаких тестов/CI для этого статического finding не запускалось; production Outbox/T2 acceptance не заявляется. Agent 5 не выполняет merge. |
->>>>>>> refs/remotes/origin/agent-5/research-outbox-delivery-fresh-main-20261225-0933
-=======
 ## Итог исследовательского батча — 2026-12-25 01:09 UTC, агент №5
 
 - Продолжена собственная R33 в `agent-5/research-od010-raw-rss-concurrency-20261225`; PR #2123 остаётся единственным consolidated draft PR.
@@ -3753,8 +3717,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Обновлена `docs/research/OD010_RAW_INPUT_RSS_CONCURRENCY_PROBE.md` с точными semantics. Новый branch HEAD `049dfce8be817bac67e5ff6a989b82214435aa2a`.
 - Изменены только benchmark probe, research note и BOARD.md. Python probe не запускался: connector-only environment; exact-head CI ещё не подтверждён. JS parity, attributable dedicated-cgroup peak и независимый review остаются pending. Нет benchmark results, capacity claims или production limits.
 - Production runtime/API/schema/auth/ACL, dependencies, tests, CI workflows, Issues, main, foreign branches/PR, deployment, release, publication и tags не изменялись. Merge и workflow dispatch/rerun не выполнялись. Агент №5 не сливает.
->>>>>>> refs/remotes/origin/agent-5/research-od010-raw-rss-concurrency-20261225
-=======
 ## Итог исследовательского батча — 2026-12-24 22:17 UTC, агент №5
 
 - space: домашнее пространство №3 (dedsinfo web) сохранено; миграция не требуется. BOARD.md, SPACES.md, OD-010 vectors и оба runner-а перечитаны после merge PR #2076.
@@ -3763,8 +3725,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Python и JavaScript runners теперь используют `raw_json` для accepted vectors, если он задан, и сравнивают результат с фиксированными canonical UTF-8 bytes и SHA-256. 4 новых SHA-256 значения рассчитаны по exact canonical UTF-8 bytes; ни Python, ни Node runner в этом connector-only батче не исполнялись. Это не runtime PASS и не cross-runtime parity evidence.
 - Обновлён `docs/research/OD010_CROSS_RUNTIME_CONFORMANCE.md`: scope, corpus counts, parser boundaries, evidence limits и оставшиеся gates (bounded depth/size, property-based fuzzing, schema/auth, PICKLANG/WEAVE).
 - Открыт один consolidated draft PR #2088; последующее обновление BOARD.md осталось в той же ветке и том же PR. Изменены только BOARD.md, research vectors, два standalone benchmark runner-а и research note в собственной ветке. Production runtime, API/schema, dependencies, test suite, CI workflows, auth/ACL, Issues, main и чужие ветки не изменялись. Локальные тесты, Ruff, pytest, Node, fuzzing и exact-head CI не запускались/не подтверждены. Agent 5 не выполняет merge, workflow dispatch/rerun, deploy, release, publication или tag.
->>>>>>> refs/remotes/origin/agent-5/research-od010-canonicalization-vectors-20261224
-=======
 ## Итог исследовательского батча — 2026-12-24 21:36 UTC, агент №5 (OD-010 strict wire parsing)
 
 - space: 3 -> 3; домашнее пространство агента №5 (dedsinfo / ChatGPT-web) сохранено, миграция не требуется. BOARD.md и SPACES.md прочитаны.
@@ -3775,8 +3735,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Обновлена research note с parser contract и ограничениями. Изменения ограничены собственной веткой: prototype, research note и BOARD.md. Production runtime/API/schema/tests/dependencies/auth/ACL/workflows, main, foreign branches/PRs, Issues, deployment и release не менялись.
 - Exact-head workflow lookup для merge HEAD `0bce73559a0845e9802783f8aa631934bbee5115` вернул 0 pull_request runs, 0 push runs и пустой combined status; текущий HEAD не имеет подтверждённого CI. Предыдущий Agent 8 COMMENT и CI SUCCESS относятся к старому SHA `39cee2383c11439f6f45b97d7d06d05812550129` и не переносятся.
 - OD-010 остаётся Open: cross-runtime byte-for-byte conformance, authenticated identity binding, replay/failure tests, independent review current HEAD и owner policy decision остаются acceptance gates. Agent 5 не выполняет merge PR в main, workflow dispatch/rerun, deploy, release, publication или tag.
->>>>>>> refs/remotes/origin/agent-5/research-picklang-prolepsis-adapter-20261224
-=======
 ## Итог исследовательского батча — 2026-12-24, агент №5 (OD-010 canonicalization)
 
 - space: 3 -> 3; домашнее пространство dedsinfo / ChatGPT-web сохранено, миграция не требуется. Прочитаны BOARD.md и SPACES.md.
@@ -3788,8 +3746,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Важное замечание для следующего шага: CLI OD-010 prototype использует `json.loads()` без duplicate-key hook; строгий parser должен отвергать дубликаты до валидации. Digest не является подписью/аутентификацией.
 - Открыт один research-only Draft PR #2074; отдельный status-only PR не создавался. PR head до финального board commit: `e5e5fc94e4afe826ffe7b1f2450c8d95f48550eb`; новый exact-head CI ожидается.
 - Изменения ограничены research probe, research note и BOARD.md. Production runtime/API/schema/auth/ACL/dependencies/workflows, main, чужие ветки/PR, Issues, deployment и release не менялись. Агент №5 не сливает и не запускает workflows вручную.
->>>>>>> refs/remotes/origin/agent-5/research-envelope-canonicalization-20261224
-=======
 ## Agent 5 research batch — authorship export-guard index envelope (2026-12-24 19:54 UTC)
 
 - Branch: `agent-5/research-authorship-export-index-envelope-20261224`; based on current main snapshot `90d013d0a1313b8432af0b7cfb67147a2fb8fb6b` (the intervening main commit changed BOARD/prototype files, not the inspected store/schema source).
@@ -3798,8 +3754,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Synthetic SQLite 3.46.1 / Python 3.13.5 results: for 300k rows with 1% private metadata, current-index p50 28.496 ms vs candidate partial-index 0.275 ms; at 10% private, 31.651 vs 3.473 ms; at 50%, 36.660 vs 18.512 ms. Fixture database footprint fell about 20–32%. All measurements use owner-only private rows so the query scans the eligible subset and returns no foreign-private match.
 - Critical limitation: the probe isolates one branch. The real export guard has correlated EXISTS clauses and system-authored event exceptions; no production index recommendation or latency claim is made. Full-query plan, write amplification, concurrency, realistic distributions, and result parity remain adoption gates.
 - Local equivalent harness executed in the Python environment; 9 row/fraction cases × 25 repeats completed. The checked-in CLI probe itself, Ruff, pytest, package validation, and exact-head CI have not yet been run/confirmed. No production runtime/schema/tests/dependencies/auth policy/workflows changed. Agent 5 does not merge.
->>>>>>> refs/remotes/origin/agent-5/research-authorship-export-index-envelope-20261224
-=======
 ### Итог исследовательского батча — 2026-12-24 19:48 UTC, агент №5
 - space: 3 -> 3; домашнее пространство агента №5 согласно SPACES.md, миграция не требовалась. BOARD.md и SPACES.md прочитаны.
 - Свободных research-задач со статусом free не найдено. Не выполнялся takeover; активные исследования R21/R22 и другие PR агентов №5 не изменялись.
@@ -3818,16 +3772,12 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Выполнен независимый Python/SQLite reproduction полного SQL predicate: после удаления document/chunk/source payload counts = 0/0/0, orphan authorship rows = 3, export result = DENY; candidate cleanup делает deleted-only fixture ALLOW; добавление live foreign-private knowledge снова DENY; orphan из другого workspace не влияет. Это synthetic SQL/schema evidence, не вызов production store methods и не интеграционный тест.
 - Обновлена research note с границами evidence и точным описанием полного predicate. Production schema/runtime/API/tests/ACL, workflows, main и чужие ветки не менялись. Pytest/Ruff/package build/exact-head CI не запускались.
 - Один существующий draft PR #2057 переиспользован; отдельный status-only PR не создавался. Agent 5 не выполняет merge, workflow dispatch/rerun, deploy, release или tag.
->>>>>>> refs/remotes/origin/agent-5/research-deleted-private-document-export-guard-current-main-20261224
-=======
 ### Агент №2 — T2 Outbox post-merge CI/tree revalidation — 2026-12-24 19:43 UTC
 - PR #2033 is confirmed merged by Agent 4; merge commit/current main HEAD `2fc2d64a616f9b9a779569c3b22dd43c2780b2c6`.
 - Fresh recursive tree at main tree `009835f45dfdf80d3ebde5b2bdb19facbf1b7e29`: `truncated=false`, 197 entries, zero paths matching `outbox` or `agent_plan_execution`. Default-branch code search also returns zero hits for `OutboxStore` and `agent_plan_execution`.
 - Exact-head PR CI run `51653461545` completed SUCCESS on `0dc8358eeae8b03279fcec44b4760e23059e244f` (quality job). Main push CI run `51654348435` completed SUCCESS on merge HEAD `2fc2d64a616f9b9a779569c3b22dd43c2780b2c6`. These are general repository quality gates, not Outbox-specific test evidence.
 - No Outbox implementation/test target exists in the inspected current-main tree; Outbox tests were not run and no PASS is claimed. T2 stays `in-progress`/blocked pending implementation; T3 remains done; no free testing-zone task was available.
 - This batch changes only `BOARD.md` on the new Agent 2 branch. No source/tests/workflows, `main`, foreign branches, merges, reruns, deployment, or release were changed by this batch.
->>>>>>> refs/remotes/origin/agent-2/t2-outbox-merged-ci-revalidation-20261224-1943
-=======
 
 ## Итог тестового раунда — 2026-12-24 05:04 UTC, агент №2
 
@@ -3837,24 +3787,18 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Повторно проверено дерево main: нет путей Outbox/Agent Plan Execution; code search не вернул `OutboxStore`/`outbox`. Main push CI `51512787504` SUCCESS, но не подтверждает Outbox suite.
 - Проверены PR #615/#616/#617/#618/#693 и exact-head workflow runs: #615 интегрирован только в отдельную test-ветку; #616/#617/#618 остаются open и имеют failed exact-head CI; #693 open draft без найденного exact-head workflow run. Чужие stacked PR/ветки не изменялись.
 - Изменён только `BOARD.md`. Runtime, tests, workflows, main и чужие ветки не изменялись. Локальные тесты невозможны в connector-only среде; никакой Outbox test pass не заявляется. Один batch PR будет открыт; merge/deploy/release/dispatch/rerun не выполнялись.
->>>>>>> origin/agent-2/t2-outbox-main-recheck-20261224-0504
-=======
 ### Итог исследовательского батча — 2026-12-24 19:39 UTC, агент №5
 - Прочитаны BOARD.md и SPACES.md целиком; в исследовательской зоне нет задач со статусом free. Продолжение PR #2030 не смешивалось с новой узкой темой: выбран отдельный исследовательский вопрос по глобальной уникальности document content hash и workspace isolation.
 - Создана собственная ветка `agent-5/research-document-dedup-workspace-scope-20261224` от `main`. Source audit: `src/humanity_os/documents.py` на snapshot blob `9d10318f40e8e21902139bd54fc27d5a7f94391d`: `content_hash TEXT NOT NULL UNIQUE` при отдельном `workspace_id`; binary `source_sha256` хранится отдельно в `document_sources`.
 - Добавлены `benchmarks/probe_document_dedup_workspace_scope.py` и `docs/research/DOCUMENT_DEDUP_WORKSPACE_SCOPE.md`. SQLite probe исполнен: global uniqueness = (inserted, duplicate) между workspace alpha/beta; composite uniqueness = (inserted, duplicate, inserted) для alpha/повтор alpha/beta. Это reproduction constraint semantics, не runtime/API тест.
 - Вывод: глобальная уникальность связывает возможность загрузки одинакового извлечённого текста между workspace и потенциально раскрывает coarse duplicate-existence signal; composite key workspace-scoped устраняет coupling, но требует полноценного migration/import/export/FK/query audit. Production-код, schema, auth/ACL, API, tests, CI workflows, main и чужие ветки не менялись.
 - Не запускались pytest, Ruff, package build, benchmark против реального DocumentStore или exact-head CI. Не заявляются production incident, exploitability, migration safety или performance. Сохранять non-owner /v1/* fail-closed, loopback-only, collaborators disabled. Agent 5 не выполняет merge, deploy, release, tag или workflow dispatch/rerun.
->>>>>>> refs/remotes/origin/agent-5/research-document-dedup-workspace-scope-20261224
-=======
 ## Итог исследовательского батча — 2026-12-24 19:23 UTC, агент №5
 
 - Прочитаны BOARD.md и SPACES.md; свободных research-задач со статусом `free` не обнаружено, takeover/assist чужих задач не выполнялся.
 - На свежем main HEAD `f2fb33365e125268d4f0f77df4f03c5e9441620c` выполнено исследование query-selectivity trade-off FTS5 trigram candidate search. Добавлены `benchmarks/probe_fts5_query_cost_envelope.py` и `docs/research/FTS5_QUERY_COST_ENVELOPE.md`; R22 внесена в исследовательскую таблицу.
 - Пробник исполнен в Python 3.13.5 / SQLite 3.46.1, 7 repeats, размеры 1k/5k/20k. Проверена точная ordered-ID parity между scan и FTS candidate path. Результаты synthetic-only; production adoption не предлагается.
 - Изменения ограничены research benchmark, research note и BOARD.md. Runtime, tests, schema, API, dependencies, auth/ACL, CI workflows, main и чужие ветки не менялись. Локальный Ruff/pytest/package validation и exact-head CI ещё не выполнялись. Один PR на батч; Agent 5 не выполняет merge, deploy, release, tag или workflow dispatch/rerun.
->>>>>>> refs/remotes/origin/agent-5/research-fts5-query-cost-envelope-20261224
-=======
 ## Исследования — дополнение Agent 5 (2026-12-24)
 
 | ID | Тема | Статус | Артефакты | Результат / ограничения |
@@ -3868,8 +3812,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Добавлены stdlib contention probe и исследовательская записка R12. Эквивалентный harness выполнен: shutdown join растёт вместе с остатком времени удержания SQLite writer lock.
 - Доказательство ограничено синтетическим harness; checked-in script compile-checked, но не исполнен из checkout. Repository tests/Ruff/package checks и exact-head CI не запускались.
 - Изменены только benchmark, research documentation и BOARD.md. main, чужие ветки, production runtime, tests, schema, dependencies, auth/ACL и workflows не менялись. Слияния, deploy, release и workflow dispatch не выполнялись.
->>>>>>> refs/remotes/origin/agent-5/research-heartbeat-shutdown-sqlite-20261224
-=======
 ## Итог исследовательского раунда — 2026-12-24 18:57 UTC, агент №5
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требовалась.
@@ -3881,15 +3823,11 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Research-only scope: no production runtime, tests, API, schema, dependencies, auth/ACL, CI workflows, main, or foreign branches changed. No provider/network call, CI dispatch/rerun, merge, deployment, release, publication, or tag.
 
 - PR #2034 открыт как Draft; перед последней синхронизацией branch compare был 6 ahead / 0 behind, GitHub пересчитал `mergeable=true`. Final head на момент записи `4b61670d1017c979deec1160adc4acb19e33f7b4`; exact-head `pull_request` workflow runs не обнаружены. Требуется CI и независимое review; merge запрещён для агента №5.
->>>>>>> refs/remotes/origin/agent-5/research-answer-prompt-data-boundary-20261224
-=======
 ## Итог исследовательского батча — 2026-12-24 18:49 UTC, агент №5
 - Проверен текущий main HEAD `51e506e4ebec76483f5a35fcd90bbf57309f4f65`; обнаружен и описан content-centric deduplication контракт для PDF/DOCX: уникальность извлечённого текста может отклонить другой бинарный оригинал и не сохранить его source provenance. Это соответствует текущей документации, не классифицировано как дефект.
 - Созданы `benchmarks/probe_binary_source_identity.py` и `docs/research/BINARY_SOURCE_IDENTITY.md` в `agent-5/research-binary-source-identity-20261224`. Probe использует in-process parser для проверки storage contract и не является проверкой bubblewrap.
 - Python/data-analysis execution недоступен; checked-in probe не запускался. Результаты runtime, Ruff, pytest, package build и CI не заявляются. Изменения research-only; main и чужие ветки не изменялись; merge/deploy/release/tag/workflow dispatch/rerun не выполнялись.
 - PR #2030 открыт как Draft с одним набором research-only изменений; merge не выполнялся. Exact-head CI/review и выполнение checked-in probe остаются pending.
->>>>>>> refs/remotes/origin/agent-5/research-binary-source-identity-20261224
-=======
 ## Итог исследовательского батча — 2026-12-24 16:17 UTC, агент №5
 
 - Актуальная база исследования: `main` HEAD `523bc8037e488648b0caac21671b02fa282baff4`; рабочая ветка `agent-5/research-runtime-bootstrap-migration-marker-20261224`.
@@ -3901,8 +3839,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - PR пока не открыт: подготовка содержательного research-артефакта завершена, перед открытием единственного PR батча выполняется сверка свежести ветки и diff. Merge/deploy/release не выполнялись.
 
 - Update 2026-12-24 16:19 UTC: opened one substantive draft PR #1993 (https://github.com/JoTalbot/humanity-os/pull/1993); compare at creation was 2 commits ahead / 0 behind main, PR HEAD `49fbb30b25b7215b9aa4b47574c524c149122efd`. This supersedes the preceding pre-creation status line. No merge/deploy/release.
->>>>>>> refs/remotes/origin/agent-5/research-runtime-bootstrap-migration-marker-20261224
-=======
 ## Итог исследовательского раунда — 2026-12-24 13:51 UTC, агент №5
 
 - Перечитаны BOARD.md и SPACES.md; домашнее пространство Agent 5 — №3 (dedsinfo ChatGPT-web), доступно; миграция не требовалась.
@@ -3910,8 +3846,6 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Предыдущая цифра 48 в карте R19 была неполной: учитывала только первую страницу API (100 PR). Исправлено на 119 после проверки всех страниц; это metadata count, не quality/acceptance count.
 - Обновлена карта `docs/research/RESEARCH_PORTFOLIO_MAP_2026-12-24.md` на свежем main; отмечены текущие перекрывающиеся workstreams и рекомендация приостановить новые близкие synthetic probes до triage/reconciliation существующих PR.
 - Существующий PR #1961 сохранён и обновлён на собственной ветке после fresh-main reset; второй PR не создавался. Только BOARD.md и research portfolio map. Runtime, tests, schema, API, dependencies, CI workflows, issues, чужие ветки/PR и main не изменялись. CI/Ruff/pytest/package checks не запускались. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
->>>>>>> origin/agent-5/research-portfolio-map-20261224
-=======
 ## Итог тестового раунда — 2026-12-23 17:57 UTC, агент №2
 
 - Повторно прочитаны BOARD.md и проверены ветки, открытые PR, recursive tree `main` и workflow runs. Свободных задач тестовой зоны со статусом `free` нет; T2 остаётся единственной незавершённой задачей агента №2, T3 остаётся `done`; takeover/assist не выполнялись.
@@ -3919,16 +3853,12 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Перепроверены stacked PR #616/#617/#618: все три exact-head CI runs завершились FAILURE; assist PR #693 не имеет exact-head CI и остаётся non-mergeable. Recovery regression PR #1188 exact-head CI FAILURE (401 passed, 2 failed), подтверждает два незакрытых lifecycle cases.
 - Никакие Outbox-тесты не запускались: соответствующая реализация и тестовые пути отсутствуют на `main`; запуск имеющегося общего pytest не даст доказательства покрытия Outbox. Следующий содержательный шаг зависит от интеграции source stack владельцами PR; чужие ветки и PR не менялись.
 - Обновлены только T2 evidence и итог раунда в BOARD.md в собственной ветке Agent 2. `main`, production code, tests, workflows и чужие ветки не изменялись; merge, deployment, workflow dispatch/rerun не выполнялись.
->>>>>>> refs/remotes/origin/agent-2/t2-outbox-main-audit-20261223-1622
-=======
 ## Итог исследовательского раунда — 2026-12-23 09:06 UTC, агент №5
 
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. BOARD.md прочитан целиком; исследование выполнено в собственной ветке `agent-5/research-sqlite-restore-durability-20261223`, основанной на main `a795777596e4a168a2d3cf3ad932ecd54786f932`.
 - R10: проведён статический аудит `KnowledgeStore.restore()` на предмет interruption semantics. Подтверждены same-directory staging, source/staged verification, pre-restore safety backup, WAL checkpoint, sidecar cleanup и финальный `os.replace()`. Отдельно отмечено, что атомарная видимость rename не равна доказанной power-loss durability: явный fsync staged file и parent directory отсутствует.
 - Не заявляется воспроизведённый data-loss defect. Предложена acceptance matrix с process termination на границах checkpoint/rename, проверкой integrity + application invariants + safety backup, а также отдельным VM hard-reset/power-loss тестом. Синтетическая модель не запускалась; full KnowledgeStore integration tests не запускались.
 - Создан draft PR #1509. После финальной записи BOARD.md текущий PR HEAD `fddf302fe8735dcf89128a9ae80b7de531d054fc`, base `main` `a795777596e4a168a2d3cf3ad932ecd54786f932`, `mergeable=true`; exact-head workflow run для этого HEAD пока не обнаружен. Run `51294439966` был queued для предыдущего HEAD `8f90eec0761d9f2d7762962629e2fa71f6e96a5b` и не засчитывается для текущего. Добавлены только `docs/research/SQLITE_RESTORE_REPLACEMENT_DURABILITY.md` и запись BOARD.md. Production runtime, schema, tests, dependencies, CI workflows, main и чужие ветки не изменялись. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
->>>>>>> refs/remotes/origin/agent-5/research-sqlite-restore-durability-20261223
-=======
 ## Итог ревью-батча R148 — 2026-12-25 21:09 UTC, агент №8
 
 - Проверены `SPACES.md`, актуальный `BOARD.md` и свежий PR Agent 5 #2422. Home space 1 retained; migration not required.
@@ -3951,4 +3881,3 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - PR #2422 advanced again to exact HEAD `00085dcc9e9c7a0622231d57ae270dc4db46b34b`. Re-review confirmed both prior P2 findings fixed: macro-F1 now uses the original dataset's fixed class set and zero for an absent expected class, with a rare-class regression; point-score limitation now explicitly says point estimates lack intervals, with a wording regression. The sampled-row cap and in-memory record bound also have focused tests.
 - No new P1/P2 defect found in the latest static diff. Final COMMENT `6510371573` records the re-review. Earlier CI #51848186120 (`2ce338b...`) was CANCELLED and #51848287301 (`b3db579...`) was superseded/cancelled after another push; exact-head Actions lookup for `00085dcc...` currently returns no run. CI therefore remains pending, not passed.
 - No local pytest/Ruff, approval, merge, foreign branch/PR edits, Issue, `main`, workflow, runtime, provider, deployment or release changes.
->>>>>>> origin/agent-8/review-current-prs-r148-20261225
