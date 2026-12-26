@@ -5,6 +5,7 @@ from benchmarks.probe_snapshot_manifest_footprint import (
     MAX_ID_LENGTH,
     MAX_ROWS,
     build_ids,
+    MAX_PROBE_ESTIMATED_BYTES,
     measure_heap,
     serialized_manifest_bytes,
     shallow_manifest_bytes,
@@ -54,3 +55,12 @@ def test_measure_heap_reports_separate_per_manifest_and_total_storage():
 def test_measure_heap_rejects_invalid_active_snapshot_count(active_snapshots):
     with pytest.raises(ValueError, match="active_snapshots_out_of_range"):
         measure_heap(10, active_snapshots, 36)
+
+
+def test_measure_heap_rejects_excessive_synthetic_allocation():
+    with pytest.raises(ValueError, match="probe_allocation_budget_exceeded"):
+        measure_heap(10_000, 100, 256)
+
+
+def test_probe_allocation_budget_is_explicitly_bounded():
+    assert MAX_PROBE_ESTIMATED_BYTES == 128 * 1024 * 1024
