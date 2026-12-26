@@ -132,3 +132,49 @@ def test_parse_cpu_stat_local_rejects_missing_duplicate_and_malformed_values():
         except ValueError:
             continue
         raise AssertionError(f"invalid cpu.stat.local input was accepted: {raw!r}")
+
+
+
+def test_local_counter_delta_is_stable_when_unavailable_at_both_snapshots():
+    result = _MODULE.local_counter_delta(None, None)
+    assert result == {
+        "available": False,
+        "stable": True,
+        "reason": "cpu.stat.local unavailable at both snapshots",
+    }
+
+
+def test_local_counter_delta_marks_mid_experiment_disappearance_incomplete():
+    result = _MODULE.local_counter_delta(120, None)
+    assert result["available"] is False
+    assert result["stable"] is False
+    assert result["availability_changed"] is True
+
+
+def test_local_counter_delta_marks_mid_experiment_appearance_incomplete():
+    result = _MODULE.local_counter_delta(None, 120)
+    assert result["available"] is False
+    assert result["stable"] is False
+    assert result["availability_changed"] is True
+
+
+def test_local_counter_delta_reports_monotonic_value_and_counter_reset():
+    assert _MODULE.local_counter_delta(120, 155) == {
+        "available": True,
+        "stable": True,
+        "counter_decreased": False,
+        "throttled_usec": 35,
+        "scope": "includes throttling inherited from ancestor bandwidth limits",
+    }
+    reset = _MODULE.local_counter_delta(155, 12)
+    assert reset["available"] is True
+    assert reset["stable"] is False
+    assert reset["counter_decreased"] is True
+
+
+def test_quota_snapshot_stability_requires_exact_before_after_match():
+    before = {"quota_kind": "limited", "quota_microseconds": 150000,
+              "period_microseconds": 100000, "quota_cpus": 1.5}
+    assert _MODULE.quota_snapshot_stable(before, dict(before))
+    changed = {**before, "quota_microseconds": 100000, "quota_cpus": 1.0}
+    assert not _MODULE.quota_snapshot_stable(before, changed)
