@@ -24,7 +24,7 @@ Example: four simultaneous 10 MiB uploads produce a payload-only arithmetic budg
 
 ## Chunk-size caveat
 
-Each modeled upload is restricted to the route's 10 MiB accepted-body limit. The route enforces a total request-body limit but no maximum individual ASGI stream-part size. The 64 KiB default only makes the reported chunk count conditional on an assumed maximum part size. It is not a Uvicorn, Starlette, transport, reverse-proxy, or application guarantee.
+Each modeled upload is restricted to the route's 10 MiB accepted-body limit. The route enforces a total request-body limit but no maximum individual ASGI stream-part size. The 64 KiB default only makes the reported chunk count conditional on an assumed maximum part size. It is not a Uvicorn, Starlette, transport, reverse-proxy, or application guarantee. The route receives each ASGI part before it can inspect that part's length, so a single part larger than 10 MiB may already be allocated before the route returns 413. Therefore 10 MiB is an accepted-body limit, not a strict pre-allocation bound; this model rejects sizes above the limit and does not bound transient memory for rejected oversized requests.
 
 ## What is excluded
 
