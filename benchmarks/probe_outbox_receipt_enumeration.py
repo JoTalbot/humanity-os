@@ -53,10 +53,11 @@ class EnumerationDecision:
 def verify_complete_enumeration(
     pages: list[dict[str, Any]], *, operation_id: str, scope_fingerprint: str,
     provider_key: bytes, max_pages: int = 32, max_receipts: int = 10_000,
-    page_size: int = 100,
+    page_size: int = 100, max_page_bytes: int = 65_536,
+    max_receipt_id_chars: int = 256,
 ) -> EnumerationDecision:
     """Accept IDs only after a signed, snapshot-bound terminal page is verified."""
-    bounds = (max_pages, max_receipts, page_size)
+    bounds = (max_pages, max_receipts, page_size, max_page_bytes, max_receipt_id_chars)
     if any(type(value) is not int or value <= 0 for value in bounds):
         return EnumerationDecision("incomplete", reason="invalid_bounds")
     if not isinstance(pages, list) or not pages:
@@ -78,11 +79,24 @@ def verify_complete_enumeration(
             )
         signature = page["signature"]
         unsigned = {name: page[name] for name in PAGE_FIELDS}
+        try:
+            encoded_page = canonical_json(unsigned)
+        except (TypeError, ValueError, UnicodeEncodeError, OverflowError):
+            return EnumerationDecision(
+                "incomplete", pages_read=index, reason="page_encoding"
+            )
+        if len(encoded_page) > max_page_bytes:
+            return EnumerationDecision(
+                "incomplete", pages_read=index, reason="page_byte_limit"
+            )
+        expected_signature = hmac.new(
+            provider_key, encoded_page, hashlib.sha256
+        ).hexdigest()
         if (
             not isinstance(signature, str) or len(signature) != 64
             or not signature.isascii()
             or any(char not in "0123456789abcdef" for char in signature)
-            or not hmac.compare_digest(signature, sign_page(unsigned, provider_key))
+            or not hmac.compare_digest(signature, expected_signature)
         ):
             return EnumerationDecision(
                 "incomplete", pages_read=index, reason="page_authentication"
@@ -96,6 +110,7 @@ def verify_complete_enumeration(
             )
         if (
             not isinstance(page["snapshot_id"], str) or not page["snapshot_id"]
+            or len(page["snapshot_id"]) > 256
             or type(page["page_index"]) is not int or page["page_index"] != index
             or page["cursor_in"] != expected_cursor
             or type(page["total_count"]) is not int or page["total_count"] < 0
@@ -123,7 +138,10 @@ def verify_complete_enumeration(
             )
 
         ids = page["receipt_ids"]
-        if any(not isinstance(item, str) or not item for item in ids):
+        if any(
+            type(item) is not str or not item or len(item) > max_receipt_id_chars
+            for item in ids
+        ):
             return EnumerationDecision(
                 "incomplete", pages_read=index + 1, reason="invalid_receipt_id"
             )
@@ -150,7 +168,7 @@ def verify_complete_enumeration(
 
         if (
             not isinstance(cursor_out, str) or not cursor_out
-            or cursor_out == expected_cursor or cursor_out in seen_cursors
+            or len(cursor_out) > 256 or cursor_out == expected_cursor or cursor_out in seen_cursors
             or not ids or len(accepted) >= expected_total
         ):
             return EnumerationDecision(
