@@ -1500,6 +1500,49 @@ async function verifyBinaryDocumentUpload() {
   console.log("Browser PDF/DOCX upload regression passed: exact bytes, MIME type, filename, PDF-only OCR consent, and refresh failure.");
 }
 
+async function verifyAgentRunHistoryExport() {
+  const fixture = {
+    id: "run-export-1",
+    agent_id: "agent-export-fixture",
+    tool_name: "lookup",
+    status: "completed",
+    started_at: "2026-12-26T10:00:00Z",
+    error_code: null,
+    arguments: { token: "PRIVATE_ARGUMENT_MUST_NOT_EXPORT" },
+    result: { output: "PRIVATE_RESULT_MUST_NOT_EXPORT" }
+  };
+  await page.route("**/v1/agents", route => route.fulfill({ json: { items: [{ id: "agent-export-fixture", name: "Export fixture" }] } }));
+  await page.route("**/v1/agents/tools?agent_id=agent-export-fixture", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/v1/agents/runs?limit=30", route => route.fulfill({ json: { items: [fixture] } }));
+  try {
+    await page.locator('[data-tab="agents"]').click();
+    await page.waitForFunction(() => document.querySelector("#export-agent-runs")?.disabled === false);
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#export-agent-runs").click();
+    const download = await downloadPromise;
+    if (!download.suggestedFilename().startsWith("humanity-os-agent-runs-")) {
+      throw new Error("Agent run history export filename is not stable or descriptive.");
+    }
+    const path = await download.path();
+    if (!path) throw new Error("Agent run history export did not produce a readable download.");
+    const payload = JSON.parse(await readFile(path, "utf8"));
+    const expectedKeys = ["agent_id", "error_code", "id", "started_at", "status", "tool_name"];
+    if (payload.schema_version !== 1 || payload.scope !== "most_recent_loaded_runs" ||
+        payload.count !== 1 || !Array.isArray(payload.runs) || payload.runs.length !== 1 ||
+        Object.keys(payload.runs[0]).sort().join(",") !== expectedKeys.join(",") ||
+        payload.runs[0].id !== fixture.id || payload.runs[0].agent_id !== fixture.agent_id ||
+        payload.runs[0].tool_name !== fixture.tool_name ||
+        JSON.stringify(payload).includes("PRIVATE_")) {
+      throw new Error("Agent run history export leaked non-metadata fields or changed the declared snapshot.");
+    }
+    console.log("Browser agent-run export regression passed: bounded metadata snapshot excludes arguments and raw results.");
+  } finally {
+    await page.unroute("**/v1/agents");
+    await page.unroute("**/v1/agents/tools?agent_id=agent-export-fixture");
+    await page.unroute("**/v1/agents/runs?limit=30");
+  }
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
@@ -1524,6 +1567,7 @@ try {
   await audit("overview");
   await audit("notes");
   await verifyNoteClipboard();
+  await verifyAgentRunHistoryExport();
 
   for (const [tab, label] of [
     ["notes", "notes"],
