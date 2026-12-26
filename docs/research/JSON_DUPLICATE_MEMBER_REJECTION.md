@@ -11,7 +11,7 @@ This research-only prototype adds:
 - A dependency-free Node lexical JSON preflight that walks objects and arrays, decodes member-name strings, and rejects duplicate decoded names before invoking `JSON.parse`.
 - Regression cases for duplicates at root, nested objects, array elements, escaped-equivalent keys, and valid unique-key documents.
 - Explicit resource ceilings shared by both prototypes: at most 1 MiB of UTF-8 input and 128 nested arrays/objects. Python checks both limits before `json.loads`; Node enforces the byte ceiling while collecting stdin chunks and the depth ceiling during lexical traversal.
-- Boundary regressions proving the configured maximum is accepted and one unit beyond it is rejected.
+- Boundary regressions proving the configured maximum is accepted and one unit beyond it is rejected. Both runtimes count the root container as depth 1, so exactly 128 containers are accepted and 129 are rejected.
 - A leading UTF-8 BOM is explicitly rejected by both runtimes. Paired regressions feed the exact same `EF BB BF 7B 22 61 22 3A 31 7D` byte sequence to Node stdin and, after strict UTF-8 decoding, to the Python text helper. Node preserves the BOM as U+FEFF with `TextDecoder`'s `ignoreBOM: true` option; both paths reject it.
 
 ## Validation and limits
