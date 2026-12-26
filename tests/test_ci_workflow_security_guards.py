@@ -31,6 +31,15 @@ def _construct_unique_mapping(
         if key_node.tag == "tag:yaml.org,2002:merge":
             continue
         key = loader.construct_object(key_node, deep=deep)
+        try:
+            hash(key)
+        except TypeError as error:
+            raise yaml.constructor.ConstructorError(
+                None,
+                None,
+                "unhashable mapping key",
+                key_node.start_mark,
+            ) from error
         if key in explicit_keys:
             raise yaml.constructor.ConstructorError(
                 None,
@@ -125,14 +134,14 @@ def test_every_checkout_disables_persisted_credentials() -> None:
 def test_checkout_credential_guard_does_not_borrow_from_next_step() -> None:
     """A later step cannot satisfy the checkout step's credential requirement."""
     workflow = (
-        "jobs:\n"
-        "  audit:\n"
-        "    steps:\n"
-        "      - name: Checkout\n"
-        "        uses: actions/checkout@0123456789abcdef0123456789abcdef01234567\n"
-        "      - name: Later step\n"
-        "        with:\n"
-        "          persist-credentials: false\n"
+        "jobs:\\n"
+        "  audit:\\n"
+        "    steps:\\n"
+        "      - name: Checkout\\n"
+        "        uses: actions/checkout@0123456789abcdef0123456789abcdef01234567\\n"
+        "      - name: Later step\\n"
+        "        with:\\n"
+        "          persist-credentials: false\\n"
     )
     checkouts = _checkout_steps(workflow)
     assert len(checkouts) == 1
@@ -194,20 +203,20 @@ def _permissions_are_read_only(workflow: str) -> bool:
 def test_branch_audit_permission_guard_rejects_write_scope_mutations() -> None:
     """Reject write grants at workflow and job level, including unknown future scopes."""
     safe = (
-        "permissions:\n"
-        "  contents: read\n"
-        "jobs:\n"
-        "  audit:\n"
-        "    permissions:\n"
-        "      contents: read\n"
+        "permissions:\\n"
+        "  contents: read\\n"
+        "jobs:\\n"
+        "  audit:\\n"
+        "    permissions:\\n"
+        "      contents: read\\n"
     )
     assert _permissions_are_read_only(safe)
     workflow_write = safe.replace("  contents: read", "  contents: write", 1)
     job_write = safe.replace(
-        "      contents: read", "      unknown-future-scope: write\n      contents: read"
+        "      contents: read", "      unknown-future-scope: write\\n      contents: read"
     )
     inline_job_write = safe.replace(
-        "    permissions:\n      contents: read",
+        "    permissions:\\n      contents: read",
         "    permissions: { checks: write }",
     )
     assert not _permissions_are_read_only(workflow_write)
@@ -219,13 +228,19 @@ def test_permission_guard_rejects_malformed_and_duplicate_yaml() -> None:
     with pytest.raises(AssertionError, match="valid YAML"):
         _load_workflow("jobs: [unclosed")
     duplicate = (
-        "jobs:\n"
-        "  audit:\n"
-        "    timeout-minutes: 10\n"
-        "    timeout-minutes: 20\n"
+        "jobs:\\n"
+        "  audit:\\n"
+        "    timeout-minutes: 10\\n"
+        "    timeout-minutes: 20\\n"
     )
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _load_workflow(duplicate)
+
+
+def test_permission_guard_rejects_unhashable_mapping_keys() -> None:
+    workflow = "jobs:\\n  ? [unhashable]\n  : value\\n"
+    with pytest.raises(AssertionError, match="valid YAML"):
+        _load_workflow(workflow)
 
 
 def test_release_write_token_is_confined_to_artifact_publisher() -> None:
@@ -275,8 +290,8 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
     assert _permission_maps(workflow) == expected_permissions
 
     unexpected_job = workflow.replace(
-        "  publish:\n",
-        "  unexpected:\n    permissions:\n      future-scope: write\n  publish:\n",
+        "  publish:\\n",
+        "  unexpected:\\n    permissions:\\n      future-scope: write\\n  publish:\\n",
     )
     publisher_write = workflow.replace(
         "      actions: read",
@@ -284,7 +299,7 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
         1,
     )
     inline_write = workflow.replace(
-        "    permissions:\n      contents: read",
+        "    permissions:\\n      contents: read",
         "    permissions: { contents: write }",
         1,
     )
@@ -319,10 +334,10 @@ def test_branch_pruning_workflow_remains_read_only() -> None:
     assert "git branch -D" not in workflow
     assert "git update-ref -d" not in workflow
     destructive_api_patterns = (
-        r"(?i)--method\s+DELETE\b",
-        r"(?i)-X\s+DELETE\b",
-        r"(?i)method\s*=\s*['\"]DELETE['\"]",
-        r"(?i)requests\.delete\s*\(",
+        r"(?i)--method\\s+DELETE\\b",
+        r"(?i)-X\\s+DELETE\\b",
+        r"(?i)method\\s*=\\s*['\\\"]DELETE['\\\"]",
+        r"(?i)requests\\.delete\\s*\\(",
     )
     for pattern in destructive_api_patterns:
         assert not re.search(pattern, workflow), (
