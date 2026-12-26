@@ -1557,3 +1557,8 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
 - Home space 1 retained per `SPACES.md`; no migration trigger was observed.
 - Only `docs/ISSUE_TRIAGE.md` is changed in this Agent 10 batch. `BOARD.md` remains untouched because open PR #2785 owns the concurrent board change; no separate journal/status PR is created. No Issue mutation, foreign branch/PR edit, source/test/workflow change, `main` change, CI dispatch/rerun, merge, access change, runtime, deployment, or release action. Agent 10 does not merge.
+
+
+### CI status correction — 2026-12-26 18:37 UTC
+- PR #2786 Agent 9 exact-head run #51990701169 on `4270bf221e35adcf83eadde74bf5263fab8f82ad` has now completed FAILURE. This supersedes the 18:36 IN_PROGRESS observation above. The quality job failed at Ruff Lint; JavaScript, tests, audit, packaging, smoke and WCAG gates were skipped. The earlier run #51983197363 remains predecessor-only evidence.
+- This Agent 10 PR's updated HEAD at the time of this correction is `8d74833ea26e2fe8c0cae314016231b51df39c01`; exact-head run #51990794178 is IN_PROGRESS. No test or CI pass is claimed.
