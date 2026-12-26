@@ -145,3 +145,8 @@ The source viewer provides **Copy document reference** independently of passage 
 ## Downloading verified extracted text
 
 The source viewer offers **Download extracted text** when indexed chunks are available. The action reconstructs the complete text in Unicode code-point order, checks chunk ordinals, declared chunk count, contiguous coverage and overlapping characters, then verifies the UTF-8 bytes against the document SHA-256 before creating a plain-text download. Missing, malformed, conflicting, incomplete or hash-mismatched content fails closed without producing a file. The filename is reduced to a safe final path component and receives an `.extracted.txt` suffix. Pending verification is discarded if the selected workspace or authentication session changes. This is a download of the indexed extracted text, not the original PDF/DOCX bytes; use **Download original** for the uploaded source.
+
+
+## Navigating between source passages
+
+The indexed source viewer provides **Previous passage** and **Next passage** controls. Navigation stays within the already loaded document and does not issue another API request. The selected passage is highlighted, scrolled into view, and its text receives keyboard focus; a polite live status reports the selected passage position. Previous/Next controls disable at the first and last passage, respectively. If the viewer opens from a citation, that exact passage is selected first; otherwise Next begins at the first passage. The controls do not change the document, source offsets, or provenance.
