@@ -7,7 +7,7 @@ const MAX_NESTING_DEPTH = 128;
 function assertNoDuplicateMembers(source) {
   let index = 0;
   const fail = (message) => { throw new SyntaxError(message + " at code-unit-offset " + index); };
-  const whitespace = () => { while (/[\\t\\n\\r ]/.test(source[index] ?? "")) index += 1; };
+  const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
 
   function stringToken() {
     const start = index;
@@ -19,7 +19,7 @@ function assertNoDuplicateMembers(source) {
         index += 1;
         return JSON.parse(source.slice(start, index));
       }
-      if (char === "\\\\") {
+      if (char === "\\") {
         index += 1;
         if (index >= source.length) fail("unterminated escape");
         index += 1;
@@ -71,7 +71,7 @@ function assertNoDuplicateMembers(source) {
     const rest = source.slice(index);
     const literal = /^(?:true|false|null)/.exec(rest);
     if (literal) { index += literal[0].length; return; }
-    const number = /^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/.exec(rest);
+    const number = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(rest);
     if (number) { index += number[0].length; return; }
     fail("invalid JSON value");
   }
