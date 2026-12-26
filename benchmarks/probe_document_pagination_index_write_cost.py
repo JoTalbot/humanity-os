@@ -27,7 +27,8 @@ INDEXES = {
 
 def percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
-    index = max(0, min(len(ordered) - 1, int((len(ordered) - 1) * fraction + 0.999999)))
+    candidate = int((len(ordered) - 1) * fraction + 0.999999)
+    index = max(0, min(len(ordered) - 1, candidate))
     return ordered[index]
 
 
@@ -121,7 +122,11 @@ def summarize(samples: list[dict]) -> dict:
             "samples": insert_times,
         },
         "index_bytes": {
-            "median": int(statistics.median(index_sizes)) if all(v is not None for v in index_sizes) else None,
+            "median": (
+                int(statistics.median(index_sizes))
+                if all(value is not None for value in index_sizes)
+                else None
+            ),
             "samples": index_sizes,
         },
         "database_page_bytes": {
@@ -151,8 +156,14 @@ def main() -> None:
         "sqlite_version": sqlite3.sqlite_version,
         "fixture_rows": args.rows,
         "repetitions": args.repetitions,
-        "storage_method": "dbstat index pages when available; database_page_bytes is total allocated pages",
-        "interpretation": "synthetic in-memory bulk insert and storage comparison; not production write amplification or migration duration",
+        "storage_method": (
+            "dbstat index pages when available; database_page_bytes "
+            "is total allocated pages"
+        ),
+        "interpretation": (
+            "synthetic in-memory bulk insert and storage comparison; "
+            "not production write amplification or migration duration"
+        ),
         "variants": reports,
     }, indent=2, sort_keys=True))
 
