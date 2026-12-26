@@ -11,7 +11,8 @@ import sqlite3
 from dataclasses import dataclass
 
 def canonical_json(value: dict[str, object]) -> bytes:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return encoded.encode("utf-8")
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -51,7 +52,9 @@ class ReceiptStore:
             END;
         """)
 
-    def add_operation(self, operation_id: str, key: str, scope: str, envelope: dict[str, object]) -> None:
+    def add_operation(
+        self, operation_id: str, key: str, scope: str, envelope: dict[str, object]
+    ) -> None:
         self.connection.execute(
             "INSERT INTO operations VALUES (?, ?, ?, ?)",
             (operation_id, key, scope, canonical_json(envelope)),
