@@ -6,6 +6,7 @@ This is a disposable SQLite state-machine experiment, not the production store.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import multiprocessing
 import sqlite3
 import tempfile
@@ -46,7 +47,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
 
 
 def initialize(path: str | Path) -> None:
-    with connect(path) as connection:
+    with closing(connect(path)) as connection:
         connection.executescript(SCHEMA)
         connection.execute(
             "INSERT INTO operations VALUES (?, 'pending', NULL, 0)",
@@ -59,7 +60,7 @@ def claim(
 ) -> tuple[str, str] | None:
     attempt_id = str(uuid.uuid4())
     token = str(uuid.uuid4())
-    with connect(path) as connection:
+    with closing(connect(path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             "SELECT state FROM operations WHERE operation_id = 'op-1'"
@@ -90,7 +91,7 @@ def claim(
 
 
 def expire_claim(path: str, attempt_id: str, now: int) -> bool:
-    with connect(path) as connection:
+    with closing(connect(path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             """SELECT state, current_attempt_id FROM operations
@@ -124,7 +125,7 @@ def expire_claim(path: str, attempt_id: str, now: int) -> bool:
 
 
 def record_delivered(path: str, attempt_id: str, token: str) -> bool:
-    with connect(path) as connection:
+    with closing(connect(path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             """SELECT state, current_attempt_id FROM operations
@@ -164,7 +165,7 @@ def record_delivered(path: str, attempt_id: str, token: str) -> bool:
 
 def attest_not_sent(path: str, attempt_id: str, token: str) -> bool:
     """Model a separately trusted, definitive proof that no request was sent."""
-    with connect(path) as connection:
+    with closing(connect(path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             """SELECT state, current_attempt_id FROM operations
@@ -200,7 +201,7 @@ def attest_not_sent(path: str, attempt_id: str, token: str) -> bool:
 
 
 def snapshot(path: str) -> dict[str, Any]:
-    with connect(path) as connection:
+    with closing(connect(path)) as connection:
         operation = connection.execute(
             "SELECT state, current_attempt_id FROM operations WHERE operation_id='op-1'"
         ).fetchone()
