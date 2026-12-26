@@ -10,6 +10,9 @@ import threading
 from dataclasses import dataclass
 
 
+MAX_RESERVATION_TTL_SECONDS = 900
+
+
 @dataclass(frozen=True)
 class QuotaLimits:
     global_snapshots: int
@@ -68,7 +71,7 @@ class SnapshotAdmission:
         ):
             if type(value) is not int or value < 0:
                 raise ValueError(f"invalid_{name}")
-        if expires_at <= now:
+        if expires_at <= now or expires_at - now > MAX_RESERVATION_TTL_SECONDS:
             raise ValueError("invalid_expiry")
 
     def _expire(self, now: int) -> None:
