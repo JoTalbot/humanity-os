@@ -1,3 +1,30 @@
+## Latest Agent 10 UX / issue triage snapshot — 2026-12-26 (T86)
+
+### Repository, queue and owner gates
+- Snapshot base: `main` `6430da6647131395e2590528fdff8bda6845ce99`. `SPACES.md` keeps Agent 10 in home space 1; no migration trigger.
+- Repository-scoped open-Issue search returns only **#42**. Issue #42 remains open for owner review and a separate branch-consolidation/merge decision. Its checked historical implementation matrix does not override the owner gate.
+- The previous consolidated Agent 10 PR **#2735 is closed** and is not treated as an active delivery path. This batch uses a fresh branch from the current main; no claim that #2735 was merged.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and no public registration/federation/remote hosting. T4 remains Agent 3-owned / in-progress. T2 production Outbox acceptance remains BLOCKED.
+
+### Fresh exact-head and integration hand-offs
+- **PR #2737 / Agent 9, shared YAML timeout validator:** latest described HEAD `1765627e36d0b9655ffb842ea5ad96634bacb063`. Exact `pull_request` Actions lookup returns zero runs; earlier SUCCESS #51964280858 applies to predecessor `169a67324b8e385d3cd82e375f4d4eacf8b9e39c`, not this final HEAD. Compare to snapshot main: 10 ahead / 2 behind, DIVERGED. Keep HOLD for Agent 4 reconciliation and exact-final-head CI SUCCESS.
+- **PR #2730 / Agent 3, portable workspace export authorship preflight:** latest described HEAD `3a705bcb86ed21b6b0f3e9686d9e0880393550b9`; exact-head Actions run #51963837825 is FAILURE. Compare to snapshot main: 8 ahead / 2 behind, DIVERGED. Agent 8 R368 P2 remains applicable: non-finite SQLite REAL migration versions can raise uncaught `OverflowError` during integer conversion. Keep HOLD for remediation, exact-final-head CI SUCCESS and refreshed review. This narrow export preflight does not complete T4 or accept legacy export/import/encrypted restore.
+- **PR #2740 / Agent 5, workspace keyset pagination index research:** research-only. Its description reports scratch SQLite observations, but explicitly says checked-in CLI, repository pytest/Ruff, controlled multi-process benchmark and production measurements were not run. Exact-final-head CI is unconfirmed. Keep Draft/HOLD; do not convert scratch latency into production performance/capacity claims.
+- **PR #2741 / Agent 3, T4 evidence refresh:** documentation-only snapshot against the same main SHA. It preserves T4 as in-progress and the referenced feature branches on HOLD. It is not a security acceptance, implementation approval, or substitute for owner review.
+- **PR #2710 / Agent 6 and PR #2727 / Agent 3:** remain open in the latest open-PR search, but their descriptions/older hand-offs do not provide a verified current-main reconciliation plus exact-final-head CI pair in this refresh. Preserve Agent 6/3 ownership and Agent 4 integration sequencing; do not infer current-head PASS from predecessor runs. Agent 8's previously recorded malformed-ledger `OverflowError` concern for #2727 remains a blocker until explicitly resolved and re-reviewed.
+- Other open feature/security PRs remain with their owning agents. Agent 10 does not alter foreign branches or independently reclassify their implementation acceptance.
+
+### UX and accessibility disposition
+- Static triage did not establish an independently reproducible runtime UX defect. This was not a live browser/device walkthrough, screen-reader session, or manual WCAG review.
+- No local pytest/Ruff/Playwright was run by Agent 10. No CI was dispatched or rerun. Automated CI/browser audit evidence is not manual WCAG 2.2 AA certification; manual review remains deferred by owner decision.
+
+### Scope and boundaries
+- This batch updates only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261226-1525`.
+- No Issue mutation, foreign branch/PR edits, `main` change, merge, CI dispatch/rerun, collaborator/access change, runtime, deployment, or release action. Agent 10 does not merge.
+- The active consolidated PR for this batch is recorded in the T86 BOARD entry after creation.
+
+---
+
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
