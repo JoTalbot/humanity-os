@@ -3,9 +3,9 @@ import pytest
 
 from benchmarks.probe_snapshot_manifest_footprint import (
     MAX_ID_LENGTH,
+    MAX_PROBE_ESTIMATED_BYTES,
     MAX_ROWS,
     build_ids,
-    MAX_PROBE_ESTIMATED_BYTES,
     measure_heap,
     serialized_manifest_bytes,
     shallow_manifest_bytes,
@@ -49,6 +49,21 @@ def test_measure_heap_reports_separate_per_manifest_and_total_storage():
     assert result["serialized_bytes_all_manifests"] == (
         3 * result["serialized_bytes_per_manifest"]
     )
+
+
+@pytest.mark.parametrize(
+    ("rows", "active_snapshots", "id_length", "reason"),
+    [
+        (0, 1, 36, "rows_out_of_range"),
+        (10, 1, 257, "id_length_out_of_range"),
+        (10, 0, 36, "active_snapshots_out_of_range"),
+        (10, 1001, 36, "active_snapshots_out_of_range"),
+        (10, True, 36, "active_snapshots_out_of_range"),
+    ],
+)
+def test_measure_heap_rejects_invalid_dimensions(rows, active_snapshots, id_length, reason):
+    with pytest.raises(ValueError, match=reason):
+        measure_heap(rows, active_snapshots, id_length)
 
 
 @pytest.mark.parametrize("active_snapshots", [0, 1001, True])
