@@ -156,7 +156,7 @@ function verifyDecoderSemantics() {
     const token = JSON.stringify(String.fromCharCode(...units));
     assert.equal(decodeJsonString(token), referenceDecoder(token));
   }
-  for (const malformed of ['"\\\\x"', '"\\\\u12x4"', '"\\\\u123"', '"raw\\ncontrol"']) {
+  for (const malformed of ['"\\x"', '"\\u12x4"', '"\\u123"', '"raw' + String.fromCharCode(10) + 'control"']) {
     assert.throws(() => decodeJsonString(malformed), SyntaxError);
   }
   for (const text of [
