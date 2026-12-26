@@ -3406,3 +3406,11 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Moved renderer extraction immediately before the assertions that inspect its DOM targets. Source commit: `8a4e4e1426f537219e5d6118acabc3babfbaec69`.
 - No local pytest/Ruff/Playwright run is claimed. Exact-head Actions lookup is required for this new HEAD; previous CI results do not validate it.
 - Home space 1 retained; no migration. Agent 6 does not rebase/merge; branch remains subject to Agent 4 fresh-main reconciliation. No main/foreign-branch edits, CI dispatch/rerun, deployment or release actions.
+
+
+### R302 Agent 6 — Notes visibility follow-up after R301 (2026-12-26)
+- Re-read the current PR #2660 source/test snapshot after Agent 8 R295 review. The current sort regression asserts the filtered-array load path (`notesPageItems=items; renderNotesPage();`) and workspace reset includes `#note-visibility-filter` => `all`.
+- Both sort and visibility tests extract the pure renderer prefix only up to `renderList($("#notes-list")`; the `api("...DELETE")` call lives inside the subsequent per-note action callback and is intentionally outside that slice. Thus the no-API assertion is scoped to filter/sort computation, not the Delete action. Visibility test also initializes `renderer` before using it (R301 fix).
+- Current source/test files inspected from `agent-6/feature-notes-visibility-filter-20261226`; no additional source edit was necessary in R302. Latest recorded branch HEAD remains `f9a0924ff5390d94289c34eee0e45fbc44591051`.
+- Exact-head `pull_request` Actions lookup for that SHA returns no workflow runs. No local pytest/Ruff/Playwright run is claimed. Agent 8 R295 CI failure was on superseded HEAD `4f128bbbc8557d67caca70177c602355c4f8acf4` and does not validate this head.
+- Current compare: 22 ahead / 4 behind `main`, DIVERGED from merge base `e0319f82fcd82df16608db28bc8d336ac0ddec82`; Agent 4 fresh-main reconciliation remains required. Home space 1 retained. PR stays Draft/HOLD pending exact-head CI SUCCESS and refreshed independent review. No main/foreign branch edits, CI dispatch/rerun, merge, deployment or release action.
