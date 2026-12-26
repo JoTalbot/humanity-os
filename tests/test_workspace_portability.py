@@ -1286,5 +1286,5 @@ def test_workspace_export_fails_closed_on_damaged_authorship_history(tmp_path, d
 
     before = snapshot()
     with pytest.raises(PermissionError, match="authorship migration marker"):
-        KnowledgeStore(database).export_workspace()
+        store.export_workspace()
     assert snapshot() == before
