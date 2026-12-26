@@ -1,9 +1,11 @@
 """Regression tests for deterministic cross-runtime Outbox canonicalization."""
 
+import hashlib
 import importlib.util
 import json
 import shutil
 import subprocess
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -108,3 +110,38 @@ def test_default_json_parsers_collapse_duplicate_members_last_value_wins() -> No
     )
     parsed_cli_result = json.loads(completed.stdout)
     assert json.loads(parsed_cli_result[0]["canonical_json"])["workspace_id"] == "shadow-value"
+
+
+def test_canonicalization_preserves_nfc_and_nfd_as_distinct_wire_values() -> None:
+    """Canonically equivalent Unicode spellings are not silently normalized."""
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    nfc = "café"
+    nfd = unicodedata.normalize("NFD", nfc)
+    assert nfc != nfd
+    base = PROBE.build_corpus(1)[0]
+    envelopes = [
+        {**base, "workspace_id": nfc},
+        {**base, "workspace_id": nfd},
+    ]
+    python_bytes = [PROBE.canonical_python(item) for item in envelopes]
+    assert python_bytes[0] != python_bytes[1]
+    assert hashlib.sha256(python_bytes[0]).digest() != hashlib.sha256(python_bytes[1]).digest()
+
+    completed = subprocess.run(
+        ["node", str(ROOT / "scripts" / "check_outbox_claim_cross_runtime.mjs")],
+        input=json.dumps(envelopes, ensure_ascii=True),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=10,
+    )
+    node_results = json.loads(completed.stdout)
+    assert [item["canonical_json"] for item in node_results] == [
+        item.decode("utf-8") for item in python_bytes
+    ]
+    assert [item["sha256"] for item in node_results] == [
+        hashlib.sha256(item).hexdigest() for item in python_bytes
+    ]
+    assert node_results[0]["sha256"] != node_results[1]["sha256"]
