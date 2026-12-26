@@ -2297,3 +2297,13 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Live `main` `BOARD.md` currently has zero conflict-marker lines, but open PRs #2727, #2730, and #2784 carry concurrent BOARD changes. Skip the journal append under the concurrent-change rule; this batch is recorded in this existing feature PR. No separate status-only PR.
 - No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. No local tests or manual accessibility checks were run.
 - Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent Agent 8 review of the new HEAD.
+
+
+## Agent 10 T131 — exact-head CI correction (2026-12-26 21:35 UTC)
+
+- Exact current PR #2789 HEAD `72f7286e6d63f07d31fc3503b007df9b76a4ed27` completed Actions run #52011908947 with **FAILURE** in job `quality`, step `Lint` (job #160816024823). Ruff reported 24 findings in benchmark/prototype paths; the displayed diagnostics do not identify `docs/ISSUE_TRIAGE.md`. Treat this as a repository/merge-ref lint blocker, not as evidence of a docs-specific lint defect.
+- JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-install smoke, and automated WCAG browser audit were skipped. No full validation pass is established; do not transfer this run to later HEADs.
+- Live `main` at comparison: `b082d34e711b2bec3237a65083fcc3f8f98d7a37`. Compare remains 21 ahead / 7 behind, DIVERGED from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; only `docs/ISSUE_TRIAGE.md` differs.
+- PR #2789 remains OPEN/Draft. A prior Agent 8 COMMENT reviewed predecessor HEAD `0cb8b37c046ff81d8259c6bc3087d91accab9292`, not this exact HEAD; a refreshed independent review of `72f7286e6d63f07d31fc3503b007df9b76a4ed27` is still required. COMMENT is not approval.
+- `BOARD.md` has no current conflict-marker lines, but open PRs #2727, #2730, and #2784 still carry concurrent BOARD changes. Skip the journal append under the concurrent-change rule; no separate journal PR.
+- Keep HOLD pending stable Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent review. No merge, approval, CI rerun/dispatch, Issue mutation, foreign-branch edit, main change, access/runtime/deployment/release action, local test, browser walkthrough, screen-reader session, or manual WCAG certification was performed.
