@@ -67,3 +67,25 @@ correctness reference until then.
 
 No production source, schema, API, dependency, workflow, or runtime behavior is
 changed by this experiment.
+
+## Isolated scratch observation
+
+An isolated Python scratch run using the same fixture shape, predicates,
+workspace distribution, authorship filter, and SQLite query plans (Python
+3.13.5 / SQLite 3.46.1; 100,000 synthetic rows; 10 workspaces; 30-row page
+at approximately 90% cursor depth; 15 repetitions) produced the following
+single-run observations:
+
+| Variant | p50 (ms) | p95 (ms) | Query-plan observation |
+|---|---:|---:|---|
+| Workspace-only index + OR cursor | 12.0578 | 16.3206 | Workspace index search plus temporary B-tree for ORDER BY |
+| Composite index + OR cursor | 1.0028 | 5.3208 | Covering composite index; no temporary sort, but no cursor range in plan |
+| Composite index + row-value cursor | 0.0675 | 0.3472 | Covering composite index with `(created_at,id)` range |
+
+All three SQL shapes returned the same ordered 30 IDs in the scratch run.
+These timings are not the checked-in CLI's output, a controlled multi-process
+benchmark, or a production result. They are hypothesis-generating evidence
+that the row-value predicate can expose a tighter range scan to this SQLite
+build. The checked-in CLI and CI smoke test were added but not executed in
+this connector-backed batch; rerun them locally and on exact final HEAD before
+using the numbers for an engineering decision.
