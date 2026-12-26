@@ -57,6 +57,9 @@ def test_hierarchical_interval_is_bounded_and_prior_sensitive():
 def test_default_work_estimate_fits_cap_and_larger_bootstrap_does_not():
     default = estimate_work((10, 20, 40), 3, 2, 2, 100, 25)
     larger = estimate_work((10, 20, 40), 3, 2, 2, 100, 60)
+    assert _PROBE["BETA_QUANTILE_COUNT"] == 4
+    assert _PROBE["BETA_BISECTION_STEPS"] == 64
+    assert _PROBE["BETA_FRACTION_MAX_STEPS"] == 400
     assert default == 81_984_000
     assert default <= MAX_WORK
     assert larger > MAX_WORK
