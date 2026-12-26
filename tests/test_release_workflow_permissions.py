@@ -30,11 +30,15 @@ def _job_permissions(job: str) -> dict[str, str]:
     }
 
 
-def test_release_validation_job_is_read_only() -> None:
+def test_release_validation_job_has_only_build_and_attestation_permissions() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     validate = _job_block(workflow, "validate")
 
-    assert _job_permissions(validate) == {"contents": "read"}
+    assert _job_permissions(validate) == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+    }
 
 
 def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
@@ -42,7 +46,11 @@ def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
     publish = _job_block(workflow, "publish")
 
     assert re.search(r"(?m)^    needs: validate$", publish)
-    assert _job_permissions(publish) == {"actions": "read", "contents": "write"}
+    assert _job_permissions(publish) == {
+        "actions": "read",
+        "attestations": "read",
+        "contents": "write",
+    }
     assert "actions/checkout@" not in publish
     assert "actions/download-artifact@" in publish
 

@@ -29,6 +29,8 @@ jobs:
       RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
     permissions:
       contents: read
+      id-token: write
+      attestations: write
     steps:
       - name: Check out tagged source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -178,6 +180,12 @@ jobs:
 
           print("Clean-sdist install, CLI entry points, application and UI asset smoke tests passed.")
           PY
+      - name: Generate signed provenance for release distributions
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
       - name: Upload validated release distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -193,6 +201,7 @@ jobs:
       RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
     permissions:
       actions: read
+      attestations: read
       contents: write
     steps:
       - name: Download validated release distributions
@@ -200,6 +209,17 @@ jobs:
         with:
           name: release-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist
+      - name: Verify release artifact provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for artifact in dist/*.whl dist/*.tar.gz; do
+            test -f "$artifact"
+            gh attestation verify "$artifact" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          done
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
