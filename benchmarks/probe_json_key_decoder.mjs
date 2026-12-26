@@ -22,7 +22,7 @@ function decodeJsonString(token, hasEscape = undefined) {
     throw new SyntaxError("invalid JSON string token");
   }
   const raw = token.slice(1, -1);
-  if (!raw.includes("\\")) {
+  if (!(hasEscape ?? raw.includes("\\"))) {
     for (let i = 0; i < raw.length; i += 1) {
       if (raw.charCodeAt(i) < 0x20) throw new SyntaxError("unescaped control character");
     }
@@ -66,6 +66,7 @@ function assertNoDuplicates(source, decodeKey) {
         return decode ? decodeKey(source.slice(start, index), hasEscape) : undefined;
       }
       if (char === "\\") {
+        hasEscape = true;
         index += 1;
         if (index >= source.length) fail("unterminated escape");
         if (source[index] === "u") index += 5;
@@ -131,7 +132,7 @@ const referenceDecoder = (token) => JSON.parse(token);
 // escapes. Escaped tokens fall back to the native decoder to avoid the slower
 // character-by-character escape path; the scanner supplies this bit without a
 // second pass over the token.
-function hybridDecoder(token, hasEscape = token.includes("\\\\")) {
+function hybridDecoder(token, hasEscape = token.includes("\\")) {
   return hasEscape ? referenceDecoder(token) : decodeJsonString(token, false);
 }
 
