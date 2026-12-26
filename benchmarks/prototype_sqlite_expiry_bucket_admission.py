@@ -97,8 +97,12 @@ class SQLiteExpiryBucketAdmission:
                     snapshots INTEGER NOT NULL CHECK (
                         typeof(snapshots) = 'integer' AND snapshots >= 0
                     ),
-                    rows INTEGER NOT NULL CHECK (typeof(rows) = 'integer' AND rows >= 0),
-                    id_bytes INTEGER NOT NULL CHECK (typeof(id_bytes) = 'integer' AND id_bytes >= 0),
+                    rows INTEGER NOT NULL CHECK (
+                        typeof(rows) = 'integer' AND rows >= 0
+                    ),
+                    id_bytes INTEGER NOT NULL CHECK (
+                        typeof(id_bytes) = 'integer' AND id_bytes >= 0
+                    ),
                     PRIMARY KEY (scope, expires_at)
                 );
                 CREATE INDEX IF NOT EXISTS idx_snapshot_quota_bucket_expiry
