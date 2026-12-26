@@ -18,6 +18,7 @@ def validate_cell_metadata(cells: object) -> None:
     for expected_index, cell in enumerate(cells):
         if (
             not isinstance(cell, dict)
+            or set(cell) != {"cell", "text"}
             or type(cell.get("cell")) is not int
             or cell["cell"] != expected_index
             or not isinstance(cell.get("text"), str)
@@ -75,6 +76,9 @@ def run_probe() -> dict[str, object]:
         "string_index": [
             {"cell": 0, "text": "A"}, {"cell": "1", "text": "B"},
         ],
+        "unknown_cell_field": [
+            {"cell": 0, "text": "A"}, {"cell": 1, "text": "B", "extra": "ignored"},
+        ],
     }
     outcomes = {}
     for name, cells in cases.items():
@@ -93,7 +97,8 @@ def run_probe() -> dict[str, object]:
         "interpretation": (
             "Python equality treats True == 1 and 1.0 == 1; the current parent "
             "validator compares cell.get('cell') to enumerate index without an "
-            "exact-int type check. The candidate rejects both."
+            "exact-int type check. The candidate rejects both and also requires "
+            "the exact worker cell shape {cell, text}."
         ),
     }
 
