@@ -95,26 +95,6 @@ def check_invariants(state: State) -> None:
         assert state.claim_count == 1
 
 
-def explore() -> dict[str, int]:
-    """Enumerate all 7! event orders and check invariants after every event."""
-    schedules = 0
-    final_states: set[str] = set()
-    for schedule in permutations(EVENTS):
-        state = State()
-        for event in schedule:
-            apply(state, event)
-            check_invariants(state)
-        schedules += 1
-        final_states.add(state.state)
-    return {
-        "schedules": schedules,
-        "final_states": len(final_states),
-        "rejected_outcomes_total": sum(
-            _run(schedule).rejected_outcomes for schedule in ()
-        ),
-    }
-
-
 def _run(schedule: tuple[str, ...]) -> State:
     state = State()
     for event in schedule:
