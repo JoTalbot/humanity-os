@@ -2,6 +2,7 @@
 import pytest
 
 from benchmarks.prototype_bounded_document_snapshot import (
+    MAX_SNAPSHOT_ID_BYTES,
     create_snapshot,
     read_snapshot_page,
 )
@@ -108,6 +109,17 @@ def test_snapshot_creation_rejects_duplicate_and_oversized_membership():
         make_snapshot(("d1", "d1"))
     with pytest.raises(ValueError, match="snapshot_row_limit"):
         make_snapshot(tuple(f"d{i}" for i in range(10_001)))
+
+
+def test_manifest_identifier_utf8_payload_has_independent_byte_cap():
+    # The row-count limit alone permits several MiB of multibyte identifiers.
+    ids = tuple(f"{index:04d}" + "😀" * 252 for index in range(1_100))
+    with pytest.raises(ValueError, match="snapshot_id_bytes_limit"):
+        make_snapshot(ids)
+
+    # A short ASCII manifest remains well below the byte cap.
+    manifest = make_snapshot(tuple(f"doc-{index}" for index in range(10_000)))
+    assert sum(len(item.encode("utf-8")) for item in manifest.resource_ids) < MAX_SNAPSHOT_ID_BYTES
 
 
 def test_bool_is_not_accepted_as_page_size_or_ttl():
