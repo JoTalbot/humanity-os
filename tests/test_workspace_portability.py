@@ -1226,3 +1226,64 @@ def test_portable_import_rejects_document_chunk_offset_gaps_before_replacement(t
 
     assert target_store.get(preserved.id) is not None
     assert not safety_backup.exists()
+
+
+@pytest.mark.parametrize(
+    "damage",
+    ["missing_v5_marker", "renamed_v5_marker", "malformed_ledger_without_name_column"],
+)
+def test_workspace_export_fails_closed_on_damaged_authorship_history(tmp_path, damage):
+    database = tmp_path / f"damaged-export-{damage}.sqlite3"
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Private export source",
+            "content": "The complete database must remain unchanged on denial.",
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    with sqlite3.connect(database) as connection:
+        if damage == "missing_v5_marker":
+            cursor = connection.execute(
+                "DELETE FROM schema_migrations WHERE version = 5"
+            )
+            assert cursor.rowcount == 1
+        elif damage == "renamed_v5_marker":
+            cursor = connection.execute(
+                "UPDATE schema_migrations SET name = ? WHERE version = 5",
+                ("damaged_resource_authorship_registry",),
+            )
+            assert cursor.rowcount == 1
+        else:
+            connection.execute("DROP TABLE schema_migrations")
+            connection.execute(
+                "CREATE TABLE schema_migrations(version TEXT PRIMARY KEY)"
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version) VALUES ('5')"
+            )
+
+    def snapshot():
+        with sqlite3.connect(database) as connection:
+            return {
+                "knowledge": connection.execute(
+                    "SELECT * FROM knowledge ORDER BY id"
+                ).fetchall(),
+                "revisions": connection.execute(
+                    "SELECT * FROM knowledge_revisions ORDER BY record_id, revision"
+                ).fetchall(),
+                "authorship": connection.execute(
+                    "SELECT * FROM resource_authorship ORDER BY resource_type, resource_id"
+                ).fetchall(),
+            }
+
+    before = snapshot()
+    with pytest.raises(PermissionError, match="authorship migration marker"):
+        KnowledgeStore(database).export_workspace()
+    assert snapshot() == before
