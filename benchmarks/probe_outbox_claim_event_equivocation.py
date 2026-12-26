@@ -6,11 +6,11 @@ provider, credential, or network.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass, field
-from enum import StrEnum
 import hashlib
 import json
 import re
+from dataclasses import dataclass, field
+from enum import StrEnum
 
 
 _HEX_256 = re.compile(r"^[0-9a-f]{64}$")
@@ -53,15 +53,21 @@ class ClaimEnvelope:
         return hashlib.sha256(self.canonical_bytes()).hexdigest()
 
     def is_well_formed(self) -> bool:
+        string_fields = (
+            self.event_id,
+            self.attempt_id,
+            self.operation_id,
+            self.workspace_id,
+            self.payload_sha256,
+            self.authorization_revision,
+            self.claim_token_digest,
+        )
+        if any(type(value) is not str or not value for value in string_fields):
+            return False
         return bool(
-            self.event_id
-            and self.attempt_id
-            and self.operation_id
-            and type(self.operation_version) is int
+            type(self.operation_version) is int
             and self.operation_version > 0
-            and self.workspace_id
             and _HEX_256.fullmatch(self.payload_sha256)
-            and self.authorization_revision
             and _HEX_256.fullmatch(self.claim_token_digest)
         )
 
@@ -79,6 +85,10 @@ class ClaimLedger:
     rejected_claims: int = 0
 
     def claim(self, envelope: ClaimEnvelope) -> str:
+        if not isinstance(envelope, ClaimEnvelope) or not envelope.is_well_formed():
+            self.rejected_claims += 1
+            return "malformed"
+
         fingerprint = envelope.fingerprint()
         accepted = self.accepted_event_fingerprints.get(envelope.event_id)
         if accepted is not None:
@@ -93,9 +103,6 @@ class ClaimLedger:
             self.rejected_claims += 1
             return "attempt_already_bound"
 
-        if not envelope.is_well_formed():
-            self.rejected_claims += 1
-            return "malformed"
         if not self.capability_active or not self.evidence_valid:
             self.rejected_claims += 1
             return "not_authorized"
