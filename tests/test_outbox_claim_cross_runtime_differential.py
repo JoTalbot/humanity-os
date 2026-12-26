@@ -135,12 +135,15 @@ def test_canonicalization_preserves_nfc_and_nfd_for_all_opaque_text_fields() -> 
         normalized_bytes = PROBE.canonical_python(normalized)
         decomposed_bytes = PROBE.canonical_python(decomposed)
         assert normalized_bytes != decomposed_bytes
-        assert hashlib.sha256(normalized_bytes).digest() != hashlib.sha256(decomposed_bytes).digest()
+        assert (
+            hashlib.sha256(normalized_bytes).digest()
+            != hashlib.sha256(decomposed_bytes).digest()
+        )
         envelopes.extend((normalized, decomposed))
         expected_pairs.extend((normalized_bytes, decomposed_bytes))
 
     completed = subprocess.run(
-        [ "node", str(ROOT / "scripts" / "check_outbox_claim_cross_runtime.mjs") ],
+        ["node", str(ROOT / "scripts" / "check_outbox_claim_cross_runtime.mjs")],
         input=json.dumps(envelopes, ensure_ascii=True),
         capture_output=True,
         text=True,
