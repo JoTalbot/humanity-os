@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
+import sys
 
 import pytest
 
@@ -13,6 +14,7 @@ PROBE_PATH = (
 SPEC = importlib.util.spec_from_file_location("outbox_contention_probe", PROBE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 PROBE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = PROBE
 SPEC.loader.exec_module(PROBE)
 
 
