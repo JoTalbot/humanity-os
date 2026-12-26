@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import pathlib
 import sys
 
@@ -11,11 +10,8 @@ PROBE_PATH = (
     / "benchmarks"
     / "probe_outbox_sqlite_multiprocess_contention.py"
 )
-SPEC = importlib.util.spec_from_file_location("outbox_contention_probe", PROBE_PATH)
-assert SPEC is not None and SPEC.loader is not None
-PROBE = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = PROBE
-SPEC.loader.exec_module(PROBE)
+sys.path.insert(0, str(PROBE_PATH.parent))
+import probe_outbox_sqlite_multiprocess_contention as PROBE
 
 
 def test_multiprocess_claims_are_unique_and_durable() -> None:
