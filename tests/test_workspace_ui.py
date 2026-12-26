@@ -516,3 +516,37 @@ def test_document_source_viewer_is_cleared_and_pending_loads_invalidated_on_work
     ).read_text(encoding="utf-8")
     assert "async function verifyDocumentSourceWorkspaceInvalidation()" in browser_audit
     assert "await verifyDocumentSourceWorkspaceInvalidation();" in browser_audit
+
+
+
+def test_original_binary_source_has_explicit_workspace_scoped_download_action(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+    browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text()
+
+    assert 'id="download-original-source"' in home.text
+    assert 'id="open-original-source"' in home.text
+    assert "async function downloadOriginalDocumentSource(documentId,filename)" in script
+    assert 'downloadButton.classList.toggle("hidden",!source.parser)' in script
+    assert 'downloadButton.onclick=()=>downloadOriginalDocumentSource(documentId,doc.filename)' in script
+    assert 'headers.set("X-Humanity-Workspace",workspaceId)' in script
+    assert 'credentials:"same-origin",cache:"no-store"' in script
+    assert 'const blob=await response.blob();' in script
+    assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
+    assert "let authSessionGeneration = 0;" in script
+    assert 'function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$("#download-original-source");if(downloadButton)downloadButton.disabled=false;}' in script
+    assert "const sessionGeneration=authSessionGeneration;" in script
+    assert "authSessionGeneration!==sessionGeneration" in script
+    assert 'logoutButton.addEventListener("click",async()=>{invalidateAuthSession();try{await api("/auth/logout"' in script
+    assert '$("#member-access-signout").addEventListener("click",async()=>{invalidateAuthSession();try{await api("/auth/logout"' in script
+    assert 'invalidateAuthSession();\n  await api("/auth/password"' in script
+    assert "link.download=safeFilename;" in script
+    assert "URL.revokeObjectURL(url)" in script
+    assert "async function verifyOriginalSourceDownload()" in browser_audit
+    assert "download.createReadStream()" in browser_audit
+    assert "Buffer.concat(chunks).equals(payload)" in browser_audit
+    assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
