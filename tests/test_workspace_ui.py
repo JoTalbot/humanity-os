@@ -563,7 +563,6 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
 
 
-
 def test_document_source_viewer_can_copy_a_stable_document_reference(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
