@@ -19,7 +19,7 @@ _BENCHMARK_KEY = b"bounded-snapshot-benchmark-key-material"
 def _percentile(values: list[float], percentile: float) -> float:
     if (
         type(percentile) not in (int, float)
-        or not math.isfinite(percentile)
+        or (type(percentile) is float and not math.isfinite(percentile))
         or not 0.0 <= percentile <= 1.0
     ):
         raise ValueError("percentile must be a finite number between 0 and 1")
