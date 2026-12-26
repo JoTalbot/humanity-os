@@ -111,7 +111,6 @@ def test_release_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
         _release_job_timeouts(workflow)
 
 
-
 def test_release_timeout_guard_rejects_nested_duplicate_mapping_keys() -> None:
     workflow = (
         "jobs:\n"
