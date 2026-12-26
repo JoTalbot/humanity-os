@@ -86,7 +86,7 @@ def test_json_key_decoder_probe_lists_default_stress_workloads() -> None:
         assert by_name[name]["duplicate_position"] == position
 
 
-def test_json_key_decoder_memory_probe_reports_live_set_snapshot() -> None:
+def test_json_key_decoder_memory_probe_uses_isolated_process_trials() -> None:
     if shutil.which("node") is None:
         pytest.skip("Node.js is unavailable")
     completed = subprocess.run(
@@ -95,18 +95,21 @@ def test_json_key_decoder_memory_probe_reports_live_set_snapshot() -> None:
         text=True,
         encoding="utf-8",
         check=True,
-        timeout=30,
+        timeout=120,
     )
     report = json.loads(completed.stdout)
-    assert report["benchmark"] == "synthetic JSON duplicate-key retained-key memory comparison"
+    assert report["benchmark"] == "synthetic JSON duplicate-key retained-key isolated-process memory comparison"
     assert report["object_member_count"] == 50_000
-    assert report["json_bytes"] > 0
-    assert report["measurement"].startswith("sequential same-process snapshots")
-    assert report["caveat"].startswith("three sequential same-process snapshots")
+    assert report["trials_per_decoder"] == 5
+    assert report["processes"] == 15
+    assert len(report["trial_order"]) == 5
+    assert report["measurement"].startswith("one fresh Node/V8 child process")
     variants = {item["decoder"]: item for item in report["variants"]}
     assert set(variants) == {"reference", "manual", "hybrid"}
     for item in variants.values():
-        assert item["object_member_count"] == 50_000
-        assert item["during_scan_heap_used_bytes"] > 0
-        assert item["during_scan_rss_bytes"] > 0
-        assert item["post_scan_gc_heap_used_bytes"] > 0
+        assert len(item["trials"]) == 5
+        assert set(sample["trial"] for sample in item["trials"]) == {1, 2, 3, 4, 5}
+        assert item["medians"]["during_scan_heap_used_bytes"] > 0
+        assert item["medians"]["during_scan_rss_bytes"] > 0
+        assert item["medians"]["post_scan_gc_heap_used_bytes"] > 0
+        assert item["medians"]["post_scan_gc_rss_bytes"] > 0
