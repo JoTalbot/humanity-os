@@ -107,8 +107,12 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
             **{
                 **evidence.__dict__,
                 "result": "exact_receipt",
-                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
-                "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                "observed_receipt_digest_source": (
+                    DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+                ),
                 "consistency": Consistency.UNKNOWN,
                 "observed_receipt_sha256": "a" * 64,
                 "minimum_receipt_retention_seconds": None,
@@ -129,8 +133,12 @@ def test_exact_receipt_requires_matching_immutable_envelope_digest(
             **{
                 **evidence.__dict__,
                 "result": "exact_receipt",
-                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
-                "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                "observed_receipt_digest_source": (
+                    DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+                ),
                 "observed_receipt_sha256": "a" * 64,
             }
         )
@@ -149,7 +157,9 @@ def test_exact_receipt_rejects_untrusted_digest_provenance(
                 **evidence.__dict__,
                 "result": "exact_receipt",
                 "observed_receipt_sha256": "a" * 64,
-                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
                 # The receipt digest is not marked as coming from the trusted,
                 # authenticated exact-scope receipt adapter.
                 "observed_receipt_digest_source": None,
@@ -196,8 +206,12 @@ def test_exact_receipt_digest_mismatch_or_absence_never_reconciles(
             **{
                 **evidence.__dict__,
                 "result": "exact_receipt",
-                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
-                "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                "observed_receipt_digest_source": (
+                    DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+                ),
                 "observed_receipt_sha256": observed,
             }
         )
@@ -214,8 +228,12 @@ def test_exact_receipt_rejects_malformed_digest(evidence: LookupEvidence) -> Non
                 **{
                     **evidence.__dict__,
                     "result": "exact_receipt",
-                "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
-                "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
+                "expected_envelope_digest_source": (
+                    DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+                ),
+                "observed_receipt_digest_source": (
+                    DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+                ),
                     "observed_receipt_sha256": "not-a-digest",
                 }
             )
