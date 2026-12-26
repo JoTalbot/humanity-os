@@ -57,6 +57,24 @@ def parse_cpu_stat(text: str) -> dict[str, int]:
     return {key: value for key, value in values.items() if key in _COUNTER_KEYS}
 
 
+def parse_cpu_stat_local(text: str) -> int:
+    """Parse the optional cpu.stat.local throttled_usec counter."""
+    values: dict[str, int] = {}
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        fields = line.split()
+        if len(fields) != 2 or fields[0] != "throttled_usec":
+            raise ValueError(f"invalid cpu.stat.local line {line_number}")
+        if fields[0] in values:
+            raise ValueError("duplicate cpu.stat.local throttled_usec")
+        raw_value = fields[1]
+        if not raw_value.isascii() or not raw_value.isdecimal():
+            raise ValueError("invalid cpu.stat.local throttled_usec")
+        values[fields[0]] = int(raw_value)
+    if "throttled_usec" not in values:
+        raise ValueError("cpu.stat.local is missing throttled_usec")
+    return values["throttled_usec"]
+
+
 def parse_cpu_max(text: str) -> dict[str, Any]:
     """Parse cpu.max; 'max' means no quota, period is always positive."""
     fields = text.split()
@@ -111,7 +129,7 @@ def _current_leaf() -> tuple[Path | None, str]:
         return None, f"od010-telemetry-resolver-error:{type(exc).__name__}"
 
 
-def _read_snapshot(leaf: Path) -> tuple[dict[str, int], dict[str, Any] | None]:
+def _read_snapshot(\n    leaf: Path,\n) -> tuple[dict[str, int], dict[str, Any], int | None]:
     stat = parse_cpu_stat((leaf / "cpu.stat").read_text(encoding="ascii"))
     if not _THROTTLING_KEYS.issubset(stat):
         raise ValueError("cpu.stat does not expose the required throttling counters")
@@ -119,7 +137,13 @@ def _read_snapshot(leaf: Path) -> tuple[dict[str, int], dict[str, Any] | None]:
     if not max_path.is_file():
         raise ValueError("cpu.max is unavailable; CPU controller may not be enabled")
     cpu_max = parse_cpu_max(max_path.read_text(encoding="ascii"))
-    return stat, cpu_max
+    local_path = leaf / "cpu.stat.local"
+    local_throttled_usec = (
+        parse_cpu_stat_local(local_path.read_text(encoding="ascii"))
+        if local_path.is_file()
+        else None
+    )
+    return stat, cpu_max, local_throttled_usec
 
 
 def _worker(duration_seconds: float) -> int:
@@ -172,7 +196,7 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
         return {"status": "skipped", "reason": resolution,
                 "attribution": "unavailable"}
     try:
-        before, cpu_max = _read_snapshot(leaf)
+        before, cpu_max, local_before = _read_snapshot(leaf)
     except (OSError, UnicodeError, ValueError) as exc:
         return {
             "status": "skipped",
@@ -183,8 +207,26 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
     worker_result = _run_workers(workers, duration_seconds)
     elapsed = time.monotonic() - started
     try:
-        after, _ = _read_snapshot(leaf)
+        after, _, local_after = _read_snapshot(leaf)
         delta = counter_delta(before, after)
+        if local_before is None or local_after is None:
+            local_delta: dict[str, Any] = {
+                "available": False,
+                "reason": "cpu.stat.local unavailable in this cgroup/kernel",
+            }
+        elif local_after < local_before:
+            local_delta = {
+                "available": True,
+                "counter_decreased": True,
+                "reason": "counter reset or cgroup recreation",
+            }
+        else:
+            local_delta = {
+                "available": True,
+                "counter_decreased": False,
+                "throttled_usec": local_after - local_before,
+                "scope": "includes throttling inherited from ancestor bandwidth limits",
+            }
     except (OSError, UnicodeError, ValueError) as exc:
         return {
             "status": "incomplete",
@@ -208,6 +250,7 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
         "before": before,
         "after": after,
         "delta": delta,
+        "local_throttling": local_delta,
         "worker_result": worker_result,
         "interpretation": {
             "usage_usec": (
@@ -215,7 +258,10 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
             ),
             "nr_throttled": "periods in which the cgroup was throttled",
             "throttled_usec": (
-                "cgroup throttled time; kernel accounting semantics apply"
+                "non-hierarchical: only this cgroup's own bandwidth limit"
+            ),
+            "cpu.stat.local.throttled_usec": (
+                "local runqueue throttling; may include ancestor bandwidth limits"
             ),
             "quota_cpus": (
                 "configured quota divided by period, not observed CPU utilization"
