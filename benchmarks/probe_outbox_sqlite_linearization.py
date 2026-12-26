@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import multiprocessing
 import pathlib
+from queue import Empty
 import sqlite3
 import tempfile
 
@@ -131,40 +132,81 @@ def snapshot(database: str | pathlib.Path) -> dict[str, object]:
 def _contender(database: str, action: str, start, results) -> None:
     start.wait()
     if action == "claim":
-        results.put(("claim", claim(database)))
+        results.send(("claim", claim(database)))
     else:
         revoke(database)
-        results.put(("revoke", True))
+        results.send(("revoke", True))
 
 
-def _cleanup_processes(
-    workers,
-    results,
-    *,
-    terminate_timeout: float = 0.5,
-    kill_timeout: float = 1.0,
-) -> None:
-    """Bound child cleanup: TERM, bounded wait, KILL, bounded final wait."""
-    started = [worker for worker in workers if worker.pid is not None]
-    unreaped = []
+def _attempt_cleanup(action, errors):
+    """Run one cleanup action without preventing later sibling cleanup."""
     try:
-        for worker in started:
-            if worker.is_alive():
-                worker.terminate()
-        for worker in started:
-            worker.join(timeout=terminate_timeout)
-            if worker.is_alive():
-                worker.kill()
-                worker.join(timeout=kill_timeout)
-            if worker.is_alive():
-                unreaped.append(worker.pid)
-    finally:
-        results.close()
-        results.join_thread()
-    if unreaped:
-        raise RuntimeError(
-            f"contention workers survived terminate/kill cleanup: {unreaped}"
+        return True, action()
+    except Exception as error:  # noqa: BLE001 - cleanup must isolate arbitrary per-child failures
+        errors.append(error)
+        return False, None
+
+
+def _cleanup_processes(workers, result_pipes) -> None:
+    """Bound child cleanup and close every per-worker pipe endpoint."""
+    cleanup_errors = []
+    unreaped = []
+    started = []
+
+    for worker in workers:
+        succeeded, pid = _attempt_cleanup(lambda: worker.pid, cleanup_errors)
+        if succeeded and pid is not None:
+            started.append(worker)
+
+    # First signal every live child. A failure for one child must not skip siblings.
+    for worker in started:
+        succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
+        if not succeeded or alive:
+            _attempt_cleanup(worker.terminate, cleanup_errors)
+
+    join_failures = set()
+    for worker in started:
+        succeeded, _ = _attempt_cleanup(
+            lambda: worker.join(timeout=0.5), cleanup_errors
         )
+        if not succeeded:
+            join_failures.add(id(worker))
+
+    survivors = []
+    final_join_targets = []
+    for worker in started:
+        succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
+        if not succeeded or alive:
+            # If liveness cannot be established, attempt the stronger stop.
+            survivors.append(worker)
+            final_join_targets.append(worker)
+        elif id(worker) in join_failures:
+            # A failed first join still needs a second reap attempt if already dead.
+            final_join_targets.append(worker)
+
+    for worker in survivors:
+        _attempt_cleanup(worker.kill, cleanup_errors)
+
+    for worker in final_join_targets:
+        _attempt_cleanup(lambda: worker.join(timeout=1.0), cleanup_errors)
+        succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
+        if not succeeded or alive:
+            pid_ok, pid = _attempt_cleanup(lambda: worker.pid, cleanup_errors)
+            unreaped.append(pid if pid_ok else "<unknown>")
+
+    # Per-worker pipes have no feeder thread and therefore no hidden join wait.
+    for result_reader, result_writer in result_pipes:
+        _attempt_cleanup(result_reader.close, cleanup_errors)
+        _attempt_cleanup(result_writer.close, cleanup_errors)
+
+    if unreaped:
+        cleanup_errors.append(
+            RuntimeError(f"contention workers survived terminate/kill cleanup: {unreaped}")
+        )
+    if cleanup_errors:
+        raise RuntimeError(
+            f"contention worker cleanup had {len(cleanup_errors)} error(s)"
+        ) from cleanup_errors[0]
 
 
 def run_contention(
@@ -184,20 +226,26 @@ def run_contention(
             database = str(pathlib.Path(directory) / f"race-{index}.sqlite")
             initialize(database)
             start = context.Event()
-            results = context.Queue()
             actions = ("claim", "revoke") if index % 2 == 0 else ("revoke", "claim")
+            result_pipes = [context.Pipe(duplex=False) for _ in actions]
             workers = [
                 context.Process(
                     target=process_target,
-                    args=(database, action, start, results),
+                    args=(database, action, start, result_pipes[position][1]),
                 )
-                for action in actions
+                for position, action in enumerate(actions)
             ]
             try:
                 for worker in workers:
                     worker.start()
+                for _, result_writer in result_pipes:
+                    result_writer.close()
                 start.set()
-                outcomes = [results.get(timeout=result_timeout) for _ in workers]
+                outcomes = []
+                for result_reader, _ in result_pipes:
+                    if not result_reader.poll(result_timeout):
+                        raise Empty
+                    outcomes.append(result_reader.recv())
                 for worker in workers:
                     worker.join(timeout=result_timeout)
                     if worker.is_alive():
@@ -241,7 +289,7 @@ def run_contention(
                 else:
                     raise AssertionError(f"unsafe terminal state after race: {state}")
             finally:
-                _cleanup_processes(workers, results)
+                _cleanup_processes(workers, result_pipes)
     return {"rounds": rounds, "claim_wins": claim_wins, "revoke_wins": revoke_wins}
 
 
