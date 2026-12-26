@@ -133,6 +133,35 @@ class SQLiteSnapshotAdmission:
         if expires_at <= now or expires_at - now > MAX_RESERVATION_TTL_SECONDS:
             raise ValueError("invalid_expiry")
 
+    @staticmethod
+    def _read_usage_totals(
+        connection: sqlite3.Connection, *, now: int, principal_id: str | None = None
+    ) -> tuple[dict[str, int], dict[str, int] | None]:
+        """Accumulate exact integer totals in Python, avoiding SQLite SUM overflow/rounding."""
+        global_usage = {"snapshots": 0, "rows": 0, "id_bytes": 0}
+        principal_usage = (
+            {"snapshots": 0, "rows": 0, "id_bytes": 0}
+            if principal_id is not None
+            else None
+        )
+        rows = connection.execute(
+            """
+            SELECT principal_id, rows, id_bytes
+            FROM snapshot_admission_reservations
+            WHERE expires_at > ?
+            """,
+            (now,),
+        )
+        for row in rows:
+            global_usage["snapshots"] += 1
+            global_usage["rows"] += row["rows"]
+            global_usage["id_bytes"] += row["id_bytes"]
+            if principal_usage is not None and row["principal_id"] == principal_id:
+                principal_usage["snapshots"] += 1
+                principal_usage["rows"] += row["rows"]
+                principal_usage["id_bytes"] += row["id_bytes"]
+        return global_usage, principal_usage
+
     def reserve(
         self,
         principal_id: str,
@@ -151,30 +180,18 @@ class SQLiteSnapshotAdmission:
                     "DELETE FROM snapshot_admission_reservations WHERE expires_at <= ?",
                     (now,),
                 )
-                try:
-                    global_usage = connection.execute(
-                        """
-                        SELECT COUNT(*) AS snapshots, COALESCE(SUM(rows), 0) AS rows,
-                               COALESCE(SUM(id_bytes), 0) AS id_bytes
-                        FROM snapshot_admission_reservations WHERE expires_at > ?
-                        """,
-                        (now,),
-                    ).fetchone()
-                    principal_usage = connection.execute(
-                        """
-                        SELECT COUNT(*) AS snapshots, COALESCE(SUM(rows), 0) AS rows,
-                               COALESCE(SUM(id_bytes), 0) AS id_bytes
-                        FROM snapshot_admission_reservations
-                        WHERE principal_id = ? AND expires_at > ?
-                        """,
-                        (principal_id, now),
-                    ).fetchone()
-                except sqlite3.OperationalError as exc:
-                    if "integer overflow" not in str(exc).lower():
-                        raise
-                    # Every configured aggregate ceiling fits in signed SQLite
-                    # INTEGER. An unrepresentable SUM therefore exceeds policy.
-                    raise QuotaExceeded("aggregate_usage_overflow") from None
+                global_usage, principal_usage = self._read_usage_totals(
+                    connection, now=now, principal_id=principal_id
+                )
+                assert principal_usage is not None
+                if any(
+                    value > MAX_SQLITE_INTEGER
+                    for usage in (global_usage, principal_usage)
+                    for value in (usage["rows"], usage["id_bytes"])
+                ):
+                    # An aggregate beyond signed SQLite INTEGER cannot fit any
+                    # configured quota, all of which are bounded by that maximum.
+                    raise QuotaExceeded("aggregate_usage_overflow")
                 proposed = {
                     "global_snapshots": global_usage["snapshots"] + 1,
                     "principal_snapshots": principal_usage["snapshots"] + 1,
@@ -225,16 +242,10 @@ class SQLiteSnapshotAdmission:
                     "DELETE FROM snapshot_admission_reservations WHERE expires_at <= ?",
                     (now,),
                 )
-                row = connection.execute(
-                    """
-                    SELECT COUNT(*) AS snapshots, COALESCE(SUM(rows), 0) AS rows,
-                           COALESCE(SUM(id_bytes), 0) AS id_bytes
-                    FROM snapshot_admission_reservations WHERE expires_at > ?
-                    """,
-                    (now,),
-                ).fetchone()
+                global_usage, _ = self._read_usage_totals(connection, now=now)
                 connection.commit()
             except Exception:
                 connection.rollback()
                 raise
-        return {key: int(row[key]) for key in ("snapshots", "rows", "id_bytes")}
+        return global_usage
+}
