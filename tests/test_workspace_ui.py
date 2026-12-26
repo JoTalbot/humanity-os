@@ -634,3 +634,25 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
+
+
+def test_notes_kind_filter_is_local_and_resets_on_workspace_change(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="note-kind-filter"' in html
+    assert '<option value="all">All kinds</option>' in html
+    assert '<option value="hypothesis">Hypothesis</option>' in html
+    assert 'id="notes-filter-count"' in html
+    assert 'const kind=$("#note-kind-filter").value;' in script
+    assert 'notesPageItems.filter(note=>kind==="all"||note.kind===kind)' in script
+    assert '$("#note-kind-filter").addEventListener("change",renderNotesPage)' in script
+    reset = script.split("function setSelectedWorkspaceId", 1)[1].split("let statusTimeout", 1)[0]
+    assert '$("#note-kind-filter").value="all";renderNotesPage();' in reset
+    renderer = script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
+    assert "api(" not in renderer
+    assert 'Showing "+items.length+" of "+notesPageItems.length+" loaded notes."' in renderer
