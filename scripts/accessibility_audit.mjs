@@ -970,6 +970,50 @@ async function verifyNotesHistoryFilter() {
 }
 
 
+async function verifyAgentRunFilters() {
+  let runListRequests = 0;
+  const fixtures = [
+    { id: "run-filter-101", agent_id: "researcher", tool_name: "web_search", status: "succeeded", started_at: "2026-12-26T07:00:00Z", error_code: null },
+    { id: "run-filter-102", agent_id: "curator", tool_name: "memory_propose", status: "failed", started_at: "2026-12-26T07:01:00Z", error_code: "provider_timeout" },
+    { id: "run-filter-103", agent_id: "researcher", tool_name: "summarize", status: "queued", started_at: "2026-12-26T07:02:00Z", error_code: null },
+    { id: "run-filter-104", agent_id: "writer", tool_name: "draft", status: "succeeded", started_at: "2026-12-26T07:03:00Z", error_code: null }
+  ];
+  await page.route("**/v1/agents/runs?limit=30", async route => {
+    runListRequests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
+  });
+  await page.locator('[data-tab="agents"]').click();
+  await page.locator("#refresh-agents").click();
+  await page.locator("#agent-runs").getByText("researcher · web_search", { exact: true }).waitFor();
+  if (runListRequests !== 1) throw new Error("Opening and refreshing the Agents tab did not issue exactly one run-list request.");
+  const status = page.locator("#agent-run-status-filter");
+  const profile = page.locator("#agent-run-profile-filter");
+  const query = page.locator("#agent-run-query");
+  for (const value of ["succeeded", "failed", "queued"]) {
+    if (await status.locator("option").evaluateAll(options => options.map(option => option.value)).then(values => values.includes(value)) !== true) {
+      throw new Error("Status filter omitted a status observed in loaded run records: " + value);
+    }
+  }
+  await status.selectOption("failed");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 4 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("curator · memory_propose", { exact: true }).count() !== 1) throw new Error("Status filter did not isolate the failed run.");
+  await status.selectOption("all");
+  await profile.selectOption("researcher");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 2 of 4 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("curator · memory_propose", { exact: true }).count() !== 0) throw new Error("Profile filter retained a run from another profile.");
+  await profile.selectOption("all");
+  await query.fill("PROVIDER_TIMEOUT");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 4 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("curator · memory_propose", { exact: true }).count() !== 1) throw new Error("Search did not match an error code case-insensitively.");
+  await query.fill("run-filter-103");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 4 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("researcher · summarize", { exact: true }).count() !== 1) throw new Error("Search did not match a run ID.");
+  if (runListRequests !== 1) throw new Error("Changing run filters issued an unexpected additional API request.");
+  await page.unroute("**/v1/agents/runs?limit=30");
+  console.log("Browser agent-run filter regression passed: dynamic statuses, profile isolation, case-insensitive error-code search, run-ID search, and no filter-triggered requests.");
+}
+
+
 async function verifyDocumentLibraryFilters() {
   let documentListRequests = 0;
   const fixtures = [
@@ -1477,6 +1521,7 @@ try {
   await verifyNotesHistoryRace();
   await verifyNotesHistoryFilter();
   await verifyDocumentLibraryFilters();
+  await verifyAgentRunFilters();
   await verifyDocumentSourceWorkspaceInvalidation();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
