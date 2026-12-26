@@ -569,7 +569,7 @@ def test_document_library_pagination_has_explicit_load_more_control(tmp_path):
     script = client.get("/static/app.js").text
     assert 'id="load-more-documents"' in html
     assert "documentLibraryHasMore" in script
-    assert '"/v1/documents?limit=50&offset="+offset' in script
+    assert '"/v1/documents?limit=51&offset="+offset' in script
     assert 'addEventListener("click",()=>loadDocuments({append:true})' in script
     assert "documentLibraryItems.concat(items)" in script
     assert "workspaceSelectionEpoch!==workspaceEpoch" in script
