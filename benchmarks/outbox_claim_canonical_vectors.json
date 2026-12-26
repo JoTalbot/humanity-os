@@ -34,6 +34,21 @@
       "sha256": "225bf116392568b089930c1177e53885058d1893f1a6a34eb5e5a5817609c8ea"
     },
     {
+      "name": "composed-accent",
+      "envelope": {
+        "authorization_revision": "é",
+        "attempt_id": "attempt-001",
+        "claim_token_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "event_id": "evt-001",
+        "operation_id": "operation-001",
+        "operation_version": 3,
+        "payload_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "workspace_id": "workspace-001"
+      },
+      "canonical_json": "{\"attempt_id\":\"attempt-001\",\"authorization_revision\":\"é\",\"claim_token_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"event_id\":\"evt-001\",\"operation_id\":\"operation-001\",\"operation_version\":3,\"payload_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace_id\":\"workspace-001\"}",
+      "sha256": "b8df32fa32b4685a74a56a1d9d456abd0c3b2f28496135051ef84b510573aa1f"
+    },
+    {
       "name": "combining-sequence",
       "envelope": {
         "authorization_revision": "é",
