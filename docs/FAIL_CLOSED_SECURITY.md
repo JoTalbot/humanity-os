@@ -489,3 +489,20 @@ variants, or cross-resource relationships. T4 remains in progress. Preserve
 the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled
 collaborator access. Automated axe results are not manual WCAG 2.2 AA
 conformance certification; manual review remains deferred.
+
+
+## Assessment reads require intact authorship migration history — 2026-12-26
+
+The append-only ClaimAssessmentStore and EvidenceAssessmentStore read paths now
+require the shared MemoryStore authorship-history guard before querying
+assessment payloads. This applies to claim history/latest-per-claim and evidence
+history/latest-per-source reads. A workspace-era database with a missing
+`resource_authorship` registry or a missing/renamed version-5
+`resource_authorship_registry` migration marker is denied rather than
+serving derived assessment payloads from a damaged identity history.
+
+Focused regressions create both assessment types, damage the registry or v5
+marker, and verify that all four read variants raise PermissionError. This is
+read-boundary evidence only; it does not expand the existing create/write
+acceptance or complete the T4 resource matrix. Keep non-owner /v1/* access
+denied, networking loopback-only, and collaborator access disabled.
