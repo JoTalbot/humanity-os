@@ -6,6 +6,17 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 
+const SIMPLE_ESCAPES = Object.freeze({
+  '"': '"',
+  "\\": "\\",
+  "/": "/",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+});
+
 function decodeJsonString(token) {
   if (token.length < 2 || token[0] !== '"' || token.at(-1) !== '"') {
     throw new SyntaxError("invalid JSON string token");
@@ -26,18 +37,8 @@ function decodeJsonString(token) {
       continue;
     }
     const escaped = raw[++i];
-    const simple = {
-      '"': '"',
-      "\\": "\\",
-      "/": "/",
-      b: "\b",
-      f: "\f",
-      n: "\n",
-      r: "\r",
-      t: "\t",
-    };
-    if (Object.hasOwn(simple, escaped)) {
-      result += simple[escaped];
+    if (Object.hasOwn(SIMPLE_ESCAPES, escaped)) {
+      result += SIMPLE_ESCAPES[escaped];
       continue;
     }
     if (escaped !== "u" || i + 4 >= raw.length) throw new SyntaxError("invalid JSON escape");
