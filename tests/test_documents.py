@@ -1274,3 +1274,59 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+
+
+
+def test_document_list_paginates_with_stable_order_and_workspace_scope(tmp_path):
+    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    first = store.create("first.txt", "first page record")
+    second = store.create("second.txt", "second page record")
+    third = store.create("third.txt", "third page record")
+
+    all_items = store.list(limit=3)
+    first_page = store.list(limit=2)
+    second_page = store.list(limit=2, offset=2)
+
+    assert [item["id"] for item in first_page] == [
+        item["id"] for item in all_items[:2]
+    ]
+    assert [item["id"] for item in second_page] == [all_items[2]["id"]]
+    assert len({item["id"] for item in first_page + second_page}) == 3
+    assert {first["id"], second["id"], third["id"]} == {
+        item["id"] for item in all_items
+    }
+
+    other = store.create(
+        "other-workspace.txt", "isolated record",
+        workspace_id="workspace:other",
+        actor_id="principal:other",
+    )
+    assert all(item["id"] != other["id"] for item in store.list(offset=3))
+    with pytest.raises(ValueError, match="offset"):
+        store.list(offset=-1)
+    with pytest.raises(ValueError, match="offset"):
+        store.list(offset=1_000_001)
+
+
+def test_document_list_api_accepts_bounded_offset(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    created = [
+        client.post(
+            "/v1/documents",
+            json={"filename": f"document-{index}.txt", "content": f"content {index}"},
+        ).json()
+        for index in range(3)
+    ]
+
+    first = client.get("/v1/documents?limit=2&offset=0")
+    second = client.get("/v1/documents?limit=2&offset=2")
+    assert first.status_code == second.status_code == 200
+    assert [item["id"] for item in first.json()["items"]] == [
+        item["id"] for item in created[:2]
+    ]
+    assert [item["id"] for item in second.json()["items"]] == [created[2]["id"]]
+    assert client.get("/v1/documents?offset=-1").status_code == 422
+    assert client.get("/v1/documents?offset=1000001").status_code == 422
