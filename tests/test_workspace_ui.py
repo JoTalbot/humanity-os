@@ -490,6 +490,10 @@ def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path
     assert '<option value="text">TXT / Markdown</option>' in html
     assert 'id="document-library-count"' in html
     assert "function renderDocumentLibrary()" in script
+    assert "function getFilteredDocumentLibraryItems()" in script
+    assert "function csvDocumentCell(value)" in script
+    assert "exportDocumentLibraryCsv()" in script
+    assert 'id="export-document-library"' in html
     assert "documentLibraryItems.filter" in script
     assert '$("#document-library-query").addEventListener("input"' in script
     assert '$("#document-library-type").addEventListener("change"' in script
