@@ -8,9 +8,9 @@ The existing revocation contract describes the important pairwise orders (claim 
 
 ## Model
 
-Seven events are enumerated in all 7! = 5,040 permutations:
+Eight events are enumerated in all 8! = 40,320 permutations:
 
-- claim;
+- initial claim;\n- a later retry-claim attempt;
 - capability revocation;
 - capability evidence expiry;
 - late success for the original attempt;
@@ -24,7 +24,7 @@ The model binds accepted outcomes to one immutable attempt ID and claim token. R
 
 Checked after every event in every schedule:
 
-1. At most one attempt is created for the logical operation.
+1. At most one attempt is created for the logical operation, including after a second claim event.
 2. No terminal outcome is accepted without the original attempt and claim token.
 3. At most one distinct terminal outcome is accepted.
 4. Unknown is never capability-active.
