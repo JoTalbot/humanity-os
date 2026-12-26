@@ -50,10 +50,19 @@ def _check_resource_limits(raw: str) -> None:
             depth = max(0, depth - 1)
 
 
+def reject_nonstandard_constant(token: str) -> None:
+    """Reject Python json's non-standard NaN/Infinity extensions."""
+    raise ValueError(f"non-standard JSON constant is not permitted: {token}")
+
+
 def parse_json_rejecting_duplicates(raw: str) -> Any:
-    """Parse bounded raw JSON while rejecting duplicate keys at every depth."""
+    """Parse bounded strict JSON while rejecting duplicate keys at every depth."""
     _check_resource_limits(raw)
-    return json.loads(raw, object_pairs_hook=reject_duplicate_members)
+    return json.loads(
+        raw,
+        object_pairs_hook=reject_duplicate_members,
+        parse_constant=reject_nonstandard_constant,
+    )
 
 
 def main() -> None:
