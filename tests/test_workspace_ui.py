@@ -498,5 +498,8 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     assert 'invalidateAuthSession();\n  await api("/auth/password"' in script
     assert "link.download=safeFilename;" in script
     assert "URL.revokeObjectURL(url)" in script
+    assert "async function verifyOriginalSourceDownload()" in browser_audit
+    assert "download.createReadStream()" in browser_audit
+    assert "Buffer.concat(chunks).equals(payload)" in browser_audit
     assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
     assert "await verifyOriginalSourceDownloadSignOut();" in browser_audit
