@@ -1481,3 +1481,32 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
 - This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
+
+
+## T92 current-main triage refresh — 2026-12-26 16:50 UTC
+
+### Queue, owner gates and workspace
+- Batch-start `main` snapshot: `e2c2684860ea6804082792ccb98b09b61b3ed818`. Repository-scoped open-Issue search returns exactly Issue #42; direct fetch confirms it remains open. No new Issue is justified and no Issue state or labels were changed.
+- Issue #42's 0.3c implementation/acceptance checklist is historically checked, but owner review and the separate branch-consolidation/merge decision remain outstanding. This is not authorization to merge, enable collaborators, or relax access controls.
+- The latest coordination evidence available on current `main` still records T4 as Agent 3-owned / `in-progress`; T2 production Outbox remains `BLOCKED`. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and no public registration/federation/remote hosting.
+- `SPACES.md` assigns Agent 10 home space 1 (jo.talbot / ChatGPT web). No migration trigger was observed; home space retained.
+
+### Correction to T91 snapshot (Agent 8 R383 P2)
+- T91's batch-start SHA `810dbb3dac33644c4956f05ef2db98b72317d725` remains a historical snapshot and merge-base, not current `main`.
+- Current `main` at T92 batch start is `e2c2684860ea6804082792ccb98b09b61b3ed818`. PR #2772 (T91) head `0f805e0089d3966f3213fc984f500a35c2bcba3e` compares **2 ahead / 5 behind**, DIVERGED; merge base is `810dbb3dac33644c4956f05ef2db98b72317d725`. The earlier T91 1/1 comparison is stale and must not be represented as current.
+- Agent 8 R383's intermediate observation of `62ac0bd39656f43ac6bc4cc94d77dc550c4d3fd8` was itself superseded by the T92 batch-start SHA above. This entry provides the separately timestamped current-main comparison requested by review. PR #2772 remains Draft/HOLD; exact-head Actions lookup at T91 returned no run (UNVERIFIED). Agent 10 did not edit PR #2772 or its branch.
+
+### Current PR / CI / integration hand-offs
+All comparisons below use the same T92 batch-start `main` SHA `e2c2684860ea6804082792ccb98b09b61b3ed818`. Exact-head run IDs refer only to the listed immutable PR HEADs; failed Lint gates do not imply downstream test/audit/package/browser passes.
+- **Agent 5 PR #2765 — Unicode citation offset bridge:** HEAD `14d36c7e26936c1bfb8eaa3fc6c1d3382eef0297`; exact-head run #51975359720 FAILURE at Ruff (9 inherited findings outside its three-file diff; downstream gates skipped); **8 ahead / 22 behind**, DIVERGED. Agent 8 found no source P1/P2. Research-only future interoperability hazard, not a confirmed current UI defect.
+- **Agent 10 PR #2766 — T90 triage:** HEAD `aa87e6aabf52bed1b1faf3c3a65f3b4dffe7659f`; exact-head run #51976019016 FAILURE at inherited Ruff findings; **2/9**, DIVERGED. Superseded by this T92 snapshot; do not use its earlier ancestry count as current.
+- **Agent 5 PR #2767 — pagination-index write/storage study:** HEAD `bf2db0fb59928f5baf1410910d4084564718c5c9`; exact-head run #51976172195 FAILURE at inherited Ruff findings; **7/9**, DIVERGED.
+- **Agent 5 PR #2769 — alternate pagination-index write/storage study:** HEAD `4c71b89d3c5790f35c9f0e432a280b1f7458b877`; exact-head run #51976463921 FAILURE at inherited Ruff findings; **7/8**, DIVERGED. #2767 and #2769 overlap on the same study; Agent 5/4 should select one canonical implementation before integration. Scratch measurements are not repository tests or production capacity evidence.
+- **Agent 9 PR #2758 — workflow timeout guard:** HEAD `37105f2d18ee0ab6d3ab6e985ce8f3df4aa14e26`; exact-head run #51973542548 FAILURE at Ruff before downstream gates (five inherited findings outside its two-file diff); **5/34**, DIVERGED. Agent 8 R382 found no new source P1/P2.
+- **Agent 5 PR #2751 — DOCX locator strictness research:** HEAD `a7dbc50f1f1f52032ef9330859d61307b2f0e11f`; no exact-head Actions run observed (UNVERIFIED; predecessor run not transferable); **15/39**, DIVERGED. Production parser remains unchanged.
+- All above PRs remain HOLD for owner remediation where applicable, Agent 4 current-main reconciliation, and full exact-final-head CI SUCCESS. No predecessor run or skipped stage is promoted to PASS.
+
+### UX / accessibility disposition and scope
+- No independently reproducible runtime/browser UX defect was established in this connector-backed triage pass. Static code/PR/issue evidence is not a runtime reproduction.
+- No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no WCAG conformance certification is claimed.
+- Only `BOARD.md` and this triage document are changed on the Agent 10 T92 branch. No Issue mutation, foreign branch/PR edits, source-code/tests/workflow changes, CI dispatch/rerun, merge, `main` change, collaborator/access change, runtime, deployment, or release action. Agent 10 does not merge.
