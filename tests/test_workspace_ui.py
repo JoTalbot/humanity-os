@@ -463,7 +463,7 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert 'data-open-tab="agents"' in home.text
     assert "overviewDocumentsLoadGeneration" in script
     assert "overviewAgentRunsLoadGeneration" in script
-    assert 'renderList($("#overview-documents"),items.slice(0,4),"No documents yet."' in script
+    assert 'renderList($("#overview-documents"),documentLibraryItems.slice(0,4),"No documents yet."' in script
     assert 'renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet."' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
     assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
@@ -496,7 +496,7 @@ def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path
     assert '$("#document-library-sort").addEventListener("change",renderDocumentLibrary)' in script
     assert 'if(sort==="name-asc")filtered.sort(byName)' in script
     assert 'else if(sort==="text-desc")filtered.sort' in script
-    assert "up to 50 most recent" in script
+    assert "up to 50 per page" in script
     browser_audit = (
         Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
     ).read_text(encoding="utf-8")
@@ -557,3 +557,19 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     assert "download.createReadStream()" in browser_audit
     assert "Buffer.concat(chunks).equals(payload)" in browser_audit
     assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
+
+
+
+def test_document_library_pagination_has_explicit_load_more_control(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'id="load-more-documents"' in html
+    assert "documentLibraryHasMore" in script
+    assert '"/v1/documents?limit=51&offset="+offset' in script
+    assert 'addEventListener("click",()=>loadDocuments({append:true})' in script
+    assert "documentLibraryItems.concat(items)" in script
+    assert "workspaceSelectionEpoch!==workspaceEpoch" in script
