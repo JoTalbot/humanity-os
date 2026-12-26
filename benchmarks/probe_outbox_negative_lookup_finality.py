@@ -1,6 +1,7 @@
 """Model when a receiver's negative lookup is final enough to permit retry.
 
-Synthetic, dependency-free policy probe. It never contacts a provider or production store.
+Synthetic, dependency-free policy probe. It never contacts a provider or
+production store.
 """
 from __future__ import annotations
 
@@ -85,7 +86,10 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     if evidence.persisted_idempotency_key != evidence.queried_idempotency_key:
         return Decision("lookup_key_mismatch", False, True, None)
 
-    scope_values = (evidence.persisted_scope_fingerprint, evidence.lookup_scope_fingerprint)
+    scope_values = (
+        evidence.persisted_scope_fingerprint,
+        evidence.lookup_scope_fingerprint,
+    )
     if any(not isinstance(value, str) or not value for value in scope_values):
         return Decision("lookup_scope_unbound", False, True, None)
     if evidence.persisted_scope_fingerprint != evidence.lookup_scope_fingerprint:
@@ -117,7 +121,8 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         return Decision("lookup_unavailable", False, True, None)
     if evidence.result != "not_found":
         raise ValueError(
-            "result must be exact_receipt, conflicting_receipt, not_found, or unavailable"
+            "result must be exact_receipt, conflicting_receipt, not_found, "
+            "or unavailable"
         )
 
     if not isinstance(evidence.consistency, Consistency):
