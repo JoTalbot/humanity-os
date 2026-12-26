@@ -4,8 +4,14 @@ import importlib.util
 import sys
 from pathlib import Path
 
-MODULE_PATH = Path(__file__).parents[1] / "benchmarks" / "probe_outbox_repeated_event_schedules.py"
-SPEC = importlib.util.spec_from_file_location("outbox_repeated_event_schedules", MODULE_PATH)
+MODULE_PATH = (
+    Path(__file__).parents[1]
+    / "benchmarks"
+    / "probe_outbox_repeated_event_schedules.py"
+)
+SPEC = importlib.util.spec_from_file_location(
+    "outbox_repeated_event_schedules", MODULE_PATH
+)
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = MODULE
