@@ -1,7 +1,6 @@
 """Regression tests for least-privilege GitHub Release publication."""
 
 import re
-import runpy
 from pathlib import Path
 
 
