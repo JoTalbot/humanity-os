@@ -93,27 +93,22 @@ def test_worker_cleanup_escalates_to_kill_with_bounded_waits() -> None:
         worker.close()
 
 
-def test_worker_deadline_is_shared_across_processes() -> None:
+def test_worker_deadline_is_shared_across_processes(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [10.0]
+
     class FakeWorker:
-        def __init__(self, name: str, alive: bool) -> None:
+        def __init__(self, name: str) -> None:
             self.name = name
-            self.alive = alive
             self.timeouts: list[float] = []
 
         def join(self, timeout: float | None = None) -> None:
-            self.timeouts.append(timeout or 0.0)
+            value = timeout or 0.0
+            self.timeouts.append(value)
+            now[0] += value
 
-        def is_alive(self) -> bool:
-            return self.alive
-
-        def terminate(self) -> None:
-            self.alive = False
-
-        def kill(self) -> None:
-            self.alive = False
-
-    workers = [FakeWorker(f"worker-{index}", False) for index in range(4)]
-    deadline = time.monotonic() + 0.05
-    for worker in workers:
-        worker.join(timeout=max(0.0, deadline - time.monotonic()))
-    assert sum(worker.timeouts) <= 0.05
+    workers = [FakeWorker(f"worker-{index}") for index in range(4)]
+    monkeypatch.setattr(PROBE.time, "monotonic", lambda: now[0])
+    PROBE._join_workers_until_deadline(workers, deadline=10.05)
+    assert sum(worker.timeouts for worker in workers, []) <= 0.0500001
+    assert workers[0].timeouts[0] == pytest.approx(0.05)
+    assert all(worker.timeouts[0] == 0 for worker in workers[1:])
