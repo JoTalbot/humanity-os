@@ -111,7 +111,7 @@ def test_source_viewer_can_copy_passage_with_source_provenance(tmp_path):
     assert "describeSourceLocator" in script
     assert "Clipboard access is unavailable" in script
 
-def test_notes_page_sort_is_local_stable_and_resets_on_workspace_change(tmp_path):
+def test_notes_page_sort_is_local_and_resets_on_workspace_change(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
