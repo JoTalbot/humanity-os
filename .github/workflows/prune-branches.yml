@@ -12,6 +12,11 @@ permissions:
   contents: read
   pull-requests: read
 
+# Keep manual inventory snapshots sequential and preserve queued audit requests.
+concurrency:
+  group: ${{ github.workflow }}
+  queue: max
+
 jobs:
   audit:
     runs-on: ubuntu-latest
