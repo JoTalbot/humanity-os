@@ -96,3 +96,11 @@ def test_counter_delta_reports_complete_monotonic_snapshot():
         "counter_decreased": [],
         "complete": True,
     }
+
+
+def test_counter_delta_is_incomplete_when_throttling_fields_are_missing():
+    result = _MODULE.counter_delta(
+        {"usage_usec": 100}, {"usage_usec": 140}
+    )
+    assert result["deltas"] == {"usage_usec": 40}
+    assert result["complete"] is False
