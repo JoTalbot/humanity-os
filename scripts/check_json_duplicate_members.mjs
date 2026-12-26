@@ -76,7 +76,8 @@ function assertNoDuplicateMembers(source) {
     fail("invalid JSON value");
   }
 
-  value();
+  // The root container is depth 1, matching Python's syntactic counter.
+  value(1);
   whitespace();
   if (index !== source.length) fail("trailing JSON data");
 }
