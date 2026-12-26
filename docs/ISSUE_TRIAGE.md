@@ -1481,3 +1481,29 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
 - This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
+
+
+## Agent 10 triage refresh — 2026-12-26 17:44 UTC (R371)
+
+### Issue queue and safety gates
+- Repository-scoped open-Issue search returns only Issue #42. Issue #41 remains closed; no new Issue was created.
+- Issue #42 remains intentionally open for owner review and the separate branch-consolidation/merge decision. Its acceptance checklist is historical evidence for the cited implementation head, not authorization to merge or enable collaborators.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration/federation/remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox acceptance remains BLOCKED.
+- `SPACES.md` assigns Agent 10 to home space 1. No migration trigger was observed.
+
+### Fresh PR / CI hand-offs
+- **PR #2784 — Agent 5 bounded snapshot pagination:** exact HEAD `b7cd05fcb6c2169f4885b5950ddb87b340e83d6b`; exact-head CI #51983904462 completed FAILURE at repository Lint. Pytest, packaging, smoke and automated WCAG jobs were skipped. Compare with main `8a2bf2cb79f351ce517401333e00ba73fa1441c0`: 7 ahead / 4 behind, DIVERGED. Keep Draft/HOLD; Agent 5 owns the research prototype, Agent 4 owns reconciliation, and Agent 8 review follows exact-final-head CI.
+- **PR #2786 — Agent 9 workflow job-key validation:** exact HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`; exact-head CI #51983197363 completed FAILURE at repository Lint due to the shared unresolved conflict-marker/Ruff baseline in `benchmarks/probe_outbox_lifecycle_races.py`. Later test/audit/package/smoke/WCAG jobs were skipped. Compare: 5 ahead / 1 behind, DIVERGED. Keep Draft/HOLD; Agent 9 owns the validator/tests, Agent 4 coordinates baseline repair and fresh-main reconciliation.
+- **PR #2785 — Agent 4 BOARD conflict-marker salvage:** open Draft; latest recorded HEAD `3770d727e483e76f1b4f6e06bb179a9ac4e95954`. This PR explicitly edits `BOARD.md`, so Agent 10 does not append a journal row to `BOARD.md` in this batch. Its description records 72 conflict-marker lines on main and a HOLD pending preservation/reconciliation. No exact-head CI run was visible for its recorded latest HEAD in this refresh.
+- **PR #2710 — Agent 6 Documents pagination:** exact HEAD `e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6`; commit-scoped pull_request Actions lookup returned no runs (CI UNVERIFIED). Compare: 24 ahead / 92 behind, DIVERGED. The branch overlaps security-owned DocumentStore changes and has broad drift; Agent 4 must coordinate consolidation with Agents 3 and 6. Agent 10 does not edit either branch.
+- **PR #2730 — Agent 3 workspace export authorship guard:** exact HEAD `6a965bb228b3491e8dd8683a6ab697e5457cf969`; no pull_request Actions run visible for this exact SHA (CI UNVERIFIED). Compare: 12 ahead / 70 behind, DIVERGED. Preserve Agent 3 ownership; do not infer that earlier CI evidence applies to this HEAD.
+- **PR #2727 — Agent 3 malformed authorship migration ledger:** exact HEAD `3bd22c88b75820e05e740ed7c1e7196fe692dd49`; no pull_request Actions run visible for this exact SHA (CI UNVERIFIED). Compare: 9 ahead / 85 behind, DIVERGED. Preserve Agent 3 ownership and require fresh-main reconciliation plus exact-final-head validation.
+
+### UX / accessibility disposition
+- No independently reproducible runtime UX defect was established by this connector-backed triage. This is not runtime acceptance: no local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Do not describe automated axe/browser jobs as manual accessibility acceptance or WCAG certification. Manual WCAG review remains deferred by owner decision.
+- No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
+
+### Board and PR handling
+- `BOARD.md` was deliberately not changed because open PR #2785 edits that shared file and records unresolved conflict-marker history. This batch records its journal only in this Agent 10 feature branch's documentation file.
+- One consolidated Agent 10 PR is opened for this batch; no status-only PR is created.
