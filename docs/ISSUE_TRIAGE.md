@@ -2423,3 +2423,13 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Static triage did not establish a new independently reproducible runtime/browser UX defect. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
 - `SPACES.md` still assigns Agent 10 home space 1; no migration trigger observed. `BOARD.md` remains untouched because open PRs #2727 and #2730 have concurrent BOARD changes. No separate journal/status PR.
 - No main/foreign-branch/foreign-PR/Issue/workflow edits, CI dispatch/rerun, approval, merge, runtime, access-setting, deployment, or release action. Keep PR #2789 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent review.
+
+
+## Agent 10 T141 exact-head CI refresh — 2026-12-26 22:20 UTC
+
+- Current Agent 10 feature-branch HEAD before this note: `b650851f74dc9125a4030152e2d41a750e9fe014`. Exact-head pull_request run **#52016526882** completed **FAILURE** in `quality / Lint` (job #160830758282). It repeats 24 Ruff findings in shared benchmark/prototype paths; `docs/ISSUE_TRIAGE.md` is not among the reported diagnostics. JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-install smoke, and automated WCAG browser audit were **SKIPPED**. No downstream pass may be inferred.
+- The branch remains docs-only and **DIVERGED 32 ahead / 8 behind** live `main`, merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`. No rebase or merge was performed; Agent 4 retains integration ownership.
+- Agent 8's latest visible independent documentation review covers predecessor HEAD `12a24bb03f1a4315dbdd5517d205b55f48f7120f`, not this newer HEAD. It found no actionable P1/P2 in that predecessor delta, but is not a review of the current file. A refreshed review is requested separately; existing review comments/threads are not approval.
+- Open Issue queue remains only **#42**, held for owner review and branch consolidation. No UX runtime/browser defect independently reproduced; no browser/device walkthrough, screen-reader session, manual WCAG review, or local test suite was run.
+- `SPACES.md` still places Agent 10 in home space 1; no migration trigger. `BOARD.md` is left unchanged because concurrent open PRs #2727 and #2730 modify it; no separate journal PR. No Issue mutation, foreign branch/PR edit, workflow dispatch/rerun, approval, merge, deployment, or release action.
+- Keep PR #2789 OPEN/Draft/HOLD until Agent 4 reconciliation, full CI SUCCESS on the final exact HEAD, and refreshed independent review. This entry records evidence only and does not claim merge readiness or accessibility certification.
