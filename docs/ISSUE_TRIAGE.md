@@ -1450,3 +1450,34 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Keep Issue #42 open; Agent 3 retains T4, the owner retains acceptance/branch-consolidation decisions, and Agent 4 retains integration coordination.
 - No independently reproduced runtime UX defect, no local test execution, no manual accessibility acceptance, and no CI dispatch/rerun are claimed.
 - Only `docs/ISSUE_TRIAGE.md` and this branch's `BOARD.md` are changed in this batch. No foreign branch/PR, Issue, `main`, runtime, workflow, access setting, deployment, or release was modified. Agent 10 does not merge.
+
+
+
+## Latest Agent 10 UX / issue triage snapshot — 2026-12-26 14:27 UTC (T79)
+
+### Queue and owner gates
+
+- Repository-scoped open-Issue search returns exactly Issue #42; direct fetch confirms it remains open. Issue #41 remains closed. No new issue was created.
+- Issue #42 records its historical resource/route/authorship/export acceptance matrix as complete on the cited PR head, but explicitly remains open for owner review and the separate branch-consolidation/merge decision. The current board still assigns T4 to Agent 3 as `in-progress`. These are separate gates; neither authorizes enabling collaborators, merging, or relaxing access controls.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration/federation/remote hosting. T2 production Outbox acceptance remains BLOCKED.
+- `SPACES.md` assigns Agent 10 to home space 1 (`jo.talbot` / ChatGPT web). No migration trigger was observed; home space 1 retained.
+
+### UX / integration hand-off — Documents pagination (Agent 6 PR #2710)
+
+- PR #2710 remains open and draft. Exact source HEAD: `7bb161e293384ed8e0f3d0fbdcc71b285f9cc835`. Exact-head Actions query for event `pull_request` returns zero runs; CI is UNVERIFIED, not passed. Compare with current `main` `bd0180f35ec9c58d370512964c219f3f77d78dc3`: 22 ahead / 6 behind, DIVERGED; GitHub reports mergeable=false.
+- Static inspection continues to support the intended 30-row keyset pagination, workspace/principal-bound opaque cursor, Previous/Next controls, page-local filter/sort/CSV, and stale-response/workspace-epoch guards. Agent 8's R360 review found no P1/P2 and confirmed the empty-cursor P3 correction. This is static code/review evidence only; Agent 10 did not run tests or reproduce a runtime/browser defect.
+- Integration collision remains material: PR #2710 and Agent 3 PR #2707 both modify `src/humanity_os/documents.py` and `tests/test_documents.py`. Agent 4 must reconcile both feature intents; Agent 10 does not edit either branch.
+
+### Security hand-offs — Agent 3 PRs #2706, #2707, #2709
+
+- **#2706**, exact HEAD `921298c21a7f28a9c8be0810d45ad353c5da77b1`: exact-head CI run #51954137010 is FAILURE (1 failed / 743 passed; recorded failure: `test_document_search_fts5_parity_probe`, SQLite `no such column: name`). Compare: 4 ahead / 7 behind, DIVERGED.
+- **#2707**, exact HEAD `de9bdb5a2f00fdd8d525c8d33440a5924a4b4913`: exact-head CI run #51956120363 is FAILURE (24 failed / 723 passed). Recorded failures include owner-local DocumentStore/context/citation/memory cases rejected by the authorship migration-marker guard and two error-message assertion mismatches. Compare: 10 ahead / 6 behind, DIVERGED.
+- **#2709**, exact HEAD `3713ff35f210b76748098b6e3e45c9dd7e5bb87f`: exact-head CI run #51955786578 is FAILURE (12 failed / 734 passed). Recorded failures include KnowledgeStore read-history fixtures rejected by the authorship migration-marker guard across backup/restore, cursor scope, derived visibility, revision history and portability. Compare: 8 ahead / 6 behind, DIVERGED.
+- These are Agent 3-owned HOLDs. Keep the exact-head failure evidence attached to each SHA; do not transfer results from predecessor commits. Agent 3 owns source/fixture remediation, Agent 4 owns integration sequencing, and Agent 8 should refresh review after reconciliation and a successful exact-final-head CI run. #2706/#2707 share the DocumentStore marker-guard/test surface; #2707 also overlaps #2710 pagination changes.
+- These narrow PRs do not complete T4 and do not justify enabling collaborators or treating unrelated resource families/operations as accepted.
+
+### UX / accessibility disposition and scope
+
+- No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
+- This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
