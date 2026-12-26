@@ -38,6 +38,11 @@ def _percentile(values: list[float], fraction: float) -> float:
     index = max(0, min(len(ordered) - 1, int(len(ordered) * fraction + 0.999999) - 1))
     return ordered[index]
 
+def _is_sqlite_busy(error: sqlite3.OperationalError) -> bool:
+    """Classify SQLITE_BUSY (including extended codes), not SQLITE_LOCKED."""
+    code = getattr(error, "sqlite_errorcode", None)
+    return type(code) is int and code & 0xFF == sqlite3.SQLITE_BUSY
+
 
 def _limits(capacity: int) -> tuple[QuotaLimits, BucketLimits]:
     values = {
@@ -71,8 +76,7 @@ def _run_workers(
                 )
                 outcome = "ok"
             except sqlite3.OperationalError as exc:
-                message = str(exc).lower()
-                outcome = "busy" if "locked" in message or "busy" in message else "error"
+                outcome = "busy" if _is_sqlite_busy(exc) else "error"
             except Exception:
                 outcome = "error"
             samples.append(((time.perf_counter() - started) * 1000, outcome))
