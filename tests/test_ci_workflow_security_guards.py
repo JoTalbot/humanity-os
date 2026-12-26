@@ -104,34 +104,69 @@ def test_checkout_credential_guard_does_not_borrow_from_next_step() -> None:
     assert "persist-credentials: false" not in checkout
 
 
-def _permissions_are_read_only(workflow: str) -> bool:
-    """Fail closed unless every workflow/job permission map grants only read or none."""
+def _permission_maps(
+    workflow: str,
+) -> list[tuple[str | None, dict[str, str]]] | None:
+    """Parse every block permission map; reject inline, malformed, or unknown values."""
     lines = workflow.splitlines()
-    blocks = 0
+    maps: list[tuple[str | None, dict[str, str]]] = []
+    in_jobs = False
+    current_job: str | None = None
+
     for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+
+        if indent == 0:
+            if stripped == "jobs:":
+                in_jobs = True
+                current_job = None
+            else:
+                in_jobs = False
+                current_job = None
+        elif in_jobs and indent == 2 and re.fullmatch(r"[a-zA-Z0-9_-]+:", stripped):
+            current_job = stripped[:-1]
+
         if not re.match(r"^ *permissions:", line):
             continue
-        match = re.fullmatch(r"(?P<indent> *)permissions:\s*(?:#.*)?", line)
-        if not match:
-            return False
-        blocks += 1
-        parent_indent = len(match.group("indent"))
-        entry_count = 0
+        header = re.fullmatch(r"(?P<indent> *)permissions:\s*(?:#.*)?", line)
+        if not header:
+            return None
+
+        parent_indent = len(header.group("indent"))
+        grants: dict[str, str] = {}
         for candidate in lines[index + 1 :]:
             if not candidate.strip() or candidate.lstrip().startswith("#"):
                 continue
-            indent = len(candidate) - len(candidate.lstrip())
-            if indent <= parent_indent:
+            child_indent = len(candidate) - len(candidate.lstrip())
+            if child_indent <= parent_indent:
                 break
-            if indent != parent_indent + 2 or not re.fullmatch(
-                " " * (parent_indent + 2) + r"[a-z][a-z0-9-]*:\s*(?:read|none)\s*(?:#.*)?",
+            entry = re.fullmatch(
+                " " * (parent_indent + 2)
+                + r"(?P<scope>[a-z][a-z0-9-]*):\s*"
+                + r"(?P<level>read|write|none)\s*(?:#.*)?",
                 candidate,
-            ):
-                return False
-            entry_count += 1
-        if entry_count == 0:
-            return False
-    return blocks > 0
+            )
+            if not entry or entry.group("scope") in grants:
+                return None
+            grants[entry.group("scope")] = entry.group("level")
+        if not grants:
+            return None
+        maps.append((current_job if in_jobs else None, grants))
+
+    return maps if maps else None
+
+
+def _permissions_are_read_only(workflow: str) -> bool:
+    """Fail closed unless every workflow/job permission map grants only read or none."""
+    maps = _permission_maps(workflow)
+    return maps is not None and all(
+        level in {"read", "none"}
+        for _, grants in maps
+        for level in grants.values()
+    )
 
 
 def test_branch_audit_permission_guard_rejects_write_scope_mutations() -> None:
@@ -170,8 +205,31 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
     assert "actions/checkout@" not in publish
     assert "actions/download-artifact@" in publish
     assert "sha256sum --check SHA256SUMS" in publish
-    write_grants = re.findall(r"(?m)^      contents:\s*write\s*$", workflow)
-    assert len(write_grants) == 1, "contents: write must be granted to exactly one job"
+    expected_permissions = [
+        (None, {"contents": "read"}),
+        ("validate", {"contents": "read"}),
+        ("publish", {"actions": "read", "contents": "write"}),
+    ]
+    assert _permission_maps(workflow) == expected_permissions
+
+    # Mutation fixtures prove no other job/scope or inline map can gain write.
+    unexpected_job = workflow.replace(
+        "  publish:\n",
+        "  unexpected:\n    permissions:\n      future-scope: write\n  publish:\n",
+    )
+    publisher_write = workflow.replace(
+        "      actions: read",
+        "      actions: write",
+        1,
+    )
+    inline_write = workflow.replace(
+        "    permissions:\n      contents: read",
+        "    permissions: { contents: write }",
+        1,
+    )
+    assert _permission_maps(unexpected_job) != expected_permissions
+    assert _permission_maps(publisher_write) != expected_permissions
+    assert _permission_maps(inline_write) is None
 
 
 def test_ci_cancels_only_superseded_runs_and_release_queues_candidates() -> None:
