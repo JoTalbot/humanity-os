@@ -1010,6 +1010,34 @@ async function verifyAgentRunFilters() {
   if (await page.locator("#agent-runs").getByText("researcher · summarize", { exact: true }).count() !== 1) throw new Error("Search did not match a run ID.");
   if (runListRequests !== 1) throw new Error("Changing run filters issued an unexpected additional API request.");
   await page.unroute("**/v1/agents/runs?limit=30");
+  let releaseReload;
+  let signalReload;
+  const reloadStarted = new Promise(resolve => { signalReload = resolve; });
+  const pendingReload = new Promise(resolve => { releaseReload = resolve; });
+  await page.route("**/v1/agents/runs?limit=30", async route => {
+    signalReload();
+    await pendingReload;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
+  });
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  if (await page.locator("#workspace-select-view").isVisible()) {
+    await page.locator("#workspace-select-form button[type='submit']").click();
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await reloadStarted;
+  const clearedBeforeReloadResponse =
+    await page.locator("#agent-runs").getByText("researcher · web_search", { exact: true }).count() === 0 &&
+    await page.locator("#agent-run-count").textContent() === "Showing 0 of 0 loaded runs (latest 30).";
+  releaseReload();
+  await page.locator("#agent-runs").getByText("No agent runs match these filters.", { exact: true }).waitFor();
+  await page.unroute("**/v1/agents/runs?limit=30");
+  if (!clearedBeforeReloadResponse) {
+    throw new Error("Previous-workspace agent runs remained visible until the next workspace response completed.");
+  }
+
   console.log("Browser agent-run filter regression passed: dynamic statuses, profile isolation, case-insensitive error-code search, run-ID search, and no filter-triggered requests.");
 }
 
