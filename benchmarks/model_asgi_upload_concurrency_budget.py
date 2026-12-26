@@ -9,7 +9,9 @@ MAX_SOURCE_BYTES = 10 * 1024 * 1024
 
 
 def _positive_int(value: object, name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{name} must be an integer")
+    if value < 1:
         raise ValueError(f"{name} must be a positive integer")
     return value
 
@@ -24,7 +26,7 @@ def estimate_concurrent_payload_budget(
     can align and excludes all non-payload/process overhead.
     """
     if isinstance(source_sizes, (str, bytes)) or not isinstance(source_sizes, Sequence):
-        raise ValueError("source_sizes must be a sequence of positive integers")
+        raise TypeError("source_sizes must be a sequence of positive integers")
     chunk_bytes = _positive_int(chunk_bytes_assumed_max, "chunk_bytes_assumed_max")
     if not source_sizes:
         raise ValueError("source_sizes must contain at least one upload")
