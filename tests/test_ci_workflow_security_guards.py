@@ -102,6 +102,55 @@ def test_checkout_credential_guard_does_not_borrow_from_next_step() -> None:
     ]
     checkout = _step_block(lines, 1)
     assert "persist-credentials: false" not in checkout
+
+
+def _permissions_are_read_only(workflow: str) -> bool:
+    """Fail closed unless every workflow/job permission map grants only read or none."""
+    lines = workflow.splitlines()
+    blocks = 0
+    for index, line in enumerate(lines):
+        match = re.fullmatch(r"(?P<indent> *)permissions:\s*", line)
+        if not match:
+            continue
+        blocks += 1
+        parent_indent = len(match.group("indent"))
+        entry_count = 0
+        for candidate in lines[index + 1 :]:
+            if not candidate.strip() or candidate.lstrip().startswith("#"):
+                continue
+            indent = len(candidate) - len(candidate.lstrip())
+            if indent <= parent_indent:
+                break
+            if indent != parent_indent + 2 or not re.fullmatch(
+                rf" {{{parent_indent + 2}}}[a-z][a-z0-9-]*:\s*(?:read|none)\s*(?:#.*)?",
+                candidate,
+            ):
+                return False
+            entry_count += 1
+        if entry_count == 0:
+            return False
+    return blocks > 0
+
+
+def test_branch_audit_permission_guard_rejects_write_scope_mutations() -> None:
+    """Reject write grants at workflow and job level, including unknown future scopes."""
+    safe = (
+        "permissions:\n"
+        "  contents: read\n"
+        "jobs:\n"
+        "  audit:\n"
+        "    permissions:\n"
+        "      contents: read\n"
+    )
+    assert _permissions_are_read_only(safe)
+    workflow_write = safe.replace("  contents: read", "  contents: write", 1)
+    job_write = safe.replace(
+        "      contents: read", "      unknown-future-scope: write\n      contents: read"
+    )
+    assert not _permissions_are_read_only(workflow_write)
+    assert not _permissions_are_read_only(job_write)
+
+
 def test_release_write_token_is_confined_to_artifact_publisher() -> None:
     """Only the artifact-only publish job may receive contents: write."""
     workflow = WORKFLOWS["release"].read_text(encoding="utf-8")
@@ -132,6 +181,7 @@ def test_branch_pruning_workflow_remains_read_only() -> None:
     """The branch audit must not gain ref-write capabilities or deletion commands."""
     workflow = WORKFLOWS["branch-audit"].read_text(encoding="utf-8")
 
+    assert _permissions_are_read_only(workflow)
     assert re.search(r"(?m)^  contents: read\s*$", workflow)
     assert re.search(r"(?m)^  pull-requests: read\s*$", workflow)
     assert "contents: write" not in workflow
