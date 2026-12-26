@@ -52,7 +52,7 @@ class KnowledgeStore:
 
         try:
             MemoryStore._require_event_authorship_registry(connection)
-        except (sqlite3.Error, ValueError, TypeError, KeyError) as exc:
+        except (sqlite3.Error, ValueError, TypeError, KeyError, OverflowError) as exc:
             raise PermissionError(
                 "Workspace export requires an intact resource authorship migration marker"
             ) from exc
