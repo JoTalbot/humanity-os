@@ -6,7 +6,7 @@ Status: research-only conformance vectors for the synthetic R258 claim envelope.
 
 R258 binds an accepted event ID and attempt ID to a SHA-256 fingerprint of eight immutable fields. The state-machine probe used deterministic Python JSON serialization, but a fingerprint is only useful across process and language boundaries if every implementation emits exactly the same bytes.
 
-This artifact freezes five golden vectors and verifies them independently in Python and JavaScript. The cases cover ASCII, multibyte UTF-8, a decomposed combining sequence, JSON control-character escaping, and an astral-plane character.
+This artifact freezes six golden vectors and verifies them independently in Python and JavaScript. The cases cover ASCII, multibyte UTF-8, a decomposed combining sequence, JSON control-character escaping, and an astral-plane character.
 
 ## v1 byte profile
 
@@ -48,11 +48,11 @@ Run the independent JavaScript verifier:
 node scripts/check_outbox_claim_canonical_vectors.mjs
 ```
 
-Both implementations must match the frozen canonical JSON text and digest for all five vectors. The Python test also checks the existing R258 `ClaimEnvelope` implementation directly.
+Both implementations must match the frozen canonical JSON text and digest for all six vectors. The Python test also checks the existing R258 `ClaimEnvelope` implementation directly.
 
 ## Limits and production follow-up
 
-- These vectors prove agreement for the five frozen examples only; they are not exhaustive language-runtime conformance.
+- These vectors prove agreement for the six frozen examples only; they are not exhaustive language-runtime conformance.
 - They do not prove signature authenticity, key custody, transaction isolation, uniqueness under concurrency, durable storage, broker ordering, provider idempotency, or receiver behavior.
 - The current Python probe validates ordinary scalar types and digest shape, but the R259 concurrent SQLite prototype separately needs to enforce the same 64-character digest and Unicode-scalar constraints before serialization/transaction lookup.
 - Production adoption needs a versioned schema, strict scalar validation, cross-language vectors owned by the protocol, explicit normalization policy, and compatibility tests across supported runtime versions.
