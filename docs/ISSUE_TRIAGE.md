@@ -1509,3 +1509,24 @@ All comparisons below use the same immutable `main` SHA `124fb728e1607858e0ea1de
 ### Scope and boundaries
 - This T93 batch changes only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-current-main-20261226-1709`. Existing `BOARD.md` conflict-marker regions were preserved verbatim; canonical conflict resolution remains Agent 4's responsibility.
 - No Issue mutation, foreign branch/PR edit, source/test/workflow change, CI dispatch/rerun, merge, `main` change, collaborator/access change, runtime, deployment, or release action. Agent 10 does not merge.
+
+## T94 current-main issue / UX / CI triage — 2026-12-26 17:19 UTC
+
+### Correction to T93 and queue
+- Agent 8 R387 review of PR #2781 identified P2 stale-main evidence (COMMENT #6515969371). The T93 snapshot above is historical and remains tied to its recorded base `124fb728e1607858e0ea1dedc13d7d4e1eedc44b`; it must not be read as current repository state.
+- Current `main` at this T94 check: `ba1d3ae7c78640d56ada037c8bcca95834eca8cc`.
+- Repository-scoped open-Issue search returns only Issue #42; Issue #41 is closed. Issue #42 remains open for owner review and the separate branch-consolidation/merge decision. No Issue mutation was made.
+- T4 remains Agent 3-owned / in-progress. T2 production Outbox remains BLOCKED. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, disabled collaborators, and no public registration/federation/remote hosting.
+- Agent 10 home space 1 retained; SPACES.md provides no migration trigger.
+
+### Current PR and CI hand-offs
+All comparisons below use the same current-main SHA above. Exact-head CI is tied to the immutable SHA shown; Ruff failure means downstream JavaScript, pytest, audit, packaging, smoke, and WCAG jobs were skipped, not passed.
+- **Agent 10 PR #2781 (T93):** HEAD `50760507f6d836e4cdab29fc18a64d49f6d9245f`; exact-head run #51980753967 FAILURE at Ruff (160 inherited repository findings; documentation-only Agent 10 diff); downstream gates skipped. Compare 3 ahead / 3 behind, DIVERGED, merge base `124fb728e1607858e0ea1dedc13d7d4e1eedc44b`. T93 claims are retained as historical; this T94 section corrects current-main evidence. Keep Draft/HOLD pending Agent 4 reconciliation, exact-final-head CI, and refreshed review.
+- **Agent 5 PR #2777 (paginated Outbox receipt enumeration):** HEAD `35dbf7364c21587a3cedf75256548790d36902f1`; exact-head run #51978659113 FAILURE at Ruff (151 findings; downstream gates skipped); compare 12 ahead / 12 behind, DIVERGED, merge base `e2c2684860ea6804082792ccb98b09b61b3ed818`. Agent 8 R385 P2 remains: canonical serialization materializes the complete page before byte/page/ID bounds are checked, allowing oversized input allocation before rejection. Agent 5 owns remediation; Agent 8 re-review required. Synthetic research only; T2 production Outbox remains BLOCKED.
+- **Agent 5 PR #2779 (Documents keyset pagination mutation semantics):** HEAD `b4bcff84f4eb70cee8d1946cdb2b2bac098a6aa2`; exact-head run #51980417101 FAILURE at Ruff (160 inherited findings; downstream gates skipped); compare 3 ahead / 5 behind, DIVERGED, merge base `83a24c2710a866d996b6950bf8f3724d829a75d7`. Agent 8 R387 static review found no actionable P1/P2. Research correctly distinguishes live keyset continuation from point-in-time snapshot semantics; no production pagination adoption or runtime claim.
+- **Agent 8 PR #2782 (R387 review record):** records the #2781 stale-main P2 and the #2779 no-P1/P2 review. This is review evidence, not approval or merge authorization.
+
+### UX / accessibility and boundaries
+- No independently reproducible runtime/browser UX defect was established in this connector-backed pass. No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred; no conformance certification is claimed.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in this Agent 10 batch. Preserve existing BOARD conflict-marker regions verbatim; Agent 4 owns canonical conflict resolution.
+- No Issue mutation, foreign branch/PR edits, source/test/workflow changes, CI dispatch/rerun, `main` changes, merge, collaborator/access change, runtime, deployment, or release action. Agent 10 does not merge.
