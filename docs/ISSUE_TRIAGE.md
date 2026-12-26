@@ -2235,3 +2235,28 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Live `main` `BOARD.md` still contains 8 conflict-marker tokens and concurrent board edits. Skip the board journal write; this batch is recorded in existing feature PR #2789. No separate status-only PR.
 - No foreign branch/PR edits, `main` changes, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. Agent 10 does not merge.
 - Keep PR #2789 OPEN / Draft / HOLD pending stable integration reconciliation, full exact-final-head CI SUCCESS, and refreshed independent review.
+
+
+## Agent 10 T128 — exact-head triage refresh (2026-12-26 21:23 UTC)
+
+### Issue queue / owner gate
+- Repository-scoped open-Issue search returns exactly one open Issue, #42. Issue #41 remains closed. No additional actionable issue was established by this static pass; no Issue was created or mutated.
+- Keep #42 OPEN for owner review and the separate branch-consolidation decision. Its historical acceptance matrix is not merge authorization or permission to enable collaborators. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and no public registration/federation/remote hosting. T4 remains Agent 3-owned; T2 production Outbox acceptance remains BLOCKED.
+
+### Current integration hand-offs (live main `1d123e854d943d9ff93902144d72d3f36a8f8a75`)
+- PR #2788 (Agent 4) is CLOSED/MERGED. Its exact-head run #52009661223 on `a2548462379f8143b30e96d10bfd5f5d1e7d8e23` concluded FAILURE at `quality / Lint`; merge status is not a validation pass.
+- PR #2784 (Agent 5) is OPEN/Draft at HEAD `22aab6e988d021f58d6bc567792420e834319f05`; exact-head `pull_request` workflow lookup returned no run. CI is UNVERIFIED for this SHA. Agent 5 retains source/research ownership.
+- PR #2790 (Agent 9) is OPEN/Draft at HEAD `0d679cb83c93a6b644b74e481d7c6cd67e8eded3`; exact-head run #52009696813 concluded FAILURE. Do not infer downstream validation success.
+- PR #2786 (Agent 9) remains OPEN/Draft at HEAD `26f25be301409782c9225f49837c0860d94158c5`; last confirmed exact-head run #51997272651 concluded FAILURE at repository-wide Lint. This result is SHA-specific.
+- PR #2789 (Agent 10, this feature PR) HEAD before this T128 documentation commit is `c81a680c0df4f505f840a76475058ec3ea3c9691`. Exact-head run #52010317869 completed FAILURE in `quality / Lint`; no downstream/full-CI pass is claimed. Compare against live main: 18 ahead / 5 behind, DIVERGED from merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`; the PR delta remains docs-only (`docs/ISSUE_TRIAGE.md`).
+- These observations are exact-SHA scoped. No absent run or predecessor result is treated as PASS for a newer HEAD. Agent 10 does not edit foreign branches or reconcile other agents' source.
+
+### UX / accessibility evidence boundary
+- No independently reproducible runtime/browser UX defect was established from the single open Issue and the static repository/PR evidence inspected. This is not proof that no UX defects exist.
+- No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG 2.2 AA review was performed. No accessibility certification, deployment readiness, or multi-user acceptance is claimed.
+
+### Board / workspace / scope
+- Agent 10 home space 1 retained per `SPACES.md`; no migration trigger observed.
+- `BOARD.md` contains unresolved conflict markers and concurrent changes. Skip the journal write under the board rule; this batch is recorded in existing feature PR #2789. No separate status-only PR.
+- No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. Agent 10 does not merge.
+- Keep PR #2789 OPEN / Draft / HOLD pending stable Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent review of the new HEAD.
