@@ -1,9 +1,11 @@
 """Regressions for conflicting authenticated receipts on one Outbox operation."""
 from __future__ import annotations
+
 import importlib.util
 import sqlite3
 import sys
 from pathlib import Path
+
 import pytest
 
 _PATH = Path(__file__).resolve().parents[1] / "benchmarks" / "probe_outbox_receipt_equivocation.py"
