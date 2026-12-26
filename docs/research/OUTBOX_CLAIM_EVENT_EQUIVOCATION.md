@@ -32,7 +32,7 @@ The model validates exact runtime scalar types before hashing or map lookup: all
 
 ## Regression and probe coverage
 
-`tests/test_outbox_claim_event_equivocation.py` covers exact redelivery after revocation, seven immutable-field mutations under a reused event ID, distinct event IDs for one attempt, canonical serialization stability, malformed digests, boolean-as-integer rejection, wrong runtime scalar types (including unhashable IDs and non-string digests), non-envelope inputs, and repeated rejected claims.
+`tests/test_outbox_claim_event_equivocation.py` covers exact redelivery after revocation, seven immutable-field mutations under a reused event ID, distinct event IDs for one attempt, canonical serialization stability, malformed digests, boolean-as-integer rejection, wrong runtime scalar types (including unhashable IDs and non-string digests), non-envelope inputs, and repeated rejected claims. Additional lifecycle regressions prove exact redelivery remains a no-op after evidence expiry and after a terminal delivered outcome, while a first delivery rejected during evidence expiry is not permanently bound and can be accepted after authorization evidence is restored.
 
 Run:
 

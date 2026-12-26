@@ -138,3 +138,31 @@ def test_non_envelope_input_fails_closed() -> None:
     assert not ledger.accepted_event_fingerprints
     assert not ledger.attempt_event_ids
     assert not ledger.attempts
+
+def test_exact_redelivery_after_evidence_expiry_preserves_inflight_state() -> None:
+    ledger = MODULE.ClaimLedger()
+    event = MODULE.sample_envelope()
+    assert ledger.claim(event) == "accepted"
+    ledger.expire_evidence()
+    assert ledger.claim(event) == "idempotent"
+    assert ledger.attempts[event.attempt_id] is MODULE.AttemptState.CLAIMED
+
+
+def test_exact_redelivery_after_terminal_outcome_does_not_reopen_attempt() -> None:
+    ledger = MODULE.ClaimLedger()
+    event = MODULE.sample_envelope()
+    assert ledger.claim(event) == "accepted"
+    assert ledger.outcome(event.attempt_id, MODULE.AttemptState.DELIVERED) == "accepted"
+    assert ledger.claim(event) == "idempotent"
+    assert ledger.attempts[event.attempt_id] is MODULE.AttemptState.DELIVERED
+
+
+def test_rejected_event_identity_can_be_accepted_after_authorization_recovers() -> None:
+    ledger = MODULE.ClaimLedger()
+    event = MODULE.sample_envelope()
+    ledger.expire_evidence()
+    assert ledger.claim(event) == "not_authorized"
+    assert event.event_id not in ledger.accepted_event_fingerprints
+    ledger.evidence_valid = True
+    assert ledger.claim(event) == "accepted"
+    assert ledger.accepted_event_fingerprints[event.event_id] == event.fingerprint()
