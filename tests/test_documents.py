@@ -1274,3 +1274,54 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+
+
+def test_document_listing_uses_workspace_and_principal_bound_keyset_cursor(tmp_path):
+    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    for index in range(5):
+        store.create(f"page-{index}.txt", f"unique pagination fixture {index}")
+
+    first = store.list_page(limit=2)
+    second = store.list_page(limit=2, cursor=first["next_cursor"])
+    third = store.list_page(limit=2, cursor=second["next_cursor"])
+
+    first_ids = [item["id"] for item in first["items"]]
+    second_ids = [item["id"] for item in second["items"]]
+    third_ids = [item["id"] for item in third["items"]]
+    assert len(first_ids) == len(second_ids) == 2
+    assert len(third_ids) == 1
+    assert not set(first_ids) & set(second_ids)
+    assert not set(first_ids + second_ids) & set(third_ids)
+    assert first["next_cursor"]
+    assert second["next_cursor"]
+    assert third["next_cursor"] is None
+
+    with pytest.raises(ValueError, match="Invalid document pagination cursor"):
+        store.list_page(
+            limit=2, cursor=first["next_cursor"], workspace_id="workspace:other"
+        )
+    with pytest.raises(ValueError, match="Invalid document pagination cursor"):
+        store.list_page(
+            limit=2, cursor=first["next_cursor"], principal_id="principal:other"
+        )
+
+
+def test_document_list_api_returns_cursor_pages(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    for index in range(3):
+        response = client.post(
+            "/v1/documents",
+            json={"filename": f"api-page-{index}.txt", "content": f"unique api page fixture {index}"},
+        )
+        assert response.status_code == 201
+
+    first = client.get("/v1/documents", params={"limit": 2}).json()
+    second = client.get(
+        "/v1/documents", params={"limit": 2, "cursor": first["next_cursor"]}
+    ).json()
+    assert len(first["items"]) == 2
+    assert len(second["items"]) == 1
+    assert second["next_cursor"] is None
