@@ -28,7 +28,10 @@ def evidence() -> LookupEvidence:
     return LookupEvidence(
         result="not_found",
         authenticated=True,
-        scope_matches=True,
+        persisted_idempotency_key="idem-001",
+        queried_idempotency_key="idem-001",
+        persisted_scope_fingerprint="sha256:scope-a",
+        lookup_scope_fingerprint="sha256:scope-a",
         consistency=Consistency.BOUNDED_STALENESS,
         age_lower_bound_seconds=20,
         age_upper_bound_seconds=25,
@@ -174,7 +177,7 @@ def test_unauthenticated_lookup_never_authorizes_replay(evidence: LookupEvidence
 
 def test_wrong_provider_scope_never_authorizes_replay(evidence: LookupEvidence) -> None:
     decision = classify_lookup(
-        LookupEvidence(**{**evidence.__dict__, "scope_matches": False})
+        LookupEvidence(**{**evidence.__dict__, "lookup_scope_fingerprint": "sha256:scope-b"})
     )
     assert decision.state == "lookup_scope_mismatch"
     assert not decision.may_replay_same_key
@@ -185,4 +188,41 @@ def test_unknown_consistency_value_fails_closed(evidence: LookupEvidence) -> Non
         LookupEvidence(**{**evidence.__dict__, "consistency": "linearizable"})
     )
     assert decision.state == "negative_not_authoritative"
+    assert not decision.may_replay_same_key
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("queried_idempotency_key", None, "lookup_key_unbound"),
+        ("queried_idempotency_key", "idem-other", "lookup_key_mismatch"),
+        ("lookup_scope_fingerprint", None, "lookup_scope_unbound"),
+        ("lookup_scope_fingerprint", "sha256:scope-other", "lookup_scope_mismatch"),
+    ],
+)
+def test_lookup_must_bind_exact_persisted_key_and_scope(
+    evidence: LookupEvidence,
+    field: str,
+    value: str | None,
+    expected: str,
+) -> None:
+    decision = classify_lookup(LookupEvidence(**{**evidence.__dict__, field: value}))
+    assert decision.state == expected
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
+
+
+def test_positive_receipt_still_requires_exact_key_and_scope_binding(
+    evidence: LookupEvidence,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "queried_idempotency_key": "idem-other",
+            }
+        )
+    )
+    assert decision.state == "lookup_key_mismatch"
     assert not decision.may_replay_same_key
