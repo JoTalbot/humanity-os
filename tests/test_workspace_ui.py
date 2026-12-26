@@ -580,3 +580,29 @@ def test_document_source_viewer_can_copy_a_stable_document_reference(tmp_path):
     assert "navigator.clipboard.writeText(reference)" in script
     assert 'notify("Document reference copied.")' in script
     assert 'Clipboard access is unavailable in this browser context.' in script
+
+def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+    browser_audit = (
+        Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
+    ).read_text(encoding="utf-8")
+
+    assert 'id="download-extracted-text"' in home.text
+    assert 'extractedButton.onclick=()=>downloadExtractedDocumentText(doc)' in script
+    assert "async function downloadExtractedDocumentText(doc)" in script
+    assert "expectedChunks!==chunks.length" in script
+    assert '!/^[0-9a-f]{64}$/i.test(expectedHash)' in script
+    assert "Overlapping document chunks disagree; download was stopped." in script
+    assert "Document chunks do not reconstruct the complete extracted text." in script
+    assert 'crypto.subtle.digest("SHA-256"' in script
+    assert "authSessionGeneration!==sessionGeneration" in script
+    assert "workspaceSelectionEpoch!==workspaceEpoch" in script
+    assert "async function verifyExtractedTextDownload()" in browser_audit
+    assert "Multi-chunk astral Unicode" in browser_audit
+    assert "Conflicting overlapping chunks emitted a download." in browser_audit
+    assert "A hash mismatch emitted a download." in browser_audit
