@@ -10,9 +10,9 @@ import hashlib
 import hmac
 import json
 import sqlite3
-
 from dataclasses import dataclass
 from typing import ClassVar
+
 
 def canonical_json(value: dict[str, object]) -> bytes:
     encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
