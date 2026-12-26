@@ -68,7 +68,9 @@ def _worker(
     results.put({"latencies_ms": samples, "failures": failures})
 
 
-def run_benchmark(workers: int, operations: int, timeout: float, journal_mode: str) -> dict[str, object]:
+def run_benchmark(
+    workers: int, operations: int, timeout: float, journal_mode: str
+) -> dict[str, object]:
     context = get_context("spawn")
     with tempfile.TemporaryDirectory(prefix="sqlite-admission-bench-") as directory:
         database = Path(directory) / "admission.sqlite3"
