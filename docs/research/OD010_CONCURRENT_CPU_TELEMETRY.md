@@ -24,7 +24,8 @@ The concurrency result now includes:
 
 Counters must be non-negative integers and the acceptance outcome must be a
 boolean; booleans-as-counters, malformed outcomes, and incomplete/malformed
-pairs are not accepted. A child that times out or exits before emitting its
+pairs are not accepted. The concurrency-level accepted count also counts only
+literal boolean `true` outcomes. A child that times out or exits before emitting its
 telemetry is counted as missing rather than assigned zero CPU time.
 
 ## Interpretation
