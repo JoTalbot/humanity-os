@@ -5,6 +5,7 @@ Synthetic state-machine research only. No store, provider, or network is used.
 from __future__ import annotations
 
 import argparse
+import json
 from collections import Counter
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -183,13 +184,17 @@ def run_probe() -> dict[str, object]:
         **totals,
     }
 
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--summary", action="store_true", help="print aggregate JSON-like summary")
+    parser.add_argument(
+        "--summary",
+        action="store_true",
+        help="print aggregate JSON-like summary",
+    )
     args = parser.parse_args()
     result = run_probe()
     if args.summary:
-        import json
         print(json.dumps(result, indent=2, sort_keys=True))
     else:
         print(f"Enumerated {result['unique_schedules']} distinct multiset schedules")
