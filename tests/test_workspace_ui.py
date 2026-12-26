@@ -132,7 +132,7 @@ def test_notes_page_sort_is_local_and_resets_on_workspace_change(tmp_path):
     assert 'items.sort(byKind)' in script
     assert '$("#note-sort").addEventListener("change",renderNotesPage)' in script
     reset = script.split("function setSelectedWorkspaceId", 1)[1].split("let statusTimeout", 1)[0]
-    assert 'notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();' in reset
+    assert 'notesPageItems=[];$("#note-sort").value="recent";$("#note-kind-filter").value="all";renderNotesPage();' in reset
     renderer = script.split("function renderNotesPage()", 1)[1].split('renderList($("#notes-list")', 1)[0]
     assert "api(" not in renderer
     assert 'notesPageItems.slice()' in renderer
@@ -653,6 +653,6 @@ def test_notes_kind_filter_is_local_and_resets_on_workspace_change(tmp_path):
     assert '$("#note-kind-filter").addEventListener("change",renderNotesPage)' in script
     reset = script.split("function setSelectedWorkspaceId", 1)[1].split("let statusTimeout", 1)[0]
     assert '$("#note-kind-filter").value="all";renderNotesPage();' in reset
-    renderer = script.split("function renderNotesPage()", 1)[1].split("async function loadNotes()", 1)[0]
+    renderer = script.split("function renderNotesPage()", 1)[1].split('renderList($("#notes-list")', 1)[0]
     assert "api(" not in renderer
     assert 'Showing "+items.length+" of "+notesPageItems.length+" loaded notes."' in renderer
