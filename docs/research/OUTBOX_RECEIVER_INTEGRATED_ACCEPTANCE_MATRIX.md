@@ -128,49 +128,9 @@ This matrix synthesizes the synthetic receiver crash-recovery model, tenant/acco
 
 ## R217 — current-main revalidation (2026-12-26)
 
-- Rebased the research artifact onto current `main` commit `0caf643e691c5d3f09f1dc496dc643f1f4b83d70`. The nine intervening main commits contain the Documents CSV feature, its UI/browser tests, documentation, and board updates; no Outbox production contract paths changed in that range.
-- The integrated matrix remains a research specification, not an implementation or provider guarantee. Its 21 scenarios and fail-closed rules are unchanged.
-- The previous CI SUCCESS (`51891038157`) covered the superseded source head `c509017cd6fd74868f395883d70ef040925b48c7` only. It must not be attributed to this current-main revision; exact-head CI is pending.
-- No provider sandbox, real-store acceptance, local pytest/Ruff, or production delivery test was run. T2 remains BLOCKED pending real-store evidence, provider-specific sandbox proof, independent review, and explicit owner authorization.
-
-## Canonical envelope digest interoperability
-
-The phrase "canonical payload digest" is not an implementation contract by itself. Two adapters can hash different byte representations of the same logical request, or accidentally treat materially different requests as equivalent. The provider adapter must pin a versioned canonicalization profile before it can claim digest equality.
-
-### Required profile
-
-For JSON-based effects, the adapter contract must specify all of the following:
-
-1. **Input boundary:** identify the exact effect-bearing request fields before serialization. Include destination/resource identity, operation type, schema/API version, and every provider-specific field that can change the effect. Exclude only fields proven not to affect the effect (for example, a trace ID); do not infer this from header names.
-2. **Duplicate object keys:** reject duplicate keys during parsing, before constructing a normal map. "Last key wins" behavior is not portable and can make the sender and receiver hash different meanings.
-3. **Canonicalization algorithm/version:** use a named, interoperable canonical JSON profile (for example RFC 8785/JCS) or a provider-defined canonical binary format. Persist the profile identifier and version with the operation. A generic `json.dumps(sort_keys=True)` call is not a substitute for a cross-language contract.
-4. **Unicode policy:** state whether strings are compared as exact Unicode scalar sequences or normalized under a named normalization form. Do not normalize implicitly at one endpoint only. If JCS is selected, follow its specified string handling rather than adding an unversioned NFC/NFD transformation.
-5. **Numbers and types:** specify accepted numeric domain and serialization semantics. Reject non-finite values and unsupported numeric ranges; explicitly test integer/decimal distinctions and negative zero where the chosen profile makes them observable. In languages where booleans are integer subtypes, reject booleans for numeric schema fields unless the schema explicitly permits them.
-6. **Arrays and nullability:** preserve array order unless the field's schema explicitly defines a set and a deterministic set-ordering rule. Distinguish absent fields from explicit `null` unless the schema explicitly equates them.
-7. **Digest framing:** use domain separation and unambiguous framing. The preimage must bind a fixed protocol tag, canonicalization profile/version, provider namespace identifier, and canonical effect envelope; do not concatenate variable-length strings without lengths or a structured encoding.
-8. **Persistence:** persist the canonicalization profile, digest algorithm, digest, and immutable envelope version before the first network attempt. A software upgrade must not silently recanonicalize an in-flight operation.
-
-### Required conformance vectors
-
-Each adapter's test suite must include paired requests and assert both canonical bytes and digest outcomes:
-
-| ID | Pair / mutation | Required result |
-| --- | --- | --- |
-| D-01 | Object members supplied in different orders | Same canonical bytes and digest when the profile defines object order as irrelevant |
-| D-02 | Same object with different insignificant JSON whitespace | Same canonical bytes and digest |
-| D-03 | Duplicate member name in one JSON object | Reject before digesting; never silently choose first/last value |
-| D-04 | Composed vs decomposed Unicode spelling | Follow the declared exact-code-point or normalization policy; sender and receiver must agree |
-| D-05 | `1` vs `1.0`, large integers, exponent notation, and negative zero | Follow the selected profile's numeric semantics; reject values outside its interoperable domain |
-| D-06 | Missing property vs explicit `null` | Different digest unless the versioned schema explicitly defines equivalence |
-| D-07 | Array element reorder | Different digest unless the schema explicitly declares set semantics and canonical set ordering |
-| D-08 | Change destination, side-effect type, API/schema version, or effect-bearing provider field | Different digest |
-| D-09 | Change only a proven non-effect transport field (for example trace correlation ID) | Same digest; evidence for exclusion is documented |
-| D-10 | Same envelope under a different provider namespace or canonicalization profile version | Different framed digest |
-| D-11 | Boolean supplied where an integer is required | Reject at schema validation; do not coerce |
-| D-12 | Retry after software upgrade with old persisted profile | Recompute/verify only with the stored profile; never silently adopt the new default |
-
-### Acceptance rule
-
-A digest match is meaningful only when both sides use the same persisted profile and exact namespace, and the digest covers every effect-changing field. A digest mismatch is a hard rejection. If the profile/version, original envelope, or namespace cannot be recovered for an ambiguous operation, keep it `unknown`; do not rebuild a new envelope, rotate the key, or replay.
-
-This section defines conformance requirements, not a selected production canonicalizer. Choosing RFC 8785, a provider-native representation, or another format requires compatibility evidence from the actual sender/receiver languages and provider contract. No production serializer, dependency, schema, or delivery path is changed by this research.
+- Reconciled the research artifact directly onto current `main` commit `3095c1df72ee682ed10ec46528fbdccaa3a9803f`; the final research branch is two commits ahead and zero behind, with a clean merge base at that exact main commit.
+- The integrated matrix retains 21 acceptance scenarios across provider namespace/scope, immutable envelope identity, receiver-commit crash recovery, receipt lookup, retention, failover, and late outcomes.
+- Added a versioned canonical-envelope profile contract and 12 conformance vectors covering duplicate JSON keys, Unicode policy, numeric semantics, absent versus null, array ordering, effect-bearing fields, digest framing, and software-upgrade stability.
+- Exact-final-head GitHub Actions run `51893220706` completed SUCCESS on `7184cad4923c8be13d3138c0d0c5b675600fe190`. This is CI evidence for that exact research branch head; it is not real-store or provider acceptance evidence.
+- Independent Agent 8 review of the research scope found no actionable P1/P2 in the matrix. The review's earlier ancestry snapshot is superseded by the current compare result above; no approval or merge is implied.
+- No local pytest/Ruff, production-store acceptance, provider sandbox, or end-to-end delivery test was run. T2 production Outbox acceptance remains BLOCKED pending real-store evidence, provider-specific sandbox proof, independent review of any implementation, and explicit owner authorization.
