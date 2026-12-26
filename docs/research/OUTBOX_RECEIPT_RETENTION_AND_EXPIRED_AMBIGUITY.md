@@ -39,6 +39,15 @@ For an insufficient provider TTL, `retention_gap` is definite only once the lowe
 | No receipt | Lower bound reaches required horizon | Outcome remains unknown; escalate/manual resolution | Never |
 | Lookup unavailable | Any | No new evidence | Never |
 
+| Lookup result | Interpretation | Automatic replay |
+|---|---|---|
+| Exact receipt and envelope match | Original operation can be reconciled as delivered | Never |
+| Receipt exists but digest/scope differs | Evidence conflict | Never |
+| No receipt while within retention | Absence is not proof of non-acceptance | Never |
+| No receipt after an insufficient retention window | Receipt may have expired before recovery | Never |
+| No receipt after the required horizon | Outcome remains unknown; escalate/manual resolution | Never |
+| Lookup unavailable | No new evidence | Never |
+
 This is deliberately conservative: even an expired lookup record does not prove that the remote side effect did not happen. The model therefore never turns `unknown` into `pending` and never authorizes replay from a negative or unavailable lookup. A provider contract may support a separate safe retry protocol, but it must be proven independently and is outside this probe.
 
 ## Production acceptance checklist
@@ -49,6 +58,7 @@ For every provider/account/destination contract, establish:
 - receipt retention start point, minimum duration, expiry semantics, and consistency guarantees;
 - maximum retry, outage recovery, and operator reconciliation windows, including clock-skew margin;
 - source and confidence of both elapsed-age bounds;
+
 - whether lookup can return a stable receipt after retries, replication lag, and failover;
 - behavior when a receipt expires while the sender remains `unknown`;
 - an explicit owner-approved manual-resolution path that does not silently replay;

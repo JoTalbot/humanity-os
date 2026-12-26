@@ -2,6 +2,7 @@
 
 Synthetic, dependency-free policy probe. It never contacts a provider or production store.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -46,13 +47,11 @@ class RetentionPolicy:
     def sufficient(self) -> bool:
         return self.provider_retention_seconds >= self.required_retention_seconds
 
-
 @dataclass(frozen=True)
 class Resolution:
     state: str
     may_replay: bool
     manual_review_required: bool
-
 
 def classify_lookup(
     *,
@@ -96,7 +95,6 @@ def classify_lookup(
         return Resolution("retention_gap", False, True)
     return Resolution("not_found_still_ambiguous", False, True)
 
-
 def run() -> None:
     policy = RetentionPolicy(
         retry_window_seconds=24 * 60 * 60,
@@ -123,12 +121,10 @@ def run() -> None:
     ).state == "expired_unknown"
     print("PASS: retention horizon and interval-based fail-closed receipt classification")
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
     run()
-
 
 if __name__ == "__main__":
     main()
