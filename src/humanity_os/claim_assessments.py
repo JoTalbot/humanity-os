@@ -135,6 +135,7 @@ class ClaimAssessmentStore:
         sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            MemoryStore._require_event_authorship_registry(connection)
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -165,6 +166,7 @@ class ClaimAssessmentStore:
             )"""
         params.append(principal_id)
         with self._connect() as connection:
+            MemoryStore._require_event_authorship_registry(connection)
             rows = connection.execute(
                 f"""SELECT payload FROM (
                         SELECT payload, claim_id,
