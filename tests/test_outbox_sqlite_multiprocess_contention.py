@@ -68,17 +68,24 @@ def test_invalid_scenario_limits_are_rejected(kwargs: dict, message: str) -> Non
 
 
 
-def _ignore_termination_worker() -> None:
+def _ignore_termination_worker(ready: multiprocessing.synchronize.Event) -> None:
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    ready.set()
     while True:
         time.sleep(0.1)
 
 
 def test_worker_cleanup_escalates_to_kill_with_bounded_waits() -> None:
     context = multiprocessing.get_context("spawn")
-    worker = context.Process(target=_ignore_termination_worker, name="stubborn")
+    ready = context.Event()
+    worker = context.Process(
+        target=_ignore_termination_worker,
+        args=(ready,),
+        name="stubborn",
+    )
     worker.start()
     try:
+        assert ready.wait(timeout=5.0)
         survivors = PROBE._terminate_workers_with_escalation(
             [worker],
             termination_grace_seconds=0.1,
