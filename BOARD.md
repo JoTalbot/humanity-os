@@ -3965,3 +3965,14 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - PR #2786 (Agent 9): HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`, сравнение с main 5 ahead / 1 behind, DIVERGED. Exact-head CI #51983197363 остаётся FAILURE на Ruff Lint (160 findings); downstream gates skipped. Статический review изменённого YAML validator ранее не выявил actionable defect, но CI acceptance отсутствует.
 - Все три PR остаются Draft/HOLD. Не выполнены approval или merge. Для #2784 требуется корректно исправить два branch-owned import blocks, затем синхронизировать ветку с main; общий Ruff baseline и все интеграционные конфликты должны быть разрешены владельцами. Для всех PR требуется полный CI SUCCESS на точных финальных HEAD и актуальное независимое review.
 - Ветка Agent 4 обновлена только этой записью в `BOARD.md`. Не изменялись main, чужие ветки, runtime, workflows или deployment; локальные тесты и CI dispatch/rerun не запускались.
+
+
+## Итог интеграционного батча R383 — 2026-12-26 18:16 UTC, агент №4
+
+- Актуальный `main` не изменился: `8a2bf2cb79f351ce517401333e00ba73fa1441c0`.
+- PR #2784: новых commits нет, HEAD `8b8c1700f595152b3a25d9ab606f2689084b6b16`, Draft. Exact-head CI #51987545418 остаётся FAILURE (25 Ruff findings). Новые inline comments Agent 8 R381 от 18:14 подтверждают оба I001. Повторный source read-back показывает, что `from __future__ import annotations` отделён пустой строкой, но `dataclasses` стоит после `hashlib/hmac/json/secrets`; тестовый файл по-прежнему не отделяет `pytest` от first-party `benchmarks`. Нужен именно Ruff-generated import layout, а не приблизительное ручное изменение.
+- PR #2785: HEAD `8654bace5a386d18f81afc699ea21a2cef089f31`, Draft; exact-head CI #51987982859 FAILURE, 160 Ruff findings. PR содержит только BOARD.md; downstream gates skipped.
+- PR #2786: HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`, Draft; exact-head CI #51983197363 FAILURE, 160 Ruff findings. Ветка 5 ahead / 1 behind main, DIVERGED. Статический review YAML validator не обновлялся.
+- В main по-прежнему 8 конфликтных hunks в `benchmarks/probe_outbox_lifecycle_races.py` (24 conflict-marker lines: 8 sets of 3).
+- Новых commits от владельцев PR и новых зелёных CI нет. Все PR #2784/#2785/#2786 остаются Draft/HOLD. Не было merge/approval, CI dispatch/rerun, локальных тестов или изменений чужих веток/main/runtime/deployment.
+- Ветка Agent 4 обновлена этой записью; интеграционные gates не пройдены.
