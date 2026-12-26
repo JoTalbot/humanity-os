@@ -152,7 +152,7 @@ def _run_child_bounded(
     for reader in readers:
         reader.join(timeout=max(0.0, deadline - time.monotonic()))
     if any(reader.is_alive() for reader in readers):
-        terminate_and_reap()
+        _bounded_terminate_and_reap(process, terminate_group)
         for reader in readers:
             reader.join(timeout=5)
         raise subprocess.TimeoutExpired(command, timeout)
