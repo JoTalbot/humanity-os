@@ -338,22 +338,10 @@ def main() -> None:
         "work_estimate": work, "results": results,
         "limitations": [
             "Synthetic beta-binomial clusters only; no human-labelled corpus.",
-            (
-                "Cluster sizes are fixed independently of latent prevalence; "
-                + "informative-size effects are studied separately."
-            ),
-            (
-                "Bayesian posterior is a coarse grid approximation with two "
-                + "illustrative ICC priors, not a production recommendation."
-            ),
-            (
-                "The target is mean latent prevalence; no cross-cluster annotator "
-                + "dependence or dataset shift."
-            ),
-            (
-                "Coverage estimates have Monte Carlo error and are not evidence of "
-                + "real-world evaluator calibration."
-            ),
+            "Fixed sizes are independent of latent prevalence; informative sizes are studied separately.",
+            "Bayesian grid is coarse with two illustrative ICC priors; not a production recommendation.",
+            "Target is mean latent prevalence; cross-cluster annotator dependence and dataset shift are excluded.",
+            "Coverage has Monte Carlo error and does not establish real-world evaluator calibration.",
         ],
     }, indent=2, sort_keys=True))
 
