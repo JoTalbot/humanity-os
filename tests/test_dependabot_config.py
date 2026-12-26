@@ -9,7 +9,7 @@ CONFIG = ROOT / ".github" / "dependabot.yml"
 
 def _update_blocks() -> dict[str, str]:
     text = CONFIG.read_text(encoding="utf-8")
-    matches = list(re.finditer(r"(?m)^  - package-ecosystem: ([^\\n]+)\\n", text))
+    matches = list(re.finditer(r"(?m)^  - package-ecosystem: ([^\n]+)\n", text))
     blocks: dict[str, str] = {}
 
     for index, match in enumerate(matches):
@@ -30,11 +30,11 @@ def test_dependabot_covers_all_project_dependency_ecosystems() -> None:
 def test_dependabot_updates_every_ecosystem_weekly_from_repository_root() -> None:
     for ecosystem, block in _update_blocks().items():
         assert re.search(r"(?m)^    directory: /$", block), ecosystem
-        assert re.search(r"(?ms)^    schedule:\\n      interval: weekly$", block), ecosystem
+        assert re.search(r"(?ms)^    schedule:\n      interval: weekly$", block), ecosystem
 
 
 def test_dependabot_keeps_update_pull_requests_bounded() -> None:
     for ecosystem, block in _update_blocks().items():
-        match = re.search(r"(?m)^    open-pull-requests-limit: (\\d+)$", block)
+        match = re.search(r"(?m)^    open-pull-requests-limit: (\d+)$", block)
         assert match is not None, f"{ecosystem} must have an explicit PR limit"
         assert 1 <= int(match.group(1)) <= 10, ecosystem
