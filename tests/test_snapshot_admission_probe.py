@@ -70,6 +70,14 @@ def test_expired_reservations_are_removed_before_admission():
     assert admission.usage(now=160)["snapshots"] == 1
 
 
+def test_reservation_accepts_the_maximum_snapshot_ttl():
+    admission = SnapshotAdmission(limits())
+    reservation = admission.reserve(
+        "alice", rows=1, id_bytes=1, now=100, expires_at=1_000
+    )
+    assert reservation.expires_at - 100 == 900
+
+
 def test_concurrent_reservations_cannot_overbook_a_principal():
     admission = SnapshotAdmission(limits(principal_snapshots=5))
 
@@ -98,6 +106,7 @@ def test_concurrent_reservations_cannot_overbook_a_principal():
         ({"principal_id": "alice", "rows": True, "id_bytes": 1, "now": 1, "expires_at": 2}, "rows"),
         ({"principal_id": "alice", "rows": 1, "id_bytes": -1, "now": 1, "expires_at": 2}, "id_bytes"),
         ({"principal_id": "alice", "rows": 1, "id_bytes": 1, "now": 2, "expires_at": 2}, "expiry"),
+        ({"principal_id": "alice", "rows": 1, "id_bytes": 1, "now": 1, "expires_at": 902}, "expiry"),
     ],
 )
 def test_admission_rejects_invalid_request_types_and_bounds(kwargs, message):
