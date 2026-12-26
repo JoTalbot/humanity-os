@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /** Reject duplicate JSON object members before JSON.parse erases their evidence. */
 
+const MAX_INPUT_BYTES = 1_048_576;
+const MAX_NESTING_DEPTH = 128;
+
 function assertNoDuplicateMembers(source) {
   let index = 0;
   const fail = (message) => { throw new SyntaxError(message + " at code-unit-offset " + index); };
-  const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
+  const whitespace = () => { while (/[\\t\\n\\r ]/.test(source[index] ?? "")) index += 1; };
 
   function stringToken() {
     const start = index;
@@ -16,7 +19,7 @@ function assertNoDuplicateMembers(source) {
         index += 1;
         return JSON.parse(source.slice(start, index));
       }
-      if (char === "\\") {
+      if (char === "\\\\") {
         index += 1;
         if (index >= source.length) fail("unterminated escape");
         index += 1;
@@ -28,7 +31,8 @@ function assertNoDuplicateMembers(source) {
     fail("unterminated JSON string");
   }
 
-  function value() {
+  function value(depth = 0) {
+    if (depth > MAX_NESTING_DEPTH) fail("maximum JSON nesting depth exceeded");
     whitespace();
     const char = source[index];
     if (char === "{") {
@@ -44,7 +48,7 @@ function assertNoDuplicateMembers(source) {
         whitespace();
         if (source[index] !== ":") fail("expected colon");
         index += 1;
-        value();
+        value(depth + 1);
         whitespace();
         if (source[index] === "}") { index += 1; return; }
         if (source[index] !== ",") fail("expected comma or closing brace");
@@ -56,7 +60,7 @@ function assertNoDuplicateMembers(source) {
       whitespace();
       if (source[index] === "]") { index += 1; return; }
       while (true) {
-        value();
+        value(depth + 1);
         whitespace();
         if (source[index] === "]") { index += 1; return; }
         if (source[index] !== ",") fail("expected comma or closing bracket");
@@ -67,7 +71,7 @@ function assertNoDuplicateMembers(source) {
     const rest = source.slice(index);
     const literal = /^(?:true|false|null)/.exec(rest);
     if (literal) { index += literal[0].length; return; }
-    const number = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(rest);
+    const number = /^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/.exec(rest);
     if (number) { index += number[0].length; return; }
     fail("invalid JSON value");
   }
@@ -77,8 +81,17 @@ function assertNoDuplicateMembers(source) {
   if (index !== source.length) fail("trailing JSON data");
 }
 
-let input = "";
-for await (const chunk of process.stdin) input += chunk;
+const chunks = [];
+let inputBytes = 0;
+for await (const chunk of process.stdin) {
+  const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+  inputBytes += buffer.length;
+  if (inputBytes > MAX_INPUT_BYTES) {
+    throw new RangeError("maximum JSON input size exceeded (" + MAX_INPUT_BYTES + " bytes)");
+  }
+  chunks.push(buffer);
+}
+const input = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, inputBytes));
 assertNoDuplicateMembers(input);
 const parsed = JSON.parse(input);
 process.stdout.write(JSON.stringify({ accepted: true, top_level_type: Array.isArray(parsed) ? "array" : typeof parsed }));
