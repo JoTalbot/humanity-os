@@ -13,7 +13,8 @@ WORKFLOWS = (
 
 def _npm_ci_commands(workflow_text: str) -> list[str]:
     """Return each npm ci invocation, including inline YAML and chained commands."""
-    return re.findall(r"(?<![\w./-])npm\s+ci\b([^;&|\n]*)", workflow_text)
+    normalized = re.sub(r"\\\r?\n", " ", workflow_text)
+    return re.findall(r"(?<![\w./-])npm\s+ci\b([^;&|\n]*)", normalized)
 
 
 def _has_ignore_scripts_flag(command_args: str) -> bool:
@@ -21,6 +22,11 @@ def _has_ignore_scripts_flag(command_args: str) -> bool:
     try:
         tokens = shlex.split(command_args, comments=True)
     except ValueError:
+        return False
+
+    if any("$" in token or "`" in token for token in tokens):
+        # Static inspection cannot safely evaluate shell expansions that may add
+        # a later --no-ignore-scripts argument at runtime.
         return False
 
     enabled: bool | None = None
@@ -82,6 +88,22 @@ def test_npm_ci_guard_ignores_shell_comments_and_quoted_comment_text() -> None:
     assert not _has_ignore_scripts_flag(" # --ignore-scripts")
     assert not _has_ignore_scripts_flag(' " # --ignore-scripts"')
     assert _has_ignore_scripts_flag(" --ignore-scripts # --no-ignore-scripts")
+
+
+
+def test_npm_ci_guard_checks_backslash_continued_commands() -> None:
+    """A false override on a continued shell line must not be truncated."""
+    continued = "run: npm ci --ignore-scripts " + chr(92) + chr(10) + "  --no-ignore-scripts"
+    commands = _npm_ci_commands(continued)
+    assert len(commands) == 1
+    assert not _has_ignore_scripts_flag(commands[0])
+
+
+def test_npm_ci_guard_rejects_dynamic_shell_arguments() -> None:
+    """Runtime expansion could append an unsafe npm flag after the static guard."""
+    assert not _has_ignore_scripts_flag(" --ignore-scripts $(printf '%s' --no-ignore-scripts)")
+    assert not _has_ignore_scripts_flag(" --ignore-scripts ${NPM_EXTRA_FLAGS}")
+    assert not _has_ignore_scripts_flag(" --ignore-scripts `printf '%s' --no-ignore-scripts`")
 
 
 def test_browser_audit_npm_install_disables_lifecycle_scripts() -> None:
