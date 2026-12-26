@@ -193,7 +193,7 @@ The repository pytest/Ruff and `--memory` experiment have not been executed in t
 
 The isolated-process memory mode now gives every child process a 30-second wall-clock timeout. A stalled worker is terminated by Node's synchronous child-process timeout and reported with its decoder, trial index, timeout budget, and spawn error code/message instead of blocking the entire experiment indefinitely.
 
-The report includes `child_timeout_ms`. The focused pytest asserts the complete five-trial order (including the alternating rotations and reversals), rather than merely checking that five order entries exist. A dedicated `--memory-timeout-probe` path starts a deliberately long-lived child with a 25 ms timeout and requires the expected `ETIMEDOUT` result; this protects the timeout handling without waiting for the 30-second experiment budget. The timeout-probe mode exits before benchmark workload construction or execution, so it does not generate or scan the default-only 50,000-member stress inputs.
+The report includes `child_timeout_ms`. The focused pytest asserts the complete five-trial order (including the alternating rotations and reversals), rather than merely checking that five order entries exist. A dedicated `--memory-timeout-probe` path starts a deliberately long-lived child with a 25 ms timeout and requires the expected `ETIMEDOUT` result; this protects the timeout handling without waiting for the 30-second experiment budget. The timeout-probe mode performs the small decoder-semantics check and initializes the five-entry bounded case list before branching. It exits before constructing the default-only stress workloads or running benchmark measurements, so it does not generate or scan the 50,000-member stress inputs.
 
 Run:
 
