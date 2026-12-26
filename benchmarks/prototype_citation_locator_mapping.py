@@ -5,10 +5,10 @@ half-open interval contract and binds each result to the source content digest.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 import hashlib
 import json
 import re
-from collections.abc import Mapping, Sequence
 from typing import Any
 
 
