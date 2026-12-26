@@ -16,11 +16,13 @@ The conservative answer is:
 
 ## Probe model
 
-`benchmarks/probe_outbox_expiry_late_outcome.py` uses disposable SQLite tables for operations, immutable attempt identities, and append-only events. It exercises:
+`benchmarks/probe_outbox_expiry_late_outcome.py` uses disposable SQLite tables for operations, immutable attempt identities, and events protected by SQLite triggers that reject UPDATE and DELETE. It exercises:
 
 1. Lease expiry followed by a late success for the same attempt. The operation moves `claimed -> unknown -> delivered`; no second claim is possible.
 2. A separately trusted definitive not-sent attestation. The first attempt closes as `not_sent`, a new attempt may be claimed, and a late result from the old attempt is rejected. Only the current attempt can deliver.
 3. Independent-process race between lease expiry and recording a late success. Both paths use `BEGIN IMMEDIATE`; whichever transaction serializes first, the durable result must be `delivered` for the original attempt. Expiry may create an intermediate `unknown` event, but cannot create a retryable state.
+4. Forced-hang cleanup regression. A spawned non-cooperative child is terminated with a bounded TERM grace, escalated to KILL, and reaped. The race itself uses one monotonic deadline across both child joins and result reads, one-way per-worker Pipes (no Queue feeder thread), and `finally` cleanup for every successfully started child.
+5. Event immutability regression. UPDATE and DELETE attempts against the events table are rejected by schema triggers and leave the event count unchanged.
 
 The race asserts complete operation, attempt, event, and SQLite integrity snapshots. It does not model network I/O, provider authentication, the production store, capability evidence, crash recovery, or real delivery.
 
