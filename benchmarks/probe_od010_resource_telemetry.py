@@ -368,7 +368,7 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         **cpu_telemetry,
         "repeat": repeat,
         "elapsed_ms": round(elapsed, 3),
-        "accepted": sum(bool(item.get("accepted")) for item in results),
+        "accepted": sum(item.get("accepted") is True for item in results),
         "completed": len(results),
         "process_peak_rss": process_peaks,
         "cgroup_memory_peak_bytes": peak,
