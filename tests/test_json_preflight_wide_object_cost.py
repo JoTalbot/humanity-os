@@ -48,7 +48,7 @@ def test_node_wide_object_acceptance(mode: str, expected: bool) -> None:
 
     raw = PROBE.build_raw(64, mode)
     completed = subprocess.run(
-        [ "node", str(ROOT / "scripts" / "probe_json_preflight_wide_object_cost.mjs") ],
+        ["node", str(ROOT / "scripts" / "probe_json_preflight_wide_object_cost.mjs")],
         input=raw,
         capture_output=True,
         text=True,
@@ -59,7 +59,7 @@ def test_node_wide_object_acceptance(mode: str, expected: bool) -> None:
     assert json.loads(completed.stdout)["accepted"] is expected
 
 
-def test_node_wide_object_scales_without_suffix_slicing_regression() -> None:
+def test_node_wide_object_25k_duplicate_last() -> None:
     if not shutil.which("node"):
         pytest.skip("Node.js unavailable")
 
