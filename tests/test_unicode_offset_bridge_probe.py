@@ -33,7 +33,7 @@ def test_round_trip_python_and_utf16_ranges_with_mixed_unicode() -> None:
     for start in range(len(text) + 1):
         for end in range(start, len(text) + 1):
             encoded = forward(text, start, end)
-            assert reverse(text, **encoded) == {
+            assert reverse(text, encoded["start_offset"], encoded["end_offset"]) == {
                 "start_offset": start,
                 "end_offset": end,
             }
