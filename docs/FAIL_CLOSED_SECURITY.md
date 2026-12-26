@@ -548,3 +548,21 @@ resource-authorship rows before and after denial. This covers failed insert
 confirmation in addition to the missing-registry and damaged-marker preflight
 cases; it does not broaden the accepted T4 matrix. Keep non-owner `/v1/*`
 access fail-closed, networking loopback-only, and collaborator access disabled.
+
+## Authentication audit reads require an intact workspace scope
+
+`AuthStore.list_audit_events()` must never return audit rows without applying
+the selected workspace predicate. If the `auth_audit_events.workspace_id`
+column is missing or the schema is otherwise damaged, the read raises
+`PermissionError` instead of silently omitting the scope filter. The legacy
+single-owner column migration is performed during store initialization; a
+runtime schema-damage condition after initialization is not a reason to fall
+back to an unscoped query.
+
+The focused regression seeds owner and foreign-workspace audit rows, removes
+the scope column after initialization, and asserts that even an owner-workspace
+listing is denied. This protects the read boundary only; it does not accept
+authentication audit event writes, other audit consumers, or the full T4
+resource/operation matrix. Keep non-owner `/v1/*` access fail-closed,
+networking loopback-only, and collaborator access disabled until the complete
+acceptance matrix is independently validated.
