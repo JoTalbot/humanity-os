@@ -174,8 +174,11 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
     try:
         before, cpu_max = _read_snapshot(leaf)
     except (OSError, UnicodeError, ValueError) as exc:
-        return {"status": "skipped", "reason": f"cpu-cgroup-preflight:{type(exc).__name__}",
-                "attribution": "unavailable"}
+        return {
+            "status": "skipped",
+            "reason": f"cpu-cgroup-preflight:{type(exc).__name__}",
+            "attribution": "unavailable",
+        }
     started = time.monotonic()
     worker_result = _run_workers(workers, duration_seconds)
     elapsed = time.monotonic() - started
@@ -183,9 +186,15 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
         after, _ = _read_snapshot(leaf)
         delta = counter_delta(before, after)
     except (OSError, UnicodeError, ValueError) as exc:
-        return {"status": "incomplete", "reason": f"cpu-cgroup-postflight:{type(exc).__name__}",
-                "worker_result": worker_result, "elapsed_seconds": round(elapsed, 6),
-                "attribution": "current-process-cgroup-leaf; exclusivity-not-verifiable"}
+        return {
+            "status": "incomplete",
+            "reason": f"cpu-cgroup-postflight:{type(exc).__name__}",
+            "worker_result": worker_result,
+            "elapsed_seconds": round(elapsed, 6),
+            "attribution": (
+                "current-process-cgroup-leaf; exclusivity-not-verifiable"
+            ),
+        }
     return {
         "status": "completed" if delta["complete"] and
                   worker_result.get("workers_completed") == workers else "incomplete",
@@ -201,10 +210,16 @@ def run_experiment(workers: int, duration_seconds: float) -> dict[str, Any]:
         "delta": delta,
         "worker_result": worker_result,
         "interpretation": {
-            "usage_usec": "cgroup aggregate CPU time; includes any other tasks in this leaf",
+            "usage_usec": (
+                "cgroup aggregate CPU time; includes any other tasks in this leaf"
+            ),
             "nr_throttled": "periods in which the cgroup was throttled",
-            "throttled_usec": "cgroup throttled time; kernel accounting semantics apply",
-            "quota_cpus": "configured quota divided by period, not observed CPU utilization",
+            "throttled_usec": (
+                "cgroup throttled time; kernel accounting semantics apply"
+            ),
+            "quota_cpus": (
+                "configured quota divided by period, not observed CPU utilization"
+            ),
         },
     }
 
