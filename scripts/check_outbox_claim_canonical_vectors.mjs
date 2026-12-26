@@ -6,7 +6,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 
 const fixtureUrl = new URL("../benchmarks/outbox_claim_canonical_vectors.json", import.meta.url);
 const fixture = JSON.parse(await readFile(fixtureUrl, "utf8"));
@@ -24,8 +23,8 @@ for (const vector of fixture.vectors) {
   assert.equal(digest, vector.sha256, `${vector.name}: SHA-256 mismatch`);
 }
 
-const normalized = fixture.vectors.find((item) => item.name === "multibyte");
+const composed = fixture.vectors.find((item) => item.name === "composed-accent");
 const decomposed = fixture.vectors.find((item) => item.name === "combining-sequence");
-assert.ok(normalized && decomposed);
-assert.notEqual(normalized.sha256, decomposed.sha256);
+assert.ok(composed && decomposed);
+assert.notEqual(composed.sha256, decomposed.sha256);
 console.log(JSON.stringify({ vectors: fixture.vectors.length, verified: true }));
