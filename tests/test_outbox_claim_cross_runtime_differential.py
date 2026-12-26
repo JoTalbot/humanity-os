@@ -15,6 +15,9 @@ assert SPEC and SPEC.loader
 PROBE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PROBE)
 
+# One source-level escape creates an actual lone surrogate at runtime.
+LONE_SURROGATE = "bad-\ud800"
+
 
 def test_corpus_is_deterministic_and_includes_safe_integer_boundaries() -> None:
     first = PROBE.build_corpus(32)
@@ -34,7 +37,7 @@ def test_python_canonicalization_rejects_malformed_envelopes() -> None:
         {**valid, "operation_version": 1.0},
         {**valid, "operation_version": 2**53},
         {**valid, "workspace_id": ""},
-        {**valid, "workspace_id": "bad-\\ud800"},
+        {**valid, "workspace_id": LONE_SURROGATE},
         {**valid, "payload_sha256": "g" * 64},
         {**valid, "claim_token_digest": "0" * 63},
         {**valid, "unexpected": "field"},
@@ -50,7 +53,7 @@ def test_node_canonicalizer_rejects_malformed_envelopes() -> None:
         pytest.skip("Node.js is unavailable")
     valid = PROBE.build_corpus(1)[0]
     invalid_envelopes = [
-        {**valid, "workspace_id": "bad-\\ud800"},
+        {**valid, "workspace_id": LONE_SURROGATE},
         {**valid, "operation_version": 2**53},
         {**valid, "workspace_id": ""},
         {**valid, "payload_sha256": "g" * 64},
