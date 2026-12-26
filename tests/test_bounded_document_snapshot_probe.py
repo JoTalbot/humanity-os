@@ -1,5 +1,6 @@
 """Focused contract tests for bounded snapshot pagination research probe."""
 import pytest
+
 from benchmarks.prototype_bounded_document_snapshot import (
     MAX_SNAPSHOT_ID_BYTES,
     create_snapshot,
