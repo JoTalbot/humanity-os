@@ -21,6 +21,8 @@ _SPEC.loader.exec_module(probe)
 Consistency = probe.Consistency
 LookupEvidence = probe.LookupEvidence
 classify_lookup = probe.classify_lookup
+_VALID_DIGEST = "sha256:" + "a" * 64
+_OTHER_DIGEST = "sha256:" + "b" * 64
 
 
 @pytest.fixture
@@ -108,12 +110,79 @@ def test_exact_receipt_reconciles_even_when_negative_consistency_is_unknown(
                 "result": "exact_receipt",
                 "consistency": Consistency.UNKNOWN,
                 "minimum_receipt_retention_seconds": None,
+                "expected_envelope_digest": _VALID_DIGEST,
+                "observed_receipt_digest": _VALID_DIGEST,
             }
         )
     )
     assert decision.state == "delivered_reconciled"
     assert not decision.may_replay_same_key
     assert not decision.manual_review_required
+
+
+
+
+def test_exact_receipt_with_different_payload_digest_is_not_reconciled(
+    evidence: LookupEvidence,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_digest": _VALID_DIGEST,
+                "observed_receipt_digest": _OTHER_DIGEST,
+            }
+        )
+    )
+    assert decision.state == "receipt_digest_unverifiable"
+    assert not decision.may_replay_same_key
+    assert decision.manual_review_required
+
+
+@pytest.mark.parametrize(
+    ("expected", "observed"),
+    [(None, _VALID_DIGEST), (_VALID_DIGEST, None), (None, None)],
+)
+def test_exact_receipt_with_missing_digest_is_not_reconciled(
+    evidence: LookupEvidence,
+    expected: str | None,
+    observed: str | None,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_digest": expected,
+                "observed_receipt_digest": observed,
+            }
+        )
+    )
+    assert decision.state == "receipt_digest_unverifiable"
+    assert decision.manual_review_required
+
+
+@pytest.mark.parametrize(
+    "digest",
+    ["", "sha256:ABCDEF", "sha256:" + "z" * 64, "not-a-digest"],
+)
+def test_exact_receipt_with_malformed_digest_is_not_reconciled(
+    evidence: LookupEvidence,
+    digest: str,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "result": "exact_receipt",
+                "expected_envelope_digest": digest,
+                "observed_receipt_digest": digest,
+            }
+        )
+    )
+    assert decision.state == "receipt_digest_unverifiable"
+    assert decision.manual_review_required
 
 
 def test_conflicting_receipt_is_not_gated_by_negative_consistency(
