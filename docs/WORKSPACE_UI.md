@@ -125,3 +125,8 @@ The Documents library can be filtered immediately by filename and by file type (
 ## Downloading original PDF and DOCX sources
 
 The document source viewer exposes separate **Open original** and **Download original** actions for uploaded binary sources. Opening preserves the browser's native PDF viewer behavior; downloading fetches the authenticated source endpoint as a Blob and saves the original filename without re-encoding or reconstructing the file. The request includes the selected workspace header, same-origin credentials, and no-store cache policy. A workspace-selection epoch guard discards a completed response if the user switches workspace while the download is pending. A separate authentication-session generation guard also discards pending success and failure responses after sign-out or session replacement, and prevents stale requests from changing the current button state. The filename is reduced to its final path component and control characters are replaced before it is assigned to the download link. Browser regressions verify exact binary-byte preservation, safe filename handling, and suppression of a pending download released after sign-out.
+
+
+## Sorting the document library
+
+The loaded Documents window can be sorted locally by its existing recent-first API order, filename ascending or descending, or extracted text length (largest first). Sorting composes with filename and file-type filters and does not issue additional requests, alter server-side ordering, or claim to sort by original binary file size. Changing workspaces resets sorting to the default recent-first order. The browser regression checks all sort directions and confirms that sorting preserves the original API order when reset.
