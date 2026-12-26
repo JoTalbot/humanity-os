@@ -220,3 +220,36 @@ lock contention, SQLITE_BUSY, WAL growth/checkpoint behavior, crash recovery,
 or filesystem durability. No performance result or production capacity claim
 is made until the checked-in benchmark is actually executed on the exact
 validated branch head in a documented environment.
+
+## Concurrent-writer benchmark
+
+Added `benchmarks/benchmark_sqlite_expiry_bucket_contention.py` and its
+focused test. The benchmark starts multiple worker threads together; each
+worker has its own store instance, and each reserve operation opens its own
+SQLite connection. Both accounting designs receive the same number of
+attempts against independently created file-backed databases. It reports
+successful reservations, `SQLITE_BUSY`/locked outcomes, unexpected errors,
+and p50/p95/p99/max end-to-end reserve latency. The TTL-bucket case also runs
+the read-only ledger consistency audit after the workload.
+
+Run:
+
+```sh
+python benchmarks/benchmark_sqlite_expiry_bucket_contention.py
+```
+
+The default is four workers, 25 attempts per worker, and a 20 ms SQLite busy
+timeout. Tune `--workers`, `--operations`, and `--timeout` to explore
+contention/latency trade-offs. A busy outcome is reported separately rather
+than treated as a successful admission. Exact post-run accounting is a hard
+benchmark gate; unexpected errors or audit mismatches make the command fail.
+
+This is a same-host thread-contention experiment, not a multi-host or
+production workload. It measures concurrent reserve-only calls; it does not
+yet cover release contention, long-held readers, WAL growth/checkpoint
+progress, crash/reopen recovery, power loss, or filesystem durability. No
+performance numbers are claimed because this connector-only batch did not
+execute the benchmark or tests. The next decision gate remains repeated runs
+on the exact validated commit, with both DELETE and WAL journal modes and a
+separate held-reader/checkpoint experiment before any production adoption.
+
