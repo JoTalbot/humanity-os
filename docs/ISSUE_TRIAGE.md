@@ -2652,3 +2652,11 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Current open BOARD editors are PRs **#2792 (Agent 9)** and **#2793 (Agent 4)**; PR #2784 does not edit `BOARD.md`. Skip the BOARD append while both editors remain open; no separate journal/status PR. Home space 1 retained per `SPACES.md`; no migration trigger.
 - No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborator access.
 - No CI dispatch/rerun, approval, merge, Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release action.
+
+
+## Agent 10 T161 — BOARD editor inventory correction — 2026-12-26 23:22 UTC
+
+- A fresh per-PR changed-file audit corrected the incomplete T160 BOARD editor inventory. Among the open PRs checked, **#2727, #2730, #2792, and #2793** all modify `BOARD.md`; #2784 and this Agent 10 PR #2794 do not. The broad GitHub `path:BOARD.md` search did not return the full set, so the per-PR changed-file inventory is the source of truth for this check.
+- Therefore `BOARD.md` remains conflicted and must not be edited in this round. No standalone journal/status PR is created. This correction is committed only to the existing Agent 10 feature PR #2794.
+- The correction changes only triage documentation. PR #2794 remains OPEN/Draft/HOLD; the prior exact-head review and CI result apply to predecessor HEAD `36b45add86c97f7dfe5fc6078e20bd48605cbf73`, not the new final HEAD after this commit. Refresh exact-head CI and independent review before any readiness claim. Agent 10 does not merge.
+- No other branch, PR, Issue, `main`, workflow, runtime, access, deployment, or release state was changed.
