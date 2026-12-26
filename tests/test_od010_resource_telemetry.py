@@ -427,3 +427,43 @@ def test_run_concurrency_wires_child_cpu_telemetry_into_result(monkeypatch):
     assert result["cpu_measurement_missing_count"] == 2
     assert result["cpu_user_microseconds_total"] == 125
     assert result["cpu_system_microseconds_total"] == 25
+
+
+def test_concurrent_cpu_aggregation_rejects_malformed_measurement_matrix():
+    results = [
+        {"repeat": 30, "accepted": True, "cpu_user_microseconds": 0, "cpu_system_microseconds": 0},
+        {"repeat": 31, "accepted": False, "cpu_user_microseconds": 7, "cpu_system_microseconds": 3},
+        {"repeat": 32, "accepted": True, "cpu_user_microseconds": -1, "cpu_system_microseconds": 3},
+        {"repeat": 33, "accepted": True, "cpu_user_microseconds": 2.5, "cpu_system_microseconds": 3},
+        {"repeat": 34, "accepted": True, "cpu_user_microseconds": "4", "cpu_system_microseconds": 3},
+        {"repeat": 35, "accepted": True, "cpu_user_microseconds": 4, "cpu_system_microseconds": True},
+        {"repeat": 36, "accepted": True, "cpu_user_microseconds": 4},
+        {"repeat": 37, "accepted": "true", "cpu_user_microseconds": 100, "cpu_system_microseconds": 100},
+        {"repeat": 38, "accepted": None, "cpu_user_microseconds": 100, "cpu_system_microseconds": 100},
+    ]
+
+    telemetry = _MODULE._aggregate_child_cpu(results)
+
+    assert telemetry["process_cpu"] == [
+        {
+            "repeat": 30,
+            "accepted": True,
+            "cpu_user_microseconds": 0,
+            "cpu_system_microseconds": 0,
+        },
+        {
+            "repeat": 31,
+            "accepted": False,
+            "cpu_user_microseconds": 7,
+            "cpu_system_microseconds": 3,
+        },
+    ]
+    assert telemetry["cpu_measurement_count"] == 2
+    assert telemetry["cpu_measurement_missing_count"] == 7
+    assert telemetry["cpu_user_microseconds_total"] == 7
+    assert telemetry["cpu_system_microseconds_total"] == 3
+    assert (
+        telemetry["cpu_measurement_count"]
+        + telemetry["cpu_measurement_missing_count"]
+        == len(results)
+    )
