@@ -17,6 +17,7 @@ import time
 from contextlib import closing
 from multiprocessing import get_context
 from pathlib import Path
+from queue import Empty
 
 from benchmarks.prototype_sqlite_snapshot_admission import (
     QuotaLimits,
@@ -38,34 +39,45 @@ def _worker(
     barrier: object,
     results: object,
 ) -> None:
-    limits = QuotaLimits(
-        global_snapshots=operations * 32,
-        principal_snapshots=operations * 16,
-        global_rows=operations * 32_000,
-        principal_rows=operations * 16_000,
-        global_id_bytes=operations * 3_200_000,
-        principal_id_bytes=operations * 1_600_000,
-    )
-    store = SQLiteSnapshotAdmission(database, limits, timeout=timeout)
     samples: list[float] = []
     failures: list[str] = []
-    barrier.wait(timeout=60)
-    base_time = int(time.time())
-    for _ in range(operations):
-        started = time.perf_counter()
-        try:
-            store.reserve(
-                f"worker-{worker_id}",
-                rows=10,
-                id_bytes=100,
-                now=base_time,
-                expires_at=base_time + 600,
-            )
-        except Exception as error:  # benchmark reports lock/IO errors, not just quota rejection
-            failures.append(type(error).__name__ + ":" + str(error))
-        else:
-            samples.append((time.perf_counter() - started) * 1000)
-    results.put({"latencies_ms": samples, "failures": failures})
+    worker_error = None
+    try:
+        limits = QuotaLimits(
+            global_snapshots=operations * 32,
+            principal_snapshots=operations * 16,
+            global_rows=operations * 32_000,
+            principal_rows=operations * 16_000,
+            global_id_bytes=operations * 3_200_000,
+            principal_id_bytes=operations * 1_600_000,
+        )
+        store = SQLiteSnapshotAdmission(database, limits, timeout=timeout)
+        barrier.wait(timeout=60)
+        base_time = int(time.time())
+        for _ in range(operations):
+            started = time.perf_counter()
+            try:
+                store.reserve(
+                    f"worker-{worker_id}",
+                    rows=10,
+                    id_bytes=100,
+                    now=base_time,
+                    expires_at=base_time + 600,
+                )
+            except Exception as error:
+                failures.append(type(error).__name__ + ":" + str(error))
+            else:
+                samples.append((time.perf_counter() - started) * 1000)
+    except Exception as error:
+        worker_error = type(error).__name__ + ":" + str(error)
+    results.put(
+        {
+            "worker_id": worker_id,
+            "latencies_ms": samples,
+            "failures": failures,
+            "worker_error": worker_error,
+        }
+    )
 
 
 def run_benchmark(
@@ -100,18 +112,27 @@ def run_benchmark(
         started = time.perf_counter()
         for process in processes:
             process.start()
-        worker_results = [
-            results.get(timeout=max(120, operations * workers * 2))
-            for _ in processes
-        ]
+        worker_results = []
+        deadline = time.monotonic() + max(120, operations * workers * 2)
+        all_workers_dead_since = None
+        while len(worker_results) < workers and time.monotonic() < deadline:
+            try:
+                worker_results.append(results.get(timeout=0.25))
+                all_workers_dead_since = None
+            except Empty:
+                if all(not process.is_alive() for process in processes):
+                    if all_workers_dead_since is None:
+                        all_workers_dead_since = time.monotonic()
+                    elif time.monotonic() - all_workers_dead_since >= 2:
+                        break
+
+        process_exit_codes = []
         for process in processes:
-            process.join(timeout=max(120, operations * workers * 2))
+            process.join(timeout=5)
             if process.is_alive():
                 process.terminate()
                 process.join(timeout=5)
-                raise TimeoutError("benchmark_worker_timeout")
-            if process.exitcode != 0:
-                raise RuntimeError(f"benchmark_worker_exit:{process.exitcode}")
+            process_exit_codes.append(process.exitcode)
         elapsed = time.perf_counter() - started
 
         latencies = [
@@ -119,6 +140,14 @@ def run_benchmark(
         ]
         failures = [
             failure for result in worker_results for failure in result["failures"]
+        ]
+        worker_errors = [
+            result["worker_error"]
+            for result in worker_results
+            if result["worker_error"] is not None
+        ]
+        process_failures = [
+            code for code in process_exit_codes if code not in (0, None)
         ]
         wal_path = Path(str(database) + "-wal")
         wal_bytes_before_checkpoint = wal_path.stat().st_size if wal_path.exists() else 0
@@ -131,18 +160,41 @@ def run_benchmark(
         wal_bytes_after_checkpoint = wal_path.stat().st_size if wal_path.exists() else 0
         keeper.close()
 
+        attempted = workers * operations
+        accepted = len(latencies)
+        persistence_matches = persisted == (accepted, accepted * 10, accepted * 100)
+        all_attempts_accepted = (
+            accepted == attempted
+            and not failures
+            and not worker_errors
+            and not process_failures
+            and len(worker_results) == workers
+        )
+        consistent = persistence_matches and journal_integrity == "ok"
+        benchmark_passed = all_attempts_accepted and consistent
+
         return {
-            "result": "PASS" if not failures and journal_integrity == "ok" else "DEGRADED",
+            "result": "PASS" if benchmark_passed else "DEGRADED",
             "python": platform.python_version(),
             "platform": platform.platform(),
             "sqlite_version": sqlite3.sqlite_version,
             "journal_mode": actual_mode,
             "workers": workers,
             "operations_per_worker": operations,
-            "attempted_reservations": workers * operations,
-            "accepted_reservations": len(latencies),
-            "sqlite_or_other_failures": len(failures),
+            "attempted_reservations": attempted,
+            "accepted_reservations": accepted,
+            "sqlite_or_other_failures": (
+                len(failures) + len(worker_errors) + len(process_failures)
+            ),
             "failure_examples": failures[:5],
+            "worker_errors": worker_errors[:5],
+            "process_exit_codes": process_exit_codes,
+            "missing_worker_results": workers - len(worker_results),
+            "consistency_checks": {
+                "persisted_totals_match_accepted": persistence_matches,
+                "integrity_check_ok": journal_integrity == "ok",
+                "all_attempts_accepted": all_attempts_accepted,
+            },
             "elapsed_seconds": round(elapsed, 6),
             "throughput_reservations_per_second": round(len(latencies) / elapsed, 2),
             "latency_ms": {
