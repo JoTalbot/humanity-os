@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MAX_RESERVATION_TTL_SECONDS = 900
+MAX_SQLITE_INTEGER = (1 << 63) - 1
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,7 @@ class QuotaLimits:
 
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
-            if type(value) is not int or value < 1:
+            if type(value) is not int or not 1 <= value <= MAX_SQLITE_INTEGER:
                 raise ValueError(f"invalid_{name}")
 
 
@@ -50,17 +51,19 @@ class SQLiteSnapshotAdmission:
     def __init__(self, database: str | Path, limits: QuotaLimits, *, timeout: float = 5.0):
         if not isinstance(limits, QuotaLimits):
             raise TypeError("invalid_limits")
-        if (
-            type(timeout) not in (int, float)
-            or not math.isfinite(timeout)
-            or timeout <= 0
-        ):
+        if type(timeout) not in (int, float):
+            raise ValueError("invalid_timeout")
+        try:
+            normalized_timeout = float(timeout)
+        except (OverflowError, ValueError):
+            raise ValueError("invalid_timeout") from None
+        if not math.isfinite(normalized_timeout) or normalized_timeout <= 0:
             raise ValueError("invalid_timeout")
         self._database = str(database)
         if not self._database or self._database == ":memory:":
             raise ValueError("database_must_be_file_backed")
         self._limits = limits
-        self._timeout = float(timeout)
+        self._timeout = normalized_timeout
         with closing(self._connect()) as connection:
             connection.execute(
                 """
@@ -96,7 +99,7 @@ class SQLiteSnapshotAdmission:
         for name, value in (
             ("rows", rows), ("id_bytes", id_bytes), ("now", now), ("expires_at", expires_at)
         ):
-            if type(value) is not int or value < 0:
+            if type(value) is not int or not 0 <= value <= MAX_SQLITE_INTEGER:
                 raise ValueError(f"invalid_{name}")
         if expires_at <= now or expires_at - now > MAX_RESERVATION_TTL_SECONDS:
             raise ValueError("invalid_expiry")
@@ -177,7 +180,7 @@ class SQLiteSnapshotAdmission:
                 raise
 
     def usage(self, *, now: int) -> dict[str, int]:
-        if type(now) is not int or now < 0:
+        if type(now) is not int or not 0 <= now <= MAX_SQLITE_INTEGER:
             raise ValueError("invalid_now")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
