@@ -39,7 +39,7 @@ Authentication and exact provider/account/region/endpoint/side-effect scope are 
 
 After those checks, classify the lookup result before consulting negative-consistency metadata:
 
-- `exact_receipt` reconciles the original operation as `delivered_reconciled`, even if negative-lookup consistency is unknown or receipt-retention metadata is absent. Positive receipt evidence is not a claim that a negative result would be authoritative.
+- `exact_receipt` is **not** reconciled by this synthetic model. `LookupEvidence` is a caller-constructed dataclass, so its digest strings have no trusted provenance binding them to persisted envelope bytes or an authenticated receipt payload. Missing/malformed digests yield `receipt_unverified`; mismatches yield `receipt_payload_mismatch`; even matching caller-supplied digests yield `receipt_digest_match_unverified` and require manual review. No digest equality in this model authorizes a `delivered_reconciled` claim. Positive receipt evidence remains independent of negative-lookup consistency and retention, but must be validated by a trusted adapter outside this probe.
 - `conflicting_receipt` becomes `receipt_conflict` and requires manual reconciliation; it never authorizes replay.
 - `unavailable` becomes `lookup_unavailable`; it never authorizes replay.
 - Only `not_found` requires a recognized consistency contract, bounded timing, and guaranteed minimum receipt retention.
@@ -50,7 +50,7 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 
 | Evidence | Result | Replay same key |
 |---|---|---|
-| Exact receipt in authenticated exact scope | `delivered_reconciled` | No |
+| Exact receipt without trusted digest provenance | `receipt_unverified` / `receipt_digest_match_unverified` | No |
 | Conflicting receipt in authenticated exact scope | `receipt_conflict` | No |
 | Lookup unavailable | `lookup_unavailable` | No |
 | Lookup unauthenticated or wrong provider scope | `lookup_unauthenticated` / `lookup_scope_mismatch` | No |
@@ -62,10 +62,11 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 
 ## Acceptance scenarios
 
-The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; exact/conflicting/unavailable lookup results; exact receipt with unknown consistency and absent retention; unauthenticated and wrong-scope lookups; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
+The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; conflicting/unavailable lookup results; exact receipt with missing, malformed, mismatching, and caller-controlled matching digests; exact receipt with unknown consistency and absent retention; unauthenticated and wrong-scope lookups; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
 
 ## Limitations
 
+- This probe deliberately does not establish digest provenance. The two digest fields are ordinary caller-supplied values; equal values can be fabricated and therefore produce only `receipt_digest_match_unverified`, never `delivered_reconciled`. A future trusted adapter must independently load the immutable persisted envelope, authenticate and exact-scope-check the receipt, derive both digests from the actual bytes, and pass a provenance-bearing result that callers cannot construct directly.
 - This is a policy model, not proof that any provider publishes the required bounds.
 - `D_commit`, `L_replica`, clock uncertainty, and minimum receipt visibility must be documented and independently verified for the exact provider, account, region, endpoint, and side-effect type.
 - If a request can remain in flight indefinitely, if the provider can evict receipts early, or if a lookup can read an unboundedly stale replica, the model must return no safe retry window.

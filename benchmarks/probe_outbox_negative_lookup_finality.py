@@ -28,6 +28,8 @@ class LookupEvidence:
     clock_uncertainty_seconds: int
     safety_margin_seconds: int
     minimum_receipt_retention_seconds: int | None
+    expected_envelope_sha256: str | None = None
+    observed_receipt_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,22 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     # needed to interpret a negative lookup. Authenticate and scope-check first,
     # then reconcile a positive result before inspecting negative consistency.
     if evidence.result == "exact_receipt":
-        return Decision("delivered_reconciled", False, False, None)
+        # LookupEvidence is caller-constructed: these strings have no trusted
+        # provenance binding them to persisted bytes or an authenticated receipt.
+        # Equality is only an assertion, never sufficient reconciliation proof.
+        expected = evidence.expected_envelope_sha256
+        observed = evidence.observed_receipt_sha256
+        valid_digests = all(
+            isinstance(value, str)
+            and len(value) == 64
+            and all(char in "0123456789abcdef" for char in value)
+            for value in (expected, observed)
+        )
+        if not valid_digests:
+            return Decision("receipt_unverified", False, True, None)
+        if expected != observed:
+            return Decision("receipt_payload_mismatch", False, True, None)
+        return Decision("receipt_digest_match_unverified", False, True, None)
     if evidence.result == "conflicting_receipt":
         return Decision("receipt_conflict", False, True, None)
     if evidence.result == "unavailable":
@@ -168,8 +185,10 @@ def run_scenarios() -> None:
         LookupEvidence(**{
             **base.__dict__,
             "result": "exact_receipt",
+            "expected_envelope_sha256": "a" * 64,
+            "observed_receipt_sha256": "a" * 64,
         })
-    ).state == "delivered_reconciled"
+    ).state == "receipt_digest_match_unverified"
     assert not classify_lookup(
         LookupEvidence(**{
             **base.__dict__,
