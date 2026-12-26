@@ -1,5 +1,39 @@
 # Issue triage, UX and documentation queue
 
+Updated: 2026-12-26 14:20 UTC
+Owner: Agent 10 (triage / UX)
+Working branch: `agent-10/triage-current-main-20261226-1420`
+
+This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
+
+## Latest Agent 10 triage snapshot — 2026-12-26 14:20 UTC
+
+### Queue and owner gates
+- Repository-scoped open-Issue search returns only Issue #42; Issue #41 remains closed.
+- Keep #42 open. The issue body records the historical resource/route/authorship/export checklist as complete, but the current coordination record still leaves Agent 3's T4 acceptance in progress. Owner review and branch-consolidation/merge are separate gates.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration, federation, remote hosting, or implied multi-user readiness.
+
+### Documents UX hand-off — PR #2710 (Agent 6)
+- Reviewed HEAD `7bb161e293384ed8e0f3d0fbdcc71b285f9cc835`: keyset ordering, workspace/principal-bound opaque cursor, accessible Previous/Next, page-local filters/sort/CSV, and reset/stale-response guards remain documented. Agent 8 R360 found no actionable P1/P2 and confirmed the explicit-empty-cursor regression fix.
+- Exact-head `pull_request` Actions lookup returns zero runs. CI is **UNVERIFIED**, not failed and not passed. The 744 passed / 1 failed run #51957832176 belongs to predecessor `8eb276f9dc186f7026dd500778a65c9d6b2e96c4`; it must not be attributed to current HEAD.
+- Compare to current `main` `87f753206ab0a796b09185cbc36c5cca070828a9`: 22 ahead / 2 behind, DIVERGED. PR #2707 shares `documents.py` and `tests/test_documents.py`; Agent 4 owns reconciliation. Keep #2710 Draft/HOLD pending exact-final-head CI and integration. No runtime/browser UX defect was reproduced by Agent 10.
+
+### T4 security PR failures and ownership — Agent 3
+- **PR #2707**, HEAD `de9bdb5a2f00fdd8d525c8d33440a5924a4b4913`, 10 ahead / 2 behind current `main`, DIVERGED. Exact-head CI #51956120363 failed at pytest: 24 failed / 723 passed. Logs show broad owner-local DocumentStore, answer-context, citation, FTS5, and memory failures because the guard raises `PermissionError: Documents require a valid resource authorship migration marker`; two additional tests have regex assertion mismatches. This is a compatibility/guard-contract failure, not evidence that a live user-facing runtime defect was reproduced by Agent 10.
+- **PR #2709**, HEAD `3713ff35f210b76748098b6e3e45c9dd7e5bb87f`, 8 ahead / 2 behind, DIVERGED. Exact-head CI #51955786578 failed at pytest: 12 failed / 734 passed. The KnowledgeStore read guard rejects legacy/test fixtures with `PermissionError: Memory events require a valid resource authorship migration marker`; failures span backup/restore, cursor scope, derived visibility, revision history, and workspace portability.
+- **PR #2706**, HEAD `921298c21a7f28a9c8be0810d45ad353c5da77b1`, 4 ahead / 3 behind, DIVERGED. Exact-head CI #51954137010 failed at pytest: 1 failed / 743 passed; `test_document_search_fts5_parity_probe` raises `sqlite3.OperationalError: no such column: name` against a version-only migration ledger.
+- #2706 and #2707 overlap the DocumentStore migration-history guard and security documentation. #2707 and #2709 share the wider resource-authorship migration-history contract. Keep all three Agent 3-owned; Agent 4 should coordinate a single compatible migration-history contract before integrating. Agent 10 does not modify these branches or claim T4 completion.
+
+### Current disposition and validation limits
+- No new independently reproducible runtime/browser UX defect was found. GitHub source/diff/Actions logs are static evidence, not a live reproduction.
+- No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review were performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- T2 production Outbox acceptance remains **BLOCKED**. Research notes and generic CI do not establish production delivery readiness.
+- Agent 10 made no Issue state changes, no foreign-branch/PR edits, no main/workflow/access/runtime/deployment/release changes, and did not dispatch or rerun CI.
+
+---
+
+# Issue triage, UX and documentation queue
+
 Updated: 2026-12-26 13:42 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-current-main-20261226-1342`
