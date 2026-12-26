@@ -18,9 +18,9 @@ For this fixed schema only:
 4. String values are emitted as Unicode scalar text without ASCII escaping; JSON-required control characters use the JSON escapes emitted by `JSON.stringify`.
 5. The result is encoded as strict UTF-8, then SHA-256 is computed over those exact bytes.
 6. No Unicode normalization is applied. NFC and NFD spellings are different byte sequences and therefore different identities.
-7. `operation_version` is a positive integer, not a boolean or floating-point value. The two digest fields are lowercase 64-character SHA-256 hex strings. Identifiers and revisions are non-empty strings.
+7. `operation_version` is a positive safe integer in `[1, 2^53 - 1]`, not a boolean or floating-point value. This bound is required because JavaScript `Number` cannot represent every larger integer exactly. The two digest fields are lowercase 64-character SHA-256 hex strings. Identifiers and revisions are non-empty strings.
 
-This is deliberately a constrained profile, not a claim of full RFC 8785/JCS compatibility. It relies on a closed field set, ASCII property names, string values, and one positive integer. A production protocol must version the schema and specify rejection rules before another language signs or verifies these bytes.
+This profile is deliberately constrained and is not a claim of full RFC 8785/JCS compatibility. RFC 8785 specifies ECMAScript primitive serialization, UTF-16 code-unit property sorting, UTF-8 output, and preservation of Unicode strings without normalization; see [RFC 8785 §3.2](https://www.rfc-editor.org/rfc/rfc8785.html). This envelope uses a closed set of ASCII property names, scalar strings, and one safe integer, so its fixed-key order is identical in Python and JavaScript. The existing R258 Python model currently checks only that `operation_version` is a positive exact integer; it does not yet enforce the upper safe-integer bound. R259's SQLite prototype needs the same bound. Treat that as an upstream validation gap, not as something these vectors silently fix. A production protocol must version the schema and enforce all constraints before another language signs or verifies these bytes.
 
 ## Golden vectors
 
