@@ -2,12 +2,16 @@
 import argparse
 import hashlib
 import json
+import re
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Barrier
+
+
+_HEX_256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 @dataclass(frozen=True)
@@ -24,10 +28,29 @@ class ClaimEnvelope:
             "operation_id": self.operation_id, "payload_sha256": self.payload_sha256,
             "workspace_id": self.workspace_id,
         }
-        return json.dumps(values, sort_keys=True, separators=(",", ":")).encode()
+        return json.dumps(
+            values, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
 
     def fingerprint(self) -> str:
         return hashlib.sha256(self.canonical_bytes()).hexdigest()
+
+    def is_well_formed(self) -> bool:
+        values = (
+            self.event_id,
+            self.attempt_id,
+            self.operation_id,
+            self.workspace_id,
+            self.payload_sha256,
+        )
+        if any(type(value) is not str or not value for value in values):
+            return False
+        try:
+            for value in values:
+                value.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+        return bool(_HEX_256.fullmatch(self.payload_sha256))
 
 
 def connect(path: Path) -> sqlite3.Connection:
@@ -57,9 +80,7 @@ def initialize(path: Path) -> None:
 def claim(path: Path, envelope: ClaimEnvelope, *, authorized: bool = True) -> str:
     if not authorized:
         return "not_authorized"
-    values = (envelope.event_id, envelope.attempt_id, envelope.operation_id,
-              envelope.workspace_id, envelope.payload_sha256)
-    if any(type(value) is not str or not value for value in values):
+    if not isinstance(envelope, ClaimEnvelope) or not envelope.is_well_formed():
         return "malformed"
     fingerprint = envelope.fingerprint()
     with closing(connect(path)) as connection:
