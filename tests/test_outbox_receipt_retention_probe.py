@@ -140,7 +140,7 @@ def test_boolean_duration_is_not_accepted_as_integer(field):
         policy(**{field: True})
 
 
-@pytest.mark.parametrize("age,upper", ((-1, 0), (True, True), (10, 9), (1.5, 2)) )
+@pytest.mark.parametrize("age,upper", ((-1, 0), (True, True), (10, 9), (1.5, 2)))
 def test_invalid_elapsed_age_interval_is_rejected(age, upper):
     with pytest.raises(ValueError):
         classify(age=age, upper=upper)
