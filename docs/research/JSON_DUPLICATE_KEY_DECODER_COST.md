@@ -12,7 +12,7 @@ R288 measured a two-pass duplicate-member preflight and identified per-key \`JSO
 2. Duplicate-key preflight using \`JSON.parse(token)\` for each member name, followed by native parsing.
 3. The same preflight using a small manual JSON string-token decoder, followed by native parsing.
 
-The manual decoder has a no-escape fast path and handles JSON simple escapes plus four-hex-digit Unicode escapes. It deliberately preserves UTF-16 code units, including lone surrogates, because JavaScript string equality and the reference decoder do so. It does not normalize Unicode. The scanner still leaves complete JSON grammar and value validation to native \`JSON.parse\`.
+The preflight decodes object member names only; string values are scanned for their closing quote and escapes but are not materialized by the key decoder. This avoids charging the key-decoder benchmark for work irrelevant to duplicate detection. The manual decoder has a no-escape fast path and handles JSON simple escapes plus four-hex-digit Unicode escapes. It deliberately preserves UTF-16 code units, including lone surrogates, because JavaScript string equality and the reference decoder do so. It does not normalize Unicode. The scanner still leaves complete JSON grammar and value validation to native \`JSON.parse\`.
 
 The benchmark includes flat objects (100, 1,000 and 10,000 keys), escaped-equivalent key spellings, and a 32-level nested object. Correctness fixtures compare decoder output against native \`JSON.parse\`, reject duplicate decoded keys including escaped-equivalent names, and accept valid nested documents.
 
