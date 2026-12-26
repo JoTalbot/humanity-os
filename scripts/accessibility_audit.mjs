@@ -1160,6 +1160,72 @@ async function verifyNotesBulkExport() {
   console.log("Browser Notes bulk-export regression passed: filtered two-page export, exact note content/metadata, repeated-cursor, malformed-page, and later-page failure and workspace-reselection/no-download cases.");
 }
 
+async function verifyDocumentSourceWorkspaceInvalidation() {
+  await page.locator('[data-tab="documents"]').click();
+  const fixture = {
+    items: [{
+      id: "source-race-doc", filename: "Private-Workspace-Source.pdf",
+      character_count: 48, chunk_count: 1, media_type: "application/pdf",
+      content_hash: "e".repeat(64)
+    }]
+  };
+  await page.route("**/v1/documents?limit=50", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(fixture)
+  }));
+  await page.locator("#documents-list").getByText("Private-Workspace-Source.pdf", { exact: true }).waitFor();
+
+  let releaseDetail;
+  let signalDetail;
+  const pendingDetail = new Promise(resolve => { releaseDetail = resolve; });
+  const detailStarted = new Promise(resolve => { signalDetail = resolve; });
+  await page.route("**/v1/documents/source-race-doc", async route => {
+    signalDetail();
+    await pendingDetail;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: "source-race-doc", filename: "Private-Workspace-Source.pdf",
+        media_type: "application/pdf", character_count: 48, content_hash: "e".repeat(64),
+        source: {}, chunks: [{
+          id: "source-race-chunk", ordinal: 0, start_offset: 0, end_offset: 48,
+          content: "PRIVATE SOURCE FROM THE PREVIOUS WORKSPACE"
+        }]
+      })
+    });
+  });
+  const staleResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/source-race-doc"
+  );
+  await page.locator("#documents-list").getByRole("button", { name: "Open source" }).click();
+  await detailStarted;
+  const viewer = page.locator("#document-source-view");
+  if (await viewer.isVisible()) throw new Error("A previous source viewer remained visible while a new source was loading.");
+
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  releaseDetail();
+  const staleResponse = await staleResponsePromise;
+  await staleResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if (await viewer.isVisible() ||
+      await page.locator("#source-view-title").textContent() !== "" ||
+      await page.getByText("PRIVATE SOURCE FROM THE PREVIOUS WORKSPACE", { exact: true }).count() !== 0) {
+    throw new Error("A delayed document source response repopulated private content after workspace invalidation.");
+  }
+  await page.unroute("**/v1/documents/source-race-doc");
+  await page.unroute("**/v1/documents?limit=50");
+
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  if (await page.locator("#workspace-select-view").isVisible()) {
+    await page.locator("#workspace-select-form button[type='submit']").click();
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  console.log("Browser document-source invalidation regression passed: delayed private source response cannot repopulate viewer after workspace selection is cleared.");
+}
+
 async function verifyBinaryDocumentUpload() {
   const input = page.locator("#document-binary-file");
   const button = page.locator("#upload-binary-document");
@@ -1220,6 +1286,7 @@ try {
   await verifyNotesHistoryRace();
   await verifyNotesHistoryFilter();
   await verifyDocumentLibraryFilters();
+  await verifyDocumentSourceWorkspaceInvalidation();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
