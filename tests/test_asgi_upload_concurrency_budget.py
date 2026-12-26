@@ -49,6 +49,7 @@ def test_concurrent_budget_is_linear_for_identical_uploads():
         ([1, False], 1),
         ([1], 0),
         ([1], True),
+        ([10 * 1024 * 1024 + 1], 65536),
         ("10", 1),
     ],
 )
