@@ -973,6 +973,7 @@ async function verifyNotesHistoryFilter() {
 async function verifyDocumentLibraryFilters() {
   let documentListRequests = 0;
   const requestedCursors = [];
+  const documentListRequestUrls = [];
   const fixtures = [
     { id: "filter-alpha-pdf", filename: "Alpha-Report.PDF", character_count: 120, chunk_count: 2, media_type: "application/pdf", content_hash: "a".repeat(64) },
     { id: "filter-beta-docx", filename: "Beta-Research.docx", character_count: 240, chunk_count: 3, media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", content_hash: "=1+1" },
@@ -981,6 +982,7 @@ async function verifyDocumentLibraryFilters() {
   ];
   await page.route("**/v1/documents?*", async route => {
     documentListRequests += 1;
+    documentListRequestUrls.push(route.request().url());
     const cursor = new URL(route.request().url()).searchParams.get("cursor");
     requestedCursors.push(cursor);
     const payload = cursor === "document-page-2"
@@ -1038,7 +1040,7 @@ async function verifyDocumentLibraryFilters() {
   if (!names[0].includes("Beta-Research.docx") || !names[3].includes("Delta-Log.txt")) throw new Error("Most-text-first sort returned an unexpected order.");
   await sort.selectOption("recent");
   if (!((await page.locator("#documents-list article").first().textContent()).includes("Alpha-Report.PDF"))) throw new Error("Recent sort did not restore the API order.");
-  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters or sorting unexpectedly issued a server request.");
+  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters or sorting unexpectedly issued a server request: " + documentListRequests + " total requests after baseline " + requestsAfterInitialLoad + "; URLs: " + JSON.stringify(documentListRequestUrls));
   const [csvDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#export-document-library").click()]);
   if (!csvDownload.suggestedFilename().endsWith(".csv")) throw new Error("Document CSV export used an unexpected filename.");
   const csvPath = await csvDownload.path();
