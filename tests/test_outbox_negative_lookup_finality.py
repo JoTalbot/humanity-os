@@ -198,11 +198,20 @@ def test_attestation_must_bind_key_scope_and_both_payload_digests(
         assert decision.state == "delivered_reconciled"
 
 
-def test_missing_attestation_or_verifier_fails_closed(evidence: LookupEvidence) -> None:
+def test_missing_or_malformed_attestation_or_verifier_fails_closed(
+    evidence: LookupEvidence, verifier: ReceiptAttestationVerifier
+) -> None:
     exact = LookupEvidence(**{**evidence.__dict__, "result": "exact_receipt"})
     assert classify_lookup(exact).state == "receipt_unverified"
+    signed = LookupEvidence(
+        **{**exact.__dict__, "receipt_attestation": signed_attestation()}
+    )
+    assert classify_lookup(signed).state == "receipt_unverified"
+    malformed = LookupEvidence(**{**exact.__dict__, "receipt_attestation": {"signature": "x"}})
+    assert classify_lookup(malformed, receipt_verifier=verifier).state == "receipt_unverified"
     assert classify_lookup(
-        LookupEvidence(**{**exact.__dict__, "receipt_attestation": signed_attestation()})
+        LookupEvidence(**{**exact.__dict__, "receipt_attestation": signed_attestation()}),
+        receipt_verifier=object(),
     ).state == "receipt_unverified"
 
 
