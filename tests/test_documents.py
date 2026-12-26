@@ -1274,3 +1274,67 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+
+
+def test_document_store_fails_closed_when_authorship_migration_marker_is_damaged(
+    tmp_path, monkeypatch,
+):
+    database = tmp_path / "damaged-authorship-marker.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+    document = store.create("private.md", "Private source material.")
+    chunk_id = document["chunks"][0]["id"]
+
+    with sqlite3.connect(database) as connection:
+        before_documents = connection.execute(
+            "SELECT id, content, workspace_id FROM documents ORDER BY id"
+        ).fetchall()
+        before_chunks = connection.execute(
+            "SELECT id, content, workspace_id FROM document_chunks ORDER BY id"
+        ).fetchall()
+        connection.execute(
+            "UPDATE schema_migrations SET name = ? WHERE version = 5",
+            ("damaged_resource_authorship_registry",),
+        )
+
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.get(document["id"])
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.get_source_file(document["id"])
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.list()
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.search("private")
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.get_source_chunk(document["id"], chunk_id)
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.verify_source({
+            "document_id": document["id"],
+            "chunk_id": chunk_id,
+            "document_hash": document["content_hash"],
+            "chunk_hash": document["chunks"][0]["content_hash"],
+        })
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.delete(document["id"])
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.create("unattributed.md", "Must not be persisted.")
+
+    def parser_must_not_run(*args, **kwargs):
+        raise AssertionError("binary parser ran before authorship preflight")
+
+    monkeypatch.setattr(
+        "humanity_os.documents.parse_document_isolated", parser_must_not_run
+    )
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.create_binary("source.pdf", b"%PDF-1.7", "application/pdf")
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT id, content, workspace_id FROM documents ORDER BY id"
+        ).fetchall() == before_documents
+        assert connection.execute(
+            "SELECT id, content, workspace_id FROM document_chunks ORDER BY id"
+        ).fetchall() == before_chunks
