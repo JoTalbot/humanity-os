@@ -138,3 +138,57 @@ def test_non_envelope_input_fails_closed() -> None:
     assert not ledger.accepted_event_fingerprints
     assert not ledger.attempt_event_ids
     assert not ledger.attempts
+
+
+def test_lone_surrogate_strings_fail_closed_before_fingerprinting() -> None:
+    fields = (
+        "event_id",
+        "attempt_id",
+        "operation_id",
+        "workspace_id",
+        "payload_sha256",
+        "authorization_revision",
+        "claim_token_digest",
+    )
+    for field in fields:
+        ledger = MODULE.ClaimLedger()
+        event = MODULE.sample_envelope(**{field: "invalid-\ud800"})
+        before = (
+            dict(ledger.accepted_event_fingerprints),
+            dict(ledger.attempt_event_ids),
+            dict(ledger.attempt_envelopes),
+            dict(ledger.attempts),
+        )
+        assert ledger.claim(event) == "malformed"
+        assert (
+            ledger.accepted_event_fingerprints,
+            ledger.attempt_event_ids,
+            ledger.attempt_envelopes,
+            ledger.attempts,
+        ) == before
+        assert ledger.rejected_claims == 1
+
+
+def test_operation_version_must_be_a_positive_javascript_safe_integer() -> None:
+    maximum = (1 << 53) - 1
+    valid = MODULE.sample_envelope(operation_version=maximum)
+    assert valid.is_well_formed()
+
+    invalid_values = (0, -1, maximum + 1, True, 1.0, "3", None)
+    for value in invalid_values:
+        ledger = MODULE.ClaimLedger()
+        event = MODULE.sample_envelope(operation_version=value)
+        before = (
+            dict(ledger.accepted_event_fingerprints),
+            dict(ledger.attempt_event_ids),
+            dict(ledger.attempt_envelopes),
+            dict(ledger.attempts),
+        )
+        assert ledger.claim(event) == "malformed"
+        assert (
+            ledger.accepted_event_fingerprints,
+            ledger.attempt_event_ids,
+            ledger.attempt_envelopes,
+            ledger.attempts,
+        ) == before
+        assert ledger.rejected_claims == 1
