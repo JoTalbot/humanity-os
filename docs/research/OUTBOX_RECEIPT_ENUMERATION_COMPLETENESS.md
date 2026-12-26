@@ -18,7 +18,7 @@ Independent review found that the original implementation serialized a complete 
 
 The verifier now performs structural preflight first: exact field types, bounded scope/snapshot/cursor tokens, receipt count, and every receipt-ID length are checked before JSON encoding. It then uses JSONEncoder.iterencode() and accumulates UTF-8 fragments only while the running byte count remains within max_page_bytes; the first fragment that would exceed the budget is rejected without appending it. The page schema is flat and all string fragments are length-bounded before this encoder is called.
 
-Focused regressions replace the bounded encoder with a sentinel that fails if it is invoked for oversized lists, IDs, or cursors. Additional cases verify byte-budget stopping and bounded caller scope tokens. This establishes ordering and a bounded retained serialization buffer for this synthetic probe; it is not a process-RSS guarantee, a hostile-input HTTP parser bound, or evidence about a provider SDK's allocations.
+Focused regressions replace the bounded encoder with a sentinel that fails if it is invoked for oversized lists, IDs, or cursors. Additional cases verify byte-budget stopping, bounded caller scope tokens, and hard ceilings that prevent callers from raising the protocol limits (32 pages, 10,000 receipts, 100 IDs per page, 65,536 encoded bytes, 256 characters per ID). This establishes ordering and a bounded retained serialization buffer for this synthetic probe; it is not a process-RSS guarantee, a hostile-input HTTP parser bound, or evidence about a provider SDK's allocations.
 
 
 ## Reproduction
