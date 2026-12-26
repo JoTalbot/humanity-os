@@ -145,3 +145,9 @@ The source viewer provides **Copy document reference** independently of passage 
 ## Downloading verified extracted text
 
 The source viewer offers **Download extracted text** when indexed chunks are available. The action reconstructs the complete text in Unicode code-point order, checks chunk ordinals, declared chunk count, contiguous coverage and overlapping characters, then verifies the UTF-8 bytes against the document SHA-256 before creating a plain-text download. Missing, malformed, conflicting, incomplete or hash-mismatched content fails closed without producing a file. The filename is reduced to a safe final path component and receives an `.extracted.txt` suffix. Pending verification is discarded if the selected workspace or authentication session changes. This is a download of the indexed extracted text, not the original PDF/DOCX bytes; use **Download original** for the uploaded source.
+
+
+
+## Downloading an individual source passage
+
+Each indexed passage in the source viewer can be downloaded independently as a Markdown file. The export includes the passage text, source filename, stable document ID, content SHA-256, character range, and any matching source locator metadata. Passage text is placed in a fenced code block whose delimiter is longer than any backtick run in the content, so embedded Markdown/code fences are preserved as literal source text. The filename is sanitized and bounded; the download is generated entirely from the already-loaded passage and makes no additional API request. This is a convenience export, not a replacement for the original PDF/DOCX download or the verified complete extracted-text export.
