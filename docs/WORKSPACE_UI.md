@@ -154,3 +154,8 @@ The Notes list can be sorted locally by title (A–Z or Z–A) or knowledge kind
 ## Filtering Notes by visibility
 
 The Notes list can be filtered by Private, Shared, or Public visibility, or reset to All visibility levels. This filter is strictly local to the currently loaded page of up to 30 records; it does not change permissions, query the server, alter pagination, or fetch hidden records. The visible count distinguishes the filtered records from the number loaded. Changing workspaces clears the page and resets visibility to All. The browser regression covers each visibility value and confirms that filter changes issue no additional API requests.
+
+
+## Filtering Notes by visibility
+
+The Notes list can be filtered locally by Private, Shared, or Public visibility, or reset to All. Filtering applies only to the currently loaded page of up to 30 records and does not alter permissions, server search, pagination, or API request volume. The live count reports visible and loaded records in the Notes panel and is separate from the Overview workspace-wide knowledge statistic. Changing workspaces resets visibility to All.
