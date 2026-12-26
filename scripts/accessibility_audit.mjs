@@ -1133,6 +1133,38 @@ async function verifyNotesLocalSorting() {
   console.log("Browser Notes sort regression passed: title ascending/descending, kind order, recent-order reset, and local-only sorting.");
 }
 
+async function verifyNotesVisibilityFilter() {
+  const captured = [];
+  await page.route("**/v1/knowledge?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("q") !== "visibility-fixture") return route.continue();
+    captured.push(url.searchParams.get("q"));
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      items: [
+        { id: "private-note", title: "Private note", content: "Private body", kind: "claim", visibility: "private", revision: 1 },
+        { id: "shared-note", title: "Shared note", content: "Shared body", kind: "concept", visibility: "shared", revision: 1 },
+        { id: "public-note", title: "Public note", content: "Public body", kind: "observation", visibility: "public", revision: 1 }
+      ],
+      next_cursor: null
+    }) });
+  });
+  await page.locator("#note-search").fill("visibility-fixture");
+  await page.locator("#notes-list").getByText("Private note", { exact: true }).waitFor();
+  const filter = page.locator("#note-visibility-filter");
+  const titles = () => page.locator("#notes-list article .item-title").allTextContents();
+  await filter.selectOption("shared");
+  if (JSON.stringify(await titles()) !== JSON.stringify(["Shared note"])) throw new Error("Shared visibility filter returned unexpected Notes.");
+  await filter.selectOption("public");
+  if (JSON.stringify(await titles()) !== JSON.stringify(["Public note"])) throw new Error("Public visibility filter returned unexpected Notes.");
+  await filter.selectOption("private");
+  if (JSON.stringify(await titles()) !== JSON.stringify(["Private note"])) throw new Error("Private visibility filter returned unexpected Notes.");
+  await filter.selectOption("all");
+  if (JSON.stringify(await titles()) !== JSON.stringify(["Private note", "Shared note", "Public note"])) throw new Error("All visibility filter did not restore the loaded page order.");
+  if (captured.length !== 1) throw new Error("Changing Notes visibility filter issued additional API requests.");
+  await page.unroute("**/v1/knowledge?*");
+  console.log("Browser Notes visibility regression passed: private/shared/public/all filters and local-only filtering.");
+}
+
 async function verifyNotesBulkExport() {
   const filteredNotesResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
@@ -1516,6 +1548,7 @@ try {
   await verifyNotesSearchClear();
   await verifyNotesSearchRace();
   await verifyNotesLocalSorting();
+  await verifyNotesVisibilityFilter();
   await verifyNotesHistoryRace();
   await verifyNotesHistoryFilter();
   await verifyDocumentLibraryFilters();
