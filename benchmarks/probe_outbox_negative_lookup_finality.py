@@ -85,7 +85,7 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     if evidence.result == "unavailable":
         return Decision("lookup_unavailable", False, True, None)
     if evidence.result != "not_found":
-        raise ValueError("result must be exact_receipt, conflicting_receipt, not_found, or unavailable")
+        raise ValueError(\n            "result must be exact_receipt, conflicting_receipt, not_found, or unavailable"\n        )
 
     if evidence.consistency is Consistency.UNKNOWN:
         return Decision("negative_not_authoritative", False, True, None)
