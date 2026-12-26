@@ -16,13 +16,8 @@ import json
 import sqlite3
 import tempfile
 import threading
-<<<<<<< HEAD
-from pathlib import Path
-from typing import Callable
-=======
 from collections.abc import Callable
 from pathlib import Path
->>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -142,7 +137,6 @@ def snapshot(path: Path) -> dict[str, object]:
         operation = db.execute(
             "SELECT status, claim_token FROM operations"
         ).fetchone()
-<<<<<<< HEAD
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         events = [
             row["event_type"]
@@ -150,22 +144,12 @@ def snapshot(path: Path) -> dict[str, object]:
                 "SELECT event_type FROM events ORDER BY id"
             ).fetchall()
         ]
-=======
-        events = db.execute(
-            "SELECT event_type FROM events ORDER BY id"
-        ).fetchall()
-        integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
->>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225
         return {
             "execution": execution,
             "step": step,
             "operation": operation["status"],
             "claim_token": operation["claim_token"],
-<<<<<<< HEAD
             "events": events,
-=======
-            "events": [row["event_type"] for row in events],
->>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225
             "integrity": integrity,
         }
 
@@ -173,21 +157,13 @@ def snapshot(path: Path) -> dict[str, object]:
 def race(path: Path, contenders: list[Callable[[Path], object]]) -> list[object]:
     gate = threading.Barrier(len(contenders))
     results: list[object] = [None] * len(contenders)
-<<<<<<< HEAD
-    errors: list[BaseException] = []
-=======
     errors: list[Exception] = []
->>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225
 
     def run(index: int, action: Callable[[Path], object]) -> None:
         try:
             gate.wait(timeout=5)
             results[index] = action(path)
-<<<<<<< HEAD
-        except BaseException as exc:  # surfaced after all threads have joined
-=======
         except Exception as exc:  # surfaced after all threads have joined
->>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225
             errors.append(exc)
 
     threads = [
@@ -213,45 +189,14 @@ def run_trials(trials: int) -> dict[str, object]:
             path = Path(tmp) / "race.sqlite"
             setup(path)
             results = race(path, [claim, cancel_execution])
-<<<<<<< HEAD
-            state = snapshot(path)
-            if not isinstance(results[0], bool) or results[1] is not None:
-                raise AssertionError(f"unexpected claim/cancel contender results: {results}")
-            claim_succeeded = results[0]
-            expected_operation = "unknown" if claim_succeeded else "cancelled"
-            expected_events = (
-                ["claimed", "cancel_reconciled_unknown"]
-                if claim_succeeded
-                else ["cancel_reconciled_cancelled"]
-            )
-            if state["operation"] != expected_operation:
-                raise AssertionError(
-                    f"claim result does not match terminal operation state: "
-                    f"results={results}, state={state}"
-                )
-            if state["events"] != expected_events:
-                raise AssertionError(
-                    f"unexpected claim/cancel event sequence: "
-                    f"expected={expected_events}, state={state}"
-                )
-=======
             claim_won, cancel_result = results
             state = snapshot(path)
             if cancel_result is not None:
                 raise AssertionError(f"cancellation returned an unexpected result: {results}")
->>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225
             if state["integrity"] != "ok":
                 raise AssertionError(f"SQLite integrity failure: {state}")
             if state["execution"] != "cancelled" or state["step"] != "cancelled":
                 raise AssertionError(f"cancellation did not become terminal: {state}")
-<<<<<<< HEAD
-            if state["operation"] == "cancelled" and state["claim_token"] is None:
-                cancel_claim_counts["cancelled_before_claim"] += 1
-            elif state["operation"] == "unknown" and state["claim_token"] is None:
-                cancel_claim_counts["claimed_then_unknown"] += 1
-            else:
-                raise AssertionError(f"unsafe cancel/claim terminal state: {state}")
-=======
             if claim_won is True:
                 expected = {
                     "operation": "unknown",
@@ -274,7 +219,6 @@ def run_trials(trials: int) -> dict[str, object]:
                         f"claim result/final snapshot mismatch for {key}: "
                         f"expected {value!r}, got {state[key]!r}; results={results}"
                     )
->>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225
 
         with tempfile.TemporaryDirectory(prefix="humanity-outbox-complete-race-") as tmp:
             path = Path(tmp) / "race.sqlite"
@@ -283,7 +227,6 @@ def run_trials(trials: int) -> dict[str, object]:
             state = snapshot(path)
             if results[0] is not False or results[1] is not True:
                 raise AssertionError(f"unexpected completion/claim results: {results}")
-<<<<<<< HEAD
             if (
                 state["execution"] != "running"
                 or state["step"] != "leased"
@@ -292,12 +235,6 @@ def run_trials(trials: int) -> dict[str, object]:
                 or state["events"] != ["claimed"]
             ):
                 raise AssertionError(f"unsafe completed-step/claimed-operation state: {state}")
-=======
-            if state["step"] != "leased" or state["operation"] != "claimed":
-                raise AssertionError(f"unsafe completed-step/claimed-operation state: {state}")
-            if state["events"] != ["claimed"]:
-                raise AssertionError(f"unexpected completion/claim event sequence: {state}")
->>>>>>> refs/remotes/origin/agent-5/research-outbox-concurrency-ci-fix-20261225
             if state["integrity"] != "ok":
                 raise AssertionError(f"SQLite integrity failure: {state}")
             completion_claim_counts["completion_rejected_claim_won"] += 1
