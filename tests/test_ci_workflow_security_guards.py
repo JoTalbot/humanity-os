@@ -44,6 +44,33 @@ def test_every_github_action_uses_an_immutable_commit_pin() -> None:
             )
 
 
+def _step_block(lines: list[str], index: int) -> str:
+    """Return only the step containing a given uses: line."""
+    uses_indent = len(lines[index]) - len(lines[index].lstrip())
+    step_indent = uses_indent - 2
+    assert step_indent >= 0, "step uses: key must be nested under a list item"
+    start = next(
+        (
+            candidate
+            for candidate in range(index, -1, -1)
+            if len(lines[candidate]) - len(lines[candidate].lstrip()) == step_indent
+            and lines[candidate].lstrip().startswith("- ")
+        ),
+        None,
+    )
+    assert start is not None, "checkout must belong to a workflow step"
+    end = next(
+        (
+            candidate
+            for candidate in range(index + 1, len(lines))
+            if len(lines[candidate]) - len(lines[candidate].lstrip()) == step_indent
+            and lines[candidate].lstrip().startswith("- ")
+        ),
+        len(lines),
+    )
+    return "\\n".join(lines[start:end])
+
+
 def test_every_checkout_disables_persisted_credentials() -> None:
     """Checkout must not leave the workflow token in the repository git config."""
     for name, path in WORKFLOWS.items():
@@ -51,16 +78,30 @@ def test_every_checkout_disables_persisted_credentials() -> None:
         checkout_indexes = [
             index
             for index, line in enumerate(lines)
-            if re.match(r"\s*uses:\s*actions/checkout@", line)
+            if re.match(r"(?i)^\\s*uses:\\s*actions/checkout@", line)
         ]
         assert checkout_indexes, f"{name} workflow must explicitly declare checkout"
         for index in checkout_indexes:
-            stanza = "\n".join(lines[index : index + 7])
-            assert re.search(r"(?m)^\s+persist-credentials:\s*false\s*$", stanza), (
-                f"{name} checkout must set persist-credentials: false"
+            step = _step_block(lines, index)
+            assert re.search(r"(?m)^\\s+with:\\s*$", step), (
+                f"{name} checkout must declare a with: block"
             )
+            assert re.search(
+                r"(?m)^\\s+persist-credentials:\\s*false\\s*$", step
+            ), f"{name} checkout must set persist-credentials: false"
 
 
+def test_checkout_credential_guard_does_not_borrow_from_next_step() -> None:
+    """A later step cannot satisfy the checkout step's credential requirement."""
+    lines = [
+        "      - name: Checkout",
+        "        uses: actions/checkout@0123456789abcdef0123456789abcdef01234567",
+        "      - name: Later step",
+        "        with:",
+        "          persist-credentials: false",
+    ]
+    checkout = _step_block(lines, 1)
+    assert "persist-credentials: false" not in checkout
 def test_release_write_token_is_confined_to_artifact_publisher() -> None:
     """Only the artifact-only publish job may receive contents: write."""
     workflow = WORKFLOWS["release"].read_text(encoding="utf-8")
