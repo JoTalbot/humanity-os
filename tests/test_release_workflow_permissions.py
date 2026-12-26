@@ -1,7 +1,7 @@
 """Regression tests for least-privilege GitHub Release publication."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 
 RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
