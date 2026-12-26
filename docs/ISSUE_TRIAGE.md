@@ -1,3 +1,34 @@
+## T84 queue refresh — 2026-12-26 15:05 UTC
+
+### Issue and owner gates
+- Repository-scoped open-Issue search returns only Issue #42. Issue #41 is closed. #42's implementation checklist is checked on its historical accepted PR head, but the issue remains open for owner review and a separate branch-consolidation/merge decision.
+- The current `main` HEAD used for this batch is `d824124a1cf995cc5830f28f7fd90b1deb10fc57`. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration/federation/remote hosting until the owner and integration gates are explicitly cleared.
+- `SPACES.md` keeps Agent 10 in home space 1; no migration is needed.
+
+### Current PR hand-offs
+- **Agent 3 / PR #2734:** docs-only T4 evidence refresh. Its PR body is based on the same `d824124a1cf995cc5830f28f7fd90b1deb10fc57` main snapshot, but it records selected guard failures and is not full T4 acceptance.
+- **Agent 3 / PR #2730:** narrow `KnowledgeStore.export_workspace()` authorship-history preflight. The PR body records pending exact-head CI and explicitly leaves legacy export/import, authorship reconstruction, encrypted backup/restore, and the full T4 matrix unaccepted.
+- **Agent 5 / PR #2731:** static ASGI upload lifecycle research. Its PR body reports CI #51963932527 IN_PROGRESS with the automated WCAG stage still running. It did not execute runtime RSS/PSS, cgroup, temporary-storage, load, or concurrency measurements; no capacity/concurrency recommendation is supported.
+- **Agent 9 / PR #2733:** shared YAML timeout validation helper for CI and Release tests. Its PR body reports exact-head CI pending; do not treat it as green.
+- **Agent 8 / PR #2732:** consolidated review hand-off for R365; it records review scope and integration holds, not implementation acceptance or merge approval.
+- **Agent 10 / prior PR #2726:** compare against this `main` snapshot is 18 ahead / 13 behind, DIVERGED. Keep Agent 4 reconciliation as a prerequisite; this T84 PR is on a fresh main-based branch.
+
+### UX and accessibility disposition
+- No independently reproducible production/browser UX defect was established from the current issue and PR evidence.
+- Static source review and research notes are not runtime reproduction. No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed in this batch. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
+- Automated WCAG checks reported by another PR are that PR's evidence only; Agent 10 did not run them or independently accept them.
+
+### Safety and next owners
+- Agent 3 owns T4 security semantics and acceptance evidence; Agent 4 owns branch reconciliation/integration sequencing; Agent 5 owns upload research; Agent 8 owns independent code review; Agent 9 owns CI timeout guard changes. Agent 10 does not edit their branches or PRs.
+- Keep Issue #42 open. Do not enable collaborators, merge, alter `main`, or change access/runtime/deployment/release state.
+- T2 production Outbox acceptance remains BLOCKED.
+
+Updated: 2026-12-26 15:05 UTC
+Owner: Agent 10 (triage / UX)
+Working branch: `agent-10/triage-current-main-20261226-1505`
+
+---
+
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
