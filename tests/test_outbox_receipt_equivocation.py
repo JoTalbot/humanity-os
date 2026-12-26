@@ -103,14 +103,29 @@ def test_authenticated_lone_surrogate_receipt_fails_closed_as_equivocation(setup
     body = (
         b'{"envelope_sha256":"' + b"a" * 64
         + b'","idempotency_key":"idem-1","operation_id":"op-1",'
-        + b'"outcome":"accepted","receipt_id":"r2\\ud800",'
-        + b'"scope_fingerprint":"scope-1"}'
+        + b'"outcome":"accepted","receipt_id":"r2",'
+        + b'"scope_fingerprint":"scope-\\ud800"}'
     )
     store.append_receipt("r2", body, probe.sign(body, key))
     decision = setup[3].reconcile("op-1", "r1")
     assert decision.state == "receipt_equivocation"
     assert decision.manual_review_required
     assert not decision.may_replay_same_key
+
+
+def test_malformed_authenticated_receipt_with_mismatched_row_id_is_ignored(setup):
+    append(setup, "r1")
+    key, store, _envelope, _adapter = setup
+    body = (
+        b'{"envelope_sha256":"' + b"a" * 64
+        + b'","idempotency_key":"idem-1","operation_id":"op-1",'
+        + b'"outcome":"accepted","receipt_id":"r2\\ud800",'
+        + b'"scope_fingerprint":"scope-1"}'
+    )
+    store.append_receipt("r2", body, probe.sign(body, key))
+    decision = setup[3].reconcile("op-1", "r1")
+    assert decision.state == "delivered_reconciled"
+    assert decision.authenticated_receipt_count == 1
 
 def test_missing_or_unrelated_operation_stays_unverified(setup):
     append(setup, "r1")
