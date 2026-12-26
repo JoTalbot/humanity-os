@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 DEFAULT_GROUPS = (5, 10, 20, 40)
 DEFAULT_ICCS = (0.0, 0.1, 0.3, 0.6)
+DEFAULT_PREVALENCES = (0.3,)
 SIZE_MODES = ("balanced", "unequal")
 MAX_WORK = 100_000_000
 
@@ -157,6 +158,7 @@ def simulate_scenario(
         "groups": groups,
         "intraclass_correlation": intraclass_correlation,
         "size_mode": size_mode,
+        "prevalence": prevalence,
         "outer_replicates": outer_replicates,
         "bootstrap_replicates": bootstrap_replicates,
         "cluster_bootstrap_coverage": cluster_coverage,
@@ -177,6 +179,7 @@ def estimate_work(
     icc_count: int,
     outer_replicates: int,
     bootstrap_replicates: int,
+    prevalence_count: int = 1,
 ) -> int:
     """Conservatively count generated outcomes and bootstrap draws.
 
@@ -195,7 +198,7 @@ def estimate_work(
             estimated_work += outer_replicates * (
                 row_count + bootstrap_replicates * (group_count + row_count)
             )
-    return estimated_work * icc_count
+    return estimated_work * icc_count * prevalence_count
 
 
 def parse_csv_ints(value: str) -> tuple[int, ...]:
@@ -210,6 +213,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--groups", default=",".join(map(str, DEFAULT_GROUPS)))
     parser.add_argument("--icc", default=",".join(map(str, DEFAULT_ICCS)))
+    parser.add_argument("--prevalence", default=",".join(map(str, DEFAULT_PREVALENCES)))
     parser.add_argument("--outer-replicates", type=int, default=100)
     parser.add_argument("--bootstrap-replicates", type=int, default=200)
     parser.add_argument("--seed", type=int, default=20261225)
@@ -217,10 +221,13 @@ def main() -> None:
 
     groups_values = parse_csv_ints(args.groups)
     icc_values = parse_csv_floats(args.icc)
+    prevalence_values = parse_csv_floats(args.prevalence)
     if not groups_values or any(value < 2 for value in groups_values):
         parser.error("--groups must contain integers >= 2")
     if not icc_values or any(not 0.0 <= value < 1.0 for value in icc_values):
         parser.error("--icc values must be in [0, 1)")
+    if not prevalence_values or any(not 0.0 < value < 1.0 for value in prevalence_values):
+        parser.error("--prevalence values must be strictly between 0 and 1")
     if args.outer_replicates < 2 or args.bootstrap_replicates < 2:
         parser.error("replicate counts must be >= 2")
 
@@ -229,6 +236,7 @@ def main() -> None:
         len(icc_values),
         args.outer_replicates,
         args.bootstrap_replicates,
+        len(prevalence_values),
     )
     if estimated_work > MAX_WORK:
         parser.error(
@@ -240,24 +248,26 @@ def main() -> None:
     scenario_index = 0
     for group_count in groups_values:
         for icc in icc_values:
-            for size_mode in SIZE_MODES:
-                scenario_index += 1
-                results.append(
-                    simulate_scenario(
-                        groups=group_count,
-                        intraclass_correlation=icc,
-                        size_mode=size_mode,
-                        outer_replicates=args.outer_replicates,
-                        bootstrap_replicates=args.bootstrap_replicates,
-                        seed=args.seed + scenario_index,
+            for prevalence in prevalence_values:
+                for size_mode in SIZE_MODES:
+                    scenario_index += 1
+                    results.append(
+                        simulate_scenario(
+                            groups=group_count,
+                            intraclass_correlation=icc,
+                            size_mode=size_mode,
+                            outer_replicates=args.outer_replicates,
+                            bootstrap_replicates=args.bootstrap_replicates,
+                            seed=args.seed + scenario_index,
+                            prevalence=prevalence,
+                        )
                     )
-                )
 
     print(
         json.dumps(
             {
-                "study": "synthetic_source_lineage_cluster_bootstrap_coverage_v1",
-                "target_prevalence": 0.3,
+                "study": "synthetic_source_lineage_cluster_bootstrap_coverage_v2",
+                "prevalence_values": list(prevalence_values),
                 "interval": "percentile 95%",
                 "scenario_count": len(results),
                 "results": results,
