@@ -3,8 +3,8 @@
 
 function assertNoDuplicateMembers(source) {
   let index = 0;
-  const fail = (message) => { throw new SyntaxError(`${message} at byte-offset ${index}`); };
-  const whitespace = () => { while (/[\\t\\n\\r ]/.test(source[index] ?? "")) index += 1; };
+  const fail = (message) => { throw new SyntaxError(message + " at byte-offset " + index); };
+  const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
 
   function stringToken() {
     const start = index;
@@ -16,7 +16,7 @@ function assertNoDuplicateMembers(source) {
         index += 1;
         return JSON.parse(source.slice(start, index));
       }
-      if (char === "\\\\") {
+      if (char === "\\") {
         index += 1;
         if (index >= source.length) fail("unterminated escape");
         index += 1;
@@ -39,7 +39,7 @@ function assertNoDuplicateMembers(source) {
       while (true) {
         whitespace();
         const key = stringToken();
-        if (keys.has(key)) fail(`duplicate object member ${JSON.stringify(key)}`);
+        if (keys.has(key)) fail("duplicate object member " + JSON.stringify(key));
         keys.add(key);
         whitespace();
         if (source[index] !== ":") fail("expected colon");
@@ -67,7 +67,7 @@ function assertNoDuplicateMembers(source) {
     const rest = source.slice(index);
     const literal = /^(?:true|false|null)/.exec(rest);
     if (literal) { index += literal[0].length; return; }
-    const number = /^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/.exec(rest);
+    const number = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(rest);
     if (number) { index += number[0].length; return; }
     fail("invalid JSON value");
   }
