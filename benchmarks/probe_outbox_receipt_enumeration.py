@@ -23,6 +23,25 @@ def canonical_json(value: dict[str, Any]) -> bytes:
     ).encode("utf-8")
 
 
+def bounded_canonical_json(value: dict[str, Any], max_bytes: int) -> bytes:
+    """Encode canonical JSON without ever retaining more than max_bytes.
+
+    Callers must preflight field types and lengths first. The page schema is
+    deliberately flat and every string field is bounded before this function
+    is called, so each encoder fragment is itself small.
+    """
+    encoder = json.JSONEncoder(
+        ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    encoded = bytearray()
+    for fragment in encoder.iterencode(value):
+        chunk = fragment.encode("utf-8")
+        if len(encoded) + len(chunk) > max_bytes:
+            raise ValueError("page_byte_limit")
+        encoded.extend(chunk)
+    return bytes(encoded)
+
+
 def sign_page(page: dict[str, Any], key: bytes) -> str:
     return hmac.new(key, canonical_json(page), hashlib.sha256).hexdigest()
 
@@ -60,6 +79,12 @@ def verify_complete_enumeration(
     bounds = (max_pages, max_receipts, page_size, max_page_bytes, max_receipt_id_chars)
     if any(type(value) is not int or value <= 0 for value in bounds):
         return EnumerationDecision("incomplete", reason="invalid_bounds")
+    if (
+        type(operation_id) is not str or not operation_id or len(operation_id) > 256
+        or type(scope_fingerprint) is not str or not scope_fingerprint
+        or len(scope_fingerprint) > 256
+    ):
+        return EnumerationDecision("incomplete", reason="invalid_scope")
     if not isinstance(pages, list) or not pages:
         return EnumerationDecision("incomplete", reason="no_pages")
     if len(pages) > max_pages:
@@ -77,27 +102,70 @@ def verify_complete_enumeration(
             return EnumerationDecision(
                 "incomplete", pages_read=index, reason="page_shape"
             )
+
+        # Preflight every attacker-controlled field before JSON encoding. This
+        # prevents a huge ID, cursor, scope token, or item list from being
+        # materialized as a serialized copy before its structural limit fires.
         signature = page["signature"]
+        if (
+            type(signature) is not str or len(signature) != 64
+            or not signature.isascii()
+            or any(char not in "0123456789abcdef" for char in signature)
+        ):
+            return EnumerationDecision(
+                "incomplete", pages_read=index, reason="page_authentication"
+            )
+        if (
+            type(page["operation_id"]) is not str or not page["operation_id"]
+            or len(page["operation_id"]) > 256
+            or type(page["scope_fingerprint"]) is not str
+            or not page["scope_fingerprint"] or len(page["scope_fingerprint"]) > 256
+            or type(page["snapshot_id"]) is not str or not page["snapshot_id"]
+            or len(page["snapshot_id"]) > 256
+            or type(page["page_index"]) is not int or page["page_index"] != index
+            or (
+                page["cursor_in"] is not None
+                and (
+                    type(page["cursor_in"]) is not str
+                    or not page["cursor_in"] or len(page["cursor_in"]) > 256
+                )
+            )
+            or (
+                page["cursor_out"] is not None
+                and (
+                    type(page["cursor_out"]) is not str
+                    or not page["cursor_out"] or len(page["cursor_out"]) > 256
+                )
+            )
+            or type(page["total_count"]) is not int
+            or page["total_count"] < 0 or page["total_count"] > max_receipts
+            or type(page["complete"]) is not bool
+            or not isinstance(page["receipt_ids"], list)
+            or len(page["receipt_ids"]) > page_size
+        ):
+            return EnumerationDecision(
+                "incomplete", pages_read=index, reason="page_contract"
+            )
+        ids = page["receipt_ids"]
+        if any(
+            type(item) is not str or not item or len(item) > max_receipt_id_chars
+            for item in ids
+        ):
+            return EnumerationDecision(
+                "incomplete", pages_read=index, reason="invalid_receipt_id"
+            )
+
         unsigned = {name: page[name] for name in PAGE_FIELDS}
         try:
-            encoded_page = canonical_json(unsigned)
+            encoded_page = bounded_canonical_json(unsigned, max_page_bytes)
         except (TypeError, ValueError, UnicodeEncodeError, OverflowError):
-            return EnumerationDecision(
-                "incomplete", pages_read=index, reason="page_encoding"
-            )
-        if len(encoded_page) > max_page_bytes:
             return EnumerationDecision(
                 "incomplete", pages_read=index, reason="page_byte_limit"
             )
         expected_signature = hmac.new(
             provider_key, encoded_page, hashlib.sha256
         ).hexdigest()
-        if (
-            not isinstance(signature, str) or len(signature) != 64
-            or not signature.isascii()
-            or any(char not in "0123456789abcdef" for char in signature)
-            or not hmac.compare_digest(signature, expected_signature)
-        ):
+        if not hmac.compare_digest(signature, expected_signature):
             return EnumerationDecision(
                 "incomplete", pages_read=index, reason="page_authentication"
             )
@@ -108,27 +176,10 @@ def verify_complete_enumeration(
             return EnumerationDecision(
                 "incomplete", pages_read=index + 1, reason="scope_mismatch"
             )
-        if (
-            not isinstance(page["snapshot_id"], str) or not page["snapshot_id"]
-            or len(page["snapshot_id"]) > 256
-            or type(page["page_index"]) is not int or page["page_index"] != index
-            or page["cursor_in"] != expected_cursor
-            or type(page["total_count"]) is not int or page["total_count"] < 0
-            or type(page["complete"]) is not bool
-            or not isinstance(page["receipt_ids"], list)
-            or len(page["receipt_ids"]) > page_size
-        ):
-            return EnumerationDecision(
-                "incomplete", pages_read=index + 1, reason="page_contract"
-            )
 
         if snapshot_id is None:
             snapshot_id = page["snapshot_id"]
             expected_total = page["total_count"]
-            if expected_total > max_receipts:
-                return EnumerationDecision(
-                    "incomplete", pages_read=1, reason="receipt_limit"
-                )
         elif (
             page["snapshot_id"] != snapshot_id
             or page["total_count"] != expected_total
@@ -137,14 +188,6 @@ def verify_complete_enumeration(
                 "incomplete", pages_read=index + 1, reason="snapshot_changed"
             )
 
-        ids = page["receipt_ids"]
-        if any(
-            type(item) is not str or not item or len(item) > max_receipt_id_chars
-            for item in ids
-        ):
-            return EnumerationDecision(
-                "incomplete", pages_read=index + 1, reason="invalid_receipt_id"
-            )
         if len(set(ids)) != len(ids) or any(item in seen_ids for item in ids):
             return EnumerationDecision(
                 "incomplete", pages_read=index + 1, reason="duplicate_receipt_id"
@@ -168,7 +211,7 @@ def verify_complete_enumeration(
 
         if (
             not isinstance(cursor_out, str) or not cursor_out
-            or len(cursor_out) > 256 or cursor_out == expected_cursor or cursor_out in seen_cursors
+            or cursor_out == expected_cursor or cursor_out in seen_cursors
             or not ids or len(accepted) >= expected_total
         ):
             return EnumerationDecision(
@@ -180,7 +223,6 @@ def verify_complete_enumeration(
     return EnumerationDecision(
         "incomplete", pages_read=len(pages), reason="missing_terminal_page"
     )
-
 
 def run_scenarios() -> None:
     key = b"synthetic-only-page-key"
