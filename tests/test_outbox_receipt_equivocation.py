@@ -93,7 +93,15 @@ def test_missing_or_unrelated_operation_stays_unverified(setup):
     assert setup[3].reconcile("missing", "r1").state == "receipt_unverified"
     assert setup[3].reconcile("op-1", "missing").state == "receipt_unverified"
 
-def test_receipt_log_rejects_mutation(setup):
+@pytest.mark.parametrize("table", ["operations", "receipts"])
+def test_evidence_log_rejects_update_and_delete(setup, table):
     append(setup, "r1")
+    statement = (
+        "UPDATE operations SET idempotency_key='changed'"
+        if table == "operations"
+        else "UPDATE receipts SET signature='changed'"
+    )
     with pytest.raises(sqlite3.IntegrityError):
-        setup[1].connection.execute("DELETE FROM receipts")
+        setup[1].connection.execute(statement)
+    with pytest.raises(sqlite3.IntegrityError):
+        setup[1].connection.execute(f"DELETE FROM {table}")
