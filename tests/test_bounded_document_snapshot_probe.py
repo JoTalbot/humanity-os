@@ -1,0 +1,134 @@
+"""Focused contract tests for bounded snapshot pagination research probe."""
+import pytest
+
+from benchmarks.prototype_bounded_document_snapshot import (
+    create_snapshot,
+    read_snapshot_page,
+)
+
+
+KEY = b"research-only-test-key-material-32-bytes!!"
+
+
+def make_snapshot(ids=("d1", "d2", "d3", "d4")):
+    return create_snapshot(
+        ids,
+        workspace_id="w1",
+        principal_id="p1",
+        filter_fingerprint="type=pdf",
+        now=100,
+        snapshot_id="snapshot-1",
+    )
+
+
+def read(manifest, visible, **kwargs):
+    return read_snapshot_page(
+        manifest,
+        workspace_id="w1",
+        principal_id="p1",
+        filter_fingerprint="type=pdf",
+        now=101,
+        currently_visible_ids=set(visible),
+        key=KEY,
+        page_size=2,
+        **kwargs,
+    )
+
+
+def test_snapshot_membership_ignores_new_rows_after_creation():
+    manifest = make_snapshot()
+    first, cursor = read(manifest, {"d1", "d2", "d3", "d4", "new"})
+    second, next_cursor = read(manifest, {"d1", "d2", "d3", "d4", "new"}, cursor=cursor)
+    assert first == ["d1", "d2"]
+    assert second == ["d3", "d4"]
+    assert next_cursor is None
+
+
+def test_visibility_revocation_is_rechecked_on_each_page():
+    manifest = make_snapshot()
+    first, cursor = read(manifest, {"d1", "d2", "d3", "d4"})
+    second, _ = read(manifest, {"d1", "d3", "d4"}, cursor=cursor)
+    assert first == ["d1", "d2"]
+    assert second == ["d4"]
+
+
+def test_deleted_snapshot_members_are_skipped_without_reordering():
+    manifest = make_snapshot()
+    first, cursor = read(manifest, {"d1", "d2", "d3", "d4"})
+    second, _ = read(manifest, {"d1", "d3", "d4"}, cursor=cursor)
+    assert first == ["d1", "d2"]
+    assert second == ["d4"]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"workspace_id": "w2"},
+        {"principal_id": "p2"},
+        {"filter_fingerprint": "type=docx"},
+    ],
+)
+def test_snapshot_cannot_be_replayed_across_scope(overrides):
+    manifest = make_snapshot()
+    args = {
+        "workspace_id": "w1",
+        "principal_id": "p1",
+        "filter_fingerprint": "type=pdf",
+        "now": 101,
+        "currently_visible_ids": {"d1", "d2"},
+        "key": KEY,
+        "page_size": 2,
+    }
+    args.update(overrides)
+    with pytest.raises(ValueError, match="snapshot_scope_mismatch"):
+        read_snapshot_page(manifest, **args)
+
+
+def test_cursor_tampering_and_expiry_fail_closed():
+    manifest = make_snapshot()
+    _, cursor = read(manifest, {"d1", "d2", "d3", "d4"})
+    assert cursor is not None
+    replacement = "0" if cursor[-1] != "0" else "1"
+    with pytest.raises(ValueError, match="invalid_cursor_signature"):
+        read(manifest, {"d1", "d2", "d3", "d4"}, cursor=cursor[:-1] + replacement)
+    with pytest.raises(ValueError, match="snapshot_expired"):
+        read_snapshot_page(
+            manifest,
+            workspace_id="w1",
+            principal_id="p1",
+            filter_fingerprint="type=pdf",
+            now=manifest.expires_at,
+            currently_visible_ids={"d1", "d2", "d3", "d4"},
+            key=KEY,
+        )
+
+
+def test_snapshot_creation_rejects_duplicate_and_oversized_membership():
+    with pytest.raises(ValueError, match="duplicate_resource_id"):
+        make_snapshot(("d1", "d1"))
+    with pytest.raises(ValueError, match="snapshot_row_limit"):
+        make_snapshot(tuple(f"d{i}" for i in range(10_001)))
+
+
+def test_bool_is_not_accepted_as_page_size_or_ttl():
+    manifest = make_snapshot()
+    with pytest.raises(ValueError, match="invalid_page_size"):
+        read_snapshot_page(
+            manifest,
+            workspace_id="w1",
+            principal_id="p1",
+            filter_fingerprint="type=pdf",
+            now=101,
+            currently_visible_ids={"d1"},
+            key=KEY,
+            page_size=True,
+        )
+    with pytest.raises(ValueError, match="invalid_ttl"):
+        create_snapshot(
+            ["d1"],
+            workspace_id="w1",
+            principal_id="p1",
+            filter_fingerprint="type=pdf",
+            now=100,
+            ttl_seconds=True,
+        )
