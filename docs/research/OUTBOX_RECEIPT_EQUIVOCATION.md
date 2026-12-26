@@ -26,7 +26,7 @@ log. The adapter accepts only operation and receipt identifiers. For reconciliat
 6. Returns receipt_equivocation if authenticated records disagree on outcome or identity.
 7. Never enables replay, including after rejection or equivocation.
 
-Unauthenticated rows are ignored as evidence. Authenticated but malformed canonical bodies (including escaped lone Unicode surrogates) are treated as equivocation for their bound operation, never allowed to crash reconciliation or be silently selected around. They cannot override a valid signed record,
+Unauthenticated rows are ignored as evidence. Authenticated but malformed canonical bodies (including escaped lone Unicode surrogates) are treated as equivocation only after their embedded receipt ID matches the persisted receipt-row ID. A signed body replayed under a different row ID is ignored as unbound evidence, even when its JSON cannot be canonicalized; a correctly row-bound malformed body fails closed for its bound operation. They cannot override a valid signed record,
 although a real store still needs resource limits and abuse controls to prevent storage
 exhaustion. A signed but unknown outcome, wrong scope, or wrong envelope digest is treated
 as equivocation and requires manual reconciliation.
