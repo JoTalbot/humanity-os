@@ -610,3 +610,30 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
+
+
+def test_agent_run_filters_are_local_dynamic_and_cover_run_metadata(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+    browser_audit = (
+        Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
+    ).read_text(encoding="utf-8")
+
+    assert 'id="agent-run-query"' in home.text
+    assert 'id="agent-run-status-filter"' in home.text
+    assert 'id="agent-run-profile-filter"' in home.text
+    assert 'id="agent-run-count"' in home.text
+    assert "agentRunItems.filter" in script
+    assert 'run.agent_id!==profile' in script
+    assert 'run.status!==status' in script
+    assert 'run.error_code||""' in script
+    assert 'agentRunItems.map(run=>run.status)' in script
+    assert 'agentRunItems.map(run=>run.agent_id)' in script
+    assert 'await api("/v1/agents/runs?limit=30")' in script
+    assert "async function verifyAgentRunFilters()" in browser_audit
+    assert "await verifyAgentRunFilters();" in browser_audit
+    assert "Changing run filters issued an unexpected additional API request." in browser_audit
