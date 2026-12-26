@@ -68,3 +68,28 @@ No benchmark numbers or production capacity claims are made in this research bat
 ## Status
 
 Research-only prototype and focused regression tests added to the Agent 5 research branch. Exact-head CI and execution of the new tests/benchmarks are pending; no production source, schema, route, ACL, or runtime integration is included.
+
+
+## Preliminary isolated measurement (exploratory, not a release gate)
+
+A local Python/SQLite 3.13.5 / SQLite 3.46.1 experiment compared Python cursor
+aggregation over reservation rows with aggregation over precomputed bucket rows.
+It used synthetic reservations, 1/10/100/900 distinct expiry buckets, a warm-up,
+and seven measured repetitions. All reservation and bucket totals matched
+exactly. Representative medians:
+
+| Reservations | Expiry buckets | Reservation scan | Bucket scan | Observed ratio |
+|---:|---:|---:|---:|---:|
+| 1,000 | 900 | 2.696 ms | 1.988 ms | 1.36x |
+| 10,000 | 900 | 17.061 ms | 2.517 ms | 6.78x |
+| 100,000 | 900 | 73.471 ms | 0.874 ms | 84.02x |
+| 100,000 | 100 | 78.867 ms | 0.122 ms | 645.14x |
+
+These are exploratory local measurements from an equivalent direct SQLite
+microbenchmark, not results from the checked-in benchmark script and not
+measurements of the full `reserve()` transaction. They show the expected
+read-side scaling difference, but say nothing about the additional writes,
+global writer lock, bucket maintenance, realistic storage latency, or tail
+latency under contention. Do not use these ratios as a production sizing
+estimate. The checked-in paired benchmark is the reproducible starting point
+for subsequent same-host runs against the actual prototype implementations.
