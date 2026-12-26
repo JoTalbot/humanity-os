@@ -502,3 +502,33 @@ This is a current-main evidence snapshot, not an acceptance of the referenced PR
 - **Documents cursor pagination — PR #2710 (Agent 6).** This is an integration dependency, not an Agent 3 task. Its current HEAD `7bb161e293384ed8e0f3d0fbdcc71b285f9cc835` has exact-head quality run `51956450673` failing in Test: 744 passed / 1 failed, due to a stale PDF/DOCX upload-handler source assertion in `tests/test_workspace_ui.py:290`. Its branch is 15 commits ahead / 1 behind current `main` and has diverged. It also changes the DocumentStore implementation/test files touched by #2707. Agent 3 must not edit Agent 6's branch; Agent 4/6/3 should coordinate a single consolidated implementation and then run CI on the final integrated HEAD.
 
 No PR above is accepted by this snapshot. No CI result is transferred from an earlier or superseded SHA. No local tests, runtime probes, CI dispatch/reruns, manual screen-reader/device WCAG review, or production/deployment checks were performed for this documentation batch. Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and collaborators disabled. T4 remains in progress; automated WCAG workflow results do not constitute manual WCAG 2.2 AA conformance certification.
+
+
+## Portable workspace export requires intact authorship migration history — 2026-12-26
+
+`KnowledgeStore.export_workspace()` is an aggregate read across domain tables,
+including personal-private resources and security audit metadata. Checking only
+that `resource_authorship` exists is insufficient: a damaged database can retain
+the table while its version-5 `resource_authorship_registry` migration marker
+has been deleted, renamed, or made unreadable.
+
+The export now invokes the shared MemoryStore authorship-history guard before
+reading any exported domain table. It rejects a missing/renamed v5 marker and
+malformed migration-ledger structure as `PermissionError`; a genuine pre-workspace
+owner-local database retains the shared guard's narrow compatibility behavior.
+This is separate from the existing foreign personal-private authorship check,
+which still denies the entire aggregate export when any included private resource
+belongs to another human principal.
+
+Focused regressions cover a deleted marker, renamed marker, and ledger missing
+its required `name` column. Each case verifies that export is denied and that
+complete knowledge, revision, and authorship snapshots remain unchanged.
+
+This closes only the portable workspace export preflight. It does not accept
+legacy knowledge export, portable import authorship reconstruction, encrypted
+full-database backup/restore, every exported table's per-resource authorship
+completeness, or the full T4 import/export matrix. Import's canonical digest,
+schema/row validation, target safety backup, and destination-owner authorship
+reconstruction remain distinct controls and require their own acceptance evidence.
+Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and
+collaborator access disabled.

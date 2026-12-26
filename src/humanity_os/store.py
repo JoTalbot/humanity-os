@@ -45,6 +45,18 @@ class KnowledgeStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    @staticmethod
+    def _require_authorship_history(connection: sqlite3.Connection) -> None:
+        """Reject damaged workspace authorship history before aggregate export."""
+        from humanity_os.memory import MemoryStore
+
+        try:
+            MemoryStore._require_event_authorship_registry(connection)
+        except (sqlite3.Error, ValueError, TypeError, KeyError) as exc:
+            raise PermissionError(
+                "Workspace export requires an intact resource authorship migration marker"
+            ) from exc
+
     def _initialise(self) -> None:
         with self._connect() as connection:
             connection.execute(
@@ -1097,15 +1109,9 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
-            # Current-schema databases must retain the authorship registry.
-            # Without it, the aggregate export cannot prove which private
-            # resources belong to the requester, so fail closed before reading
-            # any domain table. Legacy single-owner databases without migration
-            # markers retain their owner-only compatibility path.
-            if "schema_migrations" in available and "resource_authorship" not in available:
-                raise PermissionError(
-                    "Workspace export requires the resource authorship registry"
-                )
+            # Validate the exact v5 migration marker as well as the registry.
+            # A retained table is not proof that the migration ledger is intact.
+            self._require_authorship_history(connection)
 
             # A workspace export is an aggregate read. Do not let an Owner/Admin
             # export another human's personal-private material merely because
