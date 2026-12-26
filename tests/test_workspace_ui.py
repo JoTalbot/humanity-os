@@ -561,3 +561,26 @@ def test_original_binary_source_has_explicit_workspace_scoped_download_action(tm
     assert "download.createReadStream()" in browser_audit
     assert "Buffer.concat(chunks).equals(payload)" in browser_audit
     assert "async function verifyOriginalSourceDownloadSignOut()" in browser_audit
+
+
+
+def test_extracted_document_text_download_is_integrity_checked_and_workspace_bound(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+
+    assert 'id="download-extracted-text"' in home.text
+    assert "async function downloadExtractedDocumentText(doc)" in script
+    assert 'extractedButton.onclick=()=>downloadExtractedDocumentText(doc)' in script
+    assert "chunk.start_offset" in script
+    assert "chunk.end_offset" in script
+    assert 'crypto.subtle.digest("SHA-256"' in script
+    assert "Extracted text integrity check failed; no file was downloaded." in script
+    assert "Document chunks do not reconstruct the complete extracted text." in script
+    assert 'type:"text/plain;charset=utf-8"' in script
+    assert "link.download=safeFilename" in script
+    assert "authSessionGeneration!==sessionGeneration" in script
+    assert "workspaceSelectionEpoch!==workspaceEpoch" in script

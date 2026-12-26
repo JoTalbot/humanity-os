@@ -42,7 +42,7 @@ document.addEventListener("keydown",handleNotesSearchShortcut);
 function element(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
 function itemCard(title,copy,meta){const card=element("article","item");card.append(element("h4","item-title",title||"Untitled"));if(copy)card.append(element("p","item-copy",copy));if(meta)card.append(element("div","item-meta",meta));return card;}
 function actionButton(label,action,danger=false){const button=element("button","button "+(danger?"button-danger":"button-secondary"),label);button.type="button";button.addEventListener("click",action);return button;}
-function clearDocumentSourceViewer(){const viewer=$("#document-source-view");if(viewer)viewer.classList.add("hidden");const title=$("#source-view-title");if(title)title.textContent="";const meta=$("#source-view-meta");if(meta)meta.textContent="";const chunks=$("#document-source-chunks");if(chunks)chunks.replaceChildren();}
+function clearDocumentSourceViewer(){const viewer=$("#document-source-view");if(viewer)viewer.classList.add("hidden");const title=$("#source-view-title");if(title)title.textContent="";const meta=$("#source-view-meta");if(meta)meta.textContent="";const chunks=$("#document-source-chunks");if(chunks)chunks.replaceChildren();const extracted=$("#download-extracted-text");if(extracted){extracted.classList.add("hidden");extracted.disabled=true;extracted.onclick=null;}}
 function installPasswordVisibilityControls(){
  document.querySelectorAll('input[type="password"]').forEach((input,index)=>{
   if(!input.id)input.id="password-field-"+(index+1);
@@ -323,6 +323,10 @@ async function openDocumentSource(documentId,selectedChunkId=null){
   const downloadButton=$("#download-original-source");
   downloadButton.classList.toggle("hidden",!source.parser);
   downloadButton.onclick=()=>downloadOriginalDocumentSource(documentId,doc.filename);
+  const extractedButton=$("#download-extracted-text");
+  extractedButton.classList.toggle("hidden",!(doc.chunks||[]).length);
+  extractedButton.disabled=!(doc.chunks||[]).length;
+  extractedButton.onclick=()=>downloadExtractedDocumentText(doc);
   const locators=source.source_locators||[];
   renderList($("#document-source-chunks"),doc.chunks||[],"This document has no indexed source chunks.",chunk=>{
    const card=element("article","item source-chunk"+(chunk.id===selectedChunkId?" source-chunk-selected":""));
@@ -386,6 +390,46 @@ async function downloadOriginalDocumentSource(documentId,filename){
   notify("Original source downloaded.");
  }catch(error){
   if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration)notify(error.message||"Could not download original source.",true);
+ }finally{
+  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration)button.disabled=false;
+ }
+}
+async function downloadExtractedDocumentText(doc){
+ const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
+ const sessionGeneration=authSessionGeneration;
+ const button=$("#download-extracted-text");
+ button.disabled=true;
+ try{
+  const chunks=Array.isArray(doc.chunks)?[...doc.chunks].sort((a,b)=>Number(a.ordinal)-Number(b.ordinal)):[];
+  const expectedLength=Number(doc.character_count);
+  if(!chunks.length||!Number.isSafeInteger(expectedLength)||expectedLength<1||expectedLength>1000000)throw new Error("The complete extracted text is unavailable.");
+  let textContent="";
+  let cursor=0;
+  for(let index=0;index<chunks.length;index+=1){
+   const chunk=chunks[index];
+   const start=Number(chunk.start_offset),end=Number(chunk.end_offset),content=chunk.content;
+   if(Number(chunk.ordinal)!==index||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||typeof content!=="string"||start<0||end<=start||end-start!==content.length||end>expectedLength||start>cursor||(index===0&&start!==0)||end<=cursor)throw new Error("Document chunks are incomplete or inconsistent; download was stopped.");
+   textContent+=content.slice(Math.max(0,cursor-start));
+   cursor=end;
+  }
+  if(cursor!==expectedLength||textContent.length!==expectedLength)throw new Error("Document chunks do not reconstruct the complete extracted text.");
+  if(!globalThis.crypto?.subtle)throw new Error("This browser cannot verify the document integrity required for download.");
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(textContent));
+  const hash=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
+  if(hash!==String(doc.content_hash||"").toLowerCase())throw new Error("Extracted text integrity check failed; no file was downloaded.");
+  if(selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch||authSessionGeneration!==sessionGeneration)return;
+  const candidate=String(doc.filename||"document").split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g,"_").trim();
+  const base=candidate&&candidate!=="."&&candidate!==".."?candidate:"document";
+  const safeFilename=base.replace(/\.[^.]*$/,"")+".extracted.txt";
+  const url=URL.createObjectURL(new Blob([textContent],{type:"text/plain;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.href=url;link.download=safeFilename;link.hidden=true;
+  document.body.append(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notify("Verified extracted text downloaded.");
+ }catch(error){
+  if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration)notify(error.message||"Could not download extracted text.",true);
  }finally{
   if(selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration)button.disabled=false;
  }

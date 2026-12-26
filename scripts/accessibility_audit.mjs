@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 const baseURL = process.env.HUMANITY_OS_BASE_URL ?? "http://127.0.0.1:8765";
@@ -1182,6 +1183,33 @@ async function verifyNotesBulkExport() {
   console.log("Browser Notes bulk-export regression passed: filtered two-page export, exact note content/metadata, repeated-cursor, malformed-page, and later-page failure and workspace-reselection/no-download cases.");
 }
 
+async function verifyExtractedTextDownload() {
+  const text = "Extracted text download keeps the complete source text exact.\nA second line exercises UTF-8: café.";
+  const hash = createHash("sha256").update(text, "utf8").digest("hex");
+  const chunks = [{ id: "extracted-chunk-0", ordinal: 0, start_offset: 0, end_offset: text.length, content_hash: hash, content: text }];
+  const fixture = { id: "extracted-text-download-fixture", filename: "../../private-report.pdf", media_type: "application/pdf", character_count: text.length, chunk_count: 1, content_hash: hash, chunks, source: { parser: "pypdf", parser_version: "fixture", page_count: 1, source_locators: [] } };
+  await page.route("**/v1/documents?limit=50", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) }));
+  await page.route("**/v1/documents/extracted-text-download-fixture", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture) }));
+  await page.locator('[data-tab="documents"]').click();
+  const card = page.locator("#documents-list article").filter({ hasText: fixture.filename });
+  await card.waitFor({ state: "visible" });
+  await card.getByRole("button", { name: "Open source" }).click();
+  const viewer = page.locator("#document-source-view");
+  await viewer.waitFor({ state: "visible" });
+  const downloadPromise = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Download extracted text" }).click();
+  const download = await downloadPromise;
+  if (download.suggestedFilename() !== "private-report.extracted.txt") throw new Error("Extracted-text download did not sanitize the filename.");
+  const stream = await download.createReadStream();
+  if (!stream) throw new Error("Extracted-text download stream was unavailable.");
+  const received = [];
+  for await (const chunk of stream) received.push(chunk);
+  if (!Buffer.concat(received).equals(Buffer.from(text, "utf8"))) throw new Error("Extracted-text download changed the reconstructed text.");
+  await page.unroute("**/v1/documents/extracted-text-download-fixture");
+  await page.unroute("**/v1/documents?limit=50");
+  console.log("Browser extracted-text download regression passed: exact UTF-8 text, SHA-256 verification and safe filename.");
+}
+
 async function verifyOriginalSourceDownload() {
   const payload = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x00, 0x80, 0xff, 0x4f, 0x52, 0x49, 0x47, 0x49, 0x4e, 0x41, 0x4c]);
   const fixture = { id: "original-download-success-fixture", filename: "../../private-source.pdf", media_type: "application/pdf", character_count: 12, content_hash: "fixture-sha256", chunks: [], source: { parser: "pypdf", parser_version: "fixture", page_count: 1, source_locators: [] } };
@@ -1399,7 +1427,7 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
-    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); }
+    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); await verifyExtractedTextDownload(); }
     if (tab === "notes") await verifyNotesBulkExport();
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");
