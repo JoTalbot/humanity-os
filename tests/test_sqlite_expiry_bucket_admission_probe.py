@@ -8,8 +8,8 @@ import pytest
 from benchmarks.prototype_sqlite_expiry_bucket_admission import (
     MAX_SQLITE_INTEGER,
     MAX_TTL_SECONDS,
-    BucketQuotaExceeded,
     BucketLimits,
+    BucketQuotaExceeded,
     SQLiteExpiryBucketAdmission,
 )
 
