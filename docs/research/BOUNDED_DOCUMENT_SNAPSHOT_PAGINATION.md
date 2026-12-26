@@ -1,0 +1,47 @@
+# Bounded snapshot pagination: research prototype
+
+## Question
+
+The live keyset contract in the adjacent pagination mutation study correctly re-evaluates workspace and authorship visibility on every page, but it is not a point-in-time result set. Exports and audit workflows sometimes need stable membership/order without holding a SQLite read transaction open across browser requests.
+
+## Candidate design
+
+This research probe models a **server-side bounded manifest**:
+
+1. At snapshot creation, materialize an ordered list of resource IDs for one workspace, principal, and canonical filter fingerprint.
+2. Enforce a hard maximum of 10,000 IDs and a TTL no greater than 15 minutes.
+3. Keep the manifest server-side. The client receives only a compact HMAC-authenticated cursor containing snapshot ID, next raw offset, scope digest, version, and expiry.
+4. On every page, re-check workspace/principal/filter binding, cursor signature, expiry, and current resource visibility. Revoked or deleted resources are skipped; new resources are not added.
+5. Advance the cursor over the frozen ID sequence, not over the filtered visible result. This prevents a revoked ID from causing repeated scans or unstable page boundaries.
+
+## Semantics
+
+| Change after snapshot creation | Result |
+| --- | --- |
+| New resource | Not included |
+| Existing resource deleted | Skipped |
+| Visibility/authorship revoked | Skipped on next page |
+| Resource content edited | Current content may be observed unless content versions are also frozen |
+| Filter or principal changes | Snapshot rejected |
+| Snapshot TTL expires | Snapshot rejected |
+
+This is intentionally **membership/order snapshotting**, not a content snapshot. A true content snapshot would need immutable version IDs or copied payloads and materially different storage/cost limits.
+
+## Prototype evidence
+
+The standard-library-only probe in benchmarks/prototype_bounded_document_snapshot.py models a frozen manifest, bounded membership, strict type checks, HMAC cursor, scope binding, expiry, and per-page current-visibility filtering. Focused tests cover insert exclusion, deletion/revocation, cross-scope replay, tampering, expiry, duplicate/oversized membership, and Python bool-as-int rejection.
+
+## Trade-offs and production gates
+
+- Storage is O(N) IDs per active snapshot; enforce global/per-principal quotas, TTL cleanup, and backpressure before production.
+- Snapshot creation must run the original workspace/authorship predicates in one short database transaction; do not hold a transaction across HTTP requests.
+- Every page must re-authorize the principal and re-check current visibility. A signed cursor is integrity, not authorization.
+- Store immutable source version IDs if exports require content consistency; otherwise explicitly label the contract as membership/order only.
+- Bind to a canonicalized, server-derived filter representation. Never trust a client-supplied digest as proof of authorization.
+- Use cryptographically random snapshot IDs, key rotation/versioning, constant-time MAC verification, and atomic one-time consumption only if the product requires non-replayable cursors.
+- Add cancellation, snapshot quota, cleanup, and crash-recovery tests. A process-local dictionary is not a production store.
+- Compare live keyset and bounded snapshots under realistic row counts, concurrent mutation, workspace sizes, and storage pressure before selecting a default.
+
+## Limits
+
+Synthetic in-memory Python model only. It does not execute production SQLite queries, migrations, routes, ACL checks, or multi-process storage. HMAC key handling and manifest persistence are illustrative. No latency, memory, or production capacity claim is made.
