@@ -13,15 +13,40 @@ WORKFLOWS = (
 
 def _npm_ci_commands(workflow_text: str) -> list[str]:
     """Return each npm ci invocation, including inline YAML and chained commands."""
-    return re.findall(r"(?<![\w./-])npm\s+ci\b([^;&|\n]*)", workflow_text)
+    return re.findall(r"(?<![\\w./-])npm\\s+ci\\b([^;&|\\n]*)", workflow_text)
 
 
 def _has_ignore_scripts_flag(command_args: str) -> bool:
-    """Require the positive boolean flag, not a similarly named false override."""
+    """Require the effective final boolean value to disable lifecycle scripts."""
     try:
-        return "--ignore-scripts" in shlex.split(command_args)
+        tokens = shlex.split(command_args)
     except ValueError:
         return False
+
+    enabled: bool | None = None
+    false_values = {"false", "0", "no", "off"}
+    true_values = {"true", "1", "yes", "on"}
+
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            break
+        if token == "--ignore-scripts":
+            enabled = True
+            if index + 1 < len(tokens) and tokens[index + 1].lower() in false_values:
+                enabled = False
+                index += 1
+        elif token == "--no-ignore-scripts":
+            enabled = False
+        elif token.startswith("--ignore-scripts="):
+            value = token.partition("=")[2].lower()
+            enabled = value in true_values
+        elif token.startswith("--no-ignore-scripts="):
+            enabled = False
+        index += 1
+
+    return enabled is True
 
 
 def test_npm_ci_guard_checks_each_chained_invocation() -> None:
@@ -40,6 +65,16 @@ def test_npm_ci_guard_rejects_false_and_negated_flag_overrides() -> None:
     assert not _has_ignore_scripts_flag(" --ignore-scripts=false")
     assert not _has_ignore_scripts_flag(" --no-ignore-scripts")
     assert _has_ignore_scripts_flag(" --ignore-scripts ")
+
+
+def test_npm_ci_guard_uses_last_effective_flag_value() -> None:
+    """A later false override must not be masked by an earlier positive flag."""
+    assert not _has_ignore_scripts_flag(" --ignore-scripts --ignore-scripts=false")
+    assert not _has_ignore_scripts_flag(" --ignore-scripts --no-ignore-scripts")
+    assert not _has_ignore_scripts_flag(" --ignore-scripts false")
+    assert _has_ignore_scripts_flag(" --ignore-scripts=false --ignore-scripts")
+    assert _has_ignore_scripts_flag(" --ignore-scripts=true")
+    assert _has_ignore_scripts_flag(" --ignore-scripts -- --no-ignore-scripts")
 
 
 def test_browser_audit_npm_install_disables_lifecycle_scripts() -> None:
