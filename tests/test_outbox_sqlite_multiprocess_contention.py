@@ -122,3 +122,50 @@ def test_worker_deadline_is_shared_across_processes(
     assert sum(sum(worker.timeouts) for worker in workers) <= 0.0500001
     assert workers[0].timeouts[0] == pytest.approx(0.05)
     assert all(worker.timeouts[0] == 0 for worker in workers[1:])
+
+
+
+def test_partial_worker_start_failure_reaps_started_children() -> None:
+    class FakeWorker:
+        def __init__(self, name: str, fail_start: bool = False) -> None:
+            self.name = name
+            self.fail_start = fail_start
+            self.started = False
+            self.alive = False
+            self.closed = False
+
+        def start(self) -> None:
+            if self.fail_start:
+                raise OSError("simulated process start failure")
+            self.started = True
+            self.alive = True
+
+        def is_alive(self) -> bool:
+            return self.alive
+
+        def terminate(self) -> None:
+            self.alive = False
+
+        def join(self, timeout: float | None = None) -> None:
+            return None
+
+        def kill(self) -> None:
+            self.alive = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    first = FakeWorker("first")
+    second = FakeWorker("second", fail_start=True)
+    third = FakeWorker("third")
+
+    with pytest.raises(OSError, match="simulated process start failure"):
+        PROBE._start_workers([first, second, third])  # type: ignore[arg-type]
+
+    assert first.started is True
+    assert first.alive is False
+    assert first.closed is True
+    assert second.started is False
+    assert second.closed is False
+    assert third.started is False
+    assert third.closed is False
