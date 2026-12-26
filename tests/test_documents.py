@@ -1274,3 +1274,58 @@ def test_document_store_cannot_create_unattributed_resources_on_current_schema(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
+
+
+def test_document_store_rejects_empty_migration_ledger_after_identity_tables_are_lost(tmp_path):
+    database = tmp_path / "damaged-empty-migration-ledger.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+    document = store.create("retained-private.md", "Retained workspace-era private data.")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DELETE FROM schema_migrations")
+        for table in (
+            "resource_authorship",
+            "workspace_invitations",
+            "workspace_capability_grants",
+            "principal_credentials",
+            "service_identities",
+            "workspace_memberships",
+            "workspaces",
+            "principals",
+        ):
+            connection.execute(f'DROP TABLE "{table}"')
+
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.get(document["id"], principal_id="principal:local-owner")
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.list(principal_id="principal:local-owner")
+    with pytest.raises(PermissionError, match="migration marker"):
+        store.search("retained workspace-era", principal_id="principal:local-owner")
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM documents WHERE id = ?", (document["id"],)
+        ).fetchone()[0] == 1
+
+
+def test_document_store_rejects_migration_ledger_missing_name_column(tmp_path):
+    database = tmp_path / "malformed-migration-ledger.sqlite3"
+    TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    store = DocumentStore(database)
+    document = store.create("ledger-shape.md", "The migration ledger shape is damaged.")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE schema_migrations")
+        connection.execute(
+            "CREATE TABLE schema_migrations (version TEXT PRIMARY KEY)"
+        )
+
+    with pytest.raises(PermissionError, match="intact schema migration ledger"):
+        store.get(document["id"], principal_id="principal:local-owner")
