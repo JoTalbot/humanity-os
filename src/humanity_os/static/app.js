@@ -357,7 +357,7 @@ async function copySourcePassage(chunk,doc,locators){
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
 }
 async function copyDocumentReference(doc){
- const singleLine=value=>String(value??"").replace(/[\\r\\n]+/g," ").trim()||"Not recorded";
+ const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
  const source=doc.source||{};
  const reference=[
   "HUMANITY OS document reference",
@@ -369,7 +369,7 @@ async function copyDocumentReference(doc){
   "SHA-256: "+singleLine(doc.content_hash),
   ...(source.parser?["Parser: "+singleLine(source.parser),"Parser version: "+singleLine(source.parser_version)]:[]),
   ...(source.page_count?["Pages: "+singleLine(source.page_count)]:[])
- ].join("\\n");
+ ].join("\n");
  try{
   if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");
   await navigator.clipboard.writeText(reference);
