@@ -972,20 +972,41 @@ async function verifyNotesHistoryFilter() {
 
 async function verifyDocumentLibraryFilters() {
   let documentListRequests = 0;
+  const requestedCursors = [];
   const fixtures = [
     { id: "filter-alpha-pdf", filename: "Alpha-Report.PDF", character_count: 120, chunk_count: 2, media_type: "application/pdf", content_hash: "a".repeat(64) },
     { id: "filter-beta-docx", filename: "Beta-Research.docx", character_count: 240, chunk_count: 3, media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", content_hash: "=1+1" },
     { id: "filter-gamma-md", filename: "Gamma-Notes.md", character_count: 80, chunk_count: 1, media_type: "text/markdown", content_hash: "c".repeat(64) },
     { id: "filter-delta-txt", filename: "Delta-Log.txt", character_count: 60, chunk_count: 1, media_type: "text/plain", content_hash: "d".repeat(64) }
   ];
-  await page.route("**/v1/documents?limit=50", async route => {
+  await page.route("**/v1/documents?*", async route => {
     documentListRequests += 1;
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    requestedCursors.push(cursor);
+    const payload = cursor === "document-page-2"
+      ? { items: [{ id: "filter-page-two", filename: "Page-Two.txt", character_count: 10, chunk_count: 1, media_type: "text/plain", content_hash: "e".repeat(64) }], next_cursor: null }
+      : { items: fixtures, next_cursor: "document-page-2" };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
   });
   await page.locator('[data-tab="documents"]').click();
   await page.locator("#documents-list").getByText("Alpha-Report.PDF", { exact: true }).waitFor();
   const requestsAfterInitialLoad = documentListRequests;
   if (requestsAfterInitialLoad !== 1) throw new Error("Opening the Documents tab did not issue exactly one library load.");
+  const nextPage = page.locator("#document-library-next");
+  if (!(await nextPage.isEnabled())) throw new Error("Document library did not expose the server-provided next cursor.");
+  await nextPage.click();
+  await page.locator("#documents-list").getByText("Page-Two.txt", { exact: true }).waitFor();
+  if (await page.locator("#document-library-page").innerText() !== "Page 2" ||
+      requestedCursors[1] !== "document-page-2") {
+    throw new Error("Document pagination did not request and render the next cursor page.");
+  }
+  await page.locator("#document-library-prev").click();
+  await page.locator("#documents-list").getByText("Alpha-Report.PDF", { exact: true }).waitFor();
+  if (await page.locator("#document-library-page").innerText() !== "Page 1" ||
+      requestedCursors[2] !== null) {
+    throw new Error("Document previous-page navigation did not restore the first cursor.");
+  }
+  if (documentListRequests !== 3) throw new Error("Document pagination made an unexpected number of requests.");
   const query = page.locator("#document-library-query");
   const type = page.locator("#document-library-type");
   await query.fill("ALPHA");
