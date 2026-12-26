@@ -102,7 +102,7 @@ This inventory is a branch/evidence ledger, not an assertion that any proposal i
 Accordingly, DocumentStore document/chunk/source-file acceptance remains **pending** on current `main`. The full T4 matrix also remains open for exports/imports, revisions, events, and cross-resource relationships. Preserve the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled collaborator access. Do not claim complete store/resource acceptance or WCAG certification from these partial PRs.
 
 
-## T4 acceptance matrix — current-main snapshot 2026-12-24
+## Historical T4 acceptance matrix — snapshot 2026-12-24
 
 This matrix is a release-control summary, not a claim that a partially implemented adapter is accepted. It was refreshed against current `main` HEAD `a0bfeeeefc55ff1833cd412deb67760fc20990c2`. The partial PR evidence described above remains branch-local unless and until its implementation, tests, and documentation are integrated and revalidated on a current base.
 
