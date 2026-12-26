@@ -15,6 +15,13 @@ class Consistency(StrEnum):
     UNKNOWN = "unknown"
 
 
+class DigestSource(StrEnum):
+    """Trusted adapter provenance labels, not values inferred from receipt payloads."""
+
+    PERSISTED_IMMUTABLE_ENVELOPE = "persisted_immutable_envelope"
+    AUTHENTICATED_EXACT_SCOPE_RECEIPT = "authenticated_exact_scope_receipt"
+
+
 @dataclass(frozen=True)
 class LookupEvidence:
     result: str
@@ -30,6 +37,8 @@ class LookupEvidence:
     minimum_receipt_retention_seconds: int | None
     expected_envelope_sha256: str | None = None
     observed_receipt_sha256: str | None = None
+    expected_envelope_digest_source: DigestSource | None = None
+    observed_receipt_digest_source: DigestSource | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +95,13 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         observed = evidence.observed_receipt_sha256
         if expected is None or observed is None:
             return Decision("receipt_digest_missing", False, True, None)
+        if (
+            evidence.expected_envelope_digest_source
+            is not DigestSource.PERSISTED_IMMUTABLE_ENVELOPE
+            or evidence.observed_receipt_digest_source
+            is not DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT
+        ):
+            return Decision("receipt_digest_untrusted", False, True, None)
         if (
             not isinstance(expected, str)
             or not isinstance(observed, str)
@@ -186,6 +202,8 @@ def run_scenarios() -> None:
             "result": "exact_receipt",
             "expected_envelope_sha256": "a" * 64,
             "observed_receipt_sha256": "a" * 64,
+            "expected_envelope_digest_source": DigestSource.PERSISTED_IMMUTABLE_ENVELOPE,
+            "observed_receipt_digest_source": DigestSource.AUTHENTICATED_EXACT_SCOPE_RECEIPT,
         })
     ).state == "delivered_reconciled"
     assert not classify_lookup(
