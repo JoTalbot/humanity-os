@@ -39,7 +39,7 @@ Authentication and exact provider/account/region/endpoint/side-effect scope are 
 
 After those checks, classify the lookup result before consulting negative-consistency metadata:
 
-- `exact_receipt` reconciles the original operation as `delivered_reconciled`, even if negative-lookup consistency is unknown or receipt-retention metadata is absent. Positive receipt evidence is not a claim that a negative result would be authoritative.
+- `exact_receipt` reconciles the original operation as `delivered_reconciled` only when the expected immutable-envelope digest and observed receipt digest are both canonical lowercase SHA-256 values and match. Missing, malformed, or mismatching digests fail closed as `receipt_digest_unverified` / `receipt_digest_mismatch`, even if negative-lookup consistency is unknown or receipt-retention metadata is absent. Positive receipt evidence is not a claim that a negative result would be authoritative.
 - `conflicting_receipt` becomes `receipt_conflict` and requires manual reconciliation; it never authorizes replay.
 - `unavailable` becomes `lookup_unavailable`; it never authorizes replay.
 - Only `not_found` requires a recognized consistency contract, bounded timing, and guaranteed minimum receipt retention.
@@ -50,7 +50,8 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 
 | Evidence | Result | Replay same key |
 |---|---|---|
-| Exact receipt in authenticated exact scope | `delivered_reconciled` | No |
+| Exact receipt in authenticated exact scope with matching envelope/receipt digest | `delivered_reconciled` | No |
+| Exact receipt with missing/malformed or mismatching digest | `receipt_digest_unverified` / `receipt_digest_mismatch` | No |
 | Conflicting receipt in authenticated exact scope | `receipt_conflict` | No |
 | Lookup unavailable | `lookup_unavailable` | No |
 | Lookup unauthenticated, key unbound/mismatched, or scope unbound/mismatched | `lookup_unauthenticated` / `lookup_key_unbound` / `lookup_key_mismatch` / `lookup_scope_unbound` / `lookup_scope_mismatch` | No |
@@ -62,12 +63,12 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 
 ## Acceptance scenarios
 
-The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; exact/conflicting/unavailable lookup results; exact receipt with unknown consistency and absent retention; unauthenticated, missing/mismatched idempotency-key bindings, missing/mismatched scope fingerprints, and positive receipts with mismatched key bindings; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
+The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; exact/conflicting/unavailable lookup results; exact receipt with unknown consistency and absent retention, matching/missing/malformed/mismatching envelope-to-receipt digests; unauthenticated, missing/mismatched idempotency-key bindings, missing/mismatched scope fingerprints, and positive receipts with mismatched key bindings; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
 
 ## Limitations
 
 - This is a policy model, not proof that any provider publishes the required bounds.
 - `D_commit`, `L_replica`, clock uncertainty, and minimum receipt visibility must be documented and independently verified for the exact provider, account, region, endpoint, and side-effect type.
-- The identity, authentication, and fingerprint fields are caller-supplied model inputs. Equality checks do not establish trusted adapter provenance, prove that a real lookup executed, or authenticate a provider receipt. A production adapter must load the persisted envelope independently and derive the lookup identity and authenticated receipt evidence from the real provider interaction.
+- The identity, authentication, fingerprint, and digest fields are caller-supplied model inputs. Equality checks do not establish trusted adapter provenance, prove that a real lookup executed, or authenticate a provider receipt. A production adapter must independently load and hash the persisted immutable envelope, and derive the observed digest from an authenticated receipt in the exact provider/account/region/endpoint/side-effect scope. The synthetic digest comparison is a fail-closed policy guard, not proof of that trusted boundary.
 - If a request can remain in flight indefinitely, if the provider can evict receipts early, or if a lookup can read an unboundedly stale replica, the model must return no safe retry window.
 - Production acceptance still requires fault-injected receiver/store tests and provider sandbox evidence. No production Outbox implementation or external-delivery approval follows from this research.
