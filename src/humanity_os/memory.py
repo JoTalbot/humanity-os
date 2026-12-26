@@ -121,7 +121,7 @@ class MemoryStore:
                     "SELECT version, name FROM schema_migrations"
                 ).fetchall()
                 migration_versions = [int(row["version"]) for row in migration_rows]
-            except (sqlite3.Error, ValueError, TypeError, KeyError) as exc:
+            except (sqlite3.Error, ValueError, TypeError, KeyError, OverflowError) as exc:
                 raise PermissionError(
                     "Memory events require a valid resource authorship migration marker"
                 ) from exc
