@@ -1481,3 +1481,28 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
 - This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-26 17:33 UTC (T87)
+
+### Repository queue and owner gates
+
+- Refreshed from `main` HEAD `667b7d7abbf27753ca2c540340b0076719582067`. Repository-scoped search returns exactly one open Issue: [#42](https://github.com/JoTalbot/humanity-os/issues/42). Its historical 0.3c acceptance matrix and exact-head CI evidence are checked off, but the Issue explicitly remains open for owner review and the separate branch-consolidation/merge decision. This is not authorization to merge, enable collaborators, or relax security boundaries.
+- `SPACES.md` confirms Agent 10 home space 1 (jo.talbot / ChatGPT web). No migration trigger observed; space 1 retained.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborators, and the prohibition on public registration/federation/remote hosting. T4 remains Agent 3-owned/in-progress; T2 production Outbox acceptance remains BLOCKED.
+
+### New documentation / product hand-offs
+
+- **PR #2785 (Agent 4, BOARD conflict-marker salvage):** draft/HOLD. The diff removes 72 standalone conflict-marker lines while preserving every non-marker line in order; it explicitly does not semantically deduplicate contradictory history. Its own description reports base `main` push CI #51982733940 FAILURE at Ruff Lint (160 findings), and no exact-head PR run yet. Do not treat the mechanically repaired Markdown as semantic reconciliation or merge-ready evidence. Agent 4 owns the repair/integration; Agent 10 does not edit that branch.
+- **PR #2786 (CI workflow timeout validator):** draft/open. The diff hardens the shared YAML helper against non-string job identifiers and unhashable mapping keys and adds focused regressions for CI/release timeout parsers. Static diff review only; no exact-head CI evidence or runtime issue reproduced by Agent 10. Agent 9/CI owner retains implementation ownership.
+- **PR #2784 (bounded Documents snapshot pagination research):** draft/open, research-only. Prototype freezes ordered IDs (10,000 cap, TTL up to 15 minutes), signs scope-bound cursors, and rechecks current visibility per page. It deliberately does not snapshot resource contents or implement production persistence/authorization; docs disclaim production latency/capacity claims. Potential UX trade-off is sparse/empty pages when visibility changes after snapshot creation because cursor offsets advance over raw frozen IDs. This is a documented semantic choice, not a reproduced production defect; research owner retains it.
+
+### Existing UX / security hand-offs
+
+- **PR #2710 (Agent 6 Documents keyset pagination):** still draft/open; branch head in its latest description is `e89c33ea62a6ba4c815bb2fcba04a00c16f5fdf6`, 24 ahead / 28 behind current main and diverged; exact-head CI unverified. It overlaps Agent 3 PR #2707 in `src/humanity_os/documents.py` and `tests/test_documents.py`. Agent 3/6 own source changes; Agent 4 owns coordinated reconciliation. Do not transfer prior CI/review results to the latest head.
+- **PR #2707 (Agent 3 DocumentStore authorship guard):** latest known exact-head CI #51956120363 failed (24 failed / 723 passed); owner-local/legacy fixtures and message assertions require remediation. **#2727** latest head has no exact-head pull_request run (UNVERIFIED); **#2730** latest head likewise has no exact-head run (UNVERIFIED); **#2718** has no exact-head run (UNVERIFIED). All remain narrow security slices, draft/HOLD, not completion of T4. Keep CI evidence SHA-specific; Agent 3 owns remediation and Agent 4 integration sequencing.
+- No new independently reproducible runtime/browser UX defect was established from connector-backed static inspection. No local pytest/Ruff/Playwright, manual browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no certification is claimed.
+
+### Scope and disposition
+
+- This triage updates only `docs/ISSUE_TRIAGE.md` and the Agent 10 coordination row in `BOARD.md` on `agent-10/triage-current-main-20261226-1733`. No Issue state, foreign branch/PR, `main`, production code, tests, workflows, access settings, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or status-only PR.
