@@ -5,6 +5,8 @@ Synthetic, dependency-free policy probe. It never contacts a provider or product
 from __future__ import annotations
 
 import argparse
+import hmac
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -28,6 +30,8 @@ class LookupEvidence:
     clock_uncertainty_seconds: int
     safety_margin_seconds: int
     minimum_receipt_retention_seconds: int | None
+    expected_envelope_digest: str | None = None
+    observed_receipt_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,21 @@ def _require_duration(name: str, value: int) -> None:
         raise TypeError(f"{name} must be an integer")
     if value < 0:
         raise ValueError(f"{name} cannot be negative")
+
+
+_SHA256_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+
+
+def _matching_envelope_digests(evidence: LookupEvidence) -> bool:
+    expected = evidence.expected_envelope_digest
+    observed = evidence.observed_receipt_digest
+    if not isinstance(expected, str) or not isinstance(observed, str):
+        return False
+    if _SHA256_DIGEST.fullmatch(expected) is None:
+        return False
+    if _SHA256_DIGEST.fullmatch(observed) is None:
+        return False
+    return hmac.compare_digest(expected, observed)
 
 
 def classify_lookup(evidence: LookupEvidence) -> Decision:
@@ -76,10 +95,11 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     if not evidence.scope_matches:
         return Decision("lookup_scope_mismatch", False, True, None)
 
-    # Positive receipt evidence is independent of the consistency guarantees
-    # needed to interpret a negative lookup. Authenticate and scope-check first,
-    # then reconcile a positive result before inspecting negative consistency.
+    # Positive evidence is independent of negative consistency/retention, but
+    # it must prove that the receipt represents the exact immutable envelope.
     if evidence.result == "exact_receipt":
+        if not _matching_envelope_digests(evidence):
+            return Decision("receipt_digest_unverifiable", False, True, None)
         return Decision("delivered_reconciled", False, False, None)
     if evidence.result == "conflicting_receipt":
         return Decision("receipt_conflict", False, True, None)
@@ -168,6 +188,8 @@ def run_scenarios() -> None:
         LookupEvidence(**{
             **base.__dict__,
             "result": "exact_receipt",
+            "expected_envelope_digest": "sha256:" + "a" * 64,
+            "observed_receipt_digest": "sha256:" + "a" * 64,
         })
     ).state == "delivered_reconciled"
     assert not classify_lookup(
