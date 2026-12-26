@@ -264,8 +264,11 @@ def test_run_one_timeout_is_a_bounded_rejection_and_cleans_up(monkeypatch):
     assert not observed["raw_path"].exists()
 
 
-def test_run_one_nonzero_child_exit_preserves_failure_context(monkeypatch):
+def test_run_one_nonzero_child_exit_preserves_failure_context_and_cleans_up(monkeypatch):
+    observed = {}
+
     def fake_run(command, **kwargs):
+        observed["raw_path"] = Path(command[-1])
         return SimpleNamespace(
             returncode=2, stdout="", stderr="synthetic parser rejection"
         )
@@ -276,16 +279,27 @@ def test_run_one_nonzero_child_exit_preserves_failure_context(monkeypatch):
 
     assert result["accepted"] is False
     assert result["error_tail"] == "synthetic parser rejection"
+    assert "raw_path" in observed
+    assert not observed["raw_path"].exists()
 
 
-def test_run_one_broken_start_barrier_does_not_launch_child(monkeypatch):
+def test_run_one_broken_start_barrier_does_not_launch_child_and_cleans_up(monkeypatch):
+    observed = {}
+    original_named_temp_file = _MODULE.tempfile.NamedTemporaryFile
+
     class BrokenBarrier:
         def wait(self, timeout):
             raise threading.BrokenBarrierError
 
+    def capture_temp_file(*args, **kwargs):
+        handle = original_named_temp_file(*args, **kwargs)
+        observed["raw_path"] = Path(handle.name)
+        return handle
+
     def unexpected_run(*args, **kwargs):
         raise AssertionError("child must not launch after barrier failure")
 
+    monkeypatch.setattr(_MODULE.tempfile, "NamedTemporaryFile", capture_temp_file)
     monkeypatch.setattr(_MODULE.subprocess, "run", unexpected_run)
 
     result = _MODULE.run_one(
@@ -295,3 +309,5 @@ def test_run_one_broken_start_barrier_does_not_launch_child(monkeypatch):
 
     assert result["accepted"] is False
     assert result["error_tail"] == "concurrency start barrier broken"
+    assert "raw_path" in observed
+    assert not observed["raw_path"].exists()
