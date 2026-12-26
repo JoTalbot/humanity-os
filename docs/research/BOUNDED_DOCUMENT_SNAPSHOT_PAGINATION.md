@@ -183,3 +183,12 @@ This change is limited to the research-only prototype, its focused test, and thi
 The shared SQLite admission regression suite now checks the exact 15-minute reservation TTL boundary: 900 seconds is accepted, while 901 seconds and a zero-length reservation are rejected with `invalid_expiry`. This makes the intended inclusive upper bound and exclusive lower bound explicit rather than relying only on an over-limit example.
 
 This is a test-only contract clarification. No production source, schema, API, or runtime behavior changed. The new regression has been committed to the existing Agent 5 research branch; exact-head CI must validate it. The branch remains divergent from live `main`, and Agent 4 retains shared Outbox/ancestry reconciliation. `BOARD.md` remains untouched because concurrent PR edits make a safe append unavailable.
+
+
+## SQLite aggregate integer-overflow guard (R435)
+
+The shared SQLite admission prototype now treats an unrepresentable aggregate `SUM(rows)` or `SUM(id_bytes)` as a quota rejection (`QuotaExceeded("aggregate_usage_overflow")`) instead of leaking SQLite's raw `OperationalError`. Each stored reservation value and each configured ceiling is individually constrained to SQLite's signed 64-bit INTEGER range, but the sum of multiple valid rows can still exceed that range. Since every configured aggregate ceiling is at most the signed 64-bit maximum, an overflowing aggregate necessarily exceeds the configured policy; failing closed is therefore correct.
+
+The regression seeds two individually valid, unexpired reservations whose row total exceeds the SQLite integer range, attempts another reservation, verifies the normalized quota rejection, and confirms no third reservation was inserted. The handler intentionally converts only SQLite's explicit `integer overflow` operational error; lock, I/O, and other database failures continue to propagate rather than being mislabeled as quota exhaustion.
+
+This is a research-prototype robustness fix, not a production persistence or capacity claim. The usage-reporting method still exposes SQLite aggregate behavior directly and may need a separately designed bounded/saturating reporting contract if adversarial or corrupted ledgers are in scope. No production source, schema, route, API, or runtime behavior changed.
