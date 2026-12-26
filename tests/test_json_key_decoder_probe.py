@@ -25,6 +25,7 @@ def test_json_key_decoder_probe_reports_correctness_and_comparison_metrics() -> 
     report = json.loads(completed.stdout)
     assert report["benchmark"] == "synthetic JSON duplicate-key decoder comparison"
     assert report["correctness_fixtures"] == "passed"
+    assert report["decoder_scope"] == "object member names only"
     assert report["differential_string_tokens"] == 2056
     assert report["rounds"] == 2
     assert len(report["results"]) == 5
