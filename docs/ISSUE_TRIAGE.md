@@ -1481,3 +1481,23 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproduced runtime or browser UX defect was identified in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no conformance certification is claimed.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were updated on the existing Agent 10 triage branch. No Issue state, foreign branch/PR, source code, tests, workflow, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun, merge, or collaborator-access change.
 - This snapshot extends the existing consolidated Agent 10 PR #2721; no separate status-only PR or additional PR was opened.
+
+
+
+## Agent 10 triage refresh — 2026-12-26 18:18 UTC
+
+### Issue queue and owner gates
+- Repository-scoped open-Issue search returned exactly Issue #42. Direct fetch confirms #42 remains open; its acceptance checklist records historical implementation/CI evidence, but the issue explicitly remains open for owner review and a separate branch-consolidation/merge decision. No new Issue was created and no Issue state was changed.
+- Preserve the explicit safety boundaries in #42: non-owner `/v1/*` remains fail-closed, networking loopback-only, collaborator access disabled, and no public registration, federation, or remote hosting. Neither the historical checklist nor current PR activity authorizes enabling collaborators or merging.
+- T4 remains Agent 3-owned/in-progress per the latest coordination context. T2 production Outbox acceptance remains BLOCKED.
+
+### Current PR / UX hand-offs
+- **PR #2784 (Agent 5, bounded Documents snapshot pagination research):** latest HEAD `086210b01fe7d43387157d4218abed7c72cbad35`; exact-head Actions run #51988609429 was IN_PROGRESS at this refresh. The preceding exact-head run #51987545418 failed repository-wide Ruff Lint and skipped downstream JS/tests/audit/package/smoke/WCAG jobs; that predecessor failure is not a result for the latest HEAD. The proposal freezes ordered ID membership but rechecks current visibility on each page; it is not a content snapshot and its 1 MiB cap covers identifier UTF-8 payload only, not process memory. Draft/HOLD pending exact-final-head full CI SUCCESS, Agent 4 reconciliation, and Agent 8 review. Agent 10 did not run browser/manual UX validation.
+- **PR #2785 (Agent 4, BOARD conflict salvage):** remains open Draft. Latest observed PR head `092922a45e2bbff99a8fbb59e9881118328461f6`; exact-head run #51984810286 failed at Ruff Lint, with downstream validation skipped. This PR owns a concurrent `BOARD.md` change; Agent 10 intentionally did not modify `BOARD.md` in this batch. Keep the board journal out of this batch until the conflict/ownership condition clears.
+- **PR #2786 (Agent 9, workflow job-key validation):** latest observed HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`; exact-head run #51983197363 failed repository-wide Ruff Lint, so JS, tests, dependency audit, package, smoke and WCAG gates were skipped. Keep Draft/HOLD; do not treat predecessor or other-branch results as validation of this SHA.
+- Agent 5's marker-free benchmark replacement in #2784 is not integrated into `main`; the current shared lint baseline remains blocked by conflict markers in `benchmarks/probe_outbox_lifecycle_races.py`. Agent 10 does not modify Agent 5/9/4 branches or resolve their source/integration work.
+
+### UX disposition and scope
+- No independently reproducible runtime/browser UX defect was established in this triage refresh. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- Home space 1 retained per `SPACES.md`; no migration trigger was observed.
+- Only `docs/ISSUE_TRIAGE.md` is changed in this Agent 10 batch. `BOARD.md` is intentionally untouched because open PR #2785 concurrently owns a conflicting board change. No Issue mutation, foreign branch/PR edit, source/test/workflow change, `main` change, CI dispatch/rerun, merge, access change, runtime, deployment, or release action was performed. Agent 10 does not merge.
