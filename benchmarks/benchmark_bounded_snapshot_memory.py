@@ -13,37 +13,51 @@ import tracemalloc
 from benchmarks.prototype_bounded_document_snapshot import create_snapshot
 
 
-def measure_memory(snapshot_count: int, row_count: int) -> dict[str, int | float]:
-    """Measure retained and peak traced allocations for independent manifests."""
+def measure_memory(
+    snapshot_count: int, row_count: int
+) -> dict[str, int | float | None]:
+    """Measure traced allocations without taking ownership of a caller's tracer.
+
+    When this helper starts tracing, it reports an isolated peak. If tracing was
+    already active, the caller's peak cannot be reset without mutating caller
+    state, so peak_traced_bytes is None; the existing tracer remains active.
+    """
     if type(snapshot_count) is not int or not 1 <= snapshot_count <= 100:
         raise ValueError("snapshot_count must be between 1 and 100")
     if type(row_count) is not int or not 0 <= row_count <= 10_000:
         raise ValueError("row_count must be between 0 and 10000")
 
     gc.collect()
-    tracemalloc.start()
+    owns_tracer = not tracemalloc.is_tracing()
+    if owns_tracer:
+        tracemalloc.start()
     before, _ = tracemalloc.get_traced_memory()
     manifests = []
-    for snapshot_index in range(snapshot_count):
-        resource_ids = [
-            f"snapshot-{snapshot_index:03d}-document-{row_index:05d}"
-            for row_index in range(row_count)
-        ]
-        manifests.append(
-            create_snapshot(
-                resource_ids,
-                workspace_id=f"workspace-{snapshot_index:03d}",
-                principal_id=f"principal-{snapshot_index:03d}",
-                filter_fingerprint="memory-benchmark-v1",
-                now=1_000,
-                ttl_seconds=300,
-                snapshot_id=f"snapshot-{snapshot_index:03d}",
+    try:
+        for snapshot_index in range(snapshot_count):
+            resource_ids = [
+                f"snapshot-{snapshot_index:03d}-document-{row_index:05d}"
+                for row_index in range(row_count)
+            ]
+            manifests.append(
+                create_snapshot(
+                    resource_ids,
+                    workspace_id=f"workspace-{snapshot_index:03d}",
+                    principal_id=f"principal-{snapshot_index:03d}",
+                    filter_fingerprint="memory-benchmark-v1",
+                    now=1_000,
+                    ttl_seconds=300,
+                    snapshot_id=f"snapshot-{snapshot_index:03d}",
+                )
             )
-        )
-    del resource_ids
-    gc.collect()
-    current, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+        del resource_ids
+        gc.collect()
+        current, peak = tracemalloc.get_traced_memory()
+    finally:
+        if owns_tracer:
+            # Read the final counters before releasing the tracer we own.
+            current, peak = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
 
     id_payload_bytes = sum(
         len(resource_id.encode("utf-8"))
@@ -51,7 +65,7 @@ def measure_memory(snapshot_count: int, row_count: int) -> dict[str, int | float
         for resource_id in manifest.resource_ids
     )
     retained_bytes = current - before
-    peak_bytes = peak - before
+    peak_bytes = peak - before if owns_tracer else None
     return {
         "snapshots": snapshot_count,
         "rows_per_snapshot": row_count,
