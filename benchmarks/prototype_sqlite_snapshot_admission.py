@@ -6,6 +6,7 @@ This is a prototype, not production persistence or a deployment recommendation.
 """
 from __future__ import annotations
 
+import math
 import secrets
 import sqlite3
 from contextlib import closing
@@ -49,7 +50,11 @@ class SQLiteSnapshotAdmission:
     def __init__(self, database: str | Path, limits: QuotaLimits, *, timeout: float = 5.0):
         if not isinstance(limits, QuotaLimits):
             raise TypeError("invalid_limits")
-        if type(timeout) not in (int, float) or timeout <= 0:
+        if (
+            type(timeout) not in (int, float)
+            or not math.isfinite(timeout)
+            or timeout <= 0
+        ):
             raise ValueError("invalid_timeout")
         self._database = str(database)
         if not self._database or self._database == ":memory:":
