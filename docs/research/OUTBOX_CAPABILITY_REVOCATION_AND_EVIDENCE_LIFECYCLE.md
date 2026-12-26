@@ -42,12 +42,12 @@ Local storage cannot atomically revoke a permission and retract an HTTP request 
 | Serialized order | Required behavior |
 | --- | --- |
 | Revocation commits before claim | Claim is rejected; operation remains pending or is explicitly cancelled by its parent lifecycle. No request is sent. |
-| Claim commits before revocation, request definitely not sent | Revoke blocks any later claim. Worker must stop if it observes the revoked fence before sending. |
-| Claim commits before revocation, request may have started | Operation becomes `unknown`; revoke future sends/retries; no blind replay. |
+| Claim commits, then revocation commits before the worker's final send fence | Worker observes the durable revocation fence and cancels the claimed attempt. No HTTP request is sent. |
+| Worker passes the final send fence, then revocation commits | The request may have started; operation becomes `unknown`; revoke future sends/retries; no blind replay. |
 | Receiver committed, response arrives after revocation | Preserve the authenticated late result as reconciliation evidence; `unknown` may become `delivered` or definitive `failed`, but must never become retryable. |
 | Evidence/approval expires while request is in flight | Treat like revocation for new sends; preserve the result of the already-authorized attempt. |
 
-The critical distinction: **revocation fences future authorization; it does not rewrite history or prove that an in-flight remote effect did not happen.**
+The critical distinction: **revocation fences future authorization; it does not rewrite history or prove that an in-flight remote effect did not happen.** The worker's final durable check narrows the race window but cannot close the check/send gap. A crash or revoke immediately after that check remains ambiguous.
 
 A late result must be bound to the immutable operation ID, operation version, attempt ID, provider/account/region/endpoint scope, and original claim token or equivalent authenticated attempt identity. It may reconcile the same attempt only. It must not create a new attempt, rotate the idempotency key, or make an expired capability eligible again.
 
@@ -58,7 +58,7 @@ A future real-store implementation must:
 1. Resolve the current evidence revision, approval revision, revocation sequence, runtime scope, parent lifecycle, and operation state within one serialized write transaction before creating a claim.
 2. Persist the exact authorization revision IDs/digests and attempt ID alongside the claim. Do not persist only a boolean `authorized=true`.
 3. Make revocation monotonic and append-only. The revocation sequence must be checked by every claim transaction; stale workers cannot claim against an older snapshot.
-4. On revocation, block new claims atomically. Convert potentially in-flight claimed work to `unknown` and fence future dispatch attempts. Preserve enough attempt identity to accept a late authenticated outcome as reconciliation only.
+4. On revocation, block new claims atomically. Claimed-but-not-sent work must be stopped by the worker's final durable fence; work past that fence becomes `unknown` and future attempts are fenced. Preserve enough attempt identity to accept a late authenticated outcome as reconciliation only.
 5. Never hold a database transaction open across the network call. The local claim/authorization commit and remote request are separate failure domains.
 6. Keep outcome recording idempotent. A late result for the same attempt may resolve `unknown`; a result for a superseded or different attempt must be rejected and audited.
 7. Ensure every state transition and audit event commits atomically. Rejected claims must leave no claim token, attempt row, or dispatch event.
@@ -67,16 +67,17 @@ A worker-side check immediately before the HTTP call is useful defense in depth,
 
 ## Finite-state prototype
 
-`benchmarks/probe_outbox_capability_revocation.py` models the two possible serialized orders of a claim and revocation, plus a late receiver result. It asserts:
+`benchmarks/probe_outbox_capability_revocation.py` models five traces: revoke-before-claim; claim-then-revoke-before-send-fence; send-fence-then-revoke; late success; and late definitive failure. It asserts:
 
 - revoke-first cannot create a claim;
-- claim-first followed by revoke cannot create a second claim;
-- an in-flight attempt is represented as `unknown`;
+- a claim revoked before the worker's final send fence is cancelled without sending;
+- once the worker passes the send fence, revocation preserves the attempt as `unknown`;
+- an in-flight attempt cannot be claimed again;
 - a late success or definitive failure can reconcile only that original attempt;
 - a wrong-attempt result is rejected without changing `unknown`;
 - neither outcome restores capability authorization or permits retry.
 
-The probe models both definitive late outcomes (`delivered` and `failed`) as terminal reconciliation of the same original attempt. A wrong-attempt result is rejected, and neither outcome restores capability authorization or permits retry. The probe is deliberately abstract. It does not use SQLite, processes, the repository's Outbox store, provider HTTP, real credentials, or a concurrent scheduler. It validates the written transition model only. Passing it is not implementation acceptance.
+The probe is deliberately abstract. It does not use SQLite, processes, the repository's Outbox store, provider HTTP, real credentials, or a concurrent scheduler. It validates the written transition model only. Passing it is not implementation acceptance.
 
 ## Required real-store acceptance matrix
 
@@ -86,7 +87,8 @@ The probe models both definitive late outcomes (`delivered` and `failed`) as ter
 | Approval references prior evidence revision | Claim rejected even if old revision was once approved |
 | Runtime account or region differs | Claim rejected; no cross-account/region fallback |
 | Revocation wins claim race | No claim or dispatch event is committed |
-| Claim wins revocation race | Exactly one attempt exists; revocation fences later attempts |
+| Revocation after claim but before final send fence | Worker cancels; no HTTP request and no dispatch event |
+| Send fence wins before revocation | Exactly one attempt exists; state becomes `unknown`; later attempts are fenced |
 | Revoke during ambiguous request | Operation is `unknown`; no automatic retry |
 | Late success after revoke | Same attempt reconciles to delivered; no new send |
 | Late definitive rejection after revoke | Same attempt reconciles to failed; no new send |
