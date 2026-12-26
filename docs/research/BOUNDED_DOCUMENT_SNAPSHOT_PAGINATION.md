@@ -62,7 +62,7 @@ Sources: [SQLite isolation](https://www.sqlite.org/isolation.html) documents WAL
 
 Run `python benchmarks/benchmark_bounded_document_snapshot.py` for a standard-library
 matrix over 1,000/10,000 IDs, page sizes 25/50/100, visibility ratios
-100%/50%/10%/1%/0%, and five repetitions. It reports manifest creation time,
+100%/50%/10%/1%/0%, and 30 repetitions. It reports manifest creation time,
 full traversal p50/p95, per-page latency summaries, raw page count, empty-page
 count, visible count, and UTF-8 ID bytes. Narrow the matrix with `--rows`,
 `--page-sizes`, `--visibility`, and `--repeats`; for example:
@@ -71,7 +71,7 @@ count, visible count, and UTF-8 ID bytes. Narrow the matrix with `--rows`,
 python benchmarks/benchmark_bounded_document_snapshot.py --rows 1000 --page-sizes 25 100 --visibility 1.0 0.1 0.0 --repeats 3
 ```
 
-There are deliberately no timing assertions because shared CI runners are noisy.
+The default 30 repetitions provide a less fragile empirical tail estimate than five samples (where p95 collapses to the maximum). For more stable percentile estimates, use `--repeats 100` or higher on a controlled host. There are deliberately no timing assertions because shared CI runners are noisy.
 The deterministic visibility distribution includes sparse and all-invisible
 windows; traversal is cursor-driven, so empty pages do not terminate the scan.
 The fixed HMAC key and in-memory manifest are benchmark fixtures only. Results
