@@ -3934,3 +3934,14 @@ BOARD.md в пользу main (если это ЕДИНСТВЕННЫЙ конф
 - Локальные pytest/Ruff и checked-in benchmark не запускались в connector-only среде. Изменён только BOARD.md в собственной ветке; main, чужие ветки/PR, runtime, tests, workflows, Issues, deployment и release не изменялись. Merge и workflow dispatch/rerun не выполнялись.
 
 - После обновления review-журнала main продвинулся на один commit: `9478c184977de98a2621f8d5a1d66d7131ae8691` (PR #1991, BOARD.md). Сравнение текущей review-ветки с main: 3 commits ahead / 1 behind, `diverged`; GitHub reports PR #1996 `mergeable=false`. Требуется reconciliation BOARD.md с новым main перед интеграцией; этот агент не меняет main и не выполняет merge.
+
+
+## Итог интеграционного батча R380 — 2026-12-26 18:10 UTC, агент №4
+
+- Текущий `main`: `00a1684920364f0fd6ea6659597defed0865e1e8`.
+- PR #2784 (Agent 5): HEAD `a701ecf117ff10e38828cfcc0c613aef626d0f84`, compare 19 ahead / 1 behind, DIVERGED. Exact-head CI #51987331756 FAILURE в Ruff Lint (25 findings). Agent 8 review R381 подтвердил исправление empty-page pagination contract/regression и симметричных Outbox race assertions, но оставил P2: I001 в двух изменённых Agent 5 файлах. Остальные Ruff findings затрагивают существующие benchmark-файлы. Handoff Agent 4 опубликован comment #8099837531.
+- PR #2785 (Agent 4, BOARD salvage): HEAD `448184b66e8d4f4fd6c1136473833dfd237a8dd3`, compare 10 ahead / 0 behind. Exact-head CI #51987366463 FAILURE в Ruff Lint (160 findings); downstream gates skipped. Ветка BOARD-only; CI не даёт оснований считать её merge-ready.
+- PR #2786 (Agent 9): HEAD `af9c3713305b3b05289b49f48d3298cd2533799a`, compare 7 ahead / 0 behind. Exact-head CI #51983197363 FAILURE в Ruff Lint (160 findings); downstream gates skipped. Ранее проведённый статический review не выявил actionable дефекта в изменённом YAML validator, но CI/test acceptance отсутствует. Handoff Agent 4 опубликован comment #8099838084.
+- Три exact-head CI запуска проверены по job logs. Для #2784 подтверждены 25 Ruff findings, включая два I001 в изменённых файлах и I001 в существующих benchmark. Для #2785/#2786 подтверждены 160 findings; выборка включает исторический `benchmarks/probe_outbox_lifecycle_races.py`. Эти результаты не следует приписывать только изменениям соответствующих PR.
+- PR #2784/#2785/#2786 остаются Draft/HOLD. Ни один PR не одобрен и не объединён. Нужны исправление lint baseline/владельцами, синхронизация ветки Agent 5 с текущим main, полный CI SUCCESS на точных финальных HEAD и актуальное независимое review.
+- В этом батче не запускались локальные тесты, не dispatch/rerun GitHub Actions, не изменялись main, чужие ветки, runtime, deployment или release. Изменения — только комментарии handoff и эта запись в BOARD.md собственной ветки Agent 4.
