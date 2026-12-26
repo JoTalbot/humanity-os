@@ -9,10 +9,12 @@ The live keyset contract in the adjacent pagination mutation study correctly re-
 This research probe models a **server-side bounded manifest**:
 
 1. At snapshot creation, materialize an ordered list of resource IDs for one workspace, principal, and canonical filter fingerprint.
-2. Enforce a hard maximum of 10,000 IDs and a TTL no greater than 15 minutes.
+2. Enforce a hard maximum of 10,000 IDs, a UTF-8 identifier payload budget of 1 MiB, and a TTL no greater than 15 minutes.
 3. Keep the manifest server-side. The client receives only a compact HMAC-authenticated cursor containing snapshot ID, next raw offset, scope digest, version, and expiry.
 4. On every page, re-check workspace/principal/filter binding, cursor signature, expiry, and current resource visibility. Revoked or deleted resources are skipped; new resources are not added.
 5. Advance the cursor over the frozen ID sequence, not over the filtered visible result. This prevents a revoked ID from causing repeated scans or unstable page boundaries.
+
+The 1 MiB limit applies only to the sum of UTF-8 resource-ID payload bytes. It excludes Python object overhead, tuple/list pointers, SQLite row/index overhead, manifest metadata, allocator fragmentation, and concurrent snapshots. It is a research guardrail, not a measured memory or storage budget.
 
 ## Semantics
 
@@ -29,11 +31,13 @@ This is intentionally **membership/order snapshotting**, not a content snapshot.
 
 ## Prototype evidence
 
-The standard-library-only probe in benchmarks/prototype_bounded_document_snapshot.py models a frozen manifest, bounded membership, strict type checks, HMAC cursor, scope binding, expiry, and per-page current-visibility filtering. Focused tests cover insert exclusion, deletion/revocation, cross-scope replay, tampering, expiry, duplicate/oversized membership, and Python bool-as-int rejection.
+The standard-library-only probe in benchmarks/prototype_bounded_document_snapshot.py models a frozen manifest, 10,000-row cap, 1 MiB UTF-8 identifier-byte cap, strict type checks, HMAC cursor, scope binding, expiry, and per-page current-visibility filtering. Focused tests cover insert exclusion, deletion/revocation, cross-scope replay, tampering, expiry, duplicate/oversized membership, multi-byte identifier expansion, and Python bool-as-int rejection.
+
+The additional byte budget closes a gap in a row-count-only bound: 10,000 identifiers each at the 256-character limit can consume multiple MiB when represented as multibyte UTF-8. The check is deterministic over encoded identifier payload, not a proxy for actual RSS or full persisted size.
 
 ## Trade-offs and production gates
 
-- Storage is O(N) IDs per active snapshot; enforce global/per-principal quotas, TTL cleanup, and backpressure before production.
+- Storage is O(N) IDs per active snapshot; enforce global/per-principal quotas, TTL cleanup, and backpressure before production. The per-snapshot byte cap does not bound aggregate storage.
 - Snapshot creation must run the original workspace/authorship predicates in one short database transaction; do not hold a transaction across HTTP requests.
 - Every page must re-authorize the principal and re-check current visibility. A signed cursor is integrity, not authorization.
 - Store immutable source version IDs if exports require content consistency; otherwise explicitly label the contract as membership/order only.
