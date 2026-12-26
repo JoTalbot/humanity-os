@@ -85,3 +85,9 @@ A local Node 22.16.0 microprobe scanned a synthetic flat object with 10,000 nume
 
 No production parser, authentication, Outbox, store, API, worker, provider, delivery, or runtime path is changed. No general production adoption is recommended from this probe.
 
+
+## Scanner nesting ceiling follow-up (R312)
+
+The scanner benchmark now enforces the same explicit 128-container ceiling used by the separate R284 duplicate-member prototype. The root container counts as depth 1; exactly 128 nested arrays/objects are accepted, while a 129th container is rejected before descending further. The boundary is exercised against the reference, manual, and hybrid key decoders. Native `JSON.parse` is separately shown to accept the 129-level fixture, making clear that this is an explicit preflight resource policy rather than a claim about native parser grammar.
+
+This also prevents the recursive research scanner from relying on the JavaScript engine's call-stack exhaustion as its only deep-input limit. The fixed benchmark workloads remain unchanged; no production parser, transport, or authentication path is modified.
