@@ -36,6 +36,12 @@ def test_python_rejects_duplicate_members_at_any_depth(raw: str) -> None:
 def test_python_accepts_unique_members(raw: str) -> None:
     PROBE.parse_json_rejecting_duplicates(raw)
 
+def test_python_rejects_leading_bom_consistently() -> None:
+    with pytest.raises(ValueError):
+        PROBE.parse_json_rejecting_duplicates("\ufeff{\"a\":1}")
+
+
+
 
 def test_python_accepts_input_at_byte_limit() -> None:
     raw = '"' + ("x" * (PROBE.MAX_INPUT_BYTES - 2)) + '"'
@@ -89,6 +95,15 @@ def test_node_accepts_valid_unique_member_documents() -> None:
     completed = _run_node(json.dumps({"outer": {"x": 1}, "items": [1, 2]}))
     assert completed.returncode == 0
     assert json.loads(completed.stdout)["accepted"] is True
+
+def test_node_rejects_leading_bom_consistently() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    completed = _run_node("\ufeff{\"a\":1}")
+    assert completed.returncode != 0
+    assert "invalid JSON value" in completed.stderr
+
+
 
 
 def test_node_accepts_input_at_byte_limit() -> None:
