@@ -74,8 +74,8 @@ def run_one(
                     "error_tail": (result.stderr or result.stdout)[-500:]}
         child = json.loads(result.stdout.strip().splitlines()[-1])
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": child["accepted"], "measurement_outcome": "child-completed",
-                "elapsed_ms": round(elapsed_ms, 3), **child}
+                "accepted": child["accepted"], "elapsed_ms": round(elapsed_ms, 3),
+                **child, "measurement_outcome": "child-completed"}
     except subprocess.TimeoutExpired:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "measurement_outcome": "subprocess-timeout",
@@ -84,14 +84,14 @@ def run_one(
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "measurement_outcome": "start-barrier-failure",
                 "elapsed_ms": 0, "error_tail": "concurrency start barrier broken"}
-    except (ValueError, IndexError, KeyError, TypeError) as exc:
-        return {"runtime": runtime, "case": case_id, "repeat": repeat,
-                "accepted": False, "measurement_outcome": "child-output-invalid",
-                "elapsed_ms": 0, "error_tail": f"invalid child output: {exc}"}
     except UnicodeError as exc:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "measurement_outcome": "child-output-decode-error",
                 "elapsed_ms": 0, "error_tail": f"child output decode error: {exc}"}
+    except (ValueError, IndexError, KeyError, TypeError) as exc:
+        return {"runtime": runtime, "case": case_id, "repeat": repeat,
+                "accepted": False, "measurement_outcome": "child-output-invalid",
+                "elapsed_ms": 0, "error_tail": f"invalid child output: {exc}"}
     except OSError as exc:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": False, "measurement_outcome": "process-launch-error",
@@ -148,9 +148,12 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
         )
         missing_by_acceptance[category] += 1
         outcome = item.get("measurement_outcome")
-        if outcome not in missing_by_execution_outcome:
+        if (
+            not isinstance(outcome, str)
+            or outcome not in missing_by_execution_outcome
+        ):
             outcome = "outcome-unclassified"
-        missing_by_execution_outcome[str(outcome)] += 1
+        missing_by_execution_outcome[outcome] += 1
 
     return {
         "process_cpu": process_cpu,
