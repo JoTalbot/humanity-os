@@ -6,8 +6,6 @@ The live keyset contract in the adjacent pagination mutation study correctly re-
 
 ## Candidate design
 
-This research probe models a **server-side bounded manifest**:
-
 1. At snapshot creation, materialize an ordered list of resource IDs for one workspace, principal, and canonical filter fingerprint.
 2. Enforce a hard maximum of 10,000 IDs, a UTF-8 identifier payload budget of 1 MiB, and a TTL no greater than 15 minutes.
 3. Keep the manifest server-side. The client receives only a compact HMAC-authenticated cursor containing snapshot ID, next raw offset, scope digest, version, and expiry.
@@ -57,43 +55,24 @@ SQLite WAL readers retain the database snapshot established when their read tran
 
 Sources: [SQLite isolation](https://www.sqlite.org/isolation.html) documents WAL snapshot isolation; [SQLite WAL](https://www.sqlite.org/wal.html) documents checkpoint behavior, same-host coordination, and the effect of long-running readers.
 
-
 ## Synthetic traversal benchmark (R384)
 
-Run `python benchmarks/benchmark_bounded_document_snapshot.py` for a standard-library
-matrix over 1,000/10,000 IDs, page sizes 25/50/100, visibility ratios
-100%/50%/10%/1%/0%, and 30 repetitions. It reports manifest creation time,
-full traversal p50/p95, per-page latency summaries, raw page count, empty-page
-count, visible count, and UTF-8 ID bytes. Narrow the matrix with `--rows`,
-`--page-sizes`, `--visibility`, and `--repeats`; for example:
+Run `python benchmarks/benchmark_bounded_document_snapshot.py` for a standard-library matrix over 1,000/10,000 IDs, page sizes 25/50/100, visibility ratios 100%/50%/10%/1%/0%, and 30 repetitions. It reports manifest creation time, full traversal p50/p95, per-page latency summaries, raw page count, empty-page count, visible count, and UTF-8 ID bytes. Narrow the matrix with `--rows`, `--page-sizes`, `--visibility`, and `--repeats`; for example:
 
 ```bash
 python benchmarks/benchmark_bounded_document_snapshot.py --rows 1000 --page-sizes 25 100 --visibility 1.0 0.1 0.0 --repeats 3
 ```
 
 The default 30 repetitions provide a less fragile empirical tail estimate than five samples (where p95 collapses to the maximum). Reported p95 values use the nearest-rank definition (`ceil(n * 0.95)`), avoiding the upward rank shift caused by applying the percentile to `n - 1`. For more stable percentile estimates, use `--repeats 100` or higher on a controlled host; the harness accepts 1–1,000 repetitions and rejects values outside that range. There are deliberately no timing assertions because shared CI runners are noisy.
-The deterministic visibility distribution includes sparse and all-invisible
-windows; traversal is cursor-driven, so empty pages do not terminate the scan.
-The fixed HMAC key and in-memory manifest are benchmark fixtures only. Results
-measure Python-model overhead, not SQLite query plans, persistence, RSS,
-concurrent workspaces, network latency, or production capacity. Production
-comparison must separately measure persistence/cleanup, current-visibility
-query cost, aggregate quota pressure, and concurrent snapshot churn.
 
+The deterministic visibility distribution includes sparse and all-invisible windows; traversal is cursor-driven, so empty pages do not terminate the scan. The fixed HMAC key and in-memory manifest are benchmark fixtures only. Results measure Python-model overhead, not SQLite query plans, persistence, RSS, concurrent workspaces, network latency, or production capacity. Production comparison must separately measure persistence/cleanup, current-visibility query cost, aggregate quota pressure, and concurrent snapshot churn.
 
 ## Aggregate heap amplification probe (R411)
 
-Run `python benchmarks/benchmark_bounded_snapshot_memory.py` to measure
-`tracemalloc` retained and peak allocations for independent manifests at
-1/5/10 concurrent snapshots and 1,000/10,000 IDs per snapshot. The report
-includes UTF-8 identifier payload bytes, traced retained/peak bytes, and their
-ratio. Identifiers are unique per snapshot so aggregate concurrency is not
-hidden by shared string objects.
+Run `python benchmarks/benchmark_bounded_snapshot_memory.py` to measure `tracemalloc` retained and peak allocations for independent manifests at 1/5/10 concurrent snapshots and 1,000/10,000 IDs per snapshot. The report includes UTF-8 identifier payload bytes, traced retained/peak bytes, and their ratio. Identifiers are unique per snapshot so aggregate concurrency is not hidden by shared string objects.
 
-These measurements are interpreter- and workload-specific. `tracemalloc`
-does not equal process RSS and may omit native allocator, SQLite, OS page,
-fragmentation, and other-process costs. The result is evidence that an
-identifier-payload cap is not an aggregate heap quota, not a production
-capacity number. Production still needs global and per-principal admission
-quotas, reservation/release semantics, TTL cleanup, and backpressure; those
-controls must be measured with the actual persistence backend and workers.
+These measurements are interpreter- and workload-specific. `tracemalloc` does not equal process RSS and may omit native allocator, SQLite, OS page, fragmentation, and other-process costs. The result is evidence that an identifier-payload cap is not an aggregate heap quota, not a production capacity number. Production still needs global and per-principal admission quotas, reservation/release semantics, TTL cleanup, and backpressure; those controls must be measured with the actual persistence backend and workers.
+
+## Tracer ownership follow-up (R412)
+
+The memory probe now detects whether `tracemalloc` is already active. It stops tracing only when it started the tracer itself. If a caller already owns an active tracing session, the probe preserves it and reports `peak_traced_bytes: null`, because obtaining an isolated peak would require resetting the caller's peak counter and mutating caller state. Retained traced bytes remain a process-wide delta in that case and may include allocations from concurrent work; use an isolated process for clean measurements.
