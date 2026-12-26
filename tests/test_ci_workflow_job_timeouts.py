@@ -126,3 +126,9 @@ def test_ci_timeout_guard_rejects_duplicate_explicit_keys_with_merge_keys() -> N
     )
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _ci_job_timeouts(workflow)
+
+
+def test_ci_timeout_guard_rejects_non_string_job_identifiers() -> None:
+    workflow = "jobs:\n  7:\n    timeout-minutes: 10\n"
+    with pytest.raises(AssertionError, match="identifiers"):
+        _ci_job_timeouts(workflow)
