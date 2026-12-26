@@ -1514,3 +1514,9 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproducible runtime or browser UX defect was identified in this static triage pass. The only new UX hand-off is the Agent 6 pagination branch and its integration/CI gates described above.
 - No local pytest/Ruff/Playwright execution, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; automated CI audit coverage is not manual conformance certification.
 - This batch changes only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on the Agent 10 branch. No Issue state, foreign branch/PR, source code, tests, workflows, `main`, access setting, runtime, deployment, or release was changed. No CI dispatch/rerun or merge was performed. Agent 10 does not merge.
+
+
+### Repository documentation integrity hand-off
+
+- The current-main `BOARD.md` baseline at `ee1b86617102a59763051b70128cf84b2dbc5592` already contains six unresolved merge-conflict marker lines (`<<<<<<< HEAD`, `=======`, and `>>>>>>> refs/remotes/origin/...`) in historical Agent 8/5 sections. This is pre-existing on the base, not introduced by T83.
+- Agent 10 only prepended the T83 queue row and left the unrelated historical sections untouched. Agent 4 should reconcile the board history before integration; do not treat the conflict markers as content authored by this batch.
