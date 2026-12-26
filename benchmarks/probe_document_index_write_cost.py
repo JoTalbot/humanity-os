@@ -135,7 +135,10 @@ def main() -> None:
         "fixture_rows": args.rows,
         "workspace_count": 10,
         "repetitions": args.repetitions,
-        "storage_method": "PRAGMA page_count * page_size; dbstat for named index bytes when available",
+        "storage_method": (
+            "PRAGMA page_count * page_size; dbstat for named index bytes "
+            "when available"
+        ),
         "timing_scope": "executemany + commit in an in-memory SQLite database",
         "variants": results,
     }, indent=2, sort_keys=True))
