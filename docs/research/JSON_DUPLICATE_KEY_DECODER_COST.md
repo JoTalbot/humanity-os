@@ -159,3 +159,17 @@ pytest -q tests/test_json_key_decoder_probe.py
 ```
 
 The smoke test checks that all three decoder variants report a live-set snapshot and post-GC values. It intentionally asserts no memory thresholds. This remains synthetic diagnostic research, not a production memory bound, concurrency result, or adoption decision.
+
+
+## Isolated-process retained-key memory comparison (R319, 2026-12-26)
+
+The opt-in `--memory` mode now launches a fresh Node/V8 child process for each decoder and trial. It performs five trials per variant (15 child processes total); trial order rotates and reverses on alternating trials. Each child builds the same 50,000-member input, explicitly collects before baseline, samples memory while the root duplicate-detection Set is live, collects after the scan, emits one JSON record, and exits before another variant starts.
+
+Run with:
+
+```bash
+node --expose-gc benchmarks/probe_json_key_decoder.mjs --memory
+pytest -q tests/test_json_key_decoder_probe.py
+```
+
+The report preserves each trial, per-variant medians, Node/V8 versions, and the actual trial order. This reduces cross-variant contamination from shared-process JIT state, heap growth, and allocator arenas. It does not eliminate host noise, GC variability, OS page accounting, or RSS high-water effects. RSS snapshots are not peak RSS or allocator-independent retained-size measurements. The experiment is single-process-at-a-time synthetic load, not concurrent-load evidence, a production memory bound, or an adoption decision. No timing or memory thresholds are asserted.
