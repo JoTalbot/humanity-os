@@ -340,6 +340,7 @@ async function openDocumentSource(documentId,selectedChunkId=null){
    passage.tabIndex=0;
    card.append(passage);
    card.append(actionButton("Copy passage & source",()=>copySourcePassage(chunk,doc,matches)));
+   card.append(actionButton("Download passage (.md)",()=>downloadSourcePassageMarkdown(chunk,doc,matches)));
    return card;
   });
   if(!isCurrent()){clearDocumentSourceViewer();return;}
@@ -359,6 +360,40 @@ async function copySourcePassage(chunk,doc,locators){
   await navigator.clipboard.writeText(chunk.content+"\n\n"+sourceDetails+locatorDetails);
   notify("Source passage and citation copied.");
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
+}
+function downloadSourcePassageMarkdown(chunk,doc,locators){
+ const singleLine=value=>String(value??"").replace(/[\\r\\n]+/g," ").trim()||"Not recorded";
+ const ordinal=Number.isInteger(chunk.ordinal)&&chunk.ordinal>=0?chunk.ordinal+1:1;
+ const sourceName=singleLine(doc.filename);
+ const locatorLines=(locators||[]).map(describeSourceLocator).map(singleLine);
+ const longestBacktick=Math.max(0,...(String(chunk.content??"").match(/\`+/g)||[]).map(value=>value.length));
+ const fence="\`".repeat(Math.max(3,longestBacktick+1));
+ const metadata=[
+  "# Passage "+ordinal,
+  "",
+  "- Source file: "+sourceName,
+  "- Document ID: "+singleLine(doc.id),
+  "- SHA-256: "+singleLine(doc.content_hash),
+  "- Character range: "+singleLine(chunk.start_offset)+"–"+singleLine(chunk.end_offset),
+  ...(locatorLines.length?["- Source locator: "+locatorLines.join("; ")]:[]),
+  "",
+  fence,
+  String(chunk.content??""),
+  fence,
+  ""
+ ];
+ const filenameBase=sourceName.split(/[\\/]/).pop().replace(/\\.[^.]+$/,"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,70)||"document";
+ const blob=new Blob([metadata.join("\\n")],{type:"text/markdown;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download=filenameBase+"-passage-"+ordinal+".md";
+ link.hidden=true;
+ document.body.append(link);
+ link.click();
+ link.remove();
+ window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ notify("Downloaded passage "+ordinal+" as Markdown.");
 }
 async function copyDocumentReference(doc){
  const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
