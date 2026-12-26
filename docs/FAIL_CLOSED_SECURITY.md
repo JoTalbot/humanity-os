@@ -489,3 +489,27 @@ variants, or cross-resource relationships. T4 remains in progress. Preserve
 the non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled
 collaborator access. Automated axe results are not manual WCAG 2.2 AA
 conformance certification; manual review remains deferred.
+
+## DocumentStore reads and writes require intact authorship migration history — 2026-12-26
+
+DocumentStore previously treated the presence of the `resource_authorship`
+table as sufficient evidence that workspace authorship migration had been
+completed. That is not safe: a damaged database can retain the table while
+losing or renaming the exact version-5 migration marker.
+
+The document access guard now checks the migration ledger and the durable
+workspace identity tables before allowing document operations. A workspace-era
+database must contain version 5 with the exact
+`resource_authorship_registry` name and the registry table itself. Missing or
+renamed markers fail closed for document create, read, list, search, source
+retrieval, provenance verification, and deletion. The legacy owner-only path
+is retained only when no workspace identity markers or completed v5 migration
+remain; non-owner access does not use that fallback.
+
+Focused regressions exercise both a deleted v5 row and a renamed v5 marker,
+then assert that each denied operation preserves the complete document,
+chunk, and authorship snapshots. This is a narrow DocumentStore guard slice:
+it does not establish acceptance of all document API routes, workspace export
+or import, cross-resource relationships, or the full T4 resource/operation
+matrix. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only
+networking, and disabled collaborator access.
