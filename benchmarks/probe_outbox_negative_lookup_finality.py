@@ -1,13 +1,13 @@
-""""Model when a receiver's negative lookup is final enough to permit retry.
+"""Model when a receiver's negative lookup is final enough to permit retry.
 
 Synthetic, dependency-free policy probe. It never contacts a provider or production store.
 """
 from __future__ import annotations
 
 import argparse
-import re
 from dataclasses import dataclass
 from enum import StrEnum
+import re
 
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
