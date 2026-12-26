@@ -57,3 +57,36 @@ def test_identity_survives_connection_reopen(tmp_path: Path) -> None:
     assert claim(database, original) == "idempotent"
     assert claim(database, envelope(digest="b" * 64)) == "event_equivocation"
     assert claim(database, envelope(event_id="evt-2")) == "attempt_already_bound"
+
+ 
+def test_noncanonical_or_malformed_payload_digests_fail_closed(tmp_path: Path) -> None:
+    import sqlite3
+
+    database = tmp_path / "claims.sqlite"
+    initialize(database)
+    for digest in ("A" * 64, "g" * 64, "a" * 63, "a" * 65, "not-a-digest"):
+        assert claim(database, envelope(digest=digest)) == "malformed"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM claim_events").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM attempts").fetchone()[0] == 0
+
+
+def test_lone_surrogates_in_all_envelope_strings_fail_before_fingerprint(
+    tmp_path: Path,
+) -> None:
+    import sqlite3
+
+    database = tmp_path / "claims.sqlite"
+    initialize(database)
+    malformed = (
+        ClaimEnvelope("\ud800", "attempt-1", "op-1", "ws-1", "a" * 64),
+        ClaimEnvelope("evt-1", "\ud800", "op-1", "ws-1", "a" * 64),
+        ClaimEnvelope("evt-1", "attempt-1", "\ud800", "ws-1", "a" * 64),
+        ClaimEnvelope("evt-1", "attempt-1", "op-1", "\ud800", "a" * 64),
+        ClaimEnvelope("evt-1", "attempt-1", "op-1", "ws-1", "\ud800" + "a" * 63),
+    )
+    for event in malformed:
+        assert claim(database, event) == "malformed"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM claim_events").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM attempts").fetchone()[0] == 0
