@@ -39,6 +39,7 @@ class Receiver:
         self.policy = policy
         self._receipts: dict[str, Receipt] = {}
         self._tombstones: dict[str, str] = {}
+        self._accepted_count = 0
 
     def accept(self, key: str, digest: str, now: int) -> str:
         if not key or not digest or not isinstance(now, int):
@@ -54,7 +55,8 @@ class Receiver:
                 self._tombstones[key] = existing.digest
         if key in self._tombstones:
             raise RetentionExpired("key is outside receipt retention; reuse forbidden")
-        value = f"receipt:{key}:{digest}"
+        self._accepted_count += 1
+        value = f"receipt:{self._accepted_count}:{key}:{digest}"
         self._receipts[key] = Receipt(
             key=key, digest=digest, value=value,
             accepted_at=now, expires_at=now + self.ttl,
@@ -124,7 +126,7 @@ def run_scenarios() -> dict[str, str]:
     forgetful = Receiver(ttl=10, policy=ReceiverPolicy.FORGET_AFTER_TTL)
     first = forgetful.accept("reused", "digest-A", now=0)
     second = forgetful.accept("reused", "digest-A", now=10)
-    assert first == second  # deterministic receipt string is not a delivery counter
+    assert first != second  # expiry + key reuse creates a second logical receipt
     assert forgetful.lookup("reused", 10) is not None
     return {"within_horizon": "reconciled", "expired_horizon": expired,
             "post_expiry_reuse": "receiver policy dependent; unsafe by default"}
