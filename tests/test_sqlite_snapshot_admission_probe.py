@@ -32,6 +32,21 @@ def reserve(store, principal="alice", *, rows=10, id_bytes=100, now=100):
     )
 
 
+def test_shared_database_rejects_mismatched_quota_policy(tmp_path):
+    database = tmp_path / "policy.sqlite3"
+    configured = limits(principal_snapshots=5)
+    SQLiteSnapshotAdmission(database, configured)
+
+    with pytest.raises(ValueError, match="quota_policy_mismatch"):
+        SQLiteSnapshotAdmission(database, limits(principal_snapshots=6))
+
+    # A fresh instance with the original policy remains usable.
+    reopened = SQLiteSnapshotAdmission(database, configured)
+    reservation = reserve(reopened)
+    assert reopened.usage(now=100)["snapshots"] == 1
+    assert reopened.release(reservation.token) is True
+
+
 def test_reservations_are_visible_across_independent_store_instances(tmp_path):
     database = tmp_path / "admission.sqlite3"
     first = SQLiteSnapshotAdmission(database, limits())
