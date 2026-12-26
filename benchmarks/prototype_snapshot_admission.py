@@ -55,7 +55,31 @@ class SnapshotAdmission:
             raise TypeError("invalid_limits")
         self._limits = limits
         self._reservations: dict[str, Reservation] = {}
+        self._global_usage = {
+            "snapshots": 0,
+            "rows": 0,
+            "id_bytes": 0,
+        }
+        self._principal_usage: dict[str, dict[str, int]] = {}
         self._lock = threading.Lock()
+
+    def _apply_usage(self, reservation: Reservation, direction: int) -> None:
+        """Apply one reservation delta to global and principal counters."""
+        delta = {
+            "snapshots": direction,
+            "rows": direction * reservation.rows,
+            "id_bytes": direction * reservation.id_bytes,
+        }
+        for name, amount in delta.items():
+            self._global_usage[name] += amount
+        principal = self._principal_usage.setdefault(
+            reservation.principal_id,
+            {"snapshots": 0, "rows": 0, "id_bytes": 0},
+        )
+        for name, amount in delta.items():
+            principal[name] += amount
+        if principal["snapshots"] == 0:
+            del self._principal_usage[reservation.principal_id]
 
     @staticmethod
     def _validate_request(
@@ -81,7 +105,8 @@ class SnapshotAdmission:
             if reservation.expires_at <= now
         ]
         for token in expired:
-            del self._reservations[token]
+            reservation = self._reservations.pop(token)
+            self._apply_usage(reservation, -1)
 
     def reserve(
         self,
@@ -95,19 +120,16 @@ class SnapshotAdmission:
         self._validate_request(principal_id, rows, id_bytes, now, expires_at)
         with self._lock:
             self._expire(now)
-            active = tuple(self._reservations.values())
-            principal = tuple(
-                item for item in active if item.principal_id == principal_id
+            principal = self._principal_usage.get(
+                principal_id, {"snapshots": 0, "rows": 0, "id_bytes": 0}
             )
             proposed = {
-                "global_snapshots": len(active) + 1,
-                "principal_snapshots": len(principal) + 1,
-                "global_rows": sum(item.rows for item in active) + rows,
-                "principal_rows": sum(item.rows for item in principal) + rows,
-                "global_id_bytes": sum(item.id_bytes for item in active) + id_bytes,
-                "principal_id_bytes": (
-                    sum(item.id_bytes for item in principal) + id_bytes
-                ),
+                "global_snapshots": self._global_usage["snapshots"] + 1,
+                "principal_snapshots": principal["snapshots"] + 1,
+                "global_rows": self._global_usage["rows"] + rows,
+                "principal_rows": principal["rows"] + rows,
+                "global_id_bytes": self._global_usage["id_bytes"] + id_bytes,
+                "principal_id_bytes": principal["id_bytes"] + id_bytes,
             }
             for name, value in proposed.items():
                 if value > getattr(self._limits, name):
@@ -120,6 +142,7 @@ class SnapshotAdmission:
                 expires_at=expires_at,
             )
             self._reservations[reservation.token] = reservation
+            self._apply_usage(reservation, 1)
             return reservation
 
     def release(self, token: str) -> bool:
@@ -127,7 +150,11 @@ class SnapshotAdmission:
         if type(token) is not str:
             raise ValueError("invalid_token")
         with self._lock:
-            return self._reservations.pop(token, None) is not None
+            reservation = self._reservations.pop(token, None)
+            if reservation is None:
+                return False
+            self._apply_usage(reservation, -1)
+            return True
 
     def usage(self, *, now: int) -> dict[str, int]:
         """Return aggregate usage after expiring stale reservations."""
@@ -135,9 +162,4 @@ class SnapshotAdmission:
             raise ValueError("invalid_now")
         with self._lock:
             self._expire(now)
-            active = tuple(self._reservations.values())
-            return {
-                "snapshots": len(active),
-                "rows": sum(item.rows for item in active),
-                "id_bytes": sum(item.id_bytes for item in active),
-            }
+            return dict(self._global_usage)
