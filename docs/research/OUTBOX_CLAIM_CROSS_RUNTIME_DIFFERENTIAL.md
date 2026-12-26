@@ -13,6 +13,7 @@ The six frozen R263 golden vectors are useful examples, but they do not measure 
 - Include operation-version boundaries: 1, 2, 2^31-1, 2^32, 2^53-2, and 2^53-1; all generated versions remain positive safe integers.
 - Canonicalize independently in Python and Node.js using the closed ASCII field set, lexicographically sorted keys, compact JSON, Unicode scalar text, no normalization, strict UTF-8, and SHA-256 over the resulting bytes.
 - Compare both the exact canonical JSON text and digest for every generated envelope. The Node implementation validates field set, scalar strings, digest shape, and safe-integer range independently.
+- Negative-path regression tests send malformed JSON envelopes directly to the Node CLI and require rejection of lone surrogates, unsafe versions, malformed digests, extra fields, and missing fields.
 
 ## Run
 
