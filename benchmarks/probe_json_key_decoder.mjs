@@ -54,7 +54,7 @@ function assertNoDuplicates(source, decodeKey) {
   let index = 0;
   const fail = (message) => { throw new SyntaxError(message + " at code-unit-offset " + index); };
   const whitespace = () => { while (/[\t\n\r ]/.test(source[index] ?? "")) index += 1; };
-  function stringToken() {
+  function stringToken(decode = true) {
     const start = index;
     if (source[index] !== '"') fail("expected JSON string");
     index += 1;
@@ -62,7 +62,7 @@ function assertNoDuplicates(source, decodeKey) {
       const char = source[index];
       if (char === '"') {
         index += 1;
-        return decodeKey(source.slice(start, index));
+        return decode ? decodeKey(source.slice(start, index)) : undefined;
       }
       if (char === "\\") {
         index += 1;
@@ -111,7 +111,7 @@ function assertNoDuplicates(source, decodeKey) {
         index += 1;
       }
     }
-    if (char === '"') { stringToken(); return; }
+    if (char === '"') { stringToken(false); return; }
     const rest = source.slice(index);
     const literal = /^(?:true|false|null)/.exec(rest);
     if (literal) { index += literal[0].length; return; }
@@ -240,6 +240,7 @@ process.stdout.write(JSON.stringify({
   rounds,
   warmup_runs: 2,
   correctness_fixtures: "passed",
+  decoder_scope: "object member names only",
   differential_string_tokens: 2056,
   statistic: "median per-parse wall time; process-local, non-isolated",
   results,
