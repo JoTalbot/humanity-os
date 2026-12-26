@@ -88,6 +88,43 @@ def run_one(
         raw_path.unlink(missing_ok=True)
 
 
+def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
+    """Preserve per-child CPU counters and sum only complete measurements."""
+    process_cpu: list[dict[str, object]] = []
+    for item in results:
+        user = item.get("cpu_user_microseconds")
+        system = item.get("cpu_system_microseconds")
+        if (
+            isinstance(user, int)
+            and not isinstance(user, bool)
+            and user >= 0
+            and isinstance(system, int)
+            and not isinstance(system, bool)
+            and system >= 0
+            and isinstance(item.get("accepted"), bool)
+        ):
+            process_cpu.append(
+                {
+                    "repeat": item.get("repeat"),
+                    "accepted": item["accepted"],
+                    "cpu_user_microseconds": user,
+                    "cpu_system_microseconds": system,
+                }
+            )
+
+    return {
+        "process_cpu": process_cpu,
+        "cpu_measurement_count": len(process_cpu),
+        "cpu_measurement_missing_count": len(results) - len(process_cpu),
+        "cpu_user_microseconds_total": sum(
+            int(item["cpu_user_microseconds"]) for item in process_cpu
+        ),
+        "cpu_system_microseconds_total": sum(
+            int(item["cpu_system_microseconds"]) for item in process_cpu
+        ),
+    }
+
+
 def startup_baseline(runtime: str) -> dict[str, object]:
     command = [sys.executable, "-c", "pass"] if runtime == "python" else ["node", "-e", ""]
     samples = []
@@ -324,12 +361,14 @@ def run_concurrency(runtime: str, raw: bytes, workers: int, repeat: int) -> dict
         and isinstance(item.get("peak_rss_raw"), (int, float))
         and isinstance(item.get("peak_rss_raw_unit"), str)
     ]
+    cpu_telemetry = _aggregate_child_cpu(results)
     return {
         "runtime": runtime,
         "workers": workers,
+        **cpu_telemetry,
         "repeat": repeat,
         "elapsed_ms": round(elapsed, 3),
-        "accepted": sum(bool(item.get("accepted")) for item in results),
+        "accepted": sum(item.get("accepted") is True for item in results),
         "completed": len(results),
         "process_peak_rss": process_peaks,
         "cgroup_memory_peak_bytes": peak,
