@@ -16,7 +16,6 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-
 SCHEMA = """
 CREATE TABLE operations (
     operation_id TEXT PRIMARY KEY,
