@@ -77,7 +77,7 @@ def validate(record: dict[str, Any]) -> list[str]:
     if not isinstance(record["owner_approval"], bool):
         errors.append("owner_approval must be boolean")
 
-    allowed_values = {"verified", "documented", "unknown", "unsupported"}
+    allowed_values = {"verified", "documented", "unknown", "unsupported", "not_applicable"}
     for field in CAPABILITY_FIELDS:
         value = record[field]
         if not isinstance(value, str) or value not in allowed_values:
