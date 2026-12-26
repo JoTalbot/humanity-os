@@ -61,15 +61,11 @@ def test_measure_heap_reports_separate_per_manifest_and_total_storage():
         (10, True, 36, "active_snapshots_out_of_range"),
     ],
 )
-def test_measure_heap_rejects_invalid_dimensions(rows, active_snapshots, id_length, reason):
+def test_measure_heap_rejects_invalid_dimensions(
+    rows, active_snapshots, id_length, reason
+):
     with pytest.raises(ValueError, match=reason):
         measure_heap(rows, active_snapshots, id_length)
-
-
-@pytest.mark.parametrize("active_snapshots", [0, 1001, True])
-def test_measure_heap_rejects_invalid_active_snapshot_count(active_snapshots):
-    with pytest.raises(ValueError, match="active_snapshots_out_of_range"):
-        measure_heap(10, active_snapshots, 36)
 
 
 def test_measure_heap_rejects_excessive_synthetic_allocation():
