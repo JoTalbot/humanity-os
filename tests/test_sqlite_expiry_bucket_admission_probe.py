@@ -246,3 +246,40 @@ def test_bucket_aggregate_rejects_sqlite_integer_overflow(tmp_path):
     with pytest.raises(BucketQuotaExceeded, match="global_rows"):
         reserve(store, rows=1)
 
+
+def test_release_fails_closed_and_rolls_back_when_bucket_is_missing(tmp_path):
+    database = tmp_path / "missing-bucket.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store)
+
+    # Force the second scope update to miss after the global bucket was updated.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DELETE FROM snapshot_quota_buckets WHERE scope='p:alice'"
+        )
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.release(reservation.token)
+
+    with sqlite3.connect(database) as connection:
+        persisted = connection.execute(
+            """
+            SELECT principal_id, rows, id_bytes, expires_at
+            FROM snapshot_bucket_reservations WHERE token=?
+            """,
+            (reservation.token,),
+        ).fetchone()
+        global_bucket = connection.execute(
+            """
+            SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets
+            WHERE scope='g' AND expires_at=?
+            """,
+            (reservation.expires_at,),
+        ).fetchone()
+        principal_bucket_count = connection.execute(
+            "SELECT COUNT(*) FROM snapshot_quota_buckets WHERE scope='p:alice'"
+        ).fetchone()[0]
+
+    assert persisted == ("alice", 2, 20, reservation.expires_at)
+    assert global_bucket == (1, 2, 20)
+    assert principal_bucket_count == 0
