@@ -109,9 +109,11 @@ def _permissions_are_read_only(workflow: str) -> bool:
     lines = workflow.splitlines()
     blocks = 0
     for index, line in enumerate(lines):
-        match = re.fullmatch(r"(?P<indent> *)permissions:\s*", line)
-        if not match:
+        if not re.match(r"^ *permissions:", line):
             continue
+        match = re.fullmatch(r"(?P<indent> *)permissions:\s*(?:#.*)?", line)
+        if not match:
+            return False
         blocks += 1
         parent_indent = len(match.group("indent"))
         entry_count = 0
@@ -147,8 +149,13 @@ def test_branch_audit_permission_guard_rejects_write_scope_mutations() -> None:
     job_write = safe.replace(
         "      contents: read", "      unknown-future-scope: write\n      contents: read"
     )
+    inline_job_write = safe.replace(
+        "    permissions:\n      contents: read",
+        "    permissions: { checks: write }",
+    )
     assert not _permissions_are_read_only(workflow_write)
     assert not _permissions_are_read_only(job_write)
+    assert not _permissions_are_read_only(inline_job_write)
 
 
 def test_release_write_token_is_confined_to_artifact_publisher() -> None:
