@@ -89,11 +89,17 @@ def run_one(
 
 
 def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
-    """Preserve per-child CPU counters and sum only complete measurements."""
+    """Preserve child CPU counters and classify incomplete measurements."""
     process_cpu: list[dict[str, object]] = []
+    missing_by_acceptance = {
+        "accepted_true": 0,
+        "accepted_false": 0,
+        "acceptance_invalid": 0,
+    }
     for item in results:
         user = item.get("cpu_user_microseconds")
         system = item.get("cpu_system_microseconds")
+        accepted = item.get("accepted")
         if (
             isinstance(user, int)
             and not isinstance(user, bool)
@@ -101,21 +107,30 @@ def _aggregate_child_cpu(results: list[dict[str, object]]) -> dict[str, object]:
             and isinstance(system, int)
             and not isinstance(system, bool)
             and system >= 0
-            and isinstance(item.get("accepted"), bool)
+            and isinstance(accepted, bool)
         ):
             process_cpu.append(
                 {
                     "repeat": item.get("repeat"),
-                    "accepted": item["accepted"],
+                    "accepted": accepted,
                     "cpu_user_microseconds": user,
                     "cpu_system_microseconds": system,
                 }
             )
+            continue
+
+        category = (
+            "accepted_true" if accepted is True
+            else "accepted_false" if accepted is False
+            else "acceptance_invalid"
+        )
+        missing_by_acceptance[category] += 1
 
     return {
         "process_cpu": process_cpu,
         "cpu_measurement_count": len(process_cpu),
         "cpu_measurement_missing_count": len(results) - len(process_cpu),
+        "cpu_measurement_missing_by_acceptance": missing_by_acceptance,
         "cpu_user_microseconds_total": sum(
             int(item["cpu_user_microseconds"]) for item in process_cpu
         ),
