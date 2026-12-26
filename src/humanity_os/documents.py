@@ -104,20 +104,86 @@ class DocumentStore:
     def _has_authorship_registry(
         connection: sqlite3.Connection, principal_id: str | None,
     ) -> bool:
-        """Return registry availability, denying unsafe current-schema fallback."""
-        exists = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-        ).fetchone() is not None
-        if exists:
+        """Require intact v5 authorship history for every workspace-era database."""
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        identity_tables = {
+            "principals",
+            "workspaces",
+            "workspace_memberships",
+            "service_identities",
+            "principal_credentials",
+            "workspace_capability_grants",
+            "workspace_invitations",
+            "resource_authorship",
+        }
+        has_identity_marker = bool(tables & identity_tables)
+        workspace_data_tables = {"documents", "document_chunks", "document_sources"}
+        has_workspace_data_marker = any(
+            "workspace_id" in {
+                row["name"] for row in connection.execute(
+                    f'PRAGMA table_info("{table}")'
+                )
+            }
+            for table in tables & workspace_data_tables
+        )
+
+        # The ledger's existence is itself evidence that schema migrations have
+        # begun. Never reinterpret an empty, truncated, or malformed ledger as
+        # a genuine pre-workspace database and fall back to owner-only visibility.
+        if "schema_migrations" in tables:
+            ledger_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(schema_migrations)"
+                )
+            }
+            if not {"version", "name"}.issubset(ledger_columns):
+                raise PermissionError(
+                    "Documents require an intact schema migration ledger"
+                )
+            try:
+                migration_rows = connection.execute(
+                    "SELECT version, name FROM schema_migrations"
+                ).fetchall()
+                parsed_versions = [
+                    (int(row["version"]), row["name"]) for row in migration_rows
+                ]
+            except (TypeError, ValueError, sqlite3.Error) as exc:
+                raise PermissionError(
+                    "Documents require an intact schema migration ledger"
+                ) from exc
+
+            marker = next(
+                (name for version, name in parsed_versions if version == 5),
+                None,
+            )
+            workspace_migration_reached = any(
+                version >= 5 for version, _ in parsed_versions
+            )
+            if (
+                not workspace_migration_reached
+                or marker != "resource_authorship_registry"
+                or "resource_authorship" not in tables
+            ):
+                raise PermissionError(
+                    "Documents require a valid resource authorship migration marker"
+                )
             return True
-        has_schema_migrations = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-        ).fetchone() is not None
-        if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+
+        # Without a ledger, any surviving identity table or workspace-scoped
+        # domain column proves this is not a safely identifiable legacy database.
+        if has_identity_marker or has_workspace_data_marker:
+            raise PermissionError(
+                "Documents require a valid resource authorship migration marker"
+            )
+        if principal_id != OWNER_PRINCIPAL_ID:
             raise PermissionError(
                 "Resource authorship registry is required for document access"
             )
-        # Compatibility is limited to pre-migration, local-owner databases.
+        # Compatibility is limited to positively identified pre-workspace owner DBs.
         return False
 
     @staticmethod
