@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 
 const JSON_LITERAL_RE = /(?:true|false|null)/y;
-const JSON_NUMBER_RE = /-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/y;
+const JSON_NUMBER_RE = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
 const SIMPLE_ESCAPES = Object.freeze({
   '"': '"',
