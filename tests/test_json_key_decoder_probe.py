@@ -43,3 +43,31 @@ def test_json_key_decoder_probe_reports_correctness_and_comparison_metrics() -> 
         assert result["manual_vs_reference_speedup"] > 0
         assert result["hybrid_decoder_preflight_median_ms"] > 0
         assert result["hybrid_vs_reference_speedup"] > 0
+
+
+def test_json_key_decoder_probe_lists_default_stress_workloads() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    completed = subprocess.run(
+        ["node", str(BENCHMARK), "--list-workloads"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=30,
+    )
+    workloads = json.loads(completed.stdout)["workloads"]
+    by_name = {workload["name"]: workload for workload in workloads}
+    assert set(by_name) == {
+        "flat-100",
+        "flat-1000",
+        "flat-10000",
+        "escaped-flat-1000",
+        "nested-32",
+        "wide-50000",
+        "long-prefix-1000",
+    }
+    assert by_name["wide-50000"]["object_member_count"] == 50_000
+    assert by_name["long-prefix-1000"]["object_member_count"] == 1_000
+    assert by_name["long-prefix-1000"]["max_key_utf16_units"] == 265
+    assert by_name["long-prefix-1000"]["total_key_utf16_units"] > 265_000
