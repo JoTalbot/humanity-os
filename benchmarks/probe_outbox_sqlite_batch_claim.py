@@ -129,11 +129,9 @@ def run_scenario(
         raise AssertionError("durable row counts do not match claimed IDs")
     if transactions != expected_transactions:
         raise AssertionError(
-            (
-                "expected "
-                f"{expected_transactions} productive transactions, "
-                f"got {transactions}"
-            )
+            "expected "
+            f"{expected_transactions} productive transactions, "
+            f"got {transactions}"
         )
 
     return {

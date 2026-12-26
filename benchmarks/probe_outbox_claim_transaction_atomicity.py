@@ -1,4 +1,5 @@
 """Synthetic SQLite probe for atomic Outbox claim identity binding."""
+
 import argparse
 import hashlib
 import json
@@ -9,7 +10,6 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Barrier
-
 
 _HEX_256 = re.compile(r"^[0-9a-f]{64}$")
 

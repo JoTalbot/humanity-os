@@ -37,7 +37,7 @@ def canonical_envelope(envelope: dict[str, Any]) -> str:
     ):
         raise ValueError("schema_version must be a positive integer")
     if not isinstance(envelope["payload"], dict):
-        raise ValueError("payload must be an object")
+        raise TypeError("payload must be an object")
     return json.dumps(
         envelope, sort_keys=True, separators=(",", ":"),
         ensure_ascii=False, allow_nan=False,

@@ -2,14 +2,12 @@
 
 Disposable schema only. This is not HUMANITY OS production storage.
 """
-from __future__ import annotations
 
 import argparse
 import multiprocessing
 import pathlib
 import sqlite3
 import tempfile
-
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;

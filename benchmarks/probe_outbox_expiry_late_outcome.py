@@ -2,6 +2,7 @@
 
 This is a disposable SQLite state-machine experiment, not the production store.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -14,7 +15,6 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 from typing import Any
-
 
 SCHEMA = """
 CREATE TABLE operations (

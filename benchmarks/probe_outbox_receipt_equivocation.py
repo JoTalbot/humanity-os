@@ -2,6 +2,7 @@
 
 Synthetic SQLite/HMAC research only. No provider or production store is contacted.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -11,6 +12,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from typing import ClassVar
+
 
 def canonical_json(value: dict[str, object]) -> bytes:
     encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

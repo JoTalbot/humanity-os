@@ -973,6 +973,7 @@ async function verifyNotesHistoryFilter() {
 async function verifyDocumentLibraryFilters() {
   let documentListRequests = 0;
   const requestedCursors = [];
+  const documentListRequestUrls = [];
   const fixtures = [
     { id: "filter-alpha-pdf", filename: "Alpha-Report.PDF", character_count: 120, chunk_count: 2, media_type: "application/pdf", content_hash: "a".repeat(64) },
     { id: "filter-beta-docx", filename: "Beta-Research.docx", character_count: 240, chunk_count: 3, media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", content_hash: "=1+1" },
@@ -981,6 +982,7 @@ async function verifyDocumentLibraryFilters() {
   ];
   await page.route("**/v1/documents?*", async route => {
     documentListRequests += 1;
+    documentListRequestUrls.push(route.request().url());
     const cursor = new URL(route.request().url()).searchParams.get("cursor");
     requestedCursors.push(cursor);
     const payload = cursor === "document-page-2"
@@ -1007,6 +1009,7 @@ async function verifyDocumentLibraryFilters() {
     throw new Error("Document previous-page navigation did not restore the first cursor.");
   }
   if (documentListRequests !== 3) throw new Error("Document pagination made an unexpected number of requests.");
+  const requestsAfterPagination = documentListRequests;
   const query = page.locator("#document-library-query");
   const type = page.locator("#document-library-type");
   await query.fill("ALPHA");
@@ -1021,7 +1024,7 @@ async function verifyDocumentLibraryFilters() {
   await type.selectOption("text");
   if (await page.locator("#documents-list article").count() !== 2) throw new Error("TXT/Markdown filter did not include both supported text extensions.");
   await query.fill("no-such-file");
-  await page.locator("#documents-list").getByText("No documents match these filters.", { exact: true }).waitFor();
+  await page.locator("#documents-list").getByText("No documents match these filters on this page.", { exact: true }).waitFor();
   if (await page.locator("#documents-list article").count() !== 0) throw new Error("Combined filename/type filters retained non-matching documents.");
   await query.fill("");
   await type.selectOption("all");
@@ -1038,7 +1041,7 @@ async function verifyDocumentLibraryFilters() {
   if (!names[0].includes("Beta-Research.docx") || !names[3].includes("Delta-Log.txt")) throw new Error("Most-text-first sort returned an unexpected order.");
   await sort.selectOption("recent");
   if (!((await page.locator("#documents-list article").first().textContent()).includes("Alpha-Report.PDF"))) throw new Error("Recent sort did not restore the API order.");
-  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters or sorting unexpectedly issued a server request.");
+  if (documentListRequests !== requestsAfterPagination) throw new Error("Changing document filters or sorting unexpectedly issued a server request: " + documentListRequests + " total requests after pagination baseline " + requestsAfterPagination + "; URLs: " + JSON.stringify(documentListRequestUrls));
   const [csvDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#export-document-library").click()]);
   if (!csvDownload.suggestedFilename().endsWith(".csv")) throw new Error("Document CSV export used an unexpected filename.");
   const csvPath = await csvDownload.path();
@@ -1049,7 +1052,7 @@ async function verifyDocumentLibraryFilters() {
   await query.fill("no-such-file");
   if (!(await page.locator("#export-document-library").isDisabled())) throw new Error("Document CSV export remained enabled for an empty filtered result.");
   await query.fill("");
-  await page.unroute("**/v1/documents?limit=50");
+  await page.unroute("**/v1/documents?*");
   console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering, stable recent-order reset, name sorting, and text-length sorting.");
 }
 
@@ -1288,7 +1291,7 @@ async function verifyExtractedTextDownload() {
     { id: "extracted-chunk-1", ordinal: 1, start_offset: splitAt, end_offset: codePoints.length, content: codePoints.slice(splitAt).join("") }
   ];
   const fixture = { id: "extracted-text-download-fixture", filename: "../../private-report.pdf", media_type: "application/pdf", character_count: codePoints.length, chunk_count: chunks.length, content_hash: hash, chunks, source: { parser: "pypdf", parser_version: "fixture", page_count: 1, source_locators: [] } };
-  await page.route("**/v1/documents?limit=50", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) }));
+  await page.route("**/v1/documents?limit=30", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) }));
   await page.route("**/v1/documents/extracted-text-download-fixture", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture) }));
   await page.locator('[data-tab="documents"]').click();
   const card = page.locator("#documents-list article").filter({ hasText: fixture.filename });
@@ -1335,14 +1338,14 @@ async function verifyExtractedTextDownload() {
 
   page.off("download", onDownload);
   await page.unroute("**/v1/documents/extracted-text-download-fixture");
-  await page.unroute("**/v1/documents?limit=50");
+  await page.unroute("**/v1/documents?limit=30");
   console.log("Browser extracted-text regression passed: multi-chunk astral Unicode, exact UTF-8 bytes, safe filename, SHA-256 mismatch rejection, and conflicting-overlap rejection.");
 }
 
 async function verifyOriginalSourceDownload() {
   const payload = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x00, 0x80, 0xff, 0x4f, 0x52, 0x49, 0x47, 0x49, 0x4e, 0x41, 0x4c]);
   const fixture = { id: "original-download-success-fixture", filename: "../../private-source.pdf", media_type: "application/pdf", character_count: 12, content_hash: "fixture-sha256", chunks: [], source: { parser: "pypdf", parser_version: "fixture", page_count: 1, source_locators: [] } };
-  await page.route("**/v1/documents?limit=50", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) }));
+  await page.route("**/v1/documents?limit=30", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) }));
   await page.route("**/v1/documents/original-download-success-fixture", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture) }));
   await page.route("**/v1/documents/original-download-success-fixture/source", route => route.fulfill({ status: 200, contentType: "application/pdf", body: payload }));
   await page.locator('[data-tab="documents"]').click();
@@ -1362,13 +1365,13 @@ async function verifyOriginalSourceDownload() {
   if (!Buffer.concat(chunks).equals(payload)) throw new Error("Original-source download changed the original PDF bytes.");
   await page.unroute("**/v1/documents/original-download-success-fixture/source");
   await page.unroute("**/v1/documents/original-download-success-fixture");
-  await page.unroute("**/v1/documents?limit=50");
+  await page.unroute("**/v1/documents?limit=30");
   console.log("Browser original-source download regression passed: exact binary bytes and sanitized filename.");
 }
 
 async function verifyOriginalSourceDownloadSignOut() {
   const fixture = { id: "original-download-fixture", filename: "private-source.pdf", media_type: "application/pdf", character_count: 12, content_hash: "fixture-sha256", chunks: [], source: { parser: "pypdf", parser_version: "fixture", page_count: 1, source_locators: [] } };
-  await page.route("**/v1/documents?limit=50", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) }));
+  await page.route("**/v1/documents?limit=30", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [fixture] }) }));
   await page.route("**/v1/documents/original-download-fixture", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture) }));
   let releaseSource;
   const pendingSource = new Promise(resolve => { releaseSource = resolve; });
@@ -1409,7 +1412,7 @@ async function verifyOriginalSourceDownloadSignOut() {
   if (downloads.length !== 0 || status.includes("Original source downloaded.")) throw new Error("A pending original-source response triggered a private download after sign-out.");
   await page.unroute("**/v1/documents/original-download-fixture/source");
   await page.unroute("**/v1/documents/original-download-fixture");
-  await page.unroute("**/v1/documents?limit=50");
+  await page.unroute("**/v1/documents?limit=30");
   console.log("Browser original-source download regression passed: a response released after sign-out cannot download private source bytes or announce success.");
 }
 
@@ -1421,7 +1424,7 @@ async function verifyDocumentSourceWorkspaceInvalidation() {
       content_hash: "e".repeat(64)
     }]
   };
-  await page.route("**/v1/documents?limit=50", route => route.fulfill({
+  await page.route("**/v1/documents?limit=30", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify(fixture)
   }));
   await page.locator('[data-tab="documents"]').click();
@@ -1467,7 +1470,7 @@ async function verifyDocumentSourceWorkspaceInvalidation() {
     throw new Error("A delayed document source response repopulated private content after workspace invalidation.");
   }
   await page.unroute("**/v1/documents/source-race-doc");
-  await page.unroute("**/v1/documents?limit=50");
+  await page.unroute("**/v1/documents?limit=30");
 
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -1490,7 +1493,7 @@ async function verifyBinaryDocumentUpload() {
     requests.push({ body: request.postDataBuffer(), contentType: request.headers()["content-type"], filename: url.searchParams.get("filename"), ocr: url.searchParams.get("ocr") ?? null });
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "upload-fixture", filename: url.searchParams.get("filename") }) });
   });
-  await page.route("**/v1/documents?limit=50", async route => {
+  await page.route("**/v1/documents?limit=30", async route => {
     if (failNextRefresh) { failNextRefresh = false; await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "refresh unavailable" }) }); return; }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
   });
@@ -1517,7 +1520,7 @@ async function verifyBinaryDocumentUpload() {
   await upload("refresh-failure.pdf", "application/pdf", "%PDF-refresh-failure", false, true);
   if (requests.length !== 4) throw new Error("Unexpected binary upload request count.");
   await page.unroute("**/v1/documents/file?*");
-  await page.unroute("**/v1/documents?limit=50");
+  await page.unroute("**/v1/documents?limit=30");
   console.log("Browser PDF/DOCX upload regression passed: exact bytes, MIME type, filename, PDF-only OCR consent, and refresh failure.");
 }
 

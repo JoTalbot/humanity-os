@@ -5,6 +5,7 @@ This isolates the personal_private branch of KnowledgeStore.export_workspace().
 It does not execute the production SQL (which also has system-event branches),
 open an application database, or justify a production index migration.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,7 +17,6 @@ import statistics
 import tempfile
 import time
 from pathlib import Path
-
 
 INDEXES = {
     "current": (

@@ -2,14 +2,15 @@
 
 This is a disposable schema, not the application's Outbox store.
 """
+
 from __future__ import annotations
 
 import argparse
 import multiprocessing
 import pathlib
-from queue import Empty
 import sqlite3
 import tempfile
+from queue import Empty
 
 SCHEMA = """
 CREATE TABLE capability (
@@ -154,7 +155,7 @@ def _cleanup_processes(workers, result_pipes) -> None:
     started = []
 
     for worker in workers:
-        succeeded, pid = _attempt_cleanup(lambda: worker.pid, cleanup_errors)
+        succeeded, pid = _attempt_cleanup(lambda worker=worker: worker.pid, cleanup_errors)
         if succeeded and pid is not None:
             started.append(worker)
 
@@ -167,7 +168,7 @@ def _cleanup_processes(workers, result_pipes) -> None:
     join_failures = set()
     for worker in started:
         succeeded, _ = _attempt_cleanup(
-            lambda: worker.join(timeout=0.5), cleanup_errors
+            lambda worker=worker: worker.join(timeout=0.5), cleanup_errors
         )
         if not succeeded:
             join_failures.add(id(worker))
@@ -188,10 +189,10 @@ def _cleanup_processes(workers, result_pipes) -> None:
         _attempt_cleanup(worker.kill, cleanup_errors)
 
     for worker in final_join_targets:
-        _attempt_cleanup(lambda: worker.join(timeout=1.0), cleanup_errors)
+        _attempt_cleanup(lambda worker=worker: worker.join(timeout=1.0), cleanup_errors)
         succeeded, alive = _attempt_cleanup(worker.is_alive, cleanup_errors)
         if not succeeded or alive:
-            pid_ok, pid = _attempt_cleanup(lambda: worker.pid, cleanup_errors)
+            pid_ok, pid = _attempt_cleanup(lambda worker=worker: worker.pid, cleanup_errors)
             unreaped.append(pid if pid_ok else "<unknown>")
 
     # Per-worker pipes have no feeder thread and therefore no hidden join wait.
