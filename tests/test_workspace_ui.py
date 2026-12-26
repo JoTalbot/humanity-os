@@ -21,6 +21,10 @@ def test_workspace_ui_and_assets_are_served_without_unlocking_api(tmp_path):
     assert 'id="memory-proposal-form"' in home.text
     assert 'id="provider-consent"' in home.text
     assert 'id="agent-form"' in home.text
+    assert 'id="agent-run-query"' in home.text
+    assert 'id="agent-run-status-filter"' in home.text
+    assert 'id="agent-run-profile-filter"' in home.text
+    assert 'id="agent-run-count"' in home.text
     assert 'id="notes-prev"' in home.text
     assert 'id="notes-next"' in home.text
     assert 'id="note-edit-form"' in home.text
