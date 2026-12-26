@@ -58,9 +58,14 @@ The concurrency experiment runs five repetitions at worker counts 1, 4, and
 16 for each runtime. Each worker writes its input before waiting at a shared
 barrier immediately before subprocess launch. Each child RSS record is
 preserved separately; per-process high-water marks are not summed and
-misrepresented as simultaneous aggregate RSS. Python CPU user/system values
-are emitted in microseconds, matching Node's `process.resourceUsage()`
-units.
+misrepresented as simultaneous aggregate RSS. Python and Node CPU user/system values are emitted in microseconds.
+For each concurrency sample, the parent now preserves the available
+per-child counters in `process_cpu` and reports summed user/system CPU
+microseconds plus measured/missing child counts. The sums represent total CPU
+time consumed across measured child processes; they are not wall-clock time,
+per-core utilization, or an aggregate memory/CPU-capacity guarantee. A child
+that times out or exits before emitting telemetry remains visible in the
+missing-measurement count.
 
 Aggregate cgroup memory is attributable only when a dedicated disposable
 cgroup is explicitly selected through `OD010_CGROUP_MEMORY_PEAK_PATH`.
