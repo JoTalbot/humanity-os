@@ -123,7 +123,13 @@ class TrustedReceiptAdapter:
         stored_operation_id, stored_key, stored_scope, envelope_bytes = operation
         receipt_bytes, signature = receipt
         expected_signature = sign_provider_receipt(receipt_bytes, self._provider_key)
-        if not hmac.compare_digest(signature, expected_signature):
+        if (
+            not isinstance(signature, str)
+            or len(signature) != 64
+            or not signature.isascii()
+            or any(char not in "0123456789abcdef" for char in signature)
+            or not hmac.compare_digest(signature, expected_signature)
+        ):
             return Decision("receipt_authentication_failed", True, False)
 
         try:
@@ -158,7 +164,7 @@ class TrustedReceiptAdapter:
             return Decision("receipt_payload_mismatch", True, False)
 
         outcome = body.get("outcome")
-        if outcome not in {"accepted", "rejected"}:
+        if not isinstance(outcome, str) or outcome not in {"accepted", "rejected"}:
             return Decision("receipt_outcome_unknown", True, False)
 
         receipt_digest = digest(receipt_bytes)
