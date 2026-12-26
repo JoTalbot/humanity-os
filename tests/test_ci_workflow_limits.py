@@ -64,3 +64,31 @@ def test_release_jobs_have_finite_runtime_bounds() -> None:
     workflow = release_workflow.read_text(encoding="utf-8")
     assert 1 <= _job_timeout(workflow, "validate") <= 60
     assert 1 <= _job_timeout(workflow, "publish") <= 30
+
+
+def test_release_timeout_guard_rejects_missing_and_non_integer_values() -> None:
+    for workflow in (
+        "jobs:\\n  validate:\\n    runs-on: ubuntu-latest",
+        "jobs:\\n  publish:\\n    timeout-minutes: unlimited",
+    ):
+        job_name = "validate" if "validate:" in workflow else "publish"
+        try:
+            _job_timeout(workflow, job_name)
+        except AssertionError:
+            continue
+        raise AssertionError("Release timeout guard accepted an absent or invalid timeout")
+
+
+def test_release_timeout_guard_does_not_borrow_a_sibling_job_timeout() -> None:
+    workflow = (
+        "jobs:\\n"
+        "  validate:\\n"
+        "    runs-on: ubuntu-latest\\n"
+        "  publish:\\n"
+        "    timeout-minutes: 10\\n"
+    )
+    try:
+        _job_timeout(workflow, "validate")
+    except AssertionError:
+        return
+    raise AssertionError("Release validate job borrowed a sibling publish timeout")
