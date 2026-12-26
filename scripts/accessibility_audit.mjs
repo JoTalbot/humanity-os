@@ -951,8 +951,9 @@ async function verifyDocumentLibraryFilters() {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
   });
   await page.locator('[data-tab="documents"]').click();
-  await page.locator("#refresh-documents").click();
   await page.locator("#documents-list").getByText("Alpha-Report.PDF", { exact: true }).waitFor();
+  const requestsAfterInitialLoad = documentListRequests;
+  if (requestsAfterInitialLoad !== 1) throw new Error("Opening the Documents tab did not issue exactly one library load.");
   const query = page.locator("#document-library-query");
   const type = page.locator("#document-library-type");
   await query.fill("ALPHA");
@@ -972,7 +973,7 @@ async function verifyDocumentLibraryFilters() {
   await query.fill("");
   await type.selectOption("all");
   if (await page.locator("#documents-list article").count() !== 4) throw new Error("Resetting document filters did not restore the loaded library.");
-  if (documentListRequests !== 1) throw new Error("Changing document filters unexpectedly issued a server request.");
+  if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters unexpectedly issued a server request.");
   await page.unroute("**/v1/documents?limit=50");
   console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering.");
 }
