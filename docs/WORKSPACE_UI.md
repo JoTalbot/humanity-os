@@ -150,3 +150,8 @@ The source viewer offers **Download extracted text** when indexed chunks are ava
 ## Sorting the current Notes page
 
 The Notes list can be sorted locally by title (A–Z or Z–A) or knowledge kind while preserving the default recent-first server order as the reset option. Sorting only rearranges the current page of up to 30 records already returned for the active search; it does not fetch more records, alter the cursor, change the server's search/ranking semantics, or claim to sort the complete workspace. Changing workspaces clears the rendered page and resets sorting to recent order. The browser regression verifies each order and confirms that sort changes issue no additional API requests.
+
+
+## Exporting recent agent run history
+
+The Local agents panel can download a JSON snapshot of the latest 30 agent-run metadata records already loaded for the selected workspace. The export is explicitly limited to that loaded window and does not make another request. It contains the run ID, agent profile ID, tool name, status, start timestamp, and error code only; tool arguments, raw results, and other potentially sensitive payloads are excluded. The action is disabled when no run metadata is loaded. Changing workspace or signing out clears the in-memory export source and disables the action. The file includes a schema version, export timestamp, scope marker, and record count so downstream tools can identify the snapshot's limits.

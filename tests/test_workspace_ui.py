@@ -634,3 +634,31 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
+
+
+
+def test_agent_run_history_json_export_is_metadata_only(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+
+    assert 'id="export-agent-runs"' in home.text
+    assert "latest 30 loaded runs" in home.text
+    assert 'type="button" disabled>Download run history JSON' in home.text
+    assert "function exportAgentRunsJson()" in script
+    assert 'scope:"most_recent_loaded_runs"' in script
+    assert "schema_version:1" in script
+    assert 'id:typeof run.id==="string"||typeof run.id==="number"?run.id:null' in script
+    assert 'agent_id:typeof run.agent_id==="string"?run.agent_id:""' in script
+    assert 'tool_name:typeof run.tool_name==="string"?run.tool_name:""' in script
+    assert 'status:typeof run.status==="string"?run.status:""' in script
+    assert 'started_at:typeof run.started_at==="string"?run.started_at:""' in script
+    assert 'error_code:typeof run.error_code==="string"?run.error_code:null' in script
+    assert "arguments" not in script[script.index("function exportAgentRunsJson()"):script.index("let proposalCursorStack")]
+    assert "result:" not in script[script.index("function exportAgentRunsJson()"):script.index("let proposalCursorStack")]
+    assert 'agentRunItems=[];$("#export-agent-runs").disabled=true;' in script
+    assert '$("#export-agent-runs").disabled=items.length===0;' in script
+    assert '$("#export-agent-runs").addEventListener("click",exportAgentRunsJson);' in script

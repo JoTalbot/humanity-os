@@ -4,9 +4,10 @@ let csrfToken = null;
 let authSessionGeneration = 0;
 function invalidateAuthSession(){authSessionGeneration+=1;const downloadButton=$("#download-original-source");if(downloadButton)downloadButton.disabled=false;}
 let selectedWorkspaceId = null;
+let agentRunItems=[];
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;agentRunItems=[];$("#export-agent-runs").disabled=true;clearDocumentSourceViewer();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -24,7 +25,7 @@ async function api(path,options={}){
  if(!response.ok){const detail=data&&typeof data==="object"?data.detail:null;throw new Error(detail||"Request failed ("+response.status+")");}
  return data;
 }
-function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
+function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;agentRunItems=[];$("#export-agent-runs").disabled=true;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
 function handleNotesSearchShortcut(event){
  if(!csrfToken||workspaceView.classList.contains("hidden"))return;
  if(event.defaultPrevented||event.isComposing||event.repeat)return;
@@ -532,10 +533,36 @@ async function loadAgentRuns(){
  let result;try{result=await api("/v1/agents/runs?limit=30");}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
  if(requestId!==overviewAgentRunsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
  const items=result.items||[];
+ agentRunItems=items;
+ $("#export-agent-runs").disabled=items.length===0;
  renderList($("#agent-runs"),items,"No agent runs yet.",run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
  renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet.",run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id));
+}
+function exportAgentRunsJson(){
+ if(!agentRunItems.length){notify("No agent runs are available to export.",true);return;}
+ const exportedAt=new Date();
+ const runs=agentRunItems.map(run=>({
+  id:typeof run.id==="string"||typeof run.id==="number"?run.id:null,
+  agent_id:typeof run.agent_id==="string"?run.agent_id:"",
+  tool_name:typeof run.tool_name==="string"?run.tool_name:"",
+  status:typeof run.status==="string"?run.status:"",
+  started_at:typeof run.started_at==="string"?run.started_at:"",
+  error_code:typeof run.error_code==="string"?run.error_code:null
+ }));
+ const payload={schema_version:1,exported_at:exportedAt.toISOString(),scope:"most_recent_loaded_runs",count:runs.length,runs};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const link=element("a");
+ link.href=url;
+ link.download="humanity-os-agent-runs-"+exportedAt.toISOString().replace(/[:.]/g,"-")+".json";
+ link.hidden=true;
+ document.body.append(link);
+ link.click();
+ link.remove();
+ window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ notify("Downloaded "+runs.length+" agent run metadata record(s).");
 }
 let proposalCursorStack=[null];let proposalNextCursor=null;let memoryCursorStack=[null];let memoryNextCursor=null;
 async function loadMemory(){
@@ -794,6 +821,7 @@ $("#agent-form").addEventListener("submit",async event=>{
  }catch(error){notify(error.message,true);}
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
+$("#export-agent-runs").addEventListener("click",exportAgentRunsJson);
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
 $("#proposal-status-filter").addEventListener("change",()=>{proposalCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
 $("#memory-status-filter").addEventListener("change",()=>{memoryCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
