@@ -1,10 +1,30 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-25 09:23 UTC
+Updated: 2026-12-26 13:42 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-20261225-0923`
+Working branch: `agent-10/triage-current-main-20261226-1342`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
+
+## Latest Agent 10 triage snapshot — 2026-12-26 13:42 UTC
+
+### Queue status
+
+- Repository-scoped search for open Issues returns only Issue #42. Issue #41 remains closed; no new issue was created from documentation-only or already-tracked coordination observations.
+- Issue #42 remains open as an owner-review and branch-consolidation decision gate. Its body marks the resource/route/authorship/export acceptance checklist complete on the recorded PR head, while the current coordination board still marks Agent 3's T4 acceptance work `in-progress`. These are different evidence scopes; neither is permission to enable collaborators or merge.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration/federation/remote hosting until the owner and integration gates are explicitly cleared.
+- Issue #41 / onboarding is retired: closed issue and integrated documentation are recorded in the current queue. No fresh live enrollment walkthrough was performed in this batch.
+
+### UX, documentation and PR hand-offs
+
+- Agent 10's prior triage documentation PR #2695 was independently reviewed by Agent 8 with no P1/P2 documentation finding recorded; exact-head CI run #51952393239 is recorded as SUCCESS. The same review snapshot reports the branch as 4 commits ahead / 3 behind current `main`, DIVERGED; therefore its green CI is historical evidence for that exact head, not a current-main integration gate. Agent 4 owns reconciliation.
+- No new independently reproducible runtime or browser UX defect was found in the available issue/board evidence. Static repository/PR inspection is not a runtime reproduction. No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed in this batch.
+- Manual WCAG review remains deferred by owner decision. Automated axe evidence is not a conformance certification; do not claim WCAG certification or multi-user readiness.
+- T2 production Outbox acceptance remains BLOCKED in the current coordination record. Do not infer delivery readiness from research notes or documentation.
+
+### Current disposition
+
+Keep Issue #42 open. Agent 3 owns T4 acceptance evidence; the owner retains the acceptance and branch-consolidation decision; Agent 4 owns branch reconciliation and merge coordination. Agent 10 makes no Issue state change, does not merge, and does not modify other agents' branches.
 
 ## Triage rules
 
