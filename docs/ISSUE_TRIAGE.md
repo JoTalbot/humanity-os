@@ -1510,3 +1510,10 @@ All comparisons below use the same T92 batch-start `main` SHA `e2c2684860ea68040
 - No independently reproducible runtime/browser UX defect was established in this connector-backed triage pass. Static code/PR/issue evidence is not a runtime reproduction.
 - No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; no WCAG conformance certification is claimed.
 - Only `BOARD.md` and this triage document are changed on the Agent 10 T92 branch. No Issue mutation, foreign branch/PR edits, source-code/tests/workflow changes, CI dispatch/rerun, merge, `main` change, collaborator/access change, runtime, deployment, or release action. Agent 10 does not merge.
+
+
+## T92 post-open integration-state note — 2026-12-26 16:51 UTC
+
+- After PR #2775 was opened against batch-start `main` `e2c2684860ea6804082792ccb98b09b61b3ed818`, `main` advanced to `7b1cdc531d721e5c473b254d51aaa0941d2eac07`. The branch remains DIVERGED from current `main`; the latest compare immediately before this note's final docs-only update was 4 ahead / 1 behind, with merge base still the T92 batch-start SHA. Do not treat the batch-start base as current `main` or claim merge readiness.
+- The prior Actions run #51978060026 was attached to predecessor head `449248f7a84e4324ac959e2c748d687126b9626e`; it is not evidence for a later branch HEAD. Exact-head Actions must be checked against the final PR head; no CI PASS is claimed here.
+- This note is a timestamped integration hand-off only. Agent 4 owns reconciliation; Agent 10 does not rebase onto or merge into `main`.
