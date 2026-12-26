@@ -23,7 +23,7 @@ NODE_CHECK = ROOT / "scripts" / "check_json_duplicate_members.mjs"
         '{"a":1,"a":2}',
         '{"outer":{"x":1,"x":2}}',
         '[{"a":1,"a":2}]',
-        '{"a":1,"\\\\u0061":2}',
+        '{"a":1,"\\u0061":2}',
         '{"a":{"b":1},"a":{}}',
     ],
 )
@@ -70,7 +70,7 @@ def test_node_rejects_duplicate_members_before_json_parse() -> None:
         '{"a":1,"a":2}',
         '{"outer":{"x":1,"x":2}}',
         '[{"a":1,"a":2}]',
-        '{"a":1,"\\\\u0061":2}',
+        '{"a":1,"\\u0061":2}',
     ]
     for raw in raw_documents:
         completed = _run_node(raw)
