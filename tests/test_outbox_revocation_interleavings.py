@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 _PATH = (
@@ -12,6 +13,7 @@ _PATH = (
 _SPEC = importlib.util.spec_from_file_location("outbox_revocation_interleavings", _PATH)
 assert _SPEC is not None and _SPEC.loader is not None
 probe = importlib.util.module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = probe
 _SPEC.loader.exec_module(probe)
 
 
