@@ -43,3 +43,8 @@ Use heterogeneous sizes to model a workload mix. The script raises `TypeError` f
 This model is useful for comparing workload scenarios and identifying the scale of payload representation alone. It cannot set a safe concurrency limit. That requires fresh-process experiments against the real route and parser/persistence path, representative payloads and chunking, multiple repetitions, process RSS/PSS plus cgroup memory, worker count, and a measured baseline. A production admission-control decision must also account for fairness, request cancellation/disconnect cleanup, timeouts, and temporary-disk limits if spooling is considered.
 
 No production source or runtime behavior is changed by this research.
+
+## Lifecycle audit clarification
+
+A source-level follow-up is recorded in `ASGI_UPLOAD_MEMORY_LIFECYCLE_AUDIT.md`. The arithmetic above covers only selected parent-process payload representations. The real ingestion path additionally writes a temporary source file, starts a bubblewrap parser child that reads its own source bytes and builds parser structures, returns a bounded JSON response through a temporary output file, then Base64-encodes the parent-held source for SQLite persistence. These domains can overlap and are not included in the arithmetic sum. The worker's 768 MiB `RLIMIT_AS` is a per-worker virtual-address-space ceiling, not measured RSS/PSS or a concurrency budget. A production capacity conclusion requires separate-process server/client experiments that sample the server and parser-worker process tree plus cgroup and temporary-storage metrics.
+
