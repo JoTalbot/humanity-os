@@ -175,6 +175,19 @@ def run_case(*, workers: int = 4, operations: int = 25, timeout: float = 0.02) -
             timeout=normalized_timeout,
         )
 
+    all_accounting_exact = (
+        scan["accounting_exact"]
+        and buckets["accounting_exact"]
+        and buckets.get("audit_exact", False)
+    )
+    benchmark_passed = (
+        all_accounting_exact
+        and scan["other_errors"] == 0
+        and buckets["other_errors"] == 0
+        and scan["successful"] + scan["sqlite_busy"] == scan["attempts"]
+        and buckets["successful"] + buckets["sqlite_busy"] == buckets["attempts"]
+    )
+
     return {
         "environment": {
             "python": platform.python_version(),
@@ -189,11 +202,8 @@ def run_case(*, workers: int = 4, operations: int = 25, timeout: float = 0.02) -
         ],
         "reservation_scan": scan,
         "ttl_bucket": buckets,
-        "all_accounting_exact": (
-            scan["accounting_exact"]
-            and buckets["accounting_exact"]
-            and buckets.get("audit_exact", False)
-        ),
+        "all_accounting_exact": all_accounting_exact,
+        "benchmark_passed": benchmark_passed,
     }
 
 
@@ -205,7 +215,7 @@ def main() -> None:
     args = parser.parse_args()
     result = run_case(workers=args.workers, operations=args.operations, timeout=args.timeout)
     print(json.dumps(result, indent=2))
-    if not result["all_accounting_exact"]:
+    if not result["benchmark_passed"]:
         raise SystemExit(1)
 
 
