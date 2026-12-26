@@ -718,13 +718,16 @@ class DocumentStore:
             and expected_chunk_id == item["chunk_id"]
         )
     def list(
-        self, limit: int = 50, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        self, limit: int = 50, offset: int = 0, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if workspace_id is None:
             return []
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
+        if not 0 <= offset <= 1_000_000:
+            raise ValueError("Document offset must be between 0 and 1,000,000")
         sql = """SELECT id, filename, media_type, content_hash, character_count,
                         chunk_count, status, created_at FROM documents"""
         params: list[object] = []
@@ -741,8 +744,8 @@ class DocumentStore:
                        OR (a.actor_kind = 'human' AND a.actor_id = ?))
             )"""
             params.append(principal_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
+        sql += " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+        params.extend((limit, offset))
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
