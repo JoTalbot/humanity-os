@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 _HEX_256 = re.compile(r"^[0-9a-f]{64}$")
+_MAX_SAFE_INTEGER = (1 << 53) - 1
 
 
 class AttemptState(StrEnum):
@@ -71,7 +72,7 @@ class ClaimEnvelope:
             return False
         return bool(
             type(self.operation_version) is int
-            and self.operation_version > 0
+            and 1 <= self.operation_version <= _MAX_SAFE_INTEGER
             and _HEX_256.fullmatch(self.payload_sha256)
             and _HEX_256.fullmatch(self.claim_token_digest)
         )
