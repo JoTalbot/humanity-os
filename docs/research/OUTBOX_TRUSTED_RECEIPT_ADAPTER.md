@@ -45,12 +45,13 @@ or digest mismatch fails closed. None of these states permits replay.
 ## Results
 
 The standalone probe passes its three built-in scenarios. The focused regression suite
-passes **12 tests**, covering:
+passes **14 tests**, covering:
 
 - valid authenticated receipt and digest derived from persisted bytes;
 - adapter API excludes caller-provided digest arguments;
 - missing operation/receipt;
-- invalid provider authentication tag;
+- invalid and non-ASCII provider authentication tags;
+- a signed receipt with a non-string outcome;
 - wrong operation ID, idempotency key, and scope;
 - validly authenticated receipt claiming the wrong envelope digest;
 - signed but non-canonical receipt body;
