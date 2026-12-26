@@ -627,3 +627,7 @@ def test_document_source_passage_can_be_downloaded_as_safe_markdown(tmp_path):
     assert "const fence=backtick.repeat(Math.max(3,longestBacktick+1));" in script
     assert "window.setTimeout(()=>URL.revokeObjectURL(url),1000);" in script
     assert 'notify("Downloaded passage "+ordinal+" as Markdown.");' in script
+    browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text()
+    assert "async function verifySourcePassageMarkdownDownload()" in browser_audit
+    assert "Source-passage Markdown payload omitted provenance" in browser_audit
+    assert "Source-passage download used the wrong Blob type" in browser_audit
