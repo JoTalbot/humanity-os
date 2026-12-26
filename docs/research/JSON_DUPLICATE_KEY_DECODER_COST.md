@@ -108,3 +108,8 @@ The default benchmark now supplements the five short smoke workloads with two st
 Each result reports deterministic structural metadata: member count, maximum decoded key length in UTF-16 code units, and total decoded key code units. The short `--smoke` path intentionally retains the original five workloads so CI remains bounded; it asserts the metadata fields are present and internally consistent. The full default run reports timings for seven workloads.
 
 These cases are diagnostic stress inputs, not production traffic distributions. They do not establish a safe maximum object width, memory ceiling, or latency SLO. No hard timing threshold is introduced because process-local microbenchmark noise would make such a gate misleading. A controlled RSS/concurrency study and exact-head CI remain separate evidence requirements. The scanner remains research-only and native `JSON.parse` remains the final grammar/value validator.
+
+
+### R315 review follow-up: workload inventory contract
+
+Agent 8's independent review found that the short smoke test did not assert the two default-only stress workloads existed. The benchmark now exposes `--list-workloads`, which emits only deterministic workload metadata and exits before timing loops. A focused pytest checks the exact seven-workload inventory, the 50,000-member wide case, and the 265-code-unit maximum key in the long-prefix case. This protects the R315 workload contract without running the expensive full benchmark or introducing timing thresholds.
