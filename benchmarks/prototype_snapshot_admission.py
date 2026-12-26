@@ -9,7 +9,6 @@ import secrets
 import threading
 from dataclasses import dataclass
 
-
 MAX_RESERVATION_TTL_SECONDS = 900
 
 
