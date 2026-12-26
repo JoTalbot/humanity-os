@@ -164,7 +164,10 @@ def classify_lookup(
         ):
             return Decision("receipt_unverified", False, True, None)
         attestation = evidence.receipt_attestation
-        if receipt_verifier is None or attestation is None:
+        if (
+            not isinstance(attestation, ReceiptAttestation)
+            or not isinstance(receipt_verifier, ReceiptAttestationVerifier)
+        ):
             return Decision("receipt_unverified", False, True, None)
         if (
             attestation.idempotency_key != evidence.persisted_idempotency_key
