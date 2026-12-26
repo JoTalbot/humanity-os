@@ -71,19 +71,19 @@ def test_release_timeout_guard_checks_all_jobs_independently() -> None:
 
 
 def test_release_timeout_guard_rejects_non_string_job_identifiers() -> None:
-    workflow = "jobs:\\n  7:\\n    timeout-minutes: 10\\n"
+    workflow = "jobs:\n  7:\n    timeout-minutes: 10\n"
     with pytest.raises(AssertionError, match="identifiers"):
         _release_job_timeouts(workflow)
 
 
 def test_release_timeout_guard_rejects_unhashable_mapping_keys() -> None:
     workflow = (
-        "jobs:\\n"
-        "  validate:\\n"
-        "    timeout-minutes: 45\\n"
-        "  ? [unhashable, key]\\n"
-        "  :\\n"
-        "    timeout-minutes: 10\\n"
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 45\n"
+        "  ? [unhashable, key]\n"
+        "  :\n"
+        "    timeout-minutes: 10\n"
     )
     with pytest.raises(AssertionError, match="valid YAML"):
         _release_job_timeouts(workflow)
