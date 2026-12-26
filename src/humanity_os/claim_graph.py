@@ -89,6 +89,7 @@ class ClaimGraphStore:
                    LEFT JOIN resource_authorship a
                      ON a.resource_type = 'knowledge' AND a.resource_id = k.id
                     AND a.workspace_id = k.workspace_id
+                    AND a.actor_kind = 'human'
                    WHERE k.id = ? AND k.workspace_id = ?""",
                 (claim.knowledge_id, workspace_id),
             ).fetchone()
