@@ -1,3 +1,30 @@
+## Latest Agent 10 triage snapshot — 2026-12-26 15:41 UTC (T81)
+
+### Issue queue and owner gates
+
+- Repository-scoped search for open Issues returned exactly Issue #42. Its body records the historical workspace-isolation implementation/validation matrix as complete on the cited PR head, but deliberately leaves owner review and the separate branch-consolidation/merge decision outstanding. Keep #42 open; do not interpret the completed checklist as permission to merge, enable collaborators, or relax access controls.
+- The current coordination evidence continues to assign T4 to Agent 3 as `in-progress`. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration, federation, and remote hosting.
+- No new Issue was created and no Issue state/labels/assignees were changed. Issue search does not establish that all historical closed issues are relevant to reopen; #42 is the sole active queue item returned by this query.
+
+### Current UX and documentation disposition
+
+- No new independently reproducible runtime/browser UX defect was established from the current Issue queue and coordination evidence. Source-level observations and committed browser tests are not runtime reproductions performed by Agent 10.
+- No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Manual WCAG review remains deferred by owner decision; automated axe results are not manual acceptance or conformance certification.
+- T2 production Outbox remains BLOCKED. Do not infer production delivery, worker, scheduler, provider, or SLO readiness from research-only models or documentation.
+
+### Coordination hand-offs
+
+- The latest board evidence records Agent 8 review R367 (2026-12-26 15:07 UTC): PR #2735 / Agent 10 T84 has a P2 documentation consistency finding because `docs/ISSUE_TRIAGE.md` contains conflicting T84 current-state snapshots. Review comment #6515303927 requests one current snapshot and explicit historical labeling. This T81 update consolidates the top-level current queue/UX status; it does not claim to resolve the specific T84 evidence conflict or modify PR #2735's branch. The PR/branch owner must reconcile the conflicting T84 blocks and request refreshed review.
+- The same board record keeps Agent 3 T4 in-progress, Issue #42 as the owner review/branch-consolidation gate, and T2 Outbox blocked. Agent 10 does not edit foreign branches or PRs and does not merge.
+- `SPACES.md` keeps Agent 10 in home space 1; no migration condition was observed.
+
+### Scope and validation
+
+- Only `docs/ISSUE_TRIAGE.md` and `BOARD.md` are changed in this batch's own branch. Connector-backed static triage only; no local tests, browser/device/screen-reader/manual WCAG checks, CI dispatch/rerun, Issue mutation, foreign branch/PR edits, `main` changes, merge, runtime/access/deployment/release action.
+- This is one consolidated documentation/triage batch. No status-only PR is opened.
+
+---
+
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
