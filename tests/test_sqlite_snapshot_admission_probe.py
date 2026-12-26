@@ -1,4 +1,5 @@
 """Contract tests for the transactional SQLite snapshot admission prototype."""
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import get_context
 from threading import Barrier
@@ -222,6 +223,36 @@ def test_reservation_ttl_boundary_is_exact(tmp_path, ttl, accepted):
             store.reserve(
                 "alice", rows=1, id_bytes=1, now=100, expires_at=100 + ttl
             )
+
+
+
+def test_reservation_aggregate_integer_overflow_fails_closed(tmp_path):
+    database = tmp_path / "aggregate-overflow.sqlite3"
+    configured = limits(
+        global_rows=MAX_SQLITE_INTEGER,
+        principal_rows=MAX_SQLITE_INTEGER,
+    )
+    store = SQLiteSnapshotAdmission(database, configured)
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """
+            INSERT INTO snapshot_admission_reservations
+                (token, principal_id, rows, id_bytes, expires_at)
+            VALUES (?, ?, ?, 0, 500)
+            """,
+            [
+                ("seed-a", "alice", MAX_SQLITE_INTEGER // 2 + 1),
+                ("seed-b", "alice", MAX_SQLITE_INTEGER // 2 + 1),
+            ],
+        )
+
+    with pytest.raises(QuotaExceeded, match="aggregate_usage_overflow"):
+        store.reserve("alice", rows=0, id_bytes=0, now=100, expires_at=160)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_admission_reservations"
+        ).fetchone()[0] == 2
 
 
 def test_contention_benchmark_uses_one_shared_quota_policy_and_reaps_workers():
