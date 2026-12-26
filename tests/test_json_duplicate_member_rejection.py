@@ -73,3 +73,16 @@ def test_node_accepts_valid_unique_member_documents() -> None:
         timeout=10,
     )
     assert json.loads(completed.stdout)["accepted"] is True
+
+
+def test_benchmark_rejects_case_count_beyond_fixed_corpus() -> None:
+    completed = subprocess.run(
+        ["python", str(PROBE_PATH), "--cases", "7"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        timeout=10,
+    )
+    assert completed.returncode == 2
+    assert "invalid choice: 7" in completed.stderr
