@@ -35,7 +35,7 @@ def _check_resource_limits(raw: str) -> None:
         if in_string:
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == '"':
                 in_string = False
@@ -68,7 +68,7 @@ def main() -> None:
         '{"outer":{"x":1,"x":2}}',
         '[{"a":1},{"b":2}]',
         '{"a":{"b":[1,2,3]}}',
-        '{"\\\\u0061":1,"a":2}',
+        '{"\\u0061":1,"a":2}',
     ][: args.cases]
     accepted = rejected = 0
     for raw in samples:
