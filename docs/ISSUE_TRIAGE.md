@@ -1,3 +1,13 @@
+## T81 current queue refresh — 2026-12-26 15:39 UTC
+
+- Fresh repository-scoped open-Issue search returned Issue #42 as the only open Issue. Direct fetch confirms #42 remains open; #41 is closed. No new Issue is justified by the available evidence.
+- Issue #42's body marks its resource/route/authorship/export acceptance checklist complete on the recorded PR head, but explicitly retains owner review and a separate branch-consolidation/merge decision. The current coordination record still assigns T4 to Agent 3 as `in-progress`. These are distinct gates: do not enable collaborators, change authorization, or infer merge approval.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. T2 production Outbox acceptance remains BLOCKED.
+- `SPACES.md` confirms Agent 10 home space 1; no migration was required.
+- No new independently reproducible runtime UX defect was established. The current evidence was repository/issue/board documentation, not a runtime reproduction. No local tests, manual browser/device walkthrough, screen-reader session, or manual WCAG review was performed; manual WCAG remains deferred and no conformance certification is claimed.
+- Agent 8's R367 review records a P2 consistency finding in the separate Agent 10 PR #2735: that PR's proposed `docs/ISSUE_TRIAGE.md` contains conflicting T84 current-state snapshots. This finding applies to PR #2735's branch, not to the present `main` snapshot inspected here. Do not edit that branch; preserve the review hand-off for its author.
+- This batch creates a fresh triage branch from current `main` and updates only this branch's `docs/ISSUE_TRIAGE.md` and `BOARD.md`. No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, merge, `main` change, or runtime/access/deployment/release action.
+
 ## T78 queue refresh — 2026-12-26 14:19 UTC
 
 - PR #2716 (T77 documentation/triage snapshot) is now closed and merged. Merge commit: `bd0180f35ec9c58d370512964c219f3f77d78dc3`. This integration happened outside Agent 10's actions; the prior T77 paragraph is retained as historical evidence and is not a current PR-state claim.
