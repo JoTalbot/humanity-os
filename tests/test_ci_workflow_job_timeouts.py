@@ -12,7 +12,6 @@ def _ci_job_timeouts(workflow: str) -> dict[str, int]:
     """Parse CI YAML and return every job timeout, failing closed on invalid structure."""
     return workflow_job_timeouts(workflow, "CI")
 
-
 def test_every_ci_job_has_a_finite_bounded_runtime() -> None:
     workflow = CI_WORKFLOW.read_text(encoding="utf-8")
     timeouts = _ci_job_timeouts(workflow)
@@ -24,12 +23,10 @@ def test_every_ci_job_has_a_finite_bounded_runtime() -> None:
             f"got {timeout}"
         )
 
-
 def test_ci_timeout_guard_fails_closed_on_missing_job_timeout() -> None:
     workflow = "jobs:\n  quality:\n    runs-on: ubuntu-latest\n"
     with pytest.raises(AssertionError, match="quality"):
         _ci_job_timeouts(workflow)
-
 
 def test_ci_timeout_guard_checks_each_job_independently() -> None:
     workflow = (
@@ -40,7 +37,6 @@ def test_ci_timeout_guard_checks_each_job_independently() -> None:
         "    timeout-minutes: 15\n"
     )
     assert _ci_job_timeouts(workflow) == {"quality": 20, "browser": 15}
-
 
 def test_ci_timeout_guard_rejects_step_level_timeout_only() -> None:
     workflow = (
@@ -53,12 +49,10 @@ def test_ci_timeout_guard_rejects_step_level_timeout_only() -> None:
     with pytest.raises(AssertionError, match="quality"):
         _ci_job_timeouts(workflow)
 
-
 def test_ci_timeout_guard_rejects_non_integer_timeout() -> None:
     workflow = "jobs:\n  quality:\n    timeout-minutes: unlimited\n"
     with pytest.raises(AssertionError, match="quality"):
         _ci_job_timeouts(workflow)
-
 
 def test_ci_timeout_guard_accepts_quoted_job_names_and_comments() -> None:
     workflow = (
@@ -68,11 +62,9 @@ def test_ci_timeout_guard_accepts_quoted_job_names_and_comments() -> None:
     )
     assert _ci_job_timeouts(workflow) == {"lint:checks": 12}
 
-
 def test_ci_timeout_guard_rejects_malformed_yaml() -> None:
     with pytest.raises(AssertionError, match="valid YAML"):
         _ci_job_timeouts("jobs: [unclosed")
-
 
 def test_ci_timeout_guard_rejects_duplicate_job_keys() -> None:
     workflow = (
@@ -84,7 +76,6 @@ def test_ci_timeout_guard_rejects_duplicate_job_keys() -> None:
     )
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _ci_job_timeouts(workflow)
-
 
 def test_ci_timeout_guard_supports_yaml_merge_keys_and_explicit_overrides() -> None:
     workflow = (
@@ -100,7 +91,6 @@ def test_ci_timeout_guard_supports_yaml_merge_keys_and_explicit_overrides() -> N
     )
     assert _ci_job_timeouts(workflow) == {"quality": 20, "browser": 15}
 
-
 def test_ci_timeout_guard_rejects_duplicate_explicit_keys_with_merge_keys() -> None:
     workflow = (
         "defaults: &job_defaults\n"
@@ -114,18 +104,15 @@ def test_ci_timeout_guard_rejects_duplicate_explicit_keys_with_merge_keys() -> N
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _ci_job_timeouts(workflow)
 
-
 def test_ci_timeout_guard_rejects_non_string_job_identifiers() -> None:
     workflow = "jobs:\n  7:\n    timeout-minutes: 10\n"
     with pytest.raises(AssertionError, match="identifiers"):
         _ci_job_timeouts(workflow)
 
-
 def test_ci_timeout_guard_rejects_empty_job_identifiers() -> None:
     workflow = 'jobs:\n  "":\n    timeout-minutes: 10\n'
     with pytest.raises(AssertionError, match="identifiers"):
         _ci_job_timeouts(workflow)
-
 
 def test_ci_timeout_guard_rejects_unhashable_mapping_keys() -> None:
     workflow = (
@@ -138,7 +125,6 @@ def test_ci_timeout_guard_rejects_unhashable_mapping_keys() -> None:
     )
     with pytest.raises(AssertionError, match="valid YAML"):
         _ci_job_timeouts(workflow)
-
 
 def test_ci_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
     workflow = (
@@ -153,7 +139,6 @@ def test_ci_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
     )
     with pytest.raises(AssertionError, match="valid YAML"):
         _ci_job_timeouts(workflow)
-
 
 
 def test_ci_timeout_guard_rejects_nested_duplicate_mapping_keys() -> None:
