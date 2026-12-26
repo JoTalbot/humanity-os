@@ -38,6 +38,12 @@ class ReceiptStore:
                 scope_fingerprint TEXT NOT NULL,
                 envelope BLOB NOT NULL
             );
+            CREATE TRIGGER operations_no_update BEFORE UPDATE ON operations BEGIN
+                SELECT RAISE(ABORT, 'operation identity is immutable');
+            END;
+            CREATE TRIGGER operations_no_delete BEFORE DELETE ON operations BEGIN
+                SELECT RAISE(ABORT, 'operation identity is immutable');
+            END;
             CREATE TABLE receipts (
                 receipt_id TEXT PRIMARY KEY,
                 body BLOB NOT NULL,
