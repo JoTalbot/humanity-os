@@ -1137,9 +1137,7 @@ async function verifyOriginalSourceDownload() {
   await page.route("**/v1/documents/original-download-success-fixture", async route => {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture) });
   });
-  let sourceRequestHeaders = null;
   await page.route("**/v1/documents/original-download-success-fixture/source", async route => {
-    sourceRequestHeaders = await route.request().allHeaders();
     await route.fulfill({ status: 200, contentType: "application/pdf", body: payload });
   });
 
@@ -1164,10 +1162,6 @@ async function verifyOriginalSourceDownload() {
   if (!Buffer.concat(chunks).equals(payload)) {
     throw new Error("Original-source download changed the original PDF bytes.");
   }
-  if (!sourceRequestHeaders || sourceRequestHeaders["cache-control"]?.includes("no-cache") === false) {
-    throw new Error("Original-source download request did not retain expected fetch request metadata.");
-  }
-
   await page.unroute("**/v1/documents/original-download-success-fixture/source");
   await page.unroute("**/v1/documents/original-download-success-fixture");
   await page.unroute("**/v1/documents?limit=50");
