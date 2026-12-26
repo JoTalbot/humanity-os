@@ -22,6 +22,7 @@ MAX_WORK = 100_000_000
 BETA_QUANTILE_COUNT = 4
 BETA_BISECTION_STEPS = 64
 BETA_FRACTION_MAX_STEPS = 400
+BETA_FRACTION_UPDATES_PER_ITERATION = 2
 
 
 def _beta_fraction(a: float, b: float, x: float) -> float:
@@ -33,7 +34,10 @@ def _beta_fraction(a: float, b: float, x: float) -> float:
         d = tiny
     d = 1.0 / d
     h = d
-    for m in range(1, 201):
+    for m in range(
+        1,
+        BETA_FRACTION_MAX_STEPS // BETA_FRACTION_UPDATES_PER_ITERATION + 1,
+    ):
         m2 = 2 * m
         aa = m * (b - m) * x / ((qam + m2) * (a + m2))
         d = 1.0 + aa * d
