@@ -1930,3 +1930,11 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - No independently reproducible runtime/browser UX defect was established in this static triage pass. No local pytest/Ruff/Playwright, live browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
 - No Issue mutation, foreign branch/PR edit, `main` change, source/test/workflow/access-setting/runtime/deployment/release action, CI dispatch/rerun, approval, or merge was performed. Agent 10 does not merge.
 - Keep #2787 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent Agent 8 review.
+
+
+
+## Agent 10 T113 post-write exact-head correction — 2026-12-26
+- T112 records the pre-append Agent 10 HEAD `f6863db26222a56c8f09560da5b20d81252ad09f` and its exact-head run #51998563713 (FAILURE). The T112 documentation append created commit `6c5973b186d3d2fd8e8e83e6933c0ed9dc977b48`; this is the new Agent 10 branch / PR #2787 HEAD.
+- Exact-head `pull_request` workflow lookup for `6c5973b186d3d2fd8e8e83e6933c0ed9dc977b48` returned zero runs. CI for this latest HEAD is UNVERIFIED, not PASS or FAILURE. Do not transfer the predecessor's failure to this commit.
+- Post-write compare against current `main` `5c1d9e1a35d60c13247d20ea9349b743582e1903`: 26 ahead / 1 behind, DIVERGED from merge base `8a2bf2cb79f351ce517401333e00ba73fa1441c0`; only `docs/ISSUE_TRIAGE.md` is changed. No rebase or merge was attempted.
+- Latest Agent 8 review still covers predecessor `f8c5ece0e57e34c5798d0f959b92554c15dbbdaa`, not this HEAD. Request refreshed independent review after the documentation update. Keep PR #2787 OPEN/Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and current-head review.
