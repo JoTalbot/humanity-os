@@ -81,3 +81,9 @@ def test_release_timeout_guard_checks_all_jobs_independently() -> None:
         "    timeout-minutes: 10\n"
     )
     assert _release_job_timeouts(workflow) == {"validate": 45, "publish": 10}
+
+
+def test_release_timeout_guard_rejects_non_string_job_identifiers() -> None:
+    workflow = "jobs:\n  7:\n    timeout-minutes: 10\n"
+    with pytest.raises(AssertionError, match="identifiers"):
+        _release_job_timeouts(workflow)
