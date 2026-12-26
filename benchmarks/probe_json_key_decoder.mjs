@@ -378,32 +378,44 @@ if (process.argv.includes("--memory")) {
     process.exit(2);
   }
   const input = makeFlat(50000);
-  global.gc();
-  const baseline = process.memoryUsage();
-  let duringScan;
-  assertNoDuplicates(input, hybridDecoder, (snapshot) => { duringScan = snapshot; });
-  global.gc();
-  const afterGc = process.memoryUsage();
-  if (!duringScan || duringScan.object_member_count !== 50000) {
-    throw new Error("memory probe did not observe the 50,000-key root Set");
+  const variants = [
+    ["reference", referenceDecoder],
+    ["manual", decodeJsonString],
+    ["hybrid", hybridDecoder],
+  ];
+  const measurements = [];
+  for (const [name, decoder] of variants) {
+    global.gc();
+    const baseline = process.memoryUsage();
+    let duringScan;
+    assertNoDuplicates(input, decoder, (snapshot) => { duringScan = snapshot; });
+    global.gc();
+    const afterGc = process.memoryUsage();
+    if (!duringScan || duringScan.object_member_count !== 50000) {
+      throw new Error("memory probe did not observe the 50,000-key root Set for " + name);
+    }
+    measurements.push({
+      decoder: name,
+      object_member_count: duringScan.object_member_count,
+      baseline_heap_used_bytes: baseline.heapUsed,
+      during_scan_heap_used_bytes: duringScan.memory.heapUsed,
+      heap_used_delta_bytes: duringScan.memory.heapUsed - baseline.heapUsed,
+      baseline_rss_bytes: baseline.rss,
+      during_scan_rss_bytes: duringScan.memory.rss,
+      rss_delta_bytes: duringScan.memory.rss - baseline.rss,
+      post_scan_gc_heap_used_bytes: afterGc.heapUsed,
+      post_scan_gc_rss_bytes: afterGc.rss,
+    });
   }
   process.stdout.write(JSON.stringify({
-    benchmark: "synthetic JSON duplicate-key retained-key memory snapshot",
+    benchmark: "synthetic JSON duplicate-key retained-key memory comparison",
     node: process.version,
     v8: process.versions.v8,
-    object_member_count: duringScan.object_member_count,
+    object_member_count: 50000,
     json_bytes: Buffer.byteLength(input, "utf8"),
-    decoder: "hybrid",
-    measurement: "single process.memoryUsage snapshot while root Set is live; explicit GC before baseline and after scan",
-    baseline_heap_used_bytes: baseline.heapUsed,
-    during_scan_heap_used_bytes: duringScan.memory.heapUsed,
-    heap_used_delta_bytes: duringScan.memory.heapUsed - baseline.heapUsed,
-    baseline_rss_bytes: baseline.rss,
-    during_scan_rss_bytes: duringScan.memory.rss,
-    rss_delta_bytes: duringScan.memory.rss - baseline.rss,
-    post_scan_gc_heap_used_bytes: afterGc.heapUsed,
-    post_scan_gc_rss_bytes: afterGc.rss,
-    caveat: "single snapshot, not peak RSS, allocator-independent retained size, concurrency result, or production memory bound"
+    measurement: "sequential same-process snapshots while each root Set is live; explicit GC before each baseline and after each scan",
+    variants: measurements,
+    caveat: "three sequential same-process snapshots, not isolated-process comparison, peak RSS, allocator-independent retained size, concurrency result, or production memory bound"
   }, null, 2) + "\n");
   process.exit(0);
 }
