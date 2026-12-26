@@ -1,7 +1,11 @@
 """Regression tests for the OD-010 cgroup mountinfo path decoder."""
 
 import importlib.util
+import json
+import subprocess
+import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 _MODULE_PATH = (
     Path(__file__).resolve().parents[1]
@@ -207,3 +211,87 @@ def test_visible_mount_root_invalidates_other_valid_mount_view(tmp_path):
 
     assert resolved is None
     assert status == "current-process-is-in-visible-cgroup-root-not-a-dedicated-leaf"
+
+
+def test_run_one_success_reports_child_telemetry_and_removes_raw_file(monkeypatch):
+    payload = {
+        "accepted": True,
+        "input_bytes": 7,
+        "canonical_bytes": 7,
+        "sha256": "a" * 64,
+        "peak_rss_bytes": 4096,
+        "peak_rss_raw": 4,
+        "peak_rss_raw_unit": "kibibytes",
+    }
+    observed = {}
+
+    def fake_run(command, **kwargs):
+        raw_path = Path(command[-1])
+        observed["raw_path"] = raw_path
+        observed["raw_bytes"] = raw_path.read_bytes()
+        observed["timeout"] = kwargs["timeout"]
+        return SimpleNamespace(
+            returncode=0, stdout=json.dumps(payload) + "\n", stderr=""
+        )
+
+    monkeypatch.setattr(_MODULE.subprocess, "run", fake_run)
+
+    result = _MODULE.run_one("python", "small-object", b'{"x":1}', repeat=2)
+
+    assert observed["raw_bytes"] == b'{"x":1}'
+    assert observed["timeout"] == 60
+    assert result["accepted"] is True
+    assert result["peak_rss_bytes"] == 4096
+    assert not observed["raw_path"].exists()
+
+
+def test_run_one_timeout_is_a_bounded_rejection_and_cleans_up(monkeypatch):
+    observed = {}
+
+    def fake_run(command, **kwargs):
+        observed["raw_path"] = Path(command[-1])
+        observed["timeout"] = kwargs["timeout"]
+        raise subprocess.TimeoutExpired(command, timeout=kwargs["timeout"])
+
+    monkeypatch.setattr(_MODULE.subprocess, "run", fake_run)
+
+    result = _MODULE.run_one("javascript", "slow-case", b'{"x":1}', repeat=0)
+
+    assert observed["timeout"] == 60
+    assert result["accepted"] is False
+    assert result["error_tail"] == "timeout"
+    assert result["elapsed_ms"] == 60000
+    assert not observed["raw_path"].exists()
+
+
+def test_run_one_nonzero_child_exit_preserves_failure_context(monkeypatch):
+    def fake_run(command, **kwargs):
+        return SimpleNamespace(
+            returncode=2, stdout="", stderr="synthetic parser rejection"
+        )
+
+    monkeypatch.setattr(_MODULE.subprocess, "run", fake_run)
+
+    result = _MODULE.run_one("python", "invalid-case", b"{", repeat=1)
+
+    assert result["accepted"] is False
+    assert result["error_tail"] == "synthetic parser rejection"
+
+
+def test_run_one_broken_start_barrier_does_not_launch_child(monkeypatch):
+    class BrokenBarrier:
+        def wait(self, timeout):
+            raise threading.BrokenBarrierError
+
+    def unexpected_run(*args, **kwargs):
+        raise AssertionError("child must not launch after barrier failure")
+
+    monkeypatch.setattr(_MODULE.subprocess, "run", unexpected_run)
+
+    result = _MODULE.run_one(
+        "python", "barrier-case", b'{"x":1}', repeat=0,
+        start_barrier=BrokenBarrier(),
+    )
+
+    assert result["accepted"] is False
+    assert result["error_tail"] == "concurrency start barrier broken"
