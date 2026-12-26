@@ -776,7 +776,7 @@ $("#answer-form").addEventListener("submit",async event=>{
   notify("Answer generated. Review its source citations.");
  }catch(error){notify(error.message,true);}
 });
-$("#close-source-view").addEventListener("click",()=>{$("#document-source-view").classList.add("hidden");$("#refresh-documents").focus();});
+$("#close-source-view").addEventListener("click",()=>{documentSourceLoadGeneration+=1;clearDocumentSourceViewer();$("#refresh-documents").focus();});
 $("#document-library-query").addEventListener("input",renderDocumentLibrary);
 $("#export-document-library").addEventListener("click",exportDocumentLibraryCsv);
 $("#document-library-type").addEventListener("change",renderDocumentLibrary);
