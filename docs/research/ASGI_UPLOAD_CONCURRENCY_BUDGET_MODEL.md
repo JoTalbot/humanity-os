@@ -36,7 +36,7 @@ Python object/list/allocator overhead; ASGI/Uvicorn and HTTP buffers; reverse-pr
 python benchmarks/model_asgi_upload_concurrency_budget.py --bytes 10485760 10485760 10485760 10485760 --chunk-bytes 65536
 ```
 
-Use heterogeneous sizes to model a workload mix. The script rejects booleans, non-positive values, and an empty workload.
+Use heterogeneous sizes to model a workload mix. The script raises `TypeError` for non-sequence inputs, booleans, and other non-integer types; it raises `ValueError` for empty workloads, non-positive integers, and sizes above the route limit.
 
 ## Interpretation and next evidence gate
 
