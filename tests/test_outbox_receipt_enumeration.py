@@ -137,3 +137,15 @@ def test_extra_page_after_terminal_attestation_is_rejected():
         page(1, None, None, [], total=3, complete=True),
     ])
     assert result.reason == "trailing_page"
+
+
+def test_page_byte_budget_and_receipt_id_length_are_enforced():
+    item = page(0, None, None, ["r1", "r2", "r3"], complete=True)
+    assert verify([item], max_page_bytes=1).reason == "page_byte_limit"
+    assert verify([item], max_receipt_id_chars=1).reason == "invalid_receipt_id"
+
+
+def test_non_json_page_values_fail_closed():
+    item = page(0, None, None, ["r1", "r2", "r3"], complete=True)
+    item["receipt_ids"] = [object()]
+    assert verify([item]).reason == "page_encoding"
