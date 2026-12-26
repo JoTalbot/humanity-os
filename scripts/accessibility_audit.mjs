@@ -1128,9 +1128,20 @@ async function verifyNotesLocalSorting() {
   await sort.selectOption("recent");
   values = await titles();
   if (values[0] !== "Zulu note" || values[1] !== "Alpha note" || values[2] !== "Beta note") throw new Error("Resetting Notes sort did not preserve server order.");
-  if (captured.length !== 1) throw new Error("Changing Notes sort issued additional network requests.");
+  const kindFilter = page.locator("#note-kind-filter");
+  await kindFilter.selectOption("claim");
+  values = await titles();
+  if (values.length !== 1 || values[0] !== "Alpha note") throw new Error("Notes kind filter did not isolate Claim records.");
+  if (await page.locator("#notes-kind-count").textContent() !== "Showing 1 of 3 loaded notes") throw new Error("Notes kind filter count did not distinguish visible and loaded records.");
+  await kindFilter.selectOption("observation");
+  values = await titles();
+  if (values.length !== 1 || values[0] !== "Beta note") throw new Error("Notes kind filter did not isolate Observation records.");
+  await kindFilter.selectOption("all");
+  values = await titles();
+  if (values[0] !== "Zulu note" || values[1] !== "Alpha note" || values[2] !== "Beta note") throw new Error("Clearing Notes kind filter did not restore all records in current sort order.");
+  if (captured.length !== 1) throw new Error("Changing Notes sort or kind filter issued additional network requests.");
   await page.unroute("**/v1/knowledge?*");
-  console.log("Browser Notes sort regression passed: title ascending/descending, kind order, recent-order reset, and local-only sorting.");
+  console.log("Browser Notes sort/filter regression passed: title and kind sort, local kind filtering, visible/loaded count, reset, and no extra API requests.");
 }
 
 async function verifyNotesBulkExport() {

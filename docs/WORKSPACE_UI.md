@@ -150,3 +150,8 @@ The source viewer offers **Download extracted text** when indexed chunks are ava
 ## Sorting the current Notes page
 
 The Notes list can be sorted locally by title (A–Z or Z–A) or knowledge kind while preserving the default recent-first server order as the reset option. Sorting only rearranges the current page of up to 30 records already returned for the active search; it does not fetch more records, alter the cursor, change the server's search/ranking semantics, or claim to sort the complete workspace. Changing workspaces clears the rendered page and resets sorting to recent order. The browser regression verifies each order and confirms that sort changes issue no additional API requests.
+
+
+## Filtering Notes by knowledge kind
+
+The Notes list can be filtered locally by knowledge kind (Claim, Concept, Procedure, Observation, Hypothesis, Question, Dataset, or Document). The filter applies only to the current page of up to 30 records already loaded for the active search; it does not fetch additional records, change server-side search or pagination, or alter stored visibility. A live count distinguishes visible matches from loaded records. Clearing the filter restores the current page, and changing workspaces resets the filter to All kinds. Browser regression checks multiple kinds, visible/loaded counts, reset behavior, and that filtering issues no additional API request.
