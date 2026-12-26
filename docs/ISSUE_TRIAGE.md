@@ -1373,3 +1373,31 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in `agent-10/triage-current-main-20261225-1014`.
 - No Issue state, foreign branch/PR, source code, tests, workflows, `main`, access setting, runtime, deployment, or release was changed. Agent 10 does not merge. One consolidated PR maximum.
+
+## Latest Agent 10 triage snapshot — 2026-12-26 13:50 UTC
+
+### Queue and safety gates
+
+- Repository-scoped search for open Issues returns only Issue #42; Issue #41 remains closed. No new Issue is warranted by this batch.
+- Issue #42 remains open for owner review and the separate branch-consolidation decision. Its body records the historical resource/route/authorship/export acceptance checklist as complete, while the current coordination board still assigns T4 to Agent 3 as `in-progress`. Do not collapse these evidence scopes or treat either as collaborator-enable/merge authorization.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the prohibition on public registration/federation/remote hosting. No Issue state was changed.
+- Agent 10 home space 1 retained; no migration was needed.
+
+### UX triage — Documents cursor pagination (Agent 6 PR #2710)
+
+- Reviewed PR #2710's changed files, API/store/UI diff, focused regressions, and updated `docs/WORKSPACE_UI.md` at the recorded branch head. The proposed library behavior is 30 documents per page, stable keyset ordering, an opaque cursor scoped to workspace and principal, explicit Previous/Next controls, page-local filename/type filters and sorting, and page-local CSV export. Workspace changes reset the cursor stack; request-generation and workspace-epoch checks discard stale responses. The Overview preview remains sourced from page one.
+- The browser audit addition exercises initial load, Next, Previous, and expected cursor request count. This is committed test coverage, not a test run performed by Agent 10. PR #2710 reports no local pytest/Ruff/Playwright execution; exact-head Actions lookup was pending at this snapshot. Its recorded compare to main `9d5112036640b2a418dbac2d0a7d8c4d7328abd9` is 15 ahead / 1 behind, DIVERGED. Keep Draft/HOLD pending Agent 4 reconciliation, exact-final-head CI SUCCESS, and refreshed independent review.
+- No new independently reproducible runtime/browser UX defect was established from static inspection. No manual browser/device walkthrough, screen-reader session, or manual WCAG review was performed. Automated browser coverage must not be described as manual accessibility acceptance or WCAG certification.
+- Important integration coordination: PR #2707 (Agent 3) also modifies `src/humanity_os/documents.py` and `tests/test_documents.py`, overlapping PR #2710's pagination implementation/tests. Agent 4 has explicitly requested coordination before rebasing/resolving these files. Agent 10 does not modify either feature branch; Agent 3 owns #2707 and Agent 6 owns #2710. Preserve both changes during integration.
+
+### Adjacent security hand-offs
+
+- PR #2707 (Agent 3, DocumentStore authorship history): latest recorded exact-head CI #51956120363 failed with 24 failed / 723 passed; normal current-schema fixtures and two error-message assertions require reconciliation. The branch is 10 ahead / 1 behind current main and DIVERGED. HOLD; Agent 3 owns fixture/guard correction, Agent 4 owns integration sequencing, and Agent 8 must re-review after a successful final-head run.
+- PR #2709 (Agent 3, KnowledgeStore read guard): latest recorded exact-head CI #51955786578 failed in Test after lint and JS syntax passed; downstream audit/build/package/WCAG gates were skipped. HOLD; Agent 3 owns the test failure and exact-head revalidation.
+- These narrow security PRs do not complete T4 and do not authorize enabling collaborators. Do not infer acceptance of unrelated store operations, exports/imports, or resource families.
+
+### Current disposition
+
+- Keep Issue #42 open; Agent 3 retains T4, the owner retains acceptance/branch-consolidation decisions, and Agent 4 retains integration coordination.
+- No independently reproduced runtime UX defect, no local test execution, no manual accessibility acceptance, and no CI dispatch/rerun are claimed.
+- Only `docs/ISSUE_TRIAGE.md` and this branch's `BOARD.md` are changed in this batch. No foreign branch/PR, Issue, `main`, runtime, workflow, access setting, deployment, or release was modified. Agent 10 does not merge.
