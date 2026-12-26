@@ -5,8 +5,12 @@ Synthetic, dependency-free policy probe. It never contacts a provider or product
 from __future__ import annotations
 
 import argparse
+import re
 from dataclasses import dataclass
 from enum import StrEnum
+
+
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
 class Consistency(StrEnum):
@@ -19,7 +23,12 @@ class Consistency(StrEnum):
 class LookupEvidence:
     result: str
     authenticated: bool
-    scope_matches: bool
+    persisted_idempotency_key: str | None
+    queried_idempotency_key: str | None
+    persisted_scope_fingerprint: str | None
+    lookup_scope_fingerprint: str | None
+    expected_envelope_digest: str | None
+    observed_receipt_digest: str | None
     consistency: Consistency
     age_lower_bound_seconds: int
     age_upper_bound_seconds: int
@@ -43,6 +52,11 @@ def _require_duration(name: str, value: int) -> None:
         raise TypeError(f"{name} must be an integer")
     if value < 0:
         raise ValueError(f"{name} cannot be negative")
+
+
+def _valid_sha256_digest(value: object) -> bool:
+    """Accept only the lowercase 64-hex representation used by this probe."""
+    return isinstance(value, str) and _SHA256_RE.fullmatch(value) is not None
 
 
 def classify_lookup(evidence: LookupEvidence) -> Decision:
@@ -69,17 +83,33 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         if evidence.minimum_receipt_retention_seconds == 0:
             raise ValueError("minimum receipt retention must be positive")
 
-    if not isinstance(evidence.authenticated, bool) or not isinstance(evidence.scope_matches, bool):
-        raise TypeError("authentication and scope evidence must be booleans")
+    if not isinstance(evidence.authenticated, bool):
+        raise TypeError("authentication evidence must be a boolean")
     if not evidence.authenticated:
         return Decision("lookup_unauthenticated", False, True, None)
-    if not evidence.scope_matches:
+
+    # Bind the lookup to the persisted operation using explicit identity evidence.
+    key_values = (evidence.persisted_idempotency_key, evidence.queried_idempotency_key)
+    if any(not isinstance(value, str) or not value for value in key_values):
+        return Decision("lookup_key_unbound", False, True, None)
+    if evidence.persisted_idempotency_key != evidence.queried_idempotency_key:
+        return Decision("lookup_key_mismatch", False, True, None)
+
+    scope_values = (evidence.persisted_scope_fingerprint, evidence.lookup_scope_fingerprint)
+    if any(not isinstance(value, str) or not value for value in scope_values):
+        return Decision("lookup_scope_unbound", False, True, None)
+    if evidence.persisted_scope_fingerprint != evidence.lookup_scope_fingerprint:
         return Decision("lookup_scope_mismatch", False, True, None)
 
-    # Positive receipt evidence is independent of the consistency guarantees
-    # needed to interpret a negative lookup. Authenticate and scope-check first,
-    # then reconcile a positive result before inspecting negative consistency.
+    # Positive receipt evidence is independent of negative-lookup consistency.
+    # The values above are model inputs, not proof of trusted adapter provenance.
     if evidence.result == "exact_receipt":
+        expected = evidence.expected_envelope_digest
+        observed = evidence.observed_receipt_digest
+        if not _valid_sha256_digest(expected) or not _valid_sha256_digest(observed):
+            return Decision("receipt_digest_unverified", False, True, None)
+        if expected != observed:
+            return Decision("receipt_digest_mismatch", False, True, None)
         return Decision("delivered_reconciled", False, False, None)
     if evidence.result == "conflicting_receipt":
         return Decision("receipt_conflict", False, True, None)
@@ -94,10 +124,7 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         return Decision("negative_not_authoritative", False, True, None)
     if evidence.consistency is Consistency.UNKNOWN:
         return Decision("negative_not_authoritative", False, True, None)
-    if (
-        evidence.consistency is Consistency.LINEARIZABLE
-        and evidence.max_replication_lag_seconds != 0
-    ):
+    if evidence.consistency is Consistency.LINEARIZABLE and evidence.max_replication_lag_seconds != 0:
         raise ValueError("linearizable lookup cannot declare replication lag")
 
     if evidence.minimum_receipt_retention_seconds is None:
@@ -111,77 +138,35 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
     )
     if evidence.age_lower_bound_seconds < finality_horizon:
         return Decision("negative_not_final", False, True, finality_horizon)
-
-    if (
-        evidence.age_upper_bound_seconds
-        >= evidence.minimum_receipt_retention_seconds
-    ):
+    if evidence.age_upper_bound_seconds >= evidence.minimum_receipt_retention_seconds:
         return Decision("negative_after_retention", False, True, finality_horizon)
-
     return Decision("proven_not_applied", True, False, finality_horizon)
 
 
 def run_scenarios() -> None:
     base = LookupEvidence(
-        result="not_found",
-        authenticated=True,
-        scope_matches=True,
-        consistency=Consistency.BOUNDED_STALENESS,
-        age_lower_bound_seconds=20,
-        age_upper_bound_seconds=25,
-        max_inflight_commit_delay_seconds=5,
-        max_replication_lag_seconds=7,
-        clock_uncertainty_seconds=2,
-        safety_margin_seconds=3,
-        minimum_receipt_retention_seconds=100,
+        result="not_found", authenticated=True,
+        persisted_idempotency_key="idem-001", queried_idempotency_key="idem-001",
+        persisted_scope_fingerprint="sha256:scope-a", lookup_scope_fingerprint="sha256:scope-a",
+        expected_envelope_digest=None, observed_receipt_digest=None,
+        consistency=Consistency.BOUNDED_STALENESS, age_lower_bound_seconds=20,
+        age_upper_bound_seconds=25, max_inflight_commit_delay_seconds=5,
+        max_replication_lag_seconds=7, clock_uncertainty_seconds=2,
+        safety_margin_seconds=3, minimum_receipt_retention_seconds=100,
     )
     assert classify_lookup(base).state == "proven_not_applied"
     assert classify_lookup(base).may_replay_same_key
-
-    assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "age_lower_bound_seconds": 16,
-            "age_upper_bound_seconds": 25,
-        })
-    ).state == "negative_not_final"
-    assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "age_lower_bound_seconds": 20,
-            "age_upper_bound_seconds": 100,
-        })
-    ).state == "negative_after_retention"
-    assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "consistency": Consistency.UNKNOWN,
-        })
-    ).state == "negative_not_authoritative"
-    assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "minimum_receipt_retention_seconds": None,
-        })
-    ).state == "receipt_retention_unknown"
-    assert classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "result": "exact_receipt",
-        })
-    ).state == "delivered_reconciled"
-    assert not classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "result": "conflicting_receipt",
-        })
-    ).may_replay_same_key
-    assert not classify_lookup(
-        LookupEvidence(**{
-            **base.__dict__,
-            "result": "unavailable",
-        })
-    ).may_replay_same_key
+    assert classify_lookup(LookupEvidence(**{**base.__dict__, "age_lower_bound_seconds": 16})).state == "negative_not_final"
+    assert classify_lookup(LookupEvidence(**{**base.__dict__, "age_upper_bound_seconds": 100})).state == "negative_after_retention"
+    assert classify_lookup(LookupEvidence(**{**base.__dict__, "consistency": Consistency.UNKNOWN})).state == "negative_not_authoritative"
+    assert classify_lookup(LookupEvidence(**{**base.__dict__, "minimum_receipt_retention_seconds": None})).state == "receipt_retention_unknown"
+    digest = "a" * 64
+    exact = LookupEvidence(**{**base.__dict__, "result": "exact_receipt", "expected_envelope_digest": digest, "observed_receipt_digest": digest})
+    assert classify_lookup(exact).state == "delivered_reconciled"
+    assert classify_lookup(LookupEvidence(**{**exact.__dict__, "observed_receipt_digest": "b" * 64})).state == "receipt_digest_mismatch"
+    assert classify_lookup(LookupEvidence(**{**exact.__dict__, "observed_receipt_digest": None})).state == "receipt_digest_unverified"
+    assert not classify_lookup(LookupEvidence(**{**base.__dict__, "result": "conflicting_receipt"})).may_replay_same_key
+    assert not classify_lookup(LookupEvidence(**{**base.__dict__, "result": "unavailable"})).may_replay_same_key
 
 
 def main() -> None:
