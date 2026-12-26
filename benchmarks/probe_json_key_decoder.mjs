@@ -398,8 +398,8 @@ if (process.argv.includes("--memory-timeout-probe")) {
   process.stdout.write(JSON.stringify({
     timeout_ms: 25,
     error_code: child.error.code,
-    terminated: child.status !== 0,
-  }) + "\\n");
+    terminated: child.status === null && child.signal === "SIGTERM",
+  }) + "\n");
   process.exit(0);
 }
 if (memoryWorker) {
