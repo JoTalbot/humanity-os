@@ -14,6 +14,8 @@ from benchmarks.probe_outbox_negative_lookup_finality import (
 def evidence() -> LookupEvidence:
     return LookupEvidence(
         result="not_found",
+        authenticated=True,
+        scope_matches=True,
         consistency=Consistency.BOUNDED_STALENESS,
         age_lower_bound_seconds=20,
         age_upper_bound_seconds=25,
@@ -112,3 +114,26 @@ def test_invalid_bounds_and_durations_are_rejected(
 ) -> None:
     with pytest.raises(error):
         classify_lookup(LookupEvidence(**{**evidence.__dict__, field: value}))
+
+def test_unauthenticated_lookup_never_authorizes_replay(evidence: LookupEvidence) -> None:
+    decision = classify_lookup(
+        LookupEvidence(**{**evidence.__dict__, "authenticated": False})
+    )
+    assert decision.state == "lookup_unauthenticated"
+    assert not decision.may_replay_same_key
+
+
+def test_wrong_provider_scope_never_authorizes_replay(evidence: LookupEvidence) -> None:
+    decision = classify_lookup(
+        LookupEvidence(**{**evidence.__dict__, "scope_matches": False})
+    )
+    assert decision.state == "lookup_scope_mismatch"
+    assert not decision.may_replay_same_key
+
+
+def test_unknown_consistency_value_fails_closed(evidence: LookupEvidence) -> None:
+    decision = classify_lookup(
+        LookupEvidence(**{**evidence.__dict__, "consistency": "linearizable"})
+    )
+    assert decision.state == "negative_not_authoritative"
+    assert not decision.may_replay_same_key
