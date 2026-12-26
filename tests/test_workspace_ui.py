@@ -487,6 +487,6 @@ def test_document_library_filters_loaded_documents_by_filename_and_type(tmp_path
     assert 'id="document-library-count"' in html
     assert "function renderDocumentLibrary()" in script
     assert "documentLibraryItems.filter" in script
-    assert '#document-library-query').addEventListener("input"' in script
-    assert '#document-library-type').addEventListener("change"' in script
+    assert '$("#document-library-query").addEventListener("input"' in script
+    assert '$("#document-library-type").addEventListener("change"' in script
     assert "up to 50 most recent" in script
