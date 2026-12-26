@@ -2673,3 +2673,13 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the exclusions for public registration/federation/remote hosting. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
 - No independently reproducible runtime/browser UX defect was established from the current Issue/PR evidence. No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed. `SPACES.md` retains Agent 10 home space 1; no migration trigger was observed.
 - No Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release changes, CI dispatch/rerun, approval, or merge was performed.
+
+
+## Agent 10 T163 — exact-head Ruff failure diagnosis — 2026-12-26 23:27 UTC
+
+- Current PR #2794 HEAD before this note: `3642f5a2c7f6425206a1e54fe80166aa4d9c60ab`. Exact-head `pull_request` run **#52024725320** completed **FAILURE** in quality job **#160856963029** at Ruff `Lint`; job logs report **24 findings** across benchmark/prototype paths, including import ordering and other lint rules. The logged findings do not name `docs/ISSUE_TRIAGE.md`; no triage-doc lint defect is established.
+- JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-install smoke, and automated WCAG browser audit were skipped after lint failed. This is not full validation. The base/main run's prior Ruff failure was already recorded in T160; this exact-head failure confirms the gate remains red, not that the docs change caused it.
+- Agent 10 will not modify Agent 5/other agents' benchmark or prototype files to clear repository-wide lint. Remediation and ownership stay with the relevant feature agents/Agent 4 integration.
+- The exact-head review record remains COMMENT-only and covers predecessor HEAD `36b45add86c97f7dfe5fc6078e20bd48605cbf73`; refreshed review on `3642f5a...` is still required. Keep #2794 OPEN/Draft/HOLD pending full exact-final-head CI SUCCESS, refreshed independent review, and Agent 4 integration.
+- `BOARD.md` remains untouched: the verified open editors are #2727, #2730, #2792, and #2793. No separate status/journal PR. Issue #42 remains OPEN for owner review/branch consolidation. No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no accessibility certification is claimed.
+- No CI dispatch/rerun, Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, approval, or merge was performed.
