@@ -1045,7 +1045,7 @@ async function verifyAgentRunFilters() {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
   });
   await page.locator("#refresh-agents").click();
-  await page.locator("#agent-runs").getByText("documents.context", { exact: false }).waitFor();
+  await page.locator("#agent-runs").getByText("run-filter-101", { exact: false }).waitFor();
   const initialRequests = runRequests;
   if (initialRequests !== 1) throw new Error("Refreshing agent runs did not issue exactly one request.");
   const query = page.locator("#agent-run-query");
