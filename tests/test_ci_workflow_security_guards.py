@@ -124,7 +124,7 @@ def _permissions_are_read_only(workflow: str) -> bool:
             if indent <= parent_indent:
                 break
             if indent != parent_indent + 2 or not re.fullmatch(
-                rf" {{{parent_indent + 2}}}[a-z][a-z0-9-]*:\s*(?:read|none)\s*(?:#.*)?",
+                " " * (parent_indent + 2) + r"[a-z][a-z0-9-]*:\s*(?:read|none)\s*(?:#.*)?",
                 candidate,
             ):
                 return False
