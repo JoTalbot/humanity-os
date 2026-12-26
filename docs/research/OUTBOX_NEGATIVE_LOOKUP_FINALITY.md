@@ -24,12 +24,12 @@ The conservative finality horizon is:
 
 `H_final = D_commit + L_replica + U_clock + M_safety`
 
-A negative lookup can prove non-acceptance only when the lookup is authenticated, bound to the exact provider/account/region/endpoint/side-effect namespace, has a recognized consistency contract, and **both** timing conditions hold:
+A negative lookup can prove non-acceptance only when the lookup is authenticated, explicitly bound to the persisted idempotency key and exact provider/account/region/endpoint/side-effect namespace, has a recognized consistency contract, and **both** timing conditions hold:
 
 1. `age_lower >= H_final`: every request that could still commit, and every committed receipt that could still be hidden by bounded lag, must now be observable.
 2. `age_upper < T_receipt_min`: an accepted receipt cannot already have expired and disappeared from lookup.
 
-If authentication or scope cannot be proven, the consistency value is unknown, or either timing condition fails, the result remains ambiguous. An unknown/unbounded consistency model or undocumented receipt retention cannot authorize replay. A linearizable lookup has `L_replica = 0`, but it still needs a bound on in-flight request commit delay.
+If authentication, key identity, or scope cannot be proven, the consistency value is unknown, or either timing condition fails, the result remains ambiguous. A boolean such as `scope_matches=true` is not sufficient evidence: the model compares the persisted operation key and scope fingerprint with the key and scope used by the lookup. An unknown/unbounded consistency model or undocumented receipt retention cannot authorize replay. A linearizable lookup has `L_replica = 0`, but it still needs a bound on in-flight request commit delay.
 
 Only the `proven_not_applied` state permits a retry with the **same persisted idempotency key**. It never permits minting a new key.
 
@@ -53,7 +53,7 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 | Exact receipt without trusted digest provenance | `receipt_unverified` / `receipt_digest_match_unverified` | No |
 | Conflicting receipt in authenticated exact scope | `receipt_conflict` | No |
 | Lookup unavailable | `lookup_unavailable` | No |
-| Lookup unauthenticated or wrong provider scope | `lookup_unauthenticated` / `lookup_scope_mismatch` | No |
+| Lookup unauthenticated, key unbound/mismatched, or scope unbound/mismatched | `lookup_unauthenticated` / `lookup_key_unbound` / `lookup_key_mismatch` / `lookup_scope_unbound` / `lookup_scope_mismatch` | No |
 | Negative lookup, consistency unknown | `negative_not_authoritative` | No |
 | Negative lookup before finality horizon | `negative_not_final` | No |
 | Negative lookup at/after possible receipt expiry | `negative_after_retention` | No |
@@ -62,10 +62,11 @@ This ordering prevents missing or irrelevant negative-lookup metadata from hidin
 
 ## Acceptance scenarios
 
-The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; conflicting/unavailable lookup results; exact receipt with missing, malformed, mismatching, and caller-controlled matching digests; exact receipt with unknown consistency and absent retention; unauthenticated and wrong-scope lookups; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
+The focused regression suite covers: finality at the exact lower-bound threshold; a lower-bound just before that threshold; upper-bound crossing of receipt expiry; unknown consistency; missing receipt-retention guarantee; conflicting/unavailable lookup results; exact receipt with missing, malformed, mismatching, and caller-controlled matching digests; exact receipt with unknown consistency and absent retention; unauthenticated, missing/mismatched idempotency-key bindings, missing/mismatched scope fingerprints, and positive receipts with mismatched key bindings; invalid consistency values; invalid age intervals; negative durations; booleans masquerading as integers; and inconsistent linearizable/replication declarations.
 
 ## Limitations
 
+- The identity, authentication, fingerprint, and digest fields are caller-supplied model inputs. Equality checks do not establish trusted adapter provenance, prove that a real lookup occurred, or authenticate a provider receipt.
 - This probe deliberately does not establish digest provenance. The two digest fields are ordinary caller-supplied values; equal values can be fabricated and therefore produce only `receipt_digest_match_unverified`, never `delivered_reconciled`. A future trusted adapter must independently load the immutable persisted envelope, authenticate and exact-scope-check the receipt, derive both digests from the actual bytes, and pass a provenance-bearing result that callers cannot construct directly.
 - This is a policy model, not proof that any provider publishes the required bounds.
 - `D_commit`, `L_replica`, clock uncertainty, and minimum receipt visibility must be documented and independently verified for the exact provider, account, region, endpoint, and side-effect type.
