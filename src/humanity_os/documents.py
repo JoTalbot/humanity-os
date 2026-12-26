@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import json
 import re
@@ -717,35 +718,94 @@ class DocumentStore:
             and source.get("citation_id") == expected_citation_id
             and expected_chunk_id == item["chunk_id"]
         )
-    def list(
-        self, limit: int = 50, *, workspace_id: str = OWNER_WORKSPACE_ID,
+    @staticmethod
+    def _encode_list_cursor(
+        created_at: str, record_id: str, *, workspace_id: str,
+        principal_id: str | None,
+    ) -> str:
+        payload = json.dumps(
+            {"v": 1, "created_at": created_at, "record_id": record_id,
+             "workspace_id": workspace_id, "principal_id": principal_id},
+            sort_keys=True, separators=(",", ":"),
+        ).encode("utf-8")
+        return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+    @staticmethod
+    def _decode_list_cursor(
+        cursor: str, *, workspace_id: str, principal_id: str | None,
+    ) -> tuple[str, str]:
+        try:
+            if not cursor or len(cursor) > 1024:
+                raise ValueError
+            padded = cursor + "=" * (-len(cursor) % 4)
+            payload = json.loads(
+                base64.b64decode(padded, altchars=b"-_", validate=True).decode("utf-8")
+            )
+            if (
+                not isinstance(payload, dict) or payload.get("v") != 1
+                or payload.get("workspace_id") != workspace_id
+                or payload.get("principal_id") != principal_id
+                or not isinstance(payload.get("created_at"), str)
+                or not payload["created_at"]
+                or not isinstance(payload.get("record_id"), str)
+                or not payload["record_id"]
+            ):
+                raise ValueError
+            return payload["created_at"], payload["record_id"]
+        except (ValueError, TypeError, UnicodeDecodeError, binascii.Error, json.JSONDecodeError) as exc:
+            raise ValueError("Invalid document pagination cursor") from exc
+
+    def list_page(
+        self, limit: int = 30, cursor: str | None = None, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
-    ) -> list[dict]:
+    ) -> dict:
         if workspace_id is None:
-            return []
+            return {"items": [], "next_cursor": None}
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
         sql = """SELECT id, filename, media_type, content_hash, character_count,
                         chunk_count, status, created_at FROM documents"""
-        params: list[object] = []
-        sql += " WHERE workspace_id = ?"
-        params.append(workspace_id)
+        clauses = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
+        if cursor is not None:
+            created_at, record_id = self._decode_list_cursor(
+                cursor, workspace_id=workspace_id, principal_id=principal_id,
+            )
+            clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
+            params.extend((created_at, created_at, record_id))
+        sql += " WHERE " + " AND ".join(clauses)
         with self._connect() as connection:
             has_authorship = self._has_authorship_registry(connection, principal_id)
-        if has_authorship:
-            sql += """ AND EXISTS (
-                SELECT 1 FROM resource_authorship a
-                WHERE a.resource_type = 'documents' AND a.resource_id = documents.id
-                  AND a.workspace_id = documents.workspace_id
-                  AND (a.visibility != 'personal_private'
-                       OR (a.actor_kind = 'human' AND a.actor_id = ?))
-            )"""
-            params.append(principal_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
-        with self._connect() as connection:
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = documents.id
+                      AND a.workspace_id = documents.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.append(principal_id)
+            sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+            params.append(limit + 1)
             rows = connection.execute(sql, params).fetchall()
-        return [dict(row) for row in rows]
+        has_more = len(rows) > limit
+        items = [dict(row) for row in rows[:limit]]
+        next_cursor = (
+            self._encode_list_cursor(
+                items[-1]["created_at"], items[-1]["id"],
+                workspace_id=workspace_id, principal_id=principal_id,
+            ) if has_more and items else None
+        )
+        return {"items": items, "next_cursor": next_cursor}
+
+    def list(
+        self, limit: int = 50, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> list[dict]:
+        return self.list_page(
+            limit=limit, workspace_id=workspace_id, principal_id=principal_id,
+        )["items"]
 
     def search(
         self, query: str, limit: int = 20, *, workspace_id: str = OWNER_WORKSPACE_ID,
