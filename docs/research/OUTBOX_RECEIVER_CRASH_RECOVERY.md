@@ -18,7 +18,7 @@ A receiver may durably commit an idempotent side effect while the sender crashes
 6. Repeated reconciliation is a no-op. Reusing the key with another payload is rejected.
 7. Missing receiver evidence or unavailable lookup leaves the operation `unknown`; neither condition returns it to `pending`.
 
-The sender event table rejects UPDATE and DELETE. The probe asserts full durable operation/event snapshots and SQLite integrity.
+The sender event table and receiver receipt table both reject UPDATE and DELETE. This models immutable receiver evidence: a later reconciliation must not be able to trust a receipt whose key, digest, or receipt value can be rewritten or removed. Focused regressions attempt both mutations and verify the original receipt plus `PRAGMA integrity_check`. The probe asserts full durable operation/event snapshots and SQLite integrity.
 
 ## What this establishes
 
