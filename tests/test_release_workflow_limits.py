@@ -1,39 +1,71 @@
 """Regression tests for bounded GitHub Release workflow job runtimes."""
 
+from pathlib import Path
 
-RELEASE_WORKFLOW = __file__.replace(
-    "/tests/test_release_workflow_limits.py", "/.github/workflows/release.yml"
-)
+import pytest
 
+from workflow_job_timeouts import workflow_job_timeouts
 
-def _job_timeout(workflow: str, job_name: str) -> int:
-    lines = workflow.splitlines()
-    header = f"  {job_name}:"
-    in_job = False
-
-    for line in lines:
-        if line == header:
-            in_job = True
-            continue
-        if in_job and line.startswith("  ") and not line.startswith("    ") and line.endswith(":"):
-            break
-        if in_job and line.startswith("    timeout-minutes: "):
-            value = line.partition(":")[2].strip()
-            assert value.isdecimal(), f"release {job_name!r} timeout must be an integer"
-            return int(value)
-
-    raise AssertionError(f"release workflow is missing a finite timeout for {job_name!r}")
+RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
-def test_release_validation_has_a_finite_runtime_bound() -> None:
-    with open(RELEASE_WORKFLOW, encoding="utf-8") as workflow_file:
-        workflow = workflow_file.read()
-    timeout = _job_timeout(workflow, "validate")
-    assert 1 <= timeout <= 45
+def _release_job_timeouts(workflow: str) -> dict[str, int]:
+    """Parse Release YAML and return every job timeout, failing closed on invalid structure."""
+    return workflow_job_timeouts(workflow, "Release")
 
 
-def test_release_publication_has_a_short_runtime_bound() -> None:
-    with open(RELEASE_WORKFLOW, encoding="utf-8") as workflow_file:
-        workflow = workflow_file.read()
-    timeout = _job_timeout(workflow, "publish")
-    assert 1 <= timeout <= 10
+def test_every_release_job_has_a_finite_bounded_runtime() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    timeouts = _release_job_timeouts(workflow)
+
+    assert timeouts
+    for job_name, timeout in timeouts.items():
+        assert 1 <= timeout <= 45, (
+            f"Release job {job_name!r} timeout must be between 1 and 45 minutes; "
+            f"got {timeout}"
+        )
+
+
+def test_release_publication_keeps_its_short_runtime_bound() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    timeouts = _release_job_timeouts(workflow)
+    assert timeouts["publish"] <= 10
+
+
+def test_release_timeout_guard_rejects_missing_job_timeout() -> None:
+    workflow = "jobs:\\n  validate:\\n    runs-on: ubuntu-latest\\n"
+    with pytest.raises(AssertionError, match="validate"):
+        _release_job_timeouts(workflow)
+
+
+def test_release_timeout_guard_rejects_non_integer_and_boolean_timeouts() -> None:
+    for timeout in ("unlimited", "true"):
+        workflow = f"jobs:\\n  validate:\\n    timeout-minutes: {timeout}\\n"
+        with pytest.raises(AssertionError, match="validate"):
+            _release_job_timeouts(workflow)
+
+
+def test_release_timeout_guard_rejects_malformed_yaml_and_duplicate_job_keys() -> None:
+    with pytest.raises(AssertionError, match="valid YAML"):
+        _release_job_timeouts("jobs: [unclosed")
+
+    duplicate_jobs = (
+        "jobs:\\n"
+        "  validate:\\n"
+        "    timeout-minutes: 45\\n"
+        "  validate:\\n"
+        "    timeout-minutes: 30\\n"
+    )
+    with pytest.raises(AssertionError, match="duplicate mapping keys"):
+        _release_job_timeouts(duplicate_jobs)
+
+
+def test_release_timeout_guard_checks_all_jobs_independently() -> None:
+    workflow = (
+        "jobs:\\n"
+        "  validate:\\n"
+        "    timeout-minutes: 45\\n"
+        "  publish:\\n"
+        "    timeout-minutes: 10\\n"
+    )
+    assert _release_job_timeouts(workflow) == {"validate": 45, "publish": 10}
