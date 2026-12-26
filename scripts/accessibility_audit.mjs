@@ -1532,7 +1532,8 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
-    if (tab === "agents") await verifyAgentRunFilters();\n    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); await verifyExtractedTextDownload(); }
+    if (tab === "agents") await verifyAgentRunFilters();
+    if (tab === "documents") { await verifySourceClipboard(); await verifyBinaryDocumentUpload(); await verifyOriginalSourceDownload(); await verifyExtractedTextDownload(); }
     if (tab === "notes") await verifyNotesBulkExport();
     if (tab === "security") {
       await verifyPasswordVisibility("current-password");
