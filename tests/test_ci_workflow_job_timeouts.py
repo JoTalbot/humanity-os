@@ -138,3 +138,18 @@ def test_ci_timeout_guard_rejects_unhashable_mapping_keys() -> None:
     )
     with pytest.raises(AssertionError, match="valid YAML"):
         _ci_job_timeouts(workflow)
+
+
+def test_ci_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
+    workflow = (
+        "jobs:\n"
+        "  quality:\n"
+        "    timeout-minutes: 20\n"
+        "    steps:\n"
+        "      - name: malformed metadata\n"
+        "        env:\n"
+        "          ? [unhashable, nested, key]\n"
+        "          : value\n"
+    )
+    with pytest.raises(AssertionError, match="valid YAML"):
+        _ci_job_timeouts(workflow)
