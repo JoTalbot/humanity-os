@@ -1,0 +1,30 @@
+# Outbox claim cross-runtime differential probe
+
+## Question
+
+Do Python and Node.js produce identical canonical UTF-8 bytes and SHA-256 fingerprints for the constrained eight-field Outbox claim envelope when values contain a broad range of valid Unicode scalar and JSON-escaped characters?
+
+The six frozen R263 golden vectors are useful examples, but they do not measure a larger deterministic input surface. R270 adds the safe-integer and scalar-string constraints to a unified synthetic SQLite model. This probe complements those artifacts; it does not replace the frozen vectors or claim general RFC 8785/JCS conformance.
+
+## Method
+
+- Generate a deterministic corpus (default 512 envelopes) from a fixed seed.
+- Exercise ASCII, accented and CJK text, emoji, combining marks, U+2028/U+2029, JSON control characters, quotes, backslashes, slashes, and mixed strings.
+- Include operation-version boundaries: 1, 2, 2^31-1, 2^32, 2^53-2, and 2^53-1; all generated versions remain positive safe integers.
+- Canonicalize independently in Python and Node.js using the closed ASCII field set, lexicographically sorted keys, compact JSON, Unicode scalar text, no normalization, strict UTF-8, and SHA-256 over the resulting bytes.
+- Compare both the exact canonical JSON text and digest for every generated envelope. The Node implementation validates field set, scalar strings, digest shape, and safe-integer range independently.
+
+## Run
+
+```bash
+python benchmarks/probe_outbox_claim_cross_runtime_differential.py --cases 512
+pytest -q tests/test_outbox_claim_cross_runtime_differential.py
+```
+
+The probe exits non-zero on the first mismatch and reports the corpus size and seed on success. Increase the case count up to 10,000 for a larger deterministic run.
+
+## Interpretation and limits
+
+This is differential evidence for one closed schema and one fixed corpus, not exhaustive proof over all Unicode strings or all language/runtime versions. It does not establish signature authenticity, key custody, schema evolution compatibility, storage atomicity, concurrency safety, broker ordering, provider idempotency, receiver behavior, or production Outbox readiness. It uses no production database, network, provider, credentials, replay, or external side effects.
+
+A production protocol still needs an explicitly versioned schema, frozen independently reviewed vectors, strict validation before signing/verifying, compatibility checks for each supported runtime, and real-store/provider acceptance. T2 remains BLOCKED.
