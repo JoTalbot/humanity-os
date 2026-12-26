@@ -2260,3 +2260,13 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `BOARD.md` contains unresolved conflict markers and concurrent changes. Skip the journal write under the board rule; this batch is recorded in existing feature PR #2789. No separate status-only PR.
 - No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, access-setting, runtime, deployment, or release action was performed. Agent 10 does not merge.
 - Keep PR #2789 OPEN / Draft / HOLD pending stable Agent 4 reconciliation, full exact-final-head CI SUCCESS, and refreshed independent review of the new HEAD.
+
+
+## Agent 10 triage/CI correction T129 — 2026-12-26 21:27 UTC
+
+- Supersedes the T128 CI-in-progress observation: exact PR HEAD `2005c1e34d5c685d194b10077938caea6c93259f` has completed Actions run #52010798273 with **FAILURE** in `quality / Lint` (job #160812446409). Ruff reports 24 repository-wide findings, including import-order/style and closure-binding findings in shared `benchmarks/probe_outbox_*` files and `benchmarks/prototype_provider_consent.py`. The inspected diagnostics do not identify `docs/ISSUE_TRIAGE.md`; this is not a docs-specific lint finding.
+- All downstream steps were skipped after Lint: JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-install smoke tests, and automated WCAG browser audit. No full validation pass is established. Do not transfer predecessor run results to this or any later HEAD.
+- PR #2789 remains OPEN / Draft / mergeable at the time of this check. Compare to live `main`: 19 ahead / 5 behind (diverged); merge base `1716e99a6db529676cdad5467b7f24b254c2f5a4`. The only changed path remains the triage document.
+- `BOARD.md` on `main` still contains unresolved conflict markers, so the round journal is intentionally not written there. No separate journal PR is opened. The existing feature PR remains the sole work vehicle.
+- Issue #42 remains open for owner review and branch consolidation. Preserve fail-closed non-owner `/v1/*`, loopback-only networking, disabled collaborators, and no public registration/federation/remote hosting. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
+- No Issue mutation, foreign-branch edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action, local test, browser walkthrough, screen-reader session, or manual WCAG certification was performed. Keep Draft/HOLD pending stable Agent 4 reconciliation, exact-final-head full CI SUCCESS, and refreshed independent review.
