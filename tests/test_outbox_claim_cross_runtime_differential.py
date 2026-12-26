@@ -80,3 +80,35 @@ def test_python_and_node_match_deterministic_unicode_corpus() -> None:
     result = PROBE.run_differential(512)
     assert result["python_matches_node"] is True
     assert result["cases"] == 512
+
+def test_default_json_parsers_collapse_duplicate_members_last_value_wins() -> None:
+    """Pin the raw-wire limitation: parsing erases duplicate member evidence."""
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is unavailable")
+    valid = PROBE.build_corpus(1)[0]
+    pairs = list(valid.items())
+    workspace_index = next(
+        index for index, (key, _) in enumerate(pairs) if key == "workspace_id"
+    )
+    pairs.insert(workspace_index + 1, ("workspace_id", "shadow-value"))
+    raw_json = "{" + ",".join(
+        json.dumps(key) + ":" + json.dumps(value, ensure_ascii=True)
+        for key, value in pairs
+    ) + "}"
+
+    assert json.loads(raw_json)["workspace_id"] == "shadow-value"
+    completed = subprocess.run(
+        [
+            "node",
+            "-e",
+            "const fs=require('node:fs');"
+            "process.stdout.write(JSON.parse(fs.readFileSync(0,'utf8')).workspace_id)",
+        ],
+        input=raw_json,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=10,
+    )
+    assert completed.stdout == "shadow-value"
