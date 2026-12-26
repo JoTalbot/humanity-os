@@ -374,7 +374,7 @@ for (const workload of duplicateCases) {
 // memory while the root object's Set is live; this is not a peak-RSS profiler.
 if (process.argv.includes("--memory")) {
   if (typeof global.gc !== "function") {
-    process.stderr.write("memory probe requires: node --expose-gc benchmarks/probe_json_key_decoder.mjs --memory\\n");
+    process.stderr.write("memory probe requires: node --expose-gc benchmarks/probe_json_key_decoder.mjs --memory\n");
     process.exit(2);
   }
   const input = makeFlat(50000);
@@ -404,7 +404,7 @@ if (process.argv.includes("--memory")) {
     post_scan_gc_heap_used_bytes: afterGc.heapUsed,
     post_scan_gc_rss_bytes: afterGc.rss,
     caveat: "single snapshot, not peak RSS, allocator-independent retained size, concurrency result, or production memory bound"
-  }, null, 2) + "\\n");
+  }, null, 2) + "\n");
   process.exit(0);
 }
 
