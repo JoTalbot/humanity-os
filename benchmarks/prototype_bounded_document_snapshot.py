@@ -23,6 +23,7 @@ class SnapshotManifest:
     workspace_id: str
     principal_id: str
     filter_digest: str
+    membership_digest: str
     expires_at: int
     resource_ids: tuple[str, ...]
 
@@ -71,11 +72,14 @@ def create_snapshot(
     if snapshot_id is None:
         snapshot_id = secrets.token_urlsafe(18)
     snapshot_id = _exact_text(snapshot_id, "snapshot_id", 128)
+    membership_payload = json.dumps(ids, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    membership_digest = hashlib.sha256(membership_payload).hexdigest()
     return SnapshotManifest(
         snapshot_id=snapshot_id,
         workspace_id=workspace_id,
         principal_id=principal_id,
         filter_digest=_scope_digest(workspace_id, principal_id, filter_fingerprint),
+        membership_digest=membership_digest,
         expires_at=now + ttl_seconds,
         resource_ids=ids,
     )
@@ -89,6 +93,7 @@ def _encode_cursor(manifest: SnapshotManifest, offset: int, key: bytes) -> str:
     payload = json.dumps(
         {
             "exp": manifest.expires_at,
+            "membership": manifest.membership_digest,
             "offset": offset,
             "scope": manifest.filter_digest,
             "sid": manifest.snapshot_id,
@@ -118,13 +123,14 @@ def _decode_cursor(token: str, key: bytes) -> dict[str, object]:
         decoded = json.loads(payload)
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ValueError("invalid_cursor") from error
-    if type(decoded) is not dict or set(decoded) != {"exp", "offset", "scope", "sid", "v"}:
+    if type(decoded) is not dict or set(decoded) != {"exp", "membership", "offset", "scope", "sid", "v"}:
         raise ValueError("invalid_cursor")
     if (
         type(decoded["exp"]) is not int
         or type(decoded["offset"]) is not int
         or type(decoded["v"]) is not int
         or decoded["v"] != 1
+        or type(decoded["membership"]) is not str
         or type(decoded["scope"]) is not str
         or type(decoded["sid"]) is not str
         or decoded["offset"] < 0
