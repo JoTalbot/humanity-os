@@ -130,3 +130,8 @@ The document source viewer exposes separate **Open original** and **Download ori
 ## Sorting the document library
 
 The loaded Documents window can be sorted locally by its existing recent-first API order, filename ascending or descending, or extracted text length (largest first). Sorting composes with filename and file-type filters and does not issue additional requests, alter server-side ordering, or claim to sort by original binary file size. Changing workspaces resets sorting to the default recent-first order. The browser regression checks all sort directions and confirms that sorting preserves the original API order when reset.
+
+
+## Exporting the filtered Documents list
+
+The Documents library offers **Download filtered CSV** for the currently loaded records. The export uses the same filename/type filters and local sort order shown on screen, and includes document ID, filename, media type, extracted character count, chunk count, and content hash. It does not fetch additional pages or source contents: the file is explicitly limited to the up-to-50 most recent records already loaded in the workspace. The CSV is UTF-8 with a BOM for spreadsheet compatibility, quotes every cell, and prefixes spreadsheet formula-leading text values with an apostrophe to reduce formula-injection risk. The action is disabled when the current filters match no loaded documents.
