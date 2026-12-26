@@ -37,6 +37,7 @@ def _worker(
     worker_id: int,
     operations: int,
     timeout: float,
+    limits: QuotaLimits,
     barrier: object,
     results: object,
 ) -> None:
@@ -44,14 +45,6 @@ def _worker(
     failures: list[str] = []
     worker_error = None
     try:
-        limits = QuotaLimits(
-            global_snapshots=operations * 32,
-            principal_snapshots=operations * 16,
-            global_rows=operations * 32_000,
-            principal_rows=operations * 16_000,
-            global_id_bytes=operations * 3_200_000,
-            principal_id_bytes=operations * 1_600_000,
-        )
         store = SQLiteSnapshotAdmission(database, limits, timeout=timeout)
         barrier.wait(timeout=60)
         base_time = int(time.time())
@@ -106,7 +99,7 @@ def run_benchmark(
         processes = [
             context.Process(
                 target=_worker,
-                args=(str(database), worker, operations, timeout, barrier, results),
+                args=(str(database), worker, operations, timeout, limits, barrier, results),
             )
             for worker in range(workers)
         ]
@@ -147,9 +140,9 @@ def run_benchmark(
             for result in worker_results
             if result["worker_error"] is not None
         ]
-        process_failures = [
-            code for code in process_exit_codes if code not in (0, None)
-        ]
+        # A missing exit code means the process was not reaped successfully;
+        # never report PASS while a worker may still be alive or mutating SQLite.
+        process_failures = [code for code in process_exit_codes if code != 0]
         wal_path = Path(str(database) + "-wal")
         wal_bytes_before_checkpoint = wal_path.stat().st_size if wal_path.exists() else 0
         checkpoint = keeper.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
