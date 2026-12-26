@@ -942,7 +942,7 @@ async function verifyDocumentLibraryFilters() {
   let documentListRequests = 0;
   const fixtures = [
     { id: "filter-alpha-pdf", filename: "Alpha-Report.PDF", character_count: 120, chunk_count: 2, media_type: "application/pdf", content_hash: "a".repeat(64) },
-    { id: "filter-beta-docx", filename: "Beta-Research.docx", character_count: 240, chunk_count: 3, media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", content_hash: "b".repeat(64) },
+    { id: "filter-beta-docx", filename: "Beta-Research.docx", character_count: 240, chunk_count: 3, media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", content_hash: "=1+1" },
     { id: "filter-gamma-md", filename: "Gamma-Notes.md", character_count: 80, chunk_count: 1, media_type: "text/markdown", content_hash: "c".repeat(64) },
     { id: "filter-delta-txt", filename: "Delta-Log.txt", character_count: 60, chunk_count: 1, media_type: "text/plain", content_hash: "d".repeat(64) }
   ];
@@ -986,6 +986,16 @@ async function verifyDocumentLibraryFilters() {
   await sort.selectOption("recent");
   if (!((await page.locator("#documents-list article").first().textContent()).includes("Alpha-Report.PDF"))) throw new Error("Recent sort did not restore the API order.");
   if (documentListRequests !== requestsAfterInitialLoad) throw new Error("Changing document filters or sorting unexpectedly issued a server request.");
+  const [csvDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#export-document-library").click()]);
+  if (!csvDownload.suggestedFilename().endsWith(".csv")) throw new Error("Document CSV export used an unexpected filename.");
+  const csvPath = await csvDownload.path();
+  const csv = await readFile(csvPath, "utf8");
+  if (!csv.startsWith("\uFEFF") || !csv.includes('"id","filename","media_type","character_count","chunk_count","content_hash"')) throw new Error("Document CSV export is missing its UTF-8 BOM or expected headers.");
+  if (!csv.includes('"\'=1+1"')) throw new Error("Document CSV export did not neutralize a spreadsheet formula prefix.");
+  if (!csv.includes('"filter-alpha-pdf"') || !csv.includes('"Alpha-Report.PDF"')) throw new Error("Document CSV export omitted the currently loaded document rows.");
+  await query.fill("no-such-file");
+  if (!(await page.locator("#export-document-library").isDisabled())) throw new Error("Document CSV export remained enabled for an empty filtered result.");
+  await query.fill("");
   await page.unroute("**/v1/documents?limit=50");
   console.log("Browser document-library filter regression passed: case-insensitive filename, PDF/DOCX/TXT/Markdown types, combined empty state, reset, and local-only filtering, stable recent-order reset, name sorting, and text-length sorting.");
 }
