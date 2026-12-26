@@ -330,7 +330,8 @@ async function openDocumentSource(documentId,selectedChunkId=null){
   const copyReferenceButton=$("#copy-document-reference");
   copyReferenceButton.onclick=()=>copyDocumentReference(doc);
   const locators=source.source_locators||[];
-  renderList($("#document-source-chunks"),doc.chunks||[],"This document has no indexed source chunks.",chunk=>{
+  const chunks=doc.chunks||[];
+  renderList($("#document-source-chunks"),chunks,"This document has no indexed source chunks.",chunk=>{
    const card=element("article","item source-chunk"+(chunk.id===selectedChunkId?" source-chunk-selected":""));
    card.id="source-chunk-"+chunk.id;
    card.append(element("h4","item-title","Passage "+(chunk.ordinal+1)+" · characters "+chunk.start_offset+"–"+chunk.end_offset));
@@ -342,13 +343,33 @@ async function openDocumentSource(documentId,selectedChunkId=null){
    card.append(actionButton("Copy passage & source",()=>copySourcePassage(chunk,doc,matches)));
    return card;
   });
+  const previousButton=$("#source-chunk-previous");
+  const nextButton=$("#source-chunk-next");
+  const position=$("#source-chunk-position");
+  let activeIndex=chunks.findIndex(chunk=>chunk.id===selectedChunkId);
+  const focusChunk=index=>{
+   if(index<0||index>=chunks.length)return;
+   activeIndex=index;
+   chunks.forEach((chunk,chunkIndex)=>{
+    const card=document.getElementById("source-chunk-"+chunk.id);
+    if(card)card.classList.toggle("source-chunk-selected",chunkIndex===activeIndex);
+   });
+   previousButton.disabled=activeIndex===0;
+   nextButton.disabled=activeIndex===chunks.length-1;
+   position.textContent="Passage "+(activeIndex+1)+" of "+chunks.length;
+   const selected=document.getElementById("source-chunk-"+chunks[activeIndex].id);
+   selected?.scrollIntoView({behavior:"auto",block:"center"});
+   selected?.querySelector("pre")?.focus({preventScroll:true});
+  };
+  previousButton.disabled=activeIndex<=0||chunks.length===0;
+  nextButton.disabled=chunks.length===0||activeIndex>=chunks.length-1;
+  position.textContent=activeIndex>=0?"Passage "+(activeIndex+1)+" of "+chunks.length:(chunks.length?"Select a passage to begin":"No passages available");
+  previousButton.onclick=()=>focusChunk(activeIndex-1);
+  nextButton.onclick=()=>focusChunk(activeIndex<0?0:activeIndex+1);
   if(!isCurrent()){clearDocumentSourceViewer();return;}
   viewer.classList.remove("hidden");
   viewer.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
-  if(selectedChunkId){
-   const selected=document.getElementById("source-chunk-"+selectedChunkId);
-   if(selected){selected.scrollIntoView({behavior:"auto",block:"center"});selected.querySelector("pre")?.focus({preventScroll:true});}
-  }
+  if(activeIndex>=0)focusChunk(activeIndex);
  }catch(error){if(isCurrent())notify(error.message,true);}
 }
 async function copySourcePassage(chunk,doc,locators){
