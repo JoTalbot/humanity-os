@@ -51,6 +51,83 @@ def command_for(runtime: str, raw_path: Path) -> list[str]:
     return ["node", str(JS_RUNNER), "--raw-input", str(raw_path)]
 
 
+CHILD_OUTPUT_LIMIT_BYTES = 64 * 1024
+CHILD_OUTPUT_READ_CHUNK_BYTES = 8 * 1024
+
+
+def _drain_bounded_pipe(
+    pipe: object, limit: int, result: dict[str, object], key: str
+) -> None:
+    """Drain a child pipe fully while retaining only its bounded trailing bytes."""
+    retained = bytearray()
+    while True:
+        chunk = pipe.read(CHILD_OUTPUT_READ_CHUNK_BYTES)  # type: ignore[attr-defined]
+        if not chunk:
+            break
+        retained.extend(chunk)
+        if len(retained) > limit:
+            del retained[: len(retained) - limit]
+            result[f"{key}_truncated"] = True
+    result[key] = bytes(retained)
+
+
+def _run_child_bounded(
+    command: list[str], *, cwd: Path, timeout: int = 60,
+    output_limit_bytes: int = CHILD_OUTPUT_LIMIT_BYTES,
+) -> dict[str, object]:
+    """Run a child with bounded stdout/stderr retention and continuous pipe draining.
+
+    The reader threads prevent pipe-buffer deadlocks. On POSIX, a dedicated
+    process session lets timeout cleanup terminate descendants that inherited
+    the pipes as well as the direct child.
+    """
+    if output_limit_bytes <= 0:
+        raise ValueError("output_limit_bytes must be positive")
+    process = subprocess.Popen(
+        command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        start_new_session=(os.name == "posix"),
+    )
+    captured: dict[str, object] = {
+        "stdout": b"", "stderr": b"",
+        "stdout_truncated": False, "stderr_truncated": False,
+    }
+    assert process.stdout is not None and process.stderr is not None
+    readers = [
+        threading.Thread(
+            target=_drain_bounded_pipe,
+            args=(process.stdout, output_limit_bytes, captured, "stdout"),
+            daemon=True,
+        ),
+        threading.Thread(
+            target=_drain_bounded_pipe,
+            args=(process.stderr, output_limit_bytes, captured, "stderr"),
+            daemon=True,
+        ),
+    ]
+    for reader in readers:
+        reader.start()
+    try:
+        returncode = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == "posix":
+            try:
+                os.killpg(process.pid, 9)
+            except ProcessLookupError:
+                pass
+        else:
+            process.kill()
+        process.wait()
+        for reader in readers:
+            reader.join(timeout=5)
+        raise
+    for reader in readers:
+        reader.join()
+    captured["returncode"] = returncode
+    captured["stdout"] = bytes(captured["stdout"]).decode("utf-8", errors="replace")
+    captured["stderr"] = bytes(captured["stderr"]).decode("utf-8", errors="replace")
+    return captured
+
+
 def run_one(
     runtime: str, case_id: str, raw: bytes, repeat: int,
     start_barrier: threading.Barrier | None = None,
@@ -62,18 +139,22 @@ def run_one(
         if start_barrier is not None:
             start_barrier.wait(timeout=60)
         started = time.perf_counter()
-        result = subprocess.run(
-            command_for(runtime, raw_path), cwd=ROOT, capture_output=True,
-            text=True, timeout=60, check=False,
-        )
+        result = _run_child_bounded(command_for(runtime, raw_path), cwd=ROOT, timeout=60)
         elapsed_ms = (time.perf_counter() - started) * 1000
-        if result.returncode != 0:
+        if result["stdout_truncated"]:
             return {"runtime": runtime, "case": case_id, "repeat": repeat,
                     "accepted": False, "elapsed_ms": round(elapsed_ms, 3),
-                    "error_tail": (result.stderr or result.stdout)[-500:]}
-        child = json.loads(result.stdout.strip().splitlines()[-1])
+                    "error_tail": "child stdout exceeded bounded capture limit",
+                    "stdout_truncated": True, "stderr_truncated": result["stderr_truncated"]}
+        if result["returncode"] != 0:
+            return {"runtime": runtime, "case": case_id, "repeat": repeat,
+                    "accepted": False, "elapsed_ms": round(elapsed_ms, 3),
+                    "error_tail": (result["stderr"] or result["stdout"])[-500:],
+                    "stdout_truncated": False, "stderr_truncated": result["stderr_truncated"]}
+        child = json.loads(str(result["stdout"]).strip().splitlines()[-1])
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
                 "accepted": child["accepted"], "elapsed_ms": round(elapsed_ms, 3),
+                "stdout_truncated": False, "stderr_truncated": result["stderr_truncated"],
                 **child}
     except subprocess.TimeoutExpired:
         return {"runtime": runtime, "case": case_id, "repeat": repeat,
