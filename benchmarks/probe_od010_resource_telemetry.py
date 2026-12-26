@@ -106,22 +106,36 @@ def _run_child_bounded(
     ]
     for reader in readers:
         reader.start()
-    try:
-        returncode = process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
+    deadline = time.monotonic() + timeout
+
+    def terminate_group() -> None:
         if os.name == "posix":
             try:
                 os.killpg(process.pid, 9)
             except ProcessLookupError:
                 pass
-        else:
+        elif process.poll() is None:
             process.kill()
+
+    try:
+        returncode = process.wait(timeout=max(0.0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        terminate_group()
         process.wait()
         for reader in readers:
             reader.join(timeout=5)
         raise
+
+    # A direct child can exit while a descendant still owns an inherited pipe.
+    # EOF is part of the same timeout budget, not an unbounded join afterward.
     for reader in readers:
-        reader.join()
+        reader.join(timeout=max(0.0, deadline - time.monotonic()))
+    if any(reader.is_alive() for reader in readers):
+        terminate_group()
+        for reader in readers:
+            reader.join(timeout=5)
+        raise subprocess.TimeoutExpired(command, timeout)
+
     captured["returncode"] = returncode
     captured["stdout"] = bytes(captured["stdout"]).decode("utf-8", errors="replace")
     captured["stderr"] = bytes(captured["stderr"]).decode("utf-8", errors="replace")
