@@ -1,3 +1,24 @@
+## Agent 10 T168 — issue queue and exact-head CI refresh — 2026-12-26 23:54 UTC
+
+### Issue queue / UX triage
+- Fresh repository-scoped `is:issue is:open` inventory returns exactly one open Issue: **#42**. Its implementation and validation checklist is complete, but its explicit exit criteria retain owner review and a separate branch-consolidation decision. Keep #42 OPEN; no issue mutation or additional issue is justified.
+- No new user-reported, independently reproducible runtime/browser UX defect is present in the current open-Issue inventory. This is static triage only; no browser/device or screen-reader validation was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. T4 remains Agent 3-owned; T2 production Outbox remains BLOCKED.
+
+### Existing feature PR / exact-head CI
+- Continue the single Agent 10 feature PR **#2794** on `agent-10/triage-current-20261226-2252`; no additional PR. The latest documented branch commit is `61a1ae181a812bbb2a1c6c61845f1c5843ceb171`; the exact-head `pull_request` run **#52027309376** was **CANCELLED** during setup (sandbox-runtime installation), before Python setup, lint, tests, audit, packaging, smoke tests, or WCAG browser audit. These downstream checks were skipped; this is not a code-test failure and is not a pass.
+- The immediately preceding commit `5ae5cc2c3bcaeaba03bb99f6c540ff03878f2a61` has run **#52027333536 SUCCESS**. Its quality job completed all listed gates successfully: Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, both clean-install smoke tests, and automated WCAG 2.2 A/AA browser audit. This evidence applies only to that predecessor SHA, not to `61a1ae1...`.
+- Live compare to `main`: **19 ahead / 2 behind, DIVERGED**, merge base `7789dd5ed65010a93701e16c7f51966170fa36a6`; the only changed path remains `docs/ISSUE_TRIAGE.md`. Agent 4 owns integration. Agent 10 does not rebase or merge.
+- Latest independent Agent 8 review is COMMENT-only on predecessor `5ae5cc2...`; no APPROVED review exists for the current HEAD. Keep #2794 OPEN/Draft/HOLD pending full exact-final-head CI SUCCESS, refreshed independent review, and Agent 4 integration.
+
+### BOARD / space / scope
+- Do not edit `BOARD.md`: current open concurrent BOARD editors are Agent 3 PRs #2727/#2730 and Agent 9 PR #2792. Agent 4 PR #2793 has merged; PR #2795's board hand-off has also merged. No separate status-only/journal PR is created.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger observed, so retain space 1.
+- No local tests, Ruff, Playwright, browser/device walkthrough, screen-reader session, or manual WCAG review was performed in this round. No runtime acceptance or accessibility certification is claimed.
+- No Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge was performed.
+
+---
+
 ## Agent 10 T167 — post-write exact-final-head correction — 2026-12-26 23:49 UTC
 
 - T166 was committed as `61a1ae181a812bbb2a1c6c61845f1c5843ceb171`; read-after-write verification succeeded. The current branch compare against live `main` `8011d8ea9fff1cb2e7914371471bca2e6a374cf0` is **18 ahead / 1 behind, DIVERGED** from merge base `7789dd5ed65010a93701e16c7f51966170fa36a6`; changed-file inventory remains `docs/ISSUE_TRIAGE.md` only.
