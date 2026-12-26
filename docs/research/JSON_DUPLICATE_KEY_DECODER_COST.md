@@ -91,3 +91,8 @@ No production parser, authentication, Outbox, store, API, worker, provider, deli
 The scanner benchmark now enforces the same explicit 128-container ceiling used by the separate R284 duplicate-member prototype. The root container counts as depth 1; exactly 128 nested arrays/objects are accepted, while a 129th container is rejected before descending further. The boundary is exercised against the reference, manual, and hybrid key decoders. Native `JSON.parse` is separately shown to accept the 129-level fixture, making clear that this is an explicit preflight resource policy rather than a claim about native parser grammar.
 
 This also prevents the recursive research scanner from relying on the JavaScript engine's call-stack exhaustion as its only deep-input limit. The fixed benchmark workloads remain unchanged; no production parser, transport, or authentication path is modified.
+
+
+### Native parser mixed-container boundary assertion (R313)
+
+The checked-in benchmark now explicitly passes both arrays-only and alternating array/object documents at depths 128 and 129 through native `JSON.parse`. The research scanner still accepts depth 128 and rejects 129 for all three decoder variants. This makes the distinction between the scanner's resource ceiling and native JSON grammar executable for both nesting shapes, rather than relying on the earlier isolated reproduction for mixed containers.
