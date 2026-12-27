@@ -21,7 +21,7 @@ from benchmarks.prototype_integrity_epoch_admission import initialize as initial
 
 def test_comparison_smoke_preserves_requested_admission_count():
     result = run_comparison(requests=6, workers=1)
-    strict, epoch, verified = result["results"]    strict, epoch, _ = result["results"]
+    strict, epoch, verified = result["results"]
     assert result["classification"] == "synthetic_research_only_not_production_evidence"
     assert strict["admitted"] == epoch["admitted"] == verified["admitted"] == 6
     assert strict["failures"] == epoch["failures"] == verified["failures"] == 0
