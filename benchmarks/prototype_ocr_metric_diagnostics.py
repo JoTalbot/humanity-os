@@ -101,7 +101,7 @@ def evaluate_page_diagnostics(
         if not isinstance(reference, str) or not _normalize(reference):
             raise ValueError("Each OCR reference must be non-empty text")
         if not isinstance(recognized, str):
-            raise ValueError("Each OCR recognition must be text")
+            raise TypeError("Each OCR recognition must be text")
 
         normalized_reference = _normalize(reference)
         normalized_recognized = _normalize(recognized)
