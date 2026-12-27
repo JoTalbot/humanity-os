@@ -104,9 +104,12 @@ def admit(
 ) -> int:
     """Check audit evidence and create one reservation in the same transaction."""
     _validate_clock(now)
-    if type(amount) is not int or amount <= 0:
+    if type(amount) is not int or not 0 < amount <= MAX_SQLITE_INTEGER:
         raise ValueError("invalid_amount")
-    if type(max_age_seconds) is not int or max_age_seconds < 1:
+    if (
+        type(max_age_seconds) is not int
+        or not 1 <= max_age_seconds <= MAX_SQLITE_INTEGER
+    ):
         raise ValueError("invalid_max_age")
     with closing(_connect(path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -128,6 +131,12 @@ def admit(
                 raise AuditUnavailable("audit_clock_regression")
             if age > max_age_seconds:
                 raise AuditUnavailable("audit_stale")
+
+            shadow_total = int(connection.execute(
+                "SELECT total FROM shadow_usage WHERE singleton = 1"
+            ).fetchone()[0])
+            if generation >= MAX_SQLITE_INTEGER or shadow_total > MAX_SQLITE_INTEGER - amount:
+                raise AuditUnavailable("ledger_capacity_exceeded")
 
             connection.execute("INSERT INTO reservation(amount) VALUES (?)", (amount,))
             connection.execute(
