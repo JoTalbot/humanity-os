@@ -1,0 +1,101 @@
+"""Research model for monotonic external quota-chain checkpoints.
+
+This is an in-memory protocol model, not a durable anchor service. It makes
+compare-and-swap, retry, and local-history reconciliation semantics explicit.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+_HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+
+
+class AnchorConflict(RuntimeError):
+    """The caller's checkpoint view is stale or the proposed move is invalid."""
+
+
+@dataclass(frozen=True, slots=True)
+class AnchorSnapshot:
+    sequence: int
+    digest: str
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class Reconciliation:
+    status: str
+    provisional_suffix_count: int
+
+
+def _validate_position(sequence: int, digest: str) -> None:
+    if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
+        raise ValueError("invalid anchor sequence")
+    if not isinstance(digest, str) or not _HEX_DIGEST.fullmatch(digest):
+        raise ValueError("invalid anchor digest")
+
+
+class InMemoryMonotonicAnchor:
+    """Single-process CAS model for an independently retained checkpoint.
+
+    A production implementation must persist this state outside the event
+    database's writer trust domain and authenticate who may advance it.
+    """
+
+    def __init__(self, sequence: int = 0, digest: str = "0" * 64) -> None:
+        _validate_position(sequence, digest)
+        if sequence == 0 and digest != "0" * 64:
+            raise ValueError("genesis anchor mismatch")
+        self._snapshot = AnchorSnapshot(sequence, digest, 0)
+
+    @property
+    def snapshot(self) -> AnchorSnapshot:
+        return self._snapshot
+
+    def compare_and_swap(
+        self,
+        *,
+        expected: AnchorSnapshot,
+        new_sequence: int,
+        new_digest: str,
+    ) -> AnchorSnapshot:
+        """Advance once, accept an exact retry, and reject stale competing writes."""
+        _validate_position(new_sequence, new_digest)
+
+        # A lost success response can be retried safely without another revision.
+        if (
+            self._snapshot.sequence == new_sequence
+            and self._snapshot.digest == new_digest
+        ):
+            return self._snapshot
+
+        if expected != self._snapshot:
+            raise AnchorConflict("stale anchor snapshot")
+        if new_sequence <= self._snapshot.sequence:
+            raise AnchorConflict("anchor must advance monotonically")
+
+        self._snapshot = AnchorSnapshot(
+            sequence=new_sequence,
+            digest=new_digest,
+            revision=self._snapshot.revision + 1,
+        )
+        return self._snapshot
+
+
+def reconcile_local_history(
+    *,
+    local_sequence: int,
+    local_digest: str,
+    anchor: AnchorSnapshot,
+) -> Reconciliation:
+    """Classify local history relative to the independently retained anchor."""
+    _validate_position(local_sequence, local_digest)
+    _validate_position(anchor.sequence, anchor.digest)
+
+    if local_sequence < anchor.sequence:
+        return Reconciliation("rollback_detected", 0)
+    if local_sequence == anchor.sequence:
+        if local_digest != anchor.digest:
+            return Reconciliation("anchor_conflict", 0)
+        return Reconciliation("fully_anchored", 0)
+    return Reconciliation("provisional_suffix", local_sequence - anchor.sequence)
