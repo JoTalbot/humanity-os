@@ -17,7 +17,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 from typing import Any
 
-from benchmarks.prototype_admission_audit_write_amplification import AuditUnavailable as StrictAuditUnavailable
+from benchmarks.prototype_admission_audit_write_amplification import (
+    AuditUnavailable as StrictAuditUnavailable,
+)
 from benchmarks.prototype_admission_audit_write_amplification import admit as strict_admit
 from benchmarks.prototype_admission_audit_write_amplification import full_audit
 from benchmarks.prototype_admission_audit_write_amplification import initialize as initialize_strict
