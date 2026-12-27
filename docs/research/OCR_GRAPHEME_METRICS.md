@@ -39,3 +39,9 @@ This is a constructed illustration, not an OCR accuracy measurement. The differe
 ## Validation boundary
 
 No real OCR corpus was available. No production evaluator, dependency, runtime, API, schema, release gate, or workflow is changed. The prototype is research-only and bounded to 100 pages, 3,000 normalized characters per page, and 20,000 total normalized characters. Its segmentation behavior is explicitly incomplete.
+
+## Unicode reference and conformance gap
+
+The current Unicode Standard Annex #29 is revision 49 for Unicode 18.0.0. It defines default grapheme-cluster segmentation and distinguishes extended grapheme clusters from legacy clusters. The extended rules include spacing marks (GB9a), prepend characters (GB9b), Indic conjunct behavior (GB9c), emoji ZWJ sequences (GB11), and regional-indicator pairing (GB12/GB13). This prototype does not implement all of those property-driven rules: in particular, it lacks complete Grapheme_Cluster_Break property data, GB9a/GB9b/GB9c, control-boundary handling, and the full Extended_Pictographic condition. Its ZWJ joining heuristic is intentionally broader than the normative rule. These omissions are why the module is explicitly labeled an approximation.
+
+Normative reference: [Unicode Standard Annex #29 — Unicode Text Segmentation, revision 49](https://www.unicode.org/reports/tr29/tr29-49.html). Before claiming conformance, run the matching official GraphemeBreakTest corpus and record the Unicode version. The official test data and rules should be pinned together; results from an older Unicode release are not sufficient evidence for Unicode 18 behavior.
