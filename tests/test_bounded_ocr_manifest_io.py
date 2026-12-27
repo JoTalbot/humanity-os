@@ -93,7 +93,7 @@ def test_rejects_path_escape(tmp_path):
 
 
 def test_rejects_invalid_utf8_sample(tmp_path):
-    (tmp_path / "reference.txt").write_bytes(b"\\xff")
+    (tmp_path / "reference.txt").write_bytes(b"\xff")
     (tmp_path / "recognized.txt").write_text("ok", encoding="utf-8")
     manifest = _write_manifest(tmp_path, [{
         "language": "en",
