@@ -418,6 +418,10 @@ def test_interleaved_generated_histories_match_genesis_across_page_sizes(
     reservation_count = 4 + seed % 17
     states = ("held", "committed", "release_pending", "released")
     progress = {f"reservation-{index:02d}": 0 for index in range(reservation_count)}
+    identities = {
+        reservation_id: (f"tenant-{rng.randrange(5)}", rng.randint(1, 1_000_000))
+        for reservation_id in progress
+    }
     events: list[dict[str, object]] = []
 
     # Interleave independent reservation lifecycles while preserving each
@@ -432,8 +436,8 @@ def test_interleaved_generated_histories_match_genesis_across_page_sizes(
                 "sequence": len(events) + 1,
                 "reservation_id": reservation_id,
                 "idempotency_key": f"key-{reservation_id}",
-                "scope": f"tenant-{rng.randrange(5)}",
-                "amount": rng.randint(1, 1_000_000),
+                "scope": identities[reservation_id][0],
+                "amount": identities[reservation_id][1],
                 "state": states[step],
             }
         )
