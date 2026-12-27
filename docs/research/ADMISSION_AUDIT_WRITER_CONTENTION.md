@@ -23,10 +23,13 @@ The probe creates a disposable WAL database, populates matching primary/shadow
 ledger values, and starts an audit thread. The audit obtains `BEGIN IMMEDIATE`,
 reads and validates the complete ledger, then signals that its writer
 reservation is held. The main thread opens an independent reader and attempts
-a competing writer. Only after that writer is poised to contend does the audit
-start the controlled hold interval. This handshake prevents reader-sampling
-latency or thread scheduling before the writer attempt from consuming the
-configured contention window.
+a competing writer. The competing connection installs a SQLite trace callback that signals
+when `BEGIN IMMEDIATE` is about to execute. The audit starts the controlled
+hold only after receiving that signal, keeping reader-sampling latency and
+pre-statement Python scheduling outside the configured contention window.
+The callback is a statement-boundary synchronization point, not proof that the
+SQLite lock call has already blocked; the measured writer wait remains the
+authoritative contention duration.
 
 The output separates the measured full scan duration from the total writer-lock
 duration. `hold_ms` is an explicit controlled delay, not simulated CPU work;
@@ -46,6 +49,10 @@ hold interval to model audit work outside the SQL scan.
   after the audit releases the lock.
 - Invalid row counts and timeout/hold values are rejected before database
   creation; booleans are not accepted as integer row counts.
+
+A trace callback marks the competing writer's `BEGIN IMMEDIATE` statement
+boundary before SQLite executes it. The audit's controlled hold begins only
+after this signal; writer wait is measured around the actual SQL call.
 
 The tests assert these behavioral outcomes without relying on tight latency
 thresholds. The successful-writer test checks a conservative lower bound to
