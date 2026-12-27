@@ -125,3 +125,10 @@ def test_coherent_offline_rewrite_is_outside_generation_counter_threat_model(tmp
         )
     # A DB-local counter is not an external trust anchor.
     assert admission_probe(database, now=101, max_age_seconds=30) == 0
+
+
+def test_write_entry_rejects_non_string_value_with_type_error(tmp_path):
+    database = tmp_path / "ledger.sqlite"
+    initialize(database, 1)
+    with pytest.raises(TypeError, match="value must be a string"):
+        write_entry(database, 1, object())
