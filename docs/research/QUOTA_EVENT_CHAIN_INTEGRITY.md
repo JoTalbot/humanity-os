@@ -345,3 +345,35 @@ References:
 - SQLite, [Write-Ahead Logging](https://www.sqlite.org/wal.html)
 - SQLite, [PRAGMA synchronous](https://www.sqlite.org/pragma.html)
 - RFC 9162, [Certificate Transparency Version 2.0](https://www.rfc-editor.org/rfc/rfc9162.html), as a separate design reference for signed tree heads and consistency proofs; this linear SHA-256 prototype is not a CT implementation.
+
+
+## Semantic integrity is a separate verification layer
+
+A cryptographically valid event chain can still encode an impossible quota
+reservation history. Hash verification answers whether the recorded bytes and
+links match the trusted checkpoint; it does not answer whether those records
+obey the reservation state machine. For example, a chain can be rebuilt with
+valid hashes while moving directly from `held` to `released`, changing an
+amount halfway through a reservation, or reusing one idempotency key for two
+reservation IDs.
+
+`research_prototypes/quota_event_semantics.py` adds an independent,
+research-only semantic audit over the six canonical event payload fields. It
+requires contiguous sequence numbers, a first observed state of `held`, the
+ordered transitions `held → committed → release_pending → released`, and
+stable reservation ID, idempotency key, scope, and amount. It also prevents an
+idempotency key from being assigned to a second reservation. The audit rejects
+no-op transition events because the authority model returns an existing state
+without appending an event for an idempotent retry.
+
+The semantic audit is deliberately separate from hash-chain verification:
+callers that need both guarantees must first verify the chain and its external
+anchor, then run the semantic audit over the same authenticated event payloads.
+A passing semantic report is not proof of quota capacity, authorization,
+provider correctness, database durability, or external-anchor authenticity.
+
+Focused regressions cover the complete lifecycle, illegal transitions,
+post-release events, identity mutation, idempotency-key collision, malformed
+sequence values, unknown fields, and independent reservations. These tests
+establish the model's declared state-machine contract only; they are not a
+production acceptance or concurrency/durability claim.
