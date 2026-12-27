@@ -235,7 +235,9 @@ class SQLiteEventProjection:
                     "SELECT value FROM projection_meta WHERE key='last_sequence'"
                 ).fetchone()["value"]
             )
+            applied_checkpoint = checkpoint
             expected = checkpoint + 1
+            saw_new_event = False
             for event in events:
                 if not isinstance(event, dict):
                     raise ValueError("invalid event")
@@ -250,10 +252,13 @@ class SQLiteEventProjection:
                 amount = event.get("amount")
                 if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
                     raise ValueError("invalid event amount")
-                if sequence <= checkpoint:
-                    continue  # structurally valid replay of an applied prefix
+                if sequence <= applied_checkpoint:
+                    if saw_new_event:
+                        raise ValueError("authority event page is not ordered")
+                    continue  # structurally valid replay of the pre-page prefix
                 if sequence != expected:
                     raise ValueError("authority event sequence gap")
+                saw_new_event = True
                 db.execute(
                     """INSERT INTO reservations VALUES (?, ?, ?, ?, ?, ?)
                     ON CONFLICT(reservation_id) DO UPDATE SET
