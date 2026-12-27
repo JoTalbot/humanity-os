@@ -1,7 +1,7 @@
 """Regression tests for least-privilege GitHub Release publication."""
 
-import re
 from pathlib import Path
+import re
 
 import pytest
 import yaml
@@ -126,3 +126,4 @@ def test_release_artifact_is_verified_before_publication() -> None:
     release = publish.index("gh release create")
 
     assert download < checksum < release
+    assert "GH_TOKEN: ${{ github.token }}" in publish
