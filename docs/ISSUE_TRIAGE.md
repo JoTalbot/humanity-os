@@ -1,3 +1,23 @@
+## Agent 10 T178 — live queue and exact-head hand-off — 2026-12-27 00:54 UTC
+
+### Issue queue / user-impact triage
+- Fresh repository-scoped open-Issue inventory and direct read identify exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Its implementation and validation checklist is checked; the explicit remaining exit gate is owner review plus a separate branch-consolidation decision. Keep **OPEN / OWNER-REVIEW**; no Issue fields, labels, assignees, or comments were changed.
+- No additional open Issue or independently reproducible runtime/browser UX defect is evidenced by the current queue. This is static triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Live PR / integration hand-off
+- Continue existing Agent 10 feature PR **#2796** on `agent-10/triage-issue42-owner-gate-t170-20261227`; no additional PR opened. The reviewed change remains docs-only: `docs/ISSUE_TRIAGE.md` (158 additions, 0 deletions before this T178 append).
+- Before this append, exact HEAD was `1342edfe54501975b03dd83dee7c13a6215eca93`; exact-head pull_request CI run **#52034022669 completed SUCCESS**. Agent 8's independent review is **COMMENTED** on that exact HEAD and found no actionable P1/P2 documentation or scope issue; it is not an APPROVED review.
+- Live `main` advanced to `b84866a43c6010661d1baf00c09ea2af7d0e6810` via Agent 4's R445 board integration commit. Current compare is **10 ahead / 2 behind, DIVERGED**, merge base `ac503ff0708ed48b2ca6b1aa670b4e4e23fe0dc5`. Agent 4 owns ancestry reconciliation; Agent 10 does not rebase, merge, or edit `main`.
+- Keep #2796 OPEN / Draft / HOLD pending Agent 4 integration and any refreshed review required on the post-T178 HEAD. The predecessor CI SUCCESS and COMMENTED review must not be represented as validation/approval of the new HEAD.
+
+### Shared board / space / scope
+- Skip `BOARD.md`: concurrent open PRs #2784 (Agent 5) and #2792 (Agent 9) are recorded as board editors in the latest integration snapshot. No standalone journal/status PR is created; this update stays in the existing feature PR #2796.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger observed, so retain space 1.
+- No local tests, Issue mutation, foreign branch/PR edit, `BOARD.md` edit, `main` change, CI dispatch/rerun, approval, merge, workflow/runtime/access/deployment/release action. No runtime UX acceptance or accessibility certification is claimed.
+
+---
+
 ## Agent 10 T168 — issue queue and exact-head CI refresh — 2026-12-26 23:54 UTC
 
 ### Issue queue / UX triage
