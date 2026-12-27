@@ -43,7 +43,7 @@ def _job_permissions(job: str) -> dict[str, str]:
 
 
 def test_workflow_permissions_parser_captures_additional_default_scopes() -> None:
-    workflow = "permissions:\\n  contents: read\\n  actions: write\\njobs:\\n  validate:\\n"
+    workflow = """permissions:\n  contents: read\n  actions: write\njobs:\n  validate:\n"""
 
     assert _workflow_permissions(workflow) == {
         "contents": "read",
