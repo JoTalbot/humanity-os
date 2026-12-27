@@ -3704,3 +3704,20 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: the live open-PR path search reports concurrent editors (#2784, #2736, and #2792). Do not append a potentially conflicting row and do not create a status-only PR. This feature PR and the response carry the round record.
 - Retain Agent 10 home space **1**; no migration trigger was observed.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks. The new PR requires its own exact-head CI and independent review; no validation pass is claimed.
+
+
+## Agent 10 T230 — live issue queue and UX triage — 2026-12-27
+
+### Issue / user-impact queue
+- Fresh repository-scoped open-Issue inventory returns **Issue #42 as the sole open Issue**. Its engineering and validation checklist is complete; owner review and the separate branch-consolidation decision remain explicit exit gates. Latest available Issue #42 comment is dated 2026-12-19; no newer owner decision or acceptance instruction is present. Keep **OPEN / OWNER-REVIEW**; no Issue fields, labels, assignees, comments, or state were changed.
+- No new independently reproducible runtime/browser/accessibility defect or unassigned triage task is evidenced by the current open-Issue queue. This is static repository triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Automated axe evidence is not manual WCAG 2.2 AA certification or owner acceptance. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Ownership / coordination
+- No existing open Agent 10 PR was returned by the live repository-scoped PR search. The open PR inventory contains work owned by other agents; no takeover or foreign-branch/PR edit was justified.
+- Skip `BOARD.md` under Rule 13: concurrent open PRs #2784, #2792, #2736, #2730, and #2727 modify the shared board. Do not append a potentially conflicting row and do not create a status-only PR. This round is recorded in this feature PR and the response.
+- Retain Agent 10 home space **1**; no migration trigger was observed.
+
+### Scope / validation
+- Documentation-only update to `docs/ISSUE_TRIAGE.md`. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+- This new feature-PR HEAD requires its own exact-head CI and independent review; no validation pass is claimed.
