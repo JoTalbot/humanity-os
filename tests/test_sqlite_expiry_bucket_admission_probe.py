@@ -39,7 +39,7 @@ def test_reserve_rejects_nul_principal_before_ledger_write(tmp_path):
     store = SQLiteExpiryBucketAdmission(database, limits())
 
     with pytest.raises(ValueError, match="invalid_principal_id"):
-        reserve(store, "ali\\x00ce")
+        reserve(store, "ali\x00ce")
 
     assert store.usage(now=100) == {"snapshots": 0, "rows": 0, "id_bytes": 0}
     with sqlite3.connect(database) as connection:
@@ -511,6 +511,7 @@ def test_expiry_sweep_preserves_invalid_expiry_evidence(
     ("column", "corrupt_value"),
     [
         ("principal_id", ""),
+        ("principal_id", "ali\x00ce"),
         ("rows", -1),
         ("rows", "not-an-integer"),
         ("id_bytes", -1),
@@ -548,6 +549,44 @@ def test_release_preserves_malformed_reservation_fields(
         assert connection.execute(
             "SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets WHERE scope='g'"
         ).fetchone() == (1, 2, 20)
+
+
+def test_consistency_audit_rejects_nul_principal_without_mutation(tmp_path):
+    database = tmp_path / "audit-nul-principal.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store, "alice")
+    nul_principal = "ali\x00ce"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE snapshot_bucket_reservations SET principal_id=? WHERE token=?",
+            (nul_principal, reservation.token),
+        )
+        connection.execute(
+            "UPDATE snapshot_quota_buckets SET scope=? WHERE scope=?",
+            ("p:" + nul_principal, "p:alice"),
+        )
+        before_reservations = connection.execute(
+            "SELECT token, principal_id, rows, id_bytes, expires_at "
+            "FROM snapshot_bucket_reservations"
+        ).fetchall()
+        before_buckets = connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope"
+        ).fetchall()
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.audit_consistency()
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT token, principal_id, rows, id_bytes, expires_at "
+            "FROM snapshot_bucket_reservations"
+        ).fetchall() == before_reservations
+        assert connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope"
+        ).fetchall() == before_buckets
 
 
 @pytest.mark.parametrize(

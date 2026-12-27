@@ -519,3 +519,21 @@ bounded hot-path reads detect arbitrary coordinated corruption across multiple
 reservations; the full-ledger audit remains the integrity check for that class
 of drift. The new regression has been committed but not executed in this
 connector-backed batch. Exact-head CI and independent review remain pending.
+
+
+## Reject embedded-NUL principal IDs on every persisted-ledger path
+
+A targeted review found that admission and expiry cleanup rejected embedded-NUL
+principal IDs, but release() and the explicit audit_consistency() scan did not
+apply the same invariant. A CHECK-bypassed or externally corrupted row could
+therefore be consumed by release or accepted by the audit if its principal
+bucket key matched. Both paths now reject NUL-bearing IDs (and apply the same
+256-character bound) before any mutation or successful audit result.
+
+Regressions seed an actual embedded NUL in persisted reservation data. The
+release case requires the reservation and global bucket to remain unchanged;
+the audit case also relabels the principal bucket consistently, proving that
+the identifier invariant itself—not merely a bucket mismatch—causes rejection.
+The admission regression now uses an actual NUL character rather than a
+backslash-escaped text sequence. These changes are static code/test updates;
+no local pytest, Ruff, benchmark, or CI result is claimed.

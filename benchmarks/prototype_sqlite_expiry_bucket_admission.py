@@ -416,7 +416,7 @@ class SQLiteExpiryBucketAdmission:
                 expires_at = reservation["expires_at"]
                 if (
                     type(principal_id) is not str or not principal_id
-                    or len(principal_id) > 256
+                    or len(principal_id) > 256 or "\x00" in principal_id
                     or type(rows) is not int or rows < 0
                     or type(id_bytes) is not int or id_bytes < 0
                     or type(expires_at) is not int or expires_at < 0
@@ -509,6 +509,7 @@ class SQLiteExpiryBucketAdmission:
                     expires_at = reservation["expires_at"]
                     if (
                         type(principal_id) is not str or not principal_id
+                        or len(principal_id) > 256 or "\x00" in principal_id
                         or type(rows) is not int or rows < 0
                         or type(id_bytes) is not int or id_bytes < 0
                         or type(expires_at) is not int or expires_at < 0
