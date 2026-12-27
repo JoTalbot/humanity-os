@@ -29,9 +29,10 @@ text is accepted or emitted, and no production OCR path is called.
 - Fixed-width bins are limited to 2–50.
 - A caller-supplied 32-bit seed makes the synthetic bootstrap deterministic.
 
-The work cap is enforced during resampling because highly imbalanced document
-sizes can make a document-level replicate much larger than the original
-sample count.
+The work cap is enforced incrementally before each selected cluster is
+appended. Highly imbalanced document sizes can make a replicate larger than
+the original sample count; the guard prevents a rejected cluster from being
+materialized before the cumulative evaluation budget is checked.
 
 ## Interpretation
 
