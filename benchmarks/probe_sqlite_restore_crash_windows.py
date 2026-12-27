@@ -11,8 +11,8 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 from typing import Any
+from pathlib import Path
 
 from humanity_os.models import KnowledgeRecord
 from humanity_os.store import KnowledgeStore
@@ -70,8 +70,7 @@ def _run_crash_case(root: Path, phase: str) -> dict[str, Any]:
         command,
         cwd=Path(__file__).resolve().parents[1],
         stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         timeout=20,
         check=False,
