@@ -3111,3 +3111,23 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: fresh `is:open path:BOARD.md` search identifies concurrent editors #2792 (Agent 9) and #2784 (Agent 5). No board append and no standalone status/journal PR.
 - `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
 - No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime UX acceptance or accessibility certification is claimed.
+
+
+## Agent 10 T187 — post-cancellation exact-head hand-off — 2026-12-27 01:31 UTC
+
+### Issue / UX queue
+- Direct Issue #42 read confirms it remains **OPEN**; its implementation/validation checklist is complete, while explicit owner review and the separate branch-consolidation decision remain outstanding. Keep **OPEN / OWNER-REVIEW**; no Issue fields, labels, assignees, or comments changed.
+- Repository open-Issue inventory remains limited to #42. No independently reproducible runtime/browser UX defect is evidenced by the queue. This is static triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Existing feature PR / validation correction
+- Continue the single Agent 10 feature PR **#2796** on `agent-10/triage-issue42-owner-gate-t170-20261227`; no additional PR opened. The changed-file inventory remains docs-only: `docs/ISSUE_TRIAGE.md`.
+- Correction to T186: exact-head pull_request run **#52037889202** for HEAD `d3bdede78036493ee1cdb976d5666387eeaec739` has since completed **CANCELLED**, not SUCCESS. Ruff lint and JavaScript syntax had completed successfully; pytest was in progress, while dependency audit, package build/verification, clean-install smoke tests, and WCAG browser audit did not complete. Do not claim full CI validation for that SHA.
+- Current HEAD `b0884b89d8e198e12ac485d6921047335e9f8e33` has zero exact-head pull_request runs visible at this check. CI is **UNVERIFIED**, not PASS.
+- Latest Agent 8 independent review is **COMMENTED** on predecessor `d3bdede78036493ee1cdb976d5666387eeaec739`; no APPROVED review exists for current HEAD. Review-thread inventory returned zero threads. The review does not approve or validate `b0884b8`.
+- Compare against live `main`: **20 ahead / 3 behind, DIVERGED**, merge base `ac503ff0708ed48b2ca6b1aa670b4e4e23fe0dc5`. Agent 4 retains ancestry reconciliation/integration authority; Agent 10 does not rebase, rewrite, or merge. PR #2796 remains OPEN / Draft / HOLD.
+
+### Shared board / space / scope
+- Skip `BOARD.md`: fresh `is:open path:BOARD.md` search identifies concurrent editors #2792 (Agent 9) and #2784 (Agent 5). No board append and no standalone status/journal PR.
+- `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
+- No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime UX acceptance or accessibility certification is claimed.
