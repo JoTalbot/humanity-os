@@ -318,3 +318,21 @@ and the global bucket counters. The validation remains intentionally narrow:
 it rejects malformed reservation fields, while plausible positive counter
 drift still requires the explicit full-ledger audit. No repository pytest or
 Ruff result is claimed for this connector-only update.
+
+
+## Release validates aggregate rows before decrement
+
+A valid reservation is not sufficient evidence that its two aggregate rows are
+safe to decrement. The release path now reads both the global and principal
+bucket rows first and requires positive integer snapshot counts plus integer
+row/identifier-byte totals at least as large as the reservation being released.
+Missing rows, malformed SQLite storage classes, and under-sized counters fail
+closed before the reservation or either bucket is changed. This prevents
+CHECK-bypassed corruption and obvious aggregate underflow from being committed;
+it does not replace the explicit full-ledger audit for plausible positive drift.
+
+Twelve fault-injection regressions corrupt each counter family in each scope
+(global and principal), including text storage classes and totals below the
+reservation amount. They require the release to reject the state while
+preserving the reservation and both aggregate rows. Repository pytest/Ruff and
+CI have not been run for this update.
