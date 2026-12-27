@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from copy import deepcopy
 
 import pytest
@@ -39,10 +41,19 @@ def _events() -> list[dict[str, object]]:
     ]
 
 
+def _resign(checkpoint: dict[str, object]) -> None:
+    payload = {
+        key: value for key, value in checkpoint.items() if key != "state_digest"
+    }
+    checkpoint["state_digest"] = hashlib.sha256(
+        json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        ).encode("ascii")
+    ).hexdigest()
+
+
 def test_checkpoint_binds_full_semantic_state_to_external_anchor() -> None:
-    checkpoint = create_semantic_checkpoint(
-        _events(), chain_digest="a" * 64
-    )
+    checkpoint = create_semantic_checkpoint(_events(), chain_digest="a" * 64)
 
     restored = validate_semantic_checkpoint(
         checkpoint,
@@ -62,9 +73,7 @@ def test_checkpoint_binds_full_semantic_state_to_external_anchor() -> None:
     [(2, "a" * 64), (3, "b" * 64)],
 )
 def test_checkpoint_rejects_anchor_mismatch(sequence: int, digest: str) -> None:
-    checkpoint = create_semantic_checkpoint(
-        _events(), chain_digest="a" * 64
-    )
+    checkpoint = create_semantic_checkpoint(_events(), chain_digest="a" * 64)
 
     with pytest.raises(ValueError, match="does not match anchor"):
         validate_semantic_checkpoint(
@@ -75,9 +84,7 @@ def test_checkpoint_rejects_anchor_mismatch(sequence: int, digest: str) -> None:
 
 
 def test_checkpoint_rejects_state_tampering() -> None:
-    checkpoint = create_semantic_checkpoint(
-        _events(), chain_digest="a" * 64
-    )
+    checkpoint = create_semantic_checkpoint(_events(), chain_digest="a" * 64)
     tampered = deepcopy(checkpoint)
     tampered["reservations"][0][3] = 300
 
@@ -90,22 +97,10 @@ def test_checkpoint_rejects_state_tampering() -> None:
 
 
 def test_checkpoint_rejects_duplicate_idempotency_ownership() -> None:
-    checkpoint = create_semantic_checkpoint(
-        _events(), chain_digest="a" * 64
-    )
+    checkpoint = create_semantic_checkpoint(_events(), chain_digest="a" * 64)
     tampered = deepcopy(checkpoint)
     tampered["reservations"][1][1] = "k1"
-    payload = {
-        key: value for key, value in tampered.items() if key != "state_digest"
-    }
-    import hashlib
-    import json
-
-    tampered["state_digest"] = hashlib.sha256(
-        json.dumps(
-            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-        ).encode("ascii")
-    ).hexdigest()
+    _resign(tampered)
 
     with pytest.raises(ValueError, match="duplicate semantic checkpoint identity"):
         validate_semantic_checkpoint(
@@ -116,9 +111,7 @@ def test_checkpoint_rejects_duplicate_idempotency_ownership() -> None:
 
 
 def test_checkpoint_rejects_boolean_sequence_and_amount() -> None:
-    checkpoint = create_semantic_checkpoint(
-        _events(), chain_digest="a" * 64
-    )
+    checkpoint = create_semantic_checkpoint(_events(), chain_digest="a" * 64)
     tampered = deepcopy(checkpoint)
     tampered["sequence"] = True
 
@@ -131,17 +124,7 @@ def test_checkpoint_rejects_boolean_sequence_and_amount() -> None:
 
     tampered = deepcopy(checkpoint)
     tampered["reservations"][0][3] = True
-    payload = {
-        key: value for key, value in tampered.items() if key != "state_digest"
-    }
-    import hashlib
-    import json
-
-    tampered["state_digest"] = hashlib.sha256(
-        json.dumps(
-            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-        ).encode("ascii")
-    ).hexdigest()
+    _resign(tampered)
 
     with pytest.raises(ValueError, match="amount"):
         validate_semantic_checkpoint(
