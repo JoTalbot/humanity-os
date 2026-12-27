@@ -746,3 +746,30 @@ def test_ttl_purge_rejects_bucket_expiry_moved_before_live_reservation(
     assert persisted_bucket == (99,)
     # Failed operations must roll back the attempted logical-clock advance.
     assert last_now == 100
+
+
+def test_active_scope_relabel_is_detected_by_audit_not_bounded_usage(tmp_path):
+    """Document the explicit-audit boundary for plausible active bucket drift."""
+    database = tmp_path / "active-scope-relabel.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store, "alice", rows=5, id_bytes=50)
+
+    # Simulate external database corruption that preserves valid SQLite types
+    # and expiry bounds but moves the global bucket out of the global scope.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            UPDATE snapshot_quota_buckets SET scope='p:ghost'
+            WHERE scope='g' AND expires_at=?
+            """,
+            (reservation.expires_at,),
+        )
+
+    # The bounded hot path does not scan the reservation source of truth, so
+    # it cannot distinguish this plausible missing bucket from zero usage.
+    assert store.usage(now=100) == {
+        "snapshots": 0, "rows": 0, "id_bytes": 0
+    }
+    # The explicit O(active reservations) audit detects the scope mismatch.
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.audit_consistency()
