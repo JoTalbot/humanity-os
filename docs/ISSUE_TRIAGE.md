@@ -4777,3 +4777,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Agent 10 home space **1** retained per `SPACES.md`; no migration trigger was established.
 - Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. Automated checks do not constitute owner sign-off, collaborator enablement, independent security review, or manual WCAG 2.2 AA certification.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, local tests, runtime/browser testing, manual accessibility checks, approval, or merge.
+
+## Agent 10 T300 — live issue queue / exact-head CI and integration hand-off — 2026-12-27
+
+### Current issue and UX queue
+- Fresh repository-scoped open-Issue search returns exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms **OPEN / OWNER-REVIEW**. The implementation and automated-validation checklist is complete; explicit owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. No Issue fields, labels, assignees, comments, body, or state were changed.
+- No additional open issue or independently reproducible UX/runtime/accessibility defect is evidenced by the current static issue inventory. No local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+
+### Existing Agent 10 PR / validation
+- Continue the single existing Agent 10 feature PR **#2911** on `agent-10/triage-live-queue-t278-20261227`; no second PR is opened. PR remains **OPEN / Draft** and its only changed path is `docs/ISSUE_TRIAGE.md`.
+- Current PR HEAD before this T300 append: `52dbff87702b908c9a3cf4de666dd88be5e14dc0`. Exact-head pull_request workflow run **#52153879774** is **IN_PROGRESS** at this inspection; it is not a CI pass and will not validate this subsequent T300 commit. No CI dispatch or rerun was initiated.
+- Live `main` is `b33660009ea434f52c09297f69ec1f4ff7a48c03`. The branch compares **22 ahead / 3 behind, DIVERGED**, with merge base `f222164b22a558d44def219c74205252c5cba716`. Only `docs/ISSUE_TRIAGE.md` differs in the PR file comparison. Agent 4 retains ancestry reconciliation and integration authority; Agent 10 does not rebase, rewrite history, approve, or merge.
+- Formal review submissions and inline review threads on #2911 are both empty. Keep **Draft / HOLD** pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and independent formal APPROVED review.
+
+### Rule 13 / ownership / safety
+- Open PR path search identifies concurrent `BOARD.md` editors **#2784, #2792, and #2736**. Skip the shared-board append; record this round in this existing feature PR only. No status-only PR.
+- `SPACES.md` confirms Agent 10 home space **1**; no migration trigger is present.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. Automated checks are not owner sign-off, independent security review, collaborator enablement, or manual WCAG 2.2 AA certification.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, or local/manual acceptance claims.
