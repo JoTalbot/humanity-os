@@ -18,7 +18,6 @@ PENDING = PendingAdvance("op-1", GENESIS, 1, "a" * 64)
         (0, "0" * 64, "await_sqlite_commit"),
         (1, "a" * 64, "finalize_anchor_cas"),
         (1, "b" * 64, "fail_closed_pending_conflict"),
-        (2, "c" * 64, "finalize_then_reconcile_suffix"),
     ],
 )
 def test_recovery_before_and_after_sqlite_commit(local_sequence, local_digest, action):
@@ -27,6 +26,9 @@ def test_recovery_before_and_after_sqlite_commit(local_sequence, local_digest, a
         local_digest=local_digest,
         anchor=GENESIS,
         pending=PENDING,
+        local_digest_at_checkpoint=(
+            "a" * 64 if local_sequence > PENDING.target_sequence else None
+        ),
     )
     assert plan.action == action
 
@@ -59,6 +61,7 @@ def test_unprepared_suffix_is_never_promoted_automatically():
         local_digest="a" * 64,
         anchor=GENESIS,
         pending=None,
+        local_digest_at_checkpoint="0" * 64,
     )
     assert plan.action == "verify_provisional_suffix"
 
@@ -156,3 +159,51 @@ def test_empty_local_history_requires_genesis_digest():
             anchor=GENESIS,
             pending=None,
         )
+
+
+
+def test_pending_recovery_requires_verified_target_prefix_before_finalizing():
+    plan = plan_crash_recovery(
+        local_sequence=2,
+        local_digest="c" * 64,
+        anchor=GENESIS,
+        pending=PENDING,
+        local_digest_at_checkpoint="a" * 64,
+    )
+    assert plan.action == "finalize_then_reconcile_suffix"
+
+
+@pytest.mark.parametrize("checkpoint_digest", [None, "b" * 64])
+def test_pending_recovery_rejects_unproven_or_forked_target_prefix(checkpoint_digest):
+    plan = plan_crash_recovery(
+        local_sequence=2,
+        local_digest="c" * 64,
+        anchor=GENESIS,
+        pending=PENDING,
+        local_digest_at_checkpoint=checkpoint_digest,
+    )
+    assert plan.action == "fail_closed_pending_conflict"
+
+
+@pytest.mark.parametrize("checkpoint_digest", [None, "f" * 64])
+def test_unprepared_suffix_requires_proof_of_trusted_anchor_prefix(checkpoint_digest):
+    plan = plan_crash_recovery(
+        local_sequence=2,
+        local_digest="c" * 64,
+        anchor=GENESIS,
+        pending=None,
+        local_digest_at_checkpoint=checkpoint_digest,
+    )
+    assert plan.action == "fail_closed_conflict"
+
+
+def test_finalized_anchor_suffix_requires_proof_of_anchor_prefix():
+    committed = AnchorSnapshot(1, "a" * 64, 1)
+    plan = plan_crash_recovery(
+        local_sequence=2,
+        local_digest="c" * 64,
+        anchor=committed,
+        pending=PENDING,
+        local_digest_at_checkpoint="b" * 64,
+    )
+    assert plan.action == "fail_closed_pending_conflict"
