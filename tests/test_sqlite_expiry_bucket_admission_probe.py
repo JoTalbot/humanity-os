@@ -773,3 +773,46 @@ def test_active_scope_relabel_is_detected_by_audit_not_bounded_usage(tmp_path):
     # The explicit O(active reservations) audit detects the scope mismatch.
     with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
         store.audit_consistency()
+
+
+@pytest.mark.parametrize(
+    ("scope", "column"),
+    [
+        ("g", "rows"),
+        ("g", "id_bytes"),
+        ("p:alice", "rows"),
+        ("p:alice", "id_bytes"),
+    ],
+)
+def test_release_rejects_residual_counters_on_final_bucket_reservation(
+    tmp_path, scope, column
+):
+    database = tmp_path / f"release-residual-{scope.replace(':', '-')}-{column}.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store, "alice", rows=2, id_bytes=20)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            f"UPDATE snapshot_quota_buckets SET {column}={column} + 1 "
+            "WHERE scope=? AND expires_at=?",
+            (scope, reservation.expires_at),
+        )
+        before = connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope"
+        ).fetchall()
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.release(reservation.token)
+
+    with sqlite3.connect(database) as connection:
+        persisted = connection.execute(
+            "SELECT token FROM snapshot_bucket_reservations"
+        ).fetchall()
+        after = connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope"
+        ).fetchall()
+
+    assert persisted == [(reservation.token,)]
+    assert after == before
