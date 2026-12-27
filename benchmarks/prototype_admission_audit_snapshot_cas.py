@@ -26,7 +26,7 @@ CREATE TABLE ledger_entry (
     shadow_value TEXT NOT NULL
 );
 CREATE TABLE admission_audit (
-    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    singleton INTEGER PRIMARY KEY,
     audited_generation INTEGER NOT NULL,
     audited_at INTEGER NOT NULL,
     audited_rows INTEGER NOT NULL
@@ -101,6 +101,24 @@ def _validate_now(now: int) -> None:
         raise ValueError("invalid_now")
 
 
+def _read_generation(db: sqlite3.Connection) -> int:
+    """Read the singleton generation, normalizing missing schema/state."""
+    try:
+        row = db.execute(
+            "SELECT generation FROM ledger_generation WHERE singleton=1"
+        ).fetchone()
+    except sqlite3.OperationalError as error:
+        if "no such table: ledger_generation" in str(error):
+            raise AuditUnavailable("generation_missing") from error
+        raise
+    if row is None:
+        raise AuditUnavailable("generation_missing")
+    generation = row[0]
+    if type(generation) is not int or generation < 0:
+        raise AuditUnavailable("generation_invalid")
+    return generation
+
+
 def audit_snapshot_then_persist(
     path: str | pathlib.Path,
     *,
@@ -121,12 +139,7 @@ def audit_snapshot_then_persist(
     reader = connect(path)
     try:
         reader.execute("BEGIN")
-        generation_row = reader.execute(
-            "SELECT generation FROM ledger_generation WHERE singleton=1"
-        ).fetchone()
-        if generation_row is None:
-            raise AuditUnavailable("generation_missing")
-        scanned_generation = int(generation_row[0])
+        scanned_generation = _read_generation(reader)
         cursor = reader.execute(
             "SELECT id, primary_value, shadow_value FROM ledger_entry ORDER BY id"
         )
@@ -150,10 +163,8 @@ def audit_snapshot_then_persist(
     writer = connect(path)
     try:
         writer.execute("BEGIN IMMEDIATE")
-        current_row = writer.execute(
-            "SELECT generation FROM ledger_generation WHERE singleton=1"
-        ).fetchone()
-        if current_row is None or int(current_row[0]) != scanned_generation:
+        current_generation = _read_generation(writer)
+        if current_generation != scanned_generation:
             writer.rollback()
             raise AuditRetryRequired("ledger_generation_changed_during_scan")
         writer.execute(
@@ -186,16 +197,13 @@ def admission_probe(
     db = connect(path)
     try:
         db.execute("BEGIN IMMEDIATE")
-        generation_row = db.execute(
-            "SELECT generation FROM ledger_generation WHERE singleton=1"
-        ).fetchone()
+        generation = _read_generation(db)
         audit_row = db.execute(
             "SELECT audited_generation, audited_at FROM admission_audit WHERE singleton=1"
         ).fetchone()
-        if generation_row is None or audit_row is None:
+        if audit_row is None:
             raise AuditUnavailable("audit_never_succeeded")
-        generation = int(generation_row[0])
-        audited_generation, audited_at = int(audit_row[0]), int(audit_row[1])
+        audited_generation, audited_at = audit_row
         if generation != audited_generation:
             raise AuditUnavailable("audit_generation_changed")
         age = now - audited_at
