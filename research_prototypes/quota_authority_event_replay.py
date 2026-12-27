@@ -264,12 +264,23 @@ class SQLiteEventProjection:
                     "WHERE reservation_id=?",
                     (event["reservation_id"],),
                 ).fetchone()
-                if existing is not None and (
-                    existing["idempotency_key"] != event["idempotency_key"]
-                    or existing["scope"] != event["scope"]
-                    or existing["amount"] != amount
-                ):
-                    raise ValueError("authority event identity changed")
+                if existing is None:
+                    if event["state"] != "held":
+                        raise ValueError("invalid initial authority event state")
+                else:
+                    if (
+                        existing["idempotency_key"] != event["idempotency_key"]
+                        or existing["scope"] != event["scope"]
+                        or existing["amount"] != amount
+                    ):
+                        raise ValueError("authority event identity changed")
+                    allowed = {
+                        "held": {"committed"},
+                        "committed": {"release_pending"},
+                        "release_pending": {"released"},
+                    }
+                    if event["state"] not in allowed.get(existing["state"], set()):
+                        raise ValueError("invalid authority event transition")
                 db.execute(
                     """INSERT INTO reservations VALUES (?, ?, ?, ?, ?, ?)
                     ON CONFLICT(reservation_id) DO UPDATE SET
