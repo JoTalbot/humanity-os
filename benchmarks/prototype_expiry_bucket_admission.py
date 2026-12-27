@@ -87,7 +87,7 @@ class SQLiteExpiryBucketAdmission:
                     scope TEXT NOT NULL CHECK (scope IN ('global', 'principal')),
                     principal_id TEXT NOT NULL,
                     expires_at INTEGER NOT NULL,
-                    snapshots INTEGER NOT NULL CHECK (snapshots > 0),
+                    snapshots INTEGER NOT NULL CHECK (snapshots >= 0),
                     rows INTEGER NOT NULL CHECK (rows >= 0),
                     id_bytes INTEGER NOT NULL CHECK (id_bytes >= 0),
                     PRIMARY KEY (scope, principal_id, expires_at)
