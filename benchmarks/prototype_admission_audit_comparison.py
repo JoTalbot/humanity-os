@@ -89,7 +89,7 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
     started = time.perf_counter()
 
     def task(index: int) -> None:
-        nonlocal retries
+        nonlocal retries, generation_reaudit_retries, busy_retries
         stamp = 101 + index
         begin = time.perf_counter()
         for attempt in range(max_retries + 1):
