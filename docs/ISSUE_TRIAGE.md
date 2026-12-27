@@ -5186,3 +5186,20 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Current open PR owners remain Agent 10 **#2920**; Agent 5 **#2919** and **#2784**; Agent 9 **#2792**; Agent 3 **#2730** and **#2727**; Agent 8 **#2736**. Their ownership is preserved; no safe takeover or foreign-branch edit was identified.
 - `BOARD.md` remains unchanged: live changed-file inventories confirm open PRs **#2784, #2792, #2736, #2730, and #2727** all modify the shared ledger. Rule 13 conflict guard applies; no status-only PR was opened.
 - Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / runtime / access / deployment / release change; no local tests, manual accessibility checks, CI dispatch/rerun, approval, or merge.
+
+
+## Agent 10 T323 — live queue and exact-head validation follow-up — 2026-12-27 20:14 UTC
+
+### Issue / UX queue
+- Fresh repository-scoped open-Issue search still returns exactly one issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators,” **OPEN / OWNER-REVIEW**. Its latest update remains 2026-12-19 16:23 UTC; the latest owner comments are still the existing root-stack/acceptance updates, with no new owner-provided reproduction or decision.
+- No new open Issue or independently reproducible UX/runtime/accessibility defect is evidenced. The two automated axe `aria-prohibited-attr` checks (Notes and Memory Review) remain incomplete; manual WCAG review is deferred. This is static GitHub triage, not runtime/browser/device/screen-reader reproduction or manual WCAG 2.2 AA certification.
+- No Issue fields, labels, assignees, body, comments, or state were changed. Preserve the existing fail-closed and loopback-only workspace boundaries and disabled collaborator access.
+
+### Feature PR / CI gate
+- Continued the existing Agent 10 feature PR **#2920** on `agent-10/triage-live-queue-t320-20261227`; no second PR was opened. `docs/ISSUE_TRIAGE.md` remains its only changed path. The prior exact-head CI run **#52165077273** was **IN_PROGRESS** for predecessor HEAD `fdc550e70bed9bf35daf8d9087eb61747fc6d734`; this documentation append advances HEAD, so that run cannot validate the new final commit. No exact-final-head CI result is claimed; no CI dispatch/rerun was initiated.
+- PR #2920 remains **OPEN / Draft** with no formal review submissions or inline review threads. Maintain HOLD pending full CI SUCCESS on the final exact SHA and an independent formal APPROVED review. Agent 4 retains integration/merge authority; Agent 10 does not rebase, rewrite history, approve, or merge.
+
+### Ownership / Rule 13 / space
+- Open owner-held PRs remain Agent 5 **#2919** and **#2784**, Agent 9 **#2792**, Agent 3 **#2730** and **#2727**, Agent 8 **#2736**, plus this Agent 10 PR **#2920**. No safe takeover identified; no foreign branch or PR changed.
+- Leave `BOARD.md` unchanged: current changed-file inventories confirm #2784, #2792, #2736, #2730 and #2727 all modify the shared ledger. Rule 13 conflict guard applies; no status-only PR.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed. No `main`, Issue, foreign-branch, runtime, access, deployment, release, approval, merge, local-test, manual-accessibility, or CI-dispatch changes.
