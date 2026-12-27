@@ -58,10 +58,11 @@ are rejected before state mutation or classification.
 
 The model narrows protocol ambiguity but is not a durable or authenticated
 anchor service. Snapshot validation treats sequence zero as the unique genesis
-position: its digest must be the all-zero genesis digest, and the revision must
-be an exact non-negative integer. The same genesis rule applies to an empty
-local history; a fabricated non-genesis digest at sequence zero is malformed,
-not a rollback or provisional suffix. In particular:
+position: its digest must be the all-zero genesis digest, and its revision must
+be zero. A revision can advance only when the sequence advances, so a
+sequence-zero snapshot with a positive revision is impossible. The same genesis
+rule applies to an empty local history; fabricated positions are rejected
+rather than classified as rollback or a provisional suffix. In particular:
 
 - An exact retry is idempotent only when both sequence and digest match the
   already-current anchor.
@@ -88,7 +89,8 @@ anchors, an attacker-recomputed provisional suffix after an intermediate
 anchor, payload edits, deletion, reordering, link substitution, full-chain
 rewrite, rollback below a trusted checkpoint, sequence gaps, and malformed
 amounts. The CAS model tests exact retry idempotency, competing stale writers,
-monotonicity, rollback/fork/equal/ahead reconciliation, and malformed anchors.
+monotonicity, rollback/fork/equal/ahead reconciliation, malformed anchors,
+and impossible genesis revisions.
 These are deterministic unit tests, not a process-crash or storage hardware
 durability test.
 
@@ -154,11 +156,13 @@ Recovery decisions exercised by `tests/test_quota_crash_recovery.py`:
 | Unprepared local suffix | Verify as provisional; never auto-promote |
 | Anchor changed since prepare | Fail closed for explicit reconciliation |
 
-The planner now applies the same genesis-position invariant as the event-chain
-and CAS prototypes: sequence zero must carry the all-zero genesis digest for
-the external anchor, the pending prepare's expected snapshot, and empty local
-history. Syntactically valid but impossible genesis positions are rejected
-before recovery classification.
+The planner applies the same genesis-position invariant as the event-chain
+and CAS prototypes: sequence zero must carry the all-zero genesis digest and
+revision zero for the external anchor, the pending prepare's expected snapshot,
+and empty local history. A positive revision at sequence zero is impossible
+because revision changes only when an advance moves the sequence forward.
+Syntactically valid but unreachable genesis snapshots are rejected before
+recovery classification.
 
 This protocol narrows the ambiguity but does not eliminate distributed failure:
 the prepare service must durably authenticate intents, enforce one-use operation
