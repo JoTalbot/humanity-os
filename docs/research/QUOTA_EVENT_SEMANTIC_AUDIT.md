@@ -97,3 +97,26 @@ restored state. The next prototype must add seeded suffix replay and prove
 equivalence with genesis replay across arbitrary page boundaries and crash
 points. A checkpoint whose three-part anchor is unavailable or mismatched must
 never be used to enable quota admission.
+
+## Seeded suffix replay prototype
+
+The checkpoint prototype now includes `replay_semantic_suffix`. Given a
+checkpoint whose sequence, chain digest, and state digest all match a trusted
+external anchor, it applies a contiguous suffix against the restored
+reservation map. It enforces the same lifecycle, immutable identity, amount,
+and idempotency-key ownership rules as genesis audit, then emits a new
+canonical checkpoint bound to the caller-supplied final chain digest.
+
+The caller remains responsible for verifying the cryptographic suffix and
+obtaining the final chain digest from that verifier. The helper deliberately
+does not treat a supplied digest as proof. Empty suffixes preserve the original
+chain digest; they cannot be used to advance or rewrite the anchor.
+
+Regression scenarios compare suffix replay with a full genesis checkpoint and
+repeat replay one event at a time, using each resulting checkpoint as the next
+page's anchor. Additional cases reject sequence gaps, illegal transitions,
+state-anchor mismatch, and empty-suffix digest changes. These are deterministic
+equivalence tests, not yet a benchmark or crash-consistency proof. Follow-up
+work should add randomized histories, page-size permutations, serialization
+round trips, interrupted-page recovery, and measured time/RSS against genesis
+replay before considering any production design.
