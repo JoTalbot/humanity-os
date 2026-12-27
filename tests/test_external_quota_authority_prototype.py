@@ -113,3 +113,17 @@ def test_invalid_amounts_fail_closed(tmp_path):
     for amount in (True, 0, -1, 1.5):
         with pytest.raises(ValueError):
             authority.hold(f"key-{amount}", "global", amount)
+
+
+def test_stale_projection_replay_cannot_regress_authority_state(tmp_path):
+    authority, projection, coordinator = setup(tmp_path)
+    committed = coordinator.admit("ordered", "global", 2)
+    released = coordinator.release(committed["reservation_id"])
+
+    # Simulate delayed delivery/replay of an older durable snapshot after the
+    # projection has already applied a newer authority sequence.
+    projection.apply(committed)
+
+    current = projection.get(released["reservation_id"])
+    assert current["state"] == "released"
+    assert current["authority_sequence"] == released["sequence"]
