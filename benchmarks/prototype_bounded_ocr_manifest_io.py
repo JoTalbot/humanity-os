@@ -12,21 +12,6 @@ MAX_TOTAL_SAMPLE_BYTES = 2_000_000
 MAX_SAMPLES = 100
 
 
-def _read_bounded_utf8(path: Path, limit: int, label: str) -> tuple[str, int]:
-    """Read at most limit + 1 bytes, independent of file metadata."""
-    try:
-        with path.open("rb") as stream:
-            payload = stream.read(limit + 1)
-    except OSError as exc:
-        raise ValueError(f"{label} could not be read") from exc
-    if len(payload) > limit:
-        raise ValueError(f"{label} exceeds {limit} bytes")
-    try:
-        return payload.decode("utf-8"), len(payload)
-    except UnicodeDecodeError as exc:
-        raise ValueError(f"{label} must be UTF-8") from exc
-
-
 def _open_directory_path(path: Path) -> int:
     """Pin an absolute directory without following any path-component symlinks."""
     if not path.is_absolute():
@@ -100,6 +85,7 @@ def _read_beneath_root(
         os.open not in os.supports_dir_fd
         or not hasattr(os, "O_NOFOLLOW")
         or not hasattr(os, "O_DIRECTORY")
+        or not hasattr(os, "O_NONBLOCK")
     ):
         raise ValueError("secure directory-relative opens are unsupported")
 
