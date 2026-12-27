@@ -75,7 +75,7 @@ def test_retry_count_includes_retries_from_exhausted_tasks(monkeypatch):
 
 
 
-def test_sqlite_busy_retry_is_counted_when_later_attempt_succeeds(monkeypatch, tmp_path):
+def test_sqlite_busy_retry_is_counted_when_later_attempt_succeeds(monkeypatch):
     original_admit = comparison.strict_admit
     calls = 0
 
@@ -87,8 +87,6 @@ def test_sqlite_busy_retry_is_counted_when_later_attempt_succeeds(monkeypatch, t
         return original_admit(*args, **kwargs)
 
     monkeypatch.setattr(comparison, "strict_admit", busy_once)
-    del tmp_path  # The runner owns isolated temporary databases for each mode.
-
     result = run_comparison(requests=1, workers=1, max_retries=1)
     strict, epoch = result["results"]
     assert strict["admitted"] == 1
