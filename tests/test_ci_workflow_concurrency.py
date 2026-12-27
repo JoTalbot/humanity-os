@@ -38,3 +38,33 @@ def test_ci_pull_request_concurrency_is_not_shared_with_release_runs() -> None:
     ci_group = ci.get("concurrency", {}).get("group")
     release_group = release.get("concurrency", {}).get("group")
     assert ci_group != release_group, "CI and Release must not cancel each other's runs"
+
+
+
+def test_release_serializes_runs_without_dropping_pending_candidates() -> None:
+    release_path = CI_WORKFLOW.with_name("release.yml")
+    release = yaml.load(release_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    assert isinstance(release, dict), "Release workflow must be a YAML mapping"
+    concurrency = release.get("concurrency")
+    assert isinstance(concurrency, dict), "Release workflow must declare concurrency"
+    assert concurrency.get("queue") == "max", (
+        "release candidates for the same version must queue instead of replacing pending runs"
+    )
+    assert concurrency.get("cancel-in-progress") != "true", (
+        "an active release publication must not be cancelled by a newer trigger"
+    )
+
+
+def test_release_tag_and_manual_dispatch_share_a_version_scoped_group() -> None:
+    release_path = CI_WORKFLOW.with_name("release.yml")
+    release = yaml.load(release_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    assert isinstance(release, dict), "Release workflow must be a YAML mapping"
+    concurrency = release.get("concurrency")
+    assert isinstance(concurrency, dict), "Release workflow must declare concurrency"
+    group = concurrency.get("group")
+    assert isinstance(group, str), "Release concurrency group must be explicit"
+    assert "${{ github.workflow }}-" in group
+    assert "inputs.version" in group, "manual dispatches must group by requested release version"
+    assert "github.ref_name" in group, "tag pushes must group by tag version"
