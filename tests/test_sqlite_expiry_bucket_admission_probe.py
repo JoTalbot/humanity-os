@@ -829,14 +829,14 @@ def test_ttl_purge_rejects_bucket_expiry_moved_before_live_reservation(
     assert last_now == 100
 
 
-def test_active_scope_relabel_is_detected_by_audit_not_bounded_usage(tmp_path):
-    """Document the explicit-audit boundary for plausible active bucket drift."""
+def test_active_scope_relabel_is_rejected_by_bounded_usage_and_reserve(tmp_path):
+    """The shadow ledger detects a missing/relabelled primary bucket in O(TTL)."""
     database = tmp_path / "active-scope-relabel.sqlite3"
-    store = SQLiteExpiryBucketAdmission(database, limits())
+    store = SQLiteExpiryBucketAdmission(database, limits(global_snapshots=1))
     reservation = reserve(store, "alice", rows=5, id_bytes=50)
 
-    # Simulate external database corruption that preserves valid SQLite types
-    # and expiry bounds but moves the global bucket out of the global scope.
+    # Simulate external corruption of only the primary ledger. The independently
+    # maintained guard retains the expected scope/expiry/counters.
     with sqlite3.connect(database) as connection:
         connection.execute(
             """
@@ -845,13 +845,43 @@ def test_active_scope_relabel_is_detected_by_audit_not_bounded_usage(tmp_path):
             """,
             (reservation.expires_at,),
         )
+        before_reservations = connection.execute(
+            "SELECT token, principal_id, rows, id_bytes, expires_at "
+            "FROM snapshot_bucket_reservations"
+        ).fetchall()
+        before_buckets = connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope"
+        ).fetchall()
+        before_guards = connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_bucket_guards ORDER BY scope"
+        ).fetchall()
 
-    # The bounded hot path does not scan the reservation source of truth, so
-    # it cannot distinguish this plausible missing bucket from zero usage.
-    assert store.usage(now=100) == {
-        "snapshots": 0, "rows": 0, "id_bytes": 0
-    }
-    # The explicit O(active reservations) audit detects the scope mismatch.
+    for operation in (
+        lambda: store.usage(now=100),
+        lambda: store.reserve("bob", rows=1, id_bytes=1, now=101, expires_at=161),
+    ):
+        with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+            operation()
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT token, principal_id, rows, id_bytes, expires_at "
+            "FROM snapshot_bucket_reservations"
+        ).fetchall() == before_reservations
+        assert connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope"
+        ).fetchall() == before_buckets
+        assert connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_bucket_guards ORDER BY scope"
+        ).fetchall() == before_guards
+        assert connection.execute(
+            "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
+        ).fetchone()[0] == 100
+
     with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
         store.audit_consistency()
 
