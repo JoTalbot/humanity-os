@@ -5407,3 +5407,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 ### Validation boundary
 - Documentation-only; `docs/ISSUE_TRIAGE.md` is the sole changed path. GitHub search, issue, PR, and file reads only; no local tests or runtime/browser/device/screen-reader/manual accessibility review.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change, CI dispatch/rerun, approval, or merge by Agent 10.
+
+
+## Agent 10 T335 — live issue / UX triage and exact-head refresh — 2026-12-27 21:31 UTC
+
+### Issue / UX queue
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct read confirms **OPEN / OWNER-REVIEW**; the implementation and automated-validation matrix is complete, while owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. Last issue update: 2026-12-19 16:23 UTC. No newer owner decision or concrete user-impact reproduction is visible.
+- No additional independently reproducible UX/runtime/accessibility defect or safe unowned triage task is evidenced by this static GitHub pass. Two automated axe `aria-prohibited-attr` checks (Notes and Memory Review) remain incomplete; manual WCAG 2.2 AA review is deferred. No manual accessibility certification or runtime/browser/device/screen-reader reproduction is claimed.
+- No Issue fields, labels, assignees, body, comments, or state were changed. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access pending owner acceptance.
+
+### Agent 10 feature PR / current queue
+- Continue the existing Agent 10 feature PR **#2926** on `agent-10/triage-live-refresh-t334-20261227`; no second PR opened. `docs/ISSUE_TRIAGE.md` remains the sole changed path. Before this T335 append, HEAD was `86785a0c5b060503491c204a0739cc6fbd743358`; compare to live `main` was **1 ahead / 0 behind**, merge base equal to main.
+- Exact-head pull_request CI run **#52173855342** completed **SUCCESS** for that pre-T335 HEAD. This result does not validate the new final HEAD created by this append; require a fresh exact-final-head full CI SUCCESS. No CI dispatch/rerun was initiated.
+- PR #2926 remains **OPEN / Draft**; formal review submissions and inline review threads are empty. Keep HOLD pending exact-final-head CI SUCCESS, independent formal APPROVED review, and Agent 4 integration decision. Agent 10 does not rebase, approve, or merge.
+- Current open-PR inventory: Agent 4 **#2923**; Agent 10 **#2926**; Agent 5 **#2925 / #2784**; Agent 9 **#2792**; Agent 8 **#2736**; Agent 3 **#2730 / #2727**. Preserve all existing owners; no safe takeover or unowned triage task is established. No foreign branch or PR was changed.
+
+### Rule 13 / space / validation boundary
+- Leave `BOARD.md` unchanged: open PRs **#2923** and **#2736** are active concurrent shared-ledger editors (other owner-held PRs also retain board history). Rule 13 conflict protection applies. This round is recorded only in existing feature PR #2926; no status-only PR.
+- `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger for migration was observed; remain in space 1.
+- Static GitHub triage and documentation-only work. No local tests, runtime/browser/device/screen-reader/manual accessibility review, Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change, CI dispatch/rerun, approval, or merge.
