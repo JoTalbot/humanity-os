@@ -88,9 +88,11 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
                 audit_count += 1
                 audit_seconds += elapsed_audit
 
+    # Include the epoch mode's mandatory initial full audit in total runtime,
+    # just as strict mode includes its per-attempt audits.
+    started = time.perf_counter()
     if mode == "epoch":
         measured_audit(100)
-    started = time.perf_counter()
 
     def task(index: int) -> None:
         nonlocal retries, generation_reaudit_retries, busy_retries, busy_failures
