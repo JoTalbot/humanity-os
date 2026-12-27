@@ -92,6 +92,11 @@ class SQLiteExpiryBucketAdmission:
                 );
                 CREATE INDEX IF NOT EXISTS idx_snapshot_bucket_reservation_expiry
                     ON snapshot_bucket_reservations(expires_at);
+                -- Keep corruption detection proportional to invalid rows rather
+                -- than scanning the full reservation ledger on every hot-path purge.
+                CREATE INDEX IF NOT EXISTS idx_snapshot_bucket_reservation_invalid_expiry
+                    ON snapshot_bucket_reservations(expires_at)
+                    WHERE typeof(expires_at) != 'integer' OR expires_at < 0;
                 CREATE TABLE IF NOT EXISTS snapshot_quota_buckets (
                     scope TEXT NOT NULL,
                     expires_at INTEGER NOT NULL,
@@ -108,6 +113,9 @@ class SQLiteExpiryBucketAdmission:
                 );
                 CREATE INDEX IF NOT EXISTS idx_snapshot_quota_bucket_expiry
                     ON snapshot_quota_buckets(expires_at);
+                CREATE INDEX IF NOT EXISTS idx_snapshot_quota_bucket_invalid_expiry
+                    ON snapshot_quota_buckets(expires_at)
+                    WHERE typeof(expires_at) != 'integer' OR expires_at < 0;
                 CREATE TABLE IF NOT EXISTS snapshot_bucket_policy (
                     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
                     fingerprint TEXT NOT NULL
