@@ -228,7 +228,7 @@ class SQLiteEventProjection:
     def apply_page(self, events: list[dict[str, Any]]) -> int:
         """Apply a contiguous page; reject gaps and roll back the entire page."""
         if not isinstance(events, list):
-            raise ValueError("events must be a list")
+            raise TypeError("events must be a list")
         with self._transaction() as db:
             checkpoint = int(
                 db.execute(
@@ -240,7 +240,7 @@ class SQLiteEventProjection:
             saw_new_event = False
             for event in events:
                 if not isinstance(event, dict):
-                    raise ValueError("invalid event")
+                    raise TypeError("invalid event")
                 sequence = event.get("sequence")
                 if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
                     raise ValueError("invalid event sequence")
