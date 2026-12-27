@@ -194,3 +194,43 @@ The prototype is an executable contract model, not a throughput benchmark.
 The next measurement must compare it with strict-generation admission under
 identical concurrent workloads and include an adversarial direct-write case;
 report throughput only alongside the invariant and bypass-detection results.
+
+
+## Comparative workload probe
+
+The follow-up runner `benchmarks/prototype_admission_audit_comparison.py`
+executes strict-generation and integrity-epoch modes against separate disposable
+SQLite databases with the same request count and thread count. Strict mode
+performs a complete audit before each reservation attempt and retries when a
+concurrent writer invalidates the audited generation. Epoch mode performs one
+initial audit and then admits through the classified transaction API. Both
+modes use the same per-connection busy timeout and report successful
+admissions, failures, retries, throughput, observed admission p50/p95/p99,
+mean latency, and final WAL-file bytes.
+
+Run from the repository root:
+
+```sh
+python benchmarks/prototype_admission_audit_comparison.py --requests 40 --workers 4
+pytest -q tests/test_admission_audit_comparison.py
+```
+
+The smoke test uses one worker to make the requested-admission contract
+deterministic; it is not a concurrency acceptance test. The runner's
+multi-worker output is exploratory: it uses threads and independent SQLite
+connections in one process, wall-clock latency, a temporary local filesystem,
+and a bounded retry loop. It does not model multiple hosts, process crashes,
+production WAL checkpoint policy, realistic row cardinality, or external
+storage contention. The epoch comparison deliberately assumes all ordinary
+writes use its classified API; the adversarial direct-SQL test demonstrates
+that a bypass can be admitted against a stale aggregate before a subsequent
+full audit detects the mismatch. Therefore a faster epoch result is not
+evidence of equivalent security.
+
+Interpret results in this order: (1) admitted count and failures, (2) invariant
+and bypass behavior, (3) lock/retry behavior, then (4) latency and throughput.
+The runner does not yet expose per-operation SQLITE_BUSY counts separately
+from other failures, nor does it force/checkpoint WAL at controlled intervals;
+those remain measurement gaps. No benchmark numbers are asserted here because
+the current execution environment has not run the repository tests or the
+experiment. Exact-head CI remains the authoritative validation gate.
