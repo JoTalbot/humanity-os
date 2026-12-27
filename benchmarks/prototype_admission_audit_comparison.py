@@ -67,7 +67,25 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
     latencies: list[float] = []
     failures: list[str] = []
     retries = 0
+    generation_reaudit_retries = 0
+    busy_retries = 0
+    audit_count = 0
+    audit_seconds = 0.0
     lock = threading.Lock()
+
+    def measured_audit(stamp: int) -> None:
+        nonlocal audit_count, audit_seconds
+        begin_audit = time.perf_counter()
+        try:
+            audit_call(stamp)
+        finally:
+            elapsed_audit = time.perf_counter() - begin_audit
+            with lock:
+                audit_count += 1
+                audit_seconds += elapsed_audit
+
+    if mode == "epoch":
+        measured_audit(100)
     started = time.perf_counter()
 
     def task(index: int) -> None:
@@ -77,7 +95,7 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
         for attempt in range(max_retries + 1):
             try:
                 if mode == "strict":
-                    audit_call(stamp)
+                    measured_audit(stamp)
                 reserve(stamp)
                 elapsed = (time.perf_counter() - begin) * 1000
                 with lock:
@@ -89,8 +107,12 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
                     with lock:
                         failures.append(type(error).__name__ + ":" + str(error))
                     return
+                with lock:
+                    generation_reaudit_retries += 1
             except (sqlite3.OperationalError, sqlite3.IntegrityError, ValueError) as error:
                 if _busy(error) and attempt < max_retries:
+                    with lock:
+                        busy_retries += 1
                     continue
                 with lock:
                     failures.append(type(error).__name__ + ":" + str(error))
@@ -128,6 +150,10 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
         },
         "mean_latency_ms": round(statistics.fmean(latencies), 3) if latencies else 0.0,
         "retry_count": retries,
+        "generation_reaudit_retry_count": generation_reaudit_retries,
+        "sqlite_busy_retry_count": busy_retries,
+        "full_audit_count": audit_count,
+        "full_audit_duration_ms_total": round(audit_seconds * 1000, 3),
         "residual_wal_bytes_after_connections_close": (
             wal_path.stat().st_size if wal_path.exists() else 0
         ),
