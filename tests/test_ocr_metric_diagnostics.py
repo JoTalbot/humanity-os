@@ -45,3 +45,20 @@ def test_worst_limit_is_bounded_and_deterministic():
     assert result["worst_pages"][0]["page_index"] == 1
     with pytest.raises(ValueError, match="worst_limit"):
         evaluate_page_diagnostics(samples, worst_limit=0)
+
+def test_page_and_corpus_work_are_bounded():
+    with pytest.raises(ValueError, match="limited to 3,000"):
+        evaluate_page_diagnostics([
+            {"language": "en", "reference": "x" * 3001, "recognized": "x"}
+        ])
+    samples = [
+        {"language": "en", "reference": "x" * 1000, "recognized": "x" * 1000}
+        for _ in range(11)
+    ]
+    with pytest.raises(ValueError, match="20,000"):
+        evaluate_page_diagnostics(samples)
+    with pytest.raises(ValueError, match="100 pages"):
+        evaluate_page_diagnostics([
+            {"language": "en", "reference": "x", "recognized": "x"}
+            for _ in range(101)
+        ])
