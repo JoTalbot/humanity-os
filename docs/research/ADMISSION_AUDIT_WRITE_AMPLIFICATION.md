@@ -83,3 +83,85 @@ integration tests of production quota admission.
 Before adoption, benchmark the real schema with realistic reservation counts
 and concurrent readers/writers. Measure audit duration, p50/p95/p99 admission
 latency, SQLITE_BUSY rate, WAL growth/checkpoint behavior, and denial time.
+
+
+## Candidate contract: what each alternative must prove
+
+The alternatives are not interchangeable optimizations. Each changes which
+writes are covered by the integrity proof.
+
+| Candidate | Full-scan frequency | Required proof | Principal failure mode |
+| --- | --- | --- | --- |
+| Strict generation equality | Potentially every successful write | Every covered mutation advances the generation; audit and admission serialize | Audit-per-admission liveness collapse |
+| Integrity epoch | Only on structural/administrative changes | Every ordinary mutation preserves the checked invariant in the same transaction; every exceptional mutation advances the epoch | An unclassified mutation bypasses the epoch |
+| Verified delta journal | Baseline plus bounded deltas | Every mutation appends exactly one authenticated, ordered delta atomically with the source write | Missing, duplicated, reordered, truncated, or replayed delta |
+| Snapshot audit + compare-and-swap | Periodic full scans | Publish the audit watermark only if the source generation is unchanged since the snapshot | Repeated CAS loss under write load; stale watermark after a successful publication |
+
+### Minimum invariants for an integrity epoch
+
+An epoch design is only sound if all of the following hold:
+
+1. The mutation inventory is explicit: reserve, commit, release-pending,
+   release-finalize, expiry, administrative correction, import/restore, and
+   schema/data migration.
+2. Each ordinary reservation updates source rows and every derived aggregate
+   in one transaction, with constraints that prevent negative usage and
+   over-limit totals.
+3. Any operation not covered by the ordinary invariant increments the
+   integrity epoch in the same transaction.
+4. The audit binds its successful result to the epoch; admission checks the
+   epoch and reserves under the same serialization boundary (or a proven
+   equivalent compare-and-swap protocol).
+5. Rebuild/recovery starts from authoritative source rows and cannot silently
+   bless a partially applied mutation.
+
+If any mutation path cannot be exhaustively classified, the epoch is not a
+safe substitute for a generation that advances on every write.
+
+### Minimum invariants for a verified delta journal
+
+A journal must have a durable baseline identifier and monotonic sequence.
+For each source mutation, the source row, aggregate update, and journal entry
+must commit atomically. Each entry should bind at least the prior chain digest,
+sequence, mutation type, stable record identifier, and canonical payload
+digest. Verification must reject gaps, duplicate sequence numbers, invalid
+transitions, and a chain whose final sequence differs from the authority
+sequence.
+
+The integrity key must be held outside the database trust domain if the threat
+model includes a privileged database writer. A hash chain without a secret or
+independent signature detects accidental corruption and partial edits, but an
+attacker able to rewrite the entire database can recompute it. Journal
+compaction must create a new verified baseline before deleting covered
+entries; crash recovery must never advance the baseline ahead of durable
+source state.
+
+### Snapshot + compare-and-swap boundary
+
+A snapshot audit can shorten writer-lock duration only if the snapshot has a
+well-defined source generation. After scanning, publication must be conditional
+on that generation still being current. A failed compare-and-swap discards the
+result and retries later; it must not publish a watermark for a generation it
+did not audit. This removes long writer exclusion during the scan, but it does
+not by itself solve audit-per-write admission if ordinary reservations still
+advance the audited generation.
+
+### Evaluation gates before choosing
+
+Compare candidates against the same workload and fault model, not synthetic
+throughput alone:
+
+- correctness: mutation-path coverage, crash points, replay, restore, and
+  corruption detection;
+- liveness: sustained admission throughput while writes continue, including
+  audit starvation and CAS retry rates;
+- contention: admission p50/p95/p99, writer wait, SQLITE_BUSY rate, and reader
+  latency;
+- storage: journal/WAL bytes per reservation, checkpoint duration, and
+  compaction cost;
+- operations: key rotation, baseline recovery, migration compatibility, and
+  observability of verification lag.
+
+Do not select an integrity epoch merely because it benchmarks faster. First
+prove the mutation inventory and transaction coupling. Do not select a delta
+journal until its key custody and recovery/compaction protocol are specified.
