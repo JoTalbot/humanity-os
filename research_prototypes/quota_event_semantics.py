@@ -35,9 +35,9 @@ class SemanticAuditReport:
     final_states: tuple[tuple[str, str], ...]
 
 
-def audit_quota_event_semantics(
+def _audit_quota_event_semantics_with_state(
     events: Iterable[Mapping[str, Any]],
-) -> SemanticAuditReport:
+) -> tuple[SemanticAuditReport, dict[str, tuple[str, str, int, str]]]:
     """Validate contiguous events and immutable reservation lifecycle fields.
 
     Input records are event payloads (the six fields hashed by the event-chain
@@ -103,7 +103,7 @@ def audit_quota_event_semantics(
         expected_sequence += 1
         event_count += 1
 
-    return SemanticAuditReport(
+    report = SemanticAuditReport(
         event_count=event_count,
         reservation_count=len(reservations),
         final_states=tuple(
@@ -113,3 +113,12 @@ def audit_quota_event_semantics(
             )
         ),
     )
+    return report, reservations
+
+
+def audit_quota_event_semantics(
+    events: Iterable[Mapping[str, Any]],
+) -> SemanticAuditReport:
+    """Validate a history and return its public summary without retaining events."""
+    report, _ = _audit_quota_event_semantics_with_state(events)
+    return report
