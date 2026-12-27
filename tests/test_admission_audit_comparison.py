@@ -1,5 +1,6 @@
 """Contract checks for the comparative admission audit experiment."""
 import sqlite3
+import time
 from contextlib import closing
 
 import pytest
@@ -31,6 +32,20 @@ def test_comparison_smoke_preserves_requested_admission_count():
     assert strict["generation_reaudit_retry_count"] == 0
     assert strict["admission_latency_ms"]["p99"] >= 0
     assert epoch["admission_latency_ms"]["p99"] >= 0
+
+
+def test_epoch_initial_audit_is_included_in_total_duration(monkeypatch):
+    original_audit = comparison.epoch_audit
+
+    def deliberately_slow_audit(*args, **kwargs):
+        time.sleep(0.03)
+        return original_audit(*args, **kwargs)
+
+    monkeypatch.setattr(comparison, "epoch_audit", deliberately_slow_audit)
+    result = run_comparison(requests=1, workers=1)
+    epoch = result["results"][1]
+    assert epoch["full_audit_duration_ms_total"] >= 25
+    assert epoch["duration_seconds"] >= 0.025
 
 
 def test_comparison_with_zero_retry_budget_completes_serial_workload():
