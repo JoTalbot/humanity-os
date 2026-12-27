@@ -1031,3 +1031,47 @@ def test_malformed_persisted_clock_fails_closed_without_mutation(tmp_path, opera
             "SELECT scope, expires_at, snapshots, rows, id_bytes "
             "FROM snapshot_quota_bucket_guards ORDER BY scope, expires_at"
         ).fetchall() == before_guard
+
+
+def test_consistency_audit_detects_correlated_primary_and_guard_under_count(tmp_path):
+    database = tmp_path / "correlated-bucket-drift.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reserve(store, "alice", rows=5, id_bytes=50)
+    reserve(store, "alice", rows=7, id_bytes=70)
+
+    # Simulate a coordinated storage fault: both aggregate copies agree with
+    # each other, but both omit one still-live reservation. The bounded hot
+    # path compares these copies; only the full reservation-derived audit can
+    # detect that their shared value is wrong.
+    with sqlite3.connect(database) as connection:
+        for table in (
+            "snapshot_quota_buckets",
+            "snapshot_quota_bucket_guards",
+        ):
+            connection.execute(
+                f"""
+                UPDATE {table}
+                SET snapshots=1, rows=5, id_bytes=50
+                WHERE scope IN ('g', 'p:alice') AND expires_at=160
+                """
+            )
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.audit_consistency()
+
+    # The audit is diagnostic and must not repair either copy or reservations.
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_bucket_reservations"
+        ).fetchone()[0] == 2
+        for table in (
+            "snapshot_quota_buckets",
+            "snapshot_quota_bucket_guards",
+        ):
+            rows = connection.execute(
+                f"""
+                SELECT scope, snapshots, rows, id_bytes
+                FROM {table} WHERE expires_at=160 ORDER BY scope
+                """
+            ).fetchall()
+            assert rows == [("g", 1, 5, 50), ("p:alice", 1, 5, 50)]
