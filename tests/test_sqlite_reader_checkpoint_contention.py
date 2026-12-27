@@ -16,9 +16,17 @@ def test_reader_checkpoint_matrix_preserves_accounting() -> None:
     for item in result["results"]:
         assert item["cleanup_errors"] == 0
         assert item["outcomes"]["errors"] == 0
-        assert item["outcomes"]["reserved"] == (
-            item["outcomes"]["released"] + item["outcomes"]["busy"]
+        assert item["outcomes"]["attempts"] == (
+            item["outcomes"]["reserved"]
+            + item["outcomes"]["reserve_busy"]
+            + item["outcomes"]["reserve_errors"]
         )
+        assert item["outcomes"]["reserved"] == (
+            item["outcomes"]["released"]
+            + item["outcomes"]["release_busy"]
+            + item["outcomes"]["release_errors"]
+        )
+        assert item["outcomes"]["errors"] == 0
         assert item["accounting_empty_after_cleanup"] is True
         assert item["reserve_latency_ms"]["p50"] >= 0
         assert item["release_latency_ms"]["p99"] >= 0
