@@ -111,6 +111,32 @@ def test_projection_rolls_back_when_later_event_is_malformed(tmp_path):
     assert projection.get(events[0]["reservation_id"]) is None
 
 
+
+@pytest.mark.parametrize("field,value", [
+    ("idempotency_key", "substituted"),
+    ("scope", "other"),
+    ("amount", 99),
+])
+def test_projection_rejects_identity_drift_across_events_without_advancing(
+    tmp_path, field, value
+):
+    authority = _authority(tmp_path)
+    reservation = authority.hold("immutable", "global", 3)
+    authority.transition(reservation["reservation_id"], "committed")
+    events = authority.events_after(0, limit=2)
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+
+    assert projection.apply_page([events[0]]) == 1
+    corrupted = {**events[1], field: value}
+    with pytest.raises(ValueError, match="identity changed"):
+        projection.apply_page([corrupted])
+
+    assert projection.checkpoint() == 1
+    projected = projection.get(reservation["reservation_id"])
+    assert projected["state"] == "held"
+    assert projected["authority_sequence"] == 1
+
+
 def test_authority_event_is_atomic_with_reservation_transition(tmp_path):
     authority = _authority(tmp_path)
     reservation = authority.hold("atomic", "global", 2)
