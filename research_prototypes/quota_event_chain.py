@@ -110,7 +110,7 @@ def verify_chain(
             if isinstance(record, Mapping)
             else record
         )
-        if set(record) != set((*_EVENT_FIELDS, "previous_digest", "digest")):
+        if set(record) != {*_EVENT_FIELDS, "previous_digest", "digest"}:
             raise ValueError("invalid event record fields")
         if event["sequence"] != expected_sequence:
             raise ValueError("event sequence gap")
