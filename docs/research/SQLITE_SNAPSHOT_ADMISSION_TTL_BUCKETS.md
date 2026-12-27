@@ -383,3 +383,8 @@ query-plan test covers the partial-index lookup. This protects the expiry
 cleanup boundary only; it does not replace the full read-only consistency audit
 for plausible positive counter drift, nor does it make the prototype production
 ready. Repository pytest/Ruff and exact-head CI are still required.
+
+
+## Reject NUL principal identifiers at admission
+
+The reservation API now rejects principal identifiers containing an embedded NUL before opening a database transaction. This matches the persisted-ledger corruption predicate used by expiry cleanup: otherwise a newly admitted NUL-bearing identifier would be stored successfully, then cause subsequent `usage()` or `reserve()` calls to fail closed while the malformed reservation remained live. A regression verifies rejection leaves both reservation and aggregate ledgers empty. This is a narrow input-invariant correction; it does not alter identifier normalization or authorization semantics.
