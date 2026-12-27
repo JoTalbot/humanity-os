@@ -49,6 +49,7 @@ def _valid_snapshot(value: AnchorSnapshot) -> bool:
         and _valid_position(value.sequence, value.digest)
         and type(value.revision) is int
         and value.revision >= 0
+        and (value.sequence != 0 or value.revision == 0)
     )
 
 
