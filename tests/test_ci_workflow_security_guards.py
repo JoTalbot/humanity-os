@@ -529,9 +529,9 @@ def test_job_timeout_guard_fails_closed_on_unbounded_or_invalid_values(
     expected: bool,
 ) -> None:
     """Reject missing, non-integer, and out-of-policy job timeout values."""
-    workflow = "jobs:\\n  audit:\\n    runs-on: ubuntu-latest\\n"
+    workflow = "jobs:\n  audit:\n    runs-on: ubuntu-latest\n"
     if timeout:
-        workflow += f"    {timeout}\\n"
-    workflow += "    steps: []\\n"
+        workflow += f"    {timeout}\n"
+    workflow += "    steps: []\n"
 
     assert _workflow_job_timeouts_are_bounded(workflow) is expected
