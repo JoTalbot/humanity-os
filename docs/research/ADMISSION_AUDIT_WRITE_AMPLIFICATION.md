@@ -208,7 +208,9 @@ modes use the same per-connection busy timeout and report successful
 admissions, failures, retries, throughput, observed admission p50/p95/p99,
 mean latency, full-audit count and cumulative audit duration, generation-reaudit
 retries, SQLite busy retries, and residual WAL-file bytes after all worker
-connections close.
+connections close. Total runtime includes the mandatory initial epoch audit as
+well as all strict-mode per-attempt audits, so throughput does not omit setup
+work that is part of the epoch protocol.
 
 Run from the repository root:
 
