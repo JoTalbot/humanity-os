@@ -497,3 +497,25 @@ O(active reservations) work and defeat the primary bounded-scan objective.
 The regression intentionally records this limitation rather than pretending
 that the current hot path repairs or detects it. No production code or
 automatic repair policy is introduced.
+
+
+## Final-release corruption guard
+
+A focused adversarial review found that release() previously checked only that
+bucket counters were at least as large as the reservation being removed. When
+the reservation was the final snapshot in a bucket, a corrupted positive
+remainder in rows or id_bytes could therefore survive the decrement with
+snapshots = 0. The transaction would commit a ledger state that the bounded
+reader and explicit consistency audit subsequently reject.
+
+The release path now requires exact equality of rows and id_bytes when
+snapshots == 1, before deleting the reservation or mutating either scope.
+A four-case regression matrix covers global/principal buckets and both
+aggregate dimensions; each case requires the operation to fail closed and
+preserve both reservation and bucket rows.
+
+This guard closes only the final-reservation remainder case. It does not make
+bounded hot-path reads detect arbitrary coordinated corruption across multiple
+reservations; the full-ledger audit remains the integrity check for that class
+of drift. The new regression has been committed but not executed in this
+connector-backed batch. Exact-head CI and independent review remain pending.
