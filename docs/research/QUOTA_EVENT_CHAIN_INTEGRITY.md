@@ -250,3 +250,17 @@ snapshot and asserts exactly one winner and one stale-writer conflict. This
 tests the model's process-local linearization point; it does not establish
 cross-process or distributed serialization. A production service must enforce
 the same atomic compare/update/receipt contract in its durable transaction.
+
+
+### Recovery proof boundary — implicit genesis versus anchored prefix
+
+The recovery planner treats the genesis prefix as intrinsically known: an empty
+history is valid only at sequence zero with the all-zero digest, so callers do
+not need to redundantly pass a checkpoint digest for sequence zero. For every
+non-genesis trusted checkpoint, the adapter must still supply the digest
+observed at that exact sequence. In particular, rows beyond an already
+finalized non-genesis anchor remain fail-closed unless the adapter proves that
+the local chain contains the anchor digest; only then may the suffix be
+classified as provisional. This distinction keeps the common genesis-to-first-
+commit recovery path usable without weakening proof requirements for later
+checkpoints.
