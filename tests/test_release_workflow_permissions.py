@@ -1,51 +1,75 @@
-"""Regression tests for least-privilege Release workflow token permissions."""
+"""Regression tests for least-privilege GitHub Release publication."""
 
-from pathlib import Path
+from importlib import import_module
 
-import yaml
-
-
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-RELEASE_WORKFLOW = REPOSITORY_ROOT / ".github" / "workflows" / "release.yml"
+pathlib = import_module("pathlib")
+re = import_module("re")
 
 
-def _release_workflow() -> dict:
-    workflow = yaml.load(RELEASE_WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    assert isinstance(workflow, dict), "Release workflow must be a YAML mapping"
-    return workflow
+RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
+
+
+def _job_block(workflow: str, job_name: str) -> str:
+    match = re.search(
+        rf"(?ms)^  {re.escape(job_name)}:\\n(.*?)(?=^  [A-Za-z0-9_-]+:\\n|\\Z)",
+        workflow,
+    )
+    assert match is not None, f"release workflow is missing the {job_name!r} job"
+    return match.group(1)
+
+
+def _job_permissions(job: str) -> dict[str, str]:
+    match = re.search(
+        r"(?ms)^    permissions:\\n((?:^      [a-z-]+: [a-z]+\\n)+)",
+        job,
+    )
+    assert match is not None, "release job must declare explicit permissions"
+    return {
+        name: access
+        for name, access in re.findall(r"^      ([a-z-]+): ([a-z]+)$", match.group(1), re.MULTILINE)
+    }
 
 
 def test_release_workflow_defaults_to_read_only_contents_permission() -> None:
-    workflow = _release_workflow()
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
 
-    assert workflow.get("permissions") == {"contents": "read"}, (
-        "workflow-level token permissions must remain least-privilege"
+    assert re.search(r"(?m)^permissions:\\n  contents: read$", workflow), (
+        "workflow-level token permissions must remain read-only"
     )
 
 
-def test_release_validation_job_has_only_attestation_permissions_beyond_read() -> None:
-    workflow = _release_workflow()
-    jobs = workflow.get("jobs")
-    assert isinstance(jobs, dict), "Release workflow must define jobs"
+def test_release_validation_job_has_only_build_and_attestation_permissions() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    validate = _job_block(workflow, "validate")
 
-    validate = jobs.get("validate")
-    assert isinstance(validate, dict), "Release workflow must define validate job"
-    assert validate.get("permissions") == {
+    assert _job_permissions(validate) == {
         "contents": "read",
         "id-token": "write",
         "attestations": "write",
-    }, "validate may write only the identity token and build attestations"
+    }
 
 
-def test_release_publish_job_has_narrow_publication_permissions() -> None:
-    workflow = _release_workflow()
-    jobs = workflow.get("jobs")
-    assert isinstance(jobs, dict), "Release workflow must define jobs"
+def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    publish = _job_block(workflow, "publish")
 
-    publish = jobs.get("publish")
-    assert isinstance(publish, dict), "Release workflow must define publish job"
-    assert publish.get("permissions") == {
+    assert re.search(r"(?m)^    needs: validate$", publish)
+    assert _job_permissions(publish) == {
         "actions": "read",
         "attestations": "read",
         "contents": "write",
-    }, "publish may read its artifact/provenance and write GitHub Releases only"
+    }
+    assert "actions/checkout@" not in publish
+    assert "actions/download-artifact@" in publish
+
+
+def test_release_artifact_is_verified_before_publication() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    publish = _job_block(workflow, "publish")
+
+    download = publish.index("actions/download-artifact@")
+    checksum = publish.index("sha256sum --check SHA256SUMS")
+    release = publish.index("gh release create")
+
+    assert download < checksum < release
+    assert "GH_TOKEN: ${{ github.token }}" in publish
