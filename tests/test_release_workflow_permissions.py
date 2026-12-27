@@ -1,29 +1,34 @@
 """Regression tests for least-privilege GitHub Release publication."""
 
-from importlib import import_module
+from pathlib import Path
 
-pathlib = import_module("pathlib")
-re = import_module("re")
+import yaml
 
 
-RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
+RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
 def _workflow_permissions(workflow: str) -> dict[str, str]:
-    match = re.search(
-        r"(?ms)^permissions:\n((?:^  [a-z-]+: [a-z]+\n)+)",
-        workflow,
+    try:
+        document = yaml.safe_load(workflow)
+    except yaml.YAMLError as error:
+        raise AssertionError("release workflow must be valid YAML") from error
+
+    assert isinstance(document, dict), "release workflow must be a YAML mapping"
+    permissions = document.get("permissions")
+    assert isinstance(permissions, dict), (
+        "release workflow must declare explicit default permissions"
     )
-    assert match is not None, "release workflow must declare explicit default permissions"
-    return {
-        name: access
-        for name, access in re.findall(r"^  ([a-z-]+): ([a-z]+)$", match.group(1), re.MULTILINE)
-    }
+    assert all(
+        isinstance(name, str) and isinstance(access, str)
+        for name, access in permissions.items()
+    ), "release workflow permissions must map string scopes to string access levels"
+    return permissions
 
 
 def _job_block(workflow: str, job_name: str) -> str:
-    match = re.search(
-        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+    match = __import__("re").search(
+        rf"(?ms)^  {__import__('re').escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
         workflow,
     )
     assert match is not None, f"release workflow is missing the {job_name!r} job"
@@ -31,6 +36,7 @@ def _job_block(workflow: str, job_name: str) -> str:
 
 
 def _job_permissions(job: str) -> dict[str, str]:
+    re = __import__("re")
     match = re.search(
         r"(?ms)^    permissions:\n((?:^      [a-z-]+: [a-z]+\n)+)",
         job,
@@ -43,7 +49,14 @@ def _job_permissions(job: str) -> dict[str, str]:
 
 
 def test_workflow_permissions_parser_captures_additional_default_scopes() -> None:
-    workflow = """permissions:\n  contents: read\n  actions: write\njobs:\n  validate:\n"""
+    workflow = """permissions:
+  contents: read
+
+  # YAML comments and blank lines do not end the mapping.
+  actions: write
+jobs:
+  validate:
+"""
 
     assert _workflow_permissions(workflow) == {
         "contents": "read",
@@ -72,6 +85,7 @@ def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     publish = _job_block(workflow, "publish")
 
+    re = __import__("re")
     assert re.search(r"(?m)^    needs: validate$", publish)
     assert _job_permissions(publish) == {
         "actions": "read",
