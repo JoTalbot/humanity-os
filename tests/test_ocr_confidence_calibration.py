@@ -29,6 +29,18 @@ def test_overconfident_errors_are_visible_in_reliability_bin():
     assert len(occupied) == 1
     assert occupied[0]["accuracy"] == pytest.approx(1 / 3)
     assert occupied[0]["mean_confidence"] == pytest.approx(0.95)
+    assert occupied[0]["accuracy_ci_95_low"] <= 1 / 3
+    assert occupied[0]["accuracy_ci_95_high"] >= 1 / 3
+
+
+def test_wilson_accuracy_interval_is_bounded_and_wide_for_small_bins():
+    result = evaluate_confidence_calibration([
+        {"language": "en", "confidence": 80, "correct": True}
+    ], bin_count=5)
+    occupied = next(item for item in result["overall"]["bins"] if item["count"])
+    assert occupied["accuracy_ci_95_low"] == pytest.approx(0.206549)
+    assert occupied["accuracy_ci_95_high"] == 1.0
+    assert occupied["accuracy_ci_95_low"] < occupied["accuracy"]
 
 
 def test_empty_bins_are_explicit_and_empty_input_is_rejected():
@@ -36,7 +48,10 @@ def test_empty_bins_are_explicit_and_empty_input_is_rejected():
         {"language": "en", "confidence": 50, "correct": True}
     ], bin_count=5)
     assert len(result["overall"]["bins"]) == 5
-    assert sum(item["count"] == 0 for item in result["overall"]["bins"]) == 4
+    empty = [item for item in result["overall"]["bins"] if item["count"] == 0]
+    assert len(empty) == 4
+    assert all(item["accuracy_ci_95_low"] is None for item in empty)
+    assert all(item["accuracy_ci_95_high"] is None for item in empty)
     with pytest.raises(ValueError, match="At least one"):
         evaluate_confidence_calibration([])
 
