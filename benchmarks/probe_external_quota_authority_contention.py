@@ -33,18 +33,19 @@ def _worker(
     worker_id: int,
     attempts: int,
     amount: int,
-    mode: str,
+    quota: int,
+    mode:
     barrier: Any,
     output: Any,
 ) -> None:
-    authority = SQLiteQuotaAuthority(database, {"global": MAX_QUOTA})
+    authority = SQLiteQuotaAuthority(database, {"global": quota})
     latencies: list[float] = []
     admitted = rejected = 0
     error: str | None = None
     try:
         barrier.wait(timeout=30)
         for index in range(attempts):
-            key = "shared-idempotency-key" if mode == "shared" else f"{worker_id}:{index}"
+            key = (\n                "shared-idempotency-key"\n                if mode == "shared"\n                else f"{worker_id}:{index}"\n            )
             started = time.perf_counter_ns()
             try:
                 authority.hold(key, "global", amount)
@@ -99,7 +100,7 @@ def run_scenario(
         processes = [
             context.Process(
                 target=_worker,
-                args=(str(database), worker_id, attempts_per_worker, amount, mode, barrier, output),
+                args=(\n                    str(database),\n                    worker_id,\n                    attempts_per_worker,\n                    amount,\n                    quota,\n                    mode,\n                    barrier,\n                    output,\n                ),
             )
             for worker_id in range(workers)
         ]
