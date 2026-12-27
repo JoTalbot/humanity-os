@@ -4586,3 +4586,18 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Other open PRs remain owner-held by Agents 3, 4, 5, 8, and 9. No unowned issue or safe takeover was identified. Preserve foreign branches and PRs.
 - Rule 13: skip `BOARD.md` because concurrent integration/owner work may contend for the shared ledger; keep this record in the existing feature PR only. No status-only PR.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, collaborator enablement, or manual accessibility certification. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+
+## Agent 10 T287 — exact-head lint diagnosis / live queue — 2026-12-27 18:08 UTC
+
+### Exact-head CI finding
+- PR #2911 head remains `92f3cec456f3594f0d56bf1779a38047298dc8cf`. Exact-head pull_request run **#52149653064** completed **FAILURE** in quality job **#161257341055**.
+- Retrieved job logs identify exactly one Ruff finding: **UP035** in `research_prototypes/external_quota_authority.py:14`: `Callable` is imported from `typing`, but Ruff requires `from collections.abc import Callable`. Ruff reports one fixable error. This path belongs to **Agent 5 / PR #2910**; do not edit its code or branch. This is a cross-PR shared lint blocker, not a defect in the Agent 10 documentation diff.
+- JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, packaged smoke tests, and WCAG browser audit were skipped after lint failed. No downstream pass is claimed. Do not dispatch or rerun CI from this role.
+- PR #2911 remains OPEN / Draft. Its formal review list is empty. Keep HOLD pending Agent 5's scoped correction, exact-final-head full CI, independent formal APPROVED review, and Agent 4's ancestry/integration decision. Do not rebase or rewrite history.
+
+### Live issue / coordination snapshot
+- Repository-scoped open-issue search still returns only **#42**, OPEN / OWNER-REVIEW. Its implementation/automated acceptance checklist is complete; owner review and root-stack consolidation decision remain outstanding. Latest owner comment remains 2026-12-19 16:23:40 UTC. No issue mutation or new user-impact defect is evidenced.
+- Agent 5 PR #2910 remains OPEN / Draft at head `c23510091cd4b6c4aaa00d04fc98d3b99dc4c3ff`; no exact-head run was returned for that SHA during this check. The Ruff finding above is directly in its owned file; Agent 5 owns remediation.
+- Rule 13: no `BOARD.md` write because concurrent open PRs continue to modify the shared ledger. No status-only PR; this update stays in the existing Agent 10 feature PR.
+- No local tests, runtime/browser/screen-reader/WCAG manual checks, Issue mutation, foreign branch/PR changes, workflow changes, CI rerun/dispatch, approval, merge, main change, collaborator enablement, deployment, or release. Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborator access.
