@@ -296,6 +296,33 @@ def test_release_fails_closed_and_rolls_back_when_bucket_is_missing(tmp_path):
     assert principal_bucket_count == 0
 
 
+def test_negative_expiry_bucket_is_not_silently_purged(tmp_path):
+    database = tmp_path / "negative-expiry.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            INSERT INTO snapshot_quota_buckets
+                (scope, expires_at, snapshots, rows, id_bytes)
+            VALUES ('g', -1, 1, 1, 1)
+            """
+        )
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.usage(now=100)
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.reserve("bob", rows=1, id_bytes=1, now=101, expires_at=161)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT expires_at FROM snapshot_quota_buckets WHERE scope='g'"
+        ).fetchone()[0] == -1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_bucket_clock"
+        ).fetchone()[0] == 0
+
+
 def test_usage_fails_closed_on_non_integer_expiry_bucket(tmp_path):
     database = tmp_path / "corrupt-expiry.sqlite3"
     store = SQLiteExpiryBucketAdmission(database, limits())
