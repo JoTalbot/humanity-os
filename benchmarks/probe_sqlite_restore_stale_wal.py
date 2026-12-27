@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Research probe: stale SQLite WAL sidecars can contaminate a replaced database."""
 from __future__ import annotations
 
@@ -45,6 +44,38 @@ def read_marker(database: Path) -> str:
         connection.close()
 
 
+def probe_reader_blocked_checkpoint(root: Path) -> dict[str, bool]:
+    database = root / "reader-blocked.sqlite"
+    writer = create_wal_database(database, "old-generation")
+    reader = sqlite3.connect(database)
+    reader.execute("BEGIN")
+    reader.execute("SELECT value FROM marker").fetchone()
+    writer.execute("UPDATE marker SET value = ?", ("pending-generation",))
+    writer.commit()
+    wal = Path(f"{database}-wal")
+    wal_size_before = wal.stat().st_size
+
+    try:
+        checkpoint_and_close(writer)
+    except RuntimeError as error:
+        checkpoint_rejected = "checkpoint did not complete" in str(error)
+    else:
+        checkpoint_rejected = False
+
+    wal_preserved = wal.exists() and wal.stat().st_size >= wal_size_before
+    reader.rollback()
+    reader.close()
+    if checkpoint_rejected:
+        checkpoint_and_close(writer)
+    else:
+        writer.close()
+    remove_sidecars(database)
+    return {
+        "reader_blocked_checkpoint_rejected": checkpoint_rejected,
+        "reader_blocked_wal_preserved": wal_preserved,
+    }
+
+
 def run_probe() -> dict[str, str | bool]:
     with tempfile.TemporaryDirectory(prefix="humanity-os-wal-restore-") as directory:
         root = Path(directory)
@@ -76,6 +107,7 @@ def run_probe() -> dict[str, str | bool]:
             "safe_observed": safe_observed,
             "unsafe_replayed_stale_wal": unsafe_observed == "old-generation",
             "safe_sidecars_absent": sidecars_absent,
+            **probe_reader_blocked_checkpoint(root),
         }
 
 
@@ -88,6 +120,8 @@ def main() -> int:
         if result["unsafe_replayed_stale_wal"]
         and result["safe_observed"] == "new-generation"
         and result["safe_sidecars_absent"]
+        and result["reader_blocked_checkpoint_rejected"]
+        and result["reader_blocked_wal_preserved"]
         else 1
     )
 
