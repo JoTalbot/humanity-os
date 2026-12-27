@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import pytest
-
 from research_prototypes.quota_crash_recovery import (
     AnchorSnapshot,
     PendingAdvance,
     plan_crash_recovery,
 )
-
 
 GENESIS = AnchorSnapshot(0, "0" * 64, 0)
 PENDING = PendingAdvance("op-1", GENESIS, 1, "a" * 64)
@@ -105,7 +103,7 @@ def test_rows_after_committed_anchor_remain_provisional():
 
 
 def test_finalized_target_with_unexpected_anchor_revision_fails_closed():
-    inconsistent = AnchorSnapshot(1, "a" *  64, 2)
+    inconsistent = AnchorSnapshot(1, "a" * 64, 2)
     plan = plan_crash_recovery(
         local_sequence=1,
         local_digest="a" * 64,
@@ -113,3 +111,30 @@ def test_finalized_target_with_unexpected_anchor_revision_fails_closed():
         pending=PENDING,
     )
     assert plan.action == "fail_closed_pending_conflict"
+
+
+@pytest.mark.parametrize(
+    ("anchor", "pending"),
+    [
+        (AnchorSnapshot(0, "f" * 64, 0), None),
+        (GENESIS, PendingAdvance("op-2", AnchorSnapshot(0, "f" * 64, 0), 1, "a" * 64)),
+    ],
+)
+def test_non_genesis_digest_at_zero_sequence_is_rejected(anchor, pending):
+    with pytest.raises(ValueError):
+        plan_crash_recovery(
+            local_sequence=0,
+            local_digest="0" * 64,
+            anchor=anchor,
+            pending=pending,
+        )
+
+
+def test_empty_local_history_requires_genesis_digest():
+    with pytest.raises(ValueError, match="invalid local genesis position"):
+        plan_crash_recovery(
+            local_sequence=0,
+            local_digest="f" * 64,
+            anchor=GENESIS,
+            pending=None,
+        )
