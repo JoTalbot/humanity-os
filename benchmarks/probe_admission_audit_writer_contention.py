@@ -60,7 +60,8 @@ def run_probe(
             connection.commit()
 
         audit_ready = threading.Event()
-        audit_errors: list[sqlite3.Error | AssertionError] = []
+        writer_started = threading.Event()
+        audit_errors: list[sqlite3.Error | AssertionError | RuntimeError] = []
         audit_metrics: dict[str, float | int] = {}
 
         def hold_audit_writer() -> None:
@@ -77,10 +78,14 @@ def run_probe(
                 audit_metrics["scan_ms"] = (time.perf_counter() - scan_started) * 1_000
                 audit_metrics["audited_rows"] = len(ledger_rows)
                 audit_ready.set()
+                if not writer_started.wait(timeout=5):
+                    raise RuntimeError("competing writer did not start")
+                # Start the controlled hold only after the competing writer is
+                # poised to contend; reader sampling time is excluded.
                 time.sleep(hold_ms / 1_000)
                 connection.commit()
                 audit_metrics["writer_lock_ms"] = (time.perf_counter() - started) * 1_000
-            except (sqlite3.Error, AssertionError) as error:
+            except (sqlite3.Error, AssertionError, RuntimeError) as error:
                 audit_errors.append(error)
                 audit_ready.set()
                 connection.rollback()
@@ -92,20 +97,22 @@ def run_probe(
         if not audit_ready.wait(timeout=5):
             raise RuntimeError("audit did not reach its locked scan phase")
         if audit_errors:
+            audit_thread.join(timeout=5)
             raise RuntimeError("audit probe failed") from audit_errors[0]
 
         reader = _connect(database)
-        reader_started = time.perf_counter()
+        reader_started_at = time.perf_counter()
         try:
             reader_count = int(
                 reader.execute("SELECT COUNT(*) FROM ledger_entry").fetchone()[0]
             )
         finally:
             reader.close()
-        reader_ms = (time.perf_counter() - reader_started) * 1_000
+        reader_ms = (time.perf_counter() - reader_started_at) * 1_000
 
         writer = _connect(database, timeout_ms=busy_timeout_ms)
-        writer_started = time.perf_counter()
+        writer_started_at = time.perf_counter()
+        writer_started.set()
         try:
             writer.execute("BEGIN IMMEDIATE")
             writer.execute(
@@ -124,7 +131,7 @@ def run_probe(
             writer_outcome = "busy"
         finally:
             writer.close()
-        writer_wait_ms = (time.perf_counter() - writer_started) * 1_000
+        writer_wait_ms = (time.perf_counter() - writer_started_at) * 1_000
 
         audit_thread.join(timeout=5)
         if audit_thread.is_alive():
