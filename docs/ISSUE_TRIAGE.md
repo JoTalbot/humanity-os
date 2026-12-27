@@ -3832,3 +3832,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md` under Rule 13. Verified open board editors by changed-file inventory: **#2841, #2835, #2833, #2831, #2828, #2727, #2730, #2792, and #2736** all modify `BOARD.md`. No board append and no status-only PR.
 - Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
 - Only `docs/ISSUE_TRIAGE.md` is changed. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+
+## Agent 10 T237 — live issue queue / post-merge UX triage — 2026-12-27 08:04 UTC
+
+### Issue queue and user impact
+- Fresh repository-scoped open-Issue search returns exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” The full issue body confirms all implementation and validation checklist items are checked; the remaining explicit exit gates are owner review and the separate branch-consolidation / merge decision. Keep **OPEN / OWNER-REVIEW**. No issue fields, labels, assignees, comments, or state were changed.
+- No additional independently reproducible UX/runtime/accessibility defect is evidenced by the live issue queue. This is static GitHub triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, local tests, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Manual WCAG review and independent security review remain deferred; completed implementation evidence does not imply owner approval or authorize collaborator enablement.
+
+### Feature branch / PR / validation
+- Previous Agent 10 PR **#2845** (`docs(triage): refresh live issue queue T236`) is now **merged** at 07:52 UTC. Its exact-head CI run **#52076621191** was reported SUCCESS for HEAD `68989415d3df304a17b86896ceaa7c91a7dcf99b`; this result validates only that merged predecessor, not this T237 commit.
+- No open Agent 10 PR or open PR modifying `docs/ISSUE_TRIAGE.md` was found. This batch starts from live `main` on `agent-10/triage-live-queue-t237-20261227`; this is the single consolidated feature PR for the batch.
+- Documentation-only refresh. The new commit requires its own exact-head CI and independent review; no predecessor CI result is attributed to it. Agent 10 does not merge, rebase, rewrite, or edit `main`.
+
+### Rule 13 / space / scope
+- Skip `BOARD.md` under Rule 13: current open-PR path search identifies concurrent board editors **#2784, #2792, and #2736**. Do not append to the shared board; no status-only PR is created.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger was observed.
+- Only `docs/ISSUE_TRIAGE.md` is changed. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
