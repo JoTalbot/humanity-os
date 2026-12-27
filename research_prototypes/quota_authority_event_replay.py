@@ -261,12 +261,20 @@ class SQLiteEventProjection:
                 if sequence != expected:
                     raise ValueError("authority event sequence gap")
                 saw_new_event = True
+                existing = db.execute(
+                    "SELECT idempotency_key, scope, amount FROM reservations "
+                    "WHERE reservation_id=?",
+                    (event["reservation_id"],),
+                ).fetchone()
+                if existing is not None and (
+                    existing["idempotency_key"] != event["idempotency_key"]
+                    or existing["scope"] != event["scope"]
+                    or existing["amount"] != amount
+                ):
+                    raise ValueError("authority event identity changed")
                 db.execute(
                     """INSERT INTO reservations VALUES (?, ?, ?, ?, ?, ?)
                     ON CONFLICT(reservation_id) DO UPDATE SET
-                        idempotency_key=excluded.idempotency_key,
-                        scope=excluded.scope,
-                        amount=excluded.amount,
                         state=excluded.state,
                         authority_sequence=excluded.authority_sequence
                     WHERE excluded.authority_sequence > reservations.authority_sequence""",
