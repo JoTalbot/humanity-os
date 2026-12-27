@@ -183,3 +183,28 @@ durability, test WAL checkpoint behavior, authenticate event contents, or
 protect against a compromised anchor operator. Production adoption still needs
 process-kill/power-loss integration tests, storage-specific durability tests,
 and a documented restore procedure. It remains research-only.
+
+
+### Recovery requires proof of the anchored prefix
+
+A terminal local sequence/digest pair does not prove that the local history
+contains a particular earlier checkpoint. In particular, when a durable
+prepare targets sequence *N* but SQLite has already advanced beyond *N*, the
+terminal digest alone cannot establish that row *N* matches the prepared
+digest. Finalizing the external CAS from that observation could anchor a
+checkpoint that is absent from (or forked from) the local chain.
+
+The recovery planner therefore accepts `local_digest_at_checkpoint`: the
+digest at the trusted sequence selected by the recovery state (the current
+anchor sequence when no prepare is pending or the anchor CAS has committed;
+otherwise the prepared target sequence). The caller must derive this value
+from a verified local chain, not from an untrusted terminal-row assertion.
+When local history extends beyond that sequence, a missing or mismatched
+checkpoint digest fails closed. Only a verified prefix may proceed to
+provisional-suffix reconciliation; the suffix itself remains untrusted until
+separately verified and anchored.
+
+This is a protocol-model boundary, not proof that a caller actually verified
+SQLite rows. A production adapter must bind the checkpoint digest to a
+streaming chain verification over the persisted rows in the same recovery
+snapshot/transaction used to make the decision.
