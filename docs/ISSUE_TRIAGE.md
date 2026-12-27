@@ -4982,8 +4982,9 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### Existing feature PR / exact-head gates
 - Continued the single existing Agent 10 feature PR **#2911** on `agent-10/triage-live-queue-t278-20261227`; no second PR was opened. The PR remains **OPEN / Draft**, and its sole changed path is `docs/ISSUE_TRIAGE.md`.
-- Current branch HEAD is `f8be819fd902498ce8e4f46c2ecb4d2420eb7099`. Exact-head pull_request CI run **#52157644302** is **IN_PROGRESS**; this is not a full CI SUCCESS. No CI dispatch or rerun was initiated.
-- Live `main` HEAD is `541659565d9db4afd55c5c579791d3d0a39d2dc2`; comparison is **34 ahead / 5 behind, DIVERGED**, from merge base `f222164b22a558d44def219c74205252c5cba716`. Only `docs/ISSUE_TRIAGE.md` differs. Agent 4 retains ancestry reconciliation and integration authority; Agent 10 does not rebase, rewrite history, approve, or merge.
+- Pre-update branch HEAD was `f8be819fd902498ce8e4f46c2ecb4d2420eb7099`; T312 creates new exact HEAD `6185b9299de421f2c7ff1b4837ee8f975dcf09de`. Read-after-write verified the appended documentation and resulting blob `5232f44efe72f7bf7e56526a96f9aed3e7cd1383`.
+- No pull_request workflow run was returned for new exact HEAD `6185b9299de421f2c7ff1b4837ee8f975dcf09de` at read-after-write time; exact-head CI is **UNVERIFIED**. The predecessor run **#52157644302** was still **IN_PROGRESS** on the prior HEAD and does not validate this commit. No CI dispatch or rerun was initiated.
+- Live `main` HEAD is `541659565d9db4afd55c5c579791d3d0a39d2dc2`; comparison is **35 ahead / 5 behind, DIVERGED**, from merge base `f222164b22a558d44def219c74205252c5cba716`. Only `docs/ISSUE_TRIAGE.md` differs. Agent 4 retains ancestry reconciliation and integration authority; Agent 10 does not rebase, rewrite history, approve, or merge.
 - Formal review submissions and inline review threads are empty. Keep #2911 **OPEN / Draft / HOLD** pending Agent 4 reconciliation, full CI SUCCESS on the exact final head, and independent formal APPROVED review.
 
 ### Queue ownership / Rule 13 / space
