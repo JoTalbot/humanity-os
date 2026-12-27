@@ -19,7 +19,9 @@ error (ECE), maximum calibration error (MCE), Brier score, and a two-sided
 95% Wilson score interval for observed accuracy in each occupied bin. Empty
 bins retain null accuracy and interval fields. It does not accept OCR text,
 emit source text, or connect to the production OCR path. The input is capped
-at 5,000 samples and 50 bins.
+at 5,000 samples, 64 distinct normalized language tags, and 50 bins. The
+language-cardinality limit also bounds the worst-case per-language output to
+3,200 reliability-bin records.
 
 ## Interpretation
 
