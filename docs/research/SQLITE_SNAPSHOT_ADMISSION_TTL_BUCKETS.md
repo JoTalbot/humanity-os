@@ -282,3 +282,22 @@ corruption before the hot-path aggregate validator could reject it. Both
 `usage()` and `reserve()` therefore fail closed and roll back their logical-clock
 changes when such a row is present. This is a narrow corruption-detection
 guard, not a general database repair or recovery mechanism.
+
+
+## Preserve malformed reservation expiry evidence before purge
+
+The expiry sweep now validates expiry-key storage in both the reservation
+ledger and the aggregate bucket ledger before deleting expired rows. A
+negative or non-integer expiry is impossible under the declared schema and
+reservation API. Previously, the bucket path rejected negative integer keys,
+but a malformed reservation-ledger expiry could be classified as expired and
+deleted before the consistency audit observed it. The guard now fails closed
+for either ledger and leaves the corrupt row intact; the surrounding
+`BEGIN IMMEDIATE` transaction also rolls back the logical-clock advance.
+
+Four focused fault-injection cases bypass SQLite CHECK constraints to seed
+negative and text expiry values in each ledger. They require both `usage()`
+and `reserve()` to reject the state, preserve the malformed row, and leave
+the clock unchanged. This is structural corruption detection only: it does
+not detect plausible positive counter drift on the hot path, which remains
+the responsibility of the explicit full-ledger consistency audit.
