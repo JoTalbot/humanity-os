@@ -266,3 +266,40 @@ must therefore be paired with enforceable write isolation (for example, only
 the trusted service can write the database) or an independent integrity
 authority checked atomically before admission. Merely scheduling audits more
 frequently limits detection delay; it does not prevent the first over-admission.
+
+
+## Source-recomputed admission: fail-closed alternative and cost
+
+The companion `admit_verified()` prototype closes the demonstrated single-copy
+aggregate-undercount gap. Under the same `BEGIN IMMEDIATE` transaction it
+recomputes the charged reservation total from source rows, compares that value
+with the derived aggregate, and only then evaluates the quota and inserts the
+new reservation. A mismatch raises `AuditUnavailable("aggregate_mismatch")`
+and rolls back without admitting.
+
+This is an intentionally conservative O(n) read on every admission. It is
+useful as a correctness baseline and may be acceptable at modest reservation
+counts, but it serializes with SQLite writers and its scan cost grows with the
+number of live/history rows unless the query is bounded by a safe partition or
+retention model. The new comparison benchmark runs three modes against the same
+synthetic concurrent workload:
+
+- `strict`: full audit before each admission attempt;
+- `epoch`: one audit, then trust the derived aggregate under the classified
+  mutation API (fast path, but the direct-SQL bypass test demonstrates its
+  trust-boundary failure);
+- `verified`: recompute source usage and compare the aggregate inside each
+  admission transaction (O(n) correctness baseline).
+
+Run with `python -m benchmarks.prototype_admission_audit_comparison --requests 100 --workers 4`.
+The benchmark reports throughput, p50/p95/p99 latency, SQLite busy retries/failures,
+audit count and WAL bytes. It must be executed on the target schema and representative
+storage before drawing performance conclusions; this repository batch does not
+claim measured results.
+
+The verified mode detects a forged aggregate when source reservations remain
+intact. It does not protect against a privileged writer that can coherently
+rewrite both source rows and derived state, nor against whole-database rollback.
+Those threats still require enforceable write isolation or an independent,
+atomically consulted integrity authority. The mode is a safer fallback under
+the narrower threat model, not a replacement for that authority.
