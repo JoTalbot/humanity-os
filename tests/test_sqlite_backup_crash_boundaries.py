@@ -3,7 +3,6 @@ import os
 import subprocess
 import sys
 
-
 PROBE = (
     os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
