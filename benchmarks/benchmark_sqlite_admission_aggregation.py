@@ -48,6 +48,13 @@ def _measure(
 
 
 def run_case(reservations: int, bucket_count: int, repeats: int) -> dict[str, object]:
+    """Compare exact totals and read latency for bounded benchmark inputs."""
+    if type(reservations) is not int or not 1 <= reservations <= 1_000_000:
+        raise ValueError("reservations must be between 1 and 1000000")
+    if type(bucket_count) is not int or not 1 <= bucket_count <= 900:
+        raise ValueError("bucket_count must be between 1 and 900")
+    if type(repeats) is not int or not 1 <= repeats <= 100:
+        raise ValueError("repeats must be between 1 and 100")
     now = 1_000_000
     with tempfile.TemporaryDirectory(
         prefix="sqlite-admission-aggregation-"
