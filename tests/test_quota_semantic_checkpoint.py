@@ -405,7 +405,6 @@ def test_suffix_replay_consumes_one_shot_events_without_length_hint() -> None:
     ]
 
 
-
 @pytest.mark.parametrize("seed", [7, 19, 41, 83, 127])
 def test_interleaved_generated_histories_match_genesis_across_page_sizes(
     seed: int,
@@ -427,8 +426,11 @@ def test_interleaved_generated_histories_match_genesis_across_page_sizes(
     # Interleave independent reservation lifecycles while preserving each
     # reservation's legal transition order and the global sequence.
     while any(step < len(states) for step in progress.values()):
-        ready = [reservation_id for reservation_id, step in progress.items()
-                 if step < len(states)]
+        ready = [
+            reservation_id
+            for reservation_id, step in progress.items()
+            if step < len(states)
+        ]
         reservation_id = rng.choice(ready)
         step = progress[reservation_id]
         events.append(
