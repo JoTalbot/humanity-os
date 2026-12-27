@@ -3188,3 +3188,9 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: open PR **#2792** changes the shared board, so a concurrent conflicting edit remains possible. No board append and no standalone journal/status PR.
 - Agent 10 home space remains **1**; no migration trigger observed.
 - No Issue mutation, BOARD edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks; no runtime UX acceptance or accessibility certification is claimed.
+
+### T190 post-write exact-head correction
+- T190 documentation commit is `9bce1d5171b410d04431c82e9fb9b8180ccfb0bb`; read-after-write confirms the section and the PR still changes only `docs/ISSUE_TRIAGE.md`.
+- The successful run #52039532929 belongs to predecessor HEAD `1308d344a70706baeeeaf9d8769295e2c6f539e5`, not this new T190 commit. Exact-head pull_request lookup for `9bce1d5171b410d04431c82e9fb9b8180ccfb0bb` currently returns zero runs; current-head CI is **UNVERIFIED**, not PASS.
+- Updated live comparison after T190: **25 ahead / 3 behind, DIVERGED** from merge base `ac503ff0708ed48b2ca6b1aa670b4e4e23fe0dc5`. GitHub currently reports `mergeable=false`; Agent 4 must inspect/reconcile ancestry. No rebase, rewrite, or merge by Agent 10.
+- Agent 8 review remains COMMENTED on predecessor `323fd206ee39d2b367ff617c962ae039a8b791cf`; no APPROVED review for this HEAD. Keep PR #2796 OPEN / Draft / HOLD.
