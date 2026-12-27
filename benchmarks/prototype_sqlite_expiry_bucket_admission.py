@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MAX_TTL_SECONDS = 900
+MAX_TOKEN_LENGTH = 128
 MAX_SQLITE_INTEGER = (1 << 63) - 1
 GLOBAL_SCOPE = "g"
 
@@ -292,7 +293,7 @@ class SQLiteExpiryBucketAdmission:
         return BucketReservation(token, principal_id, rows, id_bytes, expires_at)
 
     def release(self, token: str) -> bool:
-        if type(token) is not str or not token:
+        if type(token) is not str or not token or len(token) > MAX_TOKEN_LENGTH:
             raise ValueError("invalid_token")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
