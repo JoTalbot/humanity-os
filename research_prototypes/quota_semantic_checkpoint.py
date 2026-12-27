@@ -15,7 +15,7 @@ from typing import Any
 from research_prototypes.quota_event_semantics import audit_quota_event_semantics
 
 _VERSION = 1
-_SHA256_HEX = re.compile(r"[0-9a-fA-F]{64}\\Z")
+_SHA256_HEX = re.compile(r"^[0-9a-fA-F]{64}$")
 _STATES = {"held", "committed", "release_pending", "released"}
 _EVENT_FIELDS = {
     "sequence",
@@ -59,7 +59,10 @@ def create_semantic_checkpoint(
     events: Iterable[Mapping[str, Any]], *, chain_digest: str
 ) -> dict[str, Any]:
     """Build a snapshot after auditing the complete event prefix."""
-    if not isinstance(chain_digest, str) or not _SHA256_HEX.fullmatch(chain_digest):
+    if (
+        not isinstance(chain_digest, str)
+        or not _SHA256_HEX.fullmatch(chain_digest)
+    ):
         raise ValueError("chain_digest must be a SHA-256 hex digest")
 
     materialized = list(events)
@@ -192,7 +195,10 @@ def replay_semantic_suffix(
         anchored_chain_digest=anchored_chain_digest,
         anchored_state_digest=anchored_state_digest,
     )
-    if not isinstance(final_chain_digest, str) or not _SHA256_HEX.fullmatch(final_chain_digest):
+    if (
+        not isinstance(final_chain_digest, str)
+        or not _SHA256_HEX.fullmatch(final_chain_digest)
+    ):
         raise ValueError("final_chain_digest must be a SHA-256 hex digest")
 
     suffix = list(suffix_events)
