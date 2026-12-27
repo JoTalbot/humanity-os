@@ -15,16 +15,16 @@ from contextlib import contextmanager
 
 LOCK_NAME = ".sqlite-backup-maintenance.lock"
 STAGING_PATTERN = re.compile(
-    r"^\\.backup-[0-9a-f]{32}\\.sqlite\\.staging(?:-(?:journal|wal|shm))?$"
+    r"^\.backup-[0-9a-f]{32}\.sqlite\.staging(?:-(?:journal|wal|shm))?$"
 )
 
 
 def open_backup_directory(parent_fd: int, name: str) -> int:
     """Open one child directory without following its final path component."""
     if not hasattr(os, "O_DIRECTORY") or not hasattr(os, "O_NOFOLLOW"):
-        raise NotImplementedError("O_DIRECTORY and O_NOFOLLOW are required")
+        raise NotImplementedError
     if not name or name in {".", ".."} or os.sep in name:
-        raise ValueError("backup directory must be one child name")
+        raise ValueError
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     flags |= getattr(os, "O_CLOEXEC", 0)
     descriptor = os.open(name, flags, dir_fd=parent_fd)
@@ -43,7 +43,7 @@ def maintenance_lock(directory_fd: int, *, blocking: bool = False) -> Iterator[b
     try:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
-            raise OSError("maintenance lock must be a regular single-link file")
+            raise OSError
         operation = fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB)
         try:
             fcntl.flock(descriptor, operation)
