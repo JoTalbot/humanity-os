@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Research probe: stale SQLite WAL sidecars can contaminate a replaced database."""
+from __future__ import annotations
+import argparse, json, os, sqlite3, tempfile
+from pathlib import Path
+
+def create_wal_database(path: Path, value: str) -> sqlite3.Connection:
+    connection = sqlite3.connect(path)
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA wal_autocheckpoint=0")
+    connection.execute("CREATE TABLE IF NOT EXISTS marker (value TEXT NOT NULL)")
+    connection.execute("DELETE FROM marker")
+    connection.execute("INSERT INTO marker(value) VALUES (?)", (value,))
+    connection.commit()
+    return connection
+
+def checkpoint_and_close(connection: sqlite3.Connection) -> None:
+    result = connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    if result is None or result[0] != 0:
+        raise RuntimeError(f"checkpoint did not complete: {result!r}")
+    connection.close()
+
+def remove_sidecars(database: Path) -> None:
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(f"{database}{suffix}")
+        try:
+            sidecar.unlink()
+        except FileNotFoundError:
+            pass
+
+def read_marker(database: Path) -> str:
+    with sqlite3.connect(database) as connection:
+        return str(connection.execute("SELECT value FROM marker").fetchone()[0])
+
+def run_probe() -> dict[str, str | bool]:
+    with tempfile.TemporaryDirectory(prefix="humanity-os-wal-restore-") as directory:
+        root = Path(directory)
+        target, staged = root / "unsafe.sqlite", root / "unsafe-staged.sqlite"
+        old_writer = create_wal_database(target, "old-generation")
+        staged_writer = create_wal_database(staged, "new-generation")
+        checkpoint_and_close(staged_writer)
+        stale_wal = Path(f"{target}-wal")
+        if not stale_wal.exists() or stale_wal.stat().st_size == 0:
+            raise RuntimeError("probe precondition failed: no pending old WAL")
+        os.replace(staged, target)
+        unsafe_observed = read_marker(target)
+        old_writer.close()
+        remove_sidecars(target)
+
+        safe_target, safe_staged = root / "safe.sqlite", root / "safe-staged.sqlite"
+        old_writer = create_wal_database(safe_target, "old-generation")
+        staged_writer = create_wal_database(safe_staged, "new-generation")
+        checkpoint_and_close(staged_writer)
+        checkpoint_and_close(old_writer)
+        remove_sidecars(safe_target)
+        os.replace(safe_staged, safe_target)
+        safe_observed = read_marker(safe_target)
+        sidecars_absent = not Path(f"{safe_target}-wal").exists() and not Path(f"{safe_target}-shm").exists()
+        return {
+            "unsafe_observed": unsafe_observed,
+            "safe_observed": safe_observed,
+            "unsafe_replayed_stale_wal": unsafe_observed == "old-generation",
+            "safe_sidecars_absent": sidecars_absent,
+        }
+
+def main() -> int:
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    result = run_probe()
+    print(json.dumps(result, sort_keys=True))
+    return 0 if result["unsafe_replayed_stale_wal"] and result["safe_observed"] == "new-generation" and result["safe_sidecars_absent"] else 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())
