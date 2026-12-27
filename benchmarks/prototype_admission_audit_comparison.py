@@ -72,6 +72,7 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
     retries = 0
     generation_reaudit_retries = 0
     busy_retries = 0
+    busy_failures = 0
     audit_count = 0
     audit_seconds = 0.0
     lock = threading.Lock()
@@ -92,7 +93,7 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
     started = time.perf_counter()
 
     def task(index: int) -> None:
-        nonlocal retries, generation_reaudit_retries, busy_retries
+        nonlocal retries, generation_reaudit_retries, busy_retries, busy_failures
         stamp = 101 + index
         begin = time.perf_counter()
         for attempt in range(max_retries + 1):
@@ -113,11 +114,17 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
                     retries += 1
                     generation_reaudit_retries += 1
             except (sqlite3.OperationalError, sqlite3.IntegrityError, ValueError) as error:
-                if _busy(error) and attempt < max_retries:
+                if _busy(error):
                     with lock:
-                        retries += 1
-                        busy_retries += 1
-                    continue
+                        if attempt < max_retries:
+                            retries += 1
+                            busy_retries += 1
+                        else:
+                            busy_failures += 1
+                        failures.append(type(error).__name__ + ":" + str(error))
+                    if attempt < max_retries:
+                        continue
+                    return
                 with lock:
                     failures.append(type(error).__name__ + ":" + str(error))
                 return
@@ -156,6 +163,7 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
         "retry_count": retries,
         "generation_reaudit_retry_count": generation_reaudit_retries,
         "sqlite_busy_retry_count": busy_retries,
+        "sqlite_busy_failure_count": busy_failures,
         "full_audit_count": audit_count,
         "full_audit_duration_ms_total": round(audit_seconds * 1000, 3),
         "residual_wal_bytes_after_connections_close": (
