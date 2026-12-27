@@ -258,12 +258,25 @@ class QuotaCoordinator:
 
     def admit(self, key: str, scope: str, amount: int) -> dict:
         held = self.authority.hold(key, scope, amount)
+        if held["state"] != "held":
+            # Replayed idempotency keys must observe the authority's current
+            # lifecycle state rather than trying to recommit a released row.
+            self.projection.apply(held)
+            return held
         self.failpoint("after_hold")
         self.projection.apply(held)
         self.failpoint("after_projection")
-        committed = self.authority.transition(
-            held["reservation_id"], "held", "committed"
-        )
+        try:
+            committed = self.authority.transition(
+                held["reservation_id"], "held", "committed"
+            )
+        except ValueError:
+            # A concurrent release may advance the row after hold() returns.
+            current = self.authority.get(held["reservation_id"])
+            if current is None or current["state"] not in ("release_pending", "released"):
+                raise
+            self.projection.apply(current)
+            return current
         self.failpoint("after_commit")
         self.projection.apply(committed)
         return committed
