@@ -15,7 +15,16 @@ def test_aggregation_benchmark_reconciles_scan_and_bucket_totals() -> None:
         "rows": sum(1 + index % 17 for index in range(20)),
         "id_bytes": sum(8 + index % 97 for index in range(20)),
     }
+    assert result["configured_expiry_buckets"] == 3
     assert result["distinct_expiry_buckets"] == 3
+
+
+def test_aggregation_benchmark_distinguishes_empty_configured_buckets() -> None:
+    result = run_case(reservations=2, bucket_count=5, repeats=1)
+
+    assert result["configured_expiry_buckets"] == 5
+    assert result["distinct_expiry_buckets"] == 2
+    assert result["totals_match_exactly"] is True
 
 
 @pytest.mark.parametrize(
