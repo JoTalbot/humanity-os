@@ -18,7 +18,7 @@ MAX_TOTAL_CHARS = 20_000
 
 
 def _normalize(value: str) -> str:
-    return re.sub(r"\\s+", " ", unicodedata.normalize("NFKC", value).casefold()).strip()
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", value).casefold()).strip()
 
 
 def _is_variation_selector(char: str) -> bool:
@@ -70,12 +70,12 @@ def grapheme_clusters(value: str) -> tuple[str, ...]:
             and all(_is_regional_indicator(item) for item in clusters[-1])
         )
         joins_previous = (
-            previous == "\\r" and char == "\\n"
+            previous == "\r" and char == "\n"
             or unicodedata.category(char).startswith("M")
             or _is_variation_selector(char)
             or _is_emoji_modifier(char)
-            or char == "\\u200d"
-            or previous == "\\u200d"
+            or char == "\u200d"
+            or previous == "\u200d"
             or join_hangul
             or join_regional_pair
         )
