@@ -60,6 +60,7 @@ def plan_crash_recovery(
     anchor: AnchorSnapshot,
     pending: PendingAdvance | None,
     local_digest_at_checkpoint: str | None = None,
+    anchor_operation_id: str | None = None,
 ) -> RecoveryPlan:
     """Choose a fail-closed next action after an interrupted append protocol.
 
@@ -79,6 +80,10 @@ def plan_crash_recovery(
         or not _HEX_DIGEST.fullmatch(local_digest_at_checkpoint)
     ):
         raise ValueError("invalid local checkpoint digest")
+    if anchor_operation_id is not None and (
+        not isinstance(anchor_operation_id, str) or not anchor_operation_id
+    ):
+        raise ValueError("invalid anchor operation receipt")
 
     if pending is None:
         if local_sequence < anchor.sequence:
@@ -116,6 +121,11 @@ def plan_crash_recovery(
         and local_digest == pending.target_digest
     )
     if target_is_anchor:
+        if anchor_operation_id != pending.operation_id:
+            return RecoveryPlan(
+                "fail_closed_pending_conflict",
+                "anchor receipt does not prove the prepared operation",
+            )
         if local_sequence < anchor.sequence:
             return RecoveryPlan("fail_closed_rollback", "anchor advanced but database is behind")
         if local_sequence == anchor.sequence and local_digest != anchor.digest:
