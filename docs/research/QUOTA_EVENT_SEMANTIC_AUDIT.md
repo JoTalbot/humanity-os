@@ -119,6 +119,12 @@ obtaining the final chain digest from that verifier. The helper deliberately
 does not treat a supplied digest as proof. Empty suffixes preserve the original
 chain digest; they cannot be used to advance or rewrite the anchor.
 
+Suffix replay consumes the supplied page as a one-pass iterable. It peeks only
+one event to distinguish an empty page (which must preserve the chain digest),
+then applies the first event and remaining iterator directly; it does not retain
+a second list proportional to page size. The restored reservation map remains
+O(active reservations), while additional suffix-input memory is O(1).
+
 Regression scenarios compare suffix replay with a full genesis checkpoint,
 including a fixed-seed 48-event history spanning 12 reservations and all four
 provisional lifecycle states. The same history is replayed with page sizes
