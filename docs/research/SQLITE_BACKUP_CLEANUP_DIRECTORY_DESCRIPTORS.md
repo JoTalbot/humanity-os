@@ -55,3 +55,23 @@ operation.
 
 No production backup path, schema, API, runtime, or deployment behavior is
 changed. This is research-only evidence.
+
+
+## Lock-path replacement experiment
+
+The cooperative lock is an inode lock, not a lock on the directory entry's
+name. The regression
+`test_replaced_lock_path_splits_cooperating_writer_from_cleanup` acquires
+`flock` on the maintenance lock, renames that locked inode away, and leaves
+the expected lock pathname absent. A staging file is then created while the
+writer still holds its original lock. Cleanup recreates and locks a new inode
+at the expected pathname, considers the lock available, and removes the
+staging file despite the writer's still-held lock.
+
+This is a deliberate adversarial demonstration of the documented
+application-private-directory assumption, not an accepted concurrency
+contract. A persistent lock file is safe only when untrusted processes cannot
+rename, unlink, or replace its directory entry. Checking `st_nlink` on the
+opened descriptor does not establish pathname continuity or prevent this
+split. The prototype does not attempt to repair hostile directory permissions
+or provide a kernel-enforced lock-name guarantee.

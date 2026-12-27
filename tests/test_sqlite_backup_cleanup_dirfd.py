@@ -163,3 +163,57 @@ def test_cleanup_respects_existing_cooperating_lock(tmp_path):
         if backup_fd >= 0:
             os.close(backup_fd)
         os.close(parent_fd)
+
+
+def test_replaced_lock_path_splits_cooperating_writer_from_cleanup(tmp_path):
+    """Document that flock protects an inode, not a replaceable pathname."""
+    prototype = _prototype()
+    backup = tmp_path / "backup"
+    backup.mkdir()
+    parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    backup_fd = -1
+    writer_lock_fd = -1
+    try:
+        backup_fd = prototype.open_backup_directory(parent_fd, "backup")
+        writer_lock_fd = os.open(
+            prototype.LOCK_NAME,
+            os.O_CREAT | os.O_RDWR,
+            0o600,
+            dir_fd=backup_fd,
+        )
+        fcntl.flock(writer_lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+        # Simulate a directory mutator replacing the lock pathname while the
+        # writer still holds the original inode open and locked.
+        os.rename(
+            prototype.LOCK_NAME,
+            ".sqlite-backup-maintenance.lock.writer",
+            src_dir_fd=backup_fd,
+            dst_dir_fd=backup_fd,
+        )
+        name = _stage_name()
+        stage_fd = os.open(
+            name, os.O_CREAT | os.O_WRONLY, 0o600, dir_fd=backup_fd
+        )
+        os.close(stage_fd)
+
+        # cleanup_orphans_at() opens the new pathname and locks a different
+        # inode, so it cannot observe the writer's lock on the renamed inode.
+        result = prototype.cleanup_orphans_at(backup_fd)
+
+        assert result == {"status": "cleaned", "removed": [name], "skipped": []}
+        assert os.stat(
+            ".sqlite-backup-maintenance.lock.writer",
+            dir_fd=backup_fd,
+            follow_symlinks=False,
+        )
+        assert os.fstat(writer_lock_fd).st_ino != os.stat(
+            prototype.LOCK_NAME, dir_fd=backup_fd, follow_symlinks=False
+        ).st_ino
+    finally:
+        if writer_lock_fd >= 0:
+            fcntl.flock(writer_lock_fd, fcntl.LOCK_UN)
+            os.close(writer_lock_fd)
+        if backup_fd >= 0:
+            os.close(backup_fd)
+        os.close(parent_fd)
