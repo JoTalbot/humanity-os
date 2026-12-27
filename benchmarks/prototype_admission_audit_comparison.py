@@ -103,7 +103,6 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
                 elapsed = (time.perf_counter() - begin) * 1000
                 with lock:
                     latencies.append(elapsed)
-                    retries += attempt
                 return
             except (StrictAuditUnavailable, EpochAuditUnavailable) as error:
                 if mode != "strict" or str(error) != "audit_generation_changed":
@@ -111,10 +110,12 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
                         failures.append(type(error).__name__ + ":" + str(error))
                     return
                 with lock:
+                    retries += 1
                     generation_reaudit_retries += 1
             except (sqlite3.OperationalError, sqlite3.IntegrityError, ValueError) as error:
                 if _busy(error) and attempt < max_retries:
                     with lock:
+                        retries += 1
                         busy_retries += 1
                     continue
                 with lock:
