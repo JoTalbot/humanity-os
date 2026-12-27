@@ -1,0 +1,54 @@
+"""Contract checks for the comparative admission audit experiment."""
+from benchmarks.prototype_admission_audit_write_amplification import (
+    AuditUnavailable as StrictAuditUnavailable,
+)
+from benchmarks.prototype_integrity_epoch_admission import (
+    AuditUnavailable as EpochAuditUnavailable,
+)
+from benchmarks.prototype_admission_audit_write_amplification import (
+    admit as strict_admit, full_audit, initialize as initialize_strict,
+)
+from benchmarks.prototype_integrity_epoch_admission import (
+    admit as epoch_admit, audit as epoch_audit, initialize as initialize_epoch,
+)
+from benchmarks.prototype_admission_audit_comparison import run_comparison
+
+
+def test_comparison_smoke_preserves_requested_admission_count():
+    result = run_comparison(requests=6, workers=1)
+    strict, epoch = result["results"]
+    assert result["classification"] == "synthetic_research_only_not_production_evidence"
+    assert strict["admitted"] == epoch["admitted"] == 6
+    assert strict["failures"] == epoch["failures"] == 0
+    assert strict["admission_latency_ms"]["p99"] >= 0
+    assert epoch["admission_latency_ms"]["p99"] >= 0
+
+
+def test_direct_sql_bypass_is_not_hidden_by_integrity_epoch(tmp_path):
+    path = tmp_path / "bypass.sqlite"
+    initialize_epoch(path)
+    epoch_audit(path, now=10)
+    with __import__("sqlite3").connect(path) as db:
+        db.execute("INSERT INTO reservations(amount, state) VALUES (7, 'held')")
+    # The epoch did not change, so the classified API still trusts its stale
+    # aggregate; the subsequent full audit must detect the bypass.
+    epoch_admit(path, amount=1, now=11, max_age_seconds=60, limit=100)
+    try:
+        epoch_audit(path, now=12)
+    except EpochAuditUnavailable as error:
+        assert str(error) == "aggregate_mismatch"
+    else:
+        raise AssertionError("direct SQL drift was not detected by full audit")
+
+
+def test_strict_generation_requires_reaudit_after_each_reservation(tmp_path):
+    path = tmp_path / "strict.sqlite"
+    initialize_strict(path)
+    full_audit(path, now=10)
+    strict_admit(path, amount=1, now=11, max_age_seconds=60)
+    try:
+        strict_admit(path, amount=1, now=12, max_age_seconds=60)
+    except StrictAuditUnavailable as error:
+        assert str(error) == "audit_generation_changed"
+    else:
+        raise AssertionError("strict generation unexpectedly admitted stale audit")
