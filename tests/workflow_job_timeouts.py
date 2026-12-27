@@ -4,7 +4,7 @@ import yaml
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
-    """Safe YAML loader that rejects duplicate explicit mapping keys."""
+    """Safe YAML loader that rejects duplicate and unhashable mapping keys."""
 
 
 def _construct_unique_mapping(
@@ -17,14 +17,23 @@ def _construct_unique_mapping(
         if key_node.tag == "tag:yaml.org,2002:merge":
             continue
         key = loader.construct_object(key_node, deep=deep)
-        if key in explicit_keys:
+        try:
+            duplicate = key in explicit_keys
+            explicit_keys.add(key)
+        except TypeError as error:
+            raise yaml.constructor.ConstructorError(
+                None,
+                None,
+                f"unhashable mapping key {key!r}",
+                key_node.start_mark,
+            ) from error
+        if duplicate:
             raise yaml.constructor.ConstructorError(
                 None,
                 None,
                 f"duplicate mapping key {key!r}",
                 key_node.start_mark,
             )
-        explicit_keys.add(key)
 
     # Keep SafeLoader's YAML anchor / merge semantics while rejecting duplicate
     # explicit keys. An explicit value may intentionally override an inherited key.
@@ -47,6 +56,10 @@ def workflow_job_timeouts(workflow: str, workflow_name: str) -> dict[str, int]:
             raise AssertionError(
                 f"{workflow_name} workflow must not contain duplicate mapping keys"
             ) from error
+        if "unhashable mapping key" in str(error):
+            raise AssertionError(
+                f"{workflow_name} workflow must not contain unhashable mapping keys"
+            ) from error
         raise AssertionError(f"{workflow_name} workflow must be valid YAML") from error
     except yaml.YAMLError as error:
         raise AssertionError(f"{workflow_name} workflow must be valid YAML") from error
@@ -59,10 +72,14 @@ def workflow_job_timeouts(workflow: str, workflow_name: str) -> dict[str, int]:
 
     timeouts: dict[str, int] = {}
     for job_name, job in jobs.items():
+        assert isinstance(job_name, str) and job_name, (
+            f"{workflow_name} job identifiers must be non-empty strings; "
+            f"got {job_name!r}"
+        )
         assert isinstance(job, dict), f"{workflow_name} job {job_name!r} must be a mapping"
         timeout = job.get("timeout-minutes")
         assert isinstance(timeout, int) and not isinstance(timeout, bool), (
             f"{workflow_name} job {job_name!r} must define an integer job-level timeout"
         )
-        timeouts[str(job_name)] = timeout
+        timeouts[job_name] = timeout
     return timeouts
