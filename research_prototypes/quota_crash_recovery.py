@@ -59,6 +59,7 @@ def plan_crash_recovery(
     local_digest: str,
     anchor: AnchorSnapshot,
     pending: PendingAdvance | None,
+    local_digest_at_checkpoint: str | None = None,
 ) -> RecoveryPlan:
     """Choose a fail-closed next action after an interrupted append protocol.
 
@@ -73,6 +74,11 @@ def plan_crash_recovery(
         raise ValueError("invalid local genesis position")
     if not _valid_snapshot(anchor):
         raise ValueError("invalid anchor snapshot")
+    if local_digest_at_checkpoint is not None and (
+        not isinstance(local_digest_at_checkpoint, str)
+        or not _HEX_DIGEST.fullmatch(local_digest_at_checkpoint)
+    ):
+        raise ValueError("invalid local checkpoint digest")
 
     if pending is None:
         if local_sequence < anchor.sequence:
@@ -81,6 +87,11 @@ def plan_crash_recovery(
             if local_digest != anchor.digest:
                 return RecoveryPlan("fail_closed_conflict", "same sequence has different digest")
             return RecoveryPlan("complete", "database and anchor agree")
+        if local_digest_at_checkpoint != anchor.digest:
+            return RecoveryPlan(
+                "fail_closed_conflict",
+                "local history does not prove the trusted anchor prefix",
+            )
         return RecoveryPlan("verify_provisional_suffix", "database has rows beyond trusted anchor")
 
     if (
@@ -110,6 +121,11 @@ def plan_crash_recovery(
         if local_sequence == anchor.sequence and local_digest != anchor.digest:
             return RecoveryPlan("fail_closed_conflict", "database conflicts with finalized anchor")
         if local_sequence > anchor.sequence:
+            if local_digest_at_checkpoint != anchor.digest:
+                return RecoveryPlan(
+                    "fail_closed_pending_conflict",
+                    "local history does not prove the finalized anchor prefix",
+                )
             return RecoveryPlan(
                 "verify_provisional_suffix",
                 "anchor CAS committed; later database rows remain provisional",
@@ -125,7 +141,12 @@ def plan_crash_recovery(
         if target_is_local:
             return RecoveryPlan("finalize_anchor_cas", "SQLite committed; finalize prepared anchor")
         return RecoveryPlan("fail_closed_pending_conflict", "local target digest differs from prepare")
+    if local_digest_at_checkpoint != pending.target_digest:
+        return RecoveryPlan(
+            "fail_closed_pending_conflict",
+            "local history does not prove the prepared target prefix",
+        )
     return RecoveryPlan(
         "finalize_then_reconcile_suffix",
-        "prepared target is durable; later rows remain provisional until reconciliation",
+        "prepared target is durable; verified later rows remain provisional until reconciliation",
     )
