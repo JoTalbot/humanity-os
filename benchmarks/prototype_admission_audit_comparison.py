@@ -110,20 +110,24 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
                     with lock:
                         failures.append(type(error).__name__ + ":" + str(error))
                     return
+                if attempt < max_retries:
+                    with lock:
+                        retries += 1
+                        generation_reaudit_retries += 1
+                    continue
                 with lock:
-                    retries += 1
-                    generation_reaudit_retries += 1
+                    failures.append(type(error).__name__ + ":" + str(error))
+                return
             except (sqlite3.OperationalError, sqlite3.IntegrityError, ValueError) as error:
                 if _busy(error):
-                    with lock:
-                        if attempt < max_retries:
+                    if attempt < max_retries:
+                        with lock:
                             retries += 1
                             busy_retries += 1
-                        else:
-                            busy_failures += 1
-                        failures.append(type(error).__name__ + ":" + str(error))
-                    if attempt < max_retries:
                         continue
+                    with lock:
+                        busy_failures += 1
+                        failures.append(type(error).__name__ + ":" + str(error))
                     return
                 with lock:
                     failures.append(type(error).__name__ + ":" + str(error))
