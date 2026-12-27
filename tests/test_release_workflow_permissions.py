@@ -9,6 +9,18 @@ re = import_module("re")
 RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
+def _workflow_permissions(workflow: str) -> dict[str, str]:
+    match = re.search(
+        r"(?ms)^permissions:\n((?:^  [a-z-]+: [a-z]+\n)+)",
+        workflow,
+    )
+    assert match is not None, "release workflow must declare explicit default permissions"
+    return {
+        name: access
+        for name, access in re.findall(r"^  ([a-z-]+): ([a-z]+)$", match.group(1), re.MULTILINE)
+    }
+
+
 def _job_block(workflow: str, job_name: str) -> str:
     match = re.search(
         rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
@@ -33,9 +45,7 @@ def _job_permissions(job: str) -> dict[str, str]:
 def test_release_workflow_defaults_to_read_only_contents_permission() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
 
-    assert re.search(r"(?m)^permissions:\n  contents: read$", workflow), (
-        "workflow-level token permissions must remain read-only"
-    )
+    assert _workflow_permissions(workflow) == {"contents": "read"}
 
 
 def test_release_validation_job_has_only_build_and_attestation_permissions() -> None:
