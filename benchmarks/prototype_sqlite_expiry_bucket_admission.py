@@ -189,15 +189,32 @@ class SQLiteExpiryBucketAdmission:
 
     @staticmethod
     def _totals(
-        connection: sqlite3.Connection, scope: str
+        connection: sqlite3.Connection, scope: str, *, now: int
     ) -> dict[str, int]:
+        # A valid ledger can contain only expiry seconds in the next 900-second
+        # domain. Check for impossible rows first (LIMIT 1 uses the
+        # (scope, expires_at) primary-key index), so corruption cannot silently
+        # turn the bounded hot-path scan into an unbounded one.
+        latest_valid_expiry = min(now + MAX_TTL_SECONDS, MAX_SQLITE_INTEGER)
+        invalid = connection.execute(
+            """
+            SELECT 1 FROM snapshot_quota_buckets
+            WHERE scope=? AND (expires_at <= ? OR expires_at > ?)
+            LIMIT 1
+            """,
+            (scope, now, latest_valid_expiry),
+        ).fetchone()
+        if invalid is not None:
+            raise ValueError("corrupt_bucket_ledger")
+
         totals = {"snapshots": 0, "rows": 0, "id_bytes": 0}
         for row in connection.execute(
             """
             SELECT expires_at, snapshots, rows, id_bytes
-            FROM snapshot_quota_buckets WHERE scope=?
+            FROM snapshot_quota_buckets
+            WHERE scope=? AND expires_at > ? AND expires_at <= ?
             """,
-            (scope,),
+            (scope, now, latest_valid_expiry),
         ):
             if type(row["expires_at"]) is not int or row["expires_at"] < 0:
                 raise ValueError("corrupt_bucket_ledger")
@@ -243,8 +260,8 @@ class SQLiteExpiryBucketAdmission:
             try:
                 self._advance_clock(connection, now)
                 self._purge_expired(connection, now)
-                global_usage = self._totals(connection, GLOBAL_SCOPE)
-                principal_usage = self._totals(connection, principal_scope)
+                global_usage = self._totals(connection, GLOBAL_SCOPE, now=now)
+                principal_usage = self._totals(connection, principal_scope, now=now)
                 proposed = {
                     "global_snapshots": global_usage["snapshots"] + 1,
                     "principal_snapshots": principal_usage["snapshots"] + 1,
