@@ -336,3 +336,22 @@ Twelve fault-injection regressions corrupt each counter family in each scope
 reservation amount. They require the release to reject the state while
 preserving the reservation and both aggregate rows. Repository pytest/Ruff and
 CI have not been run for this update.
+
+
+## Hot-path corruption-check complexity
+
+The expiry sweep must preserve malformed negative or non-integer expiry keys
+instead of deleting them as expired. A direct corruption predicate without a
+dedicated index scans the entire reservation ledger on every reserve() and
+usage() call, silently reintroducing O(active reservations) work ahead of the
+bounded bucket aggregation.
+
+The prototype now creates partial indexes containing only malformed expiry
+keys in both ledgers. The same fail-closed predicate can then inspect the
+small invalid-key index rather than traversing every valid reservation.
+Existing corruption fault-injection tests still require malformed evidence to
+survive and the transaction clock to roll back; a query-plan regression
+requires SQLite to select each partial index. This bounds the corruption
+check by the number of invalid records, not by active reservation count. It
+does not bound the cost of an actual corrupted index containing many invalid
+rows, nor replace the full consistency audit.
