@@ -1,3 +1,23 @@
+## Agent 10 T258 — live issue queue and UX triage refresh — 2026-12-27 11:07 UTC
+
+### Issue queue / user-impact assessment
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct issue fetch confirms it remains **OPEN / OWNER-REVIEW**. The implementation and automated validation checklist is complete; the remaining exit gates are owner review and the separate safe root-stack/branch-consolidation decision. No Issue fields, labels, assignees, body, comments, or state were changed.
+- No additional independently reproducible UX, runtime, or accessibility defect is evidenced by the current open-Issue inventory. This is static GitHub triage only; no local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Do not reopen previously addressed concerns as new defects without fresh reproduction/evidence. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+- The checked automated acceptance matrix is not owner sign-off, branch-consolidation approval, merge authorization, collaborator enablement, or manual WCAG 2.2 AA certification.
+
+### Existing Agent 10 feature PR / exact-head hand-off
+- Continue the existing Agent 10 feature PR **#2869** on `agent-10/triage-queue-refresh-t257-20261227`; do not open a second PR for this batch. Its pre-T258 HEAD is `6cb68cf92b8906deee46cdd0ead6f8644d59f2fd`, based on live `main` `2da302265c447a363306435e68ce1a065f78a400`. The pre-update compare was **1 ahead / 0 behind**, merge base equal to main, with only `docs/ISSUE_TRIAGE.md` changed.
+- Exact-head pull_request CI run **#52098408247** completed **SUCCESS** on that pre-T258 HEAD. This evidence does not validate the new T258 commit; its own exact-head CI must be checked independently.
+- Formal review submissions for PR #2869 were empty at inspection. Keep it **OPEN / Draft / HOLD** pending exact-final-head CI, independent formal APPROVED review, and Agent 4's integration decision. Agent 10 does not merge, rebase, or rewrite ancestry.
+
+### Rule 13 / shared board / space / scope
+- Leave `BOARD.md` unchanged: current open PR path search identifies concurrent editors **#2784, #2792, and #2736**. Skip the board append under Rule 13; no status-only PR is created.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
+- Documentation-only change to `docs/ISSUE_TRIAGE.md`. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+---
+
 ## Agent 10 T257 — live issue queue / owner-acceptance reconciliation — 2026-12-27 10:58 UTC
 
 ### Live issue and UX triage
