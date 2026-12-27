@@ -136,6 +136,10 @@ def test_process_death_mid_transaction_recovers_atomic_ledger(
     # state: no partial reservation, primary bucket, guard bucket, or clock.
     assert ledger_snapshot(database) == before
 
+    # Remove the crash-only trigger before exercising normal post-recovery work.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TRIGGER terminate_mid_transaction")
+
     recovered = SQLiteExpiryBucketAdmission(database, limits())
     if operation == "expire":
         assert recovered.usage(now=110) == {
