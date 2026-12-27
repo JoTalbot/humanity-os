@@ -6,6 +6,7 @@ from research_prototypes.quota_event_chain import (
     GENESIS_DIGEST,
     build_chain,
     verify_chain,
+    verify_chain_report,
 )
 
 
@@ -37,6 +38,34 @@ def test_chain_verifies_and_returns_terminal_anchor():
     assert verify_chain(
         records, anchor_sequence=1, anchor_digest=records[0]["digest"]
     ) == (2, records[-1]["digest"])
+    report = verify_chain_report(
+        records, anchor_sequence=2, anchor_digest=records[-1]["digest"]
+    )
+    assert report.terminal_sequence == 2
+    assert report.anchor_sequence == 2
+    assert report.unanchored_suffix_count == 0
+    assert report.terminal_is_anchored
+
+
+def test_report_marks_suffix_after_external_anchor_as_provisional():
+    original = build_chain(_events())
+    trusted_digest = original[0]["digest"]
+
+    # A writer can replace the suffix after sequence 1 and recompute its hash.
+    # The trusted prefix remains intact, so verification must report (not hide)
+    # that sequence 2 is internally consistent but not externally anchored.
+    rewritten = build_chain(
+        [_events()[0], {**_events()[1], "amount": 99}]
+    )
+    report = verify_chain_report(
+        rewritten, anchor_sequence=1, anchor_digest=trusted_digest
+    )
+
+    assert report.anchor_sequence == 1
+    assert report.anchor_digest == trusted_digest
+    assert report.terminal_sequence == 2
+    assert report.unanchored_suffix_count == 1
+    assert not report.terminal_is_anchored
 
 
 @pytest.mark.parametrize("mutation", ["payload", "delete", "reorder", "link"])
@@ -102,5 +131,8 @@ def test_chain_rejects_uncommitted_event_fields():
 
 def test_empty_chain_is_valid_only_against_genesis_anchor():
     assert verify_chain([]) == (0, GENESIS_DIGEST)
+    report = verify_chain_report([])
+    assert report.terminal_is_anchored
+    assert report.unanchored_suffix_count == 0
     with pytest.raises(ValueError, match="genesis anchor mismatch"):
         verify_chain([], anchor_sequence=0, anchor_digest="a" * 64)
