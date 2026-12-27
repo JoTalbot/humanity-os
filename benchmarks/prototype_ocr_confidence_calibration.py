@@ -27,8 +27,8 @@ def _validate_sample(sample: Mapping[str, object]) -> tuple[str, float, bool]:
     if (
         isinstance(confidence, bool)
         or not isinstance(confidence, (int, float))
-        or not math.isfinite(confidence)
         or not 0 <= confidence <= 100
+        or not math.isfinite(confidence)
     ):
         raise ValueError("confidence must be a finite number from 0 through 100")
     if type(correct) is not bool:
