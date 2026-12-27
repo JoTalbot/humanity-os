@@ -1,0 +1,97 @@
+"""Regression tests for signed Release artifact provenance."""
+
+from pathlib import Path
+
+import yaml
+
+RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
+
+
+def _jobs() -> dict[str, object]:
+    workflow = yaml.load(
+        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+    assert isinstance(workflow, dict), "release workflow must be a YAML mapping"
+    jobs = workflow.get("jobs")
+    assert isinstance(jobs, dict), "release workflow must declare jobs"
+    return jobs
+
+
+def _steps(job_name: str) -> list[dict[str, object]]:
+    job = _jobs().get(job_name)
+    assert isinstance(job, dict), f"release workflow must declare {job_name!r}"
+    steps = job.get("steps")
+    assert isinstance(steps, list), f"{job_name!r} job must declare steps"
+    assert all(isinstance(step, dict) for step in steps)
+    return steps
+
+
+def _step_index(steps: list[dict[str, object]], name: str) -> int:
+    return next(
+        (index for index, step in enumerate(steps) if step.get("name") == name),
+        -1,
+    )
+
+
+def test_release_validation_generates_provenance_for_both_distributions() -> None:
+    steps = _steps("validate")
+    index = _step_index(steps, "Generate signed provenance for release distributions")
+    assert index >= 0, "release validation must generate signed provenance"
+    step = steps[index]
+    assert step.get("uses", "").startswith("actions/attest@")
+    assert len(step["uses"].split("@", 1)[1]) == 40, (
+        "attestation action must be pinned to a full commit SHA"
+    )
+    assert step.get("with", {}).get("subject-path") == "dist/*.whl\ndist/*.tar.gz"
+
+
+def test_release_validation_uploads_the_attested_artifacts_from_this_run() -> None:
+    steps = _steps("validate")
+    attest_index = _step_index(
+        steps, "Generate signed provenance for release distributions"
+    )
+    upload_index = _step_index(steps, "Upload validated release distributions")
+    assert 0 <= attest_index < upload_index, (
+        "provenance must be generated before the validated artifact is uploaded"
+    )
+    upload = steps[upload_index]
+    assert upload.get("with", {}).get("name") == (
+        "release-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    assert upload.get("with", {}).get("path") == "dist/"
+    assert upload.get("with", {}).get("if-no-files-found") == "error"
+
+
+def test_publish_verifies_each_distribution_against_the_expected_workflow() -> None:
+    steps = _steps("publish")
+    verify_index = _step_index(steps, "Verify release artifact provenance")
+    publish_index = _step_index(steps, "Publish GitHub release")
+    assert 0 <= verify_index < publish_index, (
+        "artifact provenance must be verified before publication"
+    )
+    verify = steps[verify_index]
+    run = verify.get("run")
+    assert isinstance(run, str)
+    assert "for artifact in dist/*.whl dist/*.tar.gz; do" in run
+    assert 'gh attestation verify "$artifact"' in run
+    assert "--repo \"$GITHUB_REPOSITORY\"" in run
+    assert (
+        '--signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"'
+        in run
+    )
+
+
+def test_publish_downloads_the_exact_artifact_from_the_current_run_attempt() -> None:
+    steps = _steps("publish")
+    download_index = _step_index(steps, "Download validated release distributions")
+    assert download_index >= 0, "publish job must download validated distributions"
+    download = steps[download_index]
+    assert download.get("uses", "").startswith("actions/download-artifact@")
+    assert len(download["uses"].split("@", 1)[1]) == 40, (
+        "artifact download action must be pinned to a full commit SHA"
+    )
+    assert download.get("with", {}).get("name") == (
+        "release-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    assert download.get("with", {}).get("path") == "dist"
