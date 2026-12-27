@@ -60,7 +60,7 @@ def run_probe(
             connection.commit()
 
         audit_ready = threading.Event()
-        writer_started = threading.Event()
+        writer_attempting = threading.Event()
         audit_errors: list[sqlite3.Error | AssertionError | RuntimeError] = []
         audit_metrics: dict[str, float | int] = {}
 
@@ -78,8 +78,8 @@ def run_probe(
                 audit_metrics["scan_ms"] = (time.perf_counter() - scan_started) * 1_000
                 audit_metrics["audited_rows"] = len(ledger_rows)
                 audit_ready.set()
-                if not writer_started.wait(timeout=5):
-                    raise RuntimeError("competing writer did not start")
+                if not writer_attempting.wait(timeout=5):
+                    raise RuntimeError("competing writer did not reach BEGIN IMMEDIATE")
                 # Start the controlled hold only after the competing writer is
                 # poised to contend; reader sampling time is excluded.
                 time.sleep(hold_ms / 1_000)
@@ -112,7 +112,12 @@ def run_probe(
 
         writer = _connect(database, timeout_ms=busy_timeout_ms)
         writer_started_at = time.perf_counter()
-        writer_started.set()
+
+        def signal_writer_attempt(statement: str) -> None:
+            if statement.strip().upper() == "BEGIN IMMEDIATE":
+                writer_attempting.set()
+
+        writer.set_trace_callback(signal_writer_attempt)
         try:
             writer.execute("BEGIN IMMEDIATE")
             writer.execute(
