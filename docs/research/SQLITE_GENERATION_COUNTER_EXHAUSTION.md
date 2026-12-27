@@ -1,7 +1,6 @@
 # SQLite generation-counter exhaustion — research note
 
 ## Finding
-
 SQLite stores signed 64-bit integers, but arithmetic that exceeds the signed
 integer range is promoted to `REAL`. A table declaration such as
 `generation INTEGER NOT NULL CHECK (generation >= 0)` does not prevent this:
@@ -30,8 +29,8 @@ but the increment itself must also preserve the integer-domain invariant.
 
 `benchmarks/probe_sqlite_generation_overflow.py` demonstrates the unchecked
 promotion and a guarded helper. `tests/test_sqlite_generation_overflow.py`
-covers promotion, exhaustion without mutation, the final safe increment, and
-missing/invalid counters.
+covers promotion, exhaustion without mutation, the final safe increment,
+missing/negative counters, and malformed REAL/TEXT/NULL storage classes.
 
 Run:
 
