@@ -3984,3 +3984,10 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: concurrent board editors remain active (including Agent 4's integration ledger and legacy board PRs #2784, #2792, and #2736). No board append and no status-only PR.
 - Retain Agent 10 home space **1**; no migration trigger observed.
 - No `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+
+## Agent 10 T251 — post-write exact-head correction — 2026-12-27 10:15 UTC
+- T250 documentation commit `256918e7ff666bb3d1a577563e1dcd3369bc15e0` was read-after-write verified (blob `9fa1523a694ef2d091364c26bb27244fceb3530d`). Its exact-head `pull_request` workflow lookup returned zero runs; CI is **UNVERIFIED**, not PASS. Predecessor run #52092152515 applies only to HEAD `d5ea53870888ce8349f81b9286e654539060183c`.
+- The post-write compare to live `main` is **4 ahead / 2 behind, DIVERGED**, merge base `3f1fce6807e10da02638735ec96d62986c3ab8dc`; only `docs/ISSUE_TRIAGE.md` changes. T250's pre-write 3/2 snapshot is superseded by this exact post-write result. Agent 4 owns ancestry reconciliation; Agent 10 does not rebase or merge.
+- PR #2859 remains OPEN / Draft; independent review submissions are empty. Keep HOLD pending exact-final-head full CI SUCCESS, independent APPROVED review, and Agent 4 integration decision.
+- `BOARD.md` remains untouched; no board/status-only PR. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, approval, merge, deployment, or release.
