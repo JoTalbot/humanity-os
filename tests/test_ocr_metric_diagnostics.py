@@ -62,3 +62,20 @@ def test_page_and_corpus_work_are_bounded():
             {"language": "en", "reference": "x", "recognized": "x"}
             for _ in range(101)
         ])
+
+def test_punctuation_only_reference_matches_production_zero_word_convention():
+    result = evaluate_page_diagnostics([
+        {"language": "en", "reference": "!!!", "recognized": "???"},
+    ])
+    assert result["overall"]["reference_words"] == 0
+    assert result["overall"]["micro_wer"] == 0
+    assert result["overall"]["macro_page_wer"] == 0
+    assert result["overall"]["worst_page_wer"] == 0
+
+
+@pytest.mark.parametrize("language", ["", "en us", "en\\nuk", "x" * 36, "en/uk"])
+def test_language_tag_must_be_bounded_and_non_injectable(language):
+    with pytest.raises(ValueError, match="valid language tag"):
+        evaluate_page_diagnostics([
+            {"language": language, "reference": "hello", "recognized": "hello"},
+        ])
