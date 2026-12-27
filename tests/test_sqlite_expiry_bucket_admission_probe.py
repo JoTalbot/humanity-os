@@ -944,3 +944,42 @@ def test_release_rejects_residual_counters_on_final_bucket_reservation(
 
     assert persisted == [(reservation.token,)]
     assert after == before
+
+def test_ttl_purge_rejects_bucket_expiry_moved_after_live_reservation(tmp_path):
+    """A bucket moved later must not outlive its already-expired reservation."""
+    database = tmp_path / "late-bucket-expiry.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store, "alice", now=100, ttl=60)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            UPDATE snapshot_quota_buckets
+            SET expires_at=200
+            WHERE scope='g' AND expires_at=?
+            """,
+            (reservation.expires_at,),
+        )
+
+    for operation in (
+        lambda: store.usage(now=170),
+        lambda: store.reserve("bob", rows=1, id_bytes=1, now=170, expires_at=230),
+    ):
+        with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+            operation()
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT expires_at FROM snapshot_bucket_reservations WHERE token=?",
+            (reservation.token,),
+        ).fetchone() == (160,)
+        assert connection.execute(
+            "SELECT expires_at FROM snapshot_quota_buckets WHERE scope='g'"
+        ).fetchone() == (200,)
+        assert connection.execute(
+            "SELECT expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_bucket_guards WHERE scope='g'"
+        ).fetchone() == (160, 1, 2, 20)
+        assert connection.execute(
+            "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
+        ).fetchone() == 100
