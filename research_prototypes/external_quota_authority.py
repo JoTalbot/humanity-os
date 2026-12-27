@@ -271,6 +271,11 @@ class QuotaCoordinator:
         current = self.authority.get(reservation_id)
         if current is None:
             raise KeyError(reservation_id)
+        if current["state"] == "released":
+            # A retry after the authority finalized release must still repair the
+            # rebuildable projection before acknowledging the idempotent result.
+            self.projection.apply(current)
+            return current
         pending = self.authority.transition(
             reservation_id, "committed", "release_pending"
         )
