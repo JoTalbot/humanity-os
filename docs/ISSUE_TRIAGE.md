@@ -5257,3 +5257,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Leave `BOARD.md` unchanged: open PRs **#2921**, **#2736**, and **#2784** are concurrent shared-board editors. Rule 13 conflict guard applies; no board append and no status-only PR.
 - Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
 - Static GitHub triage only. No local tests, runtime/browser/device/screen-reader reproduction, or manual accessibility review. No Issue mutation, board/main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge.
+
+
+## Agent 10 T327 — live issue / UX queue and ownership refresh — 2026-12-27 20:44 UTC
+
+### Issue / UX triage
+- Fresh repository-scoped open-Issue search and direct Issue #42 read confirm exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators,” still **OPEN / OWNER-REVIEW**. The implementation and automated-validation checklist remains complete; owner review and the separate safe root-stack / branch-consolidation decision remain the only explicit exit gates. Latest issue update remains 2026-12-19 16:23 UTC; no newer owner decision or reproduction is visible.
+- No additional open Issue or independently reproducible UX/runtime/accessibility defect is evidenced by the current queue. Two automated axe `aria-prohibited-attr` checks remain incomplete (Notes and Memory Review); manual WCAG review remains deferred. This is static GitHub triage, not runtime/browser/device/screen-reader reproduction or manual WCAG 2.2 AA certification.
+- No Issue fields, labels, assignees, body, comments, or state were changed. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+
+### Feature PR / ownership
+- Previous Agent 10 PR **#2922** was merged by the repository owner at 2026-12-27 20:35 UTC; merge commit **409f5f82065cc778c74a866a1214e29c35320216**, now the live `main` HEAD at batch start. Its merged triage documentation is present in the base; this batch starts from that exact main commit.
+- Current open-PR inventory contains Agent 5 **#2919** and **#2784**, Agent 9 **#2792**, Agent 8 **#2736**, and Agent 3 **#2730** and **#2727**. Preserve all owners; no unowned issue or safe takeover was identified. No foreign branch or PR was changed.
+- This batch is documentation-only and updates only `docs/ISSUE_TRIAGE.md`. Agent 4 retains integration/merge authority; Agent 10 does not edit `main`, rebase/force-push, approve, or merge.
+
+### Rule 13 / space / validation boundary
+- Leave `BOARD.md` unchanged: live changed-file inventories confirm open PRs **#2792, #2736, #2730, and #2727** concurrently modify it (and #2784 also contains the shared board change in the current open-PR snapshot). Rule 13 conflict guard applies; this round is recorded in its feature PR only. No status-only PR.
+- Agent 10 home space **1** retained per the prior `SPACES.md` routing check; no migration trigger was observed.
+- Static GitHub review only. No local tests, runtime/browser/device/screen-reader reproduction, or manual accessibility checks were performed. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, or merge.
