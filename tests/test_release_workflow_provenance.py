@@ -119,3 +119,20 @@ def test_release_jobs_use_least_privilege_for_attestation_and_publication() -> N
         "attestations": "read",
         "contents": "write",
     }
+
+
+def test_release_source_checkout_does_not_persist_repository_credentials() -> None:
+    steps = _steps("validate")
+    checkouts = [
+        step for step in steps
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    ]
+    assert len(checkouts) == 1, "release validation must have one source checkout"
+    checkout = checkouts[0]
+    assert len(checkout["uses"].split("@", 1)[1]) == 40, (
+        "source checkout action must be pinned to a full commit SHA"
+    )
+    assert checkout.get("with", {}).get("persist-credentials") == "false", (
+        "release validation must not persist the repository token in the checkout"
+    )
+
