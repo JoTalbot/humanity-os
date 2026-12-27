@@ -416,3 +416,23 @@ but checkpoint progress can be constrained by that reader; DELETE journal mode
 can make writer commit wait for the reader and surface SQLITE_BUSY at the
 configured timeout. Actual outcomes depend on SQLite build, filesystem, and
 timing; no numeric result is asserted in this note.
+
+
+### Isolated SQLite lock/checkpoint sanity run (not the checked-in harness)
+
+A separate in-memory orchestration scratch experiment used SQLite 3.46.1, a
+pinned read transaction, three writer threads, 20 insert attempts per thread,
+and a 10 ms busy timeout. DELETE journal mode committed 0/60 writes and
+reported 60 SQLITE_BUSY outcomes while the reader remained open. WAL committed
+57/60 writes, reported 3 SQLITE_BUSY outcomes, and grew the WAL to 234,872
+bytes. A passive checkpoint during the pinned reader returned
+`(busy=0, log_frames=57, checkpointed_frames=0)`; after closing the reader,
+a TRUNCATE checkpoint returned `(0, 0, 0)`.
+
+This supports the qualitative lock/checkpoint hypothesis for a simple SQLite
+table: WAL allowed concurrent commits but the pinned reader prevented frame
+checkpointing in this run; DELETE mode blocked commits until the reader ended.
+It is not a run of the checked-in admission prototypes or benchmark, does not
+compare reservation-scan vs bucket implementation costs, and is not a
+throughput/capacity result. The checked-in harness still requires exact-head
+CI and execution before its own output can be treated as validated.
