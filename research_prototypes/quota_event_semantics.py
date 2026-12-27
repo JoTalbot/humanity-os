@@ -75,7 +75,7 @@ def audit_quota_event_semantics(
                 raise ValueError(f"invalid semantic event {name}")
         if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
             raise ValueError("invalid semantic event amount")
-        if state not in _STATES:
+        if not isinstance(state, str) or state not in _STATES:
             raise ValueError("invalid semantic event state")
 
         owner = idempotency_owners.get(idempotency_key)
@@ -107,6 +107,9 @@ def audit_quota_event_semantics(
         event_count=event_count,
         reservation_count=len(reservations),
         final_states=tuple(
-            sorted((reservation_id, value[3]) for reservation_id, value in reservations.items())
+            sorted(
+                (reservation_id, value[3])
+                for reservation_id, value in reservations.items()
+            )
         ),
     )
