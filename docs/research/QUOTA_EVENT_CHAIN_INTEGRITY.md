@@ -57,7 +57,11 @@ shape, including a non-negative exact-integer revision; malformed revisions
 are rejected before state mutation or classification.
 
 The model narrows protocol ambiguity but is not a durable or authenticated
-anchor service. In particular:
+anchor service. Snapshot validation treats sequence zero as the unique genesis
+position: its digest must be the all-zero genesis digest, and the revision must
+be an exact non-negative integer. The same genesis rule applies to an empty
+local history; a fabricated non-genesis digest at sequence zero is malformed,
+not a rollback or provisional suffix. In particular:
 
 - An exact retry is idempotent only when both sequence and digest match the
   already-current anchor.
