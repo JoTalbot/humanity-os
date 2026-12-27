@@ -478,3 +478,60 @@ def test_ci_workflow_permissions_are_explicit_and_read_only() -> None:
 
     missing = workflow.replace("permissions:\n  contents: read\n\n", "", 1)
     assert not _permissions_are_read_only(missing)
+
+
+
+def _workflow_job_timeouts_are_bounded(
+    workflow: str,
+    *,
+    minimum: int = 1,
+    maximum: int = 60,
+) -> bool:
+    """Fail closed unless every job has an explicit, bounded integer timeout."""
+    try:
+        jobs = _jobs(_load_workflow(workflow))
+    except AssertionError:
+        return False
+
+    for job in jobs.values():
+        if not isinstance(job, dict):
+            return False
+        timeout = job.get("timeout-minutes")
+        if type(timeout) is not int or not minimum <= timeout <= maximum:
+            return False
+    return True
+
+
+def test_every_ci_job_has_an_explicit_bounded_timeout() -> None:
+    """Prevent a workflow change from creating unbounded or runaway CI jobs."""
+    for name, path in WORKFLOWS.items():
+        workflow = path.read_text(encoding="utf-8")
+        assert _workflow_job_timeouts_are_bounded(workflow), (
+            f"{name} workflow jobs must declare integer timeout-minutes "
+            "between 1 and 60"
+        )
+
+
+@pytest.mark.parametrize(
+    ("timeout", "expected"),
+    [
+        ("timeout-minutes: 1", True),
+        ("timeout-minutes: 60", True),
+        ("timeout-minutes: 0", False),
+        ("timeout-minutes: 61", False),
+        ("timeout-minutes: '20'", False),
+        ("timeout-minutes: true", False),
+        ("", False),
+    ],
+)
+def test_job_timeout_guard_fails_closed_on_unbounded_or_invalid_values(
+    timeout: str,
+    expected: bool,
+) -> None:
+    """Reject missing, non-integer, and out-of-policy job timeout values."""
+    workflow = "jobs:\\n  audit:\\n    runs-on: ubuntu-latest\\n"
+    if timeout:
+        workflow += f"    {timeout}\\n"
+    workflow += "    steps: []\\n"
+
+    assert _workflow_job_timeouts_are_bounded(workflow) is expected
