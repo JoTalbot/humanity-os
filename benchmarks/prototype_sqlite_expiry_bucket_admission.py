@@ -243,6 +243,7 @@ class SQLiteExpiryBucketAdmission:
         for table in (
             "snapshot_bucket_reservations",
             "snapshot_quota_buckets",
+            "snapshot_quota_bucket_guards",
         ):
             invalid = connection.execute(
                 f"""
