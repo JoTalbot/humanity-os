@@ -7,8 +7,8 @@ This is a single-host SQLite model, not a distributed replication protocol.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
