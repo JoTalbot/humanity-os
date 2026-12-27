@@ -200,8 +200,12 @@ class SQLiteExpiryBucketAdmission:
         row = connection.execute(
             "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
         ).fetchone()
-        if row is not None and now < row["last_now"]:
-            raise ValueError("clock_regression")
+        if row is not None:
+            last_now = row["last_now"]
+            if type(last_now) is not int or last_now < 0:
+                raise ValueError("corrupt_bucket_ledger")
+            if now < last_now:
+                raise ValueError("clock_regression")
         if row is None:
             connection.execute(
                 "INSERT INTO snapshot_bucket_clock VALUES (1, ?)", (now,)
