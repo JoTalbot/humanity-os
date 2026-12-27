@@ -35,6 +35,7 @@ def _open_directory_path(path: Path) -> int:
         os.open not in os.supports_dir_fd
         or not hasattr(os, "O_NOFOLLOW")
         or not hasattr(os, "O_DIRECTORY")
+        or not hasattr(os, "O_NONBLOCK")
     ):
         raise ValueError("secure directory-relative opens are unsupported")
     current_fd = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY)
