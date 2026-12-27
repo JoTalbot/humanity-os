@@ -89,6 +89,17 @@ def test_chain_rejects_non_contiguous_or_malformed_events():
         build_chain([{**_events()[0], "amount": True}])
 
 
+def test_chain_rejects_uncommitted_event_fields():
+    event = {**_events()[0], "uncommitted_metadata": "must not be ignored"}
+    with pytest.raises(ValueError, match="invalid event fields"):
+        build_chain([event])
+
+    records = build_chain(_events())
+    records[0]["uncommitted_metadata"] = "must not be ignored"
+    with pytest.raises(ValueError, match="invalid event record fields"):
+        verify_chain(records)
+
+
 def test_empty_chain_is_valid_only_against_genesis_anchor():
     assert verify_chain([]) == (0, GENESIS_DIGEST)
     with pytest.raises(ValueError, match="genesis anchor mismatch"):
