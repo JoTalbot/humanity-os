@@ -1,6 +1,4 @@
-""""Regression tests for signed Release artifact provenance."""
-
-from pathlib import Path
+"""Regression tests for signed Release artifact provenance."""
 
 import yaml
 
@@ -95,6 +93,7 @@ def test_publish_downloads_the_exact_artifact_from_the_current_run_attempt() -> 
         "release-${{ github.run_id }}-${{ github.run_attempt }}"
     )
     assert download.get("with", {}).get("path") == "dist"
+
 
 def test_release_jobs_use_least_privilege_for_attestation_and_publication() -> None:
     workflow = yaml.load(
