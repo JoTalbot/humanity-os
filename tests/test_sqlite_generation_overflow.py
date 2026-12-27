@@ -44,7 +44,26 @@ def test_generation_increment_succeeds_at_last_safe_value():
     connection.close()
 
 
-def test_generation_increment_rejects_missing_or_invalid_counter():
+@pytest.mark.parametrize(
+    "invalid_value",
+    [pytest.param(1.5, id="real"), pytest.param("1", id="text"), pytest.param(None, id="null")],
+)
+def test_generation_increment_rejects_non_integer_storage_without_mutation(invalid_value):
+    connection = sqlite3.connect(":memory:")
+    # Deliberately omit column affinity so malformed SQLite storage classes persist.
+    connection.execute(
+        "CREATE TABLE ledger_generation (singleton INTEGER PRIMARY KEY, generation)"
+    )
+    connection.execute("INSERT INTO ledger_generation VALUES (1, ?)", (invalid_value,))
+    with pytest.raises(GenerationExhausted, match="generation_counter_exhausted_or_invalid"):
+        advance_generation(connection)
+    assert connection.execute(
+        "SELECT generation, typeof(generation) FROM ledger_generation WHERE singleton = 1"
+    ).fetchone() == (invalid_value, "null" if invalid_value is None else ("real" if isinstance(invalid_value, float) else "text"))
+    connection.close()
+
+
+def test_generation_increment_rejects_missing_or_negative_counter():
     connection = sqlite3.connect(":memory:")
     connection.execute(
         "CREATE TABLE ledger_generation (singleton INTEGER PRIMARY KEY, generation)"
