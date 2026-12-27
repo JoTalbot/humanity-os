@@ -15,7 +15,6 @@ from benchmarks.prototype_integrity_epoch_admission import AuditUnavailable as E
 from benchmarks.prototype_integrity_epoch_admission import admit as epoch_admit
 from benchmarks.prototype_integrity_epoch_admission import audit as epoch_audit
 from benchmarks.prototype_integrity_epoch_admission import initialize as initialize_epoch
-)
 
 
 def test_comparison_smoke_preserves_requested_admission_count():
