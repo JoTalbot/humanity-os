@@ -63,6 +63,7 @@ def validate_semantic_checkpoint(
     *,
     anchored_sequence: int,
     anchored_chain_digest: str,
+    anchored_state_digest: str,
 ) -> dict[str, Any]:
     """Validate snapshot integrity and exact binding to a trusted external anchor."""
     if not isinstance(checkpoint, Mapping):
@@ -141,9 +142,12 @@ def validate_semantic_checkpoint(
         "reservations": normalized,
     }
     state_digest = checkpoint["state_digest"]
-    if (
-        not isinstance(state_digest, str)
-        or state_digest != _canonical_digest(payload)
-    ):
+    expected_state_digest = _canonical_digest(payload)
+    if not isinstance(state_digest, str) or state_digest != expected_state_digest:
         raise ValueError("semantic checkpoint state digest mismatch")
+    if (
+        not isinstance(anchored_state_digest, str)
+        or state_digest != anchored_state_digest
+    ):
+        raise ValueError("semantic checkpoint state digest does not match anchor")
     return payload
