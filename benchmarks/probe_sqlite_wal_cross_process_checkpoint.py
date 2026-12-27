@@ -107,7 +107,7 @@ def run_probe() -> dict[str, int | bool | str]:
                 raise RuntimeError("retry checkpoint returned no status row")
             wal_size_after_retry = wal.stat().st_size if wal.exists() else 0
             return {
-                "reader_process_distinct": reader_state["pid"] != __import__("os").getpid(),
+                "reader_process_distinct": reader_state["pid"] != os.getpid(),
                 "reader_snapshot": reader_state["snapshot"],
                 "writer_snapshot": writer_snapshot,
                 "first_busy": int(first[0]),
