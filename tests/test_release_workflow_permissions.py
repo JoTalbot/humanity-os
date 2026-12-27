@@ -29,7 +29,7 @@ def _workflow_permissions(workflow: str) -> dict[str, str]:
 
 def _job_block(workflow: str, job_name: str) -> str:
     match = re.search(
-        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
+        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
         workflow,
     )
     assert match is not None, f"release workflow is missing the {job_name!r} job"
@@ -85,7 +85,6 @@ def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     publish = _job_block(workflow, "publish")
 
-    re = __import__("re")
     assert re.search(r"(?m)^    needs: validate$", publish)
     assert _job_permissions(publish) == {
         "actions": "read",
