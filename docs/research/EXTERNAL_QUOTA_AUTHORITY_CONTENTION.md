@@ -40,3 +40,16 @@ These tests complement the existing thread-level and crash-boundary tests. They 
 ## Decision
 
 Keep the external authority prototype research-only. The new cross-process tests establish a local SQLite serialization baseline; they do not justify replacing the existing in-process/local quota implementation or claiming distributed atomicity.
+
+
+## SQLite concurrency boundary
+
+The authority opens a write transaction with `BEGIN IMMEDIATE`. SQLite documents that this acquires the write transaction up front and can return `SQLITE_BUSY` when another writer is active; SQLite permits multiple readers but only one simultaneous writer per database file. The prototype configures a five-second connection timeout, so the probe intentionally fails the scenario on an unexpected SQLite lock/operational error rather than counting it as a quota rejection.
+
+This experiment therefore measures serialization and lock-wait behavior for multiple processes on one host sharing a supported local database file. It does not establish multi-host coordination. In WAL mode, SQLite explicitly requires all participating processes to be on the same host and states that WAL does not work over a network filesystem. The prototype currently uses SQLite's configured default journal mode; the WAL restriction is a deployment boundary, not a claim that this benchmark ran in WAL mode.
+
+References:
+
+- https://www.sqlite.org/lang_transaction.html
+- https://www.sqlite.org/wal.html
+- https://www.sqlite.org/rescode.html#busy
