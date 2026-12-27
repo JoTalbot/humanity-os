@@ -29,6 +29,14 @@ class Reconciliation:
     provisional_suffix_count: int
 
 
+@dataclass(frozen=True, slots=True)
+class _OperationReceipt:
+    expected: AnchorSnapshot
+    target_sequence: int
+    target_digest: str
+    result: AnchorSnapshot
+
+
 def _validate_position(sequence: int, digest: str) -> None:
     if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
         raise ValueError("invalid anchor sequence")
@@ -55,13 +63,16 @@ def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
 class InMemoryMonotonicAnchor:
     """Single-process CAS model for an independently retained checkpoint.
 
-    A production implementation must persist this state outside the event
-    database's writer trust domain and authenticate who may advance it.
+    Operation receipts are retained in memory to model durable idempotency
+    records. A production implementation must persist both anchor state and
+    receipts atomically outside the event database's writer trust domain, and
+    authenticate who may advance the anchor.
     """
 
     def __init__(self, sequence: int = 0, digest: str = _GENESIS_DIGEST) -> None:
         _validate_position(sequence, digest)
         self._snapshot = AnchorSnapshot(sequence, digest, 0)
+        self._receipts: dict[str, _OperationReceipt] = {}
 
     @property
     def snapshot(self) -> AnchorSnapshot:
@@ -70,32 +81,50 @@ class InMemoryMonotonicAnchor:
     def compare_and_swap(
         self,
         *,
+        operation_id: str,
         expected: AnchorSnapshot,
         new_sequence: int,
         new_digest: str,
     ) -> AnchorSnapshot:
-        """Advance once, accept an exact retry, and reject stale competing writes."""
+        """Advance once; exact operation retries are idempotent.
+
+        Reusing an operation ID with different inputs is a conflict. A different
+        operation cannot claim another caller's successful target merely by
+        presenting the same sequence/digest after losing a race.
+        """
+        if not isinstance(operation_id, str) or not operation_id:
+            raise ValueError("invalid anchor operation id")
         _validate_snapshot(expected)
         _validate_position(new_sequence, new_digest)
 
-        # A lost success response can be retried safely without another revision.
-        if (
-            self._snapshot.sequence == new_sequence
-            and self._snapshot.digest == new_digest
-        ):
-            return self._snapshot
+        receipt = self._receipts.get(operation_id)
+        if receipt is not None:
+            if (
+                receipt.expected != expected
+                or receipt.target_sequence != new_sequence
+                or receipt.target_digest != new_digest
+            ):
+                raise AnchorConflict("operation id reused with different target")
+            return receipt.result
 
         if expected != self._snapshot:
             raise AnchorConflict("stale anchor snapshot")
         if new_sequence <= self._snapshot.sequence:
             raise AnchorConflict("anchor must advance monotonically")
 
-        self._snapshot = AnchorSnapshot(
+        advanced = AnchorSnapshot(
             sequence=new_sequence,
             digest=new_digest,
             revision=self._snapshot.revision + 1,
         )
-        return self._snapshot
+        self._snapshot = advanced
+        self._receipts[operation_id] = _OperationReceipt(
+            expected=expected,
+            target_sequence=new_sequence,
+            target_digest=new_digest,
+            result=advanced,
+        )
+        return advanced
 
 
 def reconcile_local_history(
