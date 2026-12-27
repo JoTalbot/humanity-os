@@ -124,6 +124,25 @@ class SQLiteExpiryBucketAdmission:
                 CREATE INDEX IF NOT EXISTS idx_snapshot_quota_bucket_invalid_expiry
                     ON snapshot_quota_buckets(expires_at)
                     WHERE typeof(expires_at) != 'integer' OR expires_at < 0;
+                -- Independent shadow copy lets bounded reads detect a missing or
+                -- scope-relabelled primary bucket without scanning reservations.
+                CREATE TABLE IF NOT EXISTS snapshot_quota_bucket_guards (
+                    scope TEXT NOT NULL,
+                    expires_at INTEGER NOT NULL,
+                    snapshots INTEGER NOT NULL CHECK (
+                        typeof(snapshots) = 'integer' AND snapshots >= 0
+                    ),
+                    rows INTEGER NOT NULL CHECK (
+                        typeof(rows) = 'integer' AND rows >= 0
+                    ),
+                    id_bytes INTEGER NOT NULL CHECK (
+                        typeof(id_bytes) = 'integer' AND id_bytes >= 0
+                    ),
+                    PRIMARY KEY (scope, expires_at)
+                );
+                CREATE INDEX IF NOT EXISTS idx_snapshot_quota_bucket_guard_invalid_expiry
+                    ON snapshot_quota_bucket_guards(expires_at)
+                    WHERE typeof(expires_at) != 'integer' OR expires_at < 0;
                 CREATE TABLE IF NOT EXISTS snapshot_bucket_policy (
                     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
                     fingerprint TEXT NOT NULL
@@ -297,7 +316,31 @@ class SQLiteExpiryBucketAdmission:
                 raise ValueError("corrupt_bucket_ledger")
             actual[key] = list(values)
 
-        if actual != expected:
+        guarded: dict[tuple[str, int], list[int]] = {}
+        for bucket in connection.execute(
+            """
+            SELECT scope, expires_at, snapshots, rows, id_bytes
+            FROM snapshot_quota_bucket_guards
+            WHERE expires_at <= ?
+            """,
+            (now,),
+        ):
+            scope = bucket["scope"]
+            expires_at = bucket["expires_at"]
+            values = (bucket["snapshots"], bucket["rows"], bucket["id_bytes"])
+            if (
+                type(scope) is not str or not scope
+                or type(expires_at) is not int or expires_at < 0
+                or any(type(value) is not int or value < 0 for value in values)
+                or values[0] == 0
+            ):
+                raise ValueError("corrupt_bucket_ledger")
+            key = (scope, expires_at)
+            if key in guarded:
+                raise ValueError("corrupt_bucket_ledger")
+            guarded[key] = list(values)
+
+        if actual != expected or guarded != expected:
             raise ValueError("corrupt_bucket_ledger")
 
         connection.execute(
@@ -306,45 +349,62 @@ class SQLiteExpiryBucketAdmission:
         connection.execute(
             "DELETE FROM snapshot_quota_buckets WHERE expires_at <= ?", (now,)
         )
+        connection.execute(
+            "DELETE FROM snapshot_quota_bucket_guards WHERE expires_at <= ?", (now,)
+        )
 
     @staticmethod
     def _totals(
         connection: sqlite3.Connection, scope: str, *, now: int
     ) -> dict[str, int]:
-        # A valid ledger can contain only expiry seconds in the next 900-second
-        # domain. Check for impossible rows first (LIMIT 1 uses the
-        # (scope, expires_at) primary-key index), so corruption cannot silently
-        # turn the bounded hot-path scan into an unbounded one.
+        # The TTL bounds this lookup to at most 900 expiry keys. A separately
+        # maintained shadow ledger detects a missing/relabelled primary bucket
+        # without scanning the O(active reservations) source-of-truth table.
         latest_valid_expiry = min(now + MAX_TTL_SECONDS, MAX_SQLITE_INTEGER)
-        invalid = connection.execute(
-            """
-            SELECT 1 FROM snapshot_quota_buckets
-            WHERE scope=? AND (expires_at <= ? OR expires_at > ?)
-            LIMIT 1
-            """,
-            (scope, now, latest_valid_expiry),
-        ).fetchone()
-        if invalid is not None:
+        ledgers: list[list[tuple[int, int, int, int]]] = []
+        for table in (
+            "snapshot_quota_buckets",
+            "snapshot_quota_bucket_guards",
+        ):
+            invalid = connection.execute(
+                f"""
+                SELECT 1 FROM {table}
+                WHERE scope=? AND (expires_at <= ? OR expires_at > ?)
+                LIMIT 1
+                """,
+                (scope, now, latest_valid_expiry),
+            ).fetchone()
+            if invalid is not None:
+                raise ValueError("corrupt_bucket_ledger")
+            rows = []
+            for row in connection.execute(
+                f"""
+                SELECT expires_at, snapshots, rows, id_bytes
+                FROM {table}
+                WHERE scope=? AND expires_at > ? AND expires_at <= ?
+                """,
+                (scope, now, latest_valid_expiry),
+            ):
+                values = (
+                    row["expires_at"], row["snapshots"], row["rows"], row["id_bytes"]
+                )
+                if (
+                    type(values[0]) is not int or values[0] < 0
+                    or any(type(value) is not int or value < 0 for value in values[1:])
+                    or values[1] == 0
+                ):
+                    raise ValueError("corrupt_bucket_ledger")
+                rows.append(values)
+            ledgers.append(rows)
+
+        if ledgers[0] != ledgers[1]:
             raise ValueError("corrupt_bucket_ledger")
 
         totals = {"snapshots": 0, "rows": 0, "id_bytes": 0}
-        for row in connection.execute(
-            """
-            SELECT expires_at, snapshots, rows, id_bytes
-            FROM snapshot_quota_buckets
-            WHERE scope=? AND expires_at > ? AND expires_at <= ?
-            """,
-            (scope, now, latest_valid_expiry),
-        ):
-            if type(row["expires_at"]) is not int or row["expires_at"] < 0:
-                raise ValueError("corrupt_bucket_ledger")
-            for key in totals:
-                value = row[key]
-                if type(value) is not int or value < 0:
-                    raise ValueError("corrupt_bucket_ledger")
-                if key == "snapshots" and value == 0:
-                    raise ValueError("corrupt_bucket_ledger")
-                totals[key] += value
+        for _, snapshots, rows, id_bytes in ledgers[0]:
+            totals["snapshots"] += snapshots
+            totals["rows"] += rows
+            totals["id_bytes"] += id_bytes
         return totals
 
     @staticmethod
@@ -355,18 +415,22 @@ class SQLiteExpiryBucketAdmission:
         rows: int,
         id_bytes: int,
     ) -> None:
-        connection.execute(
-            """
-            INSERT INTO snapshot_quota_buckets
-                (scope, expires_at, snapshots, rows, id_bytes)
-            VALUES (?, ?, 1, ?, ?)
-            ON CONFLICT(scope, expires_at) DO UPDATE SET
-                snapshots=snapshots + 1,
-                rows=rows + excluded.rows,
-                id_bytes=id_bytes + excluded.id_bytes
-            """,
-            (scope, expires_at, rows, id_bytes),
-        )
+        for table in (
+            "snapshot_quota_buckets",
+            "snapshot_quota_bucket_guards",
+        ):
+            connection.execute(
+                f"""
+                INSERT INTO {table}
+                    (scope, expires_at, snapshots, rows, id_bytes)
+                VALUES (?, ?, 1, ?, ?)
+                ON CONFLICT(scope, expires_at) DO UPDATE SET
+                    snapshots=snapshots + 1,
+                    rows=rows + excluded.rows,
+                    id_bytes=id_bytes + excluded.id_bytes
+                """,
+                (scope, expires_at, rows, id_bytes),
+            )
 
     def reserve(
         self, principal_id: str, *, rows: int, id_bytes: int, now: int,
@@ -444,58 +508,63 @@ class SQLiteExpiryBucketAdmission:
                 # Validate both aggregate rows before mutating either one.
                 # CHECK-bypassed negative/text counters or an aggregate smaller
                 # than this reservation must not be arithmetically decremented.
-                for scope in scopes:
-                    bucket = connection.execute(
-                        """
-                        SELECT snapshots, rows, id_bytes
-                        FROM snapshot_quota_buckets
-                        WHERE scope=? AND expires_at=?
-                        """,
-                        (scope, expires_at),
-                    ).fetchone()
-                    if bucket is None:
-                        raise ValueError("corrupt_bucket_ledger")
-                    snapshots = bucket["snapshots"]
-                    bucket_rows = bucket["rows"]
-                    bucket_id_bytes = bucket["id_bytes"]
-                    if (
-                        type(snapshots) is not int or snapshots < 1
-                        or type(bucket_rows) is not int or bucket_rows < rows
-                        or type(bucket_id_bytes) is not int
-                        or bucket_id_bytes < id_bytes
-                        or (
-                            snapshots == 1
-                            and (bucket_rows != rows or bucket_id_bytes != id_bytes)
-                        )
-                    ):
-                        raise ValueError("corrupt_bucket_ledger")
+                for table in (
+                    "snapshot_quota_buckets",
+                    "snapshot_quota_bucket_guards",
+                ):
+                    for scope in scopes:
+                        bucket = connection.execute(
+                            f"""
+                            SELECT snapshots, rows, id_bytes
+                            FROM {table}
+                            WHERE scope=? AND expires_at=?
+                            """,
+                            (scope, expires_at),
+                        ).fetchone()
+                        if bucket is None:
+                            raise ValueError("corrupt_bucket_ledger")
+                        snapshots = bucket["snapshots"]
+                        bucket_rows = bucket["rows"]
+                        bucket_id_bytes = bucket["id_bytes"]
+                        if (
+                            type(snapshots) is not int or snapshots < 1
+                            or type(bucket_rows) is not int or bucket_rows < rows
+                            or type(bucket_id_bytes) is not int
+                            or bucket_id_bytes < id_bytes
+                            or (
+                                snapshots == 1
+                                and (bucket_rows != rows or bucket_id_bytes != id_bytes)
+                            )
+                        ):
+                            raise ValueError("corrupt_bucket_ledger")
                 connection.execute(
                     "DELETE FROM snapshot_bucket_reservations WHERE token=?", (token,)
                 )
-                for scope in scopes:
-                    updated = connection.execute(
-                        """
-                        UPDATE snapshot_quota_buckets SET
-                            snapshots=snapshots - 1,
-                            rows=rows - ?,
-                            id_bytes=id_bytes - ?
-                        WHERE scope=? AND expires_at=?
-                        """,
-                        (
-                            rows, id_bytes, scope,
-                            expires_at,
-                        ),
-                    )
-                    if updated.rowcount != 1:
-                        raise ValueError("corrupt_bucket_ledger")
-                    connection.execute(
-                        """
-                        DELETE FROM snapshot_quota_buckets
-                        WHERE scope=? AND expires_at=? AND snapshots=0
-                          AND rows=0 AND id_bytes=0
-                        """,
-                        (scope, expires_at),
-                    )
+                for table in (
+                    "snapshot_quota_buckets",
+                    "snapshot_quota_bucket_guards",
+                ):
+                    for scope in scopes:
+                        updated = connection.execute(
+                            f"""
+                            UPDATE {table} SET
+                                snapshots=snapshots - 1,
+                                rows=rows - ?,
+                                id_bytes=id_bytes - ?
+                            WHERE scope=? AND expires_at=?
+                            """,
+                            (rows, id_bytes, scope, expires_at),
+                        )
+                        if updated.rowcount != 1:
+                            raise ValueError("corrupt_bucket_ledger")
+                        connection.execute(
+                            f"""
+                            DELETE FROM {table}
+                            WHERE scope=? AND expires_at=? AND snapshots=0
+                              AND rows=0 AND id_bytes=0
+                            """,
+                            (scope, expires_at),
+                        )
                 connection.commit()
                 return True
             except Exception:
@@ -563,7 +632,29 @@ class SQLiteExpiryBucketAdmission:
                         raise ValueError("corrupt_bucket_ledger")
                     actual[key] = list(values)
 
-                if actual != expected:
+                guarded: dict[tuple[str, int], list[int]] = {}
+                for bucket in connection.execute(
+                    """
+                    SELECT scope, expires_at, snapshots, rows, id_bytes
+                    FROM snapshot_quota_bucket_guards
+                    """
+                ):
+                    scope = bucket["scope"]
+                    expires_at = bucket["expires_at"]
+                    values = (bucket["snapshots"], bucket["rows"], bucket["id_bytes"])
+                    if (
+                        type(scope) is not str or not scope
+                        or type(expires_at) is not int or expires_at < 0
+                        or any(type(value) is not int or value < 0 for value in values)
+                        or values[0] == 0
+                    ):
+                        raise ValueError("corrupt_bucket_ledger")
+                    key = (scope, expires_at)
+                    if key in guarded:
+                        raise ValueError("corrupt_bucket_ledger")
+                    guarded[key] = list(values)
+
+                if actual != expected or guarded != expected:
                     raise ValueError("corrupt_bucket_ledger")
                 connection.commit()
                 return {
