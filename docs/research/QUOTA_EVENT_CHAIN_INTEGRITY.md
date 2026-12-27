@@ -305,3 +305,43 @@ proof returns `anchor_conflict` with a zero provisional count. The adapter
 must obtain the checkpoint digest by verifying the same persisted chain
 snapshot it is reconciling; the pure model cannot attest to the adapter's
 honesty or transaction isolation.
+
+### SQLite WAL durability is a separate recovery dimension
+
+The recovery state machine must distinguish an application-process crash from
+an operating-system crash or power loss. SQLite's official WAL documentation
+states that commits are durable across application crashes with either
+synchronous=NORMAL or synchronous=FULL, but a WAL commit under NORMAL may be
+rolled back after an OS crash or power loss. FULL adds a WAL sync on each
+commit and is the relevant setting when the protocol requires the SQLite
+target to survive that failure class before the external anchor is advanced.
+This does not make the SQLite transaction and remote CAS atomic: it only
+strengthens the local commit's durability boundary.
+
+The implications for the prepare → SQLite commit → anchor CAS protocol are:
+
+- With WAL synchronous=FULL, a successful local commit is intended to survive
+  power loss under SQLite's documented VFS/filesystem assumptions. The remote
+  anchor still needs its own durable commit and receipt contract.
+- With WAL synchronous=NORMAL, an application crash does not by itself lose a
+  committed transaction, but a power loss or OS crash can roll it back. If the
+  remote CAS has already advanced, recovery must detect anchor-ahead-of-SQLite
+  and fail closed; availability then depends on restoring/replaying the missing
+  event from an independently retained, authenticated source.
+- synchronous=OFF is incompatible with treating a successful SQLite commit as
+  a durable prerequisite for advancing an external trust anchor.
+- WAL requires participating processes to share memory on the same host and is
+  not suitable for a database on a network filesystem. The independent anchor
+  should therefore be a genuinely separate trust/durability service, not a
+  second process attempting to coordinate through a shared WAL file.
+
+This is a deployment decision, not a setting the research planner can enforce.
+Production acceptance must record the actual journal mode, synchronous value,
+SQLite/VFS version, filesystem and storage guarantees, and must test both
+process termination and host/power-loss recovery. A green unit-test suite does
+not establish those storage guarantees.
+
+References:
+- SQLite, [Write-Ahead Logging](https://www.sqlite.org/wal.html)
+- SQLite, [PRAGMA synchronous](https://www.sqlite.org/pragma.html)
+- RFC 9162, [Certificate Transparency Version 2.0](https://www.rfc-editor.org/rfc/rfc9162.html), as a separate design reference for signed tree heads and consistency proofs; this linear SHA-256 prototype is not a CT implementation.
