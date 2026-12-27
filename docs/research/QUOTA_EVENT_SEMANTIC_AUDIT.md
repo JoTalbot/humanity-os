@@ -129,10 +129,21 @@ Regression scenarios compare suffix replay with a full genesis checkpoint,
 including a fixed-seed 48-event history spanning 12 reservations and all four
 provisional lifecycle states. The same history is replayed with page sizes
 1, 2, 3, 7, 16, and 47; each page checkpoint is JSON-serialized and restored
-before the next page. Every result must equal genesis replay. A separate
-no-op replay test confirms that an empty suffix preserves the checkpoint
-exactly. These are deterministic equivalence tests, not randomized property
-tests, a performance benchmark, or a crash-consistency proof. Follow-up work
-should add broader generated histories, interrupted-page recovery, and
-measured time/RSS against genesis replay before considering any production
-design.
+before the next page. Every result must equal genesis replay. A second
+deterministic stress test uses five fixed seeds to generate interleaved
+lifecycles with varying reservation cardinalities, then compares paged replay
+at page sizes 1, 5, 11, 29, and the full event count against genesis replay.
+This specifically exercises global sequence ordering while multiple independent
+reservation state machines advance concurrently. A separate no-op replay test
+confirms that an empty suffix preserves the checkpoint exactly.
+
+These tests are reproducible generated examples, not a formal property-based
+test suite, a performance benchmark, or a crash-consistency proof. The next
+benchmark should measure genesis audit/checkpoint creation against restored
+checkpoint plus suffix replay over event counts, active reservation
+cardinalities, suffix fractions, and page sizes. Record median and tail latency,
+Python allocation peaks using tracemalloc, and process peak RSS in fresh
+subprocesses; report interpreter, platform, and seed. Do not infer production
+performance from correctness-test timings. Follow-up work must also inject
+interruption between page verification, semantic replay, and durable
+checkpoint/anchor publication before considering a production design.
