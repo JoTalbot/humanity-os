@@ -10,6 +10,7 @@ import json
 import sqlite3
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -41,13 +42,14 @@ def initialize_database(
     if type(payload_bytes) is not int or not 1 <= payload_bytes <= 16_384:
         raise ValueError("payload_bytes must be an integer in [1, 16384]")
     payload = "x" * payload_bytes
-    with connect(path) as connection:
-        connection.execute("PRAGMA journal_mode = WAL")
-        connection.executescript(SCHEMA)
-        connection.executemany(
-            "INSERT INTO entries(id, generation, payload) VALUES (?, 0, ?)",
-            ((index, payload) for index in range(1, rows + 1)),
-        )
+    with closing(connect(path)) as connection:
+        with connection:
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.executescript(SCHEMA)
+            connection.executemany(
+                "INSERT INTO entries(id, generation, payload) VALUES (?, 0, ?)",
+                ((index, payload) for index in range(1, rows + 1)),
+            )
 
 
 def advance_generation(path: str | Path, generation: int = 1) -> float:
@@ -55,28 +57,29 @@ def advance_generation(path: str | Path, generation: int = 1) -> float:
     if type(generation) is not int or generation < 1:
         raise ValueError("generation must be a positive integer")
     started = time.perf_counter()
-    with connect(path) as connection:
-        connection.execute("BEGIN IMMEDIATE")
-        try:
-            connection.execute(
-                "UPDATE entries SET generation = ?, payload = payload || 'y'",
-                (generation,),
-            )
-            connection.execute(
-                "UPDATE metadata SET generation = ? WHERE singleton = 1",
-                (generation,),
-            )
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
+    with closing(connect(path)) as connection:
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(
+                    "UPDATE entries SET generation = ?, payload = payload || 'y'",
+                    (generation,),
+                )
+                connection.execute(
+                    "UPDATE metadata SET generation = ? WHERE singleton = 1",
+                    (generation,),
+                )
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
     return time.perf_counter() - started
 
 
 def verify_snapshot(path: str | Path) -> dict[str, Any]:
     """Check integrity and the cross-table generation invariant in a backup."""
     uri = f"{Path(path).resolve().as_uri()}?mode=ro"
-    with sqlite3.connect(uri, uri=True) as connection:
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
         integrity = str(connection.execute("PRAGMA integrity_check").fetchone()[0])
         metadata = connection.execute(
             "SELECT generation FROM metadata WHERE singleton = 1"
@@ -87,6 +90,8 @@ def verify_snapshot(path: str | Path) -> dict[str, Any]:
     if metadata is None or row is None:
         raise sqlite3.DatabaseError("backup is missing required rows")
     generation = int(metadata[0])
+    if row[0] == 0 or row[1] is None or row[2] is None:
+        raise sqlite3.DatabaseError("backup entries table is empty")
     count, minimum, maximum = int(row[0]), int(row[1]), int(row[2])
     return {
         "integrity": integrity,
@@ -119,7 +124,9 @@ def backup_with_interleaved_writer(
             writer_seconds = advance_generation(source_path)
 
     started = time.perf_counter()
-    with connect(source_path) as source, connect(destination) as target:
+    with closing(connect(source_path)) as source, closing(
+        connect(destination)
+    ) as target:
         source.backup(
             target,
             pages=pages_per_step,
@@ -142,6 +149,8 @@ def backup_with_interleaved_writer(
 
 
 def run_case(rows: int, payload_bytes: int, repeats: int) -> dict[str, Any]:
+    if type(repeats) is not int or repeats < 1:
+        raise ValueError("repeats must be a positive integer")
     samples: list[dict[str, Any]] = []
     for _ in range(repeats):
         with tempfile.TemporaryDirectory(prefix="sqlite-backup-contention-") as folder:
