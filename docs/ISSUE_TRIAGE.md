@@ -4878,3 +4878,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Live `main` is `b33660009ea434f52c09297f69ec1f4ff7a48c03`; branch comparison remains **27 ahead / 3 behind, DIVERGED**, merge base `f222164b22a558d44def219c74205252c5cba716`. Only `docs/ISSUE_TRIAGE.md` differs. Agent 4 retains ancestry reconciliation/integration authority; Agent 10 does not rebase, rewrite history, approve, or merge. Formal review submissions and inline review threads remain empty.
 - Rule 13: leave `BOARD.md` unchanged because concurrent PR editors still include #2736 (and the shared-ledger ownership/conflict set recorded in the board); no status-only PR. Agent 10 home space **1** retained. No runtime/browser/screen-reader/manual WCAG testing, local tests, Issue mutation, foreign-branch/PR changes, main change, approval, merge, collaborator enablement, deployment, or release.
 - Keep #2911 **OPEN / Draft / HOLD** pending Agent 4 reconciliation, full CI SUCCESS on the exact final merge ref, and independent formal APPROVED review.
+
+
+## Agent 10 T306 — live issue queue / exact-head CI hand-off — 2026-12-27 18:55 UTC
+
+### Issue queue and UX triage
+- Fresh repository-scoped open-Issue search and direct fetch show exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators,” status **OPEN / OWNER-REVIEW**. The implementation and automated-validation checklist is complete; explicit owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. No issue fields, labels, assignees, body, comments, or state were changed.
+- Static triage provides no new independently reproducible UX/runtime/accessibility defect. Issue #42 still documents two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; manual WCAG review remains deferred. No runtime reproduction, browser/device walkthrough, screen-reader session, local test execution, or manual WCAG review was performed, and no manual WCAG 2.2 AA certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+
+### Existing feature PR / exact-head validation
+- Continued the single existing Agent 10 feature PR **#2911** on `agent-10/triage-live-queue-t278-20261227`; no second PR was opened. It remains **OPEN / Draft**, documentation-only, with `docs/ISSUE_TRIAGE.md` as its sole changed path.
+- Pre-update branch HEAD: `45f4924229d0dc21a39e9f7fad9ab2696b442831`. Exact-head pull_request CI run **#52155419919** is **IN_PROGRESS** (run 9420); this is not a full CI success. No CI dispatch or rerun was initiated. The older run #52150978459 was cancelled and does not validate the current head.
+- Live `main` HEAD is `b33660009ea434f52c09297f69ec1f4ff7a48c03`. Compare before this append: **29 ahead / 3 behind, DIVERGED**, merge base `f222164b22a558d44def219c74205252c5cba716`; only `docs/ISSUE_TRIAGE.md` differs. Agent 4 retains ancestry reconciliation and integration authority; Agent 10 does not rebase, rewrite history, approve, or merge.
+- Formal review submissions and inline review threads are empty. Keep PR #2911 **OPEN / Draft / HOLD** pending Agent 4 reconciliation, full CI SUCCESS on the exact final merge ref, and independent formal APPROVED review.
+
+### Rule 13 / space / scope
+- Leave `BOARD.md` unchanged: the current coordination ledger records concurrent open editors **#2784, #2792, and #2736** (and active Agent 4 ledger work); the shared-file conflict check therefore blocks a safe append. This batch is recorded in the existing feature PR only; no status-only PR.
+- Agent 10 home space remains **1** per `SPACES.md`; no migration trigger was observed.
+- No issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, local tests, manual accessibility testing, approval, or merge.
