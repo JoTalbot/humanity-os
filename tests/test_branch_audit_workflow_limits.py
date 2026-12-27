@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-
 from workflow_job_timeouts import workflow_job_timeouts
 
 AUDIT_WORKFLOW = (
