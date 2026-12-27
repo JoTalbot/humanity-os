@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
 from research_prototypes.quota_event_semantics import audit_quota_event_semantics
 
 _VERSION = 1
+_SHA256_HEX = re.compile(r"[0-9a-fA-F]{64}\\Z")
 _STATES = {"held", "committed", "release_pending", "released"}
 _EVENT_FIELDS = {
     "sequence",
@@ -57,12 +59,8 @@ def create_semantic_checkpoint(
     events: Iterable[Mapping[str, Any]], *, chain_digest: str
 ) -> dict[str, Any]:
     """Build a snapshot after auditing the complete event prefix."""
-    if not isinstance(chain_digest, str) or len(chain_digest) != 64:
+    if not isinstance(chain_digest, str) or not _SHA256_HEX.fullmatch(chain_digest):
         raise ValueError("chain_digest must be a SHA-256 hex digest")
-    try:
-        bytes.fromhex(chain_digest)
-    except ValueError as exc:
-        raise ValueError("chain_digest must be a SHA-256 hex digest") from exc
 
     materialized = list(events)
     audit_quota_event_semantics(materialized)
@@ -97,7 +95,7 @@ def validate_semantic_checkpoint(
     if set(checkpoint) != required:
         raise ValueError("invalid semantic checkpoint fields")
     version = checkpoint["version"]
-    if isinstance(version, bool) or version != _VERSION:
+    if type(version) is not int or version != _VERSION:
         raise ValueError("unsupported semantic checkpoint version")
 
     sequence = checkpoint["sequence"]
@@ -117,8 +115,10 @@ def validate_semantic_checkpoint(
     if (
         not isinstance(digest, str)
         or digest != digest.lower()
-        or len(digest) != 64
+        or not _SHA256_HEX.fullmatch(digest)
+        or digest != digest.lower()
         or not isinstance(anchored_chain_digest, str)
+        or not _SHA256_HEX.fullmatch(anchored_chain_digest)
         or digest != anchored_chain_digest.lower()
     ):
         raise ValueError("semantic checkpoint chain digest does not match anchor")
@@ -192,12 +192,8 @@ def replay_semantic_suffix(
         anchored_chain_digest=anchored_chain_digest,
         anchored_state_digest=anchored_state_digest,
     )
-    if not isinstance(final_chain_digest, str) or len(final_chain_digest) != 64:
+    if not isinstance(final_chain_digest, str) or not _SHA256_HEX.fullmatch(final_chain_digest):
         raise ValueError("final_chain_digest must be a SHA-256 hex digest")
-    try:
-        bytes.fromhex(final_chain_digest)
-    except ValueError as exc:
-        raise ValueError("final_chain_digest must be a SHA-256 hex digest") from exc
 
     suffix = list(suffix_events)
     if not suffix and final_chain_digest.lower() != anchored_chain_digest.lower():
