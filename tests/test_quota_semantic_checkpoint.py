@@ -1,0 +1,151 @@
+from __future__ import annotations
+
+from copy import deepcopy
+
+import pytest
+
+from research_prototypes.quota_semantic_checkpoint import (
+    create_semantic_checkpoint,
+    validate_semantic_checkpoint,
+)
+
+
+def _events() -> list[dict[str, object]]:
+    return [
+        {
+            "sequence": 1,
+            "reservation_id": "r1",
+            "idempotency_key": "k1",
+            "scope": "tenant-a",
+            "amount": 3,
+            "state": "held",
+        },
+        {
+            "sequence": 2,
+            "reservation_id": "r1",
+            "idempotency_key": "k1",
+            "scope": "tenant-a",
+            "amount": 3,
+            "state": "committed",
+        },
+        {
+            "sequence": 3,
+            "reservation_id": "r2",
+            "idempotency_key": "k2",
+            "scope": "tenant-b",
+            "amount": 5,
+            "state": "held",
+        },
+    ]
+
+
+def test_checkpoint_binds_full_semantic_state_to_external_anchor() -> None:
+    checkpoint = create_semantic_checkpoint(
+        _events(), chain_digest="a" * 64
+    )
+
+    restored = validate_semantic_checkpoint(
+        checkpoint,
+        anchored_sequence=3,
+        anchored_chain_digest="a" * 64,
+    )
+
+    assert restored["sequence"] == 3
+    assert restored["reservations"] == [
+        ["r1", "k1", "tenant-a", 3, "committed"],
+        ["r2", "k2", "tenant-b", 5, "held"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("sequence", "digest"),
+    [(2, "a" * 64), (3, "b" * 64)],
+)
+def test_checkpoint_rejects_anchor_mismatch(sequence: int, digest: str) -> None:
+    checkpoint = create_semantic_checkpoint(
+        _events(), chain_digest="a" * 64
+    )
+
+    with pytest.raises(ValueError, match="does not match anchor"):
+        validate_semantic_checkpoint(
+            checkpoint,
+            anchored_sequence=sequence,
+            anchored_chain_digest=digest,
+        )
+
+
+def test_checkpoint_rejects_state_tampering() -> None:
+    checkpoint = create_semantic_checkpoint(
+        _events(), chain_digest="a" * 64
+    )
+    tampered = deepcopy(checkpoint)
+    tampered["reservations"][0][3] = 300
+
+    with pytest.raises(ValueError, match="state digest mismatch"):
+        validate_semantic_checkpoint(
+            tampered,
+            anchored_sequence=3,
+            anchored_chain_digest="a" * 64,
+        )
+
+
+def test_checkpoint_rejects_duplicate_idempotency_ownership() -> None:
+    checkpoint = create_semantic_checkpoint(
+        _events(), chain_digest="a" * 64
+    )
+    tampered = deepcopy(checkpoint)
+    tampered["reservations"][1][1] = "k1"
+    payload = {
+        key: value for key, value in tampered.items() if key != "state_digest"
+    }
+    import hashlib
+    import json
+
+    tampered["state_digest"] = hashlib.sha256(
+        json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        ).encode("ascii")
+    ).hexdigest()
+
+    with pytest.raises(ValueError, match="duplicate semantic checkpoint identity"):
+        validate_semantic_checkpoint(
+            tampered,
+            anchored_sequence=3,
+            anchored_chain_digest="a" * 64,
+        )
+
+
+def test_checkpoint_rejects_boolean_sequence_and_amount() -> None:
+    checkpoint = create_semantic_checkpoint(
+        _events(), chain_digest="a" * 64
+    )
+    tampered = deepcopy(checkpoint)
+    tampered["sequence"] = True
+
+    with pytest.raises(ValueError, match="sequence"):
+        validate_semantic_checkpoint(
+            tampered,
+            anchored_sequence=True,
+            anchored_chain_digest="a" * 64,
+        )
+
+    tampered = deepcopy(checkpoint)
+    tampered["reservations"][0][3] = True
+    payload = {
+        key: value for key, value in tampered.items() if key != "state_digest"
+    }
+    import hashlib
+    import json
+
+    tampered["state_digest"] = hashlib.sha256(
+        json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        ).encode("ascii")
+    ).hexdigest()
+
+    with pytest.raises(ValueError, match="amount"):
+        validate_semantic_checkpoint(
+            tampered,
+            anchored_sequence=3,
+            anchored_chain_digest="a" * 64,
+        )
