@@ -463,3 +463,12 @@ and `reserve()` to fail closed without changing the reservation, corrupted
 bucket, or logical clock. An isolated SQLite scratch check passed for both
 scope variants and confirmed that a valid expired reservation/bucket pair is
 still reclaimed. This scratch check is not repository pytest or exact-head CI.
+
+
+## Correct contention benchmark outcome conservation
+
+Static review of the checked-in long-reader harness found inconsistent outcome keys: the worker wrote a combined `busy`/`errors` key, while aggregation expected separate `reserve_busy` and `release_busy` counters. The pass predicate also read an `attempts` key that was never added to the aggregated outcomes. The corresponding test asserted the old combined key. As a result, the checked-in benchmark could fail during aggregation instead of producing a valid matrix result.
+
+The harness now classifies every reserve and release outcome independently: successful operations, `SQLITE_BUSY`, and non-BUSY errors. It exports aggregate `attempts` and `errors` fields and checks two conservation equations: reserve attempts equal successful reservations plus reserve BUSY plus reserve errors; successful reservations equal successful releases plus release BUSY plus release errors. The focused test asserts these equations and requires zero errors and empty final accounting.
+
+This is a static correction to the benchmark's accounting contract. The repository test and full benchmark have not yet been executed in this environment; no runtime pass or performance result is claimed. Exact-head CI remains the required validation gate.
