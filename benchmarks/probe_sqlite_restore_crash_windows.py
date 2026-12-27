@@ -63,9 +63,8 @@ def _crash_worker(database: Path, source: Path, safety: Path, phase: str) -> int
             except FileNotFoundError:
                 if not kwargs.get("missing_ok", False):
                     raise
-            finally:
-                if path == journal_path:
-                    os._exit(_EXIT_CODES[phase])
+            if path == journal_path:
+                os._exit(_EXIT_CODES[phase])
 
         Path.unlink = unlink_journal_then_exit
     elif phase == "after_initialise":
