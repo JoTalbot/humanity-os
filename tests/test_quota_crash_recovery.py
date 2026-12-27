@@ -40,6 +40,7 @@ def test_lost_anchor_response_is_idempotently_recognized():
         local_digest="a" * 64,
         anchor=committed,
         pending=PENDING,
+        anchor_operation_id="op-1",
     )
     assert plan.action == "complete"
 
@@ -114,6 +115,7 @@ def test_rows_after_committed_anchor_remain_provisional_with_verified_prefix():
         anchor=committed,
         pending=PENDING,
         local_digest_at_checkpoint="a" * 64,
+        anchor_operation_id="op-1",
     )
     assert plan.action == "verify_provisional_suffix"
 
@@ -267,3 +269,31 @@ def test_finalized_anchor_suffix_requires_proof_of_anchor_prefix():
         local_digest_at_checkpoint="b" * 64,
     )
     assert plan.action == "fail_closed_pending_conflict"
+
+
+@pytest.mark.parametrize("receipt_operation_id", [None, "op-other"])
+def test_finalized_matching_position_requires_receipt_for_exact_operation(
+    receipt_operation_id,
+):
+    committed = AnchorSnapshot(1, "a" * 64, 1)
+    plan = plan_crash_recovery(
+        local_sequence=1,
+        local_digest="a" * 64,
+        anchor=committed,
+        pending=PENDING,
+        anchor_operation_id=receipt_operation_id,
+    )
+    assert plan.action == "fail_closed_pending_conflict"
+    assert plan.reason == "anchor receipt does not prove the prepared operation"
+
+
+def test_finalized_matching_position_accepts_exact_operation_receipt():
+    committed = AnchorSnapshot(1, "a" * 64, 1)
+    plan = plan_crash_recovery(
+        local_sequence=1,
+        local_digest="a" * 64,
+        anchor=committed,
+        pending=PENDING,
+        anchor_operation_id="op-1",
+    )
+    assert plan.action == "complete"
