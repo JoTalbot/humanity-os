@@ -44,7 +44,7 @@ def load_bounded_manifest(manifest_path: str | Path) -> list[dict[str, str]]:
     total_bytes = 0
     for entry in entries:
         if not isinstance(entry, dict):
-            raise ValueError("Each OCR sample must be an object")
+            raise TypeError("Each OCR sample must be an object")
         language = entry.get("language")
         if not isinstance(language, str) or not language.strip() or len(language) > 35:
             raise ValueError("Each OCR sample must declare a valid language tag")
