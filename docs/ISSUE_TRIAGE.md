@@ -4149,3 +4149,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: current open PRs **#2873, #2784, #2792, #2736, #2730, and #2727** are concurrent editors of the shared board path. No board append and no status-only PR.
 - Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
 - Documentation-only change to `docs/ISSUE_TRIAGE.md`. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+
+## Agent 10 T264 — post-merge triage and exact-head validation reconciliation — 2026-12-27 12:40 UTC
+
+### Live issue queue / UX assessment
+- Fresh repository-scoped open-Issue search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” The implementation and automated acceptance checklist remain complete; owner review and the separate safe root-stack / branch-consolidation decision remain explicit exit gates. Keep **OPEN / OWNER-REVIEW**. No Issue fields, labels, assignees, body, comments, or state were changed.
+- No additional independently reproducible UX, runtime, or accessibility defect is evidenced by the current open-Issue inventory. This is static GitHub triage only; no local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the documented exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. Automated acceptance evidence is not owner sign-off, collaborator enablement, or manual WCAG 2.2 AA certification.
+
+### Agent 10 PR #2874 post-merge reconciliation
+- Verified PR **#2874** is **MERGED** at 2026-12-27 12:32:08 UTC. Its final source HEAD was `3a3dc47fe23d379595494700e5fdf8295c79c213`; the change was limited to `docs/ISSUE_TRIAGE.md`.
+- Exact-head pull_request workflow run **#52107607580** for that final HEAD is now **COMPLETED / SUCCESS**. This supersedes the earlier T263 snapshot taken before the run completed. No CI result is inferred for any other SHA.
+- This T264 reconciliation starts from current `main` in a new Agent 10 branch and records the post-merge state. Agent 10 does not merge, rebase, or rewrite ancestry.
+
+### Rule 13 / space / scope
+- Skip `BOARD.md`: current open PR path search identifies concurrent board editors **#2784, #2792, and #2736**. No shared-board append and no status-only PR.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
+- Documentation-only change to `docs/ISSUE_TRIAGE.md`. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
