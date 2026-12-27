@@ -121,13 +121,16 @@ def plan_crash_recovery(
         and local_digest == pending.target_digest
     )
     if target_is_anchor:
+        # Rollback is independently established by the trusted anchor being
+        # ahead of SQLite; classify it before receipt validation so missing or
+        # mismatched receipts cannot hide the stronger rollback signal.
+        if local_sequence < anchor.sequence:
+            return RecoveryPlan("fail_closed_rollback", "anchor advanced but database is behind")
         if anchor_operation_id != pending.operation_id:
             return RecoveryPlan(
                 "fail_closed_pending_conflict",
                 "anchor receipt does not prove the prepared operation",
             )
-        if local_sequence < anchor.sequence:
-            return RecoveryPlan("fail_closed_rollback", "anchor advanced but database is behind")
         if local_sequence == anchor.sequence and local_digest != anchor.digest:
             return RecoveryPlan("fail_closed_conflict", "database conflicts with finalized anchor")
         if local_sequence > anchor.sequence:
