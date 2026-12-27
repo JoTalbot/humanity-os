@@ -48,7 +48,7 @@ def initialize_database(
         connection.executemany(
             "INSERT INTO entries(id, generation, payload) VALUES (?, 0, ?)",
             ((index, payload) for index in range(1, rows + 1)),
-       
+        )
 
 
 def advance_generation(path: str | Path, generation: int = 1) -> float:
