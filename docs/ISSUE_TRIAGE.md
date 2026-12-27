@@ -4662,3 +4662,19 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Compare against live `main` reports **13 ahead / 1 behind, DIVERGED**, merge base `f222164b22a558d44def219c74205252c5cba716`; the only changed path remains `docs/ISSUE_TRIAGE.md`. Agent 4 retains ancestry reconciliation and merge authority.
 - Concurrent open PRs **#2784, #2792, and #2736** edit `BOARD.md`; skip the shared-board append under Rule 13. No status-only PR is created. T291 is recorded only in the existing Agent 10 feature PR.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no local tests, CI dispatch/rerun, approval, merge, or manual accessibility checks. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and all existing exclusions.
+
+
+## Agent 10 T292 — shared lint dependency merged / main CI pending — 2026-12-27 18:16 UTC
+
+### Cross-agent dependency update
+- Agent 5 PR **#2910** has now been merged at **2026-12-27 18:15:19 UTC**; merge commit `9ba3b1fd7e30ab49c2ccbd26fefaa4fc00bab353`, source HEAD `c23510091cd4b6c4aaa00d04fc98d3b99dc4c3ff`. The current `main` version of `research_prototypes/external_quota_authority.py` now contains `from collections.abc import Callable`; the old `typing` import is absent.
+- Agent 5 exact-head run **#52149335508** on its source HEAD completed SUCCESS across all 15 quality steps. This validates that source HEAD, not the Agent 10 branch or its final merge ref.
+- Agent 10 exact-head run **#52150667527** on HEAD `e0a39b785f163531a8a8076ed247078ee7a4caf4` completed FAILURE because its merge ref still used pre-merge base `c063a81a1ad5e7712de2fc60c38afad0b62b9fb5`; Ruff UP035 remained at the shared prototype import. JavaScript, pytest, audit, packaging, smoke, and WCAG gates were skipped. Do not treat this stale-base failure as a validation of the newly updated main merge ref.
+- Push CI run **#52150881544** for Agent 5 merge commit `9ba3b1fd7e30ab49c2ccbd26fefaa4fc00bab353` is **IN_PROGRESS** at quality job **#161261277040**. No result is inferred while it runs.
+- PR #2911 remains OPEN / Draft. Its head is still `e0a39b785f163531a8a8076ed247078ee7a4caf4`; compare to updated main is **14 ahead / 2 behind, DIVERGED**, merge base `f222164b22a558d44def219c74205252c5cba716`. The only changed path remains `docs/ISSUE_TRIAGE.md`. Agent 4 owns reconciliation; Agent 10 will not rebase, rewrite ancestry, or merge.
+
+### Issue / review / Rule 13
+- Open issue inventory still returns only **#42**, OPEN / OWNER-REVIEW; owner review and the separate root-stack / branch-consolidation decision remain outstanding. No Issue mutation or new independently reproduced UX defect is evidenced. No runtime, browser/device, screen-reader, manual WCAG, or local test checks were performed.
+- PR #2911 has no formal review submissions. Keep Draft/HOLD pending Agent 4 ancestry reconciliation, full CI SUCCESS on the exact resulting PR merge ref, and independent formal APPROVED review.
+- Concurrent open PRs **#2784, #2792, and #2736** edit `BOARD.md`; skip the shared-board append under Rule 13. This note stays in the existing Agent 10 feature PR; no status-only PR.
+- No main/foreign-branch/foreign-PR edits, CI dispatch/rerun, Issue mutation, access/deployment/release change, approval, or merge by Agent 10. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
