@@ -622,7 +622,7 @@ def test_expiry_corruption_checks_use_compact_partial_indexes(tmp_path):
     [
         ("principal_id", ""),
         ("principal_id", "x" * 257),
-        ("principal_id", "alice\\x00hidden"),
+        ("principal_id", "alice" + chr(0) + "hidden"),
         ("rows", -1),
         ("rows", "not-an-integer"),
         ("id_bytes", -1),
