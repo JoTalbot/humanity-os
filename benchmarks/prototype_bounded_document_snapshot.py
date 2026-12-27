@@ -31,6 +31,10 @@ class SnapshotManifest:
 def _exact_text(value: object, field: str, limit: int = 256) -> str:
     if type(value) is not str or not value or len(value) > limit:
         raise ValueError(f"invalid_{field}")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise ValueError(f"invalid_{field}") from error
     return value
 
 
