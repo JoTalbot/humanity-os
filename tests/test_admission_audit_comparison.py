@@ -2,19 +2,21 @@
 import sqlite3
 from contextlib import closing
 
+import pytest
+
+from benchmarks.prototype_admission_audit_comparison import run_comparison
 from benchmarks.prototype_admission_audit_write_amplification import (
     AuditUnavailable as StrictAuditUnavailable,
+    admit as strict_admit,
+    full_audit,
+    initialize as initialize_strict,
 )
 from benchmarks.prototype_integrity_epoch_admission import (
     AuditUnavailable as EpochAuditUnavailable,
+    admit as epoch_admit,
+    audit as epoch_audit,
+    initialize as initialize_epoch,
 )
-from benchmarks.prototype_admission_audit_write_amplification import (
-    admit as strict_admit, full_audit, initialize as initialize_strict,
-)
-from benchmarks.prototype_integrity_epoch_admission import (
-    admit as epoch_admit, audit as epoch_audit, initialize as initialize_epoch,
-)
-from benchmarks.prototype_admission_audit_comparison import run_comparison
 
 
 def test_comparison_smoke_preserves_requested_admission_count():
@@ -28,6 +30,32 @@ def test_comparison_smoke_preserves_requested_admission_count():
     assert strict["generation_reaudit_retry_count"] == 0
     assert strict["admission_latency_ms"]["p99"] >= 0
     assert epoch["admission_latency_ms"]["p99"] >= 0
+
+
+def test_comparison_with_zero_retry_budget_completes_serial_workload():
+    result = run_comparison(requests=3, workers=1, max_retries=0)
+    strict, epoch = result["results"]
+    assert strict["admitted"] == epoch["admitted"] == 3
+    assert strict["failures"] == epoch["failures"] == 0
+    assert strict["retry_count"] == epoch["retry_count"] == 0
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"requests": 0}, "requests must be between 1 and 1000"),
+        ({"requests": 1001}, "requests must be between 1 and 1000"),
+        ({"workers": 0}, "workers must be between 1 and 32"),
+        ({"workers": 33}, "workers must be between 1 and 32"),
+        ({"max_retries": -1}, "max_retries must be between 0 and 1000"),
+        ({"max_retries": 1001}, "max_retries must be between 0 and 1000"),
+        ({"requests": True}, "requests must be between 1 and 1000"),
+        ({"workers": False}, "workers must be between 1 and 32"),
+    ],
+)
+def test_comparison_rejects_out_of_range_and_boolean_counts(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        run_comparison(**kwargs)
 
 
 def test_direct_sql_bypass_is_not_hidden_by_integrity_epoch(tmp_path):
