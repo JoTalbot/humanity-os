@@ -14,7 +14,13 @@ At a successful operation with logical time t, every unexpired reservation must 
 
 `{t + 1, t + 2, ..., t + 900}`
 
-There are at most 900 distinct integer expiry values. Since the logical clock is monotonically non-decreasing, a later operation cannot make an already-expired bucket live again. Therefore global and per-principal totals can be accumulated from at most 900 bucket rows per scope, regardless of whether there are 900 or 9 million active reservations.
+There are at most 900 distinct integer expiry values.
+
+The hot-path reader validates this domain before aggregation: it rejects any
+bucket at or behind the current logical time or beyond the next 900 seconds,
+then reads only the indexed expiry range. This prevents a structurally
+well-formed but impossible future bucket from invalidating the bounded-scan
+assumption unnoticed. The check is fail-closed; it does not repair the ledger. Since the logical clock is monotonically non-decreasing, a later operation cannot make an already-expired bucket live again. Therefore global and per-principal totals can be accumulated from at most 900 bucket rows per scope, regardless of whether there are 900 or 9 million active reservations.
 
 This is a cardinality bound on the bucket scan, not a latency or throughput claim.
 
