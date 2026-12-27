@@ -95,3 +95,27 @@ def test_publish_downloads_the_exact_artifact_from_the_current_run_attempt() -> 
         "release-${{ github.run_id }}-${{ github.run_attempt }}"
     )
     assert download.get("with", {}).get("path") == "dist"
+
+def test_release_jobs_use_least_privilege_for_attestation_and_publication() -> None:
+    workflow = yaml.load(
+        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+    assert isinstance(workflow, dict)
+    jobs = workflow.get("jobs")
+    assert isinstance(jobs, dict)
+
+    validate = jobs.get("validate")
+    publish = jobs.get("publish")
+    assert isinstance(validate, dict)
+    assert isinstance(publish, dict)
+    assert validate.get("permissions") == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    assert publish.get("permissions") == {
+        "actions": "read",
+        "attestations": "read",
+        "contents": "write",
+    }
