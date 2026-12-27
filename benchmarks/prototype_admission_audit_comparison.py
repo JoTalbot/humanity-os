@@ -6,8 +6,6 @@ SQLite lock failures; it is not a production benchmark or security proof.
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import closing
 import json
 import pathlib
 import sqlite3
@@ -15,6 +13,8 @@ import statistics
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import closing
 from typing import Any
 
 from benchmarks.prototype_admission_audit_write_amplification import (
@@ -28,6 +28,7 @@ from benchmarks.prototype_integrity_epoch_admission import (
     admit as epoch_admit,
     audit as epoch_audit,
     initialize as initialize_epoch,
+)
 )
 
 
