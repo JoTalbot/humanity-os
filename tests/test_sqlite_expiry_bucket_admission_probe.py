@@ -75,6 +75,17 @@ def test_clock_regression_is_rejected_without_mutating_reservations(tmp_path):
     assert store.release(reservation.token) is True
 
 
+
+def test_release_rejects_oversized_token_before_database_access(tmp_path, monkeypatch):
+    store = SQLiteExpiryBucketAdmission(tmp_path / "release-token.sqlite3", limits())
+
+    def unexpected_connect():
+        raise AssertionError("database must not be opened for an invalid token")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    with pytest.raises(ValueError, match="invalid_token"):
+        store.release("x" * 129)
+
 def test_release_updates_global_and_principal_buckets_exactly(tmp_path):
     database = tmp_path / "release.sqlite3"
     store = SQLiteExpiryBucketAdmission(database, limits())
