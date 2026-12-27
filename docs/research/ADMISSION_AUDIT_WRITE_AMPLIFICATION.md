@@ -165,3 +165,32 @@ throughput alone:
 Do not select an integrity epoch merely because it benchmarks faster. First
 prove the mutation inventory and transaction coupling. Do not select a delta
 journal until its key custody and recovery/compaction protocol are specified.
+
+
+## Integrity-epoch executable probe
+
+The follow-up probe in `benchmarks/prototype_integrity_epoch_admission.py`
+tests the narrow hypothesis that ordinary quota transitions can share one
+audit epoch when they preserve the source/aggregate invariant transactionally.
+It keeps the audit watermark bound to a structural integrity epoch, while
+ordinary hold, commit, and release operations update source rows and the usage
+aggregate in the same `BEGIN IMMEDIATE` transaction without advancing that
+epoch. Administrative repair advances the epoch and invalidates the watermark.
+
+The contract tests cover multiple admissions after one audit, in-transaction
+quota enforcement, ordinary state transitions, administrative invalidation,
+invalid transitions, and direct-SQL drift detection by the next full audit.
+
+This is a deliberately strong trust assumption, not a general integrity
+solution: a writer that can bypass the classified API and mutate SQLite
+directly can leave the epoch unchanged. Until a full audit detects such drift,
+admission can trust a stale aggregate. Therefore an integrity epoch is only
+defensible when database write access is restricted to the trusted mutation
+boundary (or an independent mechanism detects bypasses), and every legitimate
+mutation path is exhaustively classified. The probe does not establish that
+the production repository currently satisfies either condition.
+
+The prototype is an executable contract model, not a throughput benchmark.
+The next measurement must compare it with strict-generation admission under
+identical concurrent workloads and include an adversarial direct-write case;
+report throughput only alongside the invariant and bypass-detection results.
