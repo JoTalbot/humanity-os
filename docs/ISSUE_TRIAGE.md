@@ -4324,7 +4324,7 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Completed implementation and automated CI evidence is not owner sign-off, merge authorization, collaborator enablement, independent security review, or manual WCAG 2.2 AA certification. Manual accessibility acceptance remains deferred.
 
 ### Batch / repository state
-- Live `main` at batch start: `63215ea8af3bf09189585652acec274040d094fb`; this batch uses fresh branch `agent-10/triage-live-owner-gate-t272-20261227` from `main` and changes only `docs/ISSUE_TRIAGE.md`.
+- Live `main` base captured by the branch compare: `36a7e0df958102103dbf0ccf16490f80d988a0d5`; this batch uses fresh branch `agent-10/triage-live-owner-gate-t272-20261227` from `main` and changes only `docs/ISSUE_TRIAGE.md`.
 - No open Agent 10 PR or unowned triage task was present; existing work remains with its owners. No foreign PR/branch was modified and no Issue fields, labels, assignees, comments, or state were changed.
 - Rule 13 check: concurrent open PRs **#2784, #2792, #2736**, plus the current Agent 4 board-ledger PR, modify `BOARD.md`. Skip the shared-board append; no status-only PR is created. The batch record is kept in this feature PR.
 - Agent 10 home space **1** retained per the latest triage record; no migration trigger was established.
