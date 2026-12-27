@@ -38,6 +38,13 @@ def test_benchmark_rejects_out_of_range_parameters(kwargs, message):
         run_once(**kwargs)
 
 
+@pytest.mark.parametrize("ratio", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("runner", [run_once, benchmark_case])
+def test_benchmark_rejects_non_finite_visibility_ratios(runner, ratio):
+    with pytest.raises(ValueError, match="finite"):
+        runner(row_count=10, page_size=5, visibility_ratio=ratio)
+
+
 def test_benchmark_accepts_more_than_one_hundred_repetitions():
     result = benchmark_case(row_count=1, page_size=1, visibility_ratio=1.0, repeats=101)
     assert result["repeats"] == 101
