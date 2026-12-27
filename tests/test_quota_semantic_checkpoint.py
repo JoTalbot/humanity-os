@@ -375,3 +375,31 @@ def test_checkpoint_creation_consumes_one_shot_events_without_length_hint() -> N
         ["r1", "k1", "tenant-a", 3, "committed"],
         ["r2", "k2", "tenant-b", 5, "held"],
     ]
+
+def test_suffix_replay_consumes_one_shot_events_without_length_hint() -> None:
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    prefix_events = _events()[:2]
+    prefix = create_semantic_checkpoint(prefix_events, chain_digest="a" * 64)
+
+    class StreamingSuffix:
+        def __iter__(self):
+            yield _events()[2]
+
+        def __length_hint__(self):
+            raise AssertionError("suffix replay must not materialize events")
+
+    replayed = replay_semantic_suffix(
+        prefix,
+        StreamingSuffix(),
+        anchored_sequence=prefix["sequence"],
+        anchored_chain_digest=prefix["chain_digest"],
+        anchored_state_digest=prefix["state_digest"],
+        final_chain_digest="b" * 64,
+    )
+
+    assert replayed["sequence"] == 3
+    assert replayed["reservations"] == [
+        ["r1", "k1", "tenant-a", 3, "committed"],
+        ["r2", "k2", "tenant-b", 5, "held"],
+    ]
