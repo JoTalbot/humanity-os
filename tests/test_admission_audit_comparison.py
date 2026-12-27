@@ -73,6 +73,46 @@ def test_retry_count_includes_retries_from_exhausted_tasks(monkeypatch):
     assert epoch["admitted"] == 1
 
 
+
+
+def test_sqlite_busy_retry_is_counted_when_later_attempt_succeeds(monkeypatch, tmp_path):
+    original_admit = comparison.strict_admit
+    calls = 0
+
+    def busy_once(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return original_admit(*args, **kwargs)
+
+    monkeypatch.setattr(comparison, "strict_admit", busy_once)
+    monkeypatch.setattr(comparison.tempfile, "TemporaryDirectory",
+                        lambda **kwargs: closing_temp_directory(tmp_path))
+
+    result = run_comparison(requests=1, workers=1, max_retries=1)
+    strict, epoch = result["results"]
+    assert strict["admitted"] == 1
+    assert strict["failures"] == 0
+    assert strict["retry_count"] == 1
+    assert strict["sqlite_busy_retry_count"] == 1
+    assert epoch["admitted"] == 1
+
+
+def test_terminal_sqlite_busy_failure_keeps_retry_accounting(monkeypatch):
+    def always_busy(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(comparison, "strict_admit", always_busy)
+    result = run_comparison(requests=1, workers=1, max_retries=1)
+    strict, epoch = result["results"]
+    assert strict["admitted"] == 0
+    assert strict["failures"] == 1
+    assert strict["retry_count"] == 1
+    assert strict["sqlite_busy_retry_count"] == 1
+    assert "OperationalError:database is locked" in strict["failure_samples"]
+    assert epoch["admitted"] == 1
+
 def test_direct_sql_bypass_is_not_hidden_by_integrity_epoch(tmp_path):
     path = tmp_path / "bypass.sqlite"
     initialize_epoch(path)
