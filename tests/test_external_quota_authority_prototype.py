@@ -116,7 +116,7 @@ def test_invalid_amounts_fail_closed(tmp_path):
 
 
 def test_stale_projection_replay_cannot_regress_authority_state(tmp_path):
-    authority, projection, coordinator = setup(tmp_path)
+    _authority, projection, coordinator = setup(tmp_path)
     committed = coordinator.admit("ordered", "global", 2)
     released = coordinator.release(committed["reservation_id"])
 
