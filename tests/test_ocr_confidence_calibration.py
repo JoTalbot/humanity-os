@@ -69,3 +69,10 @@ def test_sample_and_bin_work_are_bounded():
     ]
     with pytest.raises(ValueError, match="limited to"):
         evaluate_confidence_calibration(samples)
+
+
+def test_oversized_integer_confidence_is_rejected_without_overflow():
+    with pytest.raises(ValueError, match="confidence"):
+        evaluate_confidence_calibration([
+            {"language": "en", "confidence": 10**10000, "correct": True}
+        ])
