@@ -131,6 +131,23 @@ def test_non_genesis_digest_at_zero_sequence_is_rejected(anchor, pending):
         )
 
 
+@pytest.mark.parametrize(
+    ("anchor", "pending"),
+    [
+        (AnchorSnapshot(0, "0" * 64, 1), None),
+        (GENESIS, PendingAdvance("op-2", AnchorSnapshot(0, "0" * 64, 1), 1, "a" * 64)),
+    ],
+)
+def test_genesis_anchor_requires_zero_revision(anchor, pending):
+    with pytest.raises(ValueError):
+        plan_crash_recovery(
+            local_sequence=0,
+            local_digest="0" * 64,
+            anchor=anchor,
+            pending=pending,
+        )
+
+
 def test_empty_local_history_requires_genesis_digest():
     with pytest.raises(ValueError, match="invalid local genesis position"):
         plan_crash_recovery(
