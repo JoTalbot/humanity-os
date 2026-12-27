@@ -217,3 +217,26 @@ def test_cursor_with_non_ascii_signature_is_rejected_as_invalid():
     malformed = body + "." + "é" * 32
     with pytest.raises(ValueError, match="invalid_cursor"):
         read(manifest, {"d1", "d2", "d3", "d4"}, cursor=malformed)
+
+@pytest.mark.parametrize(
+    ("resource_ids", "overrides", "field"),
+    [
+        (("\\ud800",), {}, "resource_id"),
+        (("d1",), {"workspace_id": "\\ud800"}, "workspace"),
+        (("d1",), {"principal_id": "\\ud800"}, "principal"),
+        (("d1",), {"filter_fingerprint": "\\ud800"}, "filter"),
+        (("d1",), {"snapshot_id": "\\ud800"}, "snapshot_id"),
+    ],
+)
+def test_unpaired_surrogates_are_normalized_to_field_validation_errors(
+    resource_ids, overrides, field
+):
+    arguments = {
+        "workspace_id": "w1",
+        "principal_id": "p1",
+        "filter_fingerprint": "type=pdf",
+        "now": 100,
+    }
+    arguments.update(overrides)
+    with pytest.raises(ValueError, match=f"invalid_{field}"):
+        create_snapshot(resource_ids, **arguments)
