@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 
 
@@ -52,6 +53,11 @@ def _job_permissions(job: str) -> dict[str, str]:
         for name, access in permissions.items()
     ), "release job permissions must map string scopes to string access levels"
     return permissions
+
+
+def test_workflow_permissions_parser_rejects_invalid_yaml() -> None:
+    with pytest.raises(AssertionError, match="release workflow must be valid YAML"):
+        _workflow_permissions("permissions: [")
 
 
 def test_workflow_permissions_parser_captures_additional_default_scopes() -> None:
