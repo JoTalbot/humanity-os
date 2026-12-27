@@ -70,6 +70,16 @@ jobs:
     }
 
 
+def test_job_permissions_parser_captures_scopes_after_comments_and_blank_lines() -> None:
+    job = """    permissions:
+      contents: read
+
+      # A later scope remains part of the same YAML mapping.
+      actions: write
+"""
+    assert _job_permissions(job) == {"contents": "read", "actions": "write"}
+
+
 def test_release_workflow_defaults_to_read_only_contents_permission() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
 
