@@ -7,6 +7,7 @@ from benchmarks.prototype_integrity_epoch_admission import (
     AuditUnavailable,
     administrative_repair,
     admit,
+    admit_verified,
     audit,
     initialize,
     inspect,
@@ -114,8 +115,6 @@ def test_source_verified_admission_rejects_aggregate_undercount(tmp_path):
         db.execute("UPDATE usage SET total = 0 WHERE singleton = 1")
 
     with pytest.raises(AuditUnavailable, match="aggregate_mismatch"):
-        from benchmarks.prototype_integrity_epoch_admission import admit_verified
-
         admit_verified(
             path, amount=4, now=102, max_age_seconds=60, limit=10
         )
