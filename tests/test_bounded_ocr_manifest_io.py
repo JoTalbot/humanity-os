@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -19,7 +20,7 @@ def _write_manifest(root, entries):
     return manifest
 
 
-def _entry(root, index=0, reference="reference.txt", recognized="recognized.txt"):
+def _entry(root, reference="reference.txt", recognized="recognized.txt"):
     (root / reference).write_text("reference text", encoding="utf-8")
     (root / recognized).write_text("recognized text", encoding="utf-8")
     return {
@@ -58,7 +59,7 @@ def test_rejects_sample_file_over_byte_limit(tmp_path):
         load_bounded_manifest(manifest)
 
 
-def test_rejects_aggregate_sample_byte_limit(tmp_path):
+def test_rejects_aggregate_sample_byte_limit_during_read(tmp_path):
     entries = []
     payload = b"x" * MAX_SAMPLE_FILE_BYTES
     for index in range(MAX_TOTAL_SAMPLE_BYTES // (2 * MAX_SAMPLE_FILE_BYTES) + 2):
@@ -101,4 +102,47 @@ def test_rejects_invalid_utf8_sample(tmp_path):
         "recognized_file": "recognized.txt",
     }])
     with pytest.raises(ValueError, match="must be UTF-8"):
+        load_bounded_manifest(manifest)
+
+
+@pytest.mark.skipif(not hasattr(os, "symlink"), reason="symlinks unavailable")
+def test_rejects_final_symlink_even_when_target_is_inside_root(tmp_path):
+    (tmp_path / "real.txt").write_text("safe", encoding="utf-8")
+    (tmp_path / "recognized.txt").write_text("ok", encoding="utf-8")
+    (tmp_path / "alias.txt").symlink_to(tmp_path / "real.txt")
+    manifest = _write_manifest(tmp_path, [{
+        "language": "en",
+        "reference_file": "alias.txt",
+        "recognized_file": "recognized.txt",
+    }])
+    with pytest.raises(ValueError, match="safely opened"):
+        load_bounded_manifest(manifest)
+
+
+@pytest.mark.skipif(not hasattr(os, "symlink"), reason="symlinks unavailable")
+def test_rejects_intermediate_symlink_component(tmp_path):
+    nested = tmp_path / "real-dir"
+    nested.mkdir()
+    (nested / "reference.txt").write_text("safe", encoding="utf-8")
+    (tmp_path / "recognized.txt").write_text("ok", encoding="utf-8")
+    (tmp_path / "alias-dir").symlink_to(nested, target_is_directory=True)
+    manifest = _write_manifest(tmp_path, [{
+        "language": "en",
+        "reference_file": "alias-dir/reference.txt",
+        "recognized_file": "recognized.txt",
+    }])
+    with pytest.raises(ValueError, match="safely opened"):
+        load_bounded_manifest(manifest)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFOs unavailable")
+def test_rejects_fifo_without_blocking(tmp_path):
+    os.mkfifo(tmp_path / "reference.txt")
+    (tmp_path / "recognized.txt").write_text("ok", encoding="utf-8")
+    manifest = _write_manifest(tmp_path, [{
+        "language": "en",
+        "reference_file": "reference.txt",
+        "recognized_file": "recognized.txt",
+    }])
+    with pytest.raises(ValueError, match="regular file"):
         load_bounded_manifest(manifest)
