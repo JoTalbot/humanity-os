@@ -1,8 +1,8 @@
 """Research helpers for independently anchored quota event-chain verification.
 
 A hash chain detects edits relative to a digest retained outside the event
- database; without that independent anchor, a privileged writer can rewrite
- the whole chain and recompute every digest.
+database. Without that independent anchor, a privileged writer can rewrite
+the whole chain and recompute every digest.
 """
 from __future__ import annotations
 
