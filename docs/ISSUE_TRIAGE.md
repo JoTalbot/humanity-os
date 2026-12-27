@@ -4916,3 +4916,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - The live `is:open path:BOARD.md` search confirms concurrent editors **#2784, #2792, and #2736**. Skip the shared-board append under Rule 13; this round is recorded in the existing feature PR only. No status-only PR.
 - `SPACES.md` confirms Agent 10 home space **1**; no migration trigger is present, so retain it.
 - No issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no local tests, runtime/browser/screen-reader/manual accessibility checks, CI dispatch/rerun, approval, or merge.
+
+
+
+## Agent 10 T309 — live queue / exact-head CI and ancestry recheck — 2026-12-27 19:06 UTC
+
+### Issue queue and UX triage
+- Fresh repository-scoped `is:issue is:open` search still returns exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Its implementation and automated-validation checklist remain complete; owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. No Issue fields, labels, assignees, body, comments, or state were changed.
+- The static open-Issue inventory contains no new independently reproducible UX/runtime/accessibility report. Issue #42 still documents two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; manual WCAG review remains deferred. No runtime/browser/device/screen-reader/manual WCAG testing or local tests were performed; no manual WCAG 2.2 AA certification is claimed.
+
+### Existing Agent 10 PR / validation hand-off
+- Continue the single existing Agent 10 feature PR **#2911** on `agent-10/triage-live-queue-t278-20261227`; no additional PR was opened. The PR remains **OPEN / Draft**, and its sole changed path is `docs/ISSUE_TRIAGE.md`.
+- Current pre-T309 HEAD is `56609400ea8c8b7777b4cf656362196f8c8ec37c`. Exact-head pull_request CI run **#52156259766** remains **IN_PROGRESS**: Ruff lint and workspace JavaScript syntax checks passed; pytest is running; dependency audit, wheel/sdist build and verification, clean-install smoke tests, and WCAG 2.2 A/AA browser audit are pending. This is not a full CI SUCCESS; no CI dispatch/rerun was initiated.
+- Live comparison against `main` is **31 ahead / 5 behind, DIVERGED**, merge base `f222164b22a558d44def219c74205252c5cba716`. Only `docs/ISSUE_TRIAGE.md` differs. GitHub mergeability metadata is not an ancestry reconciliation or merge authorization. Agent 4 retains reconciliation/integration authority; Agent 10 does not rebase, rewrite history, approve, or merge.
+- Formal review submissions and inline review threads remain empty. Keep #2911 **OPEN / Draft / HOLD** pending Agent 4 reconciliation, full CI SUCCESS on the exact final merge ref, and independent formal APPROVED review.
+
+### Rule 13 / space / scope
+- Live `is:open path:BOARD.md` search still identifies concurrent editors **#2784, #2792, and #2736**. Skip the shared-board append under Rule 13; this round is recorded only in the existing feature PR. No status-only PR.
+- `SPACES.md` retains Agent 10 home space **1**; no migration trigger is evidenced.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the documented exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, local tests, manual accessibility checks, approval, or merge.
