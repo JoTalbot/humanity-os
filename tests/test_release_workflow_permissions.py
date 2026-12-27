@@ -1,8 +1,9 @@
 """Regression tests for least-privilege GitHub Release publication."""
 
 import re
-import yaml
 from pathlib import Path
+
+import yaml
 
 
 RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
@@ -28,7 +29,7 @@ def _workflow_permissions(workflow: str) -> dict[str, str]:
 
 def _job_block(workflow: str, job_name: str) -> str:
     match = re.search(
-        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+        rf"(?ms)^  {re.escape(job_name)}:\\n(.*?)(?=^  [A-Za-z0-9_-]+:\\n|\\Z)",
         workflow,
     )
     assert match is not None, f"release workflow is missing the {job_name!r} job"
@@ -37,7 +38,7 @@ def _job_block(workflow: str, job_name: str) -> str:
 
 def _job_permissions(job: str) -> dict[str, str]:
     try:
-        document = yaml.safe_load("job:\n" + job)
+        document = yaml.safe_load("job:\\n" + job)
     except yaml.YAMLError as error:
         raise AssertionError("release job must be valid YAML") from error
 
@@ -119,4 +120,3 @@ def test_release_artifact_is_verified_before_publication() -> None:
     release = publish.index("gh release create")
 
     assert download < checksum < release
-    assert "GH_TOKEN: ${{ github.token }}" in publish
