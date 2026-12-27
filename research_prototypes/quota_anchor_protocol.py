@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from threading import Lock
 
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _GENESIS_DIGEST = "0" * 64
@@ -73,10 +74,12 @@ class InMemoryMonotonicAnchor:
         _validate_position(sequence, digest)
         self._snapshot = AnchorSnapshot(sequence, digest, 0)
         self._receipts: dict[str, _OperationReceipt] = {}
+        self._lock = Lock()
 
     @property
     def snapshot(self) -> AnchorSnapshot:
-        return self._snapshot
+        with self._lock:
+            return self._snapshot
 
     def compare_and_swap(
         self,
@@ -97,34 +100,35 @@ class InMemoryMonotonicAnchor:
         _validate_snapshot(expected)
         _validate_position(new_sequence, new_digest)
 
-        receipt = self._receipts.get(operation_id)
-        if receipt is not None:
-            if (
-                receipt.expected != expected
-                or receipt.target_sequence != new_sequence
-                or receipt.target_digest != new_digest
-            ):
-                raise AnchorConflict("operation id reused with different target")
-            return receipt.result
+        with self._lock:
+            receipt = self._receipts.get(operation_id)
+            if receipt is not None:
+                if (
+                    receipt.expected != expected
+                    or receipt.target_sequence != new_sequence
+                    or receipt.target_digest != new_digest
+                ):
+                    raise AnchorConflict("operation id reused with different target")
+                return receipt.result
 
-        if expected != self._snapshot:
-            raise AnchorConflict("stale anchor snapshot")
-        if new_sequence <= self._snapshot.sequence:
-            raise AnchorConflict("anchor must advance monotonically")
+            if expected != self._snapshot:
+                raise AnchorConflict("stale anchor snapshot")
+            if new_sequence <= self._snapshot.sequence:
+                raise AnchorConflict("anchor must advance monotonically")
 
-        advanced = AnchorSnapshot(
-            sequence=new_sequence,
-            digest=new_digest,
-            revision=self._snapshot.revision + 1,
-        )
-        self._snapshot = advanced
-        self._receipts[operation_id] = _OperationReceipt(
-            expected=expected,
-            target_sequence=new_sequence,
-            target_digest=new_digest,
-            result=advanced,
-        )
-        return advanced
+            advanced = AnchorSnapshot(
+                sequence=new_sequence,
+                digest=new_digest,
+                revision=self._snapshot.revision + 1,
+            )
+            self._snapshot = advanced
+            self._receipts[operation_id] = _OperationReceipt(
+                expected=expected,
+                target_sequence=new_sequence,
+                target_digest=new_digest,
+                result=advanced,
+            )
+            return advanced
 
 
 def reconcile_local_history(
