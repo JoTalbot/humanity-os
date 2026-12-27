@@ -259,3 +259,15 @@ execute the benchmark or tests. The next decision gate remains repeated runs
 on the exact validated commit, with both DELETE and WAL journal modes and a
 separate held-reader/checkpoint experiment before any production adoption.
 
+
+
+## Bounded release-token input
+
+The release API now rejects tokens longer than 128 characters before opening a
+SQLite connection. Generated reservation tokens are 32 URL-safe characters;
+the larger fixed ceiling leaves room for future token formats while bounding
+caller-controlled SQL bind input. The regression replaces the connection
+factory with a fail-fast sentinel and proves oversized input is rejected
+before database access. This is input-resource bounding only; it does not
+change token entropy, authentication, or reservation ownership semantics.
+
