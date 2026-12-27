@@ -170,3 +170,25 @@ def test_release_publication_is_blocked_until_validation_succeeds() -> None:
     assert publish.get("needs") == "validate", (
         "release publication must depend on successful validation"
     )
+
+def test_release_checksum_manifest_is_created_and_verified_before_publication() -> None:
+    validate_steps = _steps("validate")
+    build_index = _step_index(validate_steps, "Build and verify distributions")
+    upload_index = _step_index(validate_steps, "Upload validated release distributions")
+    assert 0 <= build_index < upload_index, (
+        "distribution checksums must be generated before artifact upload"
+    )
+    build_run = validate_steps[build_index].get("run")
+    assert isinstance(build_run, str)
+    assert "(cd dist && sha256sum * > SHA256SUMS)" in build_run
+
+    publish_steps = _steps("publish")
+    publish_index = _step_index(publish_steps, "Publish GitHub release")
+    assert publish_index >= 0
+    publish_run = publish_steps[publish_index].get("run")
+    assert isinstance(publish_run, str)
+    checksum_index = publish_run.find("sha256sum --check SHA256SUMS")
+    release_index = publish_run.find('gh release create "$RELEASE_TAG"')
+    assert 0 <= checksum_index < release_index, (
+        "release assets must not be published before their checksum manifest verifies"
+    )
