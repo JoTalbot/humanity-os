@@ -4142,7 +4142,7 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### Existing Agent 10 PR / exact-head hand-off
 - Continued the existing Agent 10 documentation PR **#2874** on `agent-10/triage-live-queue-t261-20261227`; no second PR was opened. Before this T263 append, its HEAD was `3b68745d4c56340a8f0086b73d990d78b15d463f`; exact-head pull_request CI **#52106931325** completed **SUCCESS** (15/15 quality gates). Formal review submissions remain empty.
-- Current live `main` is `c35105f87ea2aee0c7a2ddad77009efde82658ca`. The existing PR branch compares **2 ahead / 3 behind, DIVERGED** from merge base `c35105f87ea2aee0c7a2ddad77009efde82658ca`; the only changed path remains `docs/ISSUE_TRIAGE.md`. The earlier T262 claim of clean ancestry is superseded by this current comparison. Agent 4 retains cross-branch integration authority; Agent 10 does not rebase, rewrite ancestry, or edit `main`.
+- Current live `main` is `56839c57bf7f1980887d3fea06d77da81ab0c8d4`. The existing PR branch compares **2 ahead / 3 behind, DIVERGED** from merge base `c35105f87ea2aee0c7a2ddad77009efde82658ca`; the only changed path remains `docs/ISSUE_TRIAGE.md`. The earlier T262 claim of clean ancestry is superseded by this current comparison. Agent 4 retains cross-branch integration authority; Agent 10 does not rebase, rewrite ancestry, or edit `main`.
 - This T263 append creates a new exact HEAD. Do not carry forward the predecessor CI result as validation of the new commit; exact-final-head CI and an independent current APPROVED review are still required. Keep PR #2874 **OPEN / Draft / HOLD** pending those gates and Agent 4's integration decision.
 
 ### Rule 13 / space / scope
