@@ -29,7 +29,6 @@ from benchmarks.prototype_integrity_epoch_admission import (
     audit as epoch_audit,
     initialize as initialize_epoch,
 )
-)
 
 
 def _percentile(values: list[float], percentile: float) -> float:
