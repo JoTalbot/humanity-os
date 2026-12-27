@@ -44,6 +44,16 @@ Therefore a successful PASSIVE or FULL checkpoint is not interchangeable with a 
 
 SQLite's pragma documentation defines the first result column as the busy indicator for FULL/RESTART/TRUNCATE and the other columns as total and checkpointed frames. A completed TRUNCATE returns zero log and checkpointed frames. See the official [WAL documentation](https://www.sqlite.org/wal.html), [checkpoint pragma documentation](https://www.sqlite.org/pragma.html), and [checkpoint C API documentation](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html).
 
+## Multiple-reader starvation and quiescence
+
+The single-reader experiment establishes that one cross-process snapshot is sufficient to prevent a TRUNCATE checkpoint from completing. It does not establish that observing one reader exit is enough for a real service: every active read transaction has its own WAL end mark, and a checkpoint must stop before overwriting pages needed by any older reader. SQLite's WAL documentation explicitly warns that continuously overlapping readers can prevent checkpoints from completing and allow the WAL to grow without bound.
+
+Operational consequence: restore quiescence must be global for the database, not scoped to one worker or one process. A coordinator should stop admission of new reads, drain or terminate all participating workers/background jobs, and then require a successful TRUNCATE result before sidecar handling or staged-database publication. A one-time busy result is evidence that the gate is not yet satisfied; repeatedly retrying while new readers are still admitted can livelock the restore sequence. This is a design implication from SQLite's documented reader/checkpoint model, not a tested HUMANITY OS shutdown implementation.
+
+The current probe intentionally covers one reader and one writer. A follow-up experiment should use two independent reader processes with staggered release, asserting that releasing the first does not permit TRUNCATE while the second retains its snapshot. This is a recommended next validation, not a result claimed by this batch.
+
+Source: [SQLite WAL documentation, sections 2.2 and 2.3](https://www.sqlite.org/wal.html).
+
 ## Restore implications
 
 A restore coordinator cannot assume that stopping request admission in one process closes every SQLite reader. It must account for worker processes, background tasks, CLI tools, and any other process that can retain a read transaction. A busy TRUNCATE checkpoint remains a hard stop: do not remove sidecars or publish the staged database. Retry only after the blocking reader/process has ended and the checkpoint succeeds.
