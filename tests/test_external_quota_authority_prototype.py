@@ -54,7 +54,7 @@ def test_lost_admission_ack_replays_same_reservation(tmp_path):
 
 
 def test_replayed_admission_after_release_returns_existing_state(tmp_path):
-    authority, projection, coordinator = setup(tmp_path)
+    authority, _projection, coordinator = setup(tmp_path)
     reservation = coordinator.admit("admit-release-replay", "global", 5)
     released = coordinator.release(reservation["reservation_id"])
 
