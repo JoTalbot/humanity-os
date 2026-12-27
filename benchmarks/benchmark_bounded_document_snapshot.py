@@ -37,8 +37,12 @@ def run_once(row_count: int, page_size: int, visibility_ratio: float) -> dict[st
         raise ValueError("row_count must be between 0 and 10000")
     if type(page_size) is not int or not 1 <= page_size <= 100:
         raise ValueError("page_size must be between 1 and 100")
-    if type(visibility_ratio) not in (int, float) or not 0.0 <= visibility_ratio <= 1.0:
-        raise ValueError("visibility_ratio must be between 0 and 1")
+    if (
+        type(visibility_ratio) not in (int, float)
+        or (type(visibility_ratio) is float and not math.isfinite(visibility_ratio))
+        or not 0.0 <= visibility_ratio <= 1.0
+    ):
+        raise ValueError("visibility_ratio must be a finite number between 0 and 1")
     resource_ids = [f"document-{index:05d}" for index in range(row_count)]
     visible_target = int(row_count * visibility_ratio)
     visible_ids = {
