@@ -87,6 +87,7 @@ def plan_crash_recovery(
     target_is_anchor = (
         anchor.sequence == pending.target_sequence
         and anchor.digest == pending.target_digest
+        and anchor.revision == pending.expected.revision + 1
     )
     target_is_local = (
         local_sequence == pending.target_sequence
