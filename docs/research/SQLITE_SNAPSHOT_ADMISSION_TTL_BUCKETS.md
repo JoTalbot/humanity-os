@@ -436,3 +436,30 @@ It is not a run of the checked-in admission prototypes or benchmark, does not
 compare reservation-scan vs bucket implementation costs, and is not a
 throughput/capacity result. The checked-in harness still requires exact-head
 CI and execution before its own output can be treated as validated.
+
+
+## Reject premature bucket expiry before cleanup
+
+Agent 8 review identified a fail-open case: if a bucket expiry is corrupted to
+an earlier second than its still-live reservation, deleting due buckets before
+checking correspondence removes quota usage while leaving the reservation
+row live. A subsequent admission can then overbook the quota.
+
+The purge path now validates the exact aggregate mapping for the *expired
+range* before deleting either ledger. It reads reservations with
+`expires_at <= now` through the expiry index, builds global and per-principal
+expected counters with Python integers, and compares them with all due bucket
+rows. Missing, extra, mis-keyed, or counter-mismatched due buckets raise
+`corrupt_bucket_ledger`; the enclosing `BEGIN IMMEDIATE` rolls back the
+logical-clock advance and preserves both ledgers. The check is proportional
+to the expired reservation set that cleanup already has to process, not the
+entire live reservation population. It does not detect coherent corruption
+that changes both reservation and bucket records identically; the explicit
+full-ledger audit remains necessary for that class of drift.
+
+Regression coverage moves either the global or principal bucket from expiry
+160 to 99 while its reservation remains live, then requires both `usage()`
+and `reserve()` to fail closed without changing the reservation, corrupted
+bucket, or logical clock. An isolated SQLite scratch check passed for both
+scope variants and confirmed that a valid expired reservation/bucket pair is
+still reclaimed. This scratch check is not repository pytest or exact-head CI.
