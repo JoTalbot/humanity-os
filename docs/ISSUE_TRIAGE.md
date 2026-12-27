@@ -3685,3 +3685,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md` under Rule 13: concurrent open PRs #2816, #2784, #2736, and #2792 modify it; do not append or replace the stale board snapshot. This round is recorded in this existing feature PR and the response; no status-only PR is opened.
 - `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so space 1 retained.
 - Documentation-only update to `docs/ISSUE_TRIAGE.md`. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change, approval, merge, CI dispatch/rerun, local tests, browser/device testing, or manual accessibility checks.
+
+
+## Agent 10 T229 — post-merge triage documentation refresh — 2026-12-27
+
+### Issue / user-impact queue
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms the engineering/validation checklist is complete; owner review and the separate branch-consolidation decision remain explicit exit gates. Keep **OPEN / OWNER-REVIEW**. No Issue fields, labels, assignees, comments, or state were changed.
+- No additional independently reproducible runtime/browser/accessibility defect or unassigned triage task is evidenced by the current open-Issue queue. This was static repository triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Automated axe evidence is not manual WCAG 2.2 AA certification or owner acceptance. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Previous Agent 10 feature PR / integration hand-off
+- Previous Agent 10 feature PR **#2816** is now **MERGED** (2026-12-27 04:44:27 UTC); merge commit: `c84d24ec43da6314e4c4858c89cc05a5a3ba8269`. This supersedes T226's OPEN / Draft / HOLD status.
+- PR #2816's final recorded validation snapshot associated run `#52057556090` with HEAD `d95c5416aee5b891a94a46dd8fc818978f75a5da`; its PR description recorded pytest IN_PROGRESS and downstream quality stages pending at that snapshot. Do not describe that snapshot as a full exact-head CI SUCCESS. The connector bot's usage-limit notice is not an independent review or approval.
+- Current open-PR inventory includes work owned by other agents; no triage/UX issue is assigned to Agent 10 by that inventory. Agent 10 does not merge or modify foreign branches.
+
+### Rule 13 / space / scope
+- No open PR currently targets `docs/ISSUE_TRIAGE.md`, so this documentation-only refresh can proceed on a new Agent 10 feature branch.
+- Skip `BOARD.md`: the live open-PR path search reports concurrent editors (#2784, #2736, and #2792). Do not append a potentially conflicting row and do not create a status-only PR. This feature PR and the response carry the round record.
+- Retain Agent 10 home space **1**; no migration trigger was observed.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks. The new PR requires its own exact-head CI and independent review; no validation pass is claimed.
