@@ -240,3 +240,66 @@ growth or force/checkpoint WAL at controlled intervals; those remain
 measurement gaps. No benchmark numbers are asserted here because
 the current execution environment has not run the repository tests or the
 experiment. Exact-head CI remains the authoritative validation gate.
+
+
+### Adversarial proof: a same-database bypass can over-admit
+
+The focused regression
+`test_direct_sql_aggregate_undercount_can_overadmit_before_audit` makes the
+trust boundary measurable rather than merely descriptive:
+
+1. Audit an empty database at integrity epoch 0.
+2. Admit 7 units against a quota of 10 through the classified API.
+3. Simulate a privileged writer that bypasses that API and changes only the
+derived `usage.total` from 7 to 0. The source reservation and epoch/audit
+watermark remain untouched.
+4. Admit another 4 units. The prototype accepts it because the epoch still
+matches and the aggregate says 0 + 4 <= 10, while authoritative reservations
+now total 11.
+5. A later full audit detects the mismatch, but only after the quota was
+exceeded.
+
+This is an intentional negative contract test, not an accepted behavior. It
+demonstrates that a same-database epoch and aggregate cannot defend admission
+against a writer able to bypass the trusted mutation boundary. An epoch design
+must therefore be paired with enforceable write isolation (for example, only
+the trusted service can write the database) or an independent integrity
+authority checked atomically before admission. Merely scheduling audits more
+frequently limits detection delay; it does not prevent the first over-admission.
+
+
+## Source-recomputed admission: fail-closed alternative and cost
+
+The companion `admit_verified()` prototype closes the demonstrated single-copy
+aggregate-undercount gap. Under the same `BEGIN IMMEDIATE` transaction it
+recomputes the charged reservation total from source rows, compares that value
+with the derived aggregate, and only then evaluates the quota and inserts the
+new reservation. A mismatch raises `AuditUnavailable("aggregate_mismatch")`
+and rolls back without admitting.
+
+This is an intentionally conservative O(n) read on every admission. It is
+useful as a correctness baseline and may be acceptable at modest reservation
+counts, but it serializes with SQLite writers and its scan cost grows with the
+number of live/history rows unless the query is bounded by a safe partition or
+retention model. The new comparison benchmark runs three modes against the same
+synthetic concurrent workload:
+
+- `strict`: full audit before each admission attempt;
+- `epoch`: one audit, then trust the derived aggregate under the classified
+  mutation API (fast path, but the direct-SQL bypass test demonstrates its
+  trust-boundary failure);
+- `verified`: recompute source usage and compare the aggregate inside each
+  admission transaction (O(n) correctness baseline).
+
+Run with `python -m benchmarks.prototype_admission_audit_comparison --requests 100 --workers 4`.
+The benchmark reports throughput, p50/p95/p99 latency, SQLite busy retries/failures,
+audit count and WAL bytes. It must be executed on the target schema and representative
+storage before drawing performance conclusions; this repository batch does not
+claim measured results.
+
+The verified mode detects a forged aggregate when source reservations remain
+intact. It does not protect against a privileged writer that can coherently
+rewrite both source rows and derived state, nor against whole-database rollback.
+Those threats still require enforceable write isolation or an independent,
+atomically consulted integrity authority. The mode is a safer fallback under
+the narrower threat model, not a replacement for that authority.

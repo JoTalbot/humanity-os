@@ -127,6 +127,61 @@ def admit(
             raise
 
 
+
+def admit_verified(
+    path: str | Path, *, amount: int, now: int, max_age_seconds: int, limit: int
+) -> int:
+    """Recompute source usage inside the writer transaction before admission.
+
+    This variant detects a forged/stale derived aggregate before it can be used
+    for quota decisions. It is deliberately O(number of reservations) and does
+    not defend against a privileged writer coherently rewriting source rows.
+    """
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("invalid_amount")
+    if type(now) is not int or now < 0:
+        raise ValueError("invalid_now")
+    if type(max_age_seconds) is not int or max_age_seconds < 1:
+        raise ValueError("invalid_max_age")
+    if type(limit) is not int or limit < 0:
+        raise ValueError("invalid_limit")
+    with closing(_connect(path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            epoch, audited_epoch, audited_at = db.execute(
+                "SELECT integrity_epoch, audited_epoch, audited_at FROM meta "
+                "WHERE singleton = 1"
+            ).fetchone()
+            if audited_epoch is None or audited_epoch != epoch:
+                raise AuditUnavailable("audit_epoch_changed")
+            age = now - int(audited_at)
+            if age < 0:
+                raise AuditUnavailable("audit_clock_regression")
+            if age > max_age_seconds:
+                raise AuditUnavailable("audit_stale")
+            source_total = _charged_total(db)
+            aggregate = int(db.execute(
+                "SELECT total FROM usage WHERE singleton = 1"
+            ).fetchone()[0])
+            if source_total != aggregate:
+                raise AuditUnavailable("aggregate_mismatch")
+            if source_total + amount > limit:
+                raise ValueError("quota_exceeded")
+            cursor = db.execute(
+                "INSERT INTO reservations(amount, state) VALUES (?, 'held')",
+                (amount,),
+            )
+            db.execute(
+                "UPDATE usage SET total = total + ? WHERE singleton = 1",
+                (amount,),
+            )
+            db.commit()
+            return int(cursor.lastrowid)
+        except Exception:
+            db.rollback()
+            raise
+
+
 def transition(path: str | Path, reservation_id: int, *, expected: str, target: str) -> None:
     """Apply a classified ordinary state transition with aggregate coupling."""
     allowed = {("held", "committed"), ("committed", "released")}

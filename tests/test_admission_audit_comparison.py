@@ -21,15 +21,16 @@ from benchmarks.prototype_integrity_epoch_admission import initialize as initial
 
 def test_comparison_smoke_preserves_requested_admission_count():
     result = run_comparison(requests=6, workers=1)
-    strict, epoch = result["results"]
+    strict, epoch, verified = result["results"]
     assert result["classification"] == "synthetic_research_only_not_production_evidence"
-    assert strict["admitted"] == epoch["admitted"] == 6
-    assert strict["failures"] == epoch["failures"] == 0
+    assert strict["admitted"] == epoch["admitted"] == verified["admitted"] == 6
+    assert strict["failures"] == epoch["failures"] == verified["failures"] == 0
     assert strict["full_audit_count"] == 6
-    assert epoch["full_audit_count"] == 1
+    assert epoch["full_audit_count"] == verified["full_audit_count"] == 1
     assert strict["generation_reaudit_retry_count"] == 0
     assert strict["admission_latency_ms"]["p99"] >= 0
     assert epoch["admission_latency_ms"]["p99"] >= 0
+    assert verified["admission_latency_ms"]["p99"] >= 0
 
 
 def test_epoch_initial_audit_is_included_in_total_duration(monkeypatch):
@@ -48,7 +49,7 @@ def test_epoch_initial_audit_is_included_in_total_duration(monkeypatch):
 
 def test_comparison_with_zero_retry_budget_completes_serial_workload():
     result = run_comparison(requests=3, workers=1, max_retries=0)
-    strict, epoch = result["results"]
+    strict, epoch, _ = result["results"]
     assert strict["admitted"] == epoch["admitted"] == 3
     assert strict["failures"] == epoch["failures"] == 0
     assert strict["retry_count"] == epoch["retry_count"] == 0
@@ -78,7 +79,7 @@ def test_retry_count_includes_retries_from_exhausted_tasks(monkeypatch):
 
     monkeypatch.setattr(comparison, "strict_admit", always_stale)
     result = run_comparison(requests=1, workers=1, max_retries=2)
-    strict, epoch = result["results"]
+    strict, epoch, _ = result["results"]
     assert strict["admitted"] == 0
     assert strict["failures"] == 1
     assert strict["retry_count"] == 2
@@ -99,7 +100,7 @@ def test_sqlite_busy_retry_is_counted_when_later_attempt_succeeds(monkeypatch):
 
     monkeypatch.setattr(comparison, "strict_admit", busy_once)
     result = run_comparison(requests=1, workers=1, max_retries=1)
-    strict, epoch = result["results"]
+    strict, epoch, _ = result["results"]
     assert strict["admitted"] == 1
     assert strict["failures"] == 0
     assert strict["retry_count"] == 1
@@ -114,7 +115,7 @@ def test_terminal_sqlite_busy_failure_keeps_retry_accounting(monkeypatch):
 
     monkeypatch.setattr(comparison, "strict_admit", always_busy)
     result = run_comparison(requests=1, workers=1, max_retries=1)
-    strict, epoch = result["results"]
+    strict, epoch, _ = result["results"]
     assert strict["admitted"] == 0
     assert strict["failures"] == 1
     assert strict["retry_count"] == 1
@@ -129,7 +130,7 @@ def test_sqlite_busy_without_retry_budget_is_terminal_failure(monkeypatch):
 
     monkeypatch.setattr(comparison, "strict_admit", always_busy)
     result = run_comparison(requests=1, workers=1, max_retries=0)
-    strict, epoch = result["results"]
+    strict, epoch, _ = result["results"]
     assert strict["admitted"] == 0
     assert strict["failures"] == 1
     assert strict["retry_count"] == 0

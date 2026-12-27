@@ -25,6 +25,7 @@ from benchmarks.prototype_admission_audit_write_amplification import full_audit
 from benchmarks.prototype_admission_audit_write_amplification import initialize as initialize_strict
 from benchmarks.prototype_integrity_epoch_admission import AuditUnavailable as EpochAuditUnavailable
 from benchmarks.prototype_integrity_epoch_admission import admit as epoch_admit
+from benchmarks.prototype_integrity_epoch_admission import admit_verified as verified_admit
 from benchmarks.prototype_integrity_epoch_admission import audit as epoch_audit
 from benchmarks.prototype_integrity_epoch_admission import initialize as initialize_epoch
 
@@ -62,8 +63,9 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
             epoch_audit(path, now=stamp)
 
         def reserve(stamp: int) -> None:
-            epoch_admit(path, amount=1, now=stamp, max_age_seconds=3600,
-                        limit=requests + 1)
+            admission = verified_admit if mode == "verified" else epoch_admit
+            admission(path, amount=1, now=stamp, max_age_seconds=3600,
+                      limit=requests + 1)
 
     latencies: list[float] = []
     failures: list[str] = []
@@ -89,7 +91,7 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
     # Include the epoch mode's mandatory initial full audit in total runtime,
     # just as strict mode includes its per-attempt audits.
     started = time.perf_counter()
-    if mode == "epoch":
+    if mode in ("epoch", "verified"):
         measured_audit(100)
 
     def task(index: int) -> None:
@@ -190,15 +192,19 @@ def run_comparison(*, requests: int = 40, workers: int = 4,
                            workers=workers, max_retries=max_retries)
         epoch = _run_mode("epoch", root / "epoch.sqlite", requests=requests,
                           workers=workers, max_retries=max_retries)
+        verified = _run_mode("verified", root / "verified.sqlite", requests=requests,
+                             workers=workers, max_retries=max_retries)
     return {
         "classification": "synthetic_research_only_not_production_evidence",
         "workload": {"requests": requests, "workers": workers, "amount_per_request": 1},
-        "results": [strict, epoch],
+        "results": [strict, epoch, verified],
         "interpretation": (
             "Compare correctness and failure counts before throughput. Strict mode "
             "performs a full audit before each attempt; epoch mode audits once and "
-            "assumes all writes use the classified transactional API. Neither mode "
-            "models an independent trust anchor or production storage topology."
+            "trusts the derived aggregate; verified mode recomputes source usage "
+            "inside each admission transaction and therefore performs O(n) reads. "
+            "All modes are synthetic and none models an independent trust anchor "
+            "or production storage topology."
         ),
     }
 
