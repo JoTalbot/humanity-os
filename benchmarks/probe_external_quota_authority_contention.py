@@ -139,7 +139,6 @@ def run_scenario(
         expected_reservations = (
             1 if mode == "shared" else min(total_attempts, quota // amount)
         )
-        actual_reservations = authority.used("global") // amount
         if authority.used("global") != expected_reservations * amount:
             raise AssertionError(
                 f"quota mismatch: expected {expected_reservations * amount}, "
