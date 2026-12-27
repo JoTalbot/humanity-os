@@ -4,6 +4,7 @@ from contextlib import closing
 
 import pytest
 
+from benchmarks import prototype_admission_audit_comparison as comparison
 from benchmarks.prototype_admission_audit_comparison import run_comparison
 from benchmarks.prototype_admission_audit_write_amplification import (
     AuditUnavailable as StrictAuditUnavailable,
@@ -56,6 +57,20 @@ def test_comparison_with_zero_retry_budget_completes_serial_workload():
 def test_comparison_rejects_out_of_range_and_boolean_counts(kwargs, message):
     with pytest.raises(ValueError, match=message):
         run_comparison(**kwargs)
+
+
+def test_retry_count_includes_retries_from_exhausted_tasks(monkeypatch):
+    def always_stale(*args, **kwargs):
+        raise StrictAuditUnavailable("audit_generation_changed")
+
+    monkeypatch.setattr(comparison, "strict_admit", always_stale)
+    result = run_comparison(requests=1, workers=1, max_retries=2)
+    strict, epoch = result["results"]
+    assert strict["admitted"] == 0
+    assert strict["failures"] == 1
+    assert strict["retry_count"] == 2
+    assert strict["generation_reaudit_retry_count"] == 2
+    assert epoch["admitted"] == 1
 
 
 def test_direct_sql_bypass_is_not_hidden_by_integrity_epoch(tmp_path):
