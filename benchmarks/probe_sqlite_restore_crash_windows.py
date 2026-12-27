@@ -41,6 +41,7 @@ def _crash_worker(database: Path, source: Path, safety: Path, phase: str) -> int
     original_replace = os.replace
     if phase not in _EXIT_CODES:
         raise ValueError(f"unknown crash phase: {phase}")
+    store = KnowledgeStore(database)
 
     if phase == "after_checkpoint":
         original_checkpoint = KnowledgeStore.checkpoint_database
@@ -87,7 +88,7 @@ def _crash_worker(database: Path, source: Path, safety: Path, phase: str) -> int
             os._exit(_EXIT_CODES[phase])
 
     os.replace = terminate_at_replace
-    KnowledgeStore(database).restore(source, safety)
+    store.restore(source, safety)
     return 0
 
 
