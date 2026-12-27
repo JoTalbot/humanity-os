@@ -29,14 +29,20 @@ def test_every_branch_audit_job_has_a_bounded_runtime() -> None:
 
 
 def test_branch_audit_timeout_guard_rejects_missing_job_timeout() -> None:
-    workflow = "jobs:\\n  audit:\\n    runs-on: ubuntu-latest\\n"
+    workflow = """jobs:
+  audit:
+    runs-on: ubuntu-latest
+"""
     with pytest.raises(AssertionError, match="audit"):
         _audit_job_timeouts(workflow)
 
 
 def test_branch_audit_timeout_guard_rejects_non_integer_and_boolean_timeouts() -> None:
     for timeout in ("unlimited", "true"):
-        workflow = f"jobs:\\n  audit:\\n    timeout-minutes: {timeout}\\n"
+        workflow = f"""jobs:
+  audit:
+    timeout-minutes: {timeout}
+"""
         with pytest.raises(AssertionError, match="audit"):
             _audit_job_timeouts(workflow)
 
@@ -47,11 +53,10 @@ def test_branch_audit_timeout_guard_rejects_malformed_yaml() -> None:
 
 
 def test_branch_audit_timeout_guard_checks_each_job_independently() -> None:
-    workflow = (
-        "jobs:\\n"
-        "  inventory:\\n"
-        "    timeout-minutes: 5\\n"
-        "  verification:\\n"
-        "    timeout-minutes: 8\\n"
-    )
+    workflow = """jobs:
+  inventory:
+    timeout-minutes: 5
+  verification:
+    timeout-minutes: 8
+"""
     assert _audit_job_timeouts(workflow) == {"inventory": 5, "verification": 8}
