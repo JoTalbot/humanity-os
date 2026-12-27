@@ -115,7 +115,10 @@ def run_case(reservations: int, bucket_count: int, repeats: int) -> dict[str, ob
         exact = scan_totals == bucket_totals
         return {
             "reservations": reservations,
-            "distinct_expiry_buckets": bucket_count,
+            "configured_expiry_buckets": bucket_count,
+            # Empty configured buckets are storage capacity, not populated
+            # expiry groups; report both to avoid overstating cardinality.
+            "distinct_expiry_buckets": min(reservations, bucket_count),
             "totals_match_exactly": exact,
             "totals": scan_totals,
             "reservation_scan_ms": {
