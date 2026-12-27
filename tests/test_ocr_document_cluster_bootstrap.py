@@ -28,18 +28,37 @@ def test_cluster_bootstrap_is_reproducible_and_reports_document_level_intervals(
         assert 0 <= first["overall"][key] <= 1
 
 
-def test_resampling_unit_is_document_not_individual_sample():
-    # With two documents, all samples in a selected document move together.
-    # Repeated calls with the same seed must therefore preserve the same result.
+def test_resampling_unit_is_document_not_individual_sample(monkeypatch):
+    import benchmarks.prototype_ocr_document_cluster_bootstrap as probe
+
+    original_metrics = probe._metrics
+    observed_replicates = []
+
+    def capture_metrics(samples, bin_count):
+        observed_replicates.append(list(samples))
+        return original_metrics(samples, bin_count)
+
+    monkeypatch.setattr(probe, "_metrics", capture_metrics)
     samples = [
         {"document_id": "large", "language": "en", "confidence": 100, "correct": True}
         for _ in range(20)
     ] + [
         {"document_id": "small", "language": "en", "confidence": 0, "correct": False}
     ]
+
     result = bootstrap_document_cluster_intervals(samples, replicates=100, seed=4)
+
     assert result["document_count"] == 2
     assert result["overall"]["brier_score"] == 0
+    # Each replicate draws two whole documents. Its size must therefore be
+    # 2, 21, or 40; a token-level bootstrap would always contain 21 rows.
+    assert len(observed_replicates) == 101  # 100 replicates plus point estimate
+    for replicate in observed_replicates[:-1]:
+        assert len(replicate) in {2, 21, 40}
+        large_rows = sum(confidence == 1.0 for confidence, _ in replicate)
+        small_rows = sum(confidence == 0.0 for confidence, _ in replicate)
+        assert large_rows in {0, 20, 40}
+        assert small_rows in {0, 1, 2}
 
 
 @pytest.mark.parametrize(
@@ -93,12 +112,16 @@ def test_sample_and_document_cardinality_are_bounded():
         bootstrap_document_cluster_intervals(samples, replicates=100)
 
     many_documents = [
-        {"document_id": f"doc-{index}", "language": "en", "confidence": 50, "correct": True}
+        {
+            "document_id": f"doc-{index}",
+            "language": "en",
+            "confidence": 50,
+            "correct": True,
+        }
         for index in range(501)
     ]
     with pytest.raises(ValueError, match="limited to 500 documents"):
         bootstrap_document_cluster_intervals(many_documents, replicates=100)
-
 
 
 def test_bootstrap_work_cap_is_checked_before_extending_next_cluster(monkeypatch):
