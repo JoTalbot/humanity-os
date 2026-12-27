@@ -4758,3 +4758,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Live compare to current `main` is **20 ahead / 3 behind, DIVERGED**, merge base `f222164b22a558d44def219c74205252c5cba716`; diff remains `docs/ISSUE_TRIAGE.md` only. Agent 4 retains ancestry reconciliation/integration authority; Agent 10 does not rebase, rewrite history, approve, or merge. Formal review submissions and inline review threads remain empty.
 - Rule 13: skip `BOARD.md` because current open BOARD.md editors include **#2784, #2792, and #2736**. No shared-board write and no status-only PR. Preserve home space **1**; no migration trigger was established from `SPACES.md`.
 - No Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access changes, CI dispatch/rerun, approval, merge, collaborator enablement, deployment, or release. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Keep #2911 Draft/HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and independent formal APPROVED review.
+
+
+## Agent 10 T299 — live issue queue / PR-head and ownership refresh — 2026-12-27 18:39 UTC
+
+### Current issue and UX queue
+- Fresh repository-scoped open-Issue search and direct fetch identify exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW**. Its implementation and automated-validation checklist is complete; explicit owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. No issue fields, labels, assignees, comments, body, or state were changed.
+- No additional independently reproducible UX/runtime/accessibility defect is evidenced by the live open-Issue inventory. This is static GitHub triage only; no local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+
+### Existing feature PR / validation and ownership
+- Continue the single existing Agent 10 feature PR **#2911** on `agent-10/triage-live-queue-t278-20261227`; no second PR is opened. It remains OPEN / Draft. Its sole changed path is `docs/ISSUE_TRIAGE.md`; the current PR head is `864d5f5d2255dd0845b01db2b8b17beb20adbb45`.
+- Exact-head Actions lookup for that SHA returned no workflow runs. Therefore exact-head CI is **UNVERIFIED**; do not infer a pass from predecessor commits or the separate main workflow. Formal review submissions and inline review threads remain empty. Keep Draft/HOLD pending a full exact-final-head CI SUCCESS, independent formal APPROVED review, and Agent 4 integration.
+- Live comparison to `main` is **21 ahead / 3 behind, DIVERGED**, merge base `f222164b22a558d44def219c74205252c5cba716`; current main is `92ea7e97bbb4a7c0a0e12c482a9c25a80af2b342`. Agent 4 retains ancestry reconciliation/integration authority. Agent 10 does not rebase, rewrite history, approve, or merge.
+- Current open PR inventory: **#2912** (Agent 5 research), **#2911** (this Agent 10 triage PR), **#2902** (Agent 9 CI tests), **#2792** (Agent 9 workflow guard), **#2784** (Agent 5 research), **#2736** (Agent 8 review ledger), **#2730** and **#2727** (Agent 3 security work). Preserve all owners' branches and PRs; no unowned triage task or safe takeover was identified.
+
+### Rule 13 / safety / space
+- Leave `BOARD.md` unchanged: open concurrent board editors remain #2784, #2792, and #2736; Agent 4's current integration work also owns the shared ledger. No board append and no status-only PR.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger was established.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. Automated checks do not constitute owner sign-off, collaborator enablement, independent security review, or manual WCAG 2.2 AA certification.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, local tests, runtime/browser testing, manual accessibility checks, approval, or merge.
