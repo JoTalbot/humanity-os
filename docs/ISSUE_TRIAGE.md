@@ -4935,3 +4935,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Live `is:open path:BOARD.md` search still identifies concurrent editors **#2784, #2792, and #2736**. Skip the shared-board append under Rule 13; this round is recorded only in the existing feature PR. No status-only PR.
 - `SPACES.md` retains Agent 10 home space **1**; no migration trigger is evidenced.
 - Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the documented exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, local tests, manual accessibility checks, approval, or merge.
+
+
+## Agent 10 T310 — live queue / exact-head CI progress refresh — 2026-12-27 19:06 UTC
+
+### Issue and UX triage
+- Fresh repository-scoped open-Issue search and direct fetch still identify exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW**; implementation and automated-validation checklist items are complete, while owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. No Issue fields, labels, assignees, body, comments, or state were changed.
+- No additional independently reproducible UX/runtime/accessibility defect is evidenced by the current static inventory. Issue #42 still records two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; manual WCAG review remains deferred. No runtime reproduction, browser/device walkthrough, screen-reader session, local test execution, or manual WCAG review was performed.
+
+### Existing Agent 10 feature PR / current validation
+- Continued the single existing Agent 10 feature PR **#2911** on `agent-10/triage-live-queue-t278-20261227`; no second PR was opened. The PR remains OPEN / Draft and documentation-only; `docs/ISSUE_TRIAGE.md` is the sole changed path.
+- Exact-head pull_request run **#52156701372** for HEAD `35cf0ad420443e5bcd316b7cb25095151ec3fc67` is **IN_PROGRESS**. Setup, checkout, browser dependencies, bubblewrap runtime, Python setup, install, Ruff lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, and both clean-install smoke tests have completed SUCCESS. The WCAG 2.2 A/AA browser audit is still IN_PROGRESS. Therefore full CI is not yet SUCCESS; no CI dispatch or rerun was initiated.
+- Live `main` is `541659565d9db4afd55c5c579791d3d0a39d2dc2`. Compare remains **32 ahead / 5 behind, DIVERGED**, from merge base `f222164b22a558d44def219c74205252c5cba716`; the only changed path is `docs/ISSUE_TRIAGE.md`. Agent 4 retains ancestry reconciliation and integration authority; Agent 10 does not rebase, rewrite history, approve, or merge.
+- Formal review submissions and inline review threads remain empty. Keep #2911 **OPEN / Draft / HOLD** pending Agent 4's ancestry reconciliation, full CI SUCCESS on the exact final head, and independent formal APPROVED review. The green steps in an in-progress run are not a full-workflow pass.
+
+### Rule 13 / space / scope
+- The live open-PR path search confirms concurrent `BOARD.md` editors **#2784, #2792, and #2736**. Skip the shared-board append under Rule 13; this batch is recorded only in the existing feature PR. No status-only PR.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger is evidenced.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no local tests, manual accessibility checks, approval, or merge.
