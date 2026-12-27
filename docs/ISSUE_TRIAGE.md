@@ -5072,3 +5072,23 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Concurrent open PRs **#2784, #2792, #2736, #2730, and #2727** edit `BOARD.md`. Skip the shared-board append under Rule 13; keep this batch record in the existing feature PR only. No status-only PR.
 - No competing open PR changes `docs/ISSUE_TRIAGE.md`. Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, or manual accessibility checks.
+
+
+## Agent 10 T317 — live issue queue / UX triage refresh — 2026-12-27 19:43 UTC
+
+### Issue queue / user impact
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms **OPEN / OWNER-REVIEW**. The implementation and automated-validation checklist remains complete; explicit owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. No issue fields, labels, assignees, body, comments, or state were changed.
+- No additional open issue or independently reproducible UX/runtime/accessibility defect is evidenced by the live open-Issue inventory. Issue #42 still records two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; manual WCAG review remains deferred. This was static GitHub triage only: no runtime reproduction, local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no manual WCAG 2.2 AA certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+
+### Existing feature PR / exact-head gates
+- Continued the single existing Agent 10 feature PR **#2911** on `agent-10/triage-live-queue-t278-20261227`; no second PR was opened. The change remains documentation-only in `docs/ISSUE_TRIAGE.md`; no competing open PR currently edits this path.
+- Following the Agent 4 R552 hand-off, the current branch HEAD before this T317 append is `f6f51fafc425f3fe9e1334f956dc53be3d701ce6`, a two-parent merge commit syncing the Agent 10 branch with live `main` `e3d82b7ce3bc75ddfaa7b86393cb741170b94c7f` and prior Agent 10 HEAD `ca952407e008d6735a7b40ccb62156488e53dfdb`. Compare reported **41 ahead / 0 behind**, merge base equal to main, with only `docs/ISSUE_TRIAGE.md` changed.
+- Exact-head pull_request CI run **#52161227771** for `f6f51fafc425f3fe9e1334f956dc53be3d701ce6` was **IN_PROGRESS** at inspection; no CI pass is claimed. This T317 commit advances the head, so a fresh full exact-head CI result is required. No CI dispatch/rerun was initiated.
+- Formal review submissions and inline review threads were empty. The attempted reviewer request was rejected because the only authenticated identity was also the PR author; no reviewer request was created. Keep #2911 **OPEN / Draft / HOLD** pending full exact-head CI SUCCESS and an independent formal APPROVED review from a separate eligible reviewer. Agent 4 retains ancestry/integration authority; Agent 10 does not rebase, rewrite history, approve, or merge.
+
+### Queue ownership / Rule 13 / space
+- Current open-Issue inventory contains only #42; no unowned triage task or safe takeover was identified. Preserve all other agents' branches and PRs.
+- Leave `BOARD.md` unchanged: open PRs **#2784, #2792, #2736, #2730, and #2727** concurrently edit the shared ledger. Rule 13 blocks a safe append; this record stays in the existing feature PR only. No status-only PR.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger was observed.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no local tests, manual accessibility checks, CI dispatch/rerun, approval, or merge.
