@@ -3885,3 +3885,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md` under Rule 13: verified open PR file inventories show concurrent board editors **#2835, #2833, #2831, #2828, #2792, #2736, #2730, and #2727**. Do not append to the shared board while those PRs are open; no status-only PR is created.
 - Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger was observed.
 - Only `docs/ISSUE_TRIAGE.md` is changed. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+
+## Agent 10 T241 — live queue recheck / PR hand-off — 2026-12-27 09:30 UTC
+
+### Issue and UX triage
+- Fresh repository-scoped open-Issue search again returns exactly one issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Its current body still marks the implementation and validation matrix complete; owner review and the separate branch-consolidation / merge decision remain the explicit exit gates. Keep **OPEN / OWNER-REVIEW**. No issue metadata, comments, labels, assignees, or state were changed.
+- No second open Issue or independently reproducible UX/runtime/accessibility defect is evidenced by the current issue inventory. This is static GitHub triage; no browser/device walkthrough, screen-reader session, manual WCAG review, local test run, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Manual WCAG 2.2 AA review and independent security review remain deferred; completed implementation evidence does not imply owner approval or authorize collaborator enablement.
+- Newly opened PR #2857 is a CI workflow-concurrency regression-test change, not a new user-facing issue or UX defect; no ownership or scope takeover is warranted.
+
+### Existing feature PR / validation boundary
+- Continue the current Agent 10 feature PR **#2856** on `agent-10/triage-live-queue-t240-20261227`; no second PR is opened. This append remains limited to `docs/ISSUE_TRIAGE.md`.
+- The T240 commit `c11955b7e361f74fface78e8e1f791cef7d92ab8` is the prior recorded head; this T241 append creates a new head and requires its own exact-head CI and independent review. No predecessor CI result is attributed to the new head.
+- Agent 10 does not merge, rebase, rewrite ancestry, or edit `main`. Keep the PR open / Draft / HOLD pending exact-final-head CI, independent review, and Agent 4's integration decision.
+
+### Rule 13 / space / scope
+- Skip `BOARD.md`: the live open-PR inventory still contains concurrent board editors (including #2784 and other shared-board PRs). Do not append to the shared board and do not create a status-only PR.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger was observed.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
