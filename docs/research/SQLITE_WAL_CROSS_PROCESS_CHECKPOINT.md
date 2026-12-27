@@ -31,6 +31,19 @@ A successful run demonstrates all of the following on the tested local runtime:
 
 This extends the prior same-process reader test to SQLite's documented cross-process locking path. It is not a claim about remote/network filesystems; SQLite WAL requires participating processes to share host-local memory.
 
+## Checkpoint-mode interpretation
+
+The experiment deliberately uses `TRUNCATE` with `busy_timeout=0`: it tests a fail-fast restore gate, not a general-purpose checkpoint scheduling policy. SQLite documents materially different modes:
+
+- `PASSIVE` checkpoints as much as possible without waiting for readers or writers; it may leave frames behind and does not invoke the busy handler.
+- `FULL` waits for writers to finish and for readers to advance to the latest snapshot, then checkpoints all frames. It blocks concurrent writers while pending, but readers may continue.
+- `RESTART` adds a wait for readers to finish using the WAL after checkpointing.
+- `TRUNCATE` has RESTART semantics and additionally truncates the WAL to zero bytes only on successful completion.
+
+Therefore a successful PASSIVE or FULL checkpoint is not interchangeable with a successful TRUNCATE when restore publication requires the old WAL sidecar to be reset. The restore precondition should inspect the actual result tuple and verify the required completion semantics; it must not infer success merely because a checkpoint pragma returned a row. The current probe's zero-timeout TRUNCATE result is intentionally conservative and does not measure how long a production busy-handler policy should wait.
+
+SQLite's pragma documentation defines the first result column as the busy indicator for FULL/RESTART/TRUNCATE and the other columns as total and checkpointed frames. A completed TRUNCATE returns zero log and checkpointed frames. See the official [WAL documentation](https://www.sqlite.org/wal.html), [checkpoint pragma documentation](https://www.sqlite.org/pragma.html), and [checkpoint C API documentation](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html).
+
 ## Restore implications
 
 A restore coordinator cannot assume that stopping request admission in one process closes every SQLite reader. It must account for worker processes, background tasks, CLI tools, and any other process that can retain a read transaction. A busy TRUNCATE checkpoint remains a hard stop: do not remove sidecars or publish the staged database. Retry only after the blocking reader/process has ended and the checkpoint succeeds.
@@ -40,7 +53,3 @@ The result does not define a production process registry, shutdown protocol, tim
 ## Evidence limits
 
 This is a deterministic local-process experiment, not a performance benchmark or production restore test. It does not test cross-host/network filesystems, process crashes, power loss, directory fsync, Windows-specific handle behavior, concurrent multi-process writers, or HUMANITY OS restore integration. The result is SQLite/Python/runtime/filesystem specific and should be rerun on every supported deployment platform.
-
-SQLite references:
-- https://www.sqlite.org/wal.html
-- https://www.sqlite.org/pragma.html
