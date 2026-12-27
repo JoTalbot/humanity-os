@@ -1,0 +1,172 @@
+"""Compare strict-generation and integrity-epoch admission under identical load.
+
+Research-only SQLite experiment. It measures Python-observed wall latency and
+SQLite lock failures; it is not a production benchmark or security proof.
+"""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import closing
+import json
+import pathlib
+import sqlite3
+import statistics
+import tempfile
+import threading
+import time
+from typing import Any
+
+from benchmarks.prototype_admission_audit_write_amplification import (
+    AuditUnavailable as StrictAuditUnavailable,
+    admit as strict_admit,
+    full_audit,
+    initialize as initialize_strict,
+)
+from benchmarks.prototype_integrity_epoch_admission import (
+    AuditUnavailable as EpochAuditUnavailable,
+    admit as epoch_admit,
+    audit as epoch_audit,
+    initialize as initialize_epoch,
+)
+
+
+def _percentile(values: list[float], percentile: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, int((len(ordered) - 1) * percentile + 0.999999)))
+    return round(ordered[index], 3)
+
+
+def _busy(error: BaseException) -> bool:
+    return isinstance(error, sqlite3.OperationalError) and (
+        "locked" in str(error).lower() or "busy" in str(error).lower()
+    )
+
+
+def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
+              max_retries: int) -> dict[str, Any]:
+    if mode == "strict":
+        initialize_strict(path)
+        audit_call = lambda stamp: full_audit(path, now=stamp)
+        def reserve(stamp: int) -> None:
+            strict_admit(path, amount=1, now=stamp, max_age_seconds=3600)
+    else:
+        initialize_epoch(path)
+        audit_call = lambda stamp: epoch_audit(path, now=stamp)
+        def reserve(stamp: int) -> None:
+            epoch_admit(path, amount=1, now=stamp, max_age_seconds=3600,
+                        limit=requests + 1)
+
+    audit_call(100)
+    latencies: list[float] = []
+    failures: list[str] = []
+    retries = 0
+    lock = threading.Lock()
+    started = time.perf_counter()
+
+    def task(index: int) -> None:
+        nonlocal retries
+        stamp = 101 + index
+        begin = time.perf_counter()
+        for attempt in range(max_retries + 1):
+            try:
+                if mode == "strict":
+                    audit_call(stamp)
+                reserve(stamp)
+                elapsed = (time.perf_counter() - begin) * 1000
+                with lock:
+                    latencies.append(elapsed)
+                    retries += attempt
+                return
+            except (StrictAuditUnavailable, EpochAuditUnavailable) as error:
+                if mode != "strict" or str(error) != "audit_generation_changed":
+                    with lock:
+                        failures.append(type(error).__name__ + ":" + str(error))
+                    return
+            except (sqlite3.OperationalError, sqlite3.IntegrityError, ValueError) as error:
+                if _busy(error) and attempt < max_retries:
+                    continue
+                with lock:
+                    failures.append(type(error).__name__ + ":" + str(error))
+                return
+        with lock:
+            failures.append("retry_exhausted")
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(task, i) for i in range(requests)]
+        for future in as_completed(futures):
+            future.result()
+    duration = time.perf_counter() - started
+
+    if mode == "strict":
+        with closing(sqlite3.connect(str(path))) as db:
+            admitted = int(db.execute("SELECT COUNT(*) FROM reservation").fetchone()[0])
+            wal_path = pathlib.Path(str(path) + "-wal")
+    else:
+        with closing(sqlite3.connect(str(path))) as db:
+            admitted = int(db.execute("SELECT COUNT(*) FROM reservations").fetchone()[0])
+            wal_path = pathlib.Path(str(path) + "-wal")
+    return {
+        "mode": mode,
+        "requested": requests,
+        "admitted": admitted,
+        "failures": len(failures),
+        "failure_samples": failures[:5],
+        "workers": workers,
+        "duration_seconds": round(duration, 4),
+        "throughput_admissions_per_second": round(admitted / duration, 2) if duration else 0.0,
+        "admission_latency_ms": {
+            "p50": _percentile(latencies, 0.50),
+            "p95": _percentile(latencies, 0.95),
+            "p99": _percentile(latencies, 0.99),
+        },
+        "mean_latency_ms": round(statistics.fmean(latencies), 3) if latencies else 0.0,
+        "retry_count": retries,
+        "wal_bytes": wal_path.stat().st_size if wal_path.exists() else 0,
+    }
+
+
+def run_comparison(*, requests: int = 40, workers: int = 4,
+                   max_retries: int = 100) -> dict[str, Any]:
+    if type(requests) is not int or not 1 <= requests <= 1000:
+        raise ValueError("requests must be between 1 and 1000")
+    if type(workers) is not int or not 1 <= workers <= 32:
+        raise ValueError("workers must be between 1 and 32")
+    if type(max_retries) is not int or not 0 <= max_retries <= 1000:
+        raise ValueError("max_retries must be between 0 and 1000")
+    with tempfile.TemporaryDirectory(prefix="admission-audit-compare-") as directory:
+        root = pathlib.Path(directory)
+        strict = _run_mode("strict", root / "strict.sqlite", requests=requests,
+                           workers=workers, max_retries=max_retries)
+        epoch = _run_mode("epoch", root / "epoch.sqlite", requests=requests,
+                          workers=workers, max_retries=max_retries)
+    return {
+        "classification": "synthetic_research_only_not_production_evidence",
+        "workload": {"requests": requests, "workers": workers, "amount_per_request": 1},
+        "results": [strict, epoch],
+        "interpretation": (
+            "Compare correctness and failure counts before throughput. Strict mode "
+            "performs a full audit before each attempt; epoch mode audits once and "
+            "assumes all writes use the classified transactional API. Neither mode "
+            "models an independent trust anchor or production storage topology."
+        ),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--requests", type=int, default=40)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--max-retries", type=int, default=100)
+    args = parser.parse_args()
+    try:
+        print(json.dumps(run_comparison(requests=args.requests, workers=args.workers,
+                                        max_retries=args.max_retries), indent=2))
+    except (OSError, sqlite3.Error, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
