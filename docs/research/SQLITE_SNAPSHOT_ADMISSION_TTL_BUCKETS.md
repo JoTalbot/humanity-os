@@ -580,3 +580,21 @@ enforcement without a separately designed integrity and recovery model.
 The regression is committed but has not been executed in this connector-only
 batch. Exact-final-head CI, local tests/Ruff, benchmark execution, and
 independent review remain unverified.
+
+
+## Validate direct contention-benchmark calls
+
+The command-line parser already constrained worker count, operation count,
+timeout, and journal mode, but the imported `run_benchmark()` function did
+not repeat those checks. Direct callers could therefore bypass the documented
+bounds; notably, an arbitrary journal-mode string was interpolated into a
+SQLite PRAGMA statement. The callable now independently validates exact
+integer types and ranges, finite positive numeric timeout values, and the
+allow-listed `delete`/`wal` modes before creating workers or opening the
+database. This keeps CLI and imported-call contracts aligned and prevents
+untrusted mode text from reaching the PRAGMA interpolation.
+
+Parameterized regressions cover bool-as-int values, out-of-range counts,
+non-finite/oversized timeouts, and a SQL-shaped journal-mode string. These
+changes are committed as research-prototype hardening; repository tests,
+Ruff, benchmark execution, and exact-head CI remain unverified until run.
