@@ -28,6 +28,8 @@ _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 def _validate_event(event: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(event, Mapping):
         raise TypeError("event must be a mapping")
+    if set(event) != set(_EVENT_FIELDS):
+        raise ValueError("invalid event fields")
     normalized = {field: event.get(field) for field in _EVENT_FIELDS}
     sequence = normalized["sequence"]
     if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
@@ -103,7 +105,13 @@ def verify_chain(
     expected_sequence = 1
     observed_anchor = anchor_sequence == 0
     for record in records:
-        event = _validate_event(record)
+        event = _validate_event(
+            {field: record.get(field) for field in _EVENT_FIELDS}
+            if isinstance(record, Mapping)
+            else record
+        )
+        if set(record) != set((*_EVENT_FIELDS, "previous_digest", "digest")):
+            raise ValueError("invalid event record fields")
         if event["sequence"] != expected_sequence:
             raise ValueError("event sequence gap")
         if record.get("previous_digest") != previous_digest:
