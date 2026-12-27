@@ -1,4 +1,7 @@
 """Contract checks for the comparative admission audit experiment."""
+import sqlite3
+from contextlib import closing
+
 from benchmarks.prototype_admission_audit_write_amplification import (
     AuditUnavailable as StrictAuditUnavailable,
 )
@@ -28,8 +31,9 @@ def test_direct_sql_bypass_is_not_hidden_by_integrity_epoch(tmp_path):
     path = tmp_path / "bypass.sqlite"
     initialize_epoch(path)
     epoch_audit(path, now=10)
-    with __import__("sqlite3").connect(path) as db:
+    with closing(sqlite3.connect(path)) as db:
         db.execute("INSERT INTO reservations(amount, state) VALUES (7, 'held')")
+        db.commit()
     # The epoch did not change, so the classified API still trusts its stale
     # aggregate; the subsequent full audit must detect the bypass.
     epoch_admit(path, amount=1, now=11, max_age_seconds=60, limit=100)
