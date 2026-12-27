@@ -100,3 +100,5 @@ def test_missing_generation_fails_closed(tmp_path):
         db.close()
     with pytest.raises(AuditUnavailable, match="generation_missing"):
         audit_snapshot_then_persist(path, now=1)
+    with pytest.raises(AuditUnavailable, match="generation_missing"):
+        admission_probe(path, now=1, max_age_seconds=60)
