@@ -17,18 +17,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 from typing import Any
 
-from benchmarks.prototype_admission_audit_write_amplification import (
-    AuditUnavailable as StrictAuditUnavailable,
-    admit as strict_admit,
-    full_audit,
-    initialize as initialize_strict,
-)
-from benchmarks.prototype_integrity_epoch_admission import (
-    AuditUnavailable as EpochAuditUnavailable,
-    admit as epoch_admit,
-    audit as epoch_audit,
-    initialize as initialize_epoch,
-)
+from benchmarks.prototype_admission_audit_write_amplification import AuditUnavailable as StrictAuditUnavailable
+from benchmarks.prototype_admission_audit_write_amplification import admit as strict_admit
+from benchmarks.prototype_admission_audit_write_amplification import full_audit
+from benchmarks.prototype_admission_audit_write_amplification import initialize as initialize_strict
+from benchmarks.prototype_integrity_epoch_admission import AuditUnavailable as EpochAuditUnavailable
+from benchmarks.prototype_integrity_epoch_admission import admit as epoch_admit
+from benchmarks.prototype_integrity_epoch_admission import audit as epoch_audit
+from benchmarks.prototype_integrity_epoch_admission import initialize as initialize_epoch
 
 
 def _percentile(values: list[float], percentile: float) -> float:
