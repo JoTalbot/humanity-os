@@ -70,3 +70,30 @@ state-transition specification, property-based and mutation tests, replay from
 genesis and from authenticated semantic checkpoints, and benchmarks at realistic
 reservation cardinalities. Keep this code disconnected from runtime/admission
 paths until those gates are satisfied.
+
+## Anchored semantic checkpoint prototype
+
+`research_prototypes/quota_semantic_checkpoint.py` explores a deterministic
+snapshot format for a verified event prefix. It first runs the full semantic
+audit, then stores one canonical row per reservation:
+`[reservation_id, idempotency_key, scope, amount, state]`. Rows are sorted by
+reservation ID, and the snapshot includes a schema version, event sequence,
+chain digest, and SHA-256 digest of the canonical snapshot payload.
+
+The important security boundary is that the external trust anchor must bind
+**all three** values: event sequence, event-chain digest, and semantic
+`state_digest`. Binding only the sequence and chain digest is insufficient:
+an attacker could replace the reservation snapshot and recompute its unkeyed
+state digest without changing the event-chain digest. The validator therefore
+requires the externally retained `anchored_state_digest` and rejects a
+snapshot unless it matches exactly.
+
+This is deliberately not a complete fast-recovery implementation. Creating a
+checkpoint still requires replaying and auditing the full prefix. Validation
+checks snapshot structure, uniqueness, canonical ordering, content digest, and
+the externally anchored tuple; it does not authenticate the external anchor,
+prove that the anchor was stored independently, or replay a suffix from the
+restored state. The next prototype must add seeded suffix replay and prove
+equivalence with genesis replay across arbitrary page boundaries and crash
+points. A checkpoint whose three-part anchor is unavailable or mismatched must
+never be used to enable quota admission.
