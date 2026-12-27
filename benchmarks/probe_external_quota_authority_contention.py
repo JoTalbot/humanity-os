@@ -34,7 +34,7 @@ def _worker(
     attempts: int,
     amount: int,
     quota: int,
-    mode:
+    mode: str,
     barrier: Any,
     output: Any,
 ) -> None:
@@ -45,7 +45,11 @@ def _worker(
     try:
         barrier.wait(timeout=30)
         for index in range(attempts):
-            key = (\n                "shared-idempotency-key"\n                if mode == "shared"\n                else f"{worker_id}:{index}"\n            )
+            key = (
+                "shared-idempotency-key"
+                if mode == "shared"
+                else f"{worker_id}:{index}"
+            )
             started = time.perf_counter_ns()
             try:
                 authority.hold(key, "global", amount)
@@ -100,7 +104,16 @@ def run_scenario(
         processes = [
             context.Process(
                 target=_worker,
-                args=(\n                    str(database),\n                    worker_id,\n                    attempts_per_worker,\n                    amount,\n                    quota,\n                    mode,\n                    barrier,\n                    output,\n                ),
+                args=(
+                    str(database),
+                    worker_id,
+                    attempts_per_worker,
+                    amount,
+                    quota,
+                    mode,
+                    barrier,
+                    output,
+                ),
             )
             for worker_id in range(workers)
         ]
