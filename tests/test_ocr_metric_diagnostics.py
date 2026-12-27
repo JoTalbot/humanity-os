@@ -105,3 +105,15 @@ def test_language_tag_must_be_bounded_and_non_injectable(language):
         evaluate_page_diagnostics([
             {"language": language, "reference": "hello", "recognized": "hello"},
         ])
+
+
+def test_normalization_collapses_whitespace_and_applies_unicode_nfkc():
+    result = evaluate_page_diagnostics([
+        {
+            "language": "en",
+            "reference": "Ａlpha\\t\\nBeta",
+            "recognized": "alpha beta",
+        },
+    ])
+    assert result["overall"]["micro_cer"] == 0
+    assert result["overall"]["micro_wer"] == 0
