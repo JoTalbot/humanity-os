@@ -383,6 +383,7 @@ class SQLiteExpiryBucketAdmission:
                 SELECT expires_at, snapshots, rows, id_bytes
                 FROM {table}
                 WHERE scope=? AND expires_at > ? AND expires_at <= ?
+                ORDER BY expires_at
                 """,
                 (scope, now, latest_valid_expiry),
             ):
