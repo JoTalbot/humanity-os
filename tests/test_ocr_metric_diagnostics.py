@@ -111,7 +111,7 @@ def test_normalization_collapses_whitespace_and_applies_unicode_nfkc():
     result = evaluate_page_diagnostics([
         {
             "language": "en",
-            "reference": "Ａlpha\\t\\nBeta",
+            "reference": "Ａlpha\t\nBeta",
             "recognized": "alpha beta",
         },
     ])
