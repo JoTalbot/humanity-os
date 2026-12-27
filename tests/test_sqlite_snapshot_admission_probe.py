@@ -263,6 +263,34 @@ def test_contention_benchmark_uses_one_shared_quota_policy_and_reaps_workers():
     assert report["process_exit_codes"] == [0, 0]
     assert report["missing_worker_results"] == 0
 
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"workers": 0}, "invalid_workers"),
+        ({"workers": 33}, "invalid_workers"),
+        ({"workers": True}, "invalid_workers"),
+        ({"operations": 0}, "invalid_operations"),
+        ({"operations": 10_001}, "invalid_operations"),
+        ({"operations": True}, "invalid_operations"),
+        ({"timeout": float("nan")}, "invalid_timeout"),
+        ({"timeout": float("inf")}, "invalid_timeout"),
+        ({"timeout": 10**1000}, "invalid_timeout"),
+        ({"timeout": True}, "invalid_timeout"),
+        ({"journal_mode": "wal; DROP TABLE snapshot_admission_reservations"}, "invalid_journal_mode"),
+        ({"journal_mode": "memory"}, "invalid_journal_mode"),
+    ],
+)
+def test_contention_benchmark_rejects_invalid_direct_call_arguments(kwargs, message):
+    arguments = {
+        "workers": 1,
+        "operations": 1,
+        "timeout": 5.0,
+        "journal_mode": "delete",
+    }
+    arguments.update(kwargs)
+    with pytest.raises(ValueError, match=message):
+        run_benchmark(**arguments)
+
 
 @pytest.mark.parametrize("field", ["rows", "id_bytes"])
 def test_usage_reports_exact_totals_beyond_signed_sqlite_integer(tmp_path, field):
