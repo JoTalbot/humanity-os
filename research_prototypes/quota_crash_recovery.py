@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_GENESIS_DIGEST = "0" * 64
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,13 +33,20 @@ class RecoveryPlan:
     reason: str
 
 
+def _valid_position(sequence: int, digest: str) -> bool:
+    return (
+        type(sequence) is int
+        and sequence >= 0
+        and isinstance(digest, str)
+        and _HEX_DIGEST.fullmatch(digest) is not None
+        and (sequence != 0 or digest == _GENESIS_DIGEST)
+    )
+
+
 def _valid_snapshot(value: AnchorSnapshot) -> bool:
     return (
         isinstance(value, AnchorSnapshot)
-        and type(value.sequence) is int
-        and value.sequence >= 0
-        and isinstance(value.digest, str)
-        and _HEX_DIGEST.fullmatch(value.digest) is not None
+        and _valid_position(value.sequence, value.digest)
         and type(value.revision) is int
         and value.revision >= 0
     )
@@ -60,6 +68,8 @@ def plan_crash_recovery(
         raise ValueError("invalid local sequence")
     if not isinstance(local_digest, str) or not _HEX_DIGEST.fullmatch(local_digest):
         raise ValueError("invalid local digest")
+    if local_sequence == 0 and local_digest != _GENESIS_DIGEST:
+        raise ValueError("invalid local genesis position")
     if not _valid_snapshot(anchor):
         raise ValueError("invalid anchor snapshot")
 
