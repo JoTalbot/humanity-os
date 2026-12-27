@@ -163,3 +163,16 @@ def test_published_release_targets_the_validated_source_commit() -> None:
     )
     assert release_command in publish
 
+
+
+
+def test_release_triggers_match_the_source_identity_validation_contract() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    document = yaml.load(workflow, Loader=yaml.BaseLoader)
+
+    assert isinstance(document, dict)
+    triggers = document.get("on")
+    assert isinstance(triggers, dict)
+    assert set(triggers) == {"push", "workflow_dispatch"}
+    assert triggers["push"] == {"tags": ["v*"]}
+    assert "branches" not in triggers["push"]
