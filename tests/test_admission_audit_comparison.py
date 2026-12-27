@@ -7,7 +7,9 @@ import pytest
 
 from benchmarks import prototype_admission_audit_comparison as comparison
 from benchmarks.prototype_admission_audit_comparison import run_comparison
-from benchmarks.prototype_admission_audit_write_amplification import AuditUnavailable as StrictAuditUnavailable
+from benchmarks.prototype_admission_audit_write_amplification import (
+    AuditUnavailable as StrictAuditUnavailable,
+)
 from benchmarks.prototype_admission_audit_write_amplification import admit as strict_admit
 from benchmarks.prototype_admission_audit_write_amplification import full_audit
 from benchmarks.prototype_admission_audit_write_amplification import initialize as initialize_strict
