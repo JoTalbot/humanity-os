@@ -260,7 +260,7 @@ class SQLiteEventProjection:
                     raise ValueError("authority event sequence gap")
                 saw_new_event = True
                 existing = db.execute(
-                    "SELECT idempotency_key, scope, amount FROM reservations "
+                    "SELECT idempotency_key, scope, amount, state FROM reservations "
                     "WHERE reservation_id=?",
                     (event["reservation_id"],),
                 ).fetchone()
