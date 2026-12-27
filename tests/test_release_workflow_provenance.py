@@ -47,7 +47,7 @@ def test_release_validation_generates_provenance_for_both_distributions() -> Non
     assert len(step["uses"].split("@", 1)[1]) == 40, (
         "attestation action must be pinned to a full commit SHA"
     )
-    assert step.get("with", {}).get("subject-path") == "dist/*.whl\\ndist/*.tar.gz\\n"
+    assert step.get("with", {}).get("subject-path") == "dist/*.whl\ndist/*.tar.gz\n"
 
 
 def test_release_validation_uploads_the_attested_artifacts_from_this_run() -> None:
