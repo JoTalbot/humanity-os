@@ -232,9 +232,9 @@ evidence of equivalent security.
 Interpret results in this order: (1) admitted count and failures, (2) invariant
 and bypass behavior, (3) lock/retry behavior, then (4) latency and throughput.
 The runner counts retryable SQLite busy/locked errors separately from
-strict-generation re-audit retries, but does not yet expose terminal busy
-failures as a separate category. It also does not sample peak WAL growth or
-force/checkpoint WAL at controlled intervals;
-those remain measurement gaps. No benchmark numbers are asserted here because
+strict-generation re-audit retries and exposes terminal SQLite busy/locked
+failures as a separate failure category. It also does not sample peak WAL
+growth or force/checkpoint WAL at controlled intervals; those remain
+measurement gaps. No benchmark numbers are asserted here because
 the current execution environment has not run the repository tests or the
 experiment. Exact-head CI remains the authoritative validation gate.
