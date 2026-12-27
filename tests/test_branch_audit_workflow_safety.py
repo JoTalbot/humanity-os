@@ -164,3 +164,32 @@ def test_branch_audit_confirmation_is_required_and_passed_as_environment_data() 
         "untrusted dispatch input must not be interpolated into the script body"
     )
     assert 'os.environ["CONFIRM"] != "AUDIT_ONLY"' in script
+
+
+def test_branch_audit_job_has_a_short_finite_timeout() -> None:
+    jobs = _workflow().get("jobs")
+    assert isinstance(jobs, dict)
+    audit = jobs.get("audit")
+    assert isinstance(audit, dict)
+    timeout = audit.get("timeout-minutes")
+    assert isinstance(timeout, str) and timeout.isdecimal(), (
+        "manual branch inventory must have an explicit integer job timeout"
+    )
+    assert 1 <= int(timeout) <= 10, (
+        "read-only branch inventory must remain bounded to at most 10 minutes"
+    )
+
+
+def test_branch_audit_requests_are_queued_without_cancellation() -> None:
+    concurrency = _workflow().get("concurrency")
+    assert isinstance(concurrency, dict)
+    assert concurrency.get("group") == "${{ github.workflow }}", (
+        "manual inventory snapshots must share one workflow-scoped queue"
+    )
+    assert concurrency.get("queue") == "max", (
+        "pending audit requests must be preserved rather than superseded"
+    )
+    assert concurrency.get("cancel-in-progress") in (None, "false"), (
+        "a newer inventory request must not cancel an active audit"
+    )
+
