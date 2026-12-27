@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import pytest
+
+from research_prototypes.quota_crash_recovery import (
+    AnchorSnapshot,
+    PendingAdvance,
+    plan_crash_recovery,
+)
+
+
+GENESIS = AnchorSnapshot(0, "0" * 64, 0)
+PENDING = PendingAdvance("op-1", GENESIS, 1, "a" * 64)
+
+
+@pytest.mark.parametrize(
+    ("local_sequence", "local_digest", "action"),
+    [
+        (0, "0" * 64, "await_sqlite_commit"),
+        (1, "a" * 64, "finalize_anchor_cas"),
+        (1, "b" * 64, "fail_closed_pending_conflict"),
+        (2, "c" * 64, "finalize_then_reconcile_suffix"),
+    ],
+)
+def test_recovery_before_and_after_sqlite_commit(local_sequence, local_digest, action):
+    plan = plan_crash_recovery(
+        local_sequence=local_sequence,
+        local_digest=local_digest,
+        anchor=GENESIS,
+        pending=PENDING,
+    )
+    assert plan.action == action
+
+
+def test_lost_anchor_response_is_idempotently_recognized():
+    committed = AnchorSnapshot(1, "a" * 64, 1)
+    plan = plan_crash_recovery(
+        local_sequence=1,
+        local_digest="a" * 64,
+        anchor=committed,
+        pending=PENDING,
+    )
+    assert plan.action == "complete"
+
+
+def test_anchor_ahead_of_database_fails_closed():
+    committed = AnchorSnapshot(1, "a" * 64, 1)
+    plan = plan_crash_recovery(
+        local_sequence=0,
+        local_digest="0" * 64,
+        anchor=committed,
+        pending=PENDING,
+    )
+    assert plan.action == "fail_closed_rollback"
+
+
+def test_unprepared_suffix_is_never_promoted_automatically():
+    plan = plan_crash_recovery(
+        local_sequence=1,
+        local_digest="a" * 64,
+        anchor=GENESIS,
+        pending=None,
+    )
+    assert plan.action == "verify_provisional_suffix"
+
+
+def test_pending_prepare_cannot_override_a_competing_anchor_update():
+    competing = AnchorSnapshot(1, "b" * 64, 1)
+    plan = plan_crash_recovery(
+        local_sequence=1,
+        local_digest="a" * 64,
+        anchor=competing,
+        pending=PENDING,
+    )
+    assert plan.action == "fail_closed_pending_conflict"
+
+
+@pytest.mark.parametrize(
+    "snapshot",
+    [
+        AnchorSnapshot(True, "0" * 64, 0),
+        AnchorSnapshot(0, "0" * 64, True),
+        AnchorSnapshot(-1, "0" * 64, 0),
+    ],
+)
+def test_invalid_anchor_snapshots_are_rejected(snapshot):
+    with pytest.raises(ValueError, match="invalid anchor snapshot"):
+        plan_crash_recovery(
+            local_sequence=0,
+            local_digest="0" * 64,
+            anchor=snapshot,
+            pending=None,
+        )
