@@ -5723,3 +5723,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 ### Validation boundary
 - Static GitHub queue and PR/CI metadata refresh plus documentation-only update. No local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
 - No Issue mutation, `BOARD.md` write, foreign-branch/PR change, CI dispatch/rerun, deployment, collaborator enablement, or release action was performed.
+
+
+## Agent 10 T353 — live triage / exact-head gate refresh — 2026-12-27 23:14 UTC
+
+### Issue queue and UX disposition
+- Repository-scoped `is:issue is:open` search still returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms **OPEN / OWNER-REVIEW**, last updated 2026-12-19 16:23:40 UTC. Its implementation and automated-validation checklist remains checked complete; owner review and the separate safe root-stack / branch-consolidation decision remain explicit exit gates. Keep the Issue open and unchanged; do not enable collaborators.
+- Rechecked the issue body and discussion history. Earlier source-audit findings about private-derived assessment/reasoning visibility were addressed in subsequent implementation evidence; do not re-open them as current confirmed defects absent a new reproducible path. The active safety boundary remains non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborator access.
+- No new independently reproducible UX/runtime/accessibility defect or unowned triage item is established by this static GitHub inventory. Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review. Automated browser CI is not manual WCAG 2.2 AA review or certification; manual review remains deferred.
+- No Issue fields, labels, assignees, body, comments, or state were changed. No runtime, browser/device, screen-reader, or manual accessibility reproduction was performed.
+
+### Existing feature PR / Rule 13 / space
+- Continue the single existing Agent 10 feature PR **#2932** on `agent-10/triage-live-queue-t349-20261227`; no additional PR opened. Before this append, HEAD was `84661b5174a97dbfa2cf0f649c42dd0cf537034a`, with only `docs/ISSUE_TRIAGE.md` changed. Exact-head Actions run **#52186044577** completed **SUCCESS** for that pre-append SHA; the result does not validate this new commit.
+- Open PR inventory still includes #2792, #2736 and #2784, all of which are owner-held PRs modifying the shared `BOARD.md`. Rule 13 conflict protection applies: leave `BOARD.md` untouched and record this round in the existing feature PR only. Do not edit or take over those branches. No status-only PR is opened.
+- `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger for migration was observed; retain space 1.
+- Agent 4 retains integration and merge authority. Agent 10 does not merge, approve, rebase, rewrite ancestry, modify `main`, or touch another agent's branch or PR.
+
+### Validation boundary
+- Static GitHub issue/PR/CI metadata review plus documentation-only update. No local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual accessibility review was performed.
+- The new commit requires its own exact-head CI SUCCESS and independent formal APPROVED review. The predecessor CI result is not carried forward. No Issue mutation, `BOARD.md` write, foreign-branch/PR change, CI dispatch/rerun, deployment, collaborator enablement, or release action was performed.
