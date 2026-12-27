@@ -87,7 +87,7 @@ def validate_semantic_checkpoint(
 ) -> dict[str, Any]:
     """Validate snapshot integrity and exact binding to a trusted external anchor."""
     if not isinstance(checkpoint, Mapping):
-        raise ValueError("invalid semantic checkpoint")
+        raise TypeError("checkpoint must be a mapping")
     required = {
         "version",
         "sequence",
@@ -132,7 +132,7 @@ def validate_semantic_checkpoint(
 
     reservations = checkpoint["reservations"]
     if not isinstance(reservations, list):
-        raise ValueError("invalid semantic checkpoint reservations")
+        raise TypeError("checkpoint reservations must be a list")
     ids: set[str] = set()
     keys: set[str] = set()
     normalized: list[list[Any]] = []
