@@ -50,8 +50,8 @@ production system currently has this schema or behavior.
 - A failed admission rolls back without changing the reservation, shadow total,
   or generation.
 - The model does not defend against a privileged actor directly rewriting both
-  ledger copies and the generation/watermark. SQLite-local redundancy is not an
-  independent trust anchor.
+  ledger copies and the generation/watermark. SQLite-local redundancy is not
+  an independent trust anchor.
 - Wall-clock rollback is rejected relative to the audit timestamp; durable
   cross-process monotonic-clock policy is outside this prototype.
 
@@ -83,7 +83,6 @@ integration tests of production quota admission.
 Before adoption, benchmark the real schema with realistic reservation counts
 and concurrent readers/writers. Measure audit duration, p50/p95/p99 admission
 latency, SQLITE_BUSY rate, WAL growth/checkpoint behavior, and denial time.
-
 
 ## Candidate contract: what each alternative must prove
 
@@ -166,7 +165,6 @@ Do not select an integrity epoch merely because it benchmarks faster. First
 prove the mutation inventory and transaction coupling. Do not select a delta
 journal until its key custody and recovery/compaction protocol are specified.
 
-
 ## Integrity-epoch executable probe
 
 The follow-up probe in `benchmarks/prototype_integrity_epoch_admission.py`
@@ -194,7 +192,6 @@ The prototype is an executable contract model, not a throughput benchmark.
 The next measurement must compare it with strict-generation admission under
 identical concurrent workloads and include an adversarial direct-write case;
 report throughput only alongside the invariant and bypass-detection results.
-
 
 ## Comparative workload probe
 
@@ -237,6 +234,20 @@ The runner counts retryable SQLite busy/locked errors separately from
 strict-generation re-audit retries and exposes terminal SQLite busy/locked
 failures as a separate failure category. It also does not sample peak WAL
 growth or force/checkpoint WAL at controlled intervals; those remain
-measurement gaps. No benchmark numbers are asserted here because
-the current execution environment has not run the repository tests or the
+measurement gaps. No benchmark numbers are asserted here because the
+current execution environment has not run the repository tests or the
 experiment. Exact-head CI remains the authoritative validation gate.
+
+## Integer-capacity boundary follow-up
+
+The strict-generation model now rejects amounts and audit-age limits outside
+SQLite's signed 64-bit integer domain before opening the write transaction.
+Within the transaction it checks both the generation counter and shadow usage
+before inserting a reservation. If either increment would overflow, admission
+fails closed with `ledger_capacity_exceeded` and leaves the reservation,
+aggregate, and generation unchanged.
+
+The regression cases exercise the maximum representable amount, a shadow
+aggregate at the integer ceiling, and a generation counter at the ceiling.
+These are model-level arithmetic boundaries; they do not replace checks against
+the production schema's actual constraints or SQLite's aggregate behavior.
