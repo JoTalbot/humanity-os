@@ -110,7 +110,7 @@ def _run_design(
     def worker(worker_id: int, store: object) -> dict[str, object]:
         reserve_ms: list[float] = []
         release_ms: list[float] = []
-        outcomes = {"reserved": 0, "released": 0, "reserve_busy": 0, "release_busy": 0, "errors": 0}
+        outcomes = {"reserved": 0, "released": 0, "reserve_busy": 0, "release_busy": 0, "reserve_errors": 0, "release_errors": 0}
         barrier.wait()
         for operation in range(operations):
             started = time.perf_counter()
@@ -125,7 +125,7 @@ def _run_design(
                 reserve_ms.append((time.perf_counter() - started) * 1000)
                 outcomes["reserved"] += 1
             except sqlite3.OperationalError as exc:
-                outcomes["busy" if _is_busy(exc) else "errors"] += 1
+                outcomes["reserve_busy" if _is_busy(exc) else "reserve_errors"] += 1
                 continue
             except Exception:
                 outcomes["errors"] += 1
@@ -140,10 +140,10 @@ def _run_design(
                     outcomes["errors"] += 1
             except sqlite3.OperationalError as exc:
                 outstanding.append(reservation.token)
-                outcomes["busy" if _is_busy(exc) else "errors"] += 1
+                outcomes["release_busy" if _is_busy(exc) else "release_errors"] += 1
             except Exception:
                 outstanding.append(reservation.token)
-                outcomes["errors"] += 1
+                outcomes["release_errors"] += 1
         return {
             "reserve_ms": reserve_ms,
             "release_ms": release_ms,
@@ -159,7 +159,7 @@ def _run_design(
     release_samples = [v for result in worker_results for v in result["release_ms"]]
     totals = {
         key: sum(result["outcomes"][key] for result in worker_results)
-        for key in ("reserved", "released", "reserve_busy", "release_busy", "errors")
+        for key in ("reserved", "released", "reserve_busy", "release_busy", "reserve_errors", "release_errors")
     }
     wal_bytes = Path(str(database) + "-wal").stat().st_size if journal_mode == "WAL" and Path(str(database) + "-wal").exists() else 0
     checkpoint_during_reader = _checkpoint(database) if journal_mode == "WAL" else None
@@ -229,11 +229,19 @@ def run_case(*, workers: int = 4, operations: int = 10, timeout: float = 0.05) -
                         timeout=normalized_timeout,
                     )
                 )
+    for item in results:
+        item["outcomes"]["attempts"] = item["attempts"]
+        item["outcomes"]["errors"] = item["outcomes"]["reserve_errors"] + item["outcomes"]["release_errors"]
     passed = all(
         item["accounting_empty_after_cleanup"]
         and item["cleanup_errors"] == 0
         and item["outcomes"]["errors"] == 0
-        and item["outcomes"]["attempts"] == item["outcomes"]["reserved"] + item["outcomes"]["reserve_busy"]\n        and item["outcomes"]["reserved"] == item["outcomes"]["released"] + item["outcomes"]["release_busy"]
+        and item["outcomes"]["attempts"] == (
+            item["outcomes"]["reserved"] + item["outcomes"]["reserve_busy"] + item["outcomes"]["reserve_errors"]
+        )
+        and item["outcomes"]["reserved"] == (
+            item["outcomes"]["released"] + item["outcomes"]["release_busy"] + item["outcomes"]["release_errors"]
+        )
         for item in results
     )
     return {
