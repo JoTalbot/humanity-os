@@ -11,6 +11,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 
 MAX_SAMPLES = 5_000
+MAX_LANGUAGES = 64
 DEFAULT_BINS = 10
 _WILSON_Z_95 = 1.959963984540054
 
@@ -118,6 +119,10 @@ def evaluate_confidence_calibration(
         if not isinstance(sample, Mapping):
             raise TypeError("Each OCR calibration sample must be a mapping")
         language, confidence, correct = _validate_sample(sample)
+        if language not in grouped and len(grouped) >= MAX_LANGUAGES:
+            raise ValueError(
+                f"OCR calibration is limited to {MAX_LANGUAGES} distinct languages"
+            )
         normalized.append((language, confidence, correct))
         grouped[language].append((confidence, correct))
 
