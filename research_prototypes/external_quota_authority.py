@@ -290,9 +290,27 @@ class QuotaCoordinator:
             # rebuildable projection before acknowledging the idempotent result.
             self.projection.apply(current)
             return current
-        pending = self.authority.transition(
-            reservation_id, "committed", "release_pending"
-        )
+        if current["state"] == "committed":
+            try:
+                pending = self.authority.transition(
+                    reservation_id, "committed", "release_pending"
+                )
+            except ValueError:
+                # Another releaser may have advanced the authority after our
+                # initial read. Re-read durable state before rejecting a retry.
+                current = self.authority.get(reservation_id)
+                if current is None:
+                    raise KeyError(reservation_id)
+                if current["state"] == "released":
+                    self.projection.apply(current)
+                    return current
+                if current["state"] != "release_pending":
+                    raise
+                pending = current
+        elif current["state"] == "release_pending":
+            pending = current
+        else:
+            raise ValueError(f"cannot release reservation in state {current['state']}")
         self.failpoint("after_release_pending")
         self.projection.apply(pending)
         self.failpoint("after_release_projection")

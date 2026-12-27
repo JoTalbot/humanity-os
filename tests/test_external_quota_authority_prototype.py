@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Lock
+
 import pytest
 
 from research_prototypes.external_quota_authority import (
@@ -144,3 +147,34 @@ def test_stale_projection_replay_cannot_regress_authority_state(tmp_path):
     current = projection.get(released["reservation_id"])
     assert current["state"] == "released"
     assert current["authority_sequence"] == released["sequence"]
+
+
+
+def test_concurrent_release_retries_converge_on_one_terminal_state(tmp_path):
+    authority, projection, coordinator = setup(tmp_path)
+    reservation = coordinator.admit("concurrent-release", "global", 6)
+    reservation_id = reservation["reservation_id"]
+
+    original_get = authority.get
+    first_reads = 0
+    read_lock = Lock()
+    both_read_committed = Barrier(2)
+
+    def synchronized_get(identifier):
+        nonlocal first_reads
+        with read_lock:
+            first_reads += 1
+            wait_for_peer = first_reads <= 2
+        if wait_for_peer:
+            both_read_committed.wait(timeout=5)
+        return original_get(identifier)
+
+    authority.get = synchronized_get
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(coordinator.release, [reservation_id] * 2))
+
+    assert [result["state"] for result in results] == ["released", "released"]
+    assert authority.used("global") == 0
+    projected = projection.get(reservation_id)
+    assert projected["state"] == "released"
+    assert projected["authority_sequence"] == results[0]["sequence"]
