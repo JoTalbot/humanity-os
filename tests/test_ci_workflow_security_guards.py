@@ -470,11 +470,11 @@ def test_ci_workflow_permissions_are_explicit_and_read_only() -> None:
     assert _permissions_are_read_only(workflow)
 
     elevated = workflow.replace(
-        "permissions:\\n  contents: read",
-        "permissions:\\n  contents: write",
+        "permissions:\n  contents: read",
+        "permissions:\n  contents: write",
         1,
     )
     assert not _permissions_are_read_only(elevated)
 
-    missing = workflow.replace("permissions:\\n  contents: read\\n\\n", "", 1)
+    missing = workflow.replace("permissions:\n  contents: read\n\n", "", 1)
     assert not _permissions_are_read_only(missing)
