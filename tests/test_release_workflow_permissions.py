@@ -1,5 +1,6 @@
 """Regression tests for least-privilege GitHub Release publication."""
 
+import re
 from pathlib import Path
 
 import yaml
@@ -27,8 +28,8 @@ def _workflow_permissions(workflow: str) -> dict[str, str]:
 
 
 def _job_block(workflow: str, job_name: str) -> str:
-    match = __import__("re").search(
-        rf"(?ms)^  {__import__('re').escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
+    match = re.search(
+        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
         workflow,
     )
     assert match is not None, f"release workflow is missing the {job_name!r} job"
@@ -36,7 +37,6 @@ def _job_block(workflow: str, job_name: str) -> str:
 
 
 def _job_permissions(job: str) -> dict[str, str]:
-    re = __import__("re")
     match = re.search(
         r"(?ms)^    permissions:\n((?:^      [a-z-]+: [a-z]+\n)+)",
         job,
