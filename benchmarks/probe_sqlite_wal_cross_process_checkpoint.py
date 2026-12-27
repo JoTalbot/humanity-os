@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -19,7 +20,7 @@ def hold_reader(database: Path, ready_file: Path, release_file: Path) -> int:
         cursor = connection.execute("SELECT value FROM marker")
         value = str(cursor.fetchone()[0])
         ready_file.write_text(
-            json.dumps({"pid": __import__("os").getpid(), "snapshot": value}),
+            json.dumps({"pid": os.getpid(), "snapshot": value}),
             encoding="utf-8",
         )
         deadline = time.monotonic() + 15
@@ -137,7 +138,9 @@ def main() -> int:
     args = parser.parse_args()
     if args.hold_reader:
         if not args.database or not args.ready_file or not args.release_file:
-            parser.error("--hold-reader requires database, ready_file, and release_file")
+            parser.error(
+                "--hold-reader requires database, ready_file, and release_file"
+            )
         return hold_reader(
             Path(args.database), Path(args.ready_file), Path(args.release_file)
         )
