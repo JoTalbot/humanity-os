@@ -122,3 +122,46 @@ a privileged writer. A production design must choose an independently protected
 monotonic anchor service and specify the crash/reconciliation protocol for the
 SQLite-commit/external-anchor gap before relying on the chain for admission or
 recovery.
+
+
+## Crash-consistency recovery planner
+
+`research_prototypes/quota_crash_recovery.py` models the recovery decision
+for a two-step protocol with a durable, authenticated prepare record held by
+the independent anchor service. It is deliberately a pure planner: it performs
+no SQLite writes and no network calls. The prepare record binds an operation ID,
+the expected anchor snapshot, and the target sequence/digest.
+
+The intended ordering is:
+
+1. Persist an authenticated prepare intent in the independent anchor service.
+2. Commit the event and its hash-chain position in one SQLite transaction.
+3. Advance the external anchor with CAS from the exact prepared snapshot.
+4. Acknowledge the operation; retries use the same operation ID and target.
+
+Recovery decisions exercised by `tests/test_quota_crash_recovery.py`:
+
+| Crash/recovery observation | Planner action |
+| --- | --- |
+| Prepare durable, SQLite target absent | Wait; do not advance anchor |
+| SQLite target durable, anchor still at prepared snapshot | Finalize anchor CAS |
+| Anchor CAS succeeded, response lost | Recognize exact committed target idempotently |
+| Anchor ahead of local database | Fail closed; investigate restore/rollback |
+| Local target digest differs from prepared digest | Fail closed as conflict |
+| Unprepared local suffix | Verify as provisional; never auto-promote |
+| Anchor changed since prepare | Fail closed for explicit reconciliation |
+
+This protocol narrows the ambiguity but does not eliminate distributed failure:
+the prepare service must durably authenticate intents, enforce one-use operation
+IDs, retain monotonic revisions, and define expiry/recovery for abandoned intents.
+A process crash after prepare but before SQLite commit leaves an intent to abort
+or safely retry; it must not move the anchor. A crash after SQLite commit but
+before CAS leaves a recoverable prepared target. A crash after CAS but before
+acknowledgement is handled by exact-target idempotency.
+
+The model assumes SQLite's configured durability guarantees actually hold for
+the deployment's filesystem and storage stack. It does not prove power-loss
+durability, test WAL checkpoint behavior, authenticate event contents, or
+protect against a compromised anchor operator. Production adoption still needs
+process-kill/power-loss integration tests, storage-specific durability tests,
+and a documented restore procedure. It remains research-only.
