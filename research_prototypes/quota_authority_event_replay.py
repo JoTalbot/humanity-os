@@ -7,9 +7,9 @@ This is a single-host SQLite model, not a distributed replication protocol.
 """
 from __future__ import annotations
 
+import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-import sqlite3
 from typing import Any
 
 
@@ -206,6 +206,7 @@ class SQLiteEventProjection:
                 "VALUES ('last_sequence', 0)"
             )
 
+    @contextmanager
     def _transaction(self):
         db = _connect(self.path)
         try:
