@@ -85,19 +85,27 @@ def _seed_bucket_database(database: Path, reservations: int, now: int) -> None:
                 for index in range(reservations)
             ),
         )
-        connection.executemany(
-            """
-            INSERT INTO snapshot_quota_buckets
-                (scope, expires_at, snapshots, rows, id_bytes)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            [
-                ("g", now + 600, reservations, reservations,
-                 reservations * _ID_BYTES_PER_RESERVATION),
-                ("p:" + _PRINCIPAL, now + 600, reservations, reservations,
-                 reservations * _ID_BYTES_PER_RESERVATION),
-            ],
-        )
+        bucket_rows = [
+            ("g", now + 600, reservations, reservations,
+             reservations * _ID_BYTES_PER_RESERVATION),
+            ("p:" + _PRINCIPAL, now + 600, reservations, reservations,
+             reservations * _ID_BYTES_PER_RESERVATION),
+        ]
+        # The admission prototype verifies the primary ledger against an
+        # independently maintained guard ledger on every bounded read. Seed
+        # both copies so the benchmark starts from a valid, equivalent state.
+        for table in (
+            "snapshot_quota_buckets",
+            "snapshot_quota_bucket_guards",
+        ):
+            connection.executemany(
+                f"""
+                INSERT INTO {table}
+                    (scope, expires_at, snapshots, rows, id_bytes)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                bucket_rows,
+            )
         connection.execute(
             "INSERT INTO snapshot_bucket_clock (singleton, last_now) VALUES (1, ?)",
             (now,),
@@ -134,6 +142,9 @@ def run_case(reservations: int, repeats: int) -> dict[str, object]:
         bucket_store = SQLiteExpiryBucketAdmission(bucket_path, bucket_limits)
         _seed_scan_database(scan_path, reservations, now)
         _seed_bucket_database(bucket_path, reservations, now)
+        # Fail before timing if the preseeded source and both aggregate copies
+        # are not an exact representation of the same active reservations.
+        bucket_store.audit_consistency()
 
         scan_samples = _measure_reserve(scan_store, now, repeats)
         bucket_samples = _measure_reserve(bucket_store, now, repeats)
