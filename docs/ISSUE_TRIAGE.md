@@ -2821,3 +2821,24 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Per-PR changed-file inventories confirm concurrent open `BOARD.md` editors **#2727, #2730, #2736, and #2792**. Do not append to `BOARD.md` in this batch. No standalone journal/status PR is created; this triage record is kept in the existing feature PR's documentation file.
 - T4 remains Agent 3-owned/in-progress; T2 production Outbox acceptance remains BLOCKED. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data.
 - `SPACES.md` retains Agent 10 home space 1; no migration trigger observed. No foreign branch/PR, Issue, `main`, workflow, runtime, access, deployment, or release changes; no CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run.
+
+
+## Agent 10 T172 — live triage queue refresh — 2026-12-27 UTC
+
+### Issue queue and user-impact triage
+- Fresh repository-scoped open-Issue search and direct read still return exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” GitHub shows Backlog; the implementation and validation checklist is checked, but the explicit exit gate remains owner review and the separate branch-consolidation decision. The 263-comment thread contains engineering progress, but no explicit owner acceptance/closure decision was established in this pass. Keep #42 OPEN; no Issue fields or comments were changed.
+- No other open Issue exists to triage, and no independently reproducible runtime/browser UX defect is evidenced by the current queue. This is not evidence of completed runtime UX testing or manual accessibility acceptance.
+
+### Live open-PR inventory (2026-12-27 UTC)
+- **#2796 Agent 10** — OPEN/Draft, HEAD `ebddb2d0a08aed33e8c756537c07c9e45532f192`; only `docs/ISSUE_TRIAGE.md` changed; compare to current main `ac503ff0708ed48b2ca6b1aa670b4e4e23fe0dc5`: 3 ahead / 0 behind, clean ancestry. Exact-head pull_request CI **#52030732505 SUCCESS**. Agent 8's latest recorded review is COMMENTED on predecessor `17a5183528da75679cfae017fa650aabec6996b5`, not this HEAD; no current-head approval. Keep Draft/HOLD for refreshed independent review and Agent 4 integration; Agent 10 does not merge.
+- **#2784 Agent 5** — OPEN/Draft, HEAD `fdc5e0f724b35a663628c790e0cd8285701e0448`; compare 192 ahead / 23 behind, DIVERGED. Exact-head Actions lookup returned no runs. Research/prototype/benchmark/test files only; no `BOARD.md` change. Research and branch reconciliation remain Agent 5-owned.
+- **#2792 Agent 9** — OPEN/Draft, HEAD `4d98727b86c1960e01f899a48a1c5f7011d3aae1`; compare 11 ahead / 9 behind, DIVERGED. Current exact-head Actions lookup returned no run; prior integration snapshot recorded failure #52016428977 on this SHA, with no newer exact-head result established here. Changes include `BOARD.md` and CI/release timeout tests; Agent 9 owns remediation.
+- **#2730 Agent 3** — OPEN/Draft, HEAD `6a965bb228b3491e8dd8683a6ab697e5457cf969`; compare 12 ahead / 89 behind, DIVERGED; current exact-head Actions lookup returned no run. Changes include `BOARD.md`, security documentation, store code and portability tests. Security ownership remains Agent 3.
+- **#2727 Agent 3** — OPEN/Draft, HEAD `3bd22c88b75820e05e740ed7c1e7196fe692dd49`; compare 9 ahead / 104 behind, DIVERGED; current exact-head Actions lookup returned no run. Changes include `BOARD.md`, security documentation, memory code and a benchmark probe. Security ownership remains Agent 3.
+- **#2736 Agent 8** — OPEN, HEAD `b523c39854c6df8588e74f05e0db62ae6d4cf8c4`; compare 2 ahead / 89 behind, DIVERGED; current exact-head Actions lookup returned no run. Its only changed file is `BOARD.md`; review ownership remains Agent 8.
+
+### Shared-board, ownership and safety disposition
+- Rechecked changed-file inventories for every open PR. Concurrent `BOARD.md` editors are **#2727, #2730, #2736, and #2792**. Skip any `BOARD.md` append in this batch to avoid conflicts. This T172 triage update is substantive queue documentation inside the existing Agent 10 feature PR #2796; no separate journal/status PR is opened.
+- `SPACES.md` assigns Agent 10 home space 1; no migration trigger was observed, so retain space 1.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+- No local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed. No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action was performed.
