@@ -194,6 +194,23 @@ class SQLiteExpiryBucketAdmission:
             )
 
     @staticmethod
+    def _validate_persisted_expiry(
+        connection: sqlite3.Connection, expires_at: int
+    ) -> None:
+        clock = connection.execute(
+            "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
+        ).fetchone()
+        if clock is None:
+            raise ValueError("corrupt_bucket_ledger")
+        last_now = clock["last_now"]
+        if (
+            type(last_now) is not int or last_now < 0
+            or expires_at <= last_now
+            or expires_at - last_now > MAX_TTL_SECONDS
+        ):
+            raise ValueError("corrupt_bucket_ledger")
+
+    @staticmethod
     def _scope(principal_id: str) -> str:
         # Prefixing prevents a principal identifier from colliding with global.
         return "p:" + principal_id
@@ -422,6 +439,7 @@ class SQLiteExpiryBucketAdmission:
                     or type(expires_at) is not int or expires_at < 0
                 ):
                     raise ValueError("corrupt_bucket_ledger")
+                self._validate_persisted_expiry(connection, expires_at)
                 scopes = (GLOBAL_SCOPE, self._scope(principal_id))
                 # Validate both aggregate rows before mutating either one.
                 # CHECK-bypassed negative/text counters or an aggregate smaller
@@ -515,6 +533,7 @@ class SQLiteExpiryBucketAdmission:
                         or type(expires_at) is not int or expires_at < 0
                     ):
                         raise ValueError("corrupt_bucket_ledger")
+                    self._validate_persisted_expiry(connection, expires_at)
                     reservation_count += 1
                     for scope in (GLOBAL_SCOPE, self._scope(principal_id)):
                         totals = expected.setdefault((scope, expires_at), [0, 0, 0])
