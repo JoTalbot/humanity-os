@@ -93,7 +93,7 @@ def evaluate_page_diagnostics(
         page = {
             "page_index": index,
             "language": language.strip().lower(),
-            **_page_metrics(_normalize(reference), _normalize(recognized)),
+            **_page_metrics(normalized_reference, normalized_recognized),
         }
         pages.append(page)
         languages[page["language"]].append(page)
