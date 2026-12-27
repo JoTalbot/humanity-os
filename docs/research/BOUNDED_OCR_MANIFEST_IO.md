@@ -10,22 +10,24 @@ The current `src/humanity_os/ocr_evaluation.py` checks the size of each text sam
 
 - Manifest input is capped at 1,000,000 bytes.
 - Each reference/recognized file is capped at 100,000 bytes.
-- The combined sample-file payload is capped at 2,000,000 bytes.
+- The combined sample-file payload is capped at 2,000,000 bytes; the remaining aggregate budget is applied to the next read itself, not only checked afterward.
 - Reads request at most limit + 1 bytes, so file growth after a metadata check cannot bypass the byte cap.
-- UTF-8 decoding, JSON shape, sample count, and resolved path containment are validated before returning sample text.
+- Sample files are opened component-by-component relative to a pinned directory descriptor, with `O_NOFOLLOW` on each component. This rejects final and intermediate symlinks and avoids the resolve/stat/open race.
+- Final descriptors are checked with `fstat` for regular-file type; `O_NONBLOCK` prevents a raced FIFO replacement from hanging the reader.
+- UTF-8 decoding, JSON shape, sample count, and path containment are validated before returning sample text. Deeply nested JSON recursion failures are converted to a controlled validation error.
 
-The prototype is deliberately separate from production code. Its aggregate cap counts bytes read, not Python object overhead or decoded string expansion. The path-containment check is not a complete defense against hostile concurrent directory/symlink replacement; a production design exposed to concurrent untrusted filesystem mutation should use directory-descriptor-relative opens (for example, `openat` with a carefully validated component walk) and define symlink policy.
+This is a POSIX-oriented research prototype: it fails closed when directory-relative opens, `O_NOFOLLOW`, or `O_DIRECTORY` are unavailable. The manifest file itself is opened by its supplied path; the hardened descriptor walk applies to referenced sample files. Aggregate limits count bytes read, not Python object overhead or decoded string expansion.
 
 ## Regression matrix
 
-The focused tests cover valid input, oversized manifest, oversized individual file, aggregate sample-byte overflow, path traversal, and invalid UTF-8. They are intended to validate the prototype contract, not claim production OCR security acceptance.
+The focused tests cover valid input, oversized manifest, oversized individual file, aggregate budget exhaustion during the read, path traversal, invalid UTF-8, final/intermediate symlink rejection, and non-regular FIFO rejection without blocking. They validate the prototype contract, not production OCR security acceptance.
 
 ## Production decision gates
 
 1. Decide whether the CLI's threat model includes untrusted local manifests or only owner-controlled files.
 2. If input caps are adopted, enforce them during reads rather than relying on `stat()`.
 3. Preserve the existing 100-sample and normalized-character limits; byte limits complement rather than replace semantic limits.
-4. Define whether symlinks are allowed and whether concurrent filesystem mutation is in scope.
+4. Define whether symlinks are allowed, whether concurrent filesystem mutation is in scope, and whether POSIX-only hardening is acceptable for supported platforms.
 5. Run repository Ruff and exact-head CI before considering any production change.
 
 ## Scope
