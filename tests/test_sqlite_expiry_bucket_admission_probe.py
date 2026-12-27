@@ -551,6 +551,48 @@ def test_release_preserves_malformed_reservation_fields(
         ).fetchone() == (1, 2, 20)
 
 
+def test_release_and_audit_reject_coherent_out_of_domain_expiry(tmp_path):
+    database = tmp_path / "out-of-domain-expiry.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store)
+    invalid_expiry = 100 + MAX_TTL_SECONDS + 1
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE snapshot_bucket_reservations SET expires_at=? WHERE token=?",
+            (invalid_expiry, reservation.token),
+        )
+        connection.execute(
+            "UPDATE snapshot_quota_buckets SET expires_at=? WHERE expires_at=?",
+            (invalid_expiry, reservation.expires_at),
+        )
+        before_reservations = connection.execute(
+            "SELECT token, principal_id, rows, id_bytes, expires_at "
+            "FROM snapshot_bucket_reservations"
+        ).fetchall()
+        before_buckets = connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope"
+        ).fetchall()
+
+    # Both ledgers agree with one another, but the reservation exceeds the
+    # maximum TTL relative to the persisted logical clock.
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.release(reservation.token)
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.audit_consistency()
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT token, principal_id, rows, id_bytes, expires_at "
+            "FROM snapshot_bucket_reservations"
+        ).fetchall() == before_reservations
+        assert connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope"
+        ).fetchall() == before_buckets
+
+
 def test_consistency_audit_rejects_nul_principal_without_mutation(tmp_path):
     database = tmp_path / "audit-nul-principal.sqlite3"
     store = SQLiteExpiryBucketAdmission(database, limits())
