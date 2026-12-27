@@ -199,6 +199,10 @@ def replay_semantic_suffix(
     except ValueError as exc:
         raise ValueError("final_chain_digest must be a SHA-256 hex digest") from exc
 
+    suffix = list(suffix_events)
+    if not suffix and final_chain_digest.lower() != anchored_chain_digest.lower():
+        raise ValueError("empty suffix cannot change the chain digest")
+
     reservations: dict[str, tuple[str, str, int, str]] = {
         row[0]: (row[1], row[2], row[3], row[4])
         for row in payload["reservations"]
@@ -206,7 +210,7 @@ def replay_semantic_suffix(
     owners = {key: reservation_id for reservation_id, (key, _, _, _) in reservations.items()}
     expected_sequence = anchored_sequence + 1
 
-    for event in suffix_events:
+    for event in suffix:
         if not isinstance(event, Mapping) or set(event) != _EVENT_FIELDS:
             raise ValueError("invalid semantic event fields")
         sequence = event["sequence"]
