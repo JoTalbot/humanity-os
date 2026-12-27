@@ -303,6 +303,31 @@ def test_usage_fails_closed_on_non_integer_expiry_bucket(tmp_path):
         store.usage(now=100)
 
 
+def test_hot_path_rejects_expiry_outside_bounded_ttl_domain(tmp_path):
+    database = tmp_path / "out-of-domain-expiry.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reserve(store, now=100, ttl=60)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            INSERT INTO snapshot_quota_buckets
+                (scope, expires_at, snapshots, rows, id_bytes)
+            VALUES ('g', 1001, 1, 1, 1)
+            """
+        )
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.usage(now=100)
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.reserve("bob", rows=1, id_bytes=1, now=101, expires_at=161)
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
+        ).fetchone()[0] == 100
+
+
 def test_usage_fails_closed_on_zero_snapshot_bucket(tmp_path):
     database = tmp_path / "zero-snapshot.sqlite3"
     store = SQLiteExpiryBucketAdmission(database, limits())
