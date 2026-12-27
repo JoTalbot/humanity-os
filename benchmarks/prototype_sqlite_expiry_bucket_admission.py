@@ -231,6 +231,58 @@ class SQLiteExpiryBucketAdmission:
         if malformed_reservation is not None:
             raise ValueError("corrupt_bucket_ledger")
 
+        # Expiry cleanup already visits the expired reservation range. Before
+        # deleting either ledger, compare exact Python-integer aggregates for
+        # that range with the due bucket rows. This catches a bucket whose key
+        # was moved earlier than its still-live reservation (which would
+        # otherwise erase quota usage) without scanning live reservations.
+        expected: dict[tuple[str, int], list[int]] = {}
+        for reservation in connection.execute(
+            """
+            SELECT principal_id, rows, id_bytes, expires_at
+            FROM snapshot_bucket_reservations
+            WHERE expires_at <= ?
+            ORDER BY expires_at, principal_id
+            """,
+            (now,),
+        ):
+            principal_id = reservation["principal_id"]
+            expires_at = reservation["expires_at"]
+            rows = reservation["rows"]
+            id_bytes = reservation["id_bytes"]
+            for scope in (GLOBAL_SCOPE, SQLiteExpiryBucketAdmission._scope(principal_id)):
+                totals = expected.setdefault((scope, expires_at), [0, 0, 0])
+                totals[0] += 1
+                totals[1] += rows
+                totals[2] += id_bytes
+
+        actual: dict[tuple[str, int], list[int]] = {}
+        for bucket in connection.execute(
+            """
+            SELECT scope, expires_at, snapshots, rows, id_bytes
+            FROM snapshot_quota_buckets
+            WHERE expires_at <= ?
+            """,
+            (now,),
+        ):
+            scope = bucket["scope"]
+            expires_at = bucket["expires_at"]
+            values = (bucket["snapshots"], bucket["rows"], bucket["id_bytes"])
+            if (
+                type(scope) is not str or not scope
+                or type(expires_at) is not int or expires_at < 0
+                or any(type(value) is not int or value < 0 for value in values)
+                or values[0] == 0
+            ):
+                raise ValueError("corrupt_bucket_ledger")
+            key = (scope, expires_at)
+            if key in actual:
+                raise ValueError("corrupt_bucket_ledger")
+            actual[key] = list(values)
+
+        if actual != expected:
+            raise ValueError("corrupt_bucket_ledger")
+
         connection.execute(
             "DELETE FROM snapshot_bucket_reservations WHERE expires_at <= ?", (now,)
         )
