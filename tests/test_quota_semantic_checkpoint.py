@@ -59,6 +59,7 @@ def test_checkpoint_binds_full_semantic_state_to_external_anchor() -> None:
         checkpoint,
         anchored_sequence=3,
         anchored_chain_digest="a" * 64,
+        anchored_state_digest=checkpoint["state_digest"],
     )
 
     assert restored["sequence"] == 3
@@ -80,6 +81,7 @@ def test_checkpoint_rejects_anchor_mismatch(sequence: int, digest: str) -> None:
             checkpoint,
             anchored_sequence=sequence,
             anchored_chain_digest=digest,
+            anchored_state_digest=checkpoint["state_digest"],
         )
 
 
@@ -93,6 +95,7 @@ def test_checkpoint_rejects_state_tampering() -> None:
             tampered,
             anchored_sequence=3,
             anchored_chain_digest="a" * 64,
+            anchored_state_digest=checkpoint["state_digest"],
         )
 
 
