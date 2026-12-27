@@ -118,3 +118,45 @@ def test_branch_audit_script_rejects_http_write_method_overrides() -> None:
         assert re.search(pattern, script, flags=re.IGNORECASE) is None, (
             f"read-only branch audit must not issue HTTP mutations: {pattern}"
         )
+
+def test_branch_audit_confirmation_is_required_and_passed_as_environment_data() -> None:
+    """Treat the manual confirmation as data, never interpolate it into shell code."""
+    workflow = _workflow()
+    triggers = workflow.get("on")
+    assert isinstance(triggers, dict)
+    dispatch = triggers.get("workflow_dispatch")
+    assert isinstance(dispatch, dict)
+    inputs = dispatch.get("inputs")
+    assert isinstance(inputs, dict)
+    confirm = inputs.get("confirm")
+    assert isinstance(confirm, dict)
+    assert confirm.get("required") == "true"
+    assert confirm.get("type") == "string"
+
+    jobs = workflow.get("jobs")
+    assert isinstance(jobs, dict)
+    audit = jobs.get("audit")
+    assert isinstance(audit, dict)
+    steps = audit.get("steps")
+    assert isinstance(steps, list)
+    step = next(
+        (
+            item
+            for item in steps
+            if isinstance(item, dict)
+            and item.get("name")
+            == "List merged branch candidates without changing refs"
+        ),
+        None,
+    )
+    assert isinstance(step, dict)
+    environment = step.get("env")
+    assert isinstance(environment, dict)
+    assert environment.get("CONFIRM") == "${{ inputs.confirm }}"
+
+    script = step.get("run")
+    assert isinstance(script, str)
+    assert "${{ inputs.confirm }}" not in script, (
+        "untrusted dispatch input must not be interpolated into the script body"
+    )
+    assert 'os.environ["CONFIRM"] != "AUDIT_ONLY"' in script
