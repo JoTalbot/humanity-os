@@ -1,6 +1,5 @@
 """Subprocess crash/reopen probes for TTL-bucket SQLite transactions."""
 
-import os
 import sqlite3
 import subprocess
 import sys
@@ -50,7 +49,6 @@ def crash_worker(database, operation, token=""):
     script = textwrap.dedent(
         """
         import os
-        import sqlite3
         import sys
 
         from benchmarks.prototype_sqlite_expiry_bucket_admission import (
@@ -123,9 +121,8 @@ def test_process_death_mid_transaction_recovers_atomic_ledger(
             """
         )
 
-    result = crash_worker(
-        database, operation, reservation.token if reservation is not None else ""
-    )
+    token = reservation.token if reservation is not None else ""
+    result = crash_worker(database, operation, token)
     assert result.returncode == 73, result.stderr
 
     # Reopening through a fresh connection must expose the complete pre-crash
