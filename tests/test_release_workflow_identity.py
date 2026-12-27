@@ -48,3 +48,22 @@ def test_release_identity_validation_precedes_dependency_install_and_upload() ->
     upload_position = workflow.index("- name: Upload validated release distributions")
 
     assert identity_position < dependency_position < upload_position
+
+
+def test_release_triggers_require_version_tag_or_explicit_version_dispatch() -> None:
+    yaml = import_module("yaml")
+    workflow = yaml.load(
+        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+    assert isinstance(workflow, dict)
+    triggers = workflow.get("on")
+    assert isinstance(triggers, dict)
+    assert triggers.get("push") == {"tags": ["v*"]}
+
+    dispatch = triggers.get("workflow_dispatch")
+    assert isinstance(dispatch, dict)
+    version = dispatch.get("inputs", {}).get("version")
+    assert isinstance(version, dict)
+    assert version.get("required") == "true"
+    assert version.get("type") == "string"
