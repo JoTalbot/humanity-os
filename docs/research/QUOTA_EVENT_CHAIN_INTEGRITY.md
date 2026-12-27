@@ -127,7 +127,6 @@ monotonic anchor service and specify the crash/reconciliation protocol for the
 SQLite-commit/external-anchor gap before relying on the chain for admission or
 recovery.
 
-
 ## Crash-consistency recovery planner
 
 `research_prototypes/quota_crash_recovery.py` models the recovery decision
@@ -155,6 +154,12 @@ Recovery decisions exercised by `tests/test_quota_crash_recovery.py`:
 | Unprepared local suffix | Verify as provisional; never auto-promote |
 | Anchor changed since prepare | Fail closed for explicit reconciliation |
 
+The planner now applies the same genesis-position invariant as the event-chain
+and CAS prototypes: sequence zero must carry the all-zero genesis digest for
+the external anchor, the pending prepare's expected snapshot, and empty local
+history. Syntactically valid but impossible genesis positions are rejected
+before recovery classification.
+
 This protocol narrows the ambiguity but does not eliminate distributed failure:
 the prepare service must durably authenticate intents, enforce one-use operation
 IDs, retain monotonic revisions, and define expiry/recovery for abandoned intents.
@@ -163,7 +168,12 @@ or safely retry; it must not move the anchor. A crash after SQLite commit but
 before CAS leaves a recoverable prepared target. A crash after CAS but before
 acknowledgement is handled by exact-target idempotency.
 
-A finalized anchor is recognized as the prepared operation only when its sequence, digest, and revision (exactly the expected revision plus one) all match. A matching sequence/digest with an unexpected revision is treated as a pending conflict, not as proof that this operation committed.\n\nThe model assumes SQLite's configured durability guarantees actually hold for
+A finalized anchor is recognized as the prepared operation only when its sequence,
+digest, and revision (exactly the expected revision plus one) all match. A matching
+sequence/digest with an unexpected revision is treated as a pending conflict, not
+as proof that this operation committed.
+
+The model assumes SQLite's configured durability guarantees actually hold for
 the deployment's filesystem and storage stack. It does not prove power-loss
 durability, test WAL checkpoint behavior, authenticate event contents, or
 protect against a compromised anchor operator. Production adoption still needs
