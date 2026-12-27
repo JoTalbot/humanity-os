@@ -89,7 +89,7 @@ def test_malformed_samples_fail_closed(field, value):
 
 def test_sample_and_document_cardinality_are_bounded():
     samples = _samples() * 1_001
-    with pytest.raises(ValueError, match="limited to 5,000"):
+    with pytest.raises(ValueError, match=r"limited to 5000 samples"):
         bootstrap_document_cluster_intervals(samples, replicates=100)
 
     many_documents = [
