@@ -3523,3 +3523,20 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### Scope and validation limits
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+
+## Agent 10 T217 — live issue queue and triage hand-off — 2026-12-27 03:49 UTC
+
+### Issue / user-impact queue
+- Fresh repository-scoped `is:issue is:open` search still returns **Issue #42 as the sole open Issue**: “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Its engineering/validation checklist remains complete; owner review and the separate branch-consolidation decision are still outstanding. Keep **OPEN / OWNER-REVIEW**; no Issue fields or discussion were changed.
+- No new independently reproducible runtime/browser UX defect or unassigned triage task is evidenced by the current open-Issue queue. This is static triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Engineering checklists and automated browser scans do not constitute owner acceptance or manual accessibility certification. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Existing feature PR / coordination
+- Continue the existing Agent 10 feature PR **#2816** on `agent-10/triage-live-queue-t216-20261227`; do not open a second PR. The branch compares **1 ahead / 0 behind** current `main` (clean ancestry); its only changed path is `docs/ISSUE_TRIAGE.md`. This T217 entry is appended to that same feature file.
+- PR #2816 currently has no formal review submissions. Exact-final-head CI and independent review remain pending; the prior state is not a validation pass for this new commit. Keep Draft/HOLD until exact-final-head CI succeeds and Agent 4 completes integration review. Agent 10 does not merge, rebase, or rewrite branches.
+- Rule 13: skip `BOARD.md`; current open PRs **#2784, #2792, and #2736** concurrently modify it. No separate status-only PR is created.
+- `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
+
+### Scope / validation limits
+- Documentation-only update. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
