@@ -90,6 +90,31 @@ def hold_reader(database: Path, ready: Path, release: Path) -> int:
         connection.close()
 
 
+
+
+def _contract_holds(result: dict[str, Any]) -> bool:
+    both = result["with_both_readers"]
+    oldest_exited = result["after_oldest_reader_exits"]
+    passive = result["passive_with_newer_reader"]
+    final = result["after_all_readers_exit"]
+    return (
+        result["reader_processes_distinct"]
+        and result["reader_one_snapshot"] == "generation-1"
+        and result["reader_two_snapshot"] == "generation-2"
+        and both["busy"] == 1
+        and both["checkpointed_frames"] < both["log_frames"]
+        and oldest_exited["busy"] == 1
+        and oldest_exited["checkpointed_frames"] < oldest_exited["log_frames"]
+        and passive["busy"] == 0
+        and passive["checkpointed_frames"] < passive["log_frames"]
+        and passive["wal_bytes"] > 0
+        and final["busy"] == 0
+        and final["log_frames"] == 0
+        and final["checkpointed_frames"] == 0
+        and final["wal_bytes"] == 0
+    )
+
+
 def run_probe() -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="humanity-os-wal-multi-reader-") as directory:
         root = Path(directory)
@@ -133,8 +158,7 @@ def run_probe() -> dict[str, Any]:
             _finish_reader(reader_two)
             after_all_readers_exit = _checkpoint(writer, "TRUNCATE", wal_path)
 
-            return {
-                "result": "PASS",
+            result: dict[str, Any] = {
                 "sqlite_version": sqlite3.sqlite_version,
                 "reader_processes_distinct": (
                     first_reader["pid"] != os.getpid()
@@ -148,6 +172,8 @@ def run_probe() -> dict[str, Any]:
                 "passive_with_newer_reader": passive_with_newer_reader,
                 "after_all_readers_exit": after_all_readers_exit,
             }
+            result["result"] = "PASS" if _contract_holds(result) else "FAIL"
+            return result
         finally:
             reader_one_release.touch()
             reader_two_release.touch()
@@ -176,27 +202,8 @@ def main() -> int:
 
     result = run_probe()
     print(json.dumps(result, sort_keys=True))
-    both = result["with_both_readers"]
-    oldest_exited = result["after_oldest_reader_exits"]
-    passive = result["passive_with_newer_reader"]
-    final = result["after_all_readers_exit"]
-    passed = (
-        result["reader_processes_distinct"]
-        and result["reader_one_snapshot"] == "generation-1"
-        and result["reader_two_snapshot"] == "generation-2"
-        and both["busy"] == 1
-        and both["checkpointed_frames"] < both["log_frames"]
-        and oldest_exited["busy"] == 1
-        and oldest_exited["checkpointed_frames"] < oldest_exited["log_frames"]
-        and passive["busy"] == 0
-        and passive["checkpointed_frames"] < passive["log_frames"]
-        and passive["wal_bytes"] > 0
-        and final["busy"] == 0
-        and final["log_frames"] == 0
-        and final["checkpointed_frames"] == 0
-        and final["wal_bytes"] == 0
-    )
-    return 0 if passed else 1
+    return 0 if _contract_holds(result) else 1
+
 
 
 if __name__ == "__main__":
