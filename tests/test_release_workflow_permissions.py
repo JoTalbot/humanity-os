@@ -157,5 +157,9 @@ def test_published_release_targets_the_validated_source_commit() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     publish = _job_block(workflow, "publish")
 
-    assert 'gh release create "$RELEASE_TAG" dist/* --generate-notes --target "$GITHUB_SHA"' in publish
+    release_command = (
+        'gh release create "$RELEASE_TAG" dist/* '
+        '--generate-notes --target "$GITHUB_SHA"'
+    )
+    assert release_command in publish
 
