@@ -827,12 +827,21 @@ def test_ttl_purge_rejects_bucket_expiry_moved_before_live_reservation(
             """,
             (scope,),
         ).fetchone()
+        persisted_guard = connection.execute(
+            """
+            SELECT expires_at, snapshots, rows, id_bytes
+            FROM snapshot_quota_bucket_guards WHERE scope=?
+            """,
+            (scope,),
+        ).fetchone()
         last_now = connection.execute(
             "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
         ).fetchone()[0]
 
     assert persisted_reservation == (160,)
     assert persisted_bucket == (99,)
+    # The mismatch must not partially purge the untouched shadow ledger.
+    assert persisted_guard == (160, 1, 1, 16)
     # Failed operations must roll back the attempted logical-clock advance.
     assert last_now == 100
 
