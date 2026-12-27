@@ -44,6 +44,7 @@ def test_reader_checkpoint_matrix_preserves_accounting() -> None:
         (1, 101, 0.1),
         (1, 1, 0),
         (1, 1, 5.1),
+        (1, 1, 10**1000),
         (True, 1, 0.1),
         (1, True, 0.1),
         (1, 1, True),
