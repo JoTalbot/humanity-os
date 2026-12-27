@@ -1,7 +1,7 @@
 """Security contract tests for the read-only merged-branch audit workflow."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 import yaml
 
@@ -11,7 +11,9 @@ WORKFLOW_PATH = (
 
 
 def _workflow() -> dict[str, object]:
-    workflow = yaml.load(WORKFLOW_PATH.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    workflow = yaml.load(
+        WORKFLOW_PATH.read_text(encoding="utf-8"), Loader=yaml.BaseLoader
+    )
     assert isinstance(workflow, dict), "branch-audit workflow must be a YAML mapping"
     return workflow
 
@@ -28,7 +30,8 @@ def _audit_script() -> str:
             item
             for item in steps
             if isinstance(item, dict)
-            and item.get("name") == "List merged branch candidates without changing refs"
+            and item.get("name")
+            == "List merged branch candidates without changing refs"
         ),
         None,
     )
@@ -71,9 +74,9 @@ def test_branch_audit_checkout_does_not_persist_credentials() -> None:
 def test_branch_audit_script_contains_no_remote_ref_mutation_commands() -> None:
     script = _audit_script()
     forbidden = (
-        r"\\bgit\\s+(?:push|update-ref|tag|branch\\s+-D)\\b",
-        r"\\bgh\\s+api\\b[^\\n]*-X\\s+(?:DELETE|PATCH|POST|PUT)\\b",
-        r"\\burlopen\\s*\\([^\\n]*method\\s*=\\s*['\"](?:DELETE|PATCH|POST|PUT)",
+        r"\bgit\s+(?:push|update-ref|tag|branch\s+-D)\b",
+        r"\bgh\s+api\b[^\n]*-X\s+(?:DELETE|PATCH|POST|PUT)\b",
+        r"\burlopen\s*\([^\n]*method\s*=\s*['\"](?:DELETE|PATCH|POST|PUT)",
     )
     for pattern in forbidden:
         assert re.search(pattern, script, flags=re.IGNORECASE) is None, (
@@ -84,8 +87,12 @@ def test_branch_audit_script_contains_no_remote_ref_mutation_commands() -> None:
 def test_branch_audit_rechecks_open_pr_heads_before_printing_candidates() -> None:
     script = _audit_script()
     refresh = script.index('final_open_prs = paginated("pulls", state="open")')
-    protected = script.index("newly_protected = sorted(set(candidates) & final_protected)")
-    report = script.index('print("Merged branch candidates (advisory only; no deletion is available):")')
+    protected = script.index(
+        "newly_protected = sorted(set(candidates) & final_protected)"
+    )
+    report = script.index(
+        'print("Merged branch candidates (advisory only; no deletion is available):")'
+    )
     assert refresh < protected < report, (
         "candidate output must follow a fresh open-PR inventory and protection recheck"
     )
