@@ -12,7 +12,9 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from research_prototypes.quota_event_semantics import audit_quota_event_semantics
+from research_prototypes.quota_event_semantics import (
+    _audit_quota_event_semantics_with_state,
+)
 
 _VERSION = 1
 _SHA256_HEX = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -65,17 +67,8 @@ def create_semantic_checkpoint(
     ):
         raise ValueError("chain_digest must be a SHA-256 hex digest")
 
-    materialized = list(events)
-    audit_quota_event_semantics(materialized)
-    latest: dict[str, tuple[str, str, int, str]] = {}
-    for event in materialized:
-        latest[event["reservation_id"]] = (
-            event["idempotency_key"],
-            event["scope"],
-            event["amount"],
-            event["state"],
-        )
-    return _make_checkpoint(len(materialized), chain_digest, latest)
+    report, reservations = _audit_quota_event_semantics_with_state(events)
+    return _make_checkpoint(report.event_count, chain_digest, reservations)
 
 
 def validate_semantic_checkpoint(
