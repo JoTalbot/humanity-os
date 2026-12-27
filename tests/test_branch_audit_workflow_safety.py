@@ -133,6 +133,9 @@ def test_branch_audit_confirmation_is_required_and_passed_as_environment_data() 
     assert isinstance(confirm, dict)
     assert confirm.get("required") == "true"
     assert confirm.get("type") == "string"
+    assert "default" not in confirm, (
+        "manual branch audit must never receive an implicit confirmation default"
+    )
 
     jobs = workflow.get("jobs")
     assert isinstance(jobs, dict)
