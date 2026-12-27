@@ -338,10 +338,35 @@ class SQLiteExpiryBucketAdmission:
                     or type(expires_at) is not int or expires_at < 0
                 ):
                     raise ValueError("corrupt_bucket_ledger")
+                scopes = (GLOBAL_SCOPE, self._scope(principal_id))
+                # Validate both aggregate rows before mutating either one.
+                # CHECK-bypassed negative/text counters or an aggregate smaller
+                # than this reservation must not be arithmetically decremented.
+                for scope in scopes:
+                    bucket = connection.execute(
+                        """
+                        SELECT snapshots, rows, id_bytes
+                        FROM snapshot_quota_buckets
+                        WHERE scope=? AND expires_at=?
+                        """,
+                        (scope, expires_at),
+                    ).fetchone()
+                    if bucket is None:
+                        raise ValueError("corrupt_bucket_ledger")
+                    snapshots = bucket["snapshots"]
+                    bucket_rows = bucket["rows"]
+                    bucket_id_bytes = bucket["id_bytes"]
+                    if (
+                        type(snapshots) is not int or snapshots < 1
+                        or type(bucket_rows) is not int or bucket_rows < rows
+                        or type(bucket_id_bytes) is not int
+                        or bucket_id_bytes < id_bytes
+                    ):
+                        raise ValueError("corrupt_bucket_ledger")
                 connection.execute(
                     "DELETE FROM snapshot_bucket_reservations WHERE token=?", (token,)
                 )
-                for scope in (GLOBAL_SCOPE, self._scope(principal_id)):
+                for scope in scopes:
                     updated = connection.execute(
                         """
                         UPDATE snapshot_quota_buckets SET
