@@ -1,0 +1,72 @@
+# Quota event semantic audit (research prototype)
+
+## Problem
+
+A valid hash chain proves that event payloads are linked and that their bytes
+match the recorded digests. It does not prove that those payloads describe a
+valid quota-reservation lifecycle. An authorized or buggy writer can append a
+perfectly hashed but impossible transition, mutate a reservation's identity
+fields while producing a new valid chain, or reuse one idempotency key for
+different reservations.
+
+## Prototype
+
+`research_prototypes/quota_event_semantics.py` provides a pure audit over the
+six fields committed by the event-chain prototype:
+
+- contiguous, one-based event sequence;
+- non-empty reservation ID, idempotency key, and scope;
+- positive exact-integer amount (booleans are rejected);
+- immutable idempotency key, scope, and amount for each reservation;
+- globally unique idempotency-key ownership across reservation IDs;
+- lifecycle transitions `held → committed → release_pending → released`;
+- no transition after terminal `released`.
+
+The function returns event/reservation counts and sorted final states. It does
+not write data, make admission decisions, authorize writers, or mutate runtime
+quota behavior.
+
+## Required verification composition
+
+When both properties are required, the caller must:
+
+1. verify the complete hash-chain envelope against the independently retained
+   checkpoint, including the anchored-prefix proof and provisional suffix;
+2. pass the exact payload projection that was hashed to the semantic audit;
+3. reject the history if either verification stage fails.
+
+Do not run the semantic audit on a separately reconstructed payload that omits
+or normalizes fields differently from the hash verifier. The prototype rejects
+unknown payload fields to make this boundary explicit.
+
+## Complexity and checkpointing
+
+The audit is single-pass in event order, but it is not constant-memory: it
+retains one state tuple per reservation and one idempotency-key ownership entry.
+Its time and memory costs are both O(number of reservations), with O(1)
+additional work per event. A production paginated verifier must either replay
+the complete history or persist an authenticated semantic checkpoint containing
+the reservation states and idempotency ownership map. A checkpoint must be
+bound to the same externally anchored event sequence and digest; an unbound
+semantic snapshot can be rolled back or substituted independently.
+
+A future benchmark should vary event count, active reservation cardinality,
+lifecycle length, key cardinality, and page size. Measure peak RSS as well as
+Python allocations; the audit's retained dictionaries dominate at high
+reservation cardinality.
+
+## Limits and acceptance gates
+
+This is a research-only state-machine sketch. The transition graph must be
+confirmed against the authoritative quota product contract before production
+use. In particular, cancellation, expiry, partial release, retries, adjustments,
+and administrative reconciliation may require additional states or event
+types. The prototype does not authenticate event meaning, prove that a missing
+external event was never omitted before append, protect against a compromised
+anchor authority, or establish storage durability.
+
+Before any production proposal, require a versioned event schema, an explicit
+state-transition specification, property-based and mutation tests, replay from
+genesis and from authenticated semantic checkpoints, and benchmarks at realistic
+reservation cardinalities. Keep this code disconnected from runtime/admission
+paths until those gates are satisfied.
