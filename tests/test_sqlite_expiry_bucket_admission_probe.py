@@ -583,3 +583,35 @@ def test_release_rejects_malformed_or_insufficient_bucket_counters(
         ).fetchall()
     assert persisted == (reservation.token,)
     assert after == before
+
+
+def test_expiry_corruption_checks_use_compact_partial_indexes(tmp_path):
+    database = tmp_path / "expiry-index-plan.sqlite3"
+    SQLiteExpiryBucketAdmission(database, limits())
+
+    with sqlite3.connect(database) as connection:
+        reservation_plan = " ".join(
+            row[3]
+            for row in connection.execute(
+                """
+                EXPLAIN QUERY PLAN
+                SELECT 1 FROM snapshot_bucket_reservations
+                WHERE typeof(expires_at) != 'integer' OR expires_at < 0
+                LIMIT 1
+                """
+            )
+        )
+        bucket_plan = " ".join(
+            row[3]
+            for row in connection.execute(
+                """
+                EXPLAIN QUERY PLAN
+                SELECT 1 FROM snapshot_quota_buckets
+                WHERE typeof(expires_at) != 'integer' OR expires_at < 0
+                LIMIT 1
+                """
+            )
+        )
+
+    assert "idx_snapshot_bucket_reservation_invalid_expiry" in reservation_plan
+    assert "idx_snapshot_quota_bucket_invalid_expiry" in bucket_plan
