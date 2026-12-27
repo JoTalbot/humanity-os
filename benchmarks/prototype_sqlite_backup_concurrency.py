@@ -42,14 +42,13 @@ def initialize_database(
     if type(payload_bytes) is not int or not 1 <= payload_bytes <= 16_384:
         raise ValueError("payload_bytes must be an integer in [1, 16384]")
     payload = "x" * payload_bytes
-    with closing(connect(path)) as connection:
-        with connection:
-            connection.execute("PRAGMA journal_mode = WAL")
-            connection.executescript(SCHEMA)
-            connection.executemany(
-                "INSERT INTO entries(id, generation, payload) VALUES (?, 0, ?)",
-                ((index, payload) for index in range(1, rows + 1)),
-            )
+    with closing(connect(path)) as connection, connection:
+        connection.execute("PRAGMA journal_mode = WAL")
+        connection.executescript(SCHEMA)
+        connection.executemany(
+            "INSERT INTO entries(id, generation, payload) VALUES (?, 0, ?)",
+            ((index, payload) for index in range(1, rows + 1)),
+       
 
 
 def advance_generation(path: str | Path, generation: int = 1) -> float:
@@ -57,22 +56,21 @@ def advance_generation(path: str | Path, generation: int = 1) -> float:
     if type(generation) is not int or generation < 1:
         raise ValueError("generation must be a positive integer")
     started = time.perf_counter()
-    with closing(connect(path)) as connection:
-        with connection:
-            connection.execute("BEGIN IMMEDIATE")
-            try:
-                connection.execute(
-                    "UPDATE entries SET generation = ?, payload = payload || 'y'",
-                    (generation,),
-                )
-                connection.execute(
-                    "UPDATE metadata SET generation = ? WHERE singleton = 1",
-                    (generation,),
-                )
-                connection.commit()
-            except Exception:
-                connection.rollback()
-                raise
+    with closing(connect(path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            connection.execute(
+                "UPDATE entries SET generation = ?, payload = payload || 'y'",
+                (generation,),
+            )
+            connection.execute(
+                "UPDATE metadata SET generation = ? WHERE singleton = 1",
+                (generation,),
+            )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
     return time.perf_counter() - started
 
 
