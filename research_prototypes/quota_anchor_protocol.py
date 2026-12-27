@@ -37,7 +37,7 @@ def _validate_position(sequence: int, digest: str) -> None:
 
 def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
     if not isinstance(snapshot, AnchorSnapshot):
-        raise ValueError("invalid anchor snapshot")
+        raise TypeError("invalid anchor snapshot")
     _validate_position(snapshot.sequence, snapshot.digest)
     if (
         isinstance(snapshot.revision, bool)
