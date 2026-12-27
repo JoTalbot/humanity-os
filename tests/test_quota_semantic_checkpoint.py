@@ -234,3 +234,54 @@ def test_empty_suffix_cannot_change_chain_digest() -> None:
             anchored_state_digest=prefix["state_digest"],
             final_chain_digest="b" * 64,
         )
+
+
+@pytest.mark.parametrize("digest", ["a" * 62 + "  ", "g" * 64, "a" * 63])
+def test_checkpoint_creation_rejects_non_hex_sha256_digest(digest: str) -> None:
+    with pytest.raises(ValueError, match="SHA-256 hex digest"):
+        create_semantic_checkpoint(_events(), chain_digest=digest)
+
+
+def test_checkpoint_validation_rejects_non_hex_chain_digest() -> None:
+    checkpoint = create_semantic_checkpoint(_events(), chain_digest="a" * 64)
+    malformed = deepcopy(checkpoint)
+    malformed["chain_digest"] = "a" * 62 + "  "
+    _resign(malformed)
+
+    with pytest.raises(ValueError, match="chain digest"):
+        validate_semantic_checkpoint(
+            malformed,
+            anchored_sequence=3,
+            anchored_chain_digest=malformed["chain_digest"],
+            anchored_state_digest=malformed["state_digest"],
+        )
+
+
+def test_checkpoint_validation_rejects_float_version() -> None:
+    checkpoint = create_semantic_checkpoint(_events(), chain_digest="a" * 64)
+    malformed = deepcopy(checkpoint)
+    malformed["version"] = 1.0
+    _resign(malformed)
+
+    with pytest.raises(ValueError, match="version"):
+        validate_semantic_checkpoint(
+            malformed,
+            anchored_sequence=3,
+            anchored_chain_digest="a" * 64,
+            anchored_state_digest=malformed["state_digest"],
+        )
+
+
+def test_suffix_replay_rejects_non_hex_final_chain_digest() -> None:
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    prefix = create_semantic_checkpoint(_events()[:2], chain_digest="a" * 64)
+    with pytest.raises(ValueError, match="SHA-256 hex digest"):
+        replay_semantic_suffix(
+            prefix,
+            _events()[2:],
+            anchored_sequence=prefix["sequence"],
+            anchored_chain_digest=prefix["chain_digest"],
+            anchored_state_digest=prefix["state_digest"],
+            final_chain_digest="b" * 62 + "  ",
+        )
