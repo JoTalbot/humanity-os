@@ -2976,6 +2976,6 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Latest PR review submissions are COMMENTED; no APPROVED review is recorded. There are zero unresolved review threads. Keep #2796 OPEN / Draft / HOLD pending exact-final-head CI, any refreshed independent review required, and Agent 4 integration.
 
 ### Shared board / space / scope
-- Skip `BOARD.md`: concurrent open PRs #2792, #2784, #2730, #2727 and #2736 remain in the active integration snapshot as shared-board editors. No separate status-only/journal PR is created; this update stays in the existing feature PR #2796.
+- Skip `BOARD.md`: concurrent open PRs #2792, #2730, #2727 and #2736 remain in the active integration snapshot as shared-board editors; #2784 does not modify the shared board. No separate status-only/journal PR is created; this update stays in the existing feature PR #2796.
 - `SPACES.md` confirms Agent 10 home space 1; no migration trigger observed, so retain space 1.
 - No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No runtime UX acceptance or accessibility certification is claimed.
