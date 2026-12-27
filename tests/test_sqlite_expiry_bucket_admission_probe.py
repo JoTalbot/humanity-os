@@ -436,3 +436,55 @@ def test_consistency_audit_reports_exact_reservation_and_bucket_counts(tmp_path)
     reserve(store, "bob", rows=5, id_bytes=50, ttl=10)
 
     assert store.audit_consistency() == {"reservations": 3, "buckets": 4}
+
+
+@pytest.mark.parametrize(
+    ("table", "expiry"),
+    [
+        ("snapshot_bucket_reservations", -1),
+        ("snapshot_bucket_reservations", "not-an-integer"),
+        ("snapshot_quota_buckets", -1),
+        ("snapshot_quota_buckets", "not-an-integer"),
+    ],
+)
+def test_expiry_sweep_preserves_invalid_expiry_evidence(
+    tmp_path, table, expiry
+):
+    database = tmp_path / f"invalid-expiry-{table}-{expiry}.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+
+    # Simulate storage corruption that bypassed the table CHECK constraints.
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA ignore_check_constraints = ON")
+        if table == "snapshot_bucket_reservations":
+            connection.execute(
+                """
+                INSERT INTO snapshot_bucket_reservations
+                    (token, principal_id, rows, id_bytes, expires_at)
+                VALUES ('corrupt-token', 'alice', 1, 1, ?)
+                """,
+                (expiry,),
+            )
+        else:
+            connection.execute(
+                """
+                INSERT INTO snapshot_quota_buckets
+                    (scope, expires_at, snapshots, rows, id_bytes)
+                VALUES ('g', ?, 1, 1, 1)
+                """,
+                (expiry,),
+            )
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.usage(now=100)
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.reserve("bob", rows=1, id_bytes=1, now=101, expires_at=161)
+
+    with sqlite3.connect(database) as connection:
+        persisted = connection.execute(
+            f"SELECT expires_at FROM {table}"
+        ).fetchone()
+        assert persisted == (expiry,)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_bucket_clock"
+        ).fetchone()[0] == 0
