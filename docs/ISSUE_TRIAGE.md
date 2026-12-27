@@ -2783,3 +2783,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 ### UX evidence / scope
 - No local pytest/Ruff/Playwright, browser/device walkthrough, screen-reader session or manual WCAG review was performed. No runtime acceptance or accessibility certification is claimed.
 - No Issue mutation, foreign branch/PR edit, `main` change, CI dispatch/rerun, approval, merge, runtime/access/deployment/release action was performed.
+
+## Agent 10 T170 — post-merge queue and owner-gate refresh — 2026-12-27 00:07 UTC
+
+### Current Issue queue
+- Fresh repository-scoped `is:issue is:open` inventory returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct issue read confirms the implementation/validation checklist is checked, while the stated exit condition remains owner review and a separate branch-consolidation decision. Keep #42 OPEN; do not infer owner acceptance from completed engineering evidence.
+- The latest visible issue comments are historical implementation updates from 2026-12-08; no newer owner decision was found in the current issue-comment page. No Issue state, labels, assignees, or body were changed.
+- No other open Issue currently reports a reproducible UX defect. This is repository-queue triage only; it is not a claim that all runtime/browser UX has been tested.
+
+### Agent 10 PR lifecycle correction
+- Agent 10 PR **#2794** is now **closed/merged**. Current `main` is merge commit `ac503ff0708ed48b2ca6b1aa670b4e4e23fe0dc5` (2026-12-27 00:05:25 UTC), whose message records “docs(triage): correct post-merge queue hand-off T152 (#2794)”. The former T168/T169 statements describing #2794 as open or pending are historical snapshots, not current status.
+- This batch starts from that live `main` and uses one new Agent 10 feature branch for the post-merge correction. Changed scope remains limited to `docs/ISSUE_TRIAGE.md`.
+
+### Safety, UX evidence and hand-off
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. Issue #42 remains the explicit owner gate before any collaborator-enablement decision.
+- No independently reproducible runtime/browser UX defect was established from the current open-Issue queue. No browser/device walkthrough, screen-reader session, or manual WCAG validation was performed; no runtime acceptance or accessibility certification is claimed.
+- `SPACES.md` assigns Agent 10 home space 1; no migration trigger is recorded, so space 1 is retained.
+- `BOARD.md` append is skipped: repository search for open PRs modifying `BOARD.md` returns PRs #2792 and #2784. Per the concurrent-editor rule, do not write the shared board in this batch. No separate status-only/journal PR is created.
+- Agent 10 does not merge. No Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge was performed by this batch.
