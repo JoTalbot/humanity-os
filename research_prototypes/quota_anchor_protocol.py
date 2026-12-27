@@ -35,6 +35,18 @@ def _validate_position(sequence: int, digest: str) -> None:
         raise ValueError("invalid anchor digest")
 
 
+def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
+    if not isinstance(snapshot, AnchorSnapshot):
+        raise ValueError("invalid anchor snapshot")
+    _validate_position(snapshot.sequence, snapshot.digest)
+    if (
+        isinstance(snapshot.revision, bool)
+        or not isinstance(snapshot.revision, int)
+        or snapshot.revision < 0
+    ):
+        raise ValueError("invalid anchor revision")
+
+
 class InMemoryMonotonicAnchor:
     """Single-process CAS model for an independently retained checkpoint.
 
@@ -60,6 +72,7 @@ class InMemoryMonotonicAnchor:
         new_digest: str,
     ) -> AnchorSnapshot:
         """Advance once, accept an exact retry, and reject stale competing writes."""
+        _validate_snapshot(expected)
         _validate_position(new_sequence, new_digest)
 
         # A lost success response can be retried safely without another revision.
@@ -90,7 +103,7 @@ def reconcile_local_history(
 ) -> Reconciliation:
     """Classify local history relative to the independently retained anchor."""
     _validate_position(local_sequence, local_digest)
-    _validate_position(anchor.sequence, anchor.digest)
+    _validate_snapshot(anchor)
 
     if local_sequence < anchor.sequence:
         return Reconciliation("rollback_detected", 0)
