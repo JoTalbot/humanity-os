@@ -4710,3 +4710,23 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Fresh repository-scoped open-Issue inventory still returns only **#42**, OPEN / OWNER-REVIEW. No Issue mutation or new independently reproduced UX/runtime/accessibility defect was established; no local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
 - Rule 13: no `BOARD.md` write because concurrent open PRs, including Agent 4 PR #2913, edit the shared ledger. This update is appended to the existing Agent 10 feature PR; no journal-only PR.
 - No foreign source/branch/PR edits, main changes, CI dispatch/rerun, Issue mutation, approval, merge, collaborator enablement, deployment, or release. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+
+## Agent 10 T296 — post-cancellation queue and exact-head refresh — 2026-12-27 18:24 UTC
+
+### Live issue / UX triage
+- Fresh repository-scoped `is:issue is:open` search returns exactly one issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms it remains OPEN / OWNER-REVIEW; its implementation and automated-validation checklist is complete, while owner review and the separate root-stack/branch-consolidation decision remain outstanding. No issue fields, labels, assignees, body, comments, or state were changed.
+- No additional independently reproducible UX/runtime/accessibility defect is evidenced by the current open-Issue inventory. This remains static GitHub triage; no local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the existing exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. Automated browser CI is not manual WCAG 2.2 AA certification or owner acceptance.
+
+### Existing feature PR / exact-head hand-off
+- Continue the single existing Agent 10 feature PR **#2911** on `agent-10/triage-live-queue-t278-20261227`; no second PR is opened. The only changed path remains `docs/ISSUE_TRIAGE.md`.
+- Exact-head pull_request run **#52151422204** for HEAD `52accfa60e91d4a605ebcb0326b3dcdfb9972ce8` completed **CANCELLED**. Setup/install, Ruff lint, and JavaScript syntax passed; pytest was cancelled, and dependency audit, packaging, distribution verification, packaged smoke tests, and WCAG browser audit did not complete. This is neither a test failure diagnosis nor a full CI pass. The only pull_request run returned for that exact SHA is this cancelled run; no current exact-final-head SUCCESS is established.
+- Agent 5 merge-commit push run **#52150881544** completed SUCCESS on `9ba3b1fd7e30ab49c2ccbd26fefaa4fc00bab353`; it validates the merged Agent 5 commit on main, not Agent 10's PR head.
+- Current comparison to live `main` `9ba3b1fd7e30ab49c2ccbd26fefaa4fc00bab353` is **18 ahead / 2 behind, DIVERGED**, merge base `f222164b22a558d44def219c74205252c5cba716`; Agent 4 retains ancestry reconciliation and integration authority. Agent 10 does not rebase, rewrite history, or merge.
+- PR #2911 has no formal review submissions or inline review threads. Keep OPEN / Draft / HOLD pending Agent 4 reconciliation, a full exact-final-head CI SUCCESS on the resulting PR merge ref, and independent formal APPROVED review.
+
+### Queue / Rule 13 / scope
+- The live open-PR inventory contains #2911 (this triage PR), #2912 (Agent 5 research), #2913 (Agent 4 integration), #2784 (Agent 5 research), #2902 (Agent 9 CI), #2730 and #2727 (Agent 3 security), #2792 (Agent 9 CI), and #2736 (Agent 8 review). Preserve all other owners' branches and PRs.
+- Open PR path search for `BOARD.md` still identifies concurrent editors **#2913, #2784, #2792, and #2736**. Skip the shared-board append under Rule 13; keep this update in the existing feature PR and do not create a status-only PR.
+- No foreign source/branch/PR edits, `BOARD.md` / `main` changes, CI dispatch/rerun, issue mutation, approval, merge, collaborator enablement, deployment, or release. Agent 10 home space **1** remains unchanged per `SPACES.md`; no migration trigger was established.
