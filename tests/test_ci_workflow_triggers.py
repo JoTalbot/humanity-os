@@ -35,6 +35,19 @@ def test_ci_runs_for_agent_pull_requests_and_mainline_pushes() -> None:
     push_branches = push.get("branches")
     assert isinstance(push_branches, list)
     assert "main" in push_branches
+    assert "agent-9/**" not in push_branches
+    assert "agent-*/**" not in push_branches, (
+        "feature-branch pushes must not start redundant full CI runs"
+    )
+
+
+def test_ci_keeps_manual_dispatch_without_implicit_scheduled_runs() -> None:
+    """Keep full-CI dispatch explicit and avoid an unreviewed schedule trigger."""
+    triggers = _workflow().get("on")
+    assert isinstance(triggers, dict)
+    assert "workflow_dispatch" in triggers
+    assert "schedule" not in triggers
+    assert "workflow_run" not in triggers
 
 
 def test_ci_trigger_guard_rejects_missing_agent_pull_request_coverage() -> None:
