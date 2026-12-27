@@ -91,3 +91,14 @@ def test_invalid_anchor_snapshots_are_rejected(snapshot):
             anchor=snapshot,
             pending=None,
         )
+
+
+def test_rows_after_committed_anchor_remain_provisional():
+    committed = AnchorSnapshot(1, "a" * 64, 1)
+    plan = plan_crash_recovery(
+        local_sequence=2,
+        local_digest="c" * 64,
+        anchor=committed,
+        pending=PENDING,
+    )
+    assert plan.action == "verify_provisional_suffix"
