@@ -3,12 +3,12 @@ import fcntl
 import os
 import uuid
 
-import pytest
-
 from benchmarks.probe_sqlite_backup_cleanup_dirfd import (
     cleanup_orphans_at,
     open_backup_directory,
 )
+
+import pytest
 
 
 pytestmark = pytest.mark.skipif(
