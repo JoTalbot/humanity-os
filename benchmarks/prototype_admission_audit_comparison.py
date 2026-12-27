@@ -49,21 +49,24 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
               max_retries: int) -> dict[str, Any]:
     if mode == "strict":
         initialize_strict(path)
+
         def audit_call(stamp: int) -> None:
             full_audit(path, now=stamp)
+
         def reserve(stamp: int) -> None:
             strict_admit(path, amount=1, now=stamp, max_age_seconds=3600)
     else:
         initialize_epoch(path)
         with closing(sqlite3.connect(str(path))) as db:
             db.execute("PRAGMA journal_mode = WAL")
+
         def audit_call(stamp: int) -> None:
             epoch_audit(path, now=stamp)
+
         def reserve(stamp: int) -> None:
             epoch_admit(path, amount=1, now=stamp, max_age_seconds=3600,
                         limit=requests + 1)
 
-    audit_call(100)
     latencies: list[float] = []
     failures: list[str] = []
     retries = 0
