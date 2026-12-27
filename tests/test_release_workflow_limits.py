@@ -118,12 +118,12 @@ def test_release_timeout_guard_rejects_unhashable_mapping_keys() -> None:
 
 def test_release_timeout_guard_rejects_nested_unhashable_mapping_keys() -> None:
     workflow = (
-        "jobs:\\n"
-        "  validate:\\n"
-        "    timeout-minutes: 10\\n"
-        "    env:\\n"
-        "      ? [nested, key]\\n"
-        "      : invalid\\n"
+        "jobs:\n"
+        "  validate:\n"
+        "    timeout-minutes: 10\n"
+        "    env:\n"
+        "      ? [nested, key]\n"
+        "      : invalid\n"
     )
     with pytest.raises(AssertionError, match="unhashable mapping keys"):
         _release_job_timeouts(workflow)
