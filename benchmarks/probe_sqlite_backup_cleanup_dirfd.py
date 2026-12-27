@@ -10,8 +10,8 @@ import fcntl
 import os
 import re
 import stat
-from contextlib import contextmanager
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 LOCK_NAME = ".sqlite-backup-maintenance.lock"
 STAGING_PATTERN = re.compile(
@@ -21,10 +21,12 @@ STAGING_PATTERN = re.compile(
 
 def open_backup_directory(parent_fd: int, name: str) -> int:
     """Open one child directory without following its final path component."""
+    if not hasattr(os, "O_DIRECTORY") or not hasattr(os, "O_NOFOLLOW"):
+        raise NotImplementedError("O_DIRECTORY and O_NOFOLLOW are required")
     if not name or name in {".", ".."} or os.sep in name:
         raise ValueError("backup directory must be one child name")
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    flags |= getattr(os, "O_CLOEXEC", 0)
     descriptor = os.open(name, flags, dir_fd=parent_fd)
     if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
         os.close(descriptor)
