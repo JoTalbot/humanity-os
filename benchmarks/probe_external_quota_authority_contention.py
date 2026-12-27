@@ -120,7 +120,24 @@ def run_scenario(
         started = time.monotonic()
         for process in processes:
             process.start()
+
+        # Drain worker results before joining: Queue's feeder thread can block
+        # process shutdown when several large latency samples fill its pipe.
         deadline = started + 120
+        results = []
+        while len(results) < len(processes) and time.monotonic() < deadline:
+            try:
+                results.append(output.get(timeout=min(0.25, deadline - time.monotonic())))
+            except queue.Empty:
+                received_workers = {result["worker"] for result in results}
+                missing_dead_workers = [
+                    index
+                    for index, process in enumerate(processes)
+                    if not process.is_alive() and index not in received_workers
+                ]
+                if missing_dead_workers:
+                    break
+
         for process in processes:
             process.join(max(0.0, deadline - time.monotonic()))
         timed_out = [process.name for process in processes if process.is_alive()]
@@ -132,19 +149,16 @@ def run_scenario(
             if process.is_alive() and hasattr(process, "kill"):
                 process.kill()
                 process.join(5)
+        output.close()
         if timed_out:
             raise TimeoutError(f"workers exceeded 120-second deadline: {timed_out}")
         bad_exitcodes = [process.exitcode for process in processes if process.exitcode != 0]
         if bad_exitcodes:
             raise RuntimeError(f"worker exit codes: {bad_exitcodes}")
-
-        results = []
-        for _ in processes:
-            try:
-                results.append(output.get(timeout=5))
-            except queue.Empty as exc:
-                raise RuntimeError("missing worker result") from exc
-        output.close()
+        if len(results) != len(processes):
+            received_workers = {result["worker"] for result in results}
+            missing_workers = sorted(set(range(len(processes))) - received_workers)
+            raise RuntimeError(f"missing worker results: {missing_workers}")
 
         errors = [result["error"] for result in results if result["error"]]
         if errors:
