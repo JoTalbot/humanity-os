@@ -3404,3 +3404,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: current open PRs **#2736**, **#2792**, and **#2805** include that shared path. Rule 13 blocks a safe append; no separate journal/status PR.
 - `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
 - No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime UX acceptance or accessibility certification is claimed.
+
+
+## Agent 10 T207 — live queue and evidence refresh — 2026-12-27 02:49 UTC
+
+### Issue / UX queue
+- Fresh repository-scoped `is:issue is:open` search returns one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct read confirms all implementation/validation checklist items are checked; owner review and the separate branch-consolidation decision remain explicit exit gates. Keep **OPEN / OWNER-REVIEW**; no Issue fields, labels, assignees, or comments were changed.
+- No new independently reproducible runtime/browser UX defect is evidenced by the open queue. This is static triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Existing feature PR #2801 — exact-head gates
+- Continued the existing Agent 10 feature PR on `agent-10/triage-issue42-postmerge-T198-20261227`; no additional PR opened. The existing change remains documentation-only in `docs/ISSUE_TRIAGE.md`.
+- Exact current HEAD before this T207 append: `f06e09b57d5cd2bb05ee09555434a3eef47598a6`. Pull-request workflow run **#52045666284** completed **SUCCESS** on that exact SHA. All 15 quality gates passed, including Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-install smoke tests, and automated WCAG 2.2 A/AA browser audit. This is automated browser evidence, not manual accessibility certification. The new T207 commit requires its own exact-head CI result; no result is inherited.
+- Formal review submissions remain **COMMENTED** only; no independent **APPROVED** review exists. Agent 8's comments found no actionable P1/P2 in the documentation delta but do not satisfy approval.
+- The latest recorded comparison remains **6 ahead / 3 behind, DIVERGED**, from merge base `09871e197f6f54c1934cda8f4bc230c8fd741683`; Agent 4 owns reconciliation and integration. Agent 10 does not rebase, rewrite, or merge this branch. Keep #2801 **OPEN / Draft / HOLD** pending exact-final-head CI, independent approval, and Agent 4 integration.
+
+### Shared board / space / safety
+- `BOARD.md` append skipped under Rule 13. The open-PR path search currently reports no open PR changing `BOARD.md`, but this branch's board blob (`55ec1dc57d7a4706516c61a532179a9cd42be15a`) differs from live-main board blob (`ee2392f2b35c008ba602d6e941ba36d795b52c74`); the stale board snapshot on this diverged feature branch is not safe to append or replace. No separate journal/status PR was opened. Record this round in the response; add the board line in a later feature batch after Agent 4 reconciles the branch.
+- `SPACES.md` previously confirmed Agent 10 home space **1**; no migration trigger observed, so retain space 1.
+- No Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime UX acceptance or accessibility certification is claimed.
