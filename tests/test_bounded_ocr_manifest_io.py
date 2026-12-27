@@ -153,3 +153,24 @@ def test_rejects_excessively_nested_manifest_json(tmp_path):
     manifest.write_bytes(b"[" * 2_000 + b"]" * 2_000)
     with pytest.raises(ValueError, match="valid, bounded JSON"):
         load_bounded_manifest(manifest)
+
+
+@pytest.mark.skipif(not hasattr(os, "symlink"), reason="symlinks unavailable")
+def test_rejects_manifest_symlink(tmp_path):
+    (tmp_path / "real-manifest.json").write_text(
+        json.dumps({"samples": [_entry(tmp_path)]}), encoding="utf-8"
+    )
+    (tmp_path / "manifest.json").symlink_to(tmp_path / "real-manifest.json")
+    with pytest.raises(ValueError, match="safely opened"):
+        load_bounded_manifest(tmp_path / "manifest.json")
+
+
+@pytest.mark.skipif(not hasattr(os, "symlink"), reason="symlinks unavailable")
+def test_rejects_symlinked_manifest_directory(tmp_path):
+    real_root = tmp_path / "real-root"
+    real_root.mkdir()
+    manifest = _write_manifest(real_root, [_entry(real_root)])
+    alias_root = tmp_path / "alias-root"
+    alias_root.symlink_to(real_root, target_is_directory=True)
+    with pytest.raises(ValueError, match="manifest directory"):
+        load_bounded_manifest(alias_root / manifest.name)
