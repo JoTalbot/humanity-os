@@ -146,3 +146,10 @@ def test_rejects_fifo_without_blocking(tmp_path):
     }])
     with pytest.raises(ValueError, match="regular file"):
         load_bounded_manifest(manifest)
+
+
+def test_rejects_excessively_nested_manifest_json(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_bytes(b"[" * 2_000 + b"]" * 2_000)
+    with pytest.raises(ValueError, match="valid, bounded JSON"):
+        load_bounded_manifest(manifest)
