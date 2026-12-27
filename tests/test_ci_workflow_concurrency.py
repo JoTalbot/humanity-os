@@ -67,3 +67,15 @@ def test_release_tag_and_manual_dispatch_share_a_version_scoped_group() -> None:
     assert "${{ github.workflow }}-" in group
     assert "inputs.version" in group, "manual dispatches must group by requested release version"
     assert "github.ref_name" in group, "tag pushes must group by tag version"
+
+
+def test_release_concurrency_group_normalizes_manual_and_tag_versions_identically() -> None:
+    release_path = CI_WORKFLOW.with_name("release.yml")
+    release = yaml.load(release_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    assert isinstance(release, dict), "Release workflow must be a YAML mapping"
+    concurrency = release.get("concurrency")
+    assert isinstance(concurrency, dict), "Release workflow must declare concurrency"
+    assert concurrency.get("group") == (
+        "${{ github.workflow }}-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
+    ), "manual dispatch and tag triggers for one version must share the same release group"
