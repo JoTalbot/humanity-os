@@ -76,6 +76,15 @@ rather than classified as rollback or a provisional suffix. In particular:
   does not authenticate event semantics, authorize a caller, prevent a service
   operator from lying, or make SQLite and the anchor atomically commit together.
 
+The crash-recovery planner also validates the prepared anchor prefix before
+returning `await_sqlite_commit`. A durable prepare record is not evidence that
+the current SQLite image still contains the expected anchor: a database that
+has rolled back below that sequence is classified as rollback, a same-sequence
+digest mismatch is a fork/conflict, and an intermediate local suffix must
+prove the expected checkpoint digest before recovery waits for the target
+transaction. This prevents a stale or forked database from being treated as a
+normal pre-commit state merely because a prepare record exists.
+
 A production design still needs authenticated append authorization, durable
 anchor storage, an explicit conflict policy, and crash recovery for both
 "SQLite committed / anchor not advanced" and "anchor advanced / client lost
