@@ -16,8 +16,8 @@ import sys
 import tempfile
 import uuid
 from contextlib import contextmanager
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 LOCK_NAME = ".sqlite-backup-maintenance.lock"
 STAGING_PATTERN = re.compile(
