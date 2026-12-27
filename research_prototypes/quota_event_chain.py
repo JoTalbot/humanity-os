@@ -1,9 +1,8 @@
 """Research helpers for independently anchored quota event-chain verification.
 
-This module is deliberately separate from the SQLite replay prototype. A hash
-chain detects edits relative to a digest retained outside the event database;
-without that independent anchor, a privileged writer can rewrite the whole
-chain and recompute every digest.
+A hash chain detects edits relative to a digest retained outside the event
+ database; without that independent anchor, a privileged writer can rewrite
+ the whole chain and recompute every digest.
 """
 from __future__ import annotations
 
@@ -11,6 +10,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 GENESIS_DIGEST = "0" * 64
@@ -23,6 +23,22 @@ _EVENT_FIELDS = (
     "state",
 )
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+
+
+@dataclass(frozen=True, slots=True)
+class ChainVerification:
+    """Separate verified history from the suffix not covered by the anchor."""
+
+    terminal_sequence: int
+    terminal_digest: str
+    anchor_sequence: int
+    anchor_digest: str
+    unanchored_suffix_count: int
+
+    @property
+    def terminal_is_anchored(self) -> bool:
+        """Whether the external checkpoint covers the complete verified chain."""
+        return self.unanchored_suffix_count == 0
 
 
 def _validate_event(event: Mapping[str, Any]) -> dict[str, Any]:
@@ -79,16 +95,18 @@ def build_chain(events: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return records
 
 
-def verify_chain(
+def verify_chain_report(
     records: Iterable[Mapping[str, Any]],
     *,
     anchor_sequence: int = 0,
     anchor_digest: str = GENESIS_DIGEST,
-) -> tuple[int, str]:
-    """Verify the full chain and a separately retained sequence/digest anchor.
+) -> ChainVerification:
+    """Verify chain continuity and report exactly which suffix is anchored.
 
-    The anchor must be stored in a different trust domain from the event DB.
-    Returns the verified terminal sequence and digest.
+    The checkpoint must be retained outside the event database. Records after
+    the checkpoint are checked for internal consistency, but remain provisional:
+    a writer can replace that suffix and recompute its hashes without changing
+    the independently retained checkpoint.
     """
     if (
         isinstance(anchor_sequence, bool)
@@ -128,4 +146,32 @@ def verify_chain(
 
     if not observed_anchor:
         raise ValueError("trusted anchor is ahead of available history")
-    return expected_sequence - 1, previous_digest
+    terminal_sequence = expected_sequence - 1
+    return ChainVerification(
+        terminal_sequence=terminal_sequence,
+        terminal_digest=previous_digest,
+        anchor_sequence=anchor_sequence,
+        anchor_digest=anchor_digest,
+        unanchored_suffix_count=terminal_sequence - anchor_sequence,
+    )
+
+
+def verify_chain(
+    records: Iterable[Mapping[str, Any]],
+    *,
+    anchor_sequence: int = 0,
+    anchor_digest: str = GENESIS_DIGEST,
+) -> tuple[int, str]:
+    """Compatibility wrapper returning the terminal chain position and digest.
+
+    The returned terminal digest is not independently trusted when it is beyond
+    the supplied checkpoint. Use verify_chain_report() when that distinction
+    matters; its terminal_is_anchored property is true only for a fully anchored
+    chain.
+    """
+    report = verify_chain_report(
+        records,
+        anchor_sequence=anchor_sequence,
+        anchor_digest=anchor_digest,
+    )
+    return report.terminal_sequence, report.terminal_digest
