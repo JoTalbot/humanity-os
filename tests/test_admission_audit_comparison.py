@@ -21,15 +21,16 @@ from benchmarks.prototype_integrity_epoch_admission import initialize as initial
 
 def test_comparison_smoke_preserves_requested_admission_count():
     result = run_comparison(requests=6, workers=1)
-    strict, epoch = result["results"]
+    strict, epoch, verified = result["results"]    strict, epoch, _ = result["results"]
     assert result["classification"] == "synthetic_research_only_not_production_evidence"
-    assert strict["admitted"] == epoch["admitted"] == 6
-    assert strict["failures"] == epoch["failures"] == 0
+    assert strict["admitted"] == epoch["admitted"] == verified["admitted"] == 6
+    assert strict["failures"] == epoch["failures"] == verified["failures"] == 0
     assert strict["full_audit_count"] == 6
-    assert epoch["full_audit_count"] == 1
+    assert epoch["full_audit_count"] == verified["full_audit_count"] == 1
     assert strict["generation_reaudit_retry_count"] == 0
     assert strict["admission_latency_ms"]["p99"] >= 0
     assert epoch["admission_latency_ms"]["p99"] >= 0
+    assert verified["admission_latency_ms"]["p99"] >= 0
 
 
 def test_epoch_initial_audit_is_included_in_total_duration(monkeypatch):
