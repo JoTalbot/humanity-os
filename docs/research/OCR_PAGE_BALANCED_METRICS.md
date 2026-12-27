@@ -32,4 +32,4 @@ The synthetic regression uses one 1,000-character perfect page and one short pag
 
 ## Limits
 
-No real-world corpus was available; no production accuracy, release readiness, or confidence calibration is claimed. The prototype is not wired into the production evaluator or CI release gates. The current evaluator remains unchanged. Follow-up adoption requires repository test/CI, representative human-transcribed private corpus, and review of how short pages should be weighted.
+No real-world corpus was available; no production accuracy, release readiness, or confidence calibration is claimed. The prototype validates bounded language tags and follows the production evaluator's zero-denominator convention for pages with no reference words (for example, punctuation-only text), reporting WER as zero for that degenerate case. The prototype is not wired into the production evaluator or CI release gates. The current evaluator remains unchanged. Follow-up adoption requires repository test/CI, representative human-transcribed private corpus, and review of how short pages should be weighted.
