@@ -197,7 +197,7 @@ def test_suffix_replay_rejects_sequence_gap_and_invalid_transition() -> None:
     with pytest.raises(ValueError, match="state transition"):
         replay_semantic_suffix(
             prefix,
-            [{**events[2], "state": "held"}],
+            [{**events[1], "sequence": 3, "state": "held"}],
             anchored_sequence=prefix["sequence"],
             anchored_chain_digest=prefix["chain_digest"],
             anchored_state_digest=prefix["state_digest"],
@@ -285,3 +285,74 @@ def test_suffix_replay_rejects_non_hex_final_chain_digest() -> None:
             anchored_state_digest=prefix["state_digest"],
             final_chain_digest="b" * 62 + "  ",
         )
+
+
+def test_paged_replay_matches_genesis_across_deterministic_history_shapes() -> None:
+    import random
+
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    rng = random.Random(20261227)
+    events: list[dict[str, object]] = []
+    states = ("held", "committed", "release_pending", "released")
+    reservation_ids = [f"reservation-{index:02d}" for index in range(12)]
+    rng.shuffle(reservation_ids)
+    for reservation_id in reservation_ids:
+        key = f"key-{reservation_id}"
+        scope = f"tenant-{rng.randrange(4)}"
+        amount = rng.randint(1, 10_000)
+        for state in states:
+            events.append(
+                {
+                    "sequence": len(events) + 1,
+                    "reservation_id": reservation_id,
+                    "idempotency_key": key,
+                    "scope": scope,
+                    "amount": amount,
+                    "state": state,
+                }
+            )
+
+    def chain_digest(prefix: list[dict[str, object]]) -> str:
+        encoded = json.dumps(
+            prefix, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        ).encode("ascii")
+        return hashlib.sha256(encoded).hexdigest()
+
+    for page_size in (1, 2, 3, 7, 16, 47):
+        prefix = events[:3]
+        checkpoint = create_semantic_checkpoint(
+            prefix, chain_digest=chain_digest(prefix)
+        )
+        for offset in range(3, len(events), page_size):
+            page = events[offset : offset + page_size]
+            checkpoint = replay_semantic_suffix(
+                checkpoint,
+                page,
+                anchored_sequence=checkpoint["sequence"],
+                anchored_chain_digest=checkpoint["chain_digest"],
+                anchored_state_digest=checkpoint["state_digest"],
+                final_chain_digest=chain_digest(events[: offset + len(page)]),
+            )
+            checkpoint = json.loads(json.dumps(checkpoint))
+
+        genesis = create_semantic_checkpoint(
+            events, chain_digest=chain_digest(events)
+        )
+        assert checkpoint == genesis
+
+
+def test_empty_suffix_preserves_checkpoint_byte_for_byte() -> None:
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    checkpoint = create_semantic_checkpoint(_events(), chain_digest="a" * 64)
+    replayed = replay_semantic_suffix(
+        checkpoint,
+        [],
+        anchored_sequence=checkpoint["sequence"],
+        anchored_chain_digest=checkpoint["chain_digest"],
+        anchored_state_digest=checkpoint["state_digest"],
+        final_chain_digest=checkpoint["chain_digest"],
+    )
+
+    assert replayed == checkpoint
