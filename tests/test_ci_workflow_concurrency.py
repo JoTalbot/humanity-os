@@ -40,7 +40,6 @@ def test_ci_pull_request_concurrency_is_not_shared_with_release_runs() -> None:
     assert ci_group != release_group, "CI and Release must not cancel each other's runs"
 
 
-
 def test_release_serializes_runs_without_dropping_pending_candidates() -> None:
     release_path = CI_WORKFLOW.with_name("release.yml")
     release = yaml.load(release_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
