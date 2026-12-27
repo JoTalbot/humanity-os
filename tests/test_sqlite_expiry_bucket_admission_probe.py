@@ -531,3 +531,55 @@ def test_release_preserves_malformed_reservation_fields(
         assert connection.execute(
             "SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets WHERE scope='g'"
         ).fetchone() == (1, 2, 20)
+
+
+@pytest.mark.parametrize(
+    ("scope", "column", "corrupt_value"),
+    [
+        ("g", "snapshots", 0),
+        ("g", "snapshots", "not-an-integer"),
+        ("g", "rows", 1),
+        ("g", "rows", "not-an-integer"),
+        ("g", "id_bytes", 1),
+        ("g", "id_bytes", "not-an-integer"),
+        ("p:alice", "snapshots", 0),
+        ("p:alice", "snapshots", "not-an-integer"),
+        ("p:alice", "rows", 1),
+        ("p:alice", "rows", "not-an-integer"),
+        ("p:alice", "id_bytes", 1),
+        ("p:alice", "id_bytes", "not-an-integer"),
+    ],
+)
+def test_release_rejects_malformed_or_insufficient_bucket_counters(
+    tmp_path, scope, column, corrupt_value
+):
+    database = tmp_path / f"release-bucket-{scope}-{column}-{corrupt_value}.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store, "alice", rows=2, id_bytes=20)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA ignore_check_constraints = ON")
+        connection.execute(
+            f"UPDATE snapshot_quota_buckets SET {column}=? "
+            "WHERE scope=? AND expires_at=?",
+            (corrupt_value, scope, reservation.expires_at),
+        )
+        before = connection.execute(
+            """SELECT scope, snapshots, rows, id_bytes
+               FROM snapshot_quota_buckets ORDER BY scope"""
+        ).fetchall()
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.release(reservation.token)
+
+    with sqlite3.connect(database) as connection:
+        persisted = connection.execute(
+            "SELECT token FROM snapshot_bucket_reservations WHERE token=?",
+            (reservation.token,),
+        ).fetchone()
+        after = connection.execute(
+            """SELECT scope, snapshots, rows, id_bytes
+               FROM snapshot_quota_buckets ORDER BY scope"""
+        ).fetchall()
+    assert persisted == (reservation.token,)
+    assert after == before
