@@ -206,7 +206,7 @@ concurrent writer invalidates the audited generation. Epoch mode performs one
 initial audit and then admits through the classified transaction API. Both
 modes use the same per-connection busy timeout and report successful
 admissions, failures, retries, throughput, observed admission p50/p95/p99,
-mean latency, and final WAL-file bytes.
+mean latency, and residual WAL-file bytes after all worker connections close.
 
 Run from the repository root:
 
@@ -230,7 +230,7 @@ evidence of equivalent security.
 Interpret results in this order: (1) admitted count and failures, (2) invariant
 and bypass behavior, (3) lock/retry behavior, then (4) latency and throughput.
 The runner does not yet expose per-operation SQLITE_BUSY counts separately
-from other failures, nor does it force/checkpoint WAL at controlled intervals;
+from other failures, nor does it sample peak WAL growth or force/checkpoint WAL at controlled intervals;
 those remain measurement gaps. No benchmark numbers are asserted here because
 the current execution environment has not run the repository tests or the
 experiment. Exact-head CI remains the authoritative validation gate.
