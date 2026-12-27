@@ -53,6 +53,23 @@ def test_lost_admission_ack_replays_same_reservation(tmp_path):
     assert authority.used("global") == 4
 
 
+def test_replayed_admission_after_release_returns_existing_state(tmp_path):
+    authority, projection, coordinator = setup(tmp_path)
+    reservation = coordinator.admit("admit-release-replay", "global", 5)
+    released = coordinator.release(reservation["reservation_id"])
+
+    # A fresh/rebuilt projection must be repaired from the authority on replay.
+    rebuilt_projection = SQLiteQuotaProjection(tmp_path / "rebuilt-projection.sqlite")
+    replay = QuotaCoordinator(authority, rebuilt_projection).admit(
+        "admit-release-replay", "global", 5
+    )
+
+    assert replay["state"] == "released"
+    assert replay["reservation_id"] == released["reservation_id"]
+    assert authority.used("global") == 0
+    assert rebuilt_projection.get(replay["reservation_id"])["state"] == "released"
+
+
 def test_idempotency_key_rejects_different_payload(tmp_path):
     authority, _, _ = setup(tmp_path)
     authority.hold("key", "global", 3)
