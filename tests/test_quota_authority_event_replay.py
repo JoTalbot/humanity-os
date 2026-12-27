@@ -124,16 +124,16 @@ def test_authority_event_is_atomic_with_reservation_transition(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("mutate", "message"),
+    ("mutate", "message", "error_type"),
     [
-        (lambda event: {**event, "state": "forged"}, "invalid event state"),
-        (lambda event: {**event, "reservation_id": ""}, "invalid event identity"),
-        (lambda event: {**event, "amount": True}, "invalid event amount"),
-        (lambda _event: None, "invalid event"),
+        (lambda event: {**event, "state": "forged"}, "invalid event state", ValueError),
+        (lambda event: {**event, "reservation_id": ""}, "invalid event identity", ValueError),
+        (lambda event: {**event, "amount": True}, "invalid event amount", ValueError),
+        (lambda _event: None, "invalid event", TypeError),
     ],
 )
 def test_malformed_replayed_prefix_is_rejected_without_projection_mutation(
-    tmp_path, mutate, message
+    tmp_path, mutate, message, error_type
 ):
     authority = _authority(tmp_path)
     reservation = authority.hold("prefix", "global", 3)
@@ -142,7 +142,7 @@ def test_malformed_replayed_prefix_is_rejected_without_projection_mutation(
     assert projection.apply_page([event]) == 1
     before = projection.get(reservation["reservation_id"])
 
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(error_type, match=message):
         projection.apply_page([mutate(event)])
 
     assert projection.checkpoint() == 1
