@@ -13,20 +13,32 @@ previous digest, and verification checks contiguous sequence numbers, link
 continuity, payload digest, and an independently retained sequence/digest
 checkpoint. The implementation uses only the Python standard library.
 
+The detailed `verify_chain_report()` API returns both the terminal chain
+position and the external checkpoint position. Its
+`unanchored_suffix_count` and `terminal_is_anchored` fields make an important
+distinction explicit: a suffix after the latest external checkpoint can be
+internally consistent without being independently authenticated. A privileged
+writer can replace that suffix and recompute its hashes while preserving the
+anchored prefix. The compatibility `verify_chain()` wrapper still returns the
+terminal sequence/digest pair; callers must not treat that terminal digest as
+independently trusted unless the supplied checkpoint covers the terminal row.
+
 ## Findings
 
-- A hash chain detects accidental or malicious edits to any event when checked
-  against an independently retained digest at or beyond the modified sequence.
+- A hash chain detects edits to history at or before an independently retained
+  checkpoint, provided verification starts from the trusted genesis and checks
+  the checkpoint digest.
 - A separately stored anchor also detects rollback below its recorded sequence.
 - A chain without an independent anchor is not an integrity boundary: a writer
   able to rewrite the database can regenerate every digest.
+- Rows after the latest external checkpoint are only provisional. Recomputing
+  the suffix preserves internal chain consistency and passes verification
+  against the earlier checkpoint; the report must expose that suffix rather
+  than implying that the terminal digest is trusted.
 - An anchor is a freshness checkpoint, not a complete distributed commit
   protocol. The anchor must be advanced durably and monotonically; if SQLite
   commits an event but the external anchor update is lost, recovery needs an
   explicit reconciliation policy.
-- Anchoring only the latest digest detects rollback and rewrites before that
-  point, but does not authenticate the newest suffix until a later anchor is
-  durably published.
 - SHA-256 chaining provides tamper evidence, not confidentiality, authorization,
   availability, or multi-host consensus. An HMAC adds key-based authenticity
   only while its key remains outside the database trust domain; it still does
@@ -35,7 +47,8 @@ checkpoint. The implementation uses only the Python standard library.
 ## Test matrix
 
 The focused tests cover normal verification, intermediate and terminal
-anchors, payload edits, deletion, reordering, link substitution, full-chain
+anchors, an attacker-recomputed provisional suffix after an intermediate
+anchor, payload edits, deletion, reordering, link substitution, full-chain
 rewrite, rollback below a trusted checkpoint, sequence gaps, and malformed
 amounts. These are deterministic unit tests, not a process-crash or storage
 hardware durability test.
