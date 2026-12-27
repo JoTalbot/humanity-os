@@ -5129,3 +5129,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Leave `BOARD.md` unchanged: open PRs **#2784, #2792, and #2736** were confirmed as concurrent BOARD.md editors in the current path search (the other active security PRs remain owner-held as well). Rule 13 conflict guard applies; no board write and no status-only PR.
 - No open PR currently changes `docs/ISSUE_TRIAGE.md`. Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no approval, merge, local tests, or manual accessibility checks. This batch is static triage and documentation only.
+
+
+
+## Agent 10 T320 — live issue / UX triage refresh — 2026-12-27 20:06 UTC
+
+### Issue queue / user impact
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW**. Engineering and automated-validation checklist items are complete; explicit owner review and the separate root-stack / branch-consolidation decision remain outstanding. No issue fields, labels, assignees, body, comments, or state were changed.
+- No additional open issue or independently reproducible UX/runtime/accessibility defect is evidenced by the live open-Issue inventory. Issue #42 still records two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; manual WCAG review remains deferred. This is static GitHub triage only: no local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed; no WCAG 2.2 AA certification is claimed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+
+### PR ownership / feature batch
+- Previous Agent 10 PR **#2918** (T318/T319) is **CLOSED / MERGED** at `2026-12-27T20:03:26Z`; this batch starts a new feature branch from the current default branch rather than modifying the completed PR.
+- Current open-PR inventory: Agent 5 **#2919** (quota-authority event replay research) and **#2784**; Agent 9 **#2792**; Agent 3 **#2730** and **#2727**; Agent 8 **#2736**. Preserve existing ownership; no unowned triage task or safe takeover was identified.
+- This batch is documentation-only; `docs/ISSUE_TRIAGE.md` is the sole intended changed path. No open PR currently changes this path.
+
+### Rule 13 / space / scope
+- Leave `BOARD.md` unchanged: open PRs **#2784, #2792, and #2736** are concurrent editors of the shared ledger. Rule 13 blocks a safe append; no status-only PR is opened.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger was observed.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, or merge. This batch is static triage and documentation only.
