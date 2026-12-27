@@ -615,3 +615,69 @@ def test_expiry_corruption_checks_use_compact_partial_indexes(tmp_path):
 
     assert "idx_snapshot_bucket_reservation_invalid_expiry" in reservation_plan
     assert "idx_snapshot_quota_bucket_invalid_expiry" in bucket_plan
+
+
+@pytest.mark.parametrize(
+    ("column", "corrupt_value"),
+    [
+        ("principal_id", ""),
+        ("principal_id", "x" * 257),
+        ("principal_id", "alice\\x00hidden"),
+        ("rows", -1),
+        ("rows", "not-an-integer"),
+        ("id_bytes", -1),
+        ("id_bytes", "not-an-integer"),
+    ],
+)
+def test_expiry_sweep_preserves_malformed_reservation_payload(
+    tmp_path, column, corrupt_value
+):
+    database = tmp_path / f"invalid-payload-{column}.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store)
+
+    # Simulate CHECK-bypassed or otherwise malformed persisted state.
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA ignore_check_constraints = ON")
+        connection.execute(
+            f"UPDATE snapshot_bucket_reservations SET {column}=? WHERE token=?",
+            (corrupt_value, reservation.token),
+        )
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.usage(now=200)
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.reserve("bob", rows=1, id_bytes=1, now=201, expires_at=261)
+
+    with sqlite3.connect(database) as connection:
+        persisted = connection.execute(
+            f"SELECT {column} FROM snapshot_bucket_reservations WHERE token=?",
+            (reservation.token,),
+        ).fetchone()
+        assert persisted == (corrupt_value,)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_bucket_clock"
+        ).fetchone()[0] == 0
+
+
+def test_invalid_reservation_payload_probe_uses_partial_index(tmp_path):
+    database = tmp_path / "invalid-payload-plan.sqlite3"
+    SQLiteExpiryBucketAdmission(database, limits())
+
+    with sqlite3.connect(database) as connection:
+        plan = connection.execute(
+            """
+            EXPLAIN QUERY PLAN
+            SELECT 1 FROM snapshot_bucket_reservations
+            WHERE typeof(principal_id) != 'text' OR principal_id = ''
+               OR length(principal_id) > 256 OR instr(principal_id, char(0)) > 0
+               OR typeof(rows) != 'integer' OR rows < 0
+               OR typeof(id_bytes) != 'integer' OR id_bytes < 0
+            LIMIT 1
+            """
+        ).fetchall()
+
+    assert any(
+        "idx_snapshot_bucket_reservation_invalid_payload" in row[3]
+        for row in plan
+    )
