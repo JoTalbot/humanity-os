@@ -102,3 +102,14 @@ def test_rows_after_committed_anchor_remain_provisional():
         pending=PENDING,
     )
     assert plan.action == "verify_provisional_suffix"
+
+
+def test_finalized_target_with_unexpected_anchor_revision_fails_closed():
+    inconsistent = AnchorSnapshot(1, "a" *  64, 2)
+    plan = plan_crash_recovery(
+        local_sequence=1,
+        local_digest="a" * 64,
+        anchor=inconsistent,
+        pending=PENDING,
+    )
+    assert plan.action == "fail_closed_pending_conflict"
