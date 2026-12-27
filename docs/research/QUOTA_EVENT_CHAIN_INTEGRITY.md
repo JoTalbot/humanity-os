@@ -159,7 +159,7 @@ or safely retry; it must not move the anchor. A crash after SQLite commit but
 before CAS leaves a recoverable prepared target. A crash after CAS but before
 acknowledgement is handled by exact-target idempotency.
 
-The model assumes SQLite's configured durability guarantees actually hold for
+A finalized anchor is recognized as the prepared operation only when its sequence, digest, and revision (exactly the expected revision plus one) all match. A matching sequence/digest with an unexpected revision is treated as a pending conflict, not as proof that this operation committed.\n\nThe model assumes SQLite's configured durability guarantees actually hold for
 the deployment's filesystem and storage stack. It does not prove power-loss
 durability, test WAL checkpoint behavior, authenticate event contents, or
 protect against a compromised anchor operator. Production adoption still needs
