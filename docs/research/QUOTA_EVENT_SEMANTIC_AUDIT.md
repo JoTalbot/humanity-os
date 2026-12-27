@@ -88,6 +88,13 @@ state digest without changing the event-chain digest. The validator therefore
 requires the externally retained `anchored_state_digest` and rejects a
 snapshot unless it matches exactly.
 
+Checkpoint creation now consumes the prefix as a one-pass iterable and keeps
+only the latest semantic tuple per reservation; it does not first materialize
+the complete event stream. Its retained working state is therefore O(unique
+reservations), in addition to the final serialized checkpoint rows. This bounds
+extra memory but does not reduce the O(events) replay time required to create a
+checkpoint from genesis.
+
 This is deliberately not a complete fast-recovery implementation. Creating a
 checkpoint still requires replaying and auditing the full prefix. Validation
 checks snapshot structure, uniqueness, canonical ordering, content digest, and
