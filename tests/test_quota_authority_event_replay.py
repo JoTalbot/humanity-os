@@ -147,3 +147,18 @@ def test_malformed_replayed_prefix_is_rejected_without_projection_mutation(
 
     assert projection.checkpoint() == 1
     assert projection.get(reservation["reservation_id"]) == before
+
+
+
+def test_duplicate_sequence_inside_page_rejects_and_rolls_back(tmp_path):
+    authority = _authority(tmp_path)
+    first = authority.hold("one", "global", 2)
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+    event = authority.events_after(0, limit=1)[0]
+
+    conflicting_duplicate = {**event, "amount": 3}
+    with pytest.raises(ValueError, match="sequence gap"):
+        projection.apply_page([event, conflicting_duplicate])
+
+    assert projection.checkpoint() == 0
+    assert projection.get(first["reservation_id"]) is None
