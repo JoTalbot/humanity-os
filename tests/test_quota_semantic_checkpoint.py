@@ -356,3 +356,22 @@ def test_empty_suffix_preserves_checkpoint_byte_for_byte() -> None:
     )
 
     assert replayed == checkpoint
+
+
+def test_checkpoint_creation_consumes_one_shot_events_without_length_hint() -> None:
+    class StreamingEvents:
+        def __iter__(self):
+            yield from _events()
+
+        def __length_hint__(self):
+            raise AssertionError("checkpoint creation must not materialize events")
+
+    checkpoint = create_semantic_checkpoint(
+        StreamingEvents(), chain_digest="a" * 64
+    )
+
+    assert checkpoint["sequence"] == len(_events())
+    assert checkpoint["reservations"] == [
+        ["r1", "k1", "tenant-a", 3, "committed"],
+        ["r2", "k2", "tenant-b", 5, "held"],
+    ]
