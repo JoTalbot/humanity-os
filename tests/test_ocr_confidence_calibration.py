@@ -1,6 +1,7 @@
 import pytest
 
 from benchmarks.prototype_ocr_confidence_calibration import (
+    MAX_LANGUAGES,
     evaluate_confidence_calibration,
 )
 
@@ -91,3 +92,17 @@ def test_oversized_integer_confidence_is_rejected_without_overflow():
         evaluate_confidence_calibration([
             {"language": "en", "confidence": 10**10000, "correct": True}
         ])
+
+
+def test_distinct_language_output_is_bounded():
+    samples = [
+        {"language": f"lang{index:03d}", "confidence": 50, "correct": True}
+        for index in range(MAX_LANGUAGES)
+    ]
+    result = evaluate_confidence_calibration(samples, bin_count=50)
+    assert len(result["languages"]) == MAX_LANGUAGES
+    assert all(len(item["bins"]) == 50 for item in result["languages"].values())
+
+    samples.append({"language": "lang999", "confidence": 50, "correct": True})
+    with pytest.raises(ValueError, match="distinct languages"):
+        evaluate_confidence_calibration(samples, bin_count=50)
