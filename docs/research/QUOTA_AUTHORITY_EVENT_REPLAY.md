@@ -101,3 +101,16 @@ References:
 - [SQLite transaction control](https://www.sqlite.org/lang_transaction.html)
 - [SQLite isolation and write serialization](https://www.sqlite.org/isolation.html)
 - [SQLite write-ahead logging and checkpointing](https://www.sqlite.org/wal.html)
+
+
+## Lifecycle validation follow-up
+
+The projection now validates the reservation state machine as well as event
+shape and identity. A newly observed reservation must begin in `held`; later
+events must follow the only permitted transitions: `held` to `committed`,
+`committed` to `release_pending`, and `release_pending` to `released`. A
+well-formed but impossible transition is rejected before the page checkpoint
+advances, and the surrounding transaction rolls back all earlier writes in
+that page. This is structural consistency checking, not authentication: an
+attacker able to rewrite the entire event stream into a different but valid
+history still requires an independent integrity mechanism to detect.
