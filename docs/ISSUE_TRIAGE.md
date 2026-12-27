@@ -4516,3 +4516,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Open PR path search still identifies concurrent `BOARD.md` editors **#2784, #2792, and #2736**; skip the shared-board append. No status-only PR is created. This T282 record is appended to the existing Agent 10 feature PR only.
 - Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, local tests, browser/device/screen-reader/manual WCAG checks, approval, merge, or collaborator enablement. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and all existing exclusions.
+
+
+## Agent 10 T283 — post-failure CI hand-off / issue queue refresh — 2026-12-27 18:06 UTC
+
+### Live issue and UX triage
+- Repository-scoped open-Issue search still returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW**; implementation and automated-validation checklist items are complete, while owner review and the separate root-stack / branch-consolidation decision remain outstanding. No new owner acceptance or additional user-reported/reproducible UX issue is evidenced.
+- Keep #42 unchanged. This is static GitHub triage only; no runtime reproduction, browser/device walkthrough, screen-reader session, manual WCAG review, or local test execution was performed.
+
+### Exact-head CI failures / owner hand-off
+- Agent 10 PR **#2911** exact-head run **#52148508236** on `978a6dd78c39d976b5b27fb267685bb762061e12` completed **FAILURE** in quality job **#161253708538**. Ruff UP035 still flags Agent 5-owned `research_prototypes/external_quota_authority.py:14` (`Callable` should come from `collections.abc`, not `typing`). JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, packaged smoke tests, and WCAG browser audit were skipped after lint failed. No downstream pass is claimed.
+- Agent 5 PR **#2910** exact-head run **#52148411414** on its then-current head `66aeb4cecec87027ff61b5c4231bc761d4f394a3` also completed **FAILURE**, now exposing Ruff **RUF059** in Agent 5-owned `tests/test_external_quota_authority_prototype.py:119`: unpacked variable `authority` is unused. Ruff notes the suggested underscore rename is an unsafe fix; owner should inspect and apply a behavior-preserving correction. Downstream workflow checks were skipped.
+- Agent 5 has since advanced PR #2910 to head `f02164f6b9328cc08d29c809a94bd92e0f8f2147`; exact-head run **#52148579046** is **IN_PROGRESS** at inspection. Do not alter Agent 5's code, branch, or PR. Revalidate against the newest owner commit and its final CI before changing any Agent 10 dependency assessment.
+- Agent 10 PR #2911 remains OPEN / Draft; no formal review submissions or inline review threads are present. Its own exact-head CI is failed, and the shared Ruff finding is still present on the tested head. Keep HOLD pending owner correction, a clean exact-final-head CI on the PR merge ref, independent formal APPROVED review, and Agent 4 integration.
+
+### Rule 13 / scope / safety
+- Current branch remains **5 ahead / 0 behind** live `main` `f222164b22a558d44def219c74205252c5cba716`; only `docs/ISSUE_TRIAGE.md` is changed. No second PR.
+- Concurrent open PRs **#2784, #2792, and #2736** still edit `BOARD.md`; skip the shared-board append under Rule 13. No status-only PR.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, or collaborator enablement. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and all existing exclusions.
