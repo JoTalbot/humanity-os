@@ -98,3 +98,26 @@ def test_sample_and_document_cardinality_are_bounded():
     ]
     with pytest.raises(ValueError, match="limited to 500 documents"):
         bootstrap_document_cluster_intervals(many_documents, replicates=100)
+
+
+
+def test_bootstrap_work_cap_is_checked_before_extending_next_cluster(monkeypatch):
+    import benchmarks.prototype_ocr_document_cluster_bootstrap as probe
+
+    # Avoid spending time calculating metrics: this regression targets only
+    # incremental work accounting across the 2,000,000-evaluation budget.
+    monkeypatch.setattr(probe, "_metrics", lambda samples, bin_count: (0.0, 0.0))
+    samples = [
+        {
+            "document_id": f"doc-{document:03d}",
+            "language": "en",
+            "confidence": 50,
+            "correct": True,
+        }
+        for document in range(500)
+        for _ in range(10)
+    ]
+    with pytest.raises(ValueError, match="bootstrap work is limited"):
+        bootstrap_document_cluster_intervals(
+            samples, replicates=2_000, seed=0
+        )
