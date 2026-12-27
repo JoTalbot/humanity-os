@@ -1,0 +1,99 @@
+"""Tests for the bounded OCR manifest I/O research prototype."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from benchmarks.prototype_bounded_ocr_manifest_io import (
+    MAX_MANIFEST_BYTES,
+    MAX_SAMPLE_FILE_BYTES,
+    MAX_TOTAL_SAMPLE_BYTES,
+    load_bounded_manifest,
+)
+
+
+def _write_manifest(root, entries):
+    manifest = root / "manifest.json"
+    manifest.write_text(json.dumps({"samples": entries}), encoding="utf-8")
+    return manifest
+
+
+def _entry(root, index=0, reference="reference.txt", recognized="recognized.txt"):
+    (root / reference).write_text("reference text", encoding="utf-8")
+    (root / recognized).write_text("recognized text", encoding="utf-8")
+    return {
+        "language": "en",
+        "reference_file": reference,
+        "recognized_file": recognized,
+    }
+
+
+def test_loads_valid_bounded_manifest_and_sample_files(tmp_path):
+    manifest = _write_manifest(tmp_path, [_entry(tmp_path)])
+    samples = load_bounded_manifest(manifest)
+    assert samples == [{
+        "language": "en",
+        "reference": "reference text",
+        "recognized": "recognized text",
+    }]
+
+
+def test_rejects_manifest_over_byte_limit(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_bytes(b" " * (MAX_MANIFEST_BYTES + 1))
+    with pytest.raises(ValueError, match="OCR manifest exceeds"):
+        load_bounded_manifest(manifest)
+
+
+def test_rejects_sample_file_over_byte_limit(tmp_path):
+    (tmp_path / "reference.txt").write_bytes(b"x" * (MAX_SAMPLE_FILE_BYTES + 1))
+    (tmp_path / "recognized.txt").write_text("ok", encoding="utf-8")
+    manifest = _write_manifest(tmp_path, [{
+        "language": "en",
+        "reference_file": "reference.txt",
+        "recognized_file": "recognized.txt",
+    }])
+    with pytest.raises(ValueError, match="reference_file exceeds"):
+        load_bounded_manifest(manifest)
+
+
+def test_rejects_aggregate_sample_byte_limit(tmp_path):
+    size = MAX_TOTAL_SAMPLE_BYTES // 2 + 1
+    (tmp_path / "reference.txt").write_bytes(b"a" * size)
+    (tmp_path / "recognized.txt").write_bytes(b"b" * size)
+    manifest = _write_manifest(tmp_path, [{
+        "language": "en",
+        "reference_file": "reference.txt",
+        "recognized_file": "recognized.txt",
+    }])
+    with pytest.raises(ValueError, match="aggregate bytes"):
+        load_bounded_manifest(manifest)
+
+
+def test_rejects_path_escape(tmp_path):
+    outside = tmp_path.parent / "outside-ocr-reference.txt"
+    outside.write_text("private", encoding="utf-8")
+    (tmp_path / "recognized.txt").write_text("ok", encoding="utf-8")
+    manifest = _write_manifest(tmp_path, [{
+        "language": "en",
+        "reference_file": "../outside-ocr-reference.txt",
+        "recognized_file": "recognized.txt",
+    }])
+    try:
+        with pytest.raises(ValueError, match="remain inside"):
+            load_bounded_manifest(manifest)
+    finally:
+        outside.unlink(missing_ok=True)
+
+
+def test_rejects_invalid_utf8_sample(tmp_path):
+    (tmp_path / "reference.txt").write_bytes(b"\xff")
+    (tmp_path / "recognized.txt").write_text("ok", encoding="utf-8")
+    manifest = _write_manifest(tmp_path, [{
+        "language": "en",
+        "reference_file": "reference.txt",
+        "recognized_file": "recognized.txt",
+    }])
+    with pytest.raises(ValueError, match="must be UTF-8"):
+        load_bounded_manifest(manifest)
