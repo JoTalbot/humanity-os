@@ -1075,3 +1075,47 @@ def test_consistency_audit_detects_correlated_primary_and_guard_under_count(tmp_
                 """
             ).fetchall()
             assert rows == [("g", 1, 5, 50), ("p:alice", 1, 5, 50)]
+
+
+
+def test_correlated_bucket_under_count_can_over_admit_before_full_audit(tmp_path):
+    """Pin the explicit limitation: equal aggregate copies are not a trust anchor."""
+    database = tmp_path / "correlated-over-admission.sqlite3"
+    store = SQLiteExpiryBucketAdmission(
+        database, limits(global_snapshots=2, principal_snapshots=2_000)
+    )
+    reserve(store, "alice", rows=5, id_bytes=50)
+    reserve(store, "alice", rows=7, id_bytes=70)
+
+    # A coordinated fault changes both global aggregates identically. The
+    # bounded admission path sees one active snapshot although two reservations
+    # remain in the source-of-truth table.
+    with sqlite3.connect(database) as connection:
+        for table in (
+            "snapshot_quota_buckets",
+            "snapshot_quota_bucket_guards",
+        ):
+            connection.execute(
+                f"""
+                UPDATE {table}
+                SET snapshots=1, rows=5, id_bytes=50
+                WHERE scope='g' AND expires_at=160
+                """
+            )
+
+    # This acceptance is intentionally asserted as a threat-model boundary,
+    # not as desired behavior: a third live reservation exceeds the configured
+    # global limit of two. A production admission path must not rely on these
+    # two correlated aggregate copies as its sole integrity authority.
+    accepted = reserve(store, "bob", rows=1, id_bytes=10)
+    assert accepted.principal_id == "bob"
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_bucket_reservations"
+        ).fetchone()[0] == 3
+
+    # The explicit source-of-truth audit detects the over-admission state but
+    # does not repair it. This prototype remains research-only.
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.audit_consistency()
