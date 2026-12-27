@@ -97,6 +97,11 @@ def plan_crash_recovery(
             return RecoveryPlan("fail_closed_rollback", "anchor advanced but database is behind")
         if local_sequence == anchor.sequence and local_digest != anchor.digest:
             return RecoveryPlan("fail_closed_conflict", "database conflicts with finalized anchor")
+        if local_sequence > anchor.sequence:
+            return RecoveryPlan(
+                "verify_provisional_suffix",
+                "anchor CAS committed; later database rows remain provisional",
+            )
         return RecoveryPlan("complete", "anchor CAS already committed; acknowledge idempotently")
 
     if anchor != pending.expected:
