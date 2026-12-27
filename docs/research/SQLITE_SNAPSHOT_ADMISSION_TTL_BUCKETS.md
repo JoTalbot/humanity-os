@@ -521,6 +521,25 @@ of drift. The new regression has been committed but not executed in this
 connector-backed batch. Exact-head CI and independent review remain pending.
 
 
+## Validate persisted reservation TTL during release and audit
+
+A further adversarial review found that release() and audit_consistency() checked
+that a persisted expiry was an integer and nonnegative, but did not verify the
+reservation's bounded TTL against the persisted logical clock. A coherently
+modified reservation and both matching bucket keys could therefore pass the
+cross-ledger equality check; release() would consume the corrupted record and
+the audit could report success.
+
+Both paths now require a logical-clock row and enforce expiry greater than
+last_now and no more than MAX_TTL_SECONDS beyond it for each persisted
+reservation. This uses the logical clock, not wall-clock time, so an audit does
+not invent a new time boundary. A regression moves a reservation and both
+bucket rows beyond the 900-second domain while preserving their internal
+agreement, then requires release and audit to fail without mutation.
+
+This is a research-prototype integrity guard. No repository pytest, Ruff,
+benchmark, or exact-head CI result is claimed.
+
 ## Reject embedded-NUL principal IDs on every persisted-ledger path
 
 A targeted review found that admission and expiry cleanup rejected embedded-NUL
