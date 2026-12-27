@@ -110,6 +110,7 @@ def test_checkpoint_rejects_duplicate_idempotency_ownership() -> None:
             tampered,
             anchored_sequence=3,
             anchored_chain_digest="a" * 64,
+            anchored_state_digest=checkpoint["state_digest"],
         )
 
 
