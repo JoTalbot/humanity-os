@@ -326,10 +326,22 @@ class SQLiteExpiryBucketAdmission:
                 if reservation is None:
                     connection.commit()
                     return False
+                principal_id = reservation["principal_id"]
+                rows = reservation["rows"]
+                id_bytes = reservation["id_bytes"]
+                expires_at = reservation["expires_at"]
+                if (
+                    type(principal_id) is not str or not principal_id
+                    or len(principal_id) > 256
+                    or type(rows) is not int or rows < 0
+                    or type(id_bytes) is not int or id_bytes < 0
+                    or type(expires_at) is not int or expires_at < 0
+                ):
+                    raise ValueError("corrupt_bucket_ledger")
                 connection.execute(
                     "DELETE FROM snapshot_bucket_reservations WHERE token=?", (token,)
                 )
-                for scope in (GLOBAL_SCOPE, self._scope(reservation["principal_id"])):
+                for scope in (GLOBAL_SCOPE, self._scope(principal_id)):
                     updated = connection.execute(
                         """
                         UPDATE snapshot_quota_buckets SET
@@ -339,8 +351,8 @@ class SQLiteExpiryBucketAdmission:
                         WHERE scope=? AND expires_at=?
                         """,
                         (
-                            reservation["rows"], reservation["id_bytes"], scope,
-                            reservation["expires_at"],
+                            rows, id_bytes, scope,
+                            expires_at,
                         ),
                     )
                     if updated.rowcount != 1:
@@ -351,7 +363,7 @@ class SQLiteExpiryBucketAdmission:
                         WHERE scope=? AND expires_at=? AND snapshots=0
                           AND rows=0 AND id_bytes=0
                         """,
-                        (scope, reservation["expires_at"]),
+                        (scope, expires_at),
                     )
                 connection.commit()
                 return True
