@@ -119,3 +119,31 @@ def test_compare_and_swap_rejects_malformed_expected_revision(revision):
         )
 
     assert anchor.snapshot == AnchorSnapshot(0, "0" * 64, 0)
+
+
+@pytest.mark.parametrize("operation", ["compare_and_swap", "reconcile"])
+def test_snapshot_rejects_non_genesis_digest_at_sequence_zero(operation):
+    malformed = AnchorSnapshot(0, "f" * 64, 0)
+
+    with pytest.raises(ValueError, match="genesis anchor mismatch"):
+        if operation == "compare_and_swap":
+            InMemoryMonotonicAnchor().compare_and_swap(
+                expected=malformed,
+                new_sequence=1,
+                new_digest="b" * 64,
+            )
+        else:
+            reconcile_local_history(
+                local_sequence=0,
+                local_digest="0" * 64,
+                anchor=malformed,
+            )
+
+
+def test_local_empty_history_requires_genesis_digest():
+    with pytest.raises(ValueError, match="genesis anchor mismatch"):
+        reconcile_local_history(
+            local_sequence=0,
+            local_digest="f" * 64,
+            anchor=AnchorSnapshot(1, "a" * 64, 1),
+        )
