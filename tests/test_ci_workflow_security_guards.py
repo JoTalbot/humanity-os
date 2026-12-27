@@ -497,7 +497,7 @@ def _workflow_job_timeouts_are_bounded(
         if not isinstance(job, dict):
             return False
         timeout = job.get("timeout-minutes")
-        if type(timeout) is not int or not minimum <= timeout <= maximum:
+        if (\n            not isinstance(timeout, int)\n            or isinstance(timeout, bool)\n            or not minimum <= timeout <= maximum\n        ):
             return False
     return True
 
