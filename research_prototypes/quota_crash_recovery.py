@@ -135,6 +135,19 @@ def plan_crash_recovery(
     if anchor != pending.expected:
         return RecoveryPlan("fail_closed_pending_conflict", "anchor changed since durable prepare")
 
+    # A durable prepare does not make stale or forked SQLite history safe.
+    # First prove that the database still contains the expected anchor prefix.
+    if local_sequence < pending.expected.sequence:
+        return RecoveryPlan("fail_closed_rollback", "database is behind prepared anchor")
+    if local_sequence == pending.expected.sequence:
+        if local_digest != pending.expected.digest:
+            return RecoveryPlan("fail_closed_pending_conflict", "database conflicts with prepared anchor")
+    elif local_digest_at_checkpoint != pending.expected.digest:
+        return RecoveryPlan(
+            "fail_closed_pending_conflict",
+            "local history does not prove the prepared anchor prefix",
+        )
+
     if local_sequence < pending.target_sequence:
         return RecoveryPlan("await_sqlite_commit", "prepare exists but target event is not durable")
     if local_sequence == pending.target_sequence:
