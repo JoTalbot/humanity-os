@@ -7,6 +7,7 @@ equality without a separately verified incremental-write contract.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import pathlib
 import sqlite3
 import tempfile
@@ -54,7 +55,7 @@ def _connect(path: str | pathlib.Path) -> sqlite3.Connection:
 
 
 def initialize(path: str | pathlib.Path) -> None:
-    with _connect(path) as connection:
+    with closing(_connect(path)) as connection:
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(SCHEMA)
 
