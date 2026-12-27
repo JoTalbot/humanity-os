@@ -162,7 +162,10 @@ class SQLiteExpiryBucketAdmission:
     def _validate(
         principal_id: str, rows: int, id_bytes: int, now: int, expires_at: int
     ) -> None:
-        if type(principal_id) is not str or not principal_id or len(principal_id) > 256:
+        if (
+            type(principal_id) is not str or not principal_id
+            or len(principal_id) > 256 or "\x00" in principal_id
+        ):
             raise ValueError("invalid_principal_id")
         for name, value in (
             ("rows", rows), ("id_bytes", id_bytes), ("now", now),
