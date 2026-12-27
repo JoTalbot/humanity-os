@@ -91,7 +91,7 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
     # Include the epoch mode's mandatory initial full audit in total runtime,
     # just as strict mode includes its per-attempt audits.
     started = time.perf_counter()
-    if mode == "epoch":
+    if mode in ("epoch", "verified"):
         measured_audit(100)
 
     def task(index: int) -> None:
