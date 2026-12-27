@@ -5793,7 +5793,7 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### PR ownership, Rule 13, and space
 - Refreshed the open-PR inventory. Current open work includes Agent 5 **#2934 / #2784**, Agent 9 **#2792**, and Agent 3 **#2730 / #2727**; preserve all existing ownership. Previous Agent 10 PR **#2935** is merged. No foreign branch or PR was changed; Agent 4 retains integration and merge authority.
-- Open-PR path search confirms concurrent `BOARD.md` editors (#2792 and #2784). Skip the shared-board append under Rule 13; no standalone journal/status PR is created.
+- Open-PR path verification confirms Agent 9 PR #2792 currently modifies `BOARD.md`; Agent 5 PR #2784 does not include that path in its current diff. The active #2792 edit is sufficient to skip the shared-board append under Rule 13; no standalone journal/status PR is created.
 - `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger was observed; remain in space 1.
 
 ### Feature change and validation boundary
