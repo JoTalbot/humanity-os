@@ -4425,3 +4425,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
 - Automated checks are not owner sign-off, collaborator enablement, independent security review, or manual WCAG 2.2 AA certification. Keep these gates explicit.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, runtime/browser testing, or manual accessibility checks. Agent 4 retains integration/merge authority.
+
+
+## Agent 10 T278 — live issue queue / UX triage refresh — 2026-12-27 17:47 UTC
+
+### Current issue queue and user impact
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms it remains **OPEN / OWNER-REVIEW**; the implementation and automated-validation checklist is complete. Explicit owner review and the separate safe root-stack / branch-consolidation decision remain outstanding.
+- The latest owner-authored update remains 2026-12-19 16:23:40 UTC. No later owner acceptance, new user report, or independently reproducible UX/runtime/accessibility defect is evidenced by the live open-Issue inventory. Keep #42 open and unchanged; do not reinterpret the pending owner decision as an engineering defect.
+- This is static GitHub triage only. No runtime reproduction, browser/device walkthrough, screen-reader session, manual WCAG review, or local test execution was performed.
+
+### Feature batch / ownership / shared board
+- No Agent 10 PR was open at batch start. Previous Agent 10 PR #2905 is merged; its feature documentation is already in `main`. Created fresh branch `agent-10/triage-live-queue-t278-20261227` from live `main` and updated only `docs/ISSUE_TRIAGE.md`.
+- Current open PR queue includes Agent 4 integration ledger #2908, Agent 5 research #2910 and #2784, Agent 9 CI guard #2902 and #2792, Agent 3 security work #2730 and #2727, and Agent 8 review ledger #2736. No unowned triage task or safe takeover was identified; preserve all owners' branches and PRs.
+- No open PR edits `docs/ISSUE_TRIAGE.md`. Rule 13 check finds concurrent `BOARD.md` editors #2784, #2792, and #2736; leave `BOARD.md` unchanged and keep this record in the current feature PR. No status-only PR.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger was established.
+
+### Safety / acceptance boundaries
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+- Completed implementation and automated CI evidence are not owner sign-off, merge authorization, collaborator enablement, independent security review, or manual WCAG 2.2 AA certification.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, runtime/browser testing, or manual accessibility checks. Exact-final-head CI, independent formal APPROVED review, and Agent 4 integration remain separate gates.
