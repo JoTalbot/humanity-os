@@ -37,15 +37,21 @@ def _job_block(workflow: str, job_name: str) -> str:
 
 
 def _job_permissions(job: str) -> dict[str, str]:
-    match = re.search(
-        r"(?ms)^    permissions:\n((?:^      [a-z-]+: [a-z]+\n)+)",
-        job,
+    try:
+        document = yaml.safe_load("job:\n" + job)
+    except yaml.YAMLError as error:
+        raise AssertionError("release job must be valid YAML") from error
+
+    assert isinstance(document, dict) and isinstance(document.get("job"), dict), (
+        "release job must be a YAML mapping"
     )
-    assert match is not None, "release job must declare explicit permissions"
-    return {
-        name: access
-        for name, access in re.findall(r"^      ([a-z-]+): ([a-z]+)$", match.group(1), re.MULTILINE)
-    }
+    permissions = document["job"].get("permissions")
+    assert isinstance(permissions, dict), "release job must declare explicit permissions"
+    assert all(
+        isinstance(name, str) and isinstance(access, str)
+        for name, access in permissions.items()
+    ), "release job permissions must map string scopes to string access levels"
+    return permissions
 
 
 def test_workflow_permissions_parser_captures_additional_default_scopes() -> None:
