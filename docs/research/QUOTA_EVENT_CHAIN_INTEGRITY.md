@@ -217,3 +217,28 @@ This is a protocol-model boundary, not proof that a caller actually verified
 SQLite rows. A production adapter must bind the checkpoint digest to a
 streaming chain verification over the persisted rows in the same recovery
 snapshot/transaction used to make the decision.
+
+
+### Research follow-up — operation-bound anchor idempotency
+
+A retry keyed only by the target sequence/digest is ambiguous: a second logical
+operation using the same target could be mistaken for the first caller's
+successful request after its response was lost. Likewise, a reused operation
+ID with a different target must not be allowed to inherit the first operation's
+success.
+
+The CAS prototype now requires a non-empty `operation_id` and stores a receipt
+binding that ID to the exact expected snapshot and target. A retry with the same
+ID and identical inputs returns the original committed snapshot, even if a
+later operation has since advanced the anchor. Reusing the ID with different
+inputs fails closed; a different ID cannot claim the same target using a stale
+expected snapshot. This makes the modeled retry contract operation-specific
+rather than position-only.
+
+The receipt map is in-memory for research only. A production anchor service
+must persist the monotonic snapshot and idempotency receipt atomically in its
+own trust domain, define receipt retention/expiry, authenticate operation
+identities, and reject key reuse after any retention window. Otherwise a
+restart or receipt eviction could reintroduce ambiguity. The added tests cover
+lost-response retries, operation-ID target mismatch, distinct-operation replay,
+and retry after a later anchor advancement.
