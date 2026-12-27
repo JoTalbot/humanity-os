@@ -355,3 +355,31 @@ requires SQLite to select each partial index. This bounds the corruption
 check by the number of invalid records, not by active reservation count. It
 does not bound the cost of an actual corrupted index containing many invalid
 rows, nor replace the full consistency audit.
+
+
+## Preserve malformed reservation payloads during expiry cleanup
+
+The expiry sweep now validates the reservation payload before deleting expired
+reservation rows. Previously, it preserved malformed expiry keys but could
+still erase a reservation whose expiry was valid while its principal identifier,
+row count, or identifier-byte count had been corrupted (for example, after
+CHECK constraints were bypassed). That would destroy diagnostic evidence before
+the explicit consistency audit or release path could inspect it.
+
+A partial index contains only reservations with an invalid principal
+identifier (non-text, empty, over 256 characters, or containing NUL), a
+non-integer/negative row count, or a non-integer/negative identifier-byte
+count. The purge routine probes that index before either expiry DELETE and
+fails closed with `corrupt_bucket_ledger`. The surrounding transaction rolls
+back logical-clock advancement and leaves the malformed reservation intact.
+A query-plan regression requires SQLite to use the partial index, so the
+corruption probe does not scan the ordinary valid reservation population on
+every admission/usage call.
+
+Seven fault-injection cases cover empty/oversized/NUL-containing principal
+identifiers and negative/text counters; each exercises both `usage()` and
+`reserve()`, verifies row preservation, and checks clock rollback. A separate
+query-plan test covers the partial-index lookup. This protects the expiry
+cleanup boundary only; it does not replace the full read-only consistency audit
+for plausible positive counter drift, nor does it make the prototype production
+ready. Repository pytest/Ruff and exact-head CI are still required.
