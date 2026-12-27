@@ -301,3 +301,20 @@ and `reserve()` to reject the state, preserve the malformed row, and leave
 the clock unchanged. This is structural corruption detection only: it does
 not detect plausible positive counter drift on the hot path, which remains
 the responsibility of the explicit full-ledger consistency audit.
+
+
+## Release rejects malformed reservation payloads
+
+The release path now validates the persisted reservation's principal identifier,
+row count, identifier-byte count, and expiry key before deleting the reservation
+or decrementing either aggregate bucket. This closes a separate lifecycle
+boundary from expiry cleanup: a CHECK-bypassed negative or non-integer counter,
+or an empty/oversized principal identifier, must not be consumed as a valid
+release and thereby erase the malformed reservation evidence.
+
+Five fault-injection regressions corrupt one reservation field at a time and
+require release() to fail closed while preserving both the reservation row
+and the global bucket counters. The validation remains intentionally narrow:
+it rejects malformed reservation fields, while plausible positive counter
+drift still requires the explicit full-ledger audit. No repository pytest or
+Ruff result is claimed for this connector-only update.
