@@ -33,6 +33,8 @@ def _validate_position(sequence: int, digest: str) -> None:
         raise ValueError("invalid anchor sequence")
     if not isinstance(digest, str) or not _HEX_DIGEST.fullmatch(digest):
         raise ValueError("invalid anchor digest")
+    if sequence == 0 and digest != "0" * 64:
+        raise ValueError("genesis anchor mismatch")
 
 
 def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
