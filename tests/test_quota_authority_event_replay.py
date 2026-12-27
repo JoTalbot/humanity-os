@@ -188,3 +188,37 @@ def test_duplicate_sequence_inside_page_rejects_and_rolls_back(tmp_path):
 
     assert projection.checkpoint() == 0
     assert projection.get(first["reservation_id"]) is None
+
+
+@pytest.mark.parametrize("initial_state", ["committed", "released"])
+def test_projection_rejects_non_held_initial_event(tmp_path, initial_state):
+    authority = _authority(tmp_path)
+    reservation = authority.hold("initial-state", "global", 2)
+    event = authority.events_after(0, limit=1)[0]
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+
+    with pytest.raises(ValueError, match="invalid initial authority event state"):
+        projection.apply_page([{**event, "state": initial_state}])
+
+    assert projection.checkpoint() == 0
+    assert projection.get(reservation["reservation_id"]) is None
+
+
+@pytest.mark.parametrize("invalid_target", ["held", "released"])
+def test_projection_rejects_illegal_lifecycle_transition_atomically(
+    tmp_path, invalid_target
+):
+    authority = _authority(tmp_path)
+    reservation = authority.hold("transition", "global", 2)
+    authority.transition(reservation["reservation_id"], "committed")
+    events = authority.events_after(0, limit=2)
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+
+    assert projection.apply_page([events[0]]) == 1
+    with pytest.raises(ValueError, match="invalid authority event transition"):
+        projection.apply_page([{**events[1], "state": invalid_target}])
+
+    assert projection.checkpoint() == 1
+    projected = projection.get(reservation["reservation_id"])
+    assert projected["state"] == "held"
+    assert projected["authority_sequence"] == 1
