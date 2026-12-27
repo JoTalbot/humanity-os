@@ -162,6 +162,54 @@ def test_empty_local_history_requires_genesis_digest():
 
 
 
+
+def test_pending_recovery_rejects_database_behind_prepared_anchor():
+    trusted = AnchorSnapshot(5, "a" * 64, 2)
+    pending = PendingAdvance("op-5", trusted, 6, "b" * 64)
+    plan = plan_crash_recovery(
+        local_sequence=4,
+        local_digest="c" * 64,
+        anchor=trusted,
+        pending=pending,
+    )
+    assert plan.action == "fail_closed_rollback"
+
+
+def test_pending_recovery_rejects_fork_at_prepared_anchor_sequence():
+    trusted = AnchorSnapshot(5, "a" * 64, 2)
+    pending = PendingAdvance("op-5", trusted, 6, "b" * 64)
+    plan = plan_crash_recovery(
+        local_sequence=5,
+        local_digest="c" * 64,
+        anchor=trusted,
+        pending=pending,
+    )
+    assert plan.action == "fail_closed_pending_conflict"
+
+
+@pytest.mark.parametrize(
+    ("checkpoint_digest", "expected_action"),
+    [
+        (None, "fail_closed_pending_conflict"),
+        ("c" * 64, "fail_closed_pending_conflict"),
+        ("a" * 64, "await_sqlite_commit"),
+    ],
+)
+def test_intermediate_pending_history_must_prove_prepared_anchor_prefix(
+    checkpoint_digest, expected_action
+):
+    trusted = AnchorSnapshot(5, "a" * 64, 2)
+    pending = PendingAdvance("op-5", trusted, 7, "b" * 64)
+    plan = plan_crash_recovery(
+        local_sequence=6,
+        local_digest="d" * 64,
+        anchor=trusted,
+        pending=pending,
+        local_digest_at_checkpoint=checkpoint_digest,
+    )
+    assert plan.action == expected_action
+
+
 def test_pending_recovery_requires_verified_target_prefix_before_finalizing():
     plan = plan_crash_recovery(
         local_sequence=2,
