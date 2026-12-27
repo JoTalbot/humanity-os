@@ -68,13 +68,13 @@ def test_admission_failure_rolls_back_all_ledger_changes(tmp_path):
     connection = _connect(path)
     try:
         connection.execute(
-            "UPDATE reservation SET amount = amount WHERE id = -1"
+            "UPDATE ledger_generation SET generation = 1 WHERE singleton = 1"
         )
     finally:
         connection.close()
-    with pytest.raises(AuditUnavailable, match="ledger_total_mismatch"):
-        full_audit(path, now=101)
-    assert inspect(path)["generation"] == 0
+    with pytest.raises(AuditUnavailable, match="audit_generation_changed"):
+        admit(path, amount=5, now=101, max_age_seconds=60)
+    assert inspect(path)["generation"] == 1
     assert inspect(path)["reservation_count"] == 0
 
 
