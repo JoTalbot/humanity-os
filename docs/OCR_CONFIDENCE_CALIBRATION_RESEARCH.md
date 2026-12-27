@@ -15,9 +15,11 @@ confidence as a heuristic, not proof of correctness.
 - a boolean correctness label independently assigned by a human.
 
 It reports overall and per-language reliability bins, expected calibration
-error (ECE), maximum calibration error (MCE), and Brier score. Empty bins are
-retained in output. It does not accept OCR text, emit source text, or connect to
-the production OCR path. The input is capped at 5,000 samples and 50 bins.
+error (ECE), maximum calibration error (MCE), Brier score, and a two-sided
+95% Wilson score interval for observed accuracy in each occupied bin. Empty
+bins retain null accuracy and interval fields. It does not accept OCR text,
+emit source text, or connect to the production OCR path. The input is capped
+at 5,000 samples and 50 bins.
 
 ## Interpretation
 
@@ -26,6 +28,11 @@ the production OCR path. The input is capped at 5,000 samples and 50 bins.
 - MCE is the largest occupied-bin gap and is especially sensitive to small bins.
 - Brier score is the mean squared error between confidence probability and the
   binary correctness label; lower is better.
+- The Wilson interval quantifies binomial sampling uncertainty around the
+  observed accuracy in a bin. Small bins correctly produce wide intervals;
+  this interval is not a confidence interval for ECE or a guarantee that the
+  corpus is representative. The simple interval assumes independent Bernoulli
+  outcomes, an assumption that can fail for correlated words from the same page.
 - A low aggregate ECE does not establish calibration for every language,
   document type, token length, scan condition, or confidence range.
 - Word-level confidence and page-level correctness are different units. Labels
@@ -40,8 +47,9 @@ the production OCR path. The input is capped at 5,000 samples and 50 bins.
 3. Split calibration and evaluation data by document, not by token, to prevent
    near-duplicate leakage.
 4. Report per-language reliability diagrams, ECE/MCE, Brier score, sample
-   counts, and confidence histograms. Include bootstrap confidence intervals
-   before setting operational thresholds.
+   counts, Wilson intervals, and confidence histograms. For clustered
+   document-level data, use document-cluster bootstrap intervals rather than
+   treating every word as independent before setting operational thresholds.
 5. Validate on a held-out corpus and compare against the uncalibrated baseline.
    Any calibration transform must be fit only on the calibration split.
 6. Keep confidence advisory. Critical fields (dates, amounts, identifiers,
