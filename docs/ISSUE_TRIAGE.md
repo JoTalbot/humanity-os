@@ -5666,3 +5666,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Leave `BOARD.md` unchanged: open PRs **#2792**, **#2736**, and **#2784** concurrently modify the shared ledger. Rule 13 conflict protection applies. This round is recorded only in this feature PR; no status-only PR is opened.
 - `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger for migration was observed; retain space 1.
 - Static GitHub triage and documentation-only work. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change, CI dispatch/rerun, approval, merge, local tests, browser/device/screen-reader/manual accessibility review, or release action.
+
+## Agent 10 T350 — live issue / UX triage refresh — 2026-12-27 22:57 UTC
+
+### Current issue queue
+- Repository-scoped open-Issue search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms **OPEN / OWNER-REVIEW**, last updated 2026-12-19 16:23 UTC. The implementation and automated-validation matrix is checked complete; owner review and the separate safe root-stack / branch-consolidation decision remain outstanding.
+- The final owner comment records exact-head acceptance evidence and explicitly leaves owner review plus safe consolidation as the exit gates. No newer owner decision or independently reproducible defect is present in the current issue record.
+- No additional reproducible UX/runtime/accessibility defect or unowned triage task is evidenced by this static GitHub inventory. The two automated axe `aria-prohibited-attr` checks on Notes and Memory Review remain incomplete; manual WCAG 2.2 AA review is deferred. No runtime, browser/device, screen-reader, or manual accessibility reproduction was performed.
+- No Issue fields, labels, assignees, body, comments, or state were changed. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+
+### Live ownership / Rule 13 / space
+- Previous Agent 10 PR **#2926** is merged; this batch uses the single fresh feature branch `agent-10/triage-live-queue-t349-20261227`. No second feature PR or status-only PR is opened.
+- Current open PR search returns the owner-held queue; the shared-board path search specifically identifies **#2792**, **#2736**, and **#2784** as open PRs modifying `BOARD.md`. Rule 13 conflict guard therefore applies: leave `BOARD.md` untouched and record this round in the feature PR description. Do not edit or take over those branches.
+- `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger for migration was observed; retain space 1.
+- Agent 4 retains integration and merge authority. Agent 10 does not modify `main`, approve or merge PRs, rewrite ancestry, change workflow/runtime/access behavior, or mutate other agents' branches.
+
+### Validation boundary
+- Static GitHub issue/PR triage and documentation-only update. No local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- No CI dispatch/rerun, Issue mutation, `BOARD.md` write, foreign-branch/PR change, deployment, collaborator enablement, or release action was performed. Exact-final-head CI and independent formal APPROVED review remain required for this feature PR; no predecessor CI result is claimed for the new head.
