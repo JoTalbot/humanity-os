@@ -11,8 +11,8 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 from humanity_os.models import KnowledgeRecord
 from humanity_os.store import KnowledgeStore
