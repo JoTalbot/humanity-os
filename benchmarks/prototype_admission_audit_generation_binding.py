@@ -61,7 +61,7 @@ def write_entry(database: str | pathlib.Path, entry_id: int, value: str) -> int:
     if type(entry_id) is not int or entry_id <= 0:
         raise ValueError("invalid_entry_id")
     if not isinstance(value, str):
-        raise ValueError("invalid_value")
+        raise TypeError("value must be a string")
     with connect(database) as connection:
         connection.execute("BEGIN IMMEDIATE")
         try:
