@@ -17,7 +17,7 @@ MAX_TOTAL_CHARS = 20_000
 
 
 def _normalize(value: str) -> str:
-    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", value).casefold()).strip()
+    return re.sub(r"\\s+", " ", unicodedata.normalize("NFKC", value).casefold()).strip()
 
 
 def _distance(left: Sequence[str], right: Sequence[str]) -> int:
@@ -74,10 +74,29 @@ def _aggregate(pages: list[dict]) -> dict[str, int | float]:
     }
 
 
+def _worst_page_rows(pages: list[dict], *, metric: str, limit: int) -> list[dict]:
+    other_metric = "wer" if metric == "cer" else "cer"
+    ordered = sorted(
+        pages,
+        key=lambda page: (-page[metric], -page[other_metric], page["page_index"]),
+    )
+    return [
+        {
+            "page_index": page["page_index"],
+            "language": page["language"],
+            "cer": round(page["cer"], 6),
+            "wer": round(page["wer"], 6),
+            "reference_characters": page["reference_characters"],
+            "reference_words": page["reference_words"],
+        }
+        for page in ordered[:limit]
+    ]
+
+
 def evaluate_page_diagnostics(
     samples: Iterable[Mapping[str, str]], *, worst_limit: int = 10
 ) -> dict:
-    """Return micro/macro metrics and worst-page indexes without source text."""
+    """Return micro/macro metrics and separate CER/WER tails without source text."""
     if type(worst_limit) is not int or not 1 <= worst_limit <= 100:
         raise ValueError("worst_limit must be an integer from 1 through 100")
 
@@ -129,23 +148,16 @@ def evaluate_page_diagnostics(
     if not pages:
         raise ValueError("At least one OCR page is required")
 
-    worst = sorted(
-        pages,
-        key=lambda page: (-page["cer"], -page["wer"], page["page_index"]),
-    )
     return {
         "overall": _aggregate(pages),
         "languages": {
             language: _aggregate(group)
             for language, group in sorted(languages.items())
         },
-        "worst_pages": [
-            {
-                "page_index": page["page_index"],
-                "language": page["language"],
-                "cer": round(page["cer"], 6),
-                "wer": round(page["wer"], 6),
-            }
-            for page in worst[:worst_limit]
-        ],
+        "worst_pages_by_cer": _worst_page_rows(
+            pages, metric="cer", limit=worst_limit
+        ),
+        "worst_pages_by_wer": _worst_page_rows(
+            pages, metric="wer", limit=worst_limit
+        ),
     }
