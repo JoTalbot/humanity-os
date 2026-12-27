@@ -1,8 +1,8 @@
 """Tests for the directory-descriptor cleanup research prototype."""
+import fcntl
 import os
 import uuid
 
-import fcntl
 import pytest
 
 from benchmarks.probe_sqlite_backup_cleanup_dirfd import (
