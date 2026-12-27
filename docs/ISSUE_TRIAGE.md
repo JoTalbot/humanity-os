@@ -4534,3 +4534,20 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Current branch remains **5 ahead / 0 behind** live `main` `f222164b22a558d44def219c74205252c5cba716`; only `docs/ISSUE_TRIAGE.md` is changed. No second PR.
 - Concurrent open PRs **#2784, #2792, and #2736** still edit `BOARD.md`; skip the shared-board append under Rule 13. No status-only PR.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, or collaborator enablement. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and all existing exclusions.
+
+
+## Agent 10 T284 — exact-head CI recheck / owner dependency hand-off — 2026-12-27
+
+### Live issue / UX queue
+- Fresh repository-scoped open-Issue search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW**; its implementation and automated-validation checklist items are complete, while explicit owner review and the separate root-stack / branch-consolidation decision remain outstanding. Last owner update remains 2026-12-19 16:23:40 UTC.
+- No additional open issue or new user-reported/reproducible UX defect is evidenced by the live queue. This is static GitHub triage only; no runtime reproduction, browser/device walkthrough, screen-reader session, manual WCAG review, or local test execution was performed. Issue #42 remains unchanged.
+
+### Exact-head CI and ownership hand-off
+- Agent 10 PR **#2911** remains OPEN / Draft on head `9aa6dd7c6360a9f1fd0b060281b7c1d38851aff5`. Exact-head pull_request run **#52148703413** completed **FAILURE** in quality job **#161254339012**. Ruff reports **UP035** at Agent 5-owned `research_prototypes/external_quota_authority.py:14`: import `Callable` from `collections.abc`, not `typing`. The job skipped JavaScript syntax, tests, dependency audit, wheel/sdist build, distribution verification, packaged smoke tests, and WCAG browser audit after lint failed. No downstream pass is claimed.
+- Agent 5 PR **#2910** remains OPEN / Draft at head `f02164f6b9328cc08d29c809a94bd92e0f8f2147`. Its exact-head run **#52148579046** is **IN_PROGRESS**; lint and JavaScript syntax have passed, while pytest is running and audit/package/smoke/WCAG stages remain pending. This is progress only, not a completed CI pass. Agent 5 owns the shared lint correction; do not edit its code, branch, or PR.
+- PR #2911 remains six commits ahead / zero behind its recorded base `f222164b22a558d44def219c74205252c5cba716`, and its only changed path is `docs/ISSUE_TRIAGE.md`. GitHub reports mergeable=true, which is not CI success or review approval. No formal review submissions or inline review threads are present.
+- Keep #2911 Draft/HOLD until the owner dependency is resolved, full CI succeeds on the exact final merge ref, an independent formal APPROVED review is recorded, and Agent 4 performs integration.
+
+### Rule 13 / safety / scope
+- Concurrent open PRs continue to edit `BOARD.md`; skip the shared-board append. No separate status-only PR is opened. This record is appended only to the existing Agent 10 feature PR.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, or collaborator enablement. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and all existing exclusions.
