@@ -10,7 +10,6 @@ import argparse
 import pathlib
 import sqlite3
 import tempfile
-import time
 from collections.abc import Callable
 from typing import Any
 
