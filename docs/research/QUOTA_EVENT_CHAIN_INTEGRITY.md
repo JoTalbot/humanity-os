@@ -52,7 +52,9 @@ the complete expected snapshot (sequence, digest, revision), accepts an exact
 retry when a successful response was lost, and rejects a stale competing
 writer or any backward/equal-position mutation. The reconciliation helper
 classifies local state as rollback, same-sequence fork, fully anchored, or a
-provisional suffix.
+provisional suffix. Both CAS and reconciliation validate the complete snapshot
+shape, including a non-negative exact-integer revision; malformed revisions
+are rejected before state mutation or classification.
 
 The model narrows protocol ambiguity but is not a durable or authenticated
 anchor service. In particular:
