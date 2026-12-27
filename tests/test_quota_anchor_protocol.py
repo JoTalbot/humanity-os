@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 import pytest
 
 from research_prototypes.quota_anchor_protocol import (
@@ -270,3 +273,30 @@ def test_local_empty_history_requires_genesis_digest():
             local_digest="f" * 64,
             anchor=AnchorSnapshot(1, "a" * 64, 1),
         )
+
+
+
+def test_concurrent_compare_and_swap_allows_only_one_stale_snapshot_winner():
+    anchor = InMemoryMonotonicAnchor()
+    expected = anchor.snapshot
+    barrier = Barrier(2)
+
+    def advance(index):
+        barrier.wait()
+        try:
+            return anchor.compare_and_swap(
+                operation_id=f"racing-operation-{index}",
+                expected=expected,
+                new_sequence=index + 2,
+                new_digest=chr(ord("a") + index) * 64,
+            )
+        except AnchorConflict:
+            return "conflict"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(advance, (0, 1)))
+
+    assert sum(result != "conflict" for result in results) == 1
+    assert sum(result == "conflict" for result in results) == 1
+    assert anchor.snapshot.revision == 1
+    assert anchor.snapshot.sequence in {2, 3}
