@@ -7,10 +7,11 @@ This is a single-host SQLite model, not a distributed replication protocol.
 """
 from __future__ import annotations
 
-import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+
+import sqlite3
 
 
 _STATES = {"held", "committed", "release_pending", "released"}
