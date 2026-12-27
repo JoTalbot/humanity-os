@@ -212,7 +212,10 @@ def run_case(*, workers: int = 4, operations: int = 10, timeout: float = 0.05) -
         raise ValueError("operations must be between 1 and 100")
     if type(timeout) not in (int, float) or type(timeout) is bool:
         raise ValueError("timeout must be finite and between 0.001 and 5 seconds")
-    normalized_timeout = float(timeout)
+    try:
+        normalized_timeout = float(timeout)
+    except (OverflowError, ValueError):
+        raise ValueError("timeout must be finite and between 0.001 and 5 seconds") from None
     if not 0.001 <= normalized_timeout <= 5:
         raise ValueError("timeout must be finite and between 0.001 and 5 seconds")
 
