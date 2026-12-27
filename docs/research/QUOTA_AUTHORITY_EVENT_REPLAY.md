@@ -67,9 +67,12 @@ A duplicate event at or below the projection checkpoint was previously skipped
 before validating its payload. That made a malformed replay appear successful,
 even though it did not mutate the projection. The replay path now validates the
 event mapping, sequence, state, identity fields, and positive integer amount
-before treating an old sequence as an idempotent replay. Regressions assert
-malformed duplicate-prefix input is rejected without changing the checkpoint
-or projected row.
+before treating an old sequence as an idempotent replay. Replay pages also reject
+duplicate sequence numbers after the pre-page checkpoint and reject old-prefix
+events that appear after a new event. This prevents a conflicting second copy
+from being silently skipped after the first copy advances the in-memory page
+checkpoint. Regressions assert malformed prefix input and duplicate in-page
+sequences are rejected without changing the durable checkpoint or projected row.
 
 This is structural validation, not cryptographic history verification: an
 attacker able to rewrite a well-formed old event can still supply a different
