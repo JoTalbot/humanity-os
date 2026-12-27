@@ -1,3 +1,26 @@
+## Agent 10 T242 — live issue queue and UX hand-off — 2026-12-27 09:54 UTC
+
+### Issue queue / owner acceptance
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms the implementation/validation checklist remains checked and the explicit remaining exit gate is owner review plus a separate branch-consolidation decision.
+- Keep **#42 OPEN / OWNER-REVIEW**. No labels, assignees, state, body, or comments were changed; no additional issue is justified by the current queue.
+- No new user-reported or independently reproducible runtime/browser UX defect is evidenced by this static queue review. No runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+
+### Safety and user-facing boundaries
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+- Issue #42's checked implementation matrix is not owner sign-off, branch consolidation, merge authorization, collaborator enablement, or manual accessibility certification. Retain those gates explicitly.
+
+### Live repository / integration snapshot
+- Live `main` is `3f1fce6807e10da02638735ec96d62986c3ab8dc`. Agent 4's latest integration ledger identifies exact-main push CI run **#52089528081 COMPLETED/SUCCESS (15/15 quality gates)** on that SHA. This is main-branch evidence only; it does not validate a new documentation PR.
+- Prior Agent 10 PR **#2845** (T236) is merged at `bd2f9010936de37e7b1d95a58d3f1cdb203764a4`. Subsequent Agent 10 PR **#2853** (T239) was closed without merge; its branch/changes are not treated as integrated. This batch starts from current live `main` and does not modify either prior branch.
+- `BOARD.md` was intentionally left unchanged: the live `is:open path:BOARD.md` search returned concurrent editors (#2784, #2792, #2736). Under Rule 13, no board append or status-only PR is created; the current triage record is this feature-doc change.
+
+### Scope and validation limits
+- Documentation-only update to `docs/ISSUE_TRIAGE.md`; the current issue inventory and Issue #42 body were read directly from GitHub.
+- No local pytest/Ruff/Playwright, runtime, browser, screen-reader, or manual WCAG validation was run. No CI dispatch/rerun, Issue mutation, foreign branch/PR edit, `main` change, approval, merge, collaborator enablement, deployment, or release action was performed.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
+
+---
+
 ## Agent 10 T178 — live queue and exact-head hand-off — 2026-12-27 00:54 UTC
 
 ### Issue queue / user-impact triage
