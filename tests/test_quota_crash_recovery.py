@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import pytest
 from research_prototypes.quota_crash_recovery import (
     AnchorSnapshot,
     PendingAdvance,
     plan_crash_recovery,
 )
+
+import pytest
 
 GENESIS = AnchorSnapshot(0, "0" * 64, 0)
 PENDING = PendingAdvance("op-1", GENESIS, 1, "a" * 64)
