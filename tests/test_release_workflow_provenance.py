@@ -136,3 +136,21 @@ def test_release_source_checkout_does_not_persist_repository_credentials() -> No
     assert checkout.get("with", {}).get("persist-credentials") == "false", (
         "release validation must not persist the repository token in the checkout"
     )
+
+def test_release_workflow_triggers_only_for_version_tags_or_manual_dispatch() -> None:
+    workflow = yaml.load(
+        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+    assert isinstance(workflow, dict)
+    triggers = workflow.get("on")
+    assert isinstance(triggers, dict)
+    assert set(triggers) == {"push", "workflow_dispatch"}
+    assert triggers["push"].get("tags") == ["v*"]
+    dispatch = triggers["workflow_dispatch"]
+    assert isinstance(dispatch, dict)
+    version = dispatch.get("inputs", {}).get("version")
+    assert isinstance(version, dict)
+    assert version.get("required") == "true"
+    assert version.get("default") == "0.1.0"
+    assert version.get("type") == "string"
