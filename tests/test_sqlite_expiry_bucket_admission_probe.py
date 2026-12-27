@@ -698,3 +698,51 @@ def test_invalid_reservation_payload_probe_uses_partial_index(tmp_path):
         "idx_snapshot_bucket_reservation_invalid_payload" in row[3]
         for row in plan
     )
+
+
+@pytest.mark.parametrize("scope", ["g", "p:alice"])
+def test_ttl_purge_rejects_bucket_expiry_moved_before_live_reservation(
+    tmp_path, scope
+):
+    database = tmp_path / f"early-bucket-expiry-{scope.replace(':', '-')}.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store, "alice", now=100, ttl=60)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            UPDATE snapshot_quota_buckets
+            SET expires_at=99
+            WHERE scope=? AND expires_at=?
+            """,
+            (scope, reservation.expires_at),
+        )
+
+    for operation in (
+        lambda: store.usage(now=101),
+        lambda: store.reserve("bob", rows=1, id_bytes=1, now=101, expires_at=161),
+    ):
+        with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+            operation()
+
+    with sqlite3.connect(database) as connection:
+        persisted_reservation = connection.execute(
+            """
+            SELECT expires_at FROM snapshot_bucket_reservations WHERE token=?
+            """,
+            (reservation.token,),
+        ).fetchone()
+        persisted_bucket = connection.execute(
+            """
+            SELECT expires_at FROM snapshot_quota_buckets WHERE scope=?
+            """,
+            (scope,),
+        ).fetchone()
+        last_now = connection.execute(
+            "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
+        ).fetchone()[0]
+
+    assert persisted_reservation == (160,)
+    assert persisted_bucket == (99,)
+    # Failed operations must roll back the attempted logical-clock advance.
+    assert last_now == 100
