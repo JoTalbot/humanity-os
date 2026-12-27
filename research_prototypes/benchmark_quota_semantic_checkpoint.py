@@ -30,7 +30,7 @@ _STATES = ("held", "committed", "release_pending", "released")
 def _events(reservations: int) -> list[dict[str, object]]:
     """Build a deterministic interleaved history with four events per ID."""
     result: list[dict[str, object]] = []
-    for step, state in enumerate(_STATES):
+    for state in _STATES:
         for reservation in range(reservations):
             result.append(
                 {
