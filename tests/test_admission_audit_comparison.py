@@ -23,6 +23,9 @@ def test_comparison_smoke_preserves_requested_admission_count():
     assert result["classification"] == "synthetic_research_only_not_production_evidence"
     assert strict["admitted"] == epoch["admitted"] == 6
     assert strict["failures"] == epoch["failures"] == 0
+    assert strict["full_audit_count"] == 6
+    assert epoch["full_audit_count"] == 1
+    assert strict["generation_reaudit_retry_count"] == 0
     assert strict["admission_latency_ms"]["p99"] >= 0
     assert epoch["admission_latency_ms"]["p99"] >= 0
 
