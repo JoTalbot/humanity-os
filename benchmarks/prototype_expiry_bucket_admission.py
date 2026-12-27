@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from benchmarks.prototype_sqlite_snapshot_admission import (
-    MAX_RESERVATION_TTL_SECONDS,
+    MAX_SQLITE_INTEGER,
     QuotaExceeded,
     QuotaLimits,
     Reservation,
@@ -292,7 +292,7 @@ class SQLiteExpiryBucketAdmission:
                 raise
 
     def usage(self, *, now: int) -> dict[str, int]:
-        if type(now) is not int or now < 0:
+        if type(now) is not int or not 0 <= now <= MAX_SQLITE_INTEGER:
             raise ValueError("invalid_now")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
