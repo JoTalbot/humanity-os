@@ -8,7 +8,7 @@ This probe adds a separate process-death boundary: terminate a child interpreter
 
 ## Probe
 
-`tests/test_sqlite_expiry_bucket_crash_recovery.py` runs three subprocess cases against a temporary file-backed database:
+`tests/test_sqlite_expiry_bucket_crash_recovery.py` runs the three subprocess cases against temporary file-backed databases in both SQLite DELETE and WAL journal modes (six crash/reopen combinations):
 
 1. **Reserve:** the reservation row and logical-clock advance have been issued; a trigger terminates the process before the primary aggregate bucket insert completes.
 2. **Release:** the reservation deletion has been issued; a trigger terminates the process before the primary bucket decrement completes.
@@ -22,7 +22,7 @@ Expected recovery contract: each operation is one SQLite transaction, so after p
 
 - It exercises abrupt **process termination** during an uncommitted transaction, rather than only a raised SQL exception.
 - It checks that reservation membership, primary aggregates, guard aggregates, and logical clock do not become partially committed.
-- It exercises SQLite's normal reopen/recovery path on a temporary local file-backed database.
+- It exercises SQLite's normal reopen/recovery path on a temporary local file-backed database in both rollback-journal (DELETE) and write-ahead-log (WAL) modes. The test does not change or claim a production synchronous durability policy.
 - It does **not** simulate kernel panic, power loss, storage-controller write-cache behavior, filesystem bugs, disk-full conditions, torn sectors, backup/restore, WAL checkpoint interruption, or network filesystems.
 - It does not establish production durability settings. A production design must explicitly choose and validate journal mode, `synchronous` policy, filesystem/storage guarantees, backup strategy, and recovery/health checks on the target deployment platform.
 - It is not a multi-process throughput or multi-host coordination benchmark. The probe uses a subprocess only to create a deterministic crash boundary.
