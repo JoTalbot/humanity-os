@@ -1,3 +1,28 @@
+## Agent 10 T348 — post-merge issue queue and UX triage refresh — 2026-12-27 22:27 UTC
+
+### Open Issue queue / user impact
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms it remains **OPEN / OWNER-REVIEW**.
+- The implementation and automated-validation checklist is complete; the remaining exit gates are owner review and the separate safe root-stack / branch-consolidation decision. Do not treat checked engineering evidence as owner sign-off, merge authorization, or permission to enable collaborators. No Issue fields, labels, assignees, comments, or state were changed.
+- No additional independently reproducible UX, runtime, or accessibility defect is evidenced by the current open-Issue inventory. This is static GitHub triage only; no local test, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+
+### Accessibility evidence boundary
+- Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review.
+- Automated browser CI does not constitute manual WCAG 2.2 AA certification. Manual accessibility review remains deferred; do not claim it passed.
+
+### Live PR / integration hand-off
+- Previous Agent 10 PR **#2926** was merged at **2026-12-27 22:24:44 UTC**. Its branch is no longer the active feature-PR vehicle for this batch.
+- Current live `main` at batch start: `fa51524a303b72d567c0f6a59f65748f05f57172`.
+- Existing open owner PRs confirmed in the current queue include Agent 5 **#2925 / #2784**, Agent 9 **#2792**, Agent 8 **#2736**, and Agent 3 **#2730 / #2727**. Preserve their ownership; no foreign branch or PR was changed. Agent 4 retains integration and merge authority.
+- This batch is documentation-only and updates `docs/ISSUE_TRIAGE.md` on a fresh Agent 10 branch from current `main`. Exact-final-head CI and independent formal APPROVED review remain separate gates; no validation is inferred from predecessor heads.
+
+### Rule 13 / space / scope
+- Do not append `BOARD.md`: the current open PR set includes known concurrent board editors (#2792, #2784, #2736, #2730, #2727); skip the shared-board write under Rule 13. No status-only PR is created.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change; no CI dispatch/rerun, approval, merge, local tests, browser/device/screen-reader/manual accessibility review, deployment, or release.
+
+---
+
 ## Agent 10 T258 — live issue queue and UX triage refresh — 2026-12-27 11:07 UTC
 
 ### Issue queue / user-impact assessment
