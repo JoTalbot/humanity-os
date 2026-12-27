@@ -119,6 +119,7 @@ def test_branch_audit_script_rejects_http_write_method_overrides() -> None:
             f"read-only branch audit must not issue HTTP mutations: {pattern}"
         )
 
+
 def test_branch_audit_confirmation_is_required_and_passed_as_environment_data() -> None:
     """Treat the manual confirmation as data, never interpolate it into shell code."""
     workflow = _workflow()
