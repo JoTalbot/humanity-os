@@ -8,6 +8,7 @@ This is a single-host SQLite model, not a distributed replication protocol.
 from __future__ import annotations
 
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,7 @@ class SQLiteEventAuthority:
                 "INSERT OR IGNORE INTO authority_meta(key, value) VALUES ('sequence', 0)"
             )
 
+    @contextmanager
     def _transaction(self):
         db = _connect(self.path)
         try:
