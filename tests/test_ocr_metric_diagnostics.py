@@ -1,0 +1,47 @@
+import pytest
+
+from benchmarks.prototype_ocr_metric_diagnostics import evaluate_page_diagnostics
+
+
+def test_macro_metrics_expose_short_page_failure_hidden_by_long_page():
+    result = evaluate_page_diagnostics([
+        {"language": "en", "reference": "a" * 1000, "recognized": "a" * 1000},
+        {"language": "en", "reference": "critical", "recognized": "xxxxxxxx"},
+    ])
+    overall = result["overall"]
+    assert overall["micro_cer"] < 0.01
+    assert overall["macro_page_cer"] == pytest.approx(0.5)
+    assert overall["worst_page_cer"] == 1.0
+    assert result["worst_pages"][0]["page_index"] == 2
+
+
+def test_metrics_are_grouped_by_language_without_echoing_text():
+    result = evaluate_page_diagnostics([
+        {"language": "en", "reference": "hello world", "recognized": "hello world"},
+        {"language": "uk", "reference": "привіт світ", "recognized": "привіт світ"},
+    ])
+    assert result["languages"]["en"]["macro_page_cer"] == 0
+    assert result["languages"]["uk"]["macro_page_wer"] == 0
+    assert "reference" not in str(result)
+    assert "recognized" not in str(result)
+
+
+def test_empty_or_malformed_corpus_fails_closed():
+    with pytest.raises(ValueError, match="At least one"):
+        evaluate_page_diagnostics([])
+    with pytest.raises(ValueError, match="reference"):
+        evaluate_page_diagnostics([
+            {"language": "en", "reference": " ", "recognized": ""}
+        ])
+
+
+def test_worst_limit_is_bounded_and_deterministic():
+    samples = [
+        {"language": "en", "reference": "alpha", "recognized": "beta"},
+        {"language": "en", "reference": "gamma", "recognized": "delta"},
+    ]
+    result = evaluate_page_diagnostics(samples, worst_limit=1)
+    assert len(result["worst_pages"]) == 1
+    assert result["worst_pages"][0]["page_index"] == 1
+    with pytest.raises(ValueError, match="worst_limit"):
+        evaluate_page_diagnostics(samples, worst_limit=0)
