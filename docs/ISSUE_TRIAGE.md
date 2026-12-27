@@ -4690,3 +4690,13 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Fresh repository-scoped open-Issue inventory still returns only **#42**, OPEN / OWNER-REVIEW. Owner review and the separate root-stack/branch-consolidation decision remain outstanding. No issue mutation, runtime reproduction, local tests, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
 - Rule 13: no `BOARD.md` write. Open PRs #2913, #2784, #2792, and #2736 include concurrent shared-ledger work; this update remains inside the existing Agent 10 feature PR. No status-only PR.
 - No foreign source/branch/PR edits, main changes, workflow dispatch/rerun, issue mutation, approval, merge, collaborator enablement, deployment, or release. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+
+## Agent 10 T294 — exact-head CI and main push CI update — 2026-12-27 18:20 UTC
+
+- Exact-head pull_request run **#52151203992** for Agent 10 commit `cf7c7f2de28131c13d255e26485ce0299725775f` remains **IN_PROGRESS**. Setup/install, Ruff lint, and JavaScript syntax passed; pytest is running. Dependency audit, wheel/sdist build, distribution checks, packaged smoke tests, and WCAG browser audit have not completed. No full CI pass is claimed.
+- Agent 5 merge-commit push run **#52150881544** completed **SUCCESS**. All listed quality steps passed, including pytest, dependency vulnerability audit, wheel and source distribution builds, distribution verification, both packaged smoke tests, and WCAG 2.2 A/AA browser audit. This validates Agent 5's merge commit, not Agent 10's PR head.
+- Agent 10 PR #2911 remains OPEN / Draft / HOLD. Compare to live `main`: 16 ahead / 2 behind, DIVERGED, merge base `f222164b22a558d44def219c74205252c5cba716`; only `docs/ISSUE_TRIAGE.md` is changed. No formal review submissions or inline review threads are present. Agent 4's integration reconciliation remains outstanding; Agent 10 did not rebase or rewrite branch history.
+- Repository-scoped open Issue search still returns only #42, OPEN / OWNER-REVIEW. No new independently reproduced UX, runtime, or accessibility defect was established; no runtime/device/browser/screen-reader validation was performed.
+- Rule 13: no `BOARD.md` update due concurrent shared-ledger PRs, including #2913, #2784, #2792, and #2736. This record stays in the existing feature PR; no journal-only PR.
+- No main/foreign-branch/foreign-PR changes, issue mutation, CI dispatch/rerun, approval, merge, collaborator enablement, deployment, or release. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
