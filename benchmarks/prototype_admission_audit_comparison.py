@@ -49,12 +49,14 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
               max_retries: int) -> dict[str, Any]:
     if mode == "strict":
         initialize_strict(path)
-        audit_call = lambda stamp: full_audit(path, now=stamp)
+        def audit_call(stamp: int) -> None:
+            full_audit(path, now=stamp)
         def reserve(stamp: int) -> None:
             strict_admit(path, amount=1, now=stamp, max_age_seconds=3600)
     else:
         initialize_epoch(path)
-        audit_call = lambda stamp: epoch_audit(path, now=stamp)
+        def audit_call(stamp: int) -> None:
+            epoch_audit(path, now=stamp)
         def reserve(stamp: int) -> None:
             epoch_admit(path, amount=1, now=stamp, max_age_seconds=3600,
                         limit=requests + 1)
