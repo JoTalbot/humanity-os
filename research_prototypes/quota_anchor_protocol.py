@@ -136,10 +136,16 @@ def reconcile_local_history(
     local_sequence: int,
     local_digest: str,
     anchor: AnchorSnapshot,
+    local_digest_at_checkpoint: str | None = None,
 ) -> Reconciliation:
-    """Classify local history relative to the independently retained anchor."""
+    """Classify local history, requiring proof of any anchored prefix."""
     _validate_position(local_sequence, local_digest)
     _validate_snapshot(anchor)
+    if local_digest_at_checkpoint is not None and (
+        not isinstance(local_digest_at_checkpoint, str)
+        or not _HEX_DIGEST.fullmatch(local_digest_at_checkpoint)
+    ):
+        raise ValueError("invalid local checkpoint digest")
 
     if local_sequence < anchor.sequence:
         return Reconciliation("rollback_detected", 0)
@@ -147,4 +153,6 @@ def reconcile_local_history(
         if local_digest != anchor.digest:
             return Reconciliation("anchor_conflict", 0)
         return Reconciliation("fully_anchored", 0)
+    if local_digest_at_checkpoint != anchor.digest:
+        return Reconciliation("anchor_conflict", 0)
     return Reconciliation("provisional_suffix", local_sequence - anchor.sequence)
