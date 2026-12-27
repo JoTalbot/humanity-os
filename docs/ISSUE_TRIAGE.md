@@ -5698,7 +5698,7 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Continue the existing Agent 10 feature PR **#2932** on `agent-10/triage-live-queue-t349-20261227`; no additional PR opened. Before this append, HEAD was `81fe54298533ee4c56cfefaecdd5f09027529c44`, 1 ahead / 0 behind `main`, with only `docs/ISSUE_TRIAGE.md` changed. Its exact-head CI run **#52184664919** completed SUCCESS; that result applies only to the pre-append HEAD.
 - Rechecked the open PR file inventory: #2933 and #2736 modify `BOARD.md`; Agent 4 PR #2923 also includes `BOARD.md`. Rule 13 conflict protection applies; leave `BOARD.md` untouched and do not edit or take over any of those branches. This update stays in existing feature PR #2932; no status-only PR.
 - `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger was observed; retain space 1.
-- Agent 4 retains integration and merge authority. Agent 10 does not merge, approve, rebase, rewrite ancestry, or modify `main), other agents' branches, workflows, runtime, or access settings.
+- Agent 4 retains integration and merge authority. Agent 10 does not merge, approve, rebase, rewrite ancestry, or modify `main`, other agents' branches, workflows, runtime, or access settings.
 
 ### Validation boundary
 - Documentation-only update to this triage log. No local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
