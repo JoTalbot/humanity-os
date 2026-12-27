@@ -59,14 +59,19 @@ def test_rejects_sample_file_over_byte_limit(tmp_path):
 
 
 def test_rejects_aggregate_sample_byte_limit(tmp_path):
-    size = MAX_TOTAL_SAMPLE_BYTES // 2 + 1
-    (tmp_path / "reference.txt").write_bytes(b"a" * size)
-    (tmp_path / "recognized.txt").write_bytes(b"b" * size)
-    manifest = _write_manifest(tmp_path, [{
-        "language": "en",
-        "reference_file": "reference.txt",
-        "recognized_file": "recognized.txt",
-    }])
+    entries = []
+    payload = b"x" * MAX_SAMPLE_FILE_BYTES
+    for index in range(MAX_TOTAL_SAMPLE_BYTES // (2 * MAX_SAMPLE_FILE_BYTES) + 2):
+        reference = f"reference-{index}.txt"
+        recognized = f"recognized-{index}.txt"
+        (tmp_path / reference).write_bytes(payload)
+        (tmp_path / recognized).write_bytes(payload)
+        entries.append({
+            "language": "en",
+            "reference_file": reference,
+            "recognized_file": recognized,
+        })
+    manifest = _write_manifest(tmp_path, entries)
     with pytest.raises(ValueError, match="aggregate bytes"):
         load_bounded_manifest(manifest)
 
@@ -88,7 +93,7 @@ def test_rejects_path_escape(tmp_path):
 
 
 def test_rejects_invalid_utf8_sample(tmp_path):
-    (tmp_path / "reference.txt").write_bytes(b"\xff")
+    (tmp_path / "reference.txt").write_bytes(b"\\xff")
     (tmp_path / "recognized.txt").write_text("ok", encoding="utf-8")
     manifest = _write_manifest(tmp_path, [{
         "language": "en",
