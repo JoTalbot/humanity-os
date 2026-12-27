@@ -54,6 +54,7 @@ def test_full_audit_rejects_shadow_mismatch_and_preserves_old_watermark(tmp_path
     connection = _connect(path)
     try:
         connection.execute("UPDATE shadow_usage SET total = 9 WHERE singleton = 1")
+        connection.commit()
     finally:
         connection.close()
     with pytest.raises(AuditUnavailable, match="ledger_total_mismatch"):
@@ -70,6 +71,7 @@ def test_admission_failure_rolls_back_all_ledger_changes(tmp_path):
         connection.execute(
             "UPDATE ledger_generation SET generation = 1 WHERE singleton = 1"
         )
+        connection.commit()
     finally:
         connection.close()
     with pytest.raises(AuditUnavailable, match="audit_generation_changed"):
