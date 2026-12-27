@@ -566,6 +566,10 @@ def test_release_and_audit_reject_coherent_out_of_domain_expiry(tmp_path):
             "UPDATE snapshot_quota_buckets SET expires_at=? WHERE expires_at=?",
             (invalid_expiry, reservation.expires_at),
         )
+        connection.execute(
+            "UPDATE snapshot_quota_bucket_guards SET expires_at=? WHERE expires_at=?",
+            (invalid_expiry, reservation.expires_at),
+        )
         before_reservations = connection.execute(
             "SELECT token, principal_id, rows, id_bytes, expires_at "
             "FROM snapshot_bucket_reservations"
@@ -606,6 +610,10 @@ def test_consistency_audit_rejects_nul_principal_without_mutation(tmp_path):
         )
         connection.execute(
             "UPDATE snapshot_quota_buckets SET scope=? WHERE scope=?",
+            ("p:" + nul_principal, "p:alice"),
+        )
+        connection.execute(
+            "UPDATE snapshot_quota_bucket_guards SET scope=? WHERE scope=?",
             ("p:" + nul_principal, "p:alice"),
         )
         before_reservations = connection.execute(
