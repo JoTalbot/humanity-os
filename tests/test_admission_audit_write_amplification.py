@@ -2,6 +2,7 @@
 import pytest
 
 from benchmarks.prototype_admission_audit_write_amplification import (
+    MAX_SQLITE_INTEGER,
     AuditUnavailable,
     _connect,
     admit,
@@ -80,10 +81,68 @@ def test_admission_failure_rolls_back_all_ledger_changes(tmp_path):
     assert inspect(path)["reservation_count"] == 0
 
 
-@pytest.mark.parametrize("amount", [True, 0, -1, 1.5, "5", None])
-def test_amount_requires_positive_exact_integer(tmp_path, amount):
+@pytest.mark.parametrize(
+    "amount", [True, 0, -1, 1.5, "5", None, MAX_SQLITE_INTEGER + 1]
+)
+def test_amount_requires_positive_bounded_exact_integer(tmp_path, amount):
     path = tmp_path / "ledger.sqlite"
     initialize(path)
     full_audit(path, now=100)
     with pytest.raises(ValueError, match="invalid_amount"):
         admit(path, amount=amount, now=101, max_age_seconds=60)
+
+
+@pytest.mark.parametrize("max_age", [True, 0, -1, 1.5, "60", None, MAX_SQLITE_INTEGER + 1])
+def test_max_age_requires_positive_bounded_exact_integer(tmp_path, max_age):
+    path = tmp_path / "ledger.sqlite"
+    initialize(path)
+    full_audit(path, now=100)
+    with pytest.raises(ValueError, match="invalid_max_age"):
+        admit(path, amount=1, now=101, max_age_seconds=max_age)
+
+
+def test_shadow_total_overflow_denies_without_partial_reservation(tmp_path):
+    path = tmp_path / "ledger.sqlite"
+    initialize(path)
+    connection = _connect(path)
+    try:
+        connection.execute(
+            "INSERT INTO reservation(amount) VALUES (?)", (MAX_SQLITE_INTEGER,)
+        )
+        connection.execute(
+            "UPDATE shadow_usage SET total = ? WHERE singleton = 1",
+            (MAX_SQLITE_INTEGER,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    full_audit(path, now=100)
+    with pytest.raises(AuditUnavailable, match="ledger_capacity_exceeded"):
+        admit(path, amount=1, now=101, max_age_seconds=60)
+    assert inspect(path) == {
+        "generation": 0,
+        "reservation_count": 1,
+        "audited_generation": 0,
+    }
+
+
+def test_generation_overflow_denies_without_partial_reservation(tmp_path):
+    path = tmp_path / "ledger.sqlite"
+    initialize(path)
+    connection = _connect(path)
+    try:
+        connection.execute(
+            "UPDATE ledger_generation SET generation = ? WHERE singleton = 1",
+            (MAX_SQLITE_INTEGER,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    full_audit(path, now=100)
+    with pytest.raises(AuditUnavailable, match="ledger_capacity_exceeded"):
+        admit(path, amount=1, now=101, max_age_seconds=60)
+    assert inspect(path) == {
+        "generation": MAX_SQLITE_INTEGER,
+        "reservation_count": 0,
+        "audited_generation": MAX_SQLITE_INTEGER,
+    }
