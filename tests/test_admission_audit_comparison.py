@@ -73,8 +73,6 @@ def test_retry_count_includes_retries_from_exhausted_tasks(monkeypatch):
     assert epoch["admitted"] == 1
 
 
-
-
 def test_sqlite_busy_retry_is_counted_when_later_attempt_succeeds(monkeypatch):
     original_admit = comparison.strict_admit
     calls = 0
