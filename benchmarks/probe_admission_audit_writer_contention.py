@@ -60,7 +60,7 @@ def run_probe(
             connection.commit()
 
         audit_ready = threading.Event()
-        audit_errors: list[BaseException] = []
+        audit_errors: list[sqlite3.Error | AssertionError] = []
         audit_metrics: dict[str, float | int] = {}
 
         def hold_audit_writer() -> None:
@@ -80,7 +80,7 @@ def run_probe(
                 time.sleep(hold_ms / 1_000)
                 connection.commit()
                 audit_metrics["writer_lock_ms"] = (time.perf_counter() - started) * 1_000
-            except Exception as error:
+            except (sqlite3.Error, AssertionError) as error:
                 audit_errors.append(error)
                 audit_ready.set()
                 connection.rollback()
