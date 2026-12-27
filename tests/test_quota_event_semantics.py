@@ -144,3 +144,12 @@ def test_audit_rejects_unknown_fields():
 
     with pytest.raises(ValueError, match="semantic event fields"):
         audit_quota_event_semantics([event])
+
+
+@pytest.mark.parametrize("state", [None, True, [], {}])
+def test_audit_rejects_non_string_state_values(state):
+    event = _events()[0]
+    event["state"] = state
+
+    with pytest.raises(ValueError, match="semantic event state"):
+        audit_quota_event_semantics([event])
