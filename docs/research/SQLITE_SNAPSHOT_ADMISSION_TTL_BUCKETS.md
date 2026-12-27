@@ -474,29 +474,28 @@ The harness now classifies every reserve and release outcome independently: succ
 This is a static correction to the benchmark's accounting contract. The repository test and full benchmark have not yet been executed in this environment; no runtime pass or performance result is claimed. Exact-head CI remains the required validation gate.
 
 
-## Bounded hot-path corruption boundary
+## Bounded hot-path scope-corruption guard
 
-A follow-up regression demonstrates an important limitation of the bounded
-accounting path. If an external writer relabels an otherwise valid, unexpired
-global bucket from scope `g` to another syntactically valid scope, the hot-path
-global aggregate sees no global bucket and can undercount usage. The explicit
-`audit_consistency()` full-ledger scan detects the mismatch against the
-reservation source of truth, but it is not run by every admission.
+A review found that relabelling one active primary bucket from scope `g` to a
+different valid scope made bounded global usage silently report zero. The
+prototype now maintains an independent shadow bucket table keyed by the same
+`(scope, expires_at)` pair. Reserve, release, and expiry cleanup update both
+copies in the same `BEGIN IMMEDIATE` transaction. Before returning bounded
+usage or admitting a reservation, the hot path compares the requested scope's
+primary and shadow bucket rows across the at-most-900-second TTL domain. A
+missing, added, or scope-relabelled row in either copy fails closed without
+advancing the logical clock or mutating either ledger.
 
-This is not a normal API-operation race: reserve/release update the reservation
-and bucket ledgers atomically under `BEGIN IMMEDIATE`. It is a persisted-state
-corruption / out-of-band-writer boundary. Nevertheless, the prototype must not
-be described as self-detecting arbitrary plausible bucket drift on its bounded
-hot path. A production design must define how audit freshness is enforced and
-what happens when the last successful audit is stale or fails (for example,
-fail-closed admission behind a durable audit watermark, or a separately
-validated redundant per-scope checksum/counter). Running the full audit on
-every admission would restore source-of-truth detection but also restore
-O(active reservations) work and defeat the primary bounded-scan objective.
+The expiry purge compares both bucket copies with the reservation-derived
+expired slice before deleting rows. The explicit `audit_consistency()` still
+compares each copy against the full reservation source of truth.
 
-The regression intentionally records this limitation rather than pretending
-that the current hot path repairs or detects it. No production code or
-automatic repair policy is introduced.
+This is defense against single-ledger drift, not arbitrary coordinated
+corruption: an out-of-band writer that coherently changes both bucket copies
+can still require the full O(active reservations) audit to detect. The shadow
+table adds write and storage amplification and is a research design option,
+not a production-ready integrity guarantee. No production code or automatic
+repair policy is introduced.
 
 
 ## Final-release corruption guard
