@@ -52,7 +52,11 @@ the complete expected snapshot (sequence, digest, revision), accepts an exact
 retry when a successful response was lost, and rejects a stale competing
 writer or any backward/equal-position mutation. The reconciliation helper
 classifies local state as rollback, same-sequence fork, fully anchored, or a
-provisional suffix. Both CAS and reconciliation validate the complete snapshot
+provisional suffix. A terminal sequence/digest pair alone cannot prove that a
+longer local chain contains the external anchor's prefix. Therefore callers
+must supply the digest observed at the anchor sequence before a longer history
+can be classified as a provisional suffix; a missing or mismatched proof is an
+anchor conflict. Both CAS and reconciliation validate the complete snapshot
 shape, including a non-negative exact-integer revision; malformed revisions
 are rejected before state mutation or classification.
 
@@ -70,8 +74,10 @@ rather than classified as rollback or a provisional suffix. In particular:
   it must reread and reconcile rather than blindly retry with a new digest.
 - A local history behind the external sequence is rollback evidence. A local
   history at the same sequence with a different digest is a fork/conflict.
-- A local history ahead of the checkpoint contains a provisional suffix; the
-  model does not silently promote it or decide which writer is authoritative.
+- A local history ahead of the checkpoint is only a provisional suffix when
+  the caller proves the exact digest at the anchored sequence. A terminal
+  digest cannot establish that prefix; missing or mismatched proof is an
+  anchor conflict. The model never silently promotes an unproven suffix.
 - CAS protects ordering among callers of the same trusted anchor service. It
   does not authenticate event semantics, authorize a caller, prevent a service
   operator from lying, or make SQLite and the anchor atomically commit together.
@@ -285,3 +291,17 @@ local string is not proof by itself.
 This closes an identity ambiguity in the pure planner model. It does not
 replace authenticated receipt retrieval, atomic persistence, or authorization
 in a production anchor service.
+
+
+### Reconciliation requires proof of the anchored prefix
+
+The first reconciliation model classified every local history longer than the
+anchor as a provisional suffix using only its terminal sequence/digest. That
+was too permissive: a longer chain can fork before the anchor sequence and
+still have an arbitrary terminal digest. The helper now accepts
+`local_digest_at_checkpoint`, and only returns `provisional_suffix` when that
+value matches the independently trusted anchor digest. Missing or mismatched
+proof returns `anchor_conflict` with a zero provisional count. The adapter
+must obtain the checkpoint digest by verifying the same persisted chain
+snapshot it is reconciling; the pure model cannot attest to the adapter's
+honesty or transaction isolation.
