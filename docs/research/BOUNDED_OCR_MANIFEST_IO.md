@@ -1,0 +1,33 @@
+# Bounded OCR Evaluation Input — Research Prototype
+
+## Finding
+
+The current `src/humanity_os/ocr_evaluation.py` checks the size of each text sample with `Path.stat()` and then calls `read_text()`. The JSON manifest itself is also read in full before its sample-count and per-sample character limits are checked. These are not hard input-byte bounds: a large manifest can be allocated before validation, and a sample file can grow after its metadata check but before its read.
+
+## Prototype
+
+`benchmarks/prototype_bounded_ocr_manifest_io.py` demonstrates bounded binary reads:
+
+- Manifest input is capped at 1,000,000 bytes.
+- Each reference/recognized file is capped at 100,000 bytes.
+- The combined sample-file payload is capped at 2,000,000 bytes.
+- Reads request at most limit + 1 bytes, so file growth after a metadata check cannot bypass the byte cap.
+- UTF-8 decoding, JSON shape, sample count, and resolved path containment are validated before returning sample text.
+
+The prototype is deliberately separate from production code. Its aggregate cap counts bytes read, not Python object overhead or decoded string expansion. The path-containment check is not a complete defense against hostile concurrent directory/symlink replacement; a production design exposed to concurrent untrusted filesystem mutation should use directory-descriptor-relative opens (for example, `openat` with a carefully validated component walk) and define symlink policy.
+
+## Regression matrix
+
+The focused tests cover valid input, oversized manifest, oversized individual file, aggregate sample-byte overflow, path traversal, and invalid UTF-8. They are intended to validate the prototype contract, not claim production OCR security acceptance.
+
+## Production decision gates
+
+1. Decide whether the CLI's threat model includes untrusted local manifests or only owner-controlled files.
+2. If input caps are adopted, enforce them during reads rather than relying on `stat()`.
+3. Preserve the existing 100-sample and normalized-character limits; byte limits complement rather than replace semantic limits.
+4. Define whether symlinks are allowed and whether concurrent filesystem mutation is in scope.
+5. Run repository Ruff and exact-head CI before considering any production change.
+
+## Scope
+
+Research-only. No production source, schema, API, OCR parser, workflow, provider, or release behavior is changed. No real-world OCR corpus or accuracy claim is included.
