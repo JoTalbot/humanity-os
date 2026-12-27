@@ -122,12 +122,14 @@ def bootstrap_document_cluster_intervals(
     for _ in range(replicates):
         resampled: list[tuple[float, bool]] = []
         for _ in document_ids:
-            resampled.extend(documents[rng.choice(document_ids)])
-        processed_samples += len(resampled)
-        if processed_samples > MAX_BOOTSTRAP_WORK:
-            raise ValueError(
-                f"bootstrap work is limited to {MAX_BOOTSTRAP_WORK} sample evaluations"
-            )
+            cluster = documents[rng.choice(document_ids)]
+            next_work = processed_samples + len(cluster)
+            if next_work > MAX_BOOTSTRAP_WORK:
+                raise ValueError(
+                    f"bootstrap work is limited to {MAX_BOOTSTRAP_WORK} sample evaluations"
+                )
+            resampled.extend(cluster)
+            processed_samples = next_work
         ece, brier = _metrics(resampled, bin_count)
         ece_values.append(ece)
         brier_values.append(brier)
