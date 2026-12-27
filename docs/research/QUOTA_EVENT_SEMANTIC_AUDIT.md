@@ -112,11 +112,14 @@ obtaining the final chain digest from that verifier. The helper deliberately
 does not treat a supplied digest as proof. Empty suffixes preserve the original
 chain digest; they cannot be used to advance or rewrite the anchor.
 
-Regression scenarios compare suffix replay with a full genesis checkpoint and
-repeat replay one event at a time, using each resulting checkpoint as the next
-page's anchor. Additional cases reject sequence gaps, illegal transitions,
-state-anchor mismatch, and empty-suffix digest changes. These are deterministic
-equivalence tests, not yet a benchmark or crash-consistency proof. Follow-up
-work should add randomized histories, page-size permutations, serialization
-round trips, interrupted-page recovery, and measured time/RSS against genesis
-replay before considering any production design.
+Regression scenarios compare suffix replay with a full genesis checkpoint,
+including a fixed-seed 48-event history spanning 12 reservations and all four
+provisional lifecycle states. The same history is replayed with page sizes
+1, 2, 3, 7, 16, and 47; each page checkpoint is JSON-serialized and restored
+before the next page. Every result must equal genesis replay. A separate
+no-op replay test confirms that an empty suffix preserves the checkpoint
+exactly. These are deterministic equivalence tests, not randomized property
+tests, a performance benchmark, or a crash-consistency proof. Follow-up work
+should add broader generated histories, interrupted-page recovery, and
+measured time/RSS against genesis replay before considering any production
+design.
