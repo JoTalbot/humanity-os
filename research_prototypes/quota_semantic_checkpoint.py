@@ -76,8 +76,10 @@ def validate_semantic_checkpoint(
     }
     if set(checkpoint) != required:
         raise ValueError("invalid semantic checkpoint fields")
-    if checkpoint["version"] != _VERSION:
+    version = checkpoint["version"]
+    if isinstance(version, bool) or version != _VERSION:
         raise ValueError("unsupported semantic checkpoint version")
+
     sequence = checkpoint["sequence"]
     if (
         isinstance(sequence, bool)
@@ -90,6 +92,7 @@ def validate_semantic_checkpoint(
         raise ValueError("invalid semantic checkpoint sequence")
     if sequence != anchored_sequence:
         raise ValueError("semantic checkpoint sequence does not match anchor")
+
     digest = checkpoint["chain_digest"]
     if (
         not isinstance(digest, str)
@@ -114,13 +117,16 @@ def validate_semantic_checkpoint(
         if not isinstance(row, list) or len(row) != 5:
             raise ValueError("invalid semantic checkpoint reservation")
         reservation_id, key, scope, amount, state = row
-        if any(not isinstance(item, str) or not item for item in (reservation_id, key, scope)):
+        if any(
+            not isinstance(item, str) or not item
+            for item in (reservation_id, key, scope)
+        ):
             raise ValueError("invalid semantic checkpoint identity")
         if reservation_id in ids or key in keys:
             raise ValueError("duplicate semantic checkpoint identity")
         if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
             raise ValueError("invalid semantic checkpoint amount")
-        if state not in _STATES:
+        if not isinstance(state, str) or state not in _STATES:
             raise ValueError("invalid semantic checkpoint state")
         ids.add(reservation_id)
         keys.add(key)
@@ -134,6 +140,10 @@ def validate_semantic_checkpoint(
         "chain_digest": digest,
         "reservations": normalized,
     }
-    if checkpoint["state_digest"] != _canonical_digest(payload):
+    state_digest = checkpoint["state_digest"]
+    if (
+        not isinstance(state_digest, str)
+        or state_digest != _canonical_digest(payload)
+    ):
         raise ValueError("semantic checkpoint state digest mismatch")
     return payload
