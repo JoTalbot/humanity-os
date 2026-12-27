@@ -8,13 +8,25 @@ def test_restore_process_crash_windows_preserve_old_or_new_database_and_safety_c
     result = run_probe()
 
     assert result["result"] == "PASS"
-    assert result["before_replace"]["active_titles"] == ["old-generation"]
-    assert result["before_replace"]["integrity_check"] == "ok"
-    assert result["before_replace"]["safety_backup_record_count"] == 1
-    assert result["before_replace"]["safety_backup_titles"] == ["old-generation"]
-    assert result["before_replace"]["abandoned_stage_count"] == 1
-    assert result["after_replace"]["active_titles"] == ["new-generation"]
-    assert result["after_replace"]["integrity_check"] == "ok"
-    assert result["after_replace"]["safety_backup_record_count"] == 1
-    assert result["after_replace"]["safety_backup_titles"] == ["old-generation"]
-    assert result["after_replace"]["abandoned_stage_count"] == 0
+    assert set(result) == {
+        "after_checkpoint",
+        "after_sidecar_cleanup",
+        "before_replace",
+        "after_replace",
+        "after_initialise",
+        "result",
+    }
+    for phase in ("after_checkpoint", "after_sidecar_cleanup", "before_replace"):
+        assert result[phase]["active_titles"] == ["old-generation"]
+        assert result[phase]["expected_title"] == "old-generation"
+        assert result[phase]["abandoned_stage_count"] == 1
+        assert result[phase]["integrity_check"] == "ok"
+    for phase in ("after_replace", "after_initialise"):
+        assert result[phase]["active_titles"] == ["new-generation"]
+        assert result[phase]["expected_title"] == "new-generation"
+        assert result[phase]["abandoned_stage_count"] == 0
+        assert result[phase]["integrity_check"] == "ok"
+    for observation in result.values():
+        if isinstance(observation, dict):
+            assert observation["safety_backup_record_count"] == 1
+            assert observation["safety_backup_titles"] == ["old-generation"]
