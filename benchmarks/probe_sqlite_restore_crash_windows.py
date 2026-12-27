@@ -17,7 +17,6 @@ from typing import Any
 from humanity_os.models import KnowledgeRecord
 from humanity_os.store import KnowledgeStore
 
-
 _BEFORE_REPLACE_EXIT = 73
 _AFTER_REPLACE_EXIT = 74
 
