@@ -110,6 +110,20 @@ def test_terminal_sqlite_busy_failure_keeps_retry_accounting(monkeypatch):
     assert "OperationalError:database is locked" in strict["failure_samples"]
     assert epoch["admitted"] == 1
 
+def test_sqlite_busy_without_retry_budget_is_terminal_failure(monkeypatch):
+    def always_busy(*args, **kwargs):
+        raise sqlite3.OperationalError("database is busy")
+
+    monkeypatch.setattr(comparison, "strict_admit", always_busy)
+    result = run_comparison(requests=1, workers=1, max_retries=0)
+    strict, epoch = result["results"]
+    assert strict["admitted"] == 0
+    assert strict["failures"] == 1
+    assert strict["retry_count"] == 0
+    assert strict["sqlite_busy_retry_count"] == 0
+    assert strict["sqlite_busy_failure_count"] == 1
+    assert epoch["admitted"] == 1
+
 def test_direct_sql_bypass_is_not_hidden_by_integrity_epoch(tmp_path):
     path = tmp_path / "bypass.sqlite"
     initialize_epoch(path)
