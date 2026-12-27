@@ -15,7 +15,10 @@ def test_anchor_advances_with_compare_and_swap():
     genesis = anchor.snapshot
 
     advanced = anchor.compare_and_swap(
-        expected=genesis, new_sequence=3, new_digest="a" * 64
+        operation_id="append-1",
+        expected=genesis,
+        new_sequence=3,
+        new_digest="a" * 64,
     )
 
     assert advanced == AnchorSnapshot(3, "a" * 64, 1)
@@ -25,28 +28,120 @@ def test_exact_retry_after_lost_response_is_idempotent():
     anchor = InMemoryMonotonicAnchor()
     genesis = anchor.snapshot
     first = anchor.compare_and_swap(
-        expected=genesis, new_sequence=2, new_digest="b" * 64
+        operation_id="append-1",
+        expected=genesis,
+        new_sequence=2,
+        new_digest="b" * 64,
     )
 
     retried = anchor.compare_and_swap(
-        expected=genesis, new_sequence=2, new_digest="b" * 64
+        operation_id="append-1",
+        expected=genesis,
+        new_sequence=2,
+        new_digest="b" * 64,
     )
 
     assert retried == first
     assert retried.revision == 1
 
 
-def test_competing_writer_with_stale_snapshot_loses():
+def test_operation_id_cannot_be_reused_for_a_different_target():
+    anchor = InMemoryMonotonicAnchor()
+    genesis = anchor.snapshot
+    anchor.compare_and_swap(
+        operation_id="append-1",
+        expected=genesis,
+        new_sequence=2,
+        new_digest="b" * 64,
+    )
+
+    with pytest.raises(AnchorConflict, match="operation id reused"):
+        anchor.compare_and_swap(
+            operation_id="append-1",
+            expected=genesis,
+            new_sequence=3,
+            new_digest="c" * 64,
+        )
+
+
+def test_different_operation_cannot_claim_same_target_after_lost_response():
     anchor = InMemoryMonotonicAnchor()
     stale = anchor.snapshot
     anchor.compare_and_swap(
-        expected=stale, new_sequence=4, new_digest="c" * 64
+        operation_id="append-1",
+        expected=stale,
+        new_sequence=2,
+        new_digest="b" * 64,
     )
 
     with pytest.raises(AnchorConflict, match="stale anchor snapshot"):
         anchor.compare_and_swap(
-            expected=stale, new_sequence=5, new_digest="d" * 64
+            operation_id="append-2",
+            expected=stale,
+            new_sequence=2,
+            new_digest="b" * 64,
         )
+
+
+def test_exact_retry_returns_original_receipt_after_later_advance():
+    anchor = InMemoryMonotonicAnchor()
+    genesis = anchor.snapshot
+    first = anchor.compare_and_swap(
+        operation_id="append-1",
+        expected=genesis,
+        new_sequence=2,
+        new_digest="b" * 64,
+    )
+    second = anchor.compare_and_swap(
+        operation_id="append-2",
+        expected=first,
+        new_sequence=4,
+        new_digest="c" * 64,
+    )
+
+    retried = anchor.compare_and_swap(
+        operation_id="append-1",
+        expected=genesis,
+        new_sequence=2,
+        new_digest="b" * 64,
+    )
+
+    assert retried == first
+    assert anchor.snapshot == second
+
+
+def test_competing_writer_with_stale_snapshot_loses():
+    anchor = InMemoryMonotonicAnchor()
+    stale = anchor.snapshot
+    anchor.compare_and_swap(
+        operation_id="append-1",
+        expected=stale,
+        new_sequence=4,
+        new_digest="c" * 64,
+    )
+
+    with pytest.raises(AnchorConflict, match="stale anchor snapshot"):
+        anchor.compare_and_swap(
+            operation_id="append-2",
+            expected=stale,
+            new_sequence=5,
+            new_digest="d" * 64,
+        )
+
+
+@pytest.mark.parametrize("operation_id", ["", None, 7])
+def test_compare_and_swap_rejects_invalid_operation_id(operation_id):
+    anchor = InMemoryMonotonicAnchor()
+
+    with pytest.raises(ValueError, match="invalid anchor operation id"):
+        anchor.compare_and_swap(
+            operation_id=operation_id,
+            expected=anchor.snapshot,
+            new_sequence=1,
+            new_digest="a" * 64,
+        )
+
+    assert anchor.snapshot == AnchorSnapshot(0, "0" * 64, 0)
 
 
 def test_anchor_cannot_move_backwards_or_repeat_position_with_new_digest():
@@ -55,11 +150,17 @@ def test_anchor_cannot_move_backwards_or_repeat_position_with_new_digest():
 
     with pytest.raises(AnchorConflict, match="monotonically"):
         anchor.compare_and_swap(
-            expected=expected, new_sequence=2, new_digest="b" * 64
+            operation_id="backwards",
+            expected=expected,
+            new_sequence=2,
+            new_digest="b" * 64,
         )
     with pytest.raises(AnchorConflict, match="monotonically"):
         anchor.compare_and_swap(
-            expected=expected, new_sequence=3, new_digest="b" * 64
+            operation_id="same-sequence",
+            expected=expected,
+            new_sequence=3,
+            new_digest="b" * 64,
         )
 
 
@@ -113,6 +214,7 @@ def test_compare_and_swap_rejects_malformed_expected_revision(revision):
 
     with pytest.raises(ValueError, match="invalid anchor revision"):
         anchor.compare_and_swap(
+            operation_id="append-1",
             expected=malformed,
             new_sequence=1,
             new_digest="b" * 64,
@@ -128,6 +230,7 @@ def test_snapshot_rejects_non_genesis_digest_at_sequence_zero(operation):
     with pytest.raises(ValueError, match="genesis anchor mismatch"):
         if operation == "compare_and_swap":
             InMemoryMonotonicAnchor().compare_and_swap(
+                operation_id="append-1",
                 expected=malformed,
                 new_sequence=1,
                 new_digest="b" * 64,
@@ -139,6 +242,7 @@ def test_snapshot_rejects_non_genesis_digest_at_sequence_zero(operation):
                 anchor=malformed,
             )
 
+
 @pytest.mark.parametrize("operation", ["compare_and_swap", "reconcile"])
 def test_genesis_snapshot_requires_zero_revision(operation):
     malformed = AnchorSnapshot(0, "0" * 64, 1)
@@ -146,6 +250,7 @@ def test_genesis_snapshot_requires_zero_revision(operation):
     with pytest.raises(ValueError, match="genesis anchor revision mismatch"):
         if operation == "compare_and_swap":
             InMemoryMonotonicAnchor().compare_and_swap(
+                operation_id="append-1",
                 expected=malformed,
                 new_sequence=1,
                 new_digest="b" * 64,
