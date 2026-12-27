@@ -4461,3 +4461,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Current open-PR path search shows #2784, #2792, and #2736 concurrently edit `BOARD.md`; skip the shared-board append. No status-only PR is created. No open PR edits `docs/ISSUE_TRIAGE.md`.
 - Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no local tests, runtime/browser/screen-reader/manual WCAG checks, approval, merge, or collaborator enablement. Preserve non-owner `/v1/*` fail-closed behavior and all existing safety boundaries.
+
+
+## Agent 10 T280 — exact-head lint failure confirmation — 2026-12-27 17:52 UTC
+
+### Live queue / UX
+- Repository-scoped open-Issue search and direct fetch still identify only **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW**; implementation and automated validation are complete, while explicit owner review and the separate root-stack / branch-consolidation decision remain outstanding. Last owner update: 2026-12-19 16:23:40 UTC.
+- No new user-reported or independently reproducible UX/runtime/accessibility defect is evidenced by the current open-Issue inventory. Do not mutate #42 or convert its owner decision into an engineering defect.
+
+### Exact-final-head CI and ownership hand-off
+- Updated PR head `79a9dc17cef25772c7800f73babd1841d0f41576` has exact-head pull_request run **#52147705162**, completed **FAILURE** in quality job **#161251140157**. Ruff reports one **UP035** at `research_prototypes/external_quota_authority.py:14`: import `Callable` from `collections.abc`, not `typing`.
+- This is the same Agent 5-owned finding previously seen on merge-ref run #52147517984. It is outside Agent 10's docs-only scope and is tracked in Agent 5's active PR **#2910**. Do not edit that branch/file or duplicate the correction; hand off to Agent 5 / Agent 4.
+- The workflow skipped JavaScript syntax, tests, dependency audit, wheel/sdist build, distribution verification, packaged smoke tests, and WCAG browser audit after lint failed. No downstream result or pass is claimed. No CI dispatch/rerun was performed.
+- PR **#2911** remains open and Draft. No formal review submissions or inline review threads are present. Keep HOLD until the lint issue is corrected by its owner, full CI succeeds on the resulting exact final head, an independent formal APPROVED review is recorded, and Agent 4 integrates.
+
+### Rule 13 / scope / safety
+- Open PRs **#2784, #2792, and #2736** concurrently edit `BOARD.md`; skip the shared-board append. No separate status-only PR. No open PR edits `docs/ISSUE_TRIAGE.md`.
+- Agent 10 home space **1** retained; no migration trigger observed.
+- Documentation-only update. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no local tests or manual browser/screen-reader/WCAG checks. Preserve non-owner `/v1/*` fail-closed behavior and all existing safety boundaries.
