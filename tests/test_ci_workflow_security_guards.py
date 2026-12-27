@@ -460,6 +460,7 @@ def test_yaml_merge_sequence_uses_yaml_precedence_without_losing_other_defaults(
     with pytest.raises(AssertionError, match="duplicate mapping keys"):
         _load_workflow(duplicate)
 
+
 def test_ci_workflow_permissions_are_explicit_and_read_only() -> None:
     """Keep CI's token explicitly least-privileged at workflow and job scope."""
     workflow = WORKFLOWS["ci"].read_text(encoding="utf-8")
