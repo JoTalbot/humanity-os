@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_GENESIS_DIGEST = "0" * 64
 
 
 class AnchorConflict(RuntimeError):
@@ -33,7 +34,7 @@ def _validate_position(sequence: int, digest: str) -> None:
         raise ValueError("invalid anchor sequence")
     if not isinstance(digest, str) or not _HEX_DIGEST.fullmatch(digest):
         raise ValueError("invalid anchor digest")
-    if sequence == 0 and digest != "0" * 64:
+    if sequence == 0 and digest != _GENESIS_DIGEST:
         raise ValueError("genesis anchor mismatch")
 
 
@@ -47,6 +48,8 @@ def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
         or snapshot.revision < 0
     ):
         raise ValueError("invalid anchor revision")
+    if snapshot.sequence == 0 and snapshot.revision != 0:
+        raise ValueError("genesis anchor revision mismatch")
 
 
 class InMemoryMonotonicAnchor:
@@ -56,10 +59,8 @@ class InMemoryMonotonicAnchor:
     database's writer trust domain and authenticate who may advance it.
     """
 
-    def __init__(self, sequence: int = 0, digest: str = "0" * 64) -> None:
+    def __init__(self, sequence: int = 0, digest: str = _GENESIS_DIGEST) -> None:
         _validate_position(sequence, digest)
-        if sequence == 0 and digest != "0" * 64:
-            raise ValueError("genesis anchor mismatch")
         self._snapshot = AnchorSnapshot(sequence, digest, 0)
 
     @property
