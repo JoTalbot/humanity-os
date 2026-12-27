@@ -36,8 +36,10 @@ def _seed_database(path: Path, title: str) -> None:
 def _crash_worker(database: Path, source: Path, safety: Path, phase: str) -> int:
     original_replace = os.replace
 
-    def terminate_at_replace(source_path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
-                             destination_path: str | bytes | os.PathLike[str] | os.PathLike[bytes]) -> None:
+    def terminate_at_replace(
+        source_path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
+        destination_path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
+    ) -> None:
         if phase == "before_replace":
             os._exit(_BEFORE_REPLACE_EXIT)
         original_replace(source_path, destination_path)
