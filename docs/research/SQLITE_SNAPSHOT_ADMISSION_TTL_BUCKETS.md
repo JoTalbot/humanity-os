@@ -555,3 +555,28 @@ the identifier invariant itself—not merely a bucket mismatch—causes rejectio
 The admission regression now uses an actual NUL character rather than a
 backslash-escaped text sequence. These changes are static code/test updates;
 no local pytest, Ruff, benchmark, or CI result is claimed.
+
+
+## Correlated aggregate-copy corruption boundary
+
+The primary bucket table and shadow guard table are compared on the bounded
+admission path. This detects a one-sided missing, relabelled, or drifted bucket,
+but agreement between the two copies is not proof that either matches the
+reservation source of truth. A coordinated fault that undercounts the same
+scope/expiry bucket in both aggregate tables can leave the two copies equal
+while omitting live reservations. The bounded hot path cannot detect that
+class without deriving totals from reservation rows; the full
+`audit_consistency()` scan does detect it.
+
+A focused regression now corrupts both aggregate copies to the same plausible
+under-count while leaving two reservations intact, then verifies that the
+read-only audit rejects the state and does not repair any ledger. This is an
+important threat-model boundary: the shadow table is a differential corruption
+check, not an independent trust anchor against correlated writes or a
+compromised database writer. Do not treat this prototype's bounded read as a
+complete integrity proof or use it as production authorization/quota
+enforcement without a separately designed integrity and recovery model.
+
+The regression is committed but has not been executed in this connector-only
+batch. Exact-final-head CI, local tests/Ruff, benchmark execution, and
+independent review remain unverified.
