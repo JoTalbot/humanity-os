@@ -17,7 +17,7 @@ MAX_TOTAL_CHARS = 20_000
 
 
 def _normalize(value: str) -> str:
-    return re.sub(r"\\s+", " ", unicodedata.normalize("NFKC", value).casefold()).strip()
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", value).casefold()).strip()
 
 
 def _distance(left: Sequence[str], right: Sequence[str]) -> int:
