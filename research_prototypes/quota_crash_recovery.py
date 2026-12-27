@@ -142,7 +142,10 @@ def plan_crash_recovery(
     if local_sequence == pending.expected.sequence:
         if local_digest != pending.expected.digest:
             return RecoveryPlan("fail_closed_pending_conflict", "database conflicts with prepared anchor")
-    elif local_digest_at_checkpoint != pending.expected.digest:
+    elif (
+        pending.expected.sequence != 0
+        and local_digest_at_checkpoint != pending.expected.digest
+    ):
         return RecoveryPlan(
             "fail_closed_pending_conflict",
             "local history does not prove the prepared anchor prefix",
