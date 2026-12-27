@@ -17,8 +17,13 @@ from typing import Any
 from humanity_os.models import KnowledgeRecord
 from humanity_os.store import KnowledgeStore
 
-_BEFORE_REPLACE_EXIT = 73
-_AFTER_REPLACE_EXIT = 74
+_EXIT_CODES = {
+    "after_checkpoint": 75,
+    "after_sidecar_cleanup": 76,
+    "before_replace": 73,
+    "after_replace": 74,
+    "after_initialise": 77,
+}
 
 
 def _seed_database(path: Path, title: str) -> None:
@@ -34,15 +39,52 @@ def _seed_database(path: Path, title: str) -> None:
 
 def _crash_worker(database: Path, source: Path, safety: Path, phase: str) -> int:
     original_replace = os.replace
+    if phase not in _EXIT_CODES:
+        raise ValueError(f"unknown crash phase: {phase}")
+
+    if phase == "after_checkpoint":
+        original_checkpoint = KnowledgeStore.checkpoint_database
+
+        def checkpoint_then_exit(database_path: str | Path) -> None:
+            original_checkpoint(database_path)
+            os._exit(_EXIT_CODES[phase])
+
+        KnowledgeStore.checkpoint_database = staticmethod(checkpoint_then_exit)
+    elif phase == "after_sidecar_cleanup":
+        original_unlink = Path.unlink
+        journal_path = Path(f"{database}-journal")
+
+        def unlink_journal_then_exit(
+            path: Path, *args: Any, **kwargs: Any
+        ) -> None:
+            try:
+                original_unlink(path, *args, **kwargs)
+            except FileNotFoundError:
+                if not kwargs.get("missing_ok", False):
+                    raise
+            finally:
+                if path == journal_path:
+                    os._exit(_EXIT_CODES[phase])
+
+        Path.unlink = unlink_journal_then_exit
+    elif phase == "after_initialise":
+        original_initialise = KnowledgeStore._initialise
+
+        def initialise_then_exit(self: KnowledgeStore) -> None:
+            original_initialise(self)
+            os._exit(_EXIT_CODES[phase])
+
+        KnowledgeStore._initialise = initialise_then_exit
 
     def terminate_at_replace(
         source_path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
         destination_path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
     ) -> None:
         if phase == "before_replace":
-            os._exit(_BEFORE_REPLACE_EXIT)
+            os._exit(_EXIT_CODES[phase])
         original_replace(source_path, destination_path)
-        os._exit(_AFTER_REPLACE_EXIT)
+        if phase == "after_replace":
+            os._exit(_EXIT_CODES[phase])
 
     os.replace = terminate_at_replace
     KnowledgeStore(database).restore(source, safety)
@@ -82,9 +124,7 @@ def _run_crash_case(root: Path, phase: str) -> dict[str, Any]:
         timeout=20,
         check=False,
     )
-    expected_code = (
-        _BEFORE_REPLACE_EXIT if phase == "before_replace" else _AFTER_REPLACE_EXIT
-    )
+    expected_code = _EXIT_CODES[phase]
     if completed.returncode != expected_code:
         raise RuntimeError(
             f"{phase}: expected worker exit {expected_code}, got "
@@ -103,7 +143,12 @@ def _run_crash_case(root: Path, phase: str) -> dict[str, Any]:
     abandoned_stages = sorted(
         path.name for path in root.glob(f".{active.name}.restore-*.sqlite3")
     )
-    expected_title = "old-generation" if phase == "before_replace" else "new-generation"
+    old_generation_survives = phase in {
+        "after_checkpoint",
+        "after_sidecar_cleanup",
+        "before_replace",
+    }
+    expected_title = "old-generation" if old_generation_survives else "new-generation"
     return {
         "phase": phase,
         "worker_exit_code": completed.returncode,
@@ -118,32 +163,34 @@ def _run_crash_case(root: Path, phase: str) -> dict[str, Any]:
 
 
 def _contract_holds(result: dict[str, Any]) -> bool:
-    before = result["before_replace"]
-    after = result["after_replace"]
-    return (
-        before["worker_exit_code"] == _BEFORE_REPLACE_EXIT
-        and before["active_titles"] == ["old-generation"]
-        and before["expected_title"] == "old-generation"
-        and before["integrity_check"] == "ok"
-        and before["safety_backup_record_count"] == 1
-        and before["safety_backup_titles"] == ["old-generation"]
-        and before["abandoned_stage_count"] == 1
-        and after["worker_exit_code"] == _AFTER_REPLACE_EXIT
-        and after["active_titles"] == ["new-generation"]
-        and after["expected_title"] == "new-generation"
-        and after["integrity_check"] == "ok"
-        and after["safety_backup_record_count"] == 1
-        and after["safety_backup_titles"] == ["old-generation"]
-        and after["abandoned_stage_count"] == 0
-    )
+    for phase, observed in result.items():
+        if phase == "result":
+            continue
+        old_generation_survives = phase in {
+            "after_checkpoint",
+            "after_sidecar_cleanup",
+            "before_replace",
+        }
+        expected_title = "old-generation" if old_generation_survives else "new-generation"
+        expected_stages = 1 if old_generation_survives else 0
+        if (
+            observed["worker_exit_code"] != _EXIT_CODES[phase]
+            or observed["active_titles"] != [expected_title]
+            or observed["expected_title"] != expected_title
+            or observed["integrity_check"] != "ok"
+            or observed["safety_backup_record_count"] != 1
+            or observed["safety_backup_titles"] != ["old-generation"]
+            or observed["abandoned_stage_count"] != expected_stages
+        ):
+            return False
+    return True
 
 
 def run_probe() -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="humanity-os-restore-crash-") as directory:
         root = Path(directory)
         result: dict[str, Any] = {
-            "before_replace": _run_crash_case(root, "before_replace"),
-            "after_replace": _run_crash_case(root, "after_replace"),
+            phase: _run_crash_case(root, phase) for phase in _EXIT_CODES
         }
         result["result"] = "PASS" if _contract_holds(result) else "FAIL"
         return result
