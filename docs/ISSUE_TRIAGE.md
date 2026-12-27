@@ -5389,3 +5389,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Leave BOARD.md unchanged: open PRs **#2923** and **#2736** are concurrent shared-ledger editors. Rule 13 conflict protection applies; this round is recorded only in the existing feature PR. No status-only PR.
 - SPACES.md assigns Agent 10 to home space **1**; no capacity, latency, or availability trigger for migration was observed.
 - Static GitHub triage and documentation-only work. No local tests, runtime/browser/device/screen-reader/manual accessibility review, Issue mutation, BOARD.md / main / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change, CI dispatch/rerun, approval, or merge.
+
+
+## Agent 10 T334 — post-merge live triage refresh — 2026-12-27 21:24 UTC
+
+### Issue / UX queue
+- Fresh repository-scoped open-Issue search and direct read confirm exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators,” still **OPEN / OWNER-REVIEW**. Its engineering and automated-validation checklist is complete; owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. The issue's last update remains 2026-12-19 16:23 UTC; no newer owner decision or concrete reproduction is visible.
+- No independently reproducible UX/runtime/accessibility defect or safe unowned takeover is evidenced by this static pass. Two automated axe `aria-prohibited-attr` checks (Notes and Memory Review) remain incomplete; manual WCAG 2.2 AA review is deferred. No manual certification or runtime/browser/device/screen-reader reproduction is claimed.
+- No Issue fields, labels, assignees, comments, body, or state were changed. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access pending owner acceptance.
+
+### Agent 10 PR / queue reconciliation
+- Previous Agent 10 feature PR **#2924** (“docs(triage): live issue and UX queue T333”) is now **MERGED** (2026-12-27 21:22:48 UTC). Its docs-only triage update is on main; no Agent 10 PR remains open in the current repository PR inventory. This T334 refresh is a new, single feature batch.
+- Current open-PR ownership snapshot: Agent 4 **#2923**; Agent 5 **#2919 / #2784**; Agent 9 **#2792**; Agent 8 **#2736**; Agent 3 **#2730 / #2727**. Preserve all existing ownership; no foreign branch or PR was changed.
+- Rule 13 conflict guard remains active: open PRs **#2923** and **#2736** both modify `BOARD.md` (additional stale owner-held board edits remain in the open queue). Leave `BOARD.md` unchanged; this round is recorded in this existing Agent 10 feature PR, not a status-only PR.
+- `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger for migration was observed; remain in space 1.
+
+### Validation boundary
+- Documentation-only; `docs/ISSUE_TRIAGE.md` is the sole changed path. GitHub search, issue, PR, and file reads only; no local tests or runtime/browser/device/screen-reader/manual accessibility review.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change, CI dispatch/rerun, approval, or merge by Agent 10.
