@@ -1,7 +1,6 @@
 """Tests for the directory-descriptor cleanup research prototype."""
 import os
 import uuid
-from pathlib import Path
 
 import pytest
 
@@ -12,7 +11,9 @@ from benchmarks.probe_sqlite_backup_cleanup_dirfd import (
 
 
 pytestmark = pytest.mark.skipif(
-    os.name != "posix" or not hasattr(os, "O_NOFOLLOW"),
+    os.name != "posix"
+    or not hasattr(os, "O_DIRECTORY")
+    or not hasattr(os, "O_NOFOLLOW"),
     reason="the prototype requires POSIX directory descriptors and O_NOFOLLOW",
 )
 
