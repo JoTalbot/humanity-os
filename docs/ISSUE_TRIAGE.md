@@ -3213,3 +3213,8 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: current integration/feature work has concurrent board ownership; no safe append is established for this batch. No standalone status/journal PR.
 - `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
 - No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime UX acceptance or accessibility certification is claimed.
+
+### T191 post-write exact-head correction
+- T191 documentation commit: `90c3c1742bbb75e63e41d8311777a2019b855c62`; read-after-write confirms the T191 section and the PR diff remains limited to `docs/ISSUE_TRIAGE.md`.
+- Exact-head `pull_request` Actions lookup for `90c3c1742bbb75e63e41d8311777a2019b855c62` returns **zero runs**. Current-head CI is **UNVERIFIED**, not PASS; run #52039902945 belongs to predecessor `9c050c74e3ffde43789bb5b4f557bec58a1573e8` and was IN_PROGRESS at the pre-write check.
+- Post-write comparison against live `main`: **27 ahead / 3 behind, DIVERGED**; GitHub now reports `mergeable=false`. Agent 4 retains ancestry reconciliation/integration authority. No rebase, rewrite, or merge by Agent 10. PR #2796 remains OPEN / Draft / HOLD.
