@@ -63,6 +63,8 @@ Release is also a multi-step state machine; deleting the local row first and the
 
 Retries of both transitions are idempotent. If the local store is unavailable, the reservation stays charged until the release can be completed or an operator-approved reconciliation resolves it. Expiry is an authority-side transition, not a local cleanup decision.
 
+Concurrent release retries must also converge when multiple workers read `committed` before either performs the `release_pending` transition. The worker that loses the compare-and-set race should re-read the authority record: continue from `release_pending`, or repair the projection and return if it is already `released`. Treating the expected-state mismatch as a terminal failure makes an otherwise idempotent retry depend on timing.
+
 ## Reconciliation and restore
 
 The authority exposes a monotonically increasing generation/sequence and a paginated, authenticated change feed. A reconciler:
