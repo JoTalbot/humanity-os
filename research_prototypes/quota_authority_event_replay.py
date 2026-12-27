@@ -237,21 +237,23 @@ class SQLiteEventProjection:
             )
             expected = checkpoint + 1
             for event in events:
+                if not isinstance(event, dict):
+                    raise ValueError("invalid event")
                 sequence = event.get("sequence")
                 if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
                     raise ValueError("invalid event sequence")
-                if sequence <= checkpoint:
-                    continue  # exact replay of an already-applied prefix
-                if sequence != expected:
-                    raise ValueError("authority event sequence gap")
                 if event.get("state") not in _STATES:
                     raise ValueError("invalid event state")
-                required = ("reservation_id", "idempotency_key", "scope", "amount")
-                if any(not isinstance(event.get(key), str) or not event[key] for key in required[:3]):
+                required = ("reservation_id", "idempotency_key", "scope")
+                if any(not isinstance(event.get(key), str) or not event[key] for key in required):
                     raise ValueError("invalid event identity")
                 amount = event.get("amount")
                 if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
                     raise ValueError("invalid event amount")
+                if sequence <= checkpoint:
+                    continue  # structurally valid replay of an applied prefix
+                if sequence != expected:
+                    raise ValueError("authority event sequence gap")
                 db.execute(
                     """INSERT INTO reservations VALUES (?, ?, ?, ?, ?, ?)
                     ON CONFLICT(reservation_id) DO UPDATE SET
