@@ -1,0 +1,114 @@
+"""Crash-recovery decision model for SQLite plus an external quota anchor.
+
+The model assumes a durable, authenticated prepare record in the anchor service.
+It is a recovery planner only: it does not perform SQLite or network I/O.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+_HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+
+
+@dataclass(frozen=True, slots=True)
+class AnchorSnapshot:
+    sequence: int
+    digest: str
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class PendingAdvance:
+    operation_id: str
+    expected: AnchorSnapshot
+    target_sequence: int
+    target_digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryPlan:
+    action: str
+    reason: str
+
+
+def _valid_snapshot(value: AnchorSnapshot) -> bool:
+    return (
+        isinstance(value, AnchorSnapshot)
+        and type(value.sequence) is int
+        and value.sequence >= 0
+        and isinstance(value.digest, str)
+        and _HEX_DIGEST.fullmatch(value.digest) is not None
+        and type(value.revision) is int
+        and value.revision >= 0
+    )
+
+
+def plan_crash_recovery(
+    *,
+    local_sequence: int,
+    local_digest: str,
+    anchor: AnchorSnapshot,
+    pending: PendingAdvance | None,
+) -> RecoveryPlan:
+    """Choose a fail-closed next action after an interrupted append protocol.
+
+    A pending advance is assumed to be durable and authenticated by a separate
+    anchor service. Never infer authorization from a locally supplied suffix.
+    """
+    if type(local_sequence) is not int or local_sequence < 0:
+        raise ValueError("invalid local sequence")
+    if not isinstance(local_digest, str) or not _HEX_DIGEST.fullmatch(local_digest):
+        raise ValueError("invalid local digest")
+    if not _valid_snapshot(anchor):
+        raise ValueError("invalid anchor snapshot")
+
+    if pending is None:
+        if local_sequence < anchor.sequence:
+            return RecoveryPlan("fail_closed_rollback", "database is behind trusted anchor")
+        if local_sequence == anchor.sequence:
+            if local_digest != anchor.digest:
+                return RecoveryPlan("fail_closed_conflict", "same sequence has different digest")
+            return RecoveryPlan("complete", "database and anchor agree")
+        return RecoveryPlan("verify_provisional_suffix", "database has rows beyond trusted anchor")
+
+    if (
+        not isinstance(pending, PendingAdvance)
+        or not isinstance(pending.operation_id, str)
+        or not pending.operation_id
+        or not _valid_snapshot(pending.expected)
+        or type(pending.target_sequence) is not int
+        or pending.target_sequence <= pending.expected.sequence
+        or not isinstance(pending.target_digest, str)
+        or not _HEX_DIGEST.fullmatch(pending.target_digest)
+    ):
+        raise ValueError("invalid pending advance")
+
+    target_is_anchor = (
+        anchor.sequence == pending.target_sequence
+        and anchor.digest == pending.target_digest
+    )
+    target_is_local = (
+        local_sequence == pending.target_sequence
+        and local_digest == pending.target_digest
+    )
+    if target_is_anchor:
+        if local_sequence < anchor.sequence:
+            return RecoveryPlan("fail_closed_rollback", "anchor advanced but database is behind")
+        if local_sequence == anchor.sequence and local_digest != anchor.digest:
+            return RecoveryPlan("fail_closed_conflict", "database conflicts with finalized anchor")
+        return RecoveryPlan("complete", "anchor CAS already committed; acknowledge idempotently")
+
+    if anchor != pending.expected:
+        return RecoveryPlan("fail_closed_pending_conflict", "anchor changed since durable prepare")
+
+    if local_sequence < pending.target_sequence:
+        return RecoveryPlan("await_sqlite_commit", "prepare exists but target event is not durable")
+    if local_sequence == pending.target_sequence:
+        if target_is_local:
+            return RecoveryPlan("finalize_anchor_cas", "SQLite committed; finalize prepared anchor")
+        return RecoveryPlan("fail_closed_pending_conflict", "local target digest differs from prepare")
+    return RecoveryPlan(
+        "finalize_then_reconcile_suffix",
+        "prepared target is durable; later rows remain provisional until reconciliation",
+    )
