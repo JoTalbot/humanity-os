@@ -185,6 +185,7 @@ def test_reconciliation_classifies_rollback_fork_and_suffix(
         local_sequence=local_sequence,
         local_digest=local_digest,
         anchor=anchor,
+        local_digest_at_checkpoint=(anchor.digest if local_sequence > anchor.sequence else None),
     )
 
     assert result.status == status
@@ -300,3 +301,30 @@ def test_concurrent_compare_and_swap_allows_only_one_stale_snapshot_winner():
     assert sum(result == "conflict" for result in results) == 1
     assert anchor.snapshot.revision == 1
     assert anchor.snapshot.sequence in {2, 3}
+
+
+@pytest.mark.parametrize("checkpoint_digest", [None, "b" * 64])
+def test_reconciliation_rejects_unproven_or_forked_anchor_prefix(checkpoint_digest):
+    anchor = AnchorSnapshot(3, "a" * 64, 1)
+    result = reconcile_local_history(
+        local_sequence=7,
+        local_digest="c" * 64,
+        anchor=anchor,
+        local_digest_at_checkpoint=checkpoint_digest,
+    )
+
+    assert result.status == "anchor_conflict"
+    assert result.provisional_suffix_count == 0
+
+
+def test_reconciliation_accepts_suffix_only_with_verified_anchor_prefix():
+    anchor = AnchorSnapshot(3, "a" * 64, 1)
+    result = reconcile_local_history(
+        local_sequence=7,
+        local_digest="c" * 64,
+        anchor=anchor,
+        local_digest_at_checkpoint=anchor.digest,
+    )
+
+    assert result.status == "provisional_suffix"
+    assert result.provisional_suffix_count == 4
