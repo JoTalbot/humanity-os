@@ -403,3 +403,65 @@ def test_suffix_replay_consumes_one_shot_events_without_length_hint() -> None:
         ["r1", "k1", "tenant-a", 3, "committed"],
         ["r2", "k2", "tenant-b", 5, "held"],
     ]
+
+
+
+@pytest.mark.parametrize("seed", [7, 19, 41, 83, 127])
+def test_interleaved_generated_histories_match_genesis_across_page_sizes(
+    seed: int,
+) -> None:
+    import random
+
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    rng = random.Random(seed)
+    reservation_count = 4 + seed % 17
+    states = ("held", "committed", "release_pending", "released")
+    progress = {f"reservation-{index:02d}": 0 for index in range(reservation_count)}
+    events: list[dict[str, object]] = []
+
+    # Interleave independent reservation lifecycles while preserving each
+    # reservation's legal transition order and the global sequence.
+    while any(step < len(states) for step in progress.values()):
+        ready = [reservation_id for reservation_id, step in progress.items()
+                 if step < len(states)]
+        reservation_id = rng.choice(ready)
+        step = progress[reservation_id]
+        events.append(
+            {
+                "sequence": len(events) + 1,
+                "reservation_id": reservation_id,
+                "idempotency_key": f"key-{reservation_id}",
+                "scope": f"tenant-{rng.randrange(5)}",
+                "amount": rng.randint(1, 1_000_000),
+                "state": states[step],
+            }
+        )
+        progress[reservation_id] += 1
+
+    def digest(prefix: list[dict[str, object]]) -> str:
+        encoded = json.dumps(
+            prefix, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        ).encode("ascii")
+        return hashlib.sha256(encoded).hexdigest()
+
+    genesis = create_semantic_checkpoint(events, chain_digest=digest(events))
+    for page_size in (1, 5, 11, 29, len(events)):
+        prefix_size = min(3, len(events))
+        prefix = events[:prefix_size]
+        checkpoint = create_semantic_checkpoint(
+            prefix, chain_digest=digest(prefix)
+        )
+        for offset in range(prefix_size, len(events), page_size):
+            page = events[offset : offset + page_size]
+            checkpoint = replay_semantic_suffix(
+                checkpoint,
+                page,
+                anchored_sequence=checkpoint["sequence"],
+                anchored_chain_digest=checkpoint["chain_digest"],
+                anchored_state_digest=checkpoint["state_digest"],
+                final_chain_digest=digest(events[: offset + len(page)]),
+            )
+            checkpoint = json.loads(json.dumps(checkpoint))
+
+        assert checkpoint == genesis
