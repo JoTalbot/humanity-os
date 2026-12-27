@@ -3795,3 +3795,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: open PRs #2835, #2833, #2831, #2828, #2792, #2784, #2736, #2730, and #2727 modify the shared board path. Do not create a status-only PR.
 - `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
 - Documentation-only change. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+
+## Agent 10 T235 — live issue queue / UX triage / exact-head hand-off — 2026-12-27 06:58 UTC
+
+### Issue queue and user impact
+- Rechecked the repository's live open-Issue inventory: **Issue #42 remains the sole open Issue**. Its checked implementation/validation matrix is complete; owner review and the separate branch-consolidation decision remain explicit exit gates. The Issue's latest update remains 2026-12-19 16:23:40 UTC. Keep **OPEN / OWNER-REVIEW**; no Issue fields, labels, assignees, comments, or state were changed.
+- No additional independently reproducible runtime/browser/accessibility defect or unassigned triage task is evidenced by the current open-Issue queue. This is static GitHub triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, local tests, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Manual WCAG review and independent security review remain deferred; implementation evidence does not imply owner approval or authorize collaborator enablement.
+
+### Existing feature PR / exact-head validation
+- Continued the single Agent 10 feature PR **#2839** on `agent-10/triage-live-queue-t227-20261227`; no second PR opened. The change remains documentation-only in `docs/ISSUE_TRIAGE.md`.
+- Before this T235 append, PR #2839 HEAD was `c502afe3810a2647ad7000a5441279888f3e1a01`; exact-head Actions run **#52071717010** (run 9112) completed **SUCCESS**. This validates only the pre-append HEAD, not the T235 commit.
+- Live `main` is `3ed9efec6a3ea36e61e2911760f9aa0e2d3d0f42`. Before this append, the branch compared **1 ahead / 0 behind**, with clean ancestry and only `docs/ISSUE_TRIAGE.md` changed. Agent 4 retains integration/merge authority; Agent 10 does not rebase, rewrite, or merge.
+- The updated T235 HEAD requires its own automatically triggered exact-head CI and independent review. Keep PR #2839 **OPEN / Draft / HOLD** until those gates and Agent 4's integration decision are satisfied; no validation pass is inferred from the predecessor run.
+
+### Rule 13 / space / scope
+- Skip `BOARD.md` under Rule 13: concurrent open PRs #2835, #2833, #2831, #2828, #2792, #2784, #2736, #2730, and #2727 remain in the live open-PR inventory and include shared-board edits. No board append and no status-only PR.
+- Retain Agent 10 home space **1** per the existing `SPACES.md` record; no migration trigger observed.
+- Documentation-only update. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
