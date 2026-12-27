@@ -11,7 +11,7 @@ RELEASE_WORKFLOW = pathlib.Path(__file__).parents[1] / ".github" / "workflows" /
 
 def _job_block(workflow: str, job_name: str) -> str:
     match = re.search(
-        rf"(?ms)^  {re.escape(job_name)}:\\n(.*?)(?=^  [A-Za-z0-9_-]+:\\n|\\Z)",
+        rf"(?ms)^  {re.escape(job_name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
         workflow,
     )
     assert match is not None, f"release workflow is missing the {job_name!r} job"
@@ -20,7 +20,7 @@ def _job_block(workflow: str, job_name: str) -> str:
 
 def _job_permissions(job: str) -> dict[str, str]:
     match = re.search(
-        r"(?ms)^    permissions:\\n((?:^      [a-z-]+: [a-z]+\\n)+)",
+        r"(?ms)^    permissions:\n((?:^      [a-z-]+: [a-z]+\n)+)",
         job,
     )
     assert match is not None, "release job must declare explicit permissions"
@@ -33,7 +33,7 @@ def _job_permissions(job: str) -> dict[str, str]:
 def test_release_workflow_defaults_to_read_only_contents_permission() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
 
-    assert re.search(r"(?m)^permissions:\\n  contents: read$", workflow), (
+    assert re.search(r"(?m)^permissions:\n  contents: read$", workflow), (
         "workflow-level token permissions must remain read-only"
     )
 
