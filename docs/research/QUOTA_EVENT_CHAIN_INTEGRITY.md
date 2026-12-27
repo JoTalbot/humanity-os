@@ -264,3 +264,24 @@ the local chain contains the anchor digest; only then may the suffix be
 classified as provisional. This distinction keeps the common genesis-to-first-
 commit recovery path usable without weakening proof requirements for later
 checkpoints.
+
+
+### Recovery must bind a finalized checkpoint to its operation receipt
+
+A matching anchor sequence, digest, and revision proves that the anchor is at
+the expected position, but does not by itself prove which logical operation
+advanced it. Two prepared operations can describe the same target position.
+If one operation wins the CAS and the other later observes the same snapshot,
+position-only recovery would incorrectly acknowledge the losing operation.
+
+The planner therefore accepts anchor_operation_id, obtained from the anchor
+service durable idempotency receipt. When the current anchor matches the pending
+target, recovery proceeds only if that receipt operation ID matches the pending
+prepare operation_id. Missing, malformed, or different receipt identity fails
+closed. The receipt must be read from the same trusted anchor authority that
+atomically persists checkpoint state and operation receipts; a caller-supplied
+local string is not proof by itself.
+
+This closes an identity ambiguity in the pure planner model. It does not
+replace authenticated receipt retrieval, atomic persistence, or authorization
+in a production anchor service.
