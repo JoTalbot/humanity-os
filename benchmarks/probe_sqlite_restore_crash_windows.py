@@ -49,6 +49,14 @@ def _crash_worker(database: Path, source: Path, safety: Path, phase: str) -> int
     return 0
 
 
+def _backup_titles(path: Path) -> list[str]:
+    """Read the safety snapshot without allowing SQLite to modify it."""
+    uri = f"{path.resolve().as_uri()}?mode=ro"
+    with sqlite3.connect(uri, uri=True) as connection:
+        payloads = connection.execute("SELECT payload FROM knowledge").fetchall()
+    return sorted(KnowledgeRecord.model_validate_json(row[0]).title for row in payloads)
+
+
 def _run_crash_case(root: Path, phase: str) -> dict[str, Any]:
     active = root / f"{phase}-active.sqlite3"
     source = root / f"{phase}-source.sqlite3"
@@ -91,6 +99,7 @@ def _run_crash_case(root: Path, phase: str) -> dict[str, Any]:
     finally:
         integrity.close()
     safety_count = KnowledgeStore.verify_backup(safety)
+    safety_titles = _backup_titles(safety)
     abandoned_stages = sorted(
         path.name for path in root.glob(f".{active.name}.restore-*.sqlite3")
     )
@@ -102,6 +111,7 @@ def _run_crash_case(root: Path, phase: str) -> dict[str, Any]:
         "expected_title": expected_title,
         "integrity_check": integrity_result,
         "safety_backup_record_count": safety_count,
+        "safety_backup_titles": safety_titles,
         "abandoned_stage_count": len(abandoned_stages),
         "abandoned_stage_names": abandoned_stages,
     }
@@ -116,12 +126,14 @@ def _contract_holds(result: dict[str, Any]) -> bool:
         and before["expected_title"] == "old-generation"
         and before["integrity_check"] == "ok"
         and before["safety_backup_record_count"] == 1
+        and before["safety_backup_titles"] == ["old-generation"]
         and before["abandoned_stage_count"] == 1
         and after["worker_exit_code"] == _AFTER_REPLACE_EXIT
         and after["active_titles"] == ["new-generation"]
         and after["expected_title"] == "new-generation"
         and after["integrity_check"] == "ok"
         and after["safety_backup_record_count"] == 1
+        and after["safety_backup_titles"] == ["old-generation"]
         and after["abandoned_stage_count"] == 0
     )
 
