@@ -488,3 +488,46 @@ def test_expiry_sweep_preserves_invalid_expiry_evidence(
         assert connection.execute(
             "SELECT COUNT(*) FROM snapshot_bucket_clock"
         ).fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("column", "corrupt_value"),
+    [
+        ("principal_id", ""),
+        ("rows", -1),
+        ("rows", "not-an-integer"),
+        ("id_bytes", -1),
+        ("id_bytes", "not-an-integer"),
+    ],
+)
+def test_release_preserves_malformed_reservation_fields(
+    tmp_path, column, corrupt_value
+):
+    database = tmp_path / f"release-corrupt-{column}-{corrupt_value}.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store)
+
+    # Simulate damaged persisted state even where CHECK constraints exist.
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA ignore_check_constraints = ON")
+        connection.execute(
+            f"UPDATE snapshot_bucket_reservations SET {column}=? WHERE token=?",
+            (corrupt_value, reservation.token),
+        )
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        store.release(reservation.token)
+
+    with sqlite3.connect(database) as connection:
+        persisted = connection.execute(
+            """
+            SELECT principal_id, rows, id_bytes, expires_at
+            FROM snapshot_bucket_reservations WHERE token=?
+            """,
+            (reservation.token,),
+        ).fetchone()
+        assert persisted is not None
+        assert persisted[("principal_id", "rows", "id_bytes", "expires_at").index(column)] == corrupt_value
+        assert connection.execute(
+            "SELECT snapshots, rows, id_bytes FROM snapshot_quota_buckets WHERE scope='g'"
+        ).fetchone() == (1, 2, 20)
