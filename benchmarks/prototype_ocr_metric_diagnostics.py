@@ -5,15 +5,19 @@ how micro-averaged corpus metrics can hide page-level failures.
 """
 from __future__ import annotations
 
+import re
 import statistics
 import unicodedata
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-import re
+
+MAX_SAMPLES = 100
+MAX_PAGE_CHARS = 3_000
+MAX_TOTAL_CHARS = 20_000
 
 
 def _normalize(value: str) -> str:
-    return re.sub(r"\\s+", " ", unicodedata.normalize("NFKC", value).casefold()).strip()
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", value).casefold()).strip()
 
 
 def _distance(left: Sequence[str], right: Sequence[str]) -> int:
@@ -78,7 +82,10 @@ def evaluate_page_diagnostics(
 
     pages = []
     languages: dict[str, list[dict]] = defaultdict(list)
+    total_chars = 0
     for index, sample in enumerate(samples, 1):
+        if index > MAX_SAMPLES:
+            raise ValueError(f"OCR diagnostics are limited to {MAX_SAMPLES} pages")
         if not isinstance(sample, Mapping):
             raise TypeError("Each OCR sample must be a mapping")
         language = sample.get("language")
@@ -90,6 +97,22 @@ def evaluate_page_diagnostics(
             raise ValueError("Each OCR reference must be non-empty text")
         if not isinstance(recognized, str):
             raise ValueError("Each OCR recognition must be text")
+
+        normalized_reference = _normalize(reference)
+        normalized_recognized = _normalize(recognized)
+        if (
+            len(normalized_reference) > MAX_PAGE_CHARS
+            or len(normalized_recognized) > MAX_PAGE_CHARS
+        ):
+            raise ValueError(
+                f"Each OCR page is limited to {MAX_PAGE_CHARS} normalized characters"
+            )
+        total_chars += len(normalized_reference) + len(normalized_recognized)
+        if total_chars > MAX_TOTAL_CHARS:
+            raise ValueError(
+                f"OCR diagnostics are limited to {MAX_TOTAL_CHARS} total normalized characters"
+            )
+
         page = {
             "page_index": index,
             "language": language.strip().lower(),
@@ -101,7 +124,10 @@ def evaluate_page_diagnostics(
     if not pages:
         raise ValueError("At least one OCR page is required")
 
-    worst = sorted(pages, key=lambda page: (-page["cer"], -page["wer"], page["page_index"]))
+    worst = sorted(
+        pages,
+        key=lambda page: (-page["cer"], -page["wer"], page["page_index"]),
+    )
     return {
         "overall": _aggregate(pages),
         "languages": {
