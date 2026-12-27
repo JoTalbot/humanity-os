@@ -418,7 +418,7 @@ class SQLiteExpiryBucketAdmission:
             try:
                 self._advance_clock(connection, now)
                 self._purge_expired(connection, now)
-                totals = self._totals(connection, GLOBAL_SCOPE)
+                totals = self._totals(connection, GLOBAL_SCOPE, now=now)
                 connection.commit()
             except Exception:
                 connection.rollback()
