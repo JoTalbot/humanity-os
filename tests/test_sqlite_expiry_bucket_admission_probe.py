@@ -983,3 +983,51 @@ def test_ttl_purge_rejects_bucket_expiry_moved_after_live_reservation(tmp_path):
         assert connection.execute(
             "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
         ).fetchone() == 100
+
+
+@pytest.mark.parametrize("operation", ["usage", "reserve"])
+def test_malformed_persisted_clock_fails_closed_without_mutation(tmp_path, operation):
+    database = tmp_path / f"malformed-clock-{operation}.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+    reservation = reserve(store, now=100, ttl=60)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA ignore_check_constraints=ON")
+        connection.execute(
+            "UPDATE snapshot_bucket_clock SET last_now='not-an-integer' WHERE singleton=1"
+        )
+        before_reservations = connection.execute(
+            "SELECT token, principal_id, rows, id_bytes, expires_at "
+            "FROM snapshot_bucket_reservations ORDER BY token"
+        ).fetchall()
+        before_primary = connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope, expires_at"
+        ).fetchall()
+        before_guard = connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_bucket_guards ORDER BY scope, expires_at"
+        ).fetchall()
+
+    with pytest.raises(ValueError, match="corrupt_bucket_ledger"):
+        if operation == "usage":
+            store.usage(now=101)
+        else:
+            reserve(store, now=101)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT last_now FROM snapshot_bucket_clock WHERE singleton=1"
+        ).fetchone()[0] == "not-an-integer"
+        assert connection.execute(
+            "SELECT token, principal_id, rows, id_bytes, expires_at "
+            "FROM snapshot_bucket_reservations ORDER BY token"
+        ).fetchall() == before_reservations
+        assert connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_buckets ORDER BY scope, expires_at"
+        ).fetchall() == before_primary
+        assert connection.execute(
+            "SELECT scope, expires_at, snapshots, rows, id_bytes "
+            "FROM snapshot_quota_bucket_guards ORDER BY scope, expires_at"
+        ).fetchall() == before_guard
