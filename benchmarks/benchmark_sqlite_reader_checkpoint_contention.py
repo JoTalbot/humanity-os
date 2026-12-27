@@ -128,7 +128,7 @@ def _run_design(
                 outcomes["reserve_busy" if _is_busy(exc) else "reserve_errors"] += 1
                 continue
             except Exception:
-                outcomes["errors"] += 1
+                outcomes["reserve_errors"] += 1
                 continue
 
             started = time.perf_counter()
@@ -137,7 +137,7 @@ def _run_design(
                     release_ms.append((time.perf_counter() - started) * 1000)
                     outcomes["released"] += 1
                 else:
-                    outcomes["errors"] += 1
+                    outcomes["release_errors"] += 1
             except sqlite3.OperationalError as exc:
                 outstanding.append(reservation.token)
                 outcomes["release_busy" if _is_busy(exc) else "release_errors"] += 1
