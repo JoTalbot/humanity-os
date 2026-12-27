@@ -5,10 +5,11 @@ import uuid
 
 import pytest
 
-from benchmarks.probe_sqlite_backup_cleanup_dirfd import (
-    cleanup_orphans_at,
-    open_backup_directory,
-)
+
+def _prototype():
+    import benchmarks.probe_sqlite_backup_cleanup_dirfd as prototype
+
+    return prototype
 
 
 pytestmark = pytest.mark.skipif(
@@ -24,6 +25,7 @@ def _stage_name():
 
 
 def test_cleanup_stays_anchored_after_backup_path_is_replaced(tmp_path):
+    prototype = _prototype()
     backup = tmp_path / "backup"
     backup.mkdir()
     attacker = tmp_path / "attacker"
@@ -34,7 +36,7 @@ def test_cleanup_stays_anchored_after_backup_path_is_replaced(tmp_path):
     parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     backup_fd = -1
     try:
-        backup_fd = open_backup_directory(parent_fd, "backup")
+        backup_fd = prototype.open_backup_directory(parent_fd, "backup")
         name = _stage_name()
         stage_fd = os.open(name, os.O_CREAT | os.O_WRONLY, 0o600, dir_fd=backup_fd)
         os.write(stage_fd, b"partial")
@@ -44,7 +46,7 @@ def test_cleanup_stays_anchored_after_backup_path_is_replaced(tmp_path):
         os.rename(backup, pinned_name)
         backup.symlink_to(attacker, target_is_directory=True)
 
-        result = cleanup_orphans_at(backup_fd)
+        result = prototype.cleanup_orphans_at(backup_fd)
 
         assert result == {"status": "cleaned", "removed": [name], "skipped": []}
         assert not (pinned_name / name).exists()
@@ -57,6 +59,7 @@ def test_cleanup_stays_anchored_after_backup_path_is_replaced(tmp_path):
 
 
 def test_cleanup_skips_symlinks_and_hardlinks(tmp_path):
+    prototype = _prototype()
     backup = tmp_path / "backup"
     backup.mkdir()
     outside = tmp_path / "outside.txt"
@@ -64,7 +67,7 @@ def test_cleanup_skips_symlinks_and_hardlinks(tmp_path):
     parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     backup_fd = -1
     try:
-        backup_fd = open_backup_directory(parent_fd, "backup")
+        backup_fd = prototype.open_backup_directory(parent_fd, "backup")
         symlink_name = _stage_name()
         (backup / symlink_name).symlink_to(outside)
         linked_name = _stage_name()
@@ -73,7 +76,7 @@ def test_cleanup_skips_symlinks_and_hardlinks(tmp_path):
         hardlink = tmp_path / "hardlink"
         os.link(original, hardlink)
 
-        result = cleanup_orphans_at(backup_fd)
+        result = prototype.cleanup_orphans_at(backup_fd)
 
         assert result["status"] == "cleaned"
         assert result["removed"] == []
@@ -88,6 +91,7 @@ def test_cleanup_skips_symlinks_and_hardlinks(tmp_path):
 
 
 def test_backup_directory_open_rejects_symlink_component(tmp_path):
+    prototype = _prototype()
     target = tmp_path / "target"
     target.mkdir()
     alias = tmp_path / "alias"
@@ -95,12 +99,13 @@ def test_backup_directory_open_rejects_symlink_component(tmp_path):
     parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     try:
         with pytest.raises(OSError):
-            open_backup_directory(parent_fd, "alias")
+            prototype.open_backup_directory(parent_fd, "alias")
     finally:
         os.close(parent_fd)
 
 
 def test_cleanup_refuses_hardlinked_maintenance_lock(tmp_path):
+    prototype = _prototype()
     backup = tmp_path / "backup"
     backup.mkdir()
     external_lock = tmp_path / "external-lock"
@@ -111,10 +116,10 @@ def test_cleanup_refuses_hardlinked_maintenance_lock(tmp_path):
     parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     backup_fd = -1
     try:
-        backup_fd = open_backup_directory(parent_fd, "backup")
+        backup_fd = prototype.open_backup_directory(parent_fd, "backup")
 
         with pytest.raises(OSError):
-            cleanup_orphans_at(backup_fd)
+            prototype.cleanup_orphans_at(backup_fd)
 
         assert lock_path.read_text(encoding="utf-8") == "preserve"
         assert external_lock.read_text(encoding="utf-8") == "preserve"
@@ -125,13 +130,14 @@ def test_cleanup_refuses_hardlinked_maintenance_lock(tmp_path):
 
 
 def test_cleanup_respects_existing_cooperating_lock(tmp_path):
+    prototype = _prototype()
     backup = tmp_path / "backup"
     backup.mkdir()
     parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     backup_fd = -1
     lock_fd = -1
     try:
-        backup_fd = open_backup_directory(parent_fd, "backup")
+        backup_fd = prototype.open_backup_directory(parent_fd, "backup")
         lock_fd = os.open(
             ".sqlite-backup-maintenance.lock",
             os.O_CREAT | os.O_RDWR,
@@ -143,13 +149,13 @@ def test_cleanup_respects_existing_cooperating_lock(tmp_path):
         stage_fd = os.open(name, os.O_CREAT | os.O_WRONLY, 0o600, dir_fd=backup_fd)
         os.close(stage_fd)
 
-        result = cleanup_orphans_at(backup_fd)
+        result = prototype.cleanup_orphans_at(backup_fd)
 
         assert result == {"status": "busy", "removed": [], "skipped": []}
         assert os.stat(name, dir_fd=backup_fd, follow_symlinks=False)
 
         fcntl.flock(lock_fd, fcntl.LOCK_UN)
-        result = cleanup_orphans_at(backup_fd)
+        result = prototype.cleanup_orphans_at(backup_fd)
         assert result == {"status": "cleaned", "removed": [name], "skipped": []}
     finally:
         if lock_fd >= 0:
