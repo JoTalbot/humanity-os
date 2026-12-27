@@ -91,6 +91,7 @@ def test_sqlite_busy_retry_is_counted_when_later_attempt_succeeds(monkeypatch):
     assert strict["failures"] == 0
     assert strict["retry_count"] == 1
     assert strict["sqlite_busy_retry_count"] == 1
+    assert strict["sqlite_busy_failure_count"] == 0
     assert epoch["admitted"] == 1
 
 
@@ -104,7 +105,8 @@ def test_terminal_sqlite_busy_failure_keeps_retry_accounting(monkeypatch):
     assert strict["admitted"] == 0
     assert strict["failures"] == 1
     assert strict["retry_count"] == 1
-    assert strict["sqlite_busy_retry_count"] == 1
+    assert strict["sqlite_busy_retry_count"] == 0
+    assert strict["sqlite_busy_failure_count"] == 1
     assert "OperationalError:database is locked" in strict["failure_samples"]
     assert epoch["admitted"] == 1
 
