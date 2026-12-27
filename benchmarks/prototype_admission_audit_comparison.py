@@ -55,6 +55,8 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
             strict_admit(path, amount=1, now=stamp, max_age_seconds=3600)
     else:
         initialize_epoch(path)
+        with closing(sqlite3.connect(str(path))) as db:
+            db.execute("PRAGMA journal_mode = WAL")
         def audit_call(stamp: int) -> None:
             epoch_audit(path, now=stamp)
         def reserve(stamp: int) -> None:
@@ -126,7 +128,9 @@ def _run_mode(mode: str, path: pathlib.Path, *, requests: int, workers: int,
         },
         "mean_latency_ms": round(statistics.fmean(latencies), 3) if latencies else 0.0,
         "retry_count": retries,
-        "wal_bytes": wal_path.stat().st_size if wal_path.exists() else 0,
+        "residual_wal_bytes_after_connections_close": (
+            wal_path.stat().st_size if wal_path.exists() else 0
+        ),
     }
 
 
