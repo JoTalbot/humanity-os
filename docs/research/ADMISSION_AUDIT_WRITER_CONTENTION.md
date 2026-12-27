@@ -21,10 +21,12 @@ pytest -q tests/test_admission_audit_writer_contention.py
 
 The probe creates a disposable WAL database, populates matching primary/shadow
 ledger values, and starts an audit thread. The audit obtains `BEGIN IMMEDIATE`,
-reads and validates the complete ledger, then deliberately holds the writer
-reservation for the requested additional interval. While that transaction is
-open, the main thread opens an independent reader and attempts a competing
-writer using the configured SQLite busy timeout.
+reads and validates the complete ledger, then signals that its writer
+reservation is held. The main thread opens an independent reader and attempts
+a competing writer. Only after that writer is poised to contend does the audit
+start the controlled hold interval. This handshake prevents reader-sampling
+latency or thread scheduling before the writer attempt from consuming the
+configured contention window.
 
 The output separates the measured full scan duration from the total writer-lock
 duration. `hold_ms` is an explicit controlled delay, not simulated CPU work;
@@ -42,9 +44,11 @@ hold interval to model audit work outside the SQL scan.
   `database is locked`; the failed transaction must roll back.
 - If its timeout covers the remaining audit duration, the writer can proceed
   after the audit releases the lock.
+- Invalid row counts and timeout/hold values are rejected before database
+  creation; booleans are not accepted as integer row counts.
 
 The tests assert these behavioral outcomes without relying on tight latency
-thresholds. The successful-writer test only checks a broad lower bound to
+thresholds. The successful-writer test checks a conservative lower bound to
 confirm that the writer actually waited for the controlled lock interval.
 
 ## Findings and design implications
