@@ -219,3 +219,18 @@ def test_suffix_replay_requires_matching_trusted_state_anchor() -> None:
             anchored_state_digest="0" * 64,
             final_chain_digest=prefix["chain_digest"],
         )
+
+def test_empty_suffix_cannot_change_chain_digest() -> None:
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    prefix = create_semantic_checkpoint(_events()[:2], chain_digest="a" * 64)
+
+    with pytest.raises(ValueError, match="empty suffix cannot change"):
+        replay_semantic_suffix(
+            prefix,
+            [],
+            anchored_sequence=prefix["sequence"],
+            anchored_chain_digest=prefix["chain_digest"],
+            anchored_state_digest=prefix["state_digest"],
+            final_chain_digest="b" * 64,
+        )
