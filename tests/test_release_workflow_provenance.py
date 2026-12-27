@@ -153,11 +153,9 @@ def test_release_workflow_triggers_only_for_version_tags_or_manual_dispatch() ->
 def test_release_runs_for_the_same_version_are_queued_not_cancelled() -> None:
     concurrency = _workflow().get("concurrency")
     assert isinstance(concurrency, dict)
-    group = concurrency.get("group")
-    assert isinstance(group, str)
-    assert "github.workflow" in group
-    assert "inputs.version" in group
-    assert "github.ref_name" in group
+    assert concurrency.get("group") == (
+        "${{ github.workflow }}-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
+    ), "tag and manual-dispatch runs must share the normalized v-prefixed release identity"
     assert concurrency.get("queue") == "max"
     assert concurrency.get("cancel-in-progress") in (None, "false"), (
         "a newer release trigger must not cancel an active publication"
@@ -170,6 +168,7 @@ def test_release_publication_is_blocked_until_validation_succeeds() -> None:
     assert publish.get("needs") == "validate", (
         "release publication must depend on successful validation"
     )
+
 
 def test_release_checksum_manifest_is_created_and_verified_before_publication() -> None:
     validate_steps = _steps("validate")
