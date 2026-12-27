@@ -80,8 +80,8 @@ def run_probe(
                 audit_ready.set()
                 if not writer_attempting.wait(timeout=5):
                     raise RuntimeError("competing writer did not reach BEGIN IMMEDIATE")
-                # Start the controlled hold only after the competing writer is
-                # poised to contend; reader sampling time is excluded.
+                # Start the controlled hold after the writer reaches the SQL
+                # statement boundary; reader sampling time is excluded.
                 time.sleep(hold_ms / 1_000)
                 connection.commit()
                 audit_metrics["writer_lock_ms"] = (time.perf_counter() - started) * 1_000
