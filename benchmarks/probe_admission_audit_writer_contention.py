@@ -80,7 +80,7 @@ def run_probe(
                 time.sleep(hold_ms / 1_000)
                 connection.commit()
                 audit_metrics["writer_lock_ms"] = (time.perf_counter() - started) * 1_000
-            except BaseException as error:
+            except Exception as error:
                 audit_errors.append(error)
                 audit_ready.set()
                 connection.rollback()
