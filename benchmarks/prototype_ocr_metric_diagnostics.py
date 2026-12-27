@@ -46,10 +46,11 @@ def _page_metrics(reference: str, recognized: str) -> dict[str, int | float]:
     return {
         "character_errors": char_errors,
         "reference_characters": len(reference_chars),
-        "cer": char_errors / len(reference_chars),
+        "cer": char_errors / max(len(reference_chars), 1),
         "word_errors": word_errors,
         "reference_words": len(reference_words),
-        "wer": word_errors / len(reference_words),
+        # Match the production evaluator's zero-denominator convention.
+        "wer": word_errors / max(len(reference_words), 1),
     }
 
 
@@ -91,8 +92,12 @@ def evaluate_page_diagnostics(
         language = sample.get("language")
         reference = sample.get("reference")
         recognized = sample.get("recognized")
-        if not isinstance(language, str) or not language.strip():
-            raise ValueError("Each sample must declare a language")
+        if (
+            not isinstance(language, str)
+            or not re.fullmatch(r"[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*", language)
+            or len(language) > 35
+        ):
+            raise ValueError("Each sample must declare a valid language tag")
         if not isinstance(reference, str) or not _normalize(reference):
             raise ValueError("Each OCR reference must be non-empty text")
         if not isinstance(recognized, str):
@@ -115,7 +120,7 @@ def evaluate_page_diagnostics(
 
         page = {
             "page_index": index,
-            "language": language.strip().lower(),
+            "language": language.lower(),
             **_page_metrics(normalized_reference, normalized_recognized),
         }
         pages.append(page)
