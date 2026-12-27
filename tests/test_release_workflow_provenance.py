@@ -1,5 +1,7 @@
 """Regression tests for signed Release artifact provenance."""
 
+from pathlib import Path
+
 import yaml
 
 RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
@@ -41,7 +43,7 @@ def test_release_validation_generates_provenance_for_both_distributions() -> Non
     assert len(step["uses"].split("@", 1)[1]) == 40, (
         "attestation action must be pinned to a full commit SHA"
     )
-    assert step.get("with", {}).get("subject-path") == "dist/*.whl\ndist/*.tar.gz\n"
+    assert step.get("with", {}).get("subject-path") == "dist/*.whl\\ndist/*.tar.gz\\n"
 
 
 def test_release_validation_uploads_the_attested_artifacts_from_this_run() -> None:
@@ -134,4 +136,3 @@ def test_release_source_checkout_does_not_persist_repository_credentials() -> No
     assert checkout.get("with", {}).get("persist-credentials") == "false", (
         "release validation must not persist the repository token in the checkout"
     )
-
