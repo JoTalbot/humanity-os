@@ -12,15 +12,15 @@ The current `src/humanity_os/ocr_evaluation.py` checks the size of each text sam
 - Each reference/recognized file is capped at 100,000 bytes.
 - The combined sample-file payload is capped at 2,000,000 bytes; the remaining aggregate budget is applied to the next read itself, not only checked afterward.
 - Reads request at most limit + 1 bytes, so file growth after a metadata check cannot bypass the byte cap.
-- Sample files are opened component-by-component relative to a pinned directory descriptor, with `O_NOFOLLOW` on each component. This rejects final and intermediate symlinks and avoids the resolve/stat/open race.
-- Final descriptors are checked with `fstat` for regular-file type; `O_NONBLOCK` prevents a raced FIFO replacement from hanging the reader.
+- The manifest directory is pinned by walking its absolute path component-by-component with `O_NOFOLLOW`; the manifest itself is then opened relative to that descriptor. Manifest and sample reads therefore share one directory identity.
+- Manifest and sample files are opened with `O_NOFOLLOW | O_NONBLOCK` and checked with `fstat()` for regular-file type. This rejects symlinked manifests, symlinked roots, final/intermediate sample symlinks, and FIFO/device inputs without blocking.
 - UTF-8 decoding, JSON shape, sample count, and path containment are validated before returning sample text. Deeply nested JSON recursion failures are converted to a controlled validation error.
 
 This is a POSIX-oriented research prototype: it fails closed when directory-relative opens, `O_NOFOLLOW`, or `O_DIRECTORY` are unavailable. The manifest file itself is opened by its supplied path; the hardened descriptor walk applies to referenced sample files. Aggregate limits count bytes read, not Python object overhead or decoded string expansion.
 
 ## Regression matrix
 
-The focused tests cover valid input, oversized manifest, oversized individual file, aggregate budget exhaustion during the read, path traversal, invalid UTF-8, final/intermediate symlink rejection, and non-regular FIFO rejection without blocking. They validate the prototype contract, not production OCR security acceptance.
+The focused tests cover valid input, oversized manifest, oversized individual file, aggregate budget exhaustion during the read, path traversal, invalid UTF-8, final/intermediate symlink rejection (including manifest/root), and non-regular FIFO rejection without blocking. They validate the prototype contract, not production OCR security acceptance.
 
 ## Production decision gates
 
