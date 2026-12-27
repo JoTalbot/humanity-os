@@ -271,3 +271,14 @@ factory with a fail-fast sentinel and proves oversized input is rejected
 before database access. This is input-resource bounding only; it does not
 change token entropy, authentication, or reservation ownership semantics.
 
+
+
+## Negative-expiry corruption must survive the expiry sweep
+
+The bucket expiry sweep now checks for negative integer expiry keys before
+purging ordinary expired rows. A negative expiry can never be produced by the
+reservation API; silently deleting it would erase evidence of ledger
+corruption before the hot-path aggregate validator could reject it. Both
+`usage()` and `reserve()` therefore fail closed and roll back their logical-clock
+changes when such a row is present. This is a narrow corruption-detection
+guard, not a general database repair or recovery mechanism.
