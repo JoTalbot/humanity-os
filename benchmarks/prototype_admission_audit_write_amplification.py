@@ -1,31 +1,4 @@
 """Research-only SQLite model for strict audit-generation admission gating.
-
-The model intentionally increments the audited generation for each ordinary
-reservation. It demonstrates the liveness cost of requiring exact generation
-equality without a separately verified incremental-write contract.
-"""
-from __future__ import annotations
-
-import argparse
-import pathlib
-import sqlite3
-import tempfile
-from contextlib import closing
-from typing import Any
-
-The model intentionally increments the audited generation for each ordinary
-reservation. It demonstrates the liveness cost of requiring exact generation
-equality without a separately verified incremental-write contract.
-"""
-from __future__ import annotations
-
-import argparse
-from contextlib import closing
-import pathlib
-import sqlite3
-import tempfile
-from typing import Any
-
 MAX_SQLITE_INTEGER = (1 << 63) - 1
 SCHEMA = """
 CREATE TABLE ledger_generation (
