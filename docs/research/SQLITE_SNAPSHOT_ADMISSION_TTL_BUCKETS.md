@@ -388,3 +388,31 @@ ready. Repository pytest/Ruff and exact-head CI are still required.
 ## Reject NUL principal identifiers at admission
 
 The reservation API now rejects principal identifiers containing an embedded NUL before opening a database transaction. This matches the persisted-ledger corruption predicate used by expiry cleanup: otherwise a newly admitted NUL-bearing identifier would be stored successfully, then cause subsequent `usage()` or `reserve()` calls to fail closed while the malformed reservation remained live. A regression verifies rejection leaves both reservation and aggregate ledgers empty. This is a narrow input-invariant correction; it does not alter identifier normalization or authorization semantics.
+
+
+## Long-reader, journal-mode, and checkpoint contention probe
+
+Added `benchmarks/benchmark_sqlite_reader_checkpoint_contention.py` and
+`tests/test_sqlite_reader_checkpoint_contention.py`. The harness crosses
+both admission designs (reservation-row scan and TTL buckets) with DELETE and
+WAL journal modes. Each case opens independent writer-store instances, pins
+one SQLite read transaction before the writers start, then runs paired
+reserve/release operations. It reports separate reserve/release p50/p95/p99/max,
+SQLITE_BUSY outcomes (using primary result-code classification), WAL bytes
+while the reader is open, passive-checkpoint frame counts during the reader,
+and a truncate-checkpoint result after the reader closes.
+
+The probe is deliberately small and synthetic. It checks that any reservation
+not released during contention is cleaned up after the reader closes, then
+requires final usage to be exactly zero; the bucket design also runs its
+full consistency audit. It does not claim a stable checkpoint-starvation
+threshold, production throughput, multi-process behavior, or multi-host
+safety. A longer-duration reader/checkpoint sweep and process-level load test
+remain follow-up work.
+
+Expected qualitative distinction, to be verified by running the checked-in
+harness: WAL should permit writer commits while the read snapshot is pinned,
+but checkpoint progress can be constrained by that reader; DELETE journal mode
+can make writer commit wait for the reader and surface SQLITE_BUSY at the
+configured timeout. Actual outcomes depend on SQLite build, filesystem, and
+timing; no numeric result is asserted in this note.
