@@ -77,6 +77,24 @@ def _worker(
 def run_benchmark(
     workers: int, operations: int, timeout: float, journal_mode: str
 ) -> dict[str, object]:
+    # Validate here as well as in the CLI: this function is imported directly
+    # by tests and may be called by other benchmark orchestration code.
+    if type(workers) is not int or not 1 <= workers <= 32:
+        raise ValueError("invalid_workers")
+    if type(operations) is not int or not 1 <= operations <= 10_000:
+        raise ValueError("invalid_operations")
+    if type(timeout) not in (int, float):
+        raise ValueError("invalid_timeout")
+    try:
+        normalized_timeout = float(timeout)
+    except (OverflowError, ValueError):
+        raise ValueError("invalid_timeout") from None
+    if not math.isfinite(normalized_timeout) or normalized_timeout <= 0:
+        raise ValueError("invalid_timeout")
+    if type(journal_mode) is not str or journal_mode.lower() not in ("delete", "wal"):
+        raise ValueError("invalid_journal_mode")
+    journal_mode = journal_mode.lower()
+
     context = get_context("spawn")
     with tempfile.TemporaryDirectory(prefix="sqlite-admission-bench-") as directory:
         database = Path(directory) / "admission.sqlite3"
