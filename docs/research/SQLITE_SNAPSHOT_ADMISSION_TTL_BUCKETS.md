@@ -598,3 +598,36 @@ Parameterized regressions cover bool-as-int values, out-of-range counts,
 non-finite/oversized timeouts, and a SQL-shaped journal-mode string. These
 changes are committed as research-prototype hardening; repository tests,
 Ruff, benchmark execution, and exact-head CI remain unverified until run.
+
+
+
+## Explicitly reproduce correlated-ledger over-admission
+
+The shadow aggregate table is not an independent integrity authority when the
+same storage fault can rewrite both copies. A new adversarial regression now
+pins the concrete quota consequence: with a global snapshot limit of two and
+two live reservations, changing both global aggregate copies to the same
+one-reservation under-count makes the bounded `reserve()` path accept a third
+reservation. The full reservation-derived audit detects the resulting drift,
+but only after the admission has already exceeded the configured limit.
+
+This test intentionally asserts the unsafe acceptance so that the prototype's
+current guarantee cannot be misread as fail-closed under correlated database
+corruption. It is a threat-model characterization, not an accepted product
+behavior or a passing security control. The prototype is not suitable as the
+sole production authorization/quota enforcement mechanism where out-of-band
+or correlated database writes are in scope.
+
+A production design must choose and validate an explicit trust boundary. If
+correlated database corruption is in scope, admission needs an integrity
+authority independent of both aggregate copies (for example, a separately
+protected authenticated ledger) or a source-of-truth verification performed
+atomically before admission. The latter restores reservation-scan cost and
+must be measured rather than presented as a bounded hot path. Periodic
+post-admission audits alone detect damage but cannot prevent the first
+over-admission. No production mitigation is implemented by this research
+prototype.
+
+The new regression is committed but has not been executed in this
+connector-only batch. Repository pytest/Ruff, benchmark execution, exact-head
+CI, and refreshed independent review remain unverified.
