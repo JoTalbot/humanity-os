@@ -3168,5 +3168,5 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### Shared board / space / scope
 - Skip `BOARD.md`: live open PRs from Agent 4/9/5 concurrently modify the shared board, so a safe append is not available. No standalone journal/status PR.
-- `SPACES.md` confirms Agent 10 home space **1`; no migration trigger observed, so retain space 1.
+- `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
 - No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime UX acceptance or accessibility certification is claimed.
