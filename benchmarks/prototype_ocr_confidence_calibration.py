@@ -12,6 +12,24 @@ from collections.abc import Iterable, Mapping
 
 MAX_SAMPLES = 5_000
 DEFAULT_BINS = 10
+_WILSON_Z_95 = 1.959963984540054
+
+
+def _wilson_interval(successes: int, count: int) -> tuple[float, float]:
+    """Return a two-sided 95% Wilson score interval for a bin's accuracy."""
+    proportion = successes / count
+    z_squared = _WILSON_Z_95**2
+    denominator = 1 + z_squared / count
+    center = (proportion + z_squared / (2 * count)) / denominator
+    margin = (
+        _WILSON_Z_95
+        * math.sqrt(
+            proportion * (1 - proportion) / count
+            + z_squared / (4 * count**2)
+        )
+        / denominator
+    )
+    return max(0.0, center - margin), min(1.0, center + margin)
 
 
 def _validate_sample(sample: Mapping[str, object]) -> tuple[str, float, bool]:
@@ -50,19 +68,25 @@ def _summarize(samples: list[tuple[float, bool]], bin_count: int) -> dict:
     for index, bucket in enumerate(buckets):
         if bucket:
             mean_confidence = sum(item[0] for item in bucket) / len(bucket)
-            accuracy = sum(item[1] for item in bucket) / len(bucket)
+            successes = sum(item[1] for item in bucket)
+            accuracy = successes / len(bucket)
             gap = abs(mean_confidence - accuracy)
             weighted_error += gap * len(bucket)
             max_error = max(max_error, gap)
+            interval_low, interval_high = _wilson_interval(successes, len(bucket))
         else:
             mean_confidence = None
             accuracy = None
+            interval_low = None
+            interval_high = None
         bins.append({
             "lower_bound": index / bin_count,
             "upper_bound": (index + 1) / bin_count,
             "count": len(bucket),
             "mean_confidence": round(mean_confidence, 6) if mean_confidence is not None else None,
             "accuracy": round(accuracy, 6) if accuracy is not None else None,
+            "accuracy_ci_95_low": round(interval_low, 6) if interval_low is not None else None,
+            "accuracy_ci_95_high": round(interval_high, 6) if interval_high is not None else None,
         })
 
     count = len(samples)
