@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks.probe_sqlite_backup_orphan_cleanup import cleanup_orphans
-
 
 @pytest.mark.skipif(os.name != "posix", reason="the prototype uses POSIX flock")
 def test_cleanup_skips_live_writer_and_reaps_stage_after_writer_process_dies(tmp_path):
+    from benchmarks.probe_sqlite_backup_orphan_cleanup import cleanup_orphans
+
     stage_name = f".backup-{uuid.uuid4().hex}.sqlite.staging"
     stage = tmp_path / stage_name
     sidecar = Path(f"{stage}-journal")
