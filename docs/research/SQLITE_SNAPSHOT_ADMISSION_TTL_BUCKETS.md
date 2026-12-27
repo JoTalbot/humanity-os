@@ -472,3 +472,28 @@ Static review of the checked-in long-reader harness found inconsistent outcome k
 The harness now classifies every reserve and release outcome independently: successful operations, `SQLITE_BUSY`, and non-BUSY errors. It exports aggregate `attempts` and `errors` fields and checks two conservation equations: reserve attempts equal successful reservations plus reserve BUSY plus reserve errors; successful reservations equal successful releases plus release BUSY plus release errors. The focused test asserts these equations and requires zero errors and empty final accounting.
 
 This is a static correction to the benchmark's accounting contract. The repository test and full benchmark have not yet been executed in this environment; no runtime pass or performance result is claimed. Exact-head CI remains the required validation gate.
+
+
+## Bounded hot-path corruption boundary
+
+A follow-up regression demonstrates an important limitation of the bounded
+accounting path. If an external writer relabels an otherwise valid, unexpired
+global bucket from scope `g` to another syntactically valid scope, the hot-path
+global aggregate sees no global bucket and can undercount usage. The explicit
+`audit_consistency()` full-ledger scan detects the mismatch against the
+reservation source of truth, but it is not run by every admission.
+
+This is not a normal API-operation race: reserve/release update the reservation
+and bucket ledgers atomically under `BEGIN IMMEDIATE`. It is a persisted-state
+corruption / out-of-band-writer boundary. Nevertheless, the prototype must not
+be described as self-detecting arbitrary plausible bucket drift on its bounded
+hot path. A production design must define how audit freshness is enforced and
+what happens when the last successful audit is stale or fails (for example,
+fail-closed admission behind a durable audit watermark, or a separately
+validated redundant per-scope checksum/counter). Running the full audit on
+every admission would restore source-of-truth detection but also restore
+O(active reservations) work and defeat the primary bounded-scan objective.
+
+The regression intentionally records this limitation rather than pretending
+that the current hot path repairs or detects it. No production code or
+automatic repair policy is introduced.
