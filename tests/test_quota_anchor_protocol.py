@@ -67,7 +67,7 @@ def test_anchor_cannot_move_backwards_or_repeat_position_with_new_digest():
     ("local_sequence", "local_digest", "status", "suffix"),
     [
         (2, "a" * 64, "rollback_detected", 0),
-        (4, "b" * 64, "anchor_conflict", 0),
+        (3, "b" * 64, "anchor_conflict", 0),
         (3, "a" * 64, "fully_anchored", 0),
         (7, "c" * 64, "provisional_suffix", 4),
     ],
