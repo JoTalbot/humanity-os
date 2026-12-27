@@ -16,17 +16,17 @@ The evaluator also reports language-level micro-averages, but not the page-level
 
 - overall and per-language micro CER/WER (same edit-distance definitions);
 - arithmetic macro mean of per-page CER/WER, giving each page equal weight;
-- worst-page CER/WER;
-- deterministic worst-page indexes plus reference character/word counts, with no source text echoed.
+- worst-page CER and WER distributions ranked independently, because the page with the largest character error rate need not have the largest word error rate;
+- deterministic page indexes and per-page reference character/word denominators in both tails, with no source text echoed.
 
-The synthetic regression uses one 1,000-character perfect page and one short page with complete character substitution. The corpus micro CER is below 1%, while macro page CER is 50% and worst-page CER is 100%. This is a constructed counterexample, not a measured product result.
+The synthetic regression uses one 1,000-character perfect page and one short page with complete character substitution. The corpus micro CER is below 1%, while macro page CER is 50% and worst-page CER is 100%. A second constructed example proves that CER and WER tails can identify different pages. These are counterexamples, not measured product results.
 
 ## Interpretation and proposed evaluation policy
 
 1. Keep micro CER/WER for corpus-volume-weighted accuracy.
-2. Report macro page CER/WER and worst-page values beside micro metrics; do not collapse them into one score.
+2. Report macro page CER/WER and independent worst-page CER/WER tails beside micro metrics; do not collapse them into one score.
 3. Apply release gates per document class and language, and inspect page-level tails rather than only aggregate means.
-4. Treat page metrics as diagnostics when page lengths vary substantially; macro averaging can over-weight tiny pages, so report page character/word counts with any operational report.
+4. Treat page metrics as diagnostics when page lengths vary substantially; macro averaging can over-weight tiny pages, so report page character/word denominators with any operational report.
 5. Evaluate critical fields (dates, amounts, identifiers, names) with a separately annotated exact-match dataset and field-level recall/precision. CER/WER cannot establish correctness of a critical value.
 6. Do not infer calibrated probability from Tesseract's mean word confidence. Confidence calibration requires labeled examples, reliability diagrams / expected calibration error, and held-out validation by language and scan condition.
 
