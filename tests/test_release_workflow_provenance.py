@@ -1,4 +1,4 @@
-""""Regression tests for signed Release artifact provenance."""
+"""Regression tests for signed Release artifact provenance."""
 
 from pathlib import Path
 
