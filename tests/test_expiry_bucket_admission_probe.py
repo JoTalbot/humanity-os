@@ -1,4 +1,5 @@
 """Regressions for research-only expiry-bucket SQLite admission accounting."""
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -80,8 +81,6 @@ def test_bucket_drift_is_detected_not_silently_accepted(tmp_path):
     database = tmp_path / "drift.sqlite3"
     store = SQLiteExpiryBucketAdmission(database, limits())
     reserve(store)
-    import sqlite3
-
     with sqlite3.connect(database) as connection:
         connection.execute(
             """
