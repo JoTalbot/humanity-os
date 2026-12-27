@@ -313,7 +313,7 @@ def test_hot_path_rejects_expiry_outside_bounded_ttl_domain(tmp_path):
             """
             INSERT INTO snapshot_quota_buckets
                 (scope, expires_at, snapshots, rows, id_bytes)
-            VALUES ('g', 1001, 1, 1, 1)
+            VALUES ('g', 1002, 1, 1, 1)
             """
         )
 
