@@ -222,6 +222,7 @@ class SQLiteQuotaProjection:
                 ON CONFLICT(reservation_id) DO UPDATE SET
                     state = excluded.state,
                     authority_sequence = excluded.authority_sequence
+                WHERE excluded.authority_sequence > reservations.authority_sequence
                 """,
                 (
                     reservation["reservation_id"],
