@@ -222,6 +222,7 @@ class SQLiteQuotaProjection:
                 ON CONFLICT(reservation_id) DO UPDATE SET
                     state = excluded.state,
                     authority_sequence = excluded.authority_sequence
+                WHERE excluded.authority_sequence > reservations.authority_sequence
                 """,
                 (
                     reservation["reservation_id"],
@@ -272,6 +273,8 @@ class QuotaCoordinator:
         if current is None:
             raise KeyError(reservation_id)
         if current["state"] == "released":
+            # A retry after the authority finalized release must still repair the
+            # rebuildable projection before acknowledging the idempotent result.
             self.projection.apply(current)
             return current
         if current["state"] == "committed":
