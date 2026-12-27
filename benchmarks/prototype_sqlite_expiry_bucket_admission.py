@@ -445,6 +445,10 @@ class SQLiteExpiryBucketAdmission:
                         or type(bucket_rows) is not int or bucket_rows < rows
                         or type(bucket_id_bytes) is not int
                         or bucket_id_bytes < id_bytes
+                        or (
+                            snapshots == 1
+                            and (bucket_rows != rows or bucket_id_bytes != id_bytes)
+                        )
                     ):
                         raise ValueError("corrupt_bucket_ledger")
                 connection.execute(
