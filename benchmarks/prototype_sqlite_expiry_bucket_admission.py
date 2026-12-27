@@ -181,6 +181,18 @@ class SQLiteExpiryBucketAdmission:
 
     @staticmethod
     def _purge_expired(connection: sqlite3.Connection, now: int) -> None:
+        # Negative integer expiries are never valid. Reject them before the
+        # ordinary expiry sweep can erase evidence of a corrupt bucket ledger.
+        invalid = connection.execute(
+            """
+            SELECT 1 FROM snapshot_quota_buckets
+            WHERE expires_at < 0
+            LIMIT 1
+            """
+        ).fetchone()
+        if invalid is not None:
+            raise ValueError("corrupt_bucket_ledger")
+
         connection.execute(
             "DELETE FROM snapshot_bucket_reservations WHERE expires_at <= ?", (now,)
         )
