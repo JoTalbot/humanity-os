@@ -138,3 +138,84 @@ def test_checkpoint_rejects_boolean_sequence_and_amount() -> None:
             anchored_chain_digest="a" * 64,
             anchored_state_digest=checkpoint["state_digest"],
         )
+
+
+def test_suffix_replay_matches_genesis_replay() -> None:
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    events = _events()
+    prefix = create_semantic_checkpoint(events[:2], chain_digest="a" * 64)
+    replayed = replay_semantic_suffix(
+        prefix,
+        events[2:],
+        anchored_sequence=prefix["sequence"],
+        anchored_chain_digest=prefix["chain_digest"],
+        anchored_state_digest=prefix["state_digest"],
+        final_chain_digest="b" * 64,
+    )
+    genesis = create_semantic_checkpoint(events, chain_digest="b" * 64)
+
+    assert replayed == genesis
+
+
+def test_paged_suffix_replay_matches_genesis_after_each_page() -> None:
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    events = _events()
+    checkpoint = create_semantic_checkpoint(events[:1], chain_digest="a" * 64)
+
+    for index, event in enumerate(events[1:], start=2):
+        checkpoint = replay_semantic_suffix(
+            checkpoint,
+            [event],
+            anchored_sequence=checkpoint["sequence"],
+            anchored_chain_digest=checkpoint["chain_digest"],
+            anchored_state_digest=checkpoint["state_digest"],
+            final_chain_digest=(f"{index:064x}"),
+        )
+
+    genesis = create_semantic_checkpoint(events, chain_digest=f"{len(events):064x}")
+    assert checkpoint == genesis
+
+
+def test_suffix_replay_rejects_sequence_gap_and_invalid_transition() -> None:
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    events = _events()
+    prefix = create_semantic_checkpoint(events[:2], chain_digest="a" * 64)
+
+    with pytest.raises(ValueError, match="sequence gap"):
+        replay_semantic_suffix(
+            prefix,
+            [{**events[2], "sequence": 4}],
+            anchored_sequence=prefix["sequence"],
+            anchored_chain_digest=prefix["chain_digest"],
+            anchored_state_digest=prefix["state_digest"],
+            final_chain_digest="b" * 64,
+        )
+
+    with pytest.raises(ValueError, match="state transition"):
+        replay_semantic_suffix(
+            prefix,
+            [{**events[2], "state": "held"}],
+            anchored_sequence=prefix["sequence"],
+            anchored_chain_digest=prefix["chain_digest"],
+            anchored_state_digest=prefix["state_digest"],
+            final_chain_digest="b" * 64,
+        )
+
+
+def test_suffix_replay_requires_matching_trusted_state_anchor() -> None:
+    from research_prototypes.quota_semantic_checkpoint import replay_semantic_suffix
+
+    prefix = create_semantic_checkpoint(_events()[:2], chain_digest="a" * 64)
+
+    with pytest.raises(ValueError, match="state digest does not match anchor"):
+        replay_semantic_suffix(
+            prefix,
+            [],
+            anchored_sequence=prefix["sequence"],
+            anchored_chain_digest=prefix["chain_digest"],
+            anchored_state_digest="0" * 64,
+            final_chain_digest=prefix["chain_digest"],
+        )
