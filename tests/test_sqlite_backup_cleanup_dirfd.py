@@ -1,0 +1,98 @@
+"""Tests for the directory-descriptor cleanup research prototype."""
+import os
+import uuid
+from pathlib import Path
+
+import pytest
+
+from benchmarks.probe_sqlite_backup_cleanup_dirfd import (
+    cleanup_orphans_at,
+    open_backup_directory,
+)
+
+
+pytestmark = pytest.mark.skipif(
+    os.name != "posix" or not hasattr(os, "O_NOFOLLOW"),
+    reason="the prototype requires POSIX directory descriptors and O_NOFOLLOW",
+)
+
+
+def _stage_name():
+    return f".backup-{uuid.uuid4().hex}.sqlite.staging"
+
+
+def test_cleanup_stays_anchored_after_backup_path_is_replaced(tmp_path):
+    backup = tmp_path / "backup"
+    backup.mkdir()
+    attacker = tmp_path / "attacker"
+    attacker.mkdir()
+    attacker_file = attacker / "keep.txt"
+    attacker_file.write_text("untouched", encoding="utf-8")
+
+    parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    backup_fd = -1
+    try:
+        backup_fd = open_backup_directory(parent_fd, "backup")
+        name = _stage_name()
+        stage_fd = os.open(name, os.O_CREAT | os.O_WRONLY, 0o600, dir_fd=backup_fd)
+        os.write(stage_fd, b"partial")
+        os.close(stage_fd)
+
+        pinned_name = tmp_path / "backup-pinned"
+        os.rename(backup, pinned_name)
+        backup.symlink_to(attacker, target_is_directory=True)
+
+        result = cleanup_orphans_at(backup_fd)
+
+        assert result == {"status": "cleaned", "removed": [name], "skipped": []}
+        assert not (pinned_name / name).exists()
+        assert attacker_file.read_text(encoding="utf-8") == "untouched"
+        assert backup.is_symlink()
+    finally:
+        if backup_fd >= 0:
+            os.close(backup_fd)
+        os.close(parent_fd)
+
+
+def test_cleanup_skips_symlinks_and_hardlinks(tmp_path):
+    backup = tmp_path / "backup"
+    backup.mkdir()
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep", encoding="utf-8")
+    parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    backup_fd = -1
+    try:
+        backup_fd = open_backup_directory(parent_fd, "backup")
+        symlink_name = _stage_name()
+        (backup / symlink_name).symlink_to(outside)
+        linked_name = _stage_name()
+        original = backup / linked_name
+        original.write_text("shared", encoding="utf-8")
+        hardlink = tmp_path / "hardlink"
+        os.link(original, hardlink)
+
+        result = cleanup_orphans_at(backup_fd)
+
+        assert result["status"] == "cleaned"
+        assert result["removed"] == []
+        assert set(result["skipped"]) == {symlink_name, linked_name}
+        assert outside.read_text(encoding="utf-8") == "keep"
+        assert original.read_text(encoding="utf-8") == "shared"
+        assert hardlink.read_text(encoding="utf-8") == "shared"
+    finally:
+        if backup_fd >= 0:
+            os.close(backup_fd)
+        os.close(parent_fd)
+
+
+def test_backup_directory_open_rejects_symlink_component(tmp_path):
+    target = tmp_path / "target"
+    target.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(target, target_is_directory=True)
+    parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        with pytest.raises(OSError):
+            open_backup_directory(parent_fd, "alias")
+    finally:
+        os.close(parent_fd)
