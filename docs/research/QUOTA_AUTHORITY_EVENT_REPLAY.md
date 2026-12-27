@@ -1,0 +1,59 @@
+# Quota authority event replay and projection recovery
+
+## Research question
+
+Can a rebuildable local quota projection recover from a stale backup without
+silently skipping authority transitions, resurrecting released capacity, or
+advancing its checkpoint ahead of durable projected rows?
+
+## Prototype
+
+- `research_prototypes/quota_authority_event_replay.py` models an authority
+  reservation ledger and a separate local projection.
+- Each successful hold or lifecycle transition appends a full-state event in
+  the same `BEGIN IMMEDIATE` transaction that changes the authority row.
+- Events receive one global monotonic sequence. The projection applies bounded
+  pages and commits all row upserts plus its last-applied sequence atomically.
+- Replaying an already-applied prefix is idempotent. A gap, malformed event,
+  or invalid state rejects the page and rolls back every write in that page.
+
+## Invariants under test
+
+1. A reservation mutation and its corresponding event are one authority commit.
+2. Event sequence is strictly contiguous; a missing sequence blocks replay.
+3. Projection rows and the checkpoint advance in one local transaction.
+4. Replaying an old prefix cannot regress a newer projection row.
+5. A restored stale projection can replay the retained suffix to current state.
+6. Released reservations remain released after replay and do not consume quota.
+
+## Experiments
+
+The tests cover bounded replay, stale-checkpoint recovery, duplicate-page replay,
+sequence gaps, malformed events, idempotent hold retries, and the final release
+transition. The test suite does not claim a process-kill test at every SQLite
+fsync boundary or a benchmark result.
+
+## Important limitations
+
+- The event log is retained indefinitely in this prototype. Production requires
+  bounded retention plus a trusted snapshot/bootstrap protocol; deleting old
+  events without a verifiable snapshot would make older checkpoints unrecoverable.
+- A single SQLite file serializes writers on one host. This does not provide
+  multi-host consensus, replication, leader fencing, or failover durability.
+- The event stream and reservation rows share one trust domain. A privileged
+  writer able to rewrite both can forge history; independent integrity anchors
+  and administrative access controls remain separate requirements.
+- A backup of the projection must preserve its checkpoint and rows from the
+  same SQLite snapshot. If they are restored inconsistently, replay should fail
+  closed rather than infer missing history.
+- A production feed needs authenticated pagination, retention guarantees,
+  snapshot checksums, key rotation, tenant-scoped authorization, and operator
+  recovery procedures.
+
+## Decision
+
+Keep this design research-only. It gives the existing external-authority
+prototype a concrete sequence-contiguous recovery model, but it does not prove
+distributed atomicity or justify production integration. Before implementation,
+compare full retained history against signed snapshot-plus-delta recovery under
+backup rollback, event retention gaps, and authority restore scenarios.
