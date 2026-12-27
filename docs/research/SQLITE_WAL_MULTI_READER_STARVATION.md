@@ -33,6 +33,10 @@ This demonstrates why `busy=0` from a PASSIVE checkpoint is not, by itself, proo
 
 This is a same-host, local-filesystem experiment using independent processes and temporary files. It does not establish behavior on network filesystems, cross-host storage, process crashes, power loss, Windows handle semantics, production restore paths, or workload-level starvation rates. It is a deterministic mechanism probe, not an SLO or capacity benchmark. Exact checkpoint counts and WAL byte sizes are SQLite-version/workload dependent; the tests assert ordering and completion invariants rather than fixed counts.
 
+## Output contract
+
+The JSON `result` field is derived from the same invariant predicate used for the process exit code. A failed observation is reported as `FAIL`; it is never labeled `PASS` merely because the experiment completed without raising an exception.
+
 ## Reproduction
 
 ```bash
