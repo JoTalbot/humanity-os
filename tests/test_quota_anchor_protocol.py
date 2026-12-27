@@ -92,3 +92,30 @@ def test_anchor_rejects_malformed_genesis_and_digest():
         InMemoryMonotonicAnchor(0, "f" * 64)
     with pytest.raises(ValueError, match="invalid anchor digest"):
         InMemoryMonotonicAnchor(1, "not-a-digest")
+
+
+@pytest.mark.parametrize("revision", [-1, True, 1.5])
+def test_reconciliation_rejects_malformed_anchor_revision(revision):
+    anchor = AnchorSnapshot(3, "a" * 64, revision)
+
+    with pytest.raises(ValueError, match="invalid anchor revision"):
+        reconcile_local_history(
+            local_sequence=3,
+            local_digest="a" * 64,
+            anchor=anchor,
+        )
+
+
+@pytest.mark.parametrize("revision", [-1, True, 1.5])
+def test_compare_and_swap_rejects_malformed_expected_revision(revision):
+    anchor = InMemoryMonotonicAnchor()
+    malformed = AnchorSnapshot(0, "0" * 64, revision)
+
+    with pytest.raises(ValueError, match="invalid anchor revision"):
+        anchor.compare_and_swap(
+            expected=malformed,
+            new_sequence=1,
+            new_digest="b" * 64,
+        )
+
+    assert anchor.snapshot == AnchorSnapshot(0, "0" * 64, 0)
