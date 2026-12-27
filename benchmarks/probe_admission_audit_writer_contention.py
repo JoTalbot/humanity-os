@@ -10,6 +10,7 @@ import sqlite3
 import tempfile
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -49,13 +50,14 @@ def run_probe(
     _validate_options(rows, hold_ms, busy_timeout_ms)
     with tempfile.TemporaryDirectory(prefix="admission-audit-contention-") as directory:
         database = Path(directory) / "ledger.sqlite"
-        with _connect(database) as connection:
+        with closing(_connect(database)) as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(SCHEMA)
             connection.executemany(
                 "INSERT INTO ledger_entry(id, primary_value, shadow_value) VALUES (?, ?, ?)",
                 ((index, f"value-{index}", f"value-{index}") for index in range(1, rows + 1)),
             )
+            connection.commit()
 
         audit_ready = threading.Event()
         audit_errors: list[BaseException] = []
