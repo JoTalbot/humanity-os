@@ -22,8 +22,8 @@ def test_metrics_are_grouped_by_language_without_echoing_text():
     ])
     assert result["languages"]["en"]["macro_page_cer"] == 0
     assert result["languages"]["uk"]["macro_page_wer"] == 0
-    assert "reference" not in str(result)
-    assert "recognized" not in str(result)
+    assert "hello world" not in str(result)
+    assert "привіт світ" not in str(result)
 
 
 def test_empty_or_malformed_corpus_fails_closed():
@@ -47,7 +47,7 @@ def test_worst_limit_is_bounded_and_deterministic():
         evaluate_page_diagnostics(samples, worst_limit=0)
 
 def test_page_and_corpus_work_are_bounded():
-    with pytest.raises(ValueError, match="limited to 3,000"):
+    with pytest.raises(ValueError, match="limited to 3000"):
         evaluate_page_diagnostics([
             {"language": "en", "reference": "x" * 3001, "recognized": "x"}
         ])
@@ -63,14 +63,15 @@ def test_page_and_corpus_work_are_bounded():
             for _ in range(101)
         ])
 
-def test_punctuation_only_reference_matches_production_zero_word_convention():
+def test_punctuation_only_reference_is_a_word_under_production_whitespace_split():
     result = evaluate_page_diagnostics([
         {"language": "en", "reference": "!!!", "recognized": "???"},
     ])
-    assert result["overall"]["reference_words"] == 0
-    assert result["overall"]["micro_wer"] == 0
-    assert result["overall"]["macro_page_wer"] == 0
-    assert result["overall"]["worst_page_wer"] == 0
+    assert result["overall"]["reference_words"] == 1
+    assert result["overall"]["word_errors"] == 1
+    assert result["overall"]["micro_wer"] == 1
+    assert result["overall"]["macro_page_wer"] == 1
+    assert result["overall"]["worst_page_wer"] == 1
 
 
 @pytest.mark.parametrize("language", ["", "en us", "en\\nuk", "x" * 36, "en/uk"])
