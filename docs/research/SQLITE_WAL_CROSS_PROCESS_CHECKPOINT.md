@@ -54,6 +54,20 @@ The current probe intentionally covers one reader and one writer. A follow-up ex
 
 Source: [SQLite WAL documentation, sections 2.2 and 2.3](https://www.sqlite.org/wal.html).
 
+
+## Staggered release with two independent readers
+
+The follow-up probe `benchmarks/probe_sqlite_wal_two_reader_release.py` starts two separate Python reader processes, verifies that both hold the same pre-write snapshot, and then commits a newer generation from the writer. It attempts TRUNCATE once while both readers are active, releases only the first reader, attempts TRUNCATE again, and finally releases the second reader before the last attempt.
+
+Run:
+
+```sh
+python benchmarks/probe_sqlite_wal_two_reader_release.py
+pytest -q tests/test_sqlite_wal_two_reader_release.py
+```
+
+The contract is deliberately stronger than the one-reader probe: the first attempt must report busy; the second attempt must still report busy after the first reader exits; the WAL must remain intact while the second reader retains its snapshot; only after both processes exit may TRUNCATE return no busy result with zero remaining frames and a zero-length WAL. This directly tests the staggered-release claim rather than inferring it from SQLite documentation. It remains a deterministic local-filesystem probe, not a production shutdown test or a starvation-duration benchmark.
+
 ## Restore implications
 
 A restore coordinator cannot assume that stopping request admission in one process closes every SQLite reader. It must account for worker processes, background tasks, CLI tools, and any other process that can retain a read transaction. A busy TRUNCATE checkpoint remains a hard stop: do not remove sidecars or publish the staged database. Retry only after the blocking reader/process has ended and the checkpoint succeeds.
