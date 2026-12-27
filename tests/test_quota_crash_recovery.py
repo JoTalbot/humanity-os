@@ -95,13 +95,25 @@ def test_invalid_anchor_snapshots_are_rejected(snapshot):
         )
 
 
-def test_rows_after_committed_anchor_remain_provisional():
+def test_rows_after_committed_anchor_require_proof_of_anchor_prefix():
     committed = AnchorSnapshot(1, "a" * 64, 1)
     plan = plan_crash_recovery(
         local_sequence=2,
         local_digest="c" * 64,
         anchor=committed,
         pending=PENDING,
+    )
+    assert plan.action == "fail_closed_pending_conflict"
+
+
+def test_rows_after_committed_anchor_remain_provisional_with_verified_prefix():
+    committed = AnchorSnapshot(1, "a" * 64, 1)
+    plan = plan_crash_recovery(
+        local_sequence=2,
+        local_digest="c" * 64,
+        anchor=committed,
+        pending=PENDING,
+        local_digest_at_checkpoint="a" * 64,
     )
     assert plan.action == "verify_provisional_suffix"
 
