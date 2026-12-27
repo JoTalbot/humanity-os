@@ -97,6 +97,14 @@ class SQLiteExpiryBucketAdmission:
                 CREATE INDEX IF NOT EXISTS idx_snapshot_bucket_reservation_invalid_expiry
                     ON snapshot_bucket_reservations(expires_at)
                     WHERE typeof(expires_at) != 'integer' OR expires_at < 0;
+                -- Expiry cleanup must not erase malformed reservation payloads.
+                -- Keep this corruption lookup proportional to invalid rows.
+                CREATE INDEX IF NOT EXISTS idx_snapshot_bucket_reservation_invalid_payload
+                    ON snapshot_bucket_reservations(token)
+                    WHERE typeof(principal_id) != 'text' OR principal_id = ''
+                       OR length(principal_id) > 256 OR instr(principal_id, char(0)) > 0
+                       OR typeof(rows) != 'integer' OR rows < 0
+                       OR typeof(id_bytes) != 'integer' OR id_bytes < 0;
                 CREATE TABLE IF NOT EXISTS snapshot_quota_buckets (
                     scope TEXT NOT NULL,
                     expires_at INTEGER NOT NULL,
@@ -206,6 +214,19 @@ class SQLiteExpiryBucketAdmission:
             ).fetchone()
             if invalid is not None:
                 raise ValueError("corrupt_bucket_ledger")
+
+        malformed_reservation = connection.execute(
+            """
+            SELECT 1 FROM snapshot_bucket_reservations
+            WHERE typeof(principal_id) != 'text' OR principal_id = ''
+               OR length(principal_id) > 256 OR instr(principal_id, char(0)) > 0
+               OR typeof(rows) != 'integer' OR rows < 0
+               OR typeof(id_bytes) != 'integer' OR id_bytes < 0
+            LIMIT 1
+            """
+        ).fetchone()
+        if malformed_reservation is not None:
+            raise ValueError("corrupt_bucket_ledger")
 
         connection.execute(
             "DELETE FROM snapshot_bucket_reservations WHERE expires_at <= ?", (now,)
