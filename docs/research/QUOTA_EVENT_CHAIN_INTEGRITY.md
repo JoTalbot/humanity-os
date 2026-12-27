@@ -44,14 +44,47 @@ independently trusted unless the supplied checkpoint covers the terminal row.
   only while its key remains outside the database trust domain; it still does
   not solve freshness or cross-system atomicity by itself.
 
+## External anchor CAS and reconciliation model
+
+`research_prototypes/quota_anchor_protocol.py` adds a deliberately in-memory
+model of an external monotonic checkpoint. It exercises compare-and-swap using
+the complete expected snapshot (sequence, digest, revision), accepts an exact
+retry when a successful response was lost, and rejects a stale competing
+writer or any backward/equal-position mutation. The reconciliation helper
+classifies local state as rollback, same-sequence fork, fully anchored, or a
+provisional suffix.
+
+The model narrows protocol ambiguity but is not a durable or authenticated
+anchor service. In particular:
+
+- An exact retry is idempotent only when both sequence and digest match the
+  already-current anchor.
+- A stale writer cannot overwrite a checkpoint advanced by a competing writer;
+  it must reread and reconcile rather than blindly retry with a new digest.
+- A local history behind the external sequence is rollback evidence. A local
+  history at the same sequence with a different digest is a fork/conflict.
+- A local history ahead of the checkpoint contains a provisional suffix; the
+  model does not silently promote it or decide which writer is authoritative.
+- CAS protects ordering among callers of the same trusted anchor service. It
+  does not authenticate event semantics, authorize a caller, prevent a service
+  operator from lying, or make SQLite and the anchor atomically commit together.
+
+A production design still needs authenticated append authorization, durable
+anchor storage, an explicit conflict policy, and crash recovery for both
+"SQLite committed / anchor not advanced" and "anchor advanced / client lost
+the response". Recovery must never infer event authenticity solely from the
+fact that a caller can present a self-consistent chain suffix.
+
 ## Test matrix
 
 The focused tests cover normal verification, intermediate and terminal
 anchors, an attacker-recomputed provisional suffix after an intermediate
 anchor, payload edits, deletion, reordering, link substitution, full-chain
 rewrite, rollback below a trusted checkpoint, sequence gaps, and malformed
-amounts. These are deterministic unit tests, not a process-crash or storage
-hardware durability test.
+amounts. The CAS model tests exact retry idempotency, competing stale writers,
+monotonicity, rollback/fork/equal/ahead reconciliation, and malformed anchors.
+These are deterministic unit tests, not a process-crash or storage hardware
+durability test.
 
 ## Benchmark harness
 
