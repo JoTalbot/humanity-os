@@ -3274,3 +3274,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md`: the open PR inventory identifies concurrent BOARD.md editors #2784 and #2792. A safe append is therefore not established; this hand-off is recorded in the existing feature PR, with no status-only PR.
 - `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
 - No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime UX acceptance or accessibility certification is claimed.
+
+
+## Agent 10 T196 — live triage and exact-head hand-off — 2026-12-27
+
+### Issue / user-impact queue
+- Fresh repository-scoped `is:issue is:open` inventory still identifies exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” The implementation/validation checklist remains documented as complete; explicit owner review and the separate branch-consolidation decision remain outstanding. Keep **OPEN / OWNER-REVIEW**. No Issue fields, labels, assignees, or comments were changed.
+- No additional open Issue or independently reproducible runtime/browser UX defect is evidenced by the queue. This is static triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Existing feature PR / exact-head gates
+- Continue the single Agent 10 feature PR **#2796** on `agent-10/triage-issue42-owner-gate-t170-20261227`; no additional PR opened. The changed-file inventory remains limited to `docs/ISSUE_TRIAGE.md`.
+- Pre-write branch HEAD is `2555b5374c60ccbe4a932f658d514599a2b3240e`. Exact-head pull_request run **#52041375037** is **IN_PROGRESS**: Lint and JavaScript syntax passed; pytest is running; dependency audit, wheel/sdist build, distribution verification, clean-install smoke tests, and WCAG 2.2 A/AA browser audit are pending. This is not a full CI PASS.
+- Recorded independent review submissions remain **COMMENTED** only; no **APPROVED** review is recorded for the current HEAD. Review threads are empty. Keep PR #2796 **OPEN / Draft / HOLD** pending exact-final-head full CI SUCCESS, refreshed independent review/approval as required, and Agent 4's integration decision.
+- Comparison against live `main` `c2501693a431880b0780a844f2f7e7f2f278fdeb`: **31 ahead / 4 behind, DIVERGED**, merge base `ac503ff0708ed48b2ca6b1aa670b4e4e23fe0dc5`. Agent 4 owns ancestry reconciliation/integration. Agent 10 does not rebase, rewrite, or merge.
+
+### Shared board / space / scope
+- Skip `BOARD.md`: concurrent open integration/feature PRs continue to modify the shared board (including Agent 4 and Agent 9 work); a safe append is not established. No standalone journal/status PR.
+- `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
+- No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime UX acceptance or accessibility certification is claimed.
