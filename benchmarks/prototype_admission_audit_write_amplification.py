@@ -63,7 +63,7 @@ def initialize(path: str | pathlib.Path) -> None:
 def full_audit(path: str | pathlib.Path, *, now: int) -> dict[str, int]:
     """Reconcile reservation rows and shadow total under one writer lock."""
     _validate_clock(now)
-    with _connect(path) as connection:
+    with closing(_connect(path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
         try:
             generation = int(connection.execute(
@@ -108,7 +108,7 @@ def admit(
         raise ValueError("invalid_amount")
     if type(max_age_seconds) is not int or max_age_seconds < 1:
         raise ValueError("invalid_max_age")
-    with _connect(path) as connection:
+    with closing(_connect(path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
         try:
             generation = int(connection.execute(
@@ -147,7 +147,7 @@ def admit(
 
 
 def inspect(path: str | pathlib.Path) -> dict[str, int | None]:
-    with _connect(path) as connection:
+    with closing(_connect(path)) as connection:
         generation = int(connection.execute(
             "SELECT generation FROM ledger_generation WHERE singleton = 1"
         ).fetchone()[0])
