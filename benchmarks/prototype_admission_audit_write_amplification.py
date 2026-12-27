@@ -7,6 +7,19 @@ equality without a separately verified incremental-write contract.
 from __future__ import annotations
 
 import argparse
+import pathlib
+import sqlite3
+import tempfile
+from contextlib import closing
+from typing import Any
+
+The model intentionally increments the audited generation for each ordinary
+reservation. It demonstrates the liveness cost of requiring exact generation
+equality without a separately verified incremental-write contract.
+"""
+from __future__ import annotations
+
+import argparse
 from contextlib import closing
 import pathlib
 import sqlite3
