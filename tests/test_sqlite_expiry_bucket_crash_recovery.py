@@ -102,10 +102,17 @@ def crash_worker(database, operation, token=""):
         ("expire", "DELETE", True),
     ],
 )
+@pytest.mark.parametrize("journal_mode", ["DELETE", "WAL"])
 def test_process_death_mid_transaction_recovers_atomic_ledger(
-    tmp_path, operation, trigger_event, seed
+    tmp_path, operation, trigger_event, seed, journal_mode
 ):
-    database = tmp_path / f"crash-{operation}.sqlite3"
+    database = tmp_path / f"crash-{operation}-{journal_mode}.sqlite3"
+    with sqlite3.connect(database) as connection:
+        selected_mode = connection.execute(
+            f"PRAGMA journal_mode={journal_mode}"
+        ).fetchone()[0]
+    assert selected_mode.lower() == journal_mode.lower()
+
     store = SQLiteExpiryBucketAdmission(database, limits())
     reservation = reserve(store) if seed else None
     before = ledger_snapshot(database)
