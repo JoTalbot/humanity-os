@@ -240,3 +240,29 @@ growth or force/checkpoint WAL at controlled intervals; those remain
 measurement gaps. No benchmark numbers are asserted here because
 the current execution environment has not run the repository tests or the
 experiment. Exact-head CI remains the authoritative validation gate.
+
+
+### Adversarial proof: a same-database bypass can over-admit
+
+The focused regression
+`test_direct_sql_aggregate_undercount_can_overadmit_before_audit` makes the
+trust boundary measurable rather than merely descriptive:
+
+1. Audit an empty database at integrity epoch 0.
+2. Admit 7 units against a quota of 10 through the classified API.
+3. Simulate a privileged writer that bypasses that API and changes only the
+derived `usage.total` from 7 to 0. The source reservation and epoch/audit
+watermark remain untouched.
+4. Admit another 4 units. The prototype accepts it because the epoch still
+matches and the aggregate says 0 + 4 <= 10, while authoritative reservations
+now total 11.
+5. A later full audit detects the mismatch, but only after the quota was
+exceeded.
+
+This is an intentional negative contract test, not an accepted behavior. It
+demonstrates that a same-database epoch and aggregate cannot defend admission
+against a writer able to bypass the trusted mutation boundary. An epoch design
+must therefore be paired with enforceable write isolation (for example, only
+the trusted service can write the database) or an independent integrity
+authority checked atomically before admission. Merely scheduling audits more
+frequently limits detection delay; it does not prevent the first over-admission.
