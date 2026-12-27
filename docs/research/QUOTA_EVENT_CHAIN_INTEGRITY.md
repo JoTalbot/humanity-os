@@ -64,8 +64,8 @@ sequence-zero snapshot with a positive revision is impossible. The same genesis
 rule applies to an empty local history; fabricated positions are rejected
 rather than classified as rollback or a provisional suffix. In particular:
 
-- An exact retry is idempotent only when both sequence and digest match the
-  already-current anchor.
+- An exact retry is idempotent only when the operation ID, expected snapshot,
+  and target are identical to a retained operation receipt.
 - A stale writer cannot overwrite a checkpoint advanced by a competing writer;
   it must reread and reconcile rather than blindly retry with a new digest.
 - A local history behind the external sequence is rollback evidence. A local
@@ -242,3 +242,11 @@ identities, and reject key reuse after any retention window. Otherwise a
 restart or receipt eviction could reintroduce ambiguity. The added tests cover
 lost-response retries, operation-ID target mismatch, distinct-operation replay,
 and retry after a later anchor advancement.
+
+
+The in-memory CAS transition and receipt insertion are serialized under one
+lock. A two-thread race regression starts competing advances from the same
+snapshot and asserts exactly one winner and one stale-writer conflict. This
+tests the model's process-local linearization point; it does not establish
+cross-process or distributed serialization. A production service must enforce
+the same atomic compare/update/receipt contract in its durable transaction.
