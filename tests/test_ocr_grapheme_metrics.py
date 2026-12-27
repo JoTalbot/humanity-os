@@ -17,6 +17,16 @@ def test_emoji_zwj_substitution_has_different_codepoint_and_grapheme_cer():
     assert result["grapheme_cer"] == 1
 
 
+def test_zwj_emoji_sequence_is_one_extended_cluster():
+    assert grapheme_clusters("👩‍💻") == ("👩‍💻",)
+
+
+def test_repeated_whitespace_is_normalized_before_comparison():
+    result = compare_ocr_units("hello  world", "hello world")
+    assert result["codepoint_errors"] == 0
+    assert result["grapheme_errors"] == 0
+
+
 def test_combining_diacritics_are_normalized_before_unit_comparison():
     result = compare_ocr_units("a\u0301", "á")
     assert result["codepoint_errors"] == 0
