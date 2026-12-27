@@ -87,8 +87,7 @@ def test_sqlite_busy_retry_is_counted_when_later_attempt_succeeds(monkeypatch, t
         return original_admit(*args, **kwargs)
 
     monkeypatch.setattr(comparison, "strict_admit", busy_once)
-    monkeypatch.setattr(comparison.tempfile, "TemporaryDirectory",
-                        lambda **kwargs: closing_temp_directory(tmp_path))
+    del tmp_path  # The runner owns isolated temporary databases for each mode.
 
     result = run_comparison(requests=1, workers=1, max_retries=1)
     strict, epoch = result["results"]
