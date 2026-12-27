@@ -1,4 +1,4 @@
-"""Regression tests for signed Release artifact provenance."""
+""""Regression tests for signed Release artifact provenance."""
 
 from pathlib import Path
 
@@ -7,13 +7,17 @@ import yaml
 RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
-def _jobs() -> dict[str, object]:
+def _workflow() -> dict[str, object]:
     workflow = yaml.load(
         RELEASE_WORKFLOW.read_text(encoding="utf-8"),
         Loader=yaml.BaseLoader,
     )
     assert isinstance(workflow, dict), "release workflow must be a YAML mapping"
-    jobs = workflow.get("jobs")
+    return workflow
+
+
+def _jobs() -> dict[str, object]:
+    jobs = _workflow().get("jobs")
     assert isinstance(jobs, dict), "release workflow must declare jobs"
     return jobs
 
@@ -43,7 +47,7 @@ def test_release_validation_generates_provenance_for_both_distributions() -> Non
     assert len(step["uses"].split("@", 1)[1]) == 40, (
         "attestation action must be pinned to a full commit SHA"
     )
-    assert step.get("with", {}).get("subject-path") == "dist/*.whl\ndist/*.tar.gz\n"
+    assert step.get("with", {}).get("subject-path") == "dist/*.whl\\ndist/*.tar.gz\\n"
 
 
 def test_release_validation_uploads_the_attested_artifacts_from_this_run() -> None:
@@ -98,14 +102,7 @@ def test_publish_downloads_the_exact_artifact_from_the_current_run_attempt() -> 
 
 
 def test_release_jobs_use_least_privilege_for_attestation_and_publication() -> None:
-    workflow = yaml.load(
-        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
-        Loader=yaml.BaseLoader,
-    )
-    assert isinstance(workflow, dict)
-    jobs = workflow.get("jobs")
-    assert isinstance(jobs, dict)
-
+    jobs = _jobs()
     validate = jobs.get("validate")
     publish = jobs.get("publish")
     assert isinstance(validate, dict)
@@ -137,12 +134,9 @@ def test_release_source_checkout_does_not_persist_repository_credentials() -> No
         "release validation must not persist the repository token in the checkout"
     )
 
+
 def test_release_workflow_triggers_only_for_version_tags_or_manual_dispatch() -> None:
-    workflow = yaml.load(
-        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
-        Loader=yaml.BaseLoader,
-    )
-    assert isinstance(workflow, dict)
+    workflow = _workflow()
     triggers = workflow.get("on")
     assert isinstance(triggers, dict)
     assert set(triggers) == {"push", "workflow_dispatch"}
@@ -154,3 +148,25 @@ def test_release_workflow_triggers_only_for_version_tags_or_manual_dispatch() ->
     assert version.get("required") == "true"
     assert version.get("default") == "0.1.0"
     assert version.get("type") == "string"
+
+
+def test_release_runs_for_the_same_version_are_queued_not_cancelled() -> None:
+    concurrency = _workflow().get("concurrency")
+    assert isinstance(concurrency, dict)
+    group = concurrency.get("group")
+    assert isinstance(group, str)
+    assert "github.workflow" in group
+    assert "inputs.version" in group
+    assert "github.ref_name" in group
+    assert concurrency.get("queue") == "max"
+    assert concurrency.get("cancel-in-progress") in (None, "false"), (
+        "a newer release trigger must not cancel an active publication"
+    )
+
+
+def test_release_publication_is_blocked_until_validation_succeeds() -> None:
+    publish = _jobs().get("publish")
+    assert isinstance(publish, dict)
+    assert publish.get("needs") == "validate", (
+        "release publication must depend on successful validation"
+    )
