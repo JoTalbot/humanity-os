@@ -124,6 +124,7 @@ def test_checkpoint_rejects_boolean_sequence_and_amount() -> None:
             tampered,
             anchored_sequence=True,
             anchored_chain_digest="a" * 64,
+            anchored_state_digest=checkpoint["state_digest"],
         )
 
     tampered = deepcopy(checkpoint)
@@ -135,4 +136,5 @@ def test_checkpoint_rejects_boolean_sequence_and_amount() -> None:
             tampered,
             anchored_sequence=3,
             anchored_chain_digest="a" * 64,
+            anchored_state_digest=checkpoint["state_digest"],
         )
