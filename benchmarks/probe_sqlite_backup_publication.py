@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Synthetic probe for SQLite backup destination publication visibility.
 
 This is a research harness, not production backup code. It compares:
@@ -15,8 +14,8 @@ import os
 import sqlite3
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 
 def make_source(path: Path, rows: int, payload_bytes: int) -> None:
