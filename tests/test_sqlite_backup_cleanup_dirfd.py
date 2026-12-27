@@ -1,4 +1,5 @@
 """Tests for the directory-descriptor cleanup research prototype."""
+import fcntl
 import os
 import uuid
 
@@ -96,4 +97,63 @@ def test_backup_directory_open_rejects_symlink_component(tmp_path):
         with pytest.raises(OSError):
             open_backup_directory(parent_fd, "alias")
     finally:
+        os.close(parent_fd)
+
+
+def test_cleanup_refuses_hardlinked_maintenance_lock(tmp_path):
+    backup = tmp_path / "backup"
+    backup.mkdir()
+    external_lock = tmp_path / "external-lock"
+    external_lock.write_text("preserve", encoding="utf-8")
+    lock_path = backup / ".sqlite-backup-maintenance.lock"
+    os.link(external_lock, lock_path)
+
+    parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    backup_fd = -1
+    try:
+        backup_fd = open_backup_directory(parent_fd, "backup")
+
+        with pytest.raises(OSError):
+            cleanup_orphans_at(backup_fd)
+
+        assert lock_path.read_text(encoding="utf-8") == "preserve"
+        assert external_lock.read_text(encoding="utf-8") == "preserve"
+    finally:
+        if backup_fd >= 0:
+            os.close(backup_fd)
+        os.close(parent_fd)
+
+
+def test_cleanup_respects_existing_cooperating_lock(tmp_path):
+    backup = tmp_path / "backup"
+    backup.mkdir()
+    parent_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    backup_fd = -1
+    lock_fd = -1
+    try:
+        backup_fd = open_backup_directory(parent_fd, "backup")
+        lock_fd = os.open(
+            ".sqlite-backup-maintenance.lock",
+            os.O_CREAT | os.O_RDWR,
+            0o600,
+            dir_fd=backup_fd,
+        )
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        name = _stage_name()
+        stage_fd = os.open(name, os.O_CREAT | os.O_WRONLY, 0o600, dir_fd=backup_fd)
+        os.close(stage_fd)
+
+        result = cleanup_orphans_at(backup_fd)
+
+        assert result == {"status": "busy", "removed": [], "skipped": []}
+        assert os.stat(name, dir_fd=backup_fd, follow_symlinks=False)
+
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        result = cleanup_orphans_at(backup_fd)
+        assert result == {"status": "cleaned", "removed": [name], "skipped": []}
+    finally:
+        if lock_fd >= 0:
+            os.close(lock_fd)
+        if backup_fd >= 0:
+            os.close(backup_fd)
         os.close(parent_fd)
