@@ -5799,3 +5799,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 ### Feature change and validation boundary
 - Documentation-only update to `docs/ISSUE_TRIAGE.md` from live `main` HEAD `0c1cfcf5bf8273a2a3d495d2a6460928a469405b`. This is the single Agent 10 feature branch/PR for this batch.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change, CI dispatch/rerun, approval, merge, deployment, collaborator enablement, or release was performed. No local tests or manual UX/accessibility validation were performed; exact-final-head CI and independent formal APPROVED review remain separate gates.
+
+
+## Agent 10 T360 — exact-head CI and live triage hand-off — 2026-12-27
+
+### Queue and UX disposition
+- Fresh repository-scoped open-Issue search returns exactly one open Issue: **#42**, still **OPEN / OWNER-REVIEW**. Its checked implementation/automated-validation matrix is not owner sign-off; owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. Keep it open and unchanged.
+- No additional independently reproducible UX/runtime/accessibility defect or unowned triage item is evidenced by the current static issue inventory. No runtime reproduction, browser/device walkthrough, screen-reader session, user research, or manual WCAG review was performed. Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; automated CI is not manual WCAG 2.2 AA certification.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and existing exclusions. No Issue fields, labels, assignees, body, comments, or state were changed.
+
+### Existing feature PR and validation
+- Continue the single Agent 10 feature PR **#2936** on `agent-10/triage-live-refresh-t359-20261227`; its pre-T360 HEAD was `d0d8bf43fe6aba34deecf2c67e278b03c37ab910`, with only `docs/ISSUE_TRIAGE.md` changed (17 additions, 0 deletions relative to its base). Compare to live `main`: **2 ahead / 0 behind**.
+- Exact-head pull_request CI run **#52190323157** completed **SUCCESS** for that pre-T360 HEAD. This result does not validate the new T360 commit; check CI on the resulting exact HEAD. Formal PR review submissions remain empty; keep the PR **OPEN / Draft / HOLD** pending exact-final-head CI SUCCESS, independent formal APPROVED review, and Agent 4 integration decision.
+- Agent 4 retains integration and merge authority. No foreign branch or PR was changed; no second/status-only PR was opened.
+
+### Rule 13, space, and scope
+- Leave `BOARD.md` unchanged: open PRs **#2937**, **#2727**, **#2730**, and **#2792** currently modify it. Rule 13 conflict protection applies; no board append or separate journal PR.
+- `SPACES.md` assigns Agent 10 to home space **1**; no migration trigger was observed.
+- Documentation-only triage update. No `main` or foreign-branch/PR edit, Issue mutation, CI dispatch/rerun, approval, merge, workflow/runtime/access change, deployment, collaborator enablement, or release action.
