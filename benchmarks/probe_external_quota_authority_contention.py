@@ -57,7 +57,7 @@ def _worker(
             except QuotaExceeded:
                 rejected += 1
             latencies.append((time.perf_counter_ns() - started) / 1_000_000)
-    except Exception as exc:
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
         error = f"{type(exc).__name__}: {exc}"
     finally:
         output.put({
