@@ -76,3 +76,25 @@ attacker able to rewrite a well-formed old event can still supply a different
 payload that is ignored as already applied. Detecting conflicting historical
 payloads would require retaining per-sequence digests or an independently
 authenticated event chain, which is outside this prototype.
+
+
+## SQLite operating envelope
+
+The prototype uses `BEGIN IMMEDIATE` to acquire its write transaction before
+reading and mutating authority state. SQLite documents that this starts a
+write transaction immediately and can return `SQLITE_BUSY` when another
+writer is active. SQLite serializes writes: only one writer can modify a
+database at a time. The prototype therefore models a single-writer admission
+authority, not parallel write scaling.
+
+WAL mode does not change that single-writer constraint. SQLite's WAL
+documentation also requires participating processes to share the same host;
+WAL is not supported over a network filesystem. Long-lived readers can delay
+checkpoint progress. These constraints must be included in any performance
+study and deployment decision.
+
+References:
+
+- [SQLite transaction control](https://www.sqlite.org/lang_transaction.html)
+- [SQLite isolation and write serialization](https://www.sqlite.org/isolation.html)
+- [SQLite write-ahead logging and checkpointing](https://www.sqlite.org/wal.html)
