@@ -147,3 +147,26 @@ subprocesses; report interpreter, platform, and seed. Do not infer production
 performance from correctness-test timings. Follow-up work must also inject
 interruption between page verification, semantic replay, and durable
 checkpoint/anchor publication before considering a production design.
+
+## Reproducible benchmark harness
+
+`research_prototypes/benchmark_quota_semantic_checkpoint.py` compares full
+genesis checkpoint construction with checkpoint restoration plus paged suffix
+replay. It generates deterministic interleaved reservation histories, varies
+reservation cardinality and page size, checks every paged result for exact
+checkpoint equality, and reports best elapsed time, event throughput, and
+tracemalloc peak for both paths. The JSON output includes Python and platform
+metadata. Example:
+
+```sh
+python research_prototypes/benchmark_quota_semantic_checkpoint.py \
+  --reservations 1000 10000 --page-sizes 100 1000 --repeats 3
+```
+
+The harness deliberately uses deterministic placeholder chain digests: it
+measures semantic checkpoint work only and does not verify event hashes. This
+is explicit in the output and module documentation; production callers must
+verify every page's cryptographic chain independently. The harness does not
+claim process peak RSS, durable I/O cost, or crash consistency. Run in a fresh,
+otherwise-idle environment and retain the full JSON output when comparing
+revisions. Treat results as diagnostic, not as production SLO evidence.
