@@ -14,8 +14,9 @@ advancing its checkpoint ahead of durable projected rows?
   the same `BEGIN IMMEDIATE` transaction that changes the authority row.
 - Events receive one global monotonic sequence. The projection applies bounded
   pages and commits all row upserts plus its last-applied sequence atomically.
-- Replaying an already-applied prefix is idempotent. A gap, malformed event,
-  or invalid state rejects the page and rolls back every write in that page.
+- Replaying an already-applied prefix is idempotent, but its event envelope is
+  still validated before the replay is skipped. A gap, malformed event, or
+  invalid state rejects the page and rolls back every write in that page.
 
 ## Invariants under test
 
@@ -29,9 +30,10 @@ advancing its checkpoint ahead of durable projected rows?
 ## Experiments
 
 The tests cover bounded replay, stale-checkpoint recovery, duplicate-page replay,
-sequence gaps, malformed events, idempotent hold retries, and the final release
-transition. The test suite does not claim a process-kill test at every SQLite
-fsync boundary or a benchmark result.
+sequence gaps, malformed new events and malformed duplicate-prefix events,
+idempotent hold retries, and the final release transition. The test suite does
+not claim a process-kill test at every SQLite fsync boundary or a benchmark
+result.
 
 ## Important limitations
 
@@ -57,3 +59,20 @@ prototype a concrete sequence-contiguous recovery model, but it does not prove
 distributed atomicity or justify production integration. Before implementation,
 compare full retained history against signed snapshot-plus-delta recovery under
 backup rollback, event retention gaps, and authority restore scenarios.
+
+
+## Adversarial follow-up
+
+A duplicate event at or below the projection checkpoint was previously skipped
+before validating its payload. That made a malformed replay appear successful,
+even though it did not mutate the projection. The replay path now validates the
+event mapping, sequence, state, identity fields, and positive integer amount
+before treating an old sequence as an idempotent replay. Regressions assert
+malformed duplicate-prefix input is rejected without changing the checkpoint
+or projected row.
+
+This is structural validation, not cryptographic history verification: an
+attacker able to rewrite a well-formed old event can still supply a different
+payload that is ignored as already applied. Detecting conflicting historical
+payloads would require retaining per-sequence digests or an independently
+authenticated event chain, which is outside this prototype.
