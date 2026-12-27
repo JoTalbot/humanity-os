@@ -4096,3 +4096,20 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - PR #2872 remains OPEN / Draft. Formal review submissions and review threads are empty; keep HOLD pending exact-final-head full CI SUCCESS, independent APPROVED review, and Agent 4's integration decision. Agent 10 does not merge, rebase, or rewrite ancestry.
 - Rule 13: `BOARD.md` remains untouched because open PRs **#2784, #2792, and #2736** concurrently edit it. No status-only PR or additional PR was opened. Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
 - No Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+## Agent 10 T261 — post-merge live issue / UX triage — 2026-12-27 12:04 UTC
+
+### Live issue queue and user-impact assessment
+- Repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct issue fetch confirms the implementation and automated validation checklist remains complete; owner review and the separate branch-consolidation / merge decision remain explicit exit gates. Keep **OPEN / OWNER-REVIEW**. No issue metadata, labels, assignees, body, comments, or state were changed.
+- No additional independently reproducible UX, runtime, or accessibility defect is evidenced by the current open-Issue inventory. This is static GitHub triage only; no local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the documented exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data. Automated acceptance evidence is not owner sign-off, merge authorization, collaborator enablement, or manual WCAG 2.2 AA certification.
+
+### Feature-PR / validation hand-off
+- Previous Agent 10 documentation PR **#2872** is now **merged** (verified from the live PR record). No open PR currently modifies `docs/ISSUE_TRIAGE.md`; this batch therefore starts a fresh feature branch from current `main`, `agent-10/triage-live-queue-t261-20261227`, and appends only this triage record.
+- This documentation commit requires its own exact-final-head CI and independent formal review. No predecessor CI result is attributed to it. Keep the resulting PR **Draft / HOLD** pending exact-head full CI SUCCESS, independent APPROVED review, and Agent 4's integration decision. Agent 10 does not merge, rebase, rewrite ancestry, or edit `main`.
+- The current open-issue queue contains no other candidate for Agent 10 ownership. No issue mutation or takeover is warranted.
+
+### Rule 13 / space / scope
+- Skip `BOARD.md`: live open-PR path search identifies concurrent board editors **#2784, #2792, and #2736**. A shared-board append could conflict; no board write and no status-only PR.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
+- Documentation-only change. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
