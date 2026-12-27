@@ -17,7 +17,7 @@ The evaluator also reports language-level micro-averages, but not the page-level
 - overall and per-language micro CER/WER (same edit-distance definitions);
 - arithmetic macro mean of per-page CER/WER, giving each page equal weight;
 - worst-page CER/WER;
-- deterministic worst-page indexes, with no source text echoed.
+- deterministic worst-page indexes plus reference character/word counts, with no source text echoed.
 
 The synthetic regression uses one 1,000-character perfect page and one short page with complete character substitution. The corpus micro CER is below 1%, while macro page CER is 50% and worst-page CER is 100%. This is a constructed counterexample, not a measured product result.
 
