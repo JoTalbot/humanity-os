@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
+import pathlib
 import subprocess
 import sys
-from pathlib import Path
 
 
 PROBE = (
-    Path(__file__).resolve().parents[1]
+    pathlib.Path(__file__).resolve().parents[1]
     / "benchmarks"
     / "probe_sqlite_backup_crash_boundaries.py"
 )
