@@ -33,6 +33,23 @@ def reserve(store, principal="alice", *, rows=2, id_bytes=20, now=100, ttl=60):
     )
 
 
+
+def test_reserve_rejects_nul_principal_before_ledger_write(tmp_path):
+    database = tmp_path / "nul-principal.sqlite3"
+    store = SQLiteExpiryBucketAdmission(database, limits())
+
+    with pytest.raises(ValueError, match="invalid_principal_id"):
+        reserve(store, "ali\\x00ce")
+
+    assert store.usage(now=100) == {"snapshots": 0, "rows": 0, "id_bytes": 0}
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_bucket_reservations"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM snapshot_quota_buckets"
+        ).fetchone()[0] == 0
+
 def test_expiry_bucket_count_is_bounded_by_integer_ttl_domain(tmp_path):
     database = tmp_path / "bounded.sqlite3"
     store = SQLiteExpiryBucketAdmission(database, limits())
