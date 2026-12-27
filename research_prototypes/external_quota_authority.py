@@ -271,9 +271,17 @@ class QuotaCoordinator:
         current = self.authority.get(reservation_id)
         if current is None:
             raise KeyError(reservation_id)
-        pending = self.authority.transition(
-            reservation_id, "committed", "release_pending"
-        )
+        if current["state"] == "released":
+            self.projection.apply(current)
+            return current
+        if current["state"] == "committed":
+            pending = self.authority.transition(
+                reservation_id, "committed", "release_pending"
+            )
+        elif current["state"] == "release_pending":
+            pending = current
+        else:
+            raise ValueError(f"cannot release reservation in state {current['state']}")
         self.failpoint("after_release_pending")
         self.projection.apply(pending)
         self.failpoint("after_release_projection")
