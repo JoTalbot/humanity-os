@@ -102,3 +102,19 @@ def test_branch_audit_requires_explicit_read_only_confirmation() -> None:
     script = _audit_script()
     assert 'os.environ["CONFIRM"] != "AUDIT_ONLY"' in script
     assert "Confirmation mismatch; no audit performed." in script
+
+
+
+def test_branch_audit_script_rejects_http_write_method_overrides() -> None:
+    script = _audit_script()
+    forbidden = (
+        r"\bgh\s+api\b[\s\S]{0,300}?(?:-X|--method(?:=|\s+))\s*(?:DELETE|PATCH|POST|PUT)\b",
+        r"\bcurl\b[^\n]*(?:-X|--request)\s*(?:DELETE|PATCH|POST|PUT)\b",
+        r"\brequests\.(?:delete|patch|post|put)\s*\(",
+        r"\bhttpx\.(?:delete|patch|post|put)\s*\(",
+        r"\bmethod\s*=\s*['\"](?:DELETE|PATCH|POST|PUT)['\"]",
+    )
+    for pattern in forbidden:
+        assert re.search(pattern, script, flags=re.IGNORECASE) is None, (
+            f"read-only branch audit must not issue HTTP mutations: {pattern}"
+        )
