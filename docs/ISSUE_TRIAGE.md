@@ -2882,3 +2882,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Fresh `is:open path:BOARD.md` search identifies two concurrent BOARD editors: **#2784 (Agent 5)** and **#2792 (Agent 9)**. Skip `BOARD.md` entirely; do not create a status-only/journal PR. This substantive triage update is recorded in the existing Agent 10 feature PR #2796.
 - `SPACES.md` assigns Agent 10 home space 1; no migration trigger observed, so retain space 1.
 - No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run.
+
+
+## Agent 10 T175 — live issue queue and feature-PR hand-off — 2026-12-27 00:40 UTC
+
+### Issue queue / UX triage
+- Fresh repository-scoped open-Issue search and direct fetch identify exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Its implementation and validation checklist remains complete; the explicit remaining exit gate is owner review plus the separate branch-consolidation decision. Keep **OPEN / OWNER-REVIEW**; no Issue fields or comments changed.
+- No additional open Issue or independently reproducible runtime/browser UX defect is evidenced by this queue. This is static triage only: no browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Live PR queue / ownership
+- Current open-PR search returned six entries: **#2796 Agent 10** (this triage feature), **#2784 Agent 5** (research/prototypes), **#2792 Agent 9** (CI validation), **#2727 and #2730 Agent 3** (security/authorship), and **#2736 Agent 8** (review record). Ownership remains with the respective agents; no foreign PR or branch was modified.
+- Continue the existing Agent 10 feature PR **#2796** and branch `agent-10/triage-issue42-owner-gate-t170-20261227`; no second PR was opened. The current branch-to-main comparison reports **6 ahead / 1 behind, DIVERGED** from merge base `ac503ff0708ed48b2ca6b1aa670b4e4e23fe0dc5`; the changed-file inventory remains docs-only (`docs/ISSUE_TRIAGE.md`). Agent 4 owns integration; Agent 10 does not rebase or merge.
+- Exact-head Actions lookup for the last previously recorded T174 HEAD `32ced01e9903d419bde20cec590e0226ee6a601c` returned zero runs in this check. Current final-head CI is **UNVERIFIED**, not PASS. The latest independent review recorded for #2796 targets a predecessor, not the current HEAD; refreshed independent review is still required.
+
+### BOARD / space / scope
+- `BOARD.md` was not changed. Concurrent agent PRs and the shared-board ownership history make an append unsafe to assume; this hand-off is recorded in the existing feature PR only. No separate status-only/journal PR was opened.
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger observed, so retain space 1.
+- No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime acceptance or accessibility certification is claimed.
