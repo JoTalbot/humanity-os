@@ -7,6 +7,7 @@ from benchmarks.prototype_sqlite_backup_concurrency import (
     advance_generation,
     backup_with_interleaved_writer,
     initialize_database,
+    run_case,
     verify_snapshot,
 )
 
@@ -64,3 +65,30 @@ def test_generation_writer_rejects_boolean_and_non_positive_values(tmp_path):
     for generation in (True, 0, -1, "2"):
         with pytest.raises(ValueError):
             advance_generation(source, generation)
+
+def test_snapshot_verification_rejects_empty_entries_table(tmp_path):
+    destination = tmp_path / "empty.sqlite"
+    with sqlite3.connect(destination) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE metadata (
+                singleton INTEGER PRIMARY KEY,
+                generation INTEGER NOT NULL
+            );
+            INSERT INTO metadata VALUES (1, 0);
+            CREATE TABLE entries (
+                id INTEGER PRIMARY KEY,
+                generation INTEGER NOT NULL,
+                payload TEXT NOT NULL
+            );
+            """
+        )
+
+    with pytest.raises(sqlite3.DatabaseError, match="entries table is empty"):
+        verify_snapshot(destination)
+
+
+@pytest.mark.parametrize("repeats", [0, -1, True])
+def test_benchmark_rejects_invalid_repeat_count(repeats):
+    with pytest.raises(ValueError, match="repeats must be a positive integer"):
+        run_case(rows=2, payload_bytes=1, repeats=repeats)
