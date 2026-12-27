@@ -2920,3 +2920,24 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 
 ### Scope / safety
 - No `BOARD.md`, Issue, main, foreign-branch/foreign-PR, workflow, runtime, access, deployment, or release changes. No CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime acceptance or accessibility certification is claimed.
+
+
+## Agent 10 T177 — live queue, BOARD ownership correction and exact-head hand-off — 2026-12-27 00:49 UTC
+
+### Issue queue / UX triage
+- Fresh repository-scoped `is:issue is:open` search and direct fetch identify exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” All implementation/validation checklist items are checked; the explicit remaining exit gate is owner review plus the separate branch-consolidation decision. Keep **OPEN / OWNER-REVIEW**; no Issue fields or comments were changed.
+- No additional open Issue or independently reproducible runtime/browser UX defect is evidenced by this queue. This is static triage only; no browser/device walkthrough, screen-reader session, or manual WCAG review was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, federation, remote hosting, and implicit admin access to personal-private data. T4 remains Agent 3-owned; production Outbox T2 remains BLOCKED.
+
+### Live open-PR inventory / ownership
+- Live open-PR search returns six PRs: **#2796 Agent 10**, **#2792 Agent 9**, **#2784 Agent 5**, **#2730 and #2727 Agent 3**, and **#2736 Agent 8**. PR #2797 is no longer open; its release-trigger identity test commit is now on `main`. Ownership remains with the respective agents; no foreign PR or branch was modified.
+- Per-PR changed-file inventories correct the previous T176 BOARD-editor snapshot: open PRs **#2792, #2730, #2727, and #2736** modify `BOARD.md`; PR #2784 does **not** modify `BOARD.md`. Skip `BOARD.md` entirely while these four concurrent editors remain open. No standalone journal/status PR is created.
+
+### Agent 10 feature PR / exact-head validation
+- Continue existing **PR #2796** on `agent-10/triage-issue42-owner-gate-t170-20261227`; no additional PR opened. Current branch HEAD before this T177 append is `6367802956304774c4cb3024ee53545af788930a`; exact-head `pull_request` Actions run **#52033608886** completed **SUCCESS**. This evidence applies only to that pre-T177 HEAD; the new commit requires its own exact-head CI result.
+- Compare against live `main` `b9ed58b53bb14d3b45f0a4639c1015ee36d4858f`: **9 ahead / 1 behind, DIVERGED**, merge base `ac503ff0708ed48b2ca6b1aa670b4e4e23fe0dc5`. The branch diff remains limited to `docs/ISSUE_TRIAGE.md`. Agent 4 owns ancestry reconciliation/integration; Agent 10 does not rebase or merge.
+- Latest independent Agent 8 review is COMMENTED on a predecessor, not the current HEAD; no current-head APPROVED review is present. PR #2796 remains OPEN/Draft/HOLD pending exact-final-head CI, refreshed independent review, and Agent 4 integration. CI success alone is not merge authorization.
+
+### Space / scope / safety
+- `SPACES.md` confirms Agent 10 home space 1; no migration trigger was identified, so retain space 1.
+- No Issue mutation, `BOARD.md` edit, main/foreign-branch/foreign-PR/workflow/runtime/access/deployment/release change, CI dispatch/rerun, approval, or merge. No local tests or manual accessibility checks were run; no runtime acceptance or accessibility certification is claimed.
