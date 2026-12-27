@@ -133,3 +133,29 @@ def test_release_publish_job_passes_github_token() -> None:
     publish = _job_block(workflow, "publish")
 
     assert "GH_TOKEN: ${{ github.token }}" in publish
+
+def test_release_validation_binds_dispatch_to_exact_main_head() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    validate = _job_block(workflow, "validate")
+
+    assert 'RELEASE_EVENT: ${{ github.event_name }}' in validate
+    assert 'RELEASE_REF: ${{ github.ref }}' in validate
+    assert 'if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then' in validate
+    assert 'test "$RELEASE_REF" = "refs/heads/main"' in validate
+    assert 'test "$GITHUB_SHA" = "$(git rev-parse origin/main)"' in validate
+
+
+def test_tag_release_must_point_to_commit_already_on_main() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    validate = _job_block(workflow, "validate")
+
+    assert 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main' in validate
+    assert 'if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then' in validate
+
+
+def test_published_release_targets_the_validated_source_commit() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    publish = _job_block(workflow, "publish")
+
+    assert 'gh release create "$RELEASE_TAG" dist/* --generate-notes --target "$GITHUB_SHA"' in publish
+
