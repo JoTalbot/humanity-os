@@ -1,0 +1,122 @@
+from __future__ import annotations
+
+import pytest
+
+from research_prototypes.quota_authority_event_replay import (
+    SQLiteEventAuthority,
+    SQLiteEventProjection,
+)
+
+
+def _authority(tmp_path):
+    return SQLiteEventAuthority(tmp_path / "authority.sqlite", {"global": 20})
+
+
+def test_replay_restores_projection_from_older_checkpoint(tmp_path):
+    authority = _authority(tmp_path)
+    first = authority.hold("first", "global", 4)
+    authority.transition(first["reservation_id"], "committed")
+    second = authority.hold("second", "global", 3)
+    authority.transition(second["reservation_id"], "committed")
+
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+    first_page = authority.events_after(0, limit=2)
+    assert projection.apply_page(first_page) == 2
+    assert projection.get(first["reservation_id"])["state"] == "committed"
+
+    # The projection is behind the authority; replay only the missing suffix.
+    assert projection.reconcile(authority, page_size=1) == 4
+    assert projection.get(second["reservation_id"])["state"] == "committed"
+    assert projection.checkpoint() == 4
+
+
+def test_replaying_an_already_applied_page_is_idempotent(tmp_path):
+    authority = _authority(tmp_path)
+    reservation = authority.hold("same", "global", 2)
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+    page = authority.events_after(0, limit=1)
+
+    assert projection.apply_page(page) == 1
+    assert projection.apply_page(page) == 1
+    assert projection.get(reservation["reservation_id"])["authority_sequence"] == 1
+
+
+def test_gap_rejects_entire_page_without_partial_projection_write(tmp_path):
+    authority = _authority(tmp_path)
+    first = authority.hold("one", "global", 2)
+    second = authority.hold("two", "global", 2)
+    events = authority.events_after(0, limit=2)
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+
+    with pytest.raises(ValueError, match="sequence gap"):
+        projection.apply_page([events[0], {**events[1], "sequence": 3}])
+
+    assert projection.checkpoint() == 0
+    assert projection.get(first["reservation_id"]) is None
+    assert projection.get(second["reservation_id"]) is None
+
+
+def test_replay_preserves_authority_state_after_release_transition(tmp_path):
+    authority = _authority(tmp_path)
+    reservation = authority.hold("release", "global", 5)
+    authority.transition(reservation["reservation_id"], "committed")
+    authority.transition(reservation["reservation_id"], "release_pending")
+    authority.transition(reservation["reservation_id"], "released")
+
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+    assert projection.reconcile(authority, page_size=2) == 4
+    projected = projection.get(reservation["reservation_id"])
+    assert projected["state"] == "released"
+    assert projected["authority_sequence"] == 4
+    assert authority.used("global") == 0
+
+
+def test_same_idempotency_key_does_not_create_an_extra_event(tmp_path):
+    authority = _authority(tmp_path)
+    first = authority.hold("stable", "global", 3)
+    replay = authority.hold("stable", "global", 3)
+
+    assert replay == first
+    assert authority.events_after(0) == [
+        {
+            "sequence": 1,
+            "reservation_id": first["reservation_id"],
+            "idempotency_key": "stable",
+            "scope": "global",
+            "amount": 3,
+            "state": "held",
+        }
+    ]
+
+
+@pytest.mark.parametrize("value", [True, -1, 1.5, "1"])
+def test_event_reader_rejects_invalid_sequence(value, tmp_path):
+    authority = _authority(tmp_path)
+    with pytest.raises(ValueError):
+        authority.events_after(value)
+
+
+def test_projection_rolls_back_when_later_event_is_malformed(tmp_path):
+    authority = _authority(tmp_path)
+    authority.hold("one", "global", 2)
+    authority.hold("two", "global", 2)
+    events = authority.events_after(0, limit=2)
+    projection = SQLiteEventProjection(tmp_path / "projection.sqlite")
+
+    malformed = {**events[1], "state": "unknown"}
+    with pytest.raises(ValueError, match="invalid event state"):
+        projection.apply_page([events[0], malformed])
+
+    assert projection.checkpoint() == 0
+    assert projection.get(events[0]["reservation_id"]) is None
+
+
+def test_authority_event_is_atomic_with_reservation_transition(tmp_path):
+    authority = _authority(tmp_path)
+    reservation = authority.hold("atomic", "global", 2)
+    committed = authority.transition(reservation["reservation_id"], "committed")
+    events = authority.events_after(0)
+
+    assert [event["sequence"] for event in events] == [1, 2]
+    assert events[-1]["state"] == committed["state"] == "committed"
+    assert events[-1]["reservation_id"] == reservation["reservation_id"]
