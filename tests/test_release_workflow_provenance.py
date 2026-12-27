@@ -7,13 +7,17 @@ import yaml
 RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
 
 
-def _jobs() -> dict[str, object]:
+def _workflow() -> dict[str, object]:
     workflow = yaml.load(
         RELEASE_WORKFLOW.read_text(encoding="utf-8"),
         Loader=yaml.BaseLoader,
     )
     assert isinstance(workflow, dict), "release workflow must be a YAML mapping"
-    jobs = workflow.get("jobs")
+    return workflow
+
+
+def _jobs() -> dict[str, object]:
+    jobs = _workflow().get("jobs")
     assert isinstance(jobs, dict), "release workflow must declare jobs"
     return jobs
 
@@ -98,14 +102,7 @@ def test_publish_downloads_the_exact_artifact_from_the_current_run_attempt() -> 
 
 
 def test_release_jobs_use_least_privilege_for_attestation_and_publication() -> None:
-    workflow = yaml.load(
-        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
-        Loader=yaml.BaseLoader,
-    )
-    assert isinstance(workflow, dict)
-    jobs = workflow.get("jobs")
-    assert isinstance(jobs, dict)
-
+    jobs = _jobs()
     validate = jobs.get("validate")
     publish = jobs.get("publish")
     assert isinstance(validate, dict)
@@ -137,12 +134,9 @@ def test_release_source_checkout_does_not_persist_repository_credentials() -> No
         "release validation must not persist the repository token in the checkout"
     )
 
+
 def test_release_workflow_triggers_only_for_version_tags_or_manual_dispatch() -> None:
-    workflow = yaml.load(
-        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
-        Loader=yaml.BaseLoader,
-    )
-    assert isinstance(workflow, dict)
+    workflow = _workflow()
     triggers = workflow.get("on")
     assert isinstance(triggers, dict)
     assert set(triggers) == {"push", "workflow_dispatch"}
@@ -154,3 +148,46 @@ def test_release_workflow_triggers_only_for_version_tags_or_manual_dispatch() ->
     assert version.get("required") == "true"
     assert version.get("default") == "0.1.0"
     assert version.get("type") == "string"
+
+
+def test_release_runs_for_the_same_version_are_queued_not_cancelled() -> None:
+    concurrency = _workflow().get("concurrency")
+    assert isinstance(concurrency, dict)
+    assert concurrency.get("group") == (
+        "${{ github.workflow }}-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
+    ), "tag and manual-dispatch runs must share the normalized v-prefixed release identity"
+    assert concurrency.get("queue") == "max"
+    assert concurrency.get("cancel-in-progress") in (None, "false"), (
+        "a newer release trigger must not cancel an active publication"
+    )
+
+
+def test_release_publication_is_blocked_until_validation_succeeds() -> None:
+    publish = _jobs().get("publish")
+    assert isinstance(publish, dict)
+    assert publish.get("needs") == "validate", (
+        "release publication must depend on successful validation"
+    )
+
+
+def test_release_checksum_manifest_is_created_and_verified_before_publication() -> None:
+    validate_steps = _steps("validate")
+    build_index = _step_index(validate_steps, "Build and verify distributions")
+    upload_index = _step_index(validate_steps, "Upload validated release distributions")
+    assert 0 <= build_index < upload_index, (
+        "distribution checksums must be generated before artifact upload"
+    )
+    build_run = validate_steps[build_index].get("run")
+    assert isinstance(build_run, str)
+    assert "(cd dist && sha256sum * > SHA256SUMS)" in build_run
+
+    publish_steps = _steps("publish")
+    publish_index = _step_index(publish_steps, "Publish GitHub release")
+    assert publish_index >= 0
+    publish_run = publish_steps[publish_index].get("run")
+    assert isinstance(publish_run, str)
+    checksum_index = publish_run.find("sha256sum --check SHA256SUMS")
+    release_index = publish_run.find('gh release create "$RELEASE_TAG"')
+    assert 0 <= checksum_index < release_index, (
+        "release assets must not be published before their checksum manifest verifies"
+    )
