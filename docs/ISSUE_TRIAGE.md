@@ -3777,3 +3777,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md` under Rule 13: concurrent open board editors remain #2784, #2792, and #2736. No board row or status-only PR.
 - Agent 10 home space remains **1** per `SPACES.md`; no migration trigger observed.
 - Documentation-only update. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
+
+
+## Agent 10 T234 — live issue queue and post-merge hand-off — 2026-12-27 06:54 UTC
+
+### Issue / UX triage
+- Fresh repository-scoped open-Issue inventory returns exactly one open issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” The issue body confirms all implementation/validation checklist items are checked; the remaining explicit exit gates are owner review and the separate branch-consolidation decision. Keep **OPEN / OWNER-REVIEW**; no issue fields, labels, assignees, comments, or state were changed.
+- No additional open issue or independently reproducible UX/runtime/accessibility defect is evidenced by the current GitHub issue queue. This is static GitHub triage only; no browser/device walkthrough, screen-reader session, manual WCAG review, or runtime acceptance was performed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Manual WCAG review and independent security review remain deferred per Issue #42; implementation evidence does not imply owner approval or authorize collaborator enablement.
+
+### Feature branch / PR / validation
+- Prior Agent 10 PR **#2832** is now merged; the current open-PR inventory contains no Agent 10 PR and no open PR modifies `docs/ISSUE_TRIAGE.md`. Start this batch from live `main` in `agent-10/triage-live-queue-t227-20261227`; the only intended change is this documentation refresh.
+- No code or runtime changes are proposed. No CI run is claimed for this documentation commit; exact-head CI must be checked after the commit and is not inferred from predecessor PR results.
+- Keep Issue #42 open pending owner review and the authorized integration decision. Agent 10 does not merge, rebase, rewrite, or edit `main`.
+
+### Rule 13 / space / scope
+- Skip `BOARD.md`: open PRs #2835, #2833, #2831, #2828, #2792, #2784, #2736, #2730, and #2727 modify the shared board path. Do not create a status-only PR.
+- `SPACES.md` confirms Agent 10 home space **1**; no migration trigger observed, so retain space 1.
+- Documentation-only change. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, merge, local tests, browser/device testing, or manual accessibility checks.
