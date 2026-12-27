@@ -5272,6 +5272,6 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - This batch is documentation-only and updates only `docs/ISSUE_TRIAGE.md`. Agent 4 retains integration/merge authority; Agent 10 does not edit `main`, rebase/force-push, approve, or merge.
 
 ### Rule 13 / space / validation boundary
-- Leave `BOARD.md` unchanged: live changed-file inventories confirm open PRs **#2792, #2736, #2730, and #2727** concurrently modify it (and #2784 also contains the shared board change in the current open-PR snapshot). Rule 13 conflict guard applies; this round is recorded in its feature PR only. No status-only PR.
+- Leave `BOARD.md` unchanged: live changed-file inventories confirm open PRs **#2792, #2736, #2730, and #2727** concurrently modify it. Rule 13 conflict guard applies; this round is recorded in its feature PR only. No status-only PR.
 - Agent 10 home space **1** retained per the prior `SPACES.md` routing check; no migration trigger was observed.
 - Static GitHub review only. No local tests, runtime/browser/device/screen-reader reproduction, or manual accessibility checks were performed. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access / deployment / release change; no CI dispatch/rerun, approval, or merge.
