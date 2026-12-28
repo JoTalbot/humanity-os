@@ -123,6 +123,29 @@ def advance_witness(
     return "witness_advanced"
 
 
+def _validate_operation_history(
+    current: WitnessRecord,
+    operations: dict[str, tuple[WitnessRecord, WitnessRecord, str, int]],
+) -> None:
+    """Require the retained operation registry to form one complete chain."""
+    by_revision: dict[int, tuple[WitnessRecord, WitnessRecord]] = {}
+    for fingerprint in operations.values():
+        expected, target, _, _ = fingerprint
+        if target.revision in by_revision:
+            raise ValueError("invalid witness operation history")
+        by_revision[target.revision] = (expected, target)
+
+    predecessor = WitnessRecord(0, 0, "0" * 64, "genesis")
+    for revision in sorted(by_revision):
+        expected, target = by_revision[revision]
+        if revision != predecessor.revision + 1 or expected != predecessor:
+            raise ValueError("invalid witness operation history")
+        predecessor = target
+
+    if predecessor != current:
+        raise ValueError("invalid witness operation history")
+
+
 def snapshot_ledger(ledger: WitnessLedger) -> dict[str, object]:
     """Export a JSON-compatible model snapshot; this is not durable storage."""
     _validate(ledger.current)
@@ -160,6 +183,8 @@ def snapshot_ledger(ledger: WitnessLedger) -> dict[str, object]:
             "receipt_id": receipt_id,
             "fencing_epoch": fencing_epoch,
         }
+
+    _validate_operation_history(ledger.current, ledger.operations)
 
     return {
         "schema_version": 1,
@@ -251,6 +276,8 @@ def restore_ledger(snapshot: object) -> WitnessLedger:
             receipt_id,
             operation_epoch,
         )
+
+    _validate_operation_history(current, operations)
 
     return WitnessLedger(
         current=current,
