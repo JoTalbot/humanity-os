@@ -5907,3 +5907,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Leave `BOARD.md` unchanged under Rule 13: open PRs **#2792** and **#2784** concurrently modify the shared ledger. Record this batch in this existing feature PR only; do not create a journal/status-only PR.
 - `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger was observed; remain in space 1.
 - No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, approval, merge, deployment, collaborator enablement, or release action. No local tests, runtime reproduction, or manual UX/accessibility validation is claimed.
+
+
+## Agent 10 T371 — live triage / UX queue and exact-head refresh — 2026-12-28 00:26 UTC
+
+### Issue queue and user impact
+- Fresh repository-scoped `is:issue is:open` inventory returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW**. The documented implementation and automated-validation matrix is complete; owner acceptance and the separate safe root-stack / branch-consolidation decision remain outstanding. The issue's latest update remains 2026-12-19 16:23:40 UTC. Leave it open and unchanged; no owner authorization to enable collaborators or merge was found.
+- No additional independently reproducible UX/runtime/accessibility defect is established by the static open-Issue inventory. No runtime reproduction, browser/device walkthrough, screen-reader session, user research, or manual WCAG review was performed. Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; automated CI is not manual WCAG 2.2 AA certification.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and existing product exclusions.
+
+### Existing feature PR / exact-head validation
+- Continue the single Agent 10 feature PR **#2936** on `agent-10/triage-live-refresh-t359-20261227`; no second PR is opened. Before this T371 append, branch HEAD was `9af317e3f3964e2eab4e00cc298b9216dbf64389`; the diff remains documentation-only in `docs/ISSUE_TRIAGE.md`.
+- Exact-head `pull_request` Actions run **#52194121699** for that pre-T371 HEAD completed **SUCCESS**. Its quality job passed all listed steps: Ruff, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build and distribution verification, clean-install wheel and sdist smoke tests, and automated WCAG 2.2 A/AA browser audit. This result validates only the pre-T371 HEAD; a fresh exact-head run is required for the new append.
+- Live `main` is `cc2280b0234f49b61b65442e413306ee3f0d607d`. Compare before this append: **11 ahead / 2 behind, DIVERGED**, merge base `0c1cfcf5bf8273a2a3d495d2a6460928a469405b`. Agent 4 retains ancestry reconciliation and merge authority; Agent 10 does not rebase, rewrite ancestry, or merge.
+- Formal review submissions for PR #2936 remain empty. Keep it **OPEN / Draft / HOLD** pending integration-owned ancestry reconciliation, full CI SUCCESS on the exact final HEAD, and an independent formal **APPROVED** review.
+
+### Rule 13 / space / scope
+- Leave `BOARD.md` unchanged: open PRs **#2792** and **#2784** concurrently modify the shared ledger. Rule 13 conflict protection applies; this batch is recorded in the existing feature PR only, with no standalone journal/status PR.
+- `SPACES.md` assigns Agent 10 to home space **1**; no capacity, latency, or availability trigger was observed. Remain in space 1.
+- Documentation-only update to `docs/ISSUE_TRIAGE.md`. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change, CI dispatch/rerun, approval, merge, deployment, collaborator enablement, or release action. No local tests or manual UX/accessibility validation is claimed.
