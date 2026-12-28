@@ -50,7 +50,8 @@ def run_probe(
             rng = random.Random(seed + worker_id)
             connection = sqlite3.connect(database, timeout=0)
             busy_count = 0
-            latencies: list[float] = []
+            acquisition_waits: list[float] = []
+            transaction_times: list[float] = []
             acquired = 0
             barrier.wait()
             try:
@@ -76,19 +77,24 @@ def run_probe(
                     else:
                         raise TimeoutError("writer admission retry budget exhausted")
 
+                    acquired_at = time.monotonic()
+                    acquisition_waits.append((acquired_at - started) * 1000)
                     if hold_ms:
                         time.sleep(hold_ms / 1000)
                     connection.execute("UPDATE counter SET value = value + 1")
                     connection.commit()
                     acquired += 1
-                    latencies.append((time.monotonic() - started) * 1000)
+                    transaction_times.append((time.monotonic() - acquired_at) * 1000)
                 results[worker_id] = {
                     "worker": worker_id,
                     "transactions": acquired,
                     "busy_retries": busy_count,
-                    "wait_ms_p50": round(percentile(latencies, 0.50), 3),
-                    "wait_ms_p95": round(percentile(latencies, 0.95), 3),
-                    "wait_ms_max": round(max(latencies, default=0.0), 3),
+                    "acquisition_wait_ms_p50": round(percentile(acquisition_waits, 0.50), 3),
+                    "acquisition_wait_ms_p95": round(percentile(acquisition_waits, 0.95), 3),
+                    "acquisition_wait_ms_max": round(max(acquisition_waits, default=0.0), 3),
+                    "transaction_ms_p50": round(percentile(transaction_times, 0.50), 3),
+                    "transaction_ms_p95": round(percentile(transaction_times, 0.95), 3),
+                    "transaction_ms_max": round(max(transaction_times, default=0.0), 3),
                 }
             except (sqlite3.Error, TimeoutError, RuntimeError) as error:
                 with failure_lock:
