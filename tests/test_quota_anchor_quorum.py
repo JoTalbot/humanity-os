@@ -205,7 +205,7 @@ def test_certificate_rejects_duplicate_or_unknown_witness_ids():
     assert not cluster.verify_certificate(unknown)
 
 
-def test_operation_id_reuse_with_different_target_aborts_the_quorum_attempt():
+def test_operation_id_conflict_on_minority_does_not_block_another_majority():
     cluster = QuorumAnchor(WITNESSES)
 
     with pytest.raises(QuorumUnavailable):
@@ -217,13 +217,21 @@ def test_operation_id_reuse_with_different_target_aborts_the_quorum_attempt():
             available=("w1",),
         )
 
-    with pytest.raises(OperationConflict, match="operation id reused"):
+    committed = cluster.advance(
+        operation_id="same-id",
+        expected=GENESIS,
+        new_sequence=11,
+        new_digest="b" * 64,
+        available=("w1", "w2", "w3"),
+    )
+
+    assert committed.snapshot == AnchorSnapshot(11, "b" * 64, 1)
+    assert cluster.read_committed().snapshot == committed.snapshot
+    with pytest.raises(QuorumUnavailable):
         cluster.advance(
             operation_id="same-id",
             expected=GENESIS,
-            new_sequence=11,
-            new_digest="b" * 64,
+            new_sequence=10,
+            new_digest="a" * 64,
             available=("w1", "w2", "w3"),
         )
-
-    assert cluster.read_committed().snapshot == GENESIS
