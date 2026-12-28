@@ -14,6 +14,7 @@ from benchmarks.probe_sqlite_wal_staggered_readers import run_probe
 def test_staggered_reader_snapshots_release_oldest_first() -> None:
     result = run_probe(readers=3, rows_per_stage=40, payload_bytes=32)
     assert result["distinct_reader_processes"] is True
+    assert result["wal_autocheckpoint"] == 0
     assert result["reader_snapshots"] == [40, 80, 120]
     assert len(result["checkpoint_samples"]) == 3
     assert [sample["alive_reader_indexes"] for sample in result["checkpoint_samples"]] == [
