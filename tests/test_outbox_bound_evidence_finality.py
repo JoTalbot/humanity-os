@@ -33,10 +33,12 @@ def chain():
 
 
 def run(records, *, now_lower, now_upper, retention=100, **overrides):
-    values = dict(signing_key=KEY, expected_operation_id="op", expected_idempotency_key="same-key",
-        expected_scope_fingerprint="scope", expected_attempt_count=len(records),
-        expected_chain_head=probe._digest(records[-1]), lookup_time_lower_epoch_seconds=now_lower,
-        lookup_time_upper_epoch_seconds=now_upper, minimum_receipt_retention_seconds=retention)
+    values = {
+        "signing_key": KEY, "expected_operation_id": "op", "expected_idempotency_key": "same-key",
+        "expected_scope_fingerprint": "scope", "expected_attempt_count": len(records),
+        "expected_chain_head": probe._digest(records[-1]), "lookup_time_lower_epoch_seconds": now_lower,
+        "lookup_time_upper_epoch_seconds": now_upper, "minimum_receipt_retention_seconds": retention,
+    }
     values.update(overrides)
     return classify(records, **values)
 
