@@ -35,10 +35,11 @@ Environment: Python 3.13.5, SQLite 3.46.1, local temporary filesystem. With 240 
 
 - the writer committed during backup and the passive checkpoint returned `(busy=0, log_frames=9, checkpointed_frames=9)`;
 - backup progress exposed a rebase/restart signal as the source page count grew from 40 to 43;
-- the destination contained all 264 rows, matching the final source, with generation/batch parity, `integrity_check=ok`, and zero foreign-key errors;\n- the content digest matched between source and backup, and a focused mutation regression confirms that changing a payload without changing row count changes the digest;
+- the destination contained all 264 rows, matching the final source, with generation/batch parity, `integrity_check=ok`, and zero foreign-key errors;
+- the content digest comparison and same-row-count payload-mutation regression were added in the follow-up; post-change execution is pending;
 - the WAL file still occupied 37,112 bytes after the passive checkpoint, illustrating why allocation size is not a direct measure of remaining checkpoint work.
 
-The focused pytest module passed all 6 cases locally. Ruff was not available in the connector runtime, so no local Ruff result is claimed. These are small synthetic observations, not performance conclusions.
+The original focused pytest module passed all 6 cases before the digest follow-up. The updated 7-case module has not yet been executed; Ruff is not available in the connector runtime. These are small synthetic observations, not performance conclusions.
 
 ## Interpretation
 
@@ -48,7 +49,8 @@ The experiment exercises three concurrent SQLite roles in one process: online ba
 
 ## Limits
 
-- Synthetic schema and local temporary filesystem only; no production `KnowledgeStore` instance is exercised.\n- The digest covers the `records` table's ordered identity and payload, not schema objects, indexes, triggers, all database pages, or external files; structural checks remain separate. SHA-256 equality is evidence of content equivalence for this selected projection, not proof of backup authenticity.
+- Synthetic schema and local temporary filesystem only; no production `KnowledgeStore` instance is exercised.
+- The digest covers the `records` table's ordered identity and payload, not schema objects, indexes, triggers, all database pages, or external files; structural checks remain separate. SHA-256 equality is evidence of content equivalence for this selected projection, not proof of backup authenticity.
 - One writer commit and one passive checkpoint are injected. This is not a sustained-write or starvation benchmark.
 - The test does not characterize FULL, RESTART, or TRUNCATE checkpoint blocking; those modes have different waiting semantics and require separate bounded-time experiments.
 - It does not establish power-loss, OS-crash, storage-cache, network-filesystem, multi-host, or cross-platform durability.
