@@ -153,7 +153,7 @@ class QuorumAnchor:
         witness_ids: tuple[str, ...],
         quorum: int | None = None,
         *,
-        authority_id: str = "research-default",
+        authority_id: str,
     ):
         if (
             not isinstance(witness_ids, tuple)
