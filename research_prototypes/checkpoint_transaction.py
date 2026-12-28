@@ -51,8 +51,8 @@ def prepare(
     expected_revision: int,
 ) -> ExternalAnchor:
     """Durably record intent before writing the target ledger snapshot."""
-    if not operation_id:
-        raise ValueError("operation_id must be non-empty")
+    if not isinstance(operation_id, str) or not operation_id:
+        raise ValueError("operation_id must be a non-empty string")
     if type(expected_revision) is not int or expected_revision < 0:
         raise ValueError("expected_revision must be a non-negative integer")
     if anchor.revision != expected_revision:
@@ -155,6 +155,8 @@ def resolve_operation(
     receipt when committed. A missing anchor represents an unavailable read,
     not proof that the operation did not happen.
     """
+    if not isinstance(operation_id, str) or not operation_id:
+        raise ValueError("operation_id must be a non-empty string")
     if anchor is None:
         raise AnchorUnavailableError("anchor read unavailable; outcome is unknown")
     if anchor.pending is not None and anchor.pending.operation_id == operation_id:
