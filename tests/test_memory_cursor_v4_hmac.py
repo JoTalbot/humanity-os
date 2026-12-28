@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 
 import pytest
@@ -119,3 +121,57 @@ def test_valid_signature_is_rejected_for_different_request_scope(
 def test_new_key_can_issue_and_verify_rotated_cursor() -> None:
     token = _cursor(key_id="key-b", key=KEY_B)
     assert _decode(token)["kid"] == "key-b"
+
+def _signed_payload(payload: dict[str, object]) -> str:
+    raw = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    signature = hmac.new(KEY_A, raw, hashlib.sha256).digest()
+    payload_segment = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    signature_segment = base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
+    return f"{payload_segment}.{signature_segment}"
+
+
+@pytest.mark.parametrize(
+    ("field", "replacement"),
+    [
+        ("kid", ""),
+        ("timestamp", []),
+        ("record_id", 7),
+        ("workspace_id", None),
+        ("principal_id", {}),
+        ("collection", 42),
+        ("status", []),
+    ],
+)
+def test_even_validly_signed_payloads_require_strict_field_types(
+    field: str, replacement: object
+) -> None:
+    token = _cursor()
+    payload_segment = token.split(".")[0]
+    raw = base64.urlsafe_b64decode(
+        payload_segment + "=" * (-len(payload_segment) % 4)
+    )
+    payload = json.loads(raw)
+    payload[field] = replacement
+
+    with pytest.raises(ValueError, match="invalid cursor"):
+        _decode(_signed_payload(payload))
+
+
+def test_duplicate_json_keys_are_rejected_even_with_valid_signature() -> None:
+    raw = (
+        b'{"collection":"proposals","kid":"key-a","principal_id":"principal-1",'
+        b'"record_id":"record-123","status":"pending_review",'
+        b'"timestamp":"2026-12-28T12:00:00+00:00","v":4,"v":4,'
+        b'"workspace_id":"workspace-1"}'
+    )
+    signature = hmac.new(KEY_A, raw, hashlib.sha256).digest()
+    token = (
+        base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+        + "."
+        + base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
+    )
+    with pytest.raises(ValueError, match="invalid cursor"):
+        _decode(token)
+
