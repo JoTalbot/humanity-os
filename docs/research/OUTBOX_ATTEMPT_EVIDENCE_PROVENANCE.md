@@ -34,11 +34,15 @@ Each attempt snapshot binds:
 - digest of the preceding attempt record;
 - an HMAC authenticator over a canonical representation.
 
-The verifier requires a complete sequence beginning at zero, stable
-operation/key/scope identity, valid non-negative integer bounds, a continuous
-digest chain, and a valid authenticator for every record. It fails closed on
-missing evidence, sequence gaps, reordering, tampering, cross-scope reuse, or
-an unavailable verification key.
+The verifier requires an independently supplied authoritative attempt count
+and trusted chain-head digest in addition to a complete sequence beginning at
+zero, stable operation/key/scope identity, valid non-negative integer bounds,
+a continuous digest chain, and a valid authenticator for every record. It
+fails closed on truncated prefixes, extra/missing attempts, a mismatched chain
+head, sequence gaps, reordering, tampering, cross-scope reuse, or an unavailable
+verification key. The expected count and head must come from the same trusted
+durable transaction domain as the attempt state; deriving them from the
+provided records would not detect truncation.
 
 Run the prototype and focused tests:
 
@@ -54,10 +58,11 @@ pytest -q tests/test_outbox_attempt_evidence.py
   truthful provider capability.
 - A valid chain does not prove that records were durably committed before
   send, nor that a crash cannot occur between persistence and transmission.
-- A hash chain detects internal deletion/reordering only when the verifier
-  has an independently trusted chain head or expected record count. A caller
-  that supplies a truncated prefix cannot prove that later records never
-  existed.
+- The synthetic verifier now accepts an authoritative attempt count and
+  chain-head digest and rejects a truncated prefix. This only models the
+  check: it does not implement the durable transaction that must protect those
+  expected values. A caller that derives count/head from its supplied prefix
+  still cannot prove that later records never existed.
 - A process-local signing key, caller-constructed records, or an untrusted
   scope fingerprint is not an acceptable production trust boundary.
 - Wall-clock age derivation, monotonic-clock restart behavior, and bounded
@@ -73,8 +78,9 @@ Before implementation, specify and independently review:
 2. **Trusted adapter provenance:** the adapter, not arbitrary callers, derives
    the provider/account/region/endpoint/side-effect scope and binds the
    idempotency key to the durable operation.
-3. **Durable completeness:** store an authoritative attempt count or chain
-   head in the same transaction domain, so a truncated history is detectable.
+3. **Durable completeness:** store the authoritative attempt count and chain
+   head in the same transaction domain as attempt state; the verifier must
+   compare supplied records against both trusted values.
 4. **Key lifecycle:** define signer identity, key rotation, verification-key
    retention, compromise response, and replay protection.
 5. **Clock model:** define the persisted timestamp source and uncertainty
