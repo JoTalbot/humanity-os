@@ -237,8 +237,7 @@ Minimum acceptance tests for a future implementation:
 
 The rollover authority itself becomes a critical trust root and needs
 independent administration, anti-rollback durability, authenticated
-approvals, audit retention, and tested disaster recovery. This protocol doesnot magically restore unavailable history or solve Byzantine compromise.
-Until such an authority and verifier exist, the only safe behavior after
+approvals, audit retention, and tested disaster recovery. This protocol doesnot magically restore unavailable history or solve Byzantine compromise.Until such an authority and verifier exist, the only safe behavior after
 permanent quorum loss is to remain unavailable; a manually initialized
 genesis must be treated as a separately authorized new system, not recovery.
 
@@ -477,8 +476,7 @@ epoch. The regression verifies that a cross-authority attempt leaves the
 registry epoch unchanged and that omission/empty identity is rejected.
 
 The authority ID is a registry namespace and domain-separation input, notauthentication. A production registry must bind this identity to an
-authenticated immutable authority record and protect its own epoch/receipt
-state against rollback. Membership reconfiguration remains a separate
+authenticated immutable authority record and protect its own epoch/receiptstate against rollback. Membership reconfiguration remains a separate
 protocol; this check does not authorize arbitrary witness-set changes.
 
 
@@ -717,8 +715,7 @@ A production API should make the distinction explicit, for example by
 separating a historical `OperationReceipt` result from a `CurrentHead` read,
 so callers cannot accidentally treat replay success as freshness evidence.
 The regression commits two transitions, retries the first, and pins the
-expected distinction: the first receipt is returned unchanged but is no longer
-current, while the second certificate remains current.
+expected distinction: the first receipt is returned unchanged but is no longercurrent, while the second certificate remains current.
 
 ## Strictly validate mutable recovery witness sequence state
 
@@ -956,3 +953,32 @@ receipt bytes, bind them to the prepared intent and key/configuration epoch,
 and query a durable independently administered witness. An object lookup in a
 Python model is not cryptographic authentication, remote identity proof,
 durable anti-rollback, or a distributed atomic commit.
+
+## Reconstructing registry intent after local journal loss
+
+The cross-service activation probe now models a third independently retained
+record: an `IntentArchive` representing the trusted authority's authorized
+intent archive. Normal activation records the authorized intent before local
+PREPARED state and before witness CAS. The registry pins an authority epoch and
+will prepare only an exact archived activation from that epoch.
+
+After registry journal loss, recovery is permitted only when all of the
+following match: (1) an archived authorized intent exists for the transition,
+(2) the intent's authority epoch equals the registry's pinned epoch, (3) the
+external witness retains a receipt for the same transition and exact activation
+payload, and (4) the intent source epoch equals the restored registry's active
+epoch. Only then does the model reconstruct PREPARED and commit the receipt.
+Missing archive evidence, missing witness receipt, authority-epoch mismatch,
+payload mismatch, or stale source epoch all fail closed without changing the
+active registry state.
+
+This is a protocol shape, not a production trust implementation. The in-memory
+`record_authorized()` method stands in for an authenticated authority service;
+it does not implement signatures, access control, durable storage, or proof of
+certificate validity. Production must make the archive append-only and
+independently durable, authenticate the issuer and record bytes, bind the
+certificate digest to the transition and authority membership epoch, and
+prevent archive rollback. The archive must not accept arbitrary client writes;
+otherwise it becomes exactly the unauthenticated command queue this recovery
+rule is designed to avoid. Recovery remains unavailable when independently
+verifiable intent evidence is missing.
