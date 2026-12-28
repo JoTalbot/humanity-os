@@ -234,14 +234,33 @@ class QuorumAnchor:
         """Check model-level quorum shape; this does not authenticate acknowledgements."""
         if not isinstance(certificate, QuorumCertificate):
             return False
-        _validate_snapshot(certificate.snapshot)
-        ids = [ack.witness_id for ack in certificate.acknowledgements]
-        if len(ids) < self.quorum or len(ids) != len(set(ids)):
+        if (
+            certificate.operation_id is not None
+            and (
+                not isinstance(certificate.operation_id, str)
+                or not certificate.operation_id
+            )
+        ):
             return False
-        if any(item not in self._witnesses for item in ids):
+        if not isinstance(certificate.acknowledgements, tuple):
             return False
-        return all(
-            ack.snapshot == certificate.snapshot
-            and ack.operation_id == (certificate.operation_id or "")
-            for ack in certificate.acknowledgements
-        )
+        try:
+            _validate_snapshot(certificate.snapshot)
+        except (TypeError, ValueError):
+            return False
+
+        expected_operation_id = certificate.operation_id or ""
+        ids: list[str] = []
+        for ack in certificate.acknowledgements:
+            if not isinstance(ack, WitnessAck):
+                return False
+            if (
+                not isinstance(ack.witness_id, str)
+                or ack.witness_id not in self._witnesses
+                or ack.operation_id != expected_operation_id
+                or ack.snapshot != certificate.snapshot
+            ):
+                return False
+            ids.append(ack.witness_id)
+
+        return len(ids) >= self.quorum and len(ids) == len(set(ids))
