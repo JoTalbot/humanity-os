@@ -658,3 +658,21 @@ make certificate validation and registry activation one linearizable,
 durably committed operation in the independent recovery authority's protocol;
 a process-local Python lock is not a distributed transaction or crash-atomic
 commit.
+
+
+## Process restart and certificate freshness boundary
+
+The model's witness state is process-local. Constructing a new
+`QuorumAnchor` recreates every witness at canonical genesis; no witness
+snapshot or receipt is persisted. The restart regression deliberately
+demonstrates that a certificate from the previous instance still passes
+`verify_certificate()` when the authority, membership, and trust epoch match,
+while the newly constructed witnesses report genesis.
+
+This is not contradictory: `verify_certificate()` checks certificate shape
+and model-domain fields only. It does not query a durable witness quorum,
+authenticate signed acknowledgements, or prove that the certificate is the
+latest committed state. A production recovery decision must obtain a fresh
+majority read from independently durable witnesses and validate authenticated
+evidence against the pinned authority/configuration and anti-rollback policy.
+Never use this in-memory verifier as a restart or freshness check.
