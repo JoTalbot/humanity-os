@@ -435,3 +435,21 @@ Regressions cover malformed base and target snapshots, boolean anchor
 revisions, and boolean expected revisions. This closes an in-memory model
 validation gap; it does not authenticate the anchor or prove physical storage
 durability.
+
+## Follow-up: cross-configuration quorum intersection during reconfiguration
+
+A static quorum bound is not inherited automatically when membership changes. Let the old configuration be A and the new configuration be B, with sizes n_A and n_B and overlap m = |A ∩ B|. Their union has size U = n_A + n_B - m. For an old certificate containing q_A distinct signers and a new certificate containing q_B distinct signers, the sharp set-theoretic lower bound is
+
+    |Q_A ∩ Q_B| >= max(0, q_A + q_B - U)
+
+This follows because both signer sets are subsets of A ∪ B; it is attainable by choosing as many distinct union members as possible before reusing an identity. If at most F identities across the union may be Byzantine or may have lost safety-relevant durable state, a sufficient—and under this unconstrained identity-budget abstraction necessary—condition for at least one state-retaining cross-configuration witness is
+
+    q_A + q_B > (n_A + n_B - m) + F
+
+For majority certificates, substitute q_A = floor(n_A/2)+1 and q_B = floor(n_B/2)+1. This exposes why independent majority quorums in adjacent configurations are not by themselves a reconfiguration proof: low membership overlap can make the guaranteed cross-configuration intersection zero. Example: two 7-member configurations with overlap 5 have union size 9; 5-signature certificates in each intersect in at least 1 identity, but a single Byzantine/state-erased identity can consume that entire guaranteed intersection. Increasing overlap to 6 reduces the union to 8, so the guaranteed intersection is 2 and one such faulty identity still leaves one state-retaining witness.
+
+The inequality is about a pair of certificates drawn from different configurations. It is not a complete joint-consensus protocol. A protocol must define which old/new certificates authorize each transition, bind signatures to configuration IDs and epochs, prevent a signer from treating a partially committed transition as active, and preserve durable non-equivocation state across restart. A practical joint-consensus design commonly requires a decision quorum to satisfy both old- and new-configuration thresholds; that is a different quorum family and needs its own pairwise-intersection analysis. This note does not claim that the cross-certificate inequality alone proves Raft joint consensus, Paxos reconfiguration, liveness, or safe membership change.
+
+Availability must be checked separately for each required certificate: the old and new quorum thresholds must each be formable from their respective currently available, state-retaining members. A transition can satisfy the cross-intersection safety inequality and still be unavailable. Conversely, both configurations may individually have available majorities while the cross-configuration safety inequality fails.
+
+A minimal exhaustive oracle for future code should enumerate all subsets Q_A ⊆ A and Q_B ⊆ B at the requested sizes, calculate the minimum intersection, and compare it to max(0, q_A + q_B - |A ∪ B|). It should also enumerate fault placements up to F and verify the residual honest intersection. Boundary cases must include disjoint memberships, identical memberships, nested memberships, unequal quorum sizes, and equality q_A + q_B = U + F (which is unsafe because the required residual intersection is strictly positive). No production membership-transition behavior is implemented by this research-only derivation.
