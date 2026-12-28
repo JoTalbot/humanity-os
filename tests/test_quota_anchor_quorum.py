@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Barrier
 
 import pytest
@@ -622,4 +623,24 @@ def test_trust_epoch_rejects_invalid_values(epoch):
 def test_trust_epoch_is_required():
     with pytest.raises(TypeError, match="trust_epoch"):
         QuorumAnchor(WITNESSES, authority_id="research-cluster")
+
+def test_certificate_and_acknowledgement_reject_boolean_trust_epochs():
+    cluster = QuorumAnchor(
+        WITNESSES, authority_id="research-cluster", trust_epoch=1
+    )
+    certificate = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+    forged_ack = replace(certificate.acknowledgements[0], trust_epoch=True)
+    forged_certificate = replace(
+        certificate,
+        acknowledgements=(forged_ack, *certificate.acknowledgements[1:]),
+    )
+    assert not cluster.verify_certificate(forged_certificate)
+
+    forged_epoch = replace(certificate, trust_epoch=True)
+    assert not cluster.verify_certificate(forged_epoch)
 
