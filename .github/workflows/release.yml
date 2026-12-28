@@ -9,7 +9,7 @@ on:
       version:
         description: Release version from pyproject.toml (without the v prefix)
         required: true
-        default: "0.1.0"
+        default: "0.2.0"
         type: string
 
 # Serialize tag pushes and manual dispatches for the same normalized release version.

@@ -62,6 +62,24 @@ Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash
 - Added UI assertions and API coverage for revision history retrieval. CI is required on the resulting main commit before marking this increment validated.
 
 
+## Release 0.2.0 — authorised
+
+- The project version in `pyproject.toml` is `0.2.0`. The release is triggered by
+  pushing the `v0.2.0` tag from the commit that carries this bump, so the
+  release workflow validates exactly that commit.
+- `0.2.0` is the HUMANITY ONE usability and knowledge workflow increment:
+  server-cursor pagination across the knowledge workspace, per-record editing
+  with immutable revision history, and memory proposal status filters with
+  approve/reject controls.
+- The 0.3 collaborative-workspace foundations are present in the tree — the
+  authorship registry, workspace context resolution, and the capability model —
+  but the non-owner API surface stays fail-closed, and two items of the 0.3c
+  checklist are still open. `0.2.0` therefore does not represent collaborative
+  workspaces as a released capability.
+- The published evidence for this release (tag, target commit, workflow run,
+  attached assets and their checksums) is recorded below once the release
+  workflow has completed.
+
 ## Memory workflow usability increment
 
 - Added status filters for pending, approved, and rejected memory proposals; approve/reject controls are only rendered for pending proposals.
