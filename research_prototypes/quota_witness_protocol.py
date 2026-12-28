@@ -212,6 +212,7 @@ def restore_ledger(snapshot: object) -> WitnessLedger:
     if not isinstance(raw_operations, dict):
         raise ValueError("invalid witness snapshot operation registry")
 
+    current = _record_from_snapshot(snapshot["current"])
     operations: dict[str, tuple[WitnessRecord, WitnessRecord, str, int]] = {}
     for operation_id, raw in raw_operations.items():
         if (
@@ -234,10 +235,8 @@ def restore_ledger(snapshot: object) -> WitnessLedger:
             or operation_epoch > fencing_epoch
             or target.revision != expected.revision + 1
             or target.sequence <= expected.sequence
-            or target.revision > _record_from_snapshot(snapshot["current"]).revision
-            or target.sequence > _record_from_snapshot(snapshot["current"]).sequence
-            or target.revision > ledger.current.revision
-            or target.sequence > ledger.current.sequence
+            or target.revision > current.revision
+            or target.sequence > current.sequence
         ):
             raise ValueError("invalid witness snapshot operation")
         operations[operation_id] = (
@@ -248,7 +247,7 @@ def restore_ledger(snapshot: object) -> WitnessLedger:
         )
 
     return WitnessLedger(
-        current=_record_from_snapshot(snapshot["current"]),
+        current=current,
         fencing_epoch=fencing_epoch,
         operations=operations,
     )
