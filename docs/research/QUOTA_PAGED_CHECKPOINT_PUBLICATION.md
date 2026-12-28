@@ -73,3 +73,9 @@ adapter must:
 The boolean evidence fields in the pure model represent adapter assertions;
 they are not cryptographic proofs. This remains research-only and does not
 change runtime quota admission, persistence, or deployment behavior.
+
+
+## Recovery classification refinements
+
+- Structural validation checks that a prefix digest is well-formed, but a well-formed digest that disagrees with the trusted anchor is a state conflict. Return the explicit fail-closed prefix-conflict action rather than raising an input-shape exception; recovery tooling must preserve the distinction between malformed input and a validly encoded fork.
+- When no publication intent exists, check cursor/checkpoint atomic persistence before page-validation status. If persistence was split, recovery cannot safely assume which progress marker advanced and must fail closed; only an atomically persisted but unvalidated candidate may be discarded and replayed.
