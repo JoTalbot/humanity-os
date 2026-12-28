@@ -812,3 +812,22 @@ The negative-control test restores all recovery-quorum witness state and receipt
 The older `activate()` method remains an intentionally unanchored model primitive for isolated authority/registry experiments; it is not a safe production activation API. Production callers must expose only the guarded path and must not permit callers to bypass the external check.
 
 This change enforces the comparison in the activation call, but it does not solve cross-service atomicity. The external read can race with another authority transition unless the real protocol binds the witness head to the same linearizable command or uses a reservation/CAS protocol. Crash ordering must be explicit: if the recovery authority commits before the external checkpoint advances, activation must remain blocked as an unwitnessed advance; if the external checkpoint advances first and the authority commit never happens, the system needs an authenticated, idempotent recovery/retry path rather than rolling the witness back. The Python locks cover only this in-memory model and do not provide distributed transactions, authentication, durability, or quorum consensus.
+
+
+## External checkpoint activation lock boundary
+
+The guarded recovery-activation regression also pauses after the independent
+checkpoint comparison has succeeded but before the registry commits its new
+epoch. A competing recovery-quorum authorization must remain blocked until
+that activation critical section finishes. This pins the local model's lock
+ordering across certificate freshness verification, external-head comparison,
+and registry mutation; it prevents a local concurrent writer from advancing
+the recovery quorum in the check/commit gap.
+
+This is only an in-process serialization property. The external witness read is
+still supplied as a value and is not authenticated or transactionally coupled
+to the registry write. A production adapter must provide a linearizable
+cross-service protocol (or a durable intent/commit/recovery state machine) so
+that checkpoint advancement, activation, retries, and crash recovery have one
+unambiguous commit point. The test does not establish that distributed
+guarantee.
