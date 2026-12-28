@@ -169,7 +169,7 @@ class QuorumAnchor:
         *,
         authority_id: str,
         trust_epoch: int,
-    ): 
+    ):
         if (
             not isinstance(witness_ids, tuple)
             or len(witness_ids) < 3
@@ -210,7 +210,9 @@ class QuorumAnchor:
             ).encode("utf-8")
         ).hexdigest()
         self._witnesses = {
-            item: _Witness(item, authority_id, self.configuration_digest, trust_epoch)
+            item: _Witness(
+                item, authority_id, self.configuration_digest, trust_epoch
+            )
             for item in witness_ids
         }
 
@@ -302,6 +304,8 @@ class QuorumAnchor:
         if (
             certificate.authority_id != self.authority_id
             or certificate.configuration_digest != self.configuration_digest
+            or isinstance(certificate.trust_epoch, bool)
+            or not isinstance(certificate.trust_epoch, int)
             or certificate.trust_epoch != self.trust_epoch
         ):
             return False
@@ -339,6 +343,8 @@ class QuorumAnchor:
                 or ack.witness_id not in self._witnesses
                 or ack.authority_id != self.authority_id
                 or ack.configuration_digest != self.configuration_digest
+                or isinstance(ack.trust_epoch, bool)
+                or not isinstance(ack.trust_epoch, int)
                 or ack.trust_epoch != self.trust_epoch
                 or ack.operation_id != expected_operation_id
                 or ack.snapshot != certificate.snapshot
