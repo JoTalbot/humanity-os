@@ -353,3 +353,25 @@ class QuorumAnchor:
             ids.append(ack.witness_id)
 
         return len(ids) >= self.quorum and len(ids) == len(set(ids))
+
+    def verify_current_certificate(
+        self,
+        certificate: QuorumCertificate,
+        available: tuple[str, ...] | None = None,
+    ) -> bool:
+        """Verify shape and require the certificate to match a live quorum read.
+
+        This is still model-level freshness only: it relies on this in-memory
+        witness set and does not authenticate acknowledgements or survive
+        rollback/restart of the witness state.
+        """
+        if not self.verify_certificate(certificate):
+            return False
+        try:
+            current = self.read_committed(available=available)
+        except (QuorumUnavailable, ValueError):
+            return False
+        return (
+            current.snapshot == certificate.snapshot
+            and current.operation_id == certificate.operation_id
+        )
