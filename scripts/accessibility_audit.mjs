@@ -1441,6 +1441,95 @@ async function verifyOriginalSourceDownloadSignOut() {
   console.log("Browser original-source download regression passed: a response released after sign-out cannot download private source bytes or announce success.");
 }
 
+async function verifyDocumentSearchWorkspaceInvalidation() {
+  await page.locator('[data-tab="documents"]').click();
+  const query = page.locator("#document-query");
+  await query.fill("private previous workspace search");
+  let releaseSearch;
+  let signalSearch;
+  const pendingSearch = new Promise(resolve => { releaseSearch = resolve; });
+  const searchStarted = new Promise(resolve => { signalSearch = resolve; });
+  await page.route("**/v1/documents/search", async route => {
+    signalSearch();
+    await pendingSearch;
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ items: [{
+        filename: "PRIVATE SEARCH RESULT",
+        excerpt: "PRIVATE SEARCH EXCERPT",
+        document_id: "private-search-doc", chunk_id: "private-search-chunk",
+        start_offset: 0, end_offset: 22
+      }] })
+    });
+  });
+  const searchResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/search"
+  );
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await searchStarted;
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  releaseSearch();
+  const searchResponse = await searchResponsePromise;
+  await searchResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if ((await page.locator("#document-results").innerText()).includes("PRIVATE SEARCH")) {
+    throw new Error("A delayed document-search response restored previous-workspace results after sign-out.");
+  }
+  await page.unroute("**/v1/documents/search");
+
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  if (await page.locator("#workspace-select-view").isVisible()) {
+    await page.locator("#workspace-select-form button[type='submit']").click();
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  await page.locator('[data-tab="documents"]').click();
+  await query.fill("private previous workspace context");
+
+  let releaseContext;
+  let signalContext;
+  const pendingContext = new Promise(resolve => { releaseContext = resolve; });
+  const contextStarted = new Promise(resolve => { signalContext = resolve; });
+  await page.route("**/v1/documents/context", async route => {
+    signalContext();
+    await pendingContext;
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({
+        context: "PRIVATE CONTEXT FROM THE PREVIOUS WORKSPACE",
+        processing: { model_called: false, external_processing: false },
+        passages: []
+      })
+    });
+  });
+  const contextResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/context"
+  );
+  await page.locator("#prepare-context").click();
+  await contextStarted;
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  releaseContext();
+  const contextResponse = await contextResponsePromise;
+  await contextResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if ((await page.locator("#context-results").innerText()).includes("PRIVATE CONTEXT")) {
+    throw new Error("A delayed context response restored previous-workspace content after sign-out.");
+  }
+  await page.unroute("**/v1/documents/context");
+
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  if (await page.locator("#workspace-select-view").isVisible()) {
+    await page.locator("#workspace-select-form button[type='submit']").click();
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  console.log("Browser document-search/context race regression passed: delayed private results cannot repopulate after sign-out.");
+}
+
 async function verifyDocumentSourceWorkspaceInvalidation() {
   const fixture = {
     items: [{
@@ -1568,6 +1657,7 @@ try {
   await verifyNotesHistoryRace();
   await verifyNotesHistoryFilter();
   await verifyDocumentLibraryFilters();
+  await verifyDocumentSearchWorkspaceInvalidation();
   await verifyDocumentSourceWorkspaceInvalidation();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
