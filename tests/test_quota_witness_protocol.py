@@ -1,4 +1,6 @@
 """Adversarial transition tests for the in-memory witness protocol model."""
+import json
+
 import pytest
 
 from research_prototypes.quota_rollback_witness import WitnessRecord
@@ -7,6 +9,8 @@ from research_prototypes.quota_witness_protocol import (
     WitnessOperation,
     advance_witness,
     register_fencing_epoch,
+    restore_ledger,
+    snapshot_ledger,
 )
 
 _GENESIS = WitnessRecord(0, 0, "0" * 64, "genesis")
@@ -232,3 +236,67 @@ def test_fencing_registration_rejects_bool_epoch_and_non_boolean_assertions():
         register_fencing_epoch(
             ledger, 8, quorum_available=1, epoch_authorized=True
         )
+
+
+
+def test_json_restart_preserves_operation_idempotency_and_fencing_epoch():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    operation = _operation()
+    assert advance_witness(
+        ledger, operation, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+
+    persisted = json.loads(json.dumps(snapshot_ledger(ledger)))
+    restarted = restore_ledger(persisted)
+
+    assert restarted.current == _TARGET
+    assert restarted.fencing_epoch == 7
+    assert advance_witness(
+        restarted, operation, quorum_available=True, receipt_authenticated=True
+    ) == "witness_already_committed"
+
+
+def test_restart_preserves_new_epoch_and_rejects_old_leader():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    assert register_fencing_epoch(
+        ledger, 8, quorum_available=True, epoch_authorized=True
+    ) == "fencing_epoch_registered"
+    restarted = restore_ledger(
+        json.loads(json.dumps(snapshot_ledger(ledger)))
+    )
+
+    assert advance_witness(
+        restarted,
+        _operation(fencing_epoch=7),
+        quorum_available=True,
+        receipt_authenticated=True,
+    ) == "fail_closed_stale_fencing_epoch"
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda value: value.update(schema_version=True),
+        lambda value: value.update(fencing_epoch=True),
+        lambda value: value.update(unknown_field="ignored"),
+        lambda value: value.update(operations=[]),
+    ],
+)
+def test_restore_rejects_malformed_snapshot_envelopes(mutate):
+    snapshot = snapshot_ledger(WitnessLedger(_GENESIS, fencing_epoch=7))
+    mutate(snapshot)
+    with pytest.raises(ValueError):
+        restore_ledger(snapshot)
+
+
+def test_restore_rejects_corrupt_operation_registry_entry():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    operation = _operation()
+    assert advance_witness(
+        ledger, operation, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    snapshot = snapshot_ledger(ledger)
+    snapshot["operations"]["op-1"]["target"]["revision"] = 99
+
+    with pytest.raises(ValueError, match="invalid witness snapshot operation"):
+        restore_ledger(snapshot)
