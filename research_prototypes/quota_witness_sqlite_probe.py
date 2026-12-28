@@ -137,14 +137,12 @@ def advance(
                 else "fail_closed_operation_id_conflict"
             )
         current = connection.execute(
-            "SELECT revision, fencing_epoch FROM witness_state WHERE singleton = 1"
+            "SELECT revision, digest, fencing_epoch FROM witness_state WHERE singleton = 1"
         ).fetchone()
-        if fencing_epoch != current[1]:
+        if fencing_epoch != current[2]:
             connection.rollback()
             return "fail_closed_stale_or_unregistered_fencing_epoch"
-        if expected_revision != current[0] or expected_digest != connection.execute(
-            "SELECT digest FROM witness_state WHERE singleton = 1"
-        ).fetchone()[0]:
+        if expected_revision != current[0] or expected_digest != current[1]:
             connection.rollback()
             return "fail_closed_stale_predecessor"
         connection.execute(
