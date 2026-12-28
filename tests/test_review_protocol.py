@@ -110,3 +110,25 @@ def test_invalid_inputs_are_rejected():
         build_record(1, SHA, 'MAYBE', 'agent-4', 'agent')
     with pytest.raises(ValueError):
         build_record(1, SHA, 'PASS', 'agent-4', 'robot')
+
+
+def test_cli_helper_prints_a_verifiable_record(capsys):
+    """The agent-facing entry point must emit a record that verifies."""
+    from ops.review.make_record import main
+
+    assert main(['--pr', '2792', '--head', SHA, '--verdict', 'PASS',
+                 '--reviewer', 'agent-4', '--gates', 'ci=PASS,lint=PASS']) == 0
+    out = capsys.readouterr().out
+    records = parse_records(out)
+    assert len(records) == 1
+    ok, reason = verify_record(records[0], pr_number=2792, head_sha=SHA)
+    assert ok, reason
+    assert records[0]['gates'] == {'ci': 'PASS', 'lint': 'PASS'}
+
+
+def test_cli_helper_rejects_a_malformed_gate():
+    from ops.review.make_record import main
+
+    with pytest.raises(SystemExit):
+        main(['--pr', '1', '--head', SHA, '--verdict', 'PASS',
+              '--reviewer', 'agent-4', '--gates', 'ci'])
