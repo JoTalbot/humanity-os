@@ -36,8 +36,8 @@ def _process_worker(
     transactions: int,
     hold_ms: float,
     seed: int,
-    barrier: multiprocessing.synchronize.Barrier,
-    results: multiprocessing.queues.Queue,
+    barrier,
+    results,
 ) -> None:
     """Worker entry point; every process owns its SQLite connection."""
     connection: sqlite3.Connection | None = None
