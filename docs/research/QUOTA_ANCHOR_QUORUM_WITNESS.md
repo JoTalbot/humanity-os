@@ -29,6 +29,7 @@ The in-memory acknowledgements are not signatures and do not prove identity.
 | One witness accepts, then writer loses response | Exact operation retry reuses its receipt | No second revision is created |
 | One witness accepts, but quorum is unavailable | Publication is not committed | Minority state is not treated as trusted |
 | A competing operation reaches a different majority | The stale operation cannot overwrite it | Two committed values cannot both obtain a majority |
+| Two publishers race from the same predecessor | At most one obtains a majority; a split minority remains unreadable | Concurrent CAS cannot certify two successors |
 | Only a minority can be read | Recovery stops | No local guess or fallback to genesis |
 | A read sees different states without a majority | Recovery stops | Split view is not silently resolved |
 
@@ -37,6 +38,14 @@ a majority on the remaining witnesses. The first operation then cannot later
 complete from its stale predecessor; its local prepare must be treated as
 conflicting evidence and recovery must fail closed. The caller must not infer
 commit from a timeout or a single witness acknowledgement.
+
+The concurrency regression releases two publishers from the same predecessor
+at one barrier. Per-witness locks may serialize one publisher ahead of the
+other, or the calls may interleave and leave a split minority. The only
+accepted outcomes are one majority-backed result or no readable majority;
+the model never promotes a minority to a committed anchor. The latter outcome
+is an availability loss requiring explicit operator reconciliation, not an
+automatic retry with a new operation identity.
 
 The model also exposes an idempotency-key boundary: if an operation ID was
 recorded only by an unavailable minority, the other majority can still accept
