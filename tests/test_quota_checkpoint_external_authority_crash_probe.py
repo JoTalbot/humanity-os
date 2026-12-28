@@ -55,7 +55,10 @@ if boundary == "rollback_after_cas":
     prepare_local()
     advance_authority()
     # Model restoring an older local backup after the authority has advanced.
-    local.execute("UPDATE checkpoint SET sequence = 0, cursor = 'cursor-0', operation_id = NULL")
+    local.execute(
+        "UPDATE checkpoint SET sequence = 0, cursor = 'cursor-0', "
+        "operation_id = NULL"
+    )
     local.commit()
     os._exit(71)
 raise AssertionError(boundary)
@@ -65,7 +68,8 @@ raise AssertionError(boundary)
 def _initialize(local_path, authority_path):
     with sqlite3.connect(local_path) as connection:
         connection.execute(
-            "CREATE TABLE checkpoint (sequence INTEGER, cursor TEXT, operation_id TEXT)"
+            "CREATE TABLE checkpoint "
+            "(sequence INTEGER, cursor TEXT, operation_id TEXT)"
         )
         connection.execute(
             "INSERT INTO checkpoint VALUES (0, 'cursor-0', NULL)"
@@ -89,6 +93,23 @@ def _read_state(local_path, authority_path):
             "SELECT sequence, digest, receipt FROM anchor"
         ).fetchone()
     return local, authority
+
+
+def _classify_recovery(local, authority):
+    if local[0] == 0 and authority[0] == 0:
+        return "retry_page_verification"
+    if local[0] > authority[0] and local[2]:
+        return "retry_same_anchor_cas"
+    if (
+        local[0] == authority[0]
+        and authority[0] > 0
+        and local[2] == authority[2]
+        and authority[2]
+    ):
+        return "verify_receipt_and_complete"
+    if authority[0] > local[0]:
+        return "fail_closed_anchor_ahead"
+    return "fail_closed_conflict"
 
 
 @pytest.mark.parametrize(
@@ -122,7 +143,7 @@ def _read_state(local_path, authority_path):
             "rollback_after_cas",
             (0, "cursor-0", None),
             (10, "a" * 64, "publish-10"),
-            "fail_closed_possible_backup_rollback",
+            "fail_closed_anchor_ahead",
         ),
     ],
 )
@@ -152,14 +173,4 @@ def test_two_store_crash_boundaries_are_not_atomic(
     local, authority = _read_state(local_path, authority_path)
     assert local == expected_local
     assert authority == expected_authority
-
-    # The recovery label is deliberately explicit in the case matrix: the
-    # probe records states, while production recovery must independently
-    # authenticate the authority and validate the local intent/receipt.
-    assert recovery in {
-        "retry_page_verification",
-        "retry_same_anchor_cas",
-        "verify_receipt_and_complete",
-        "fail_closed_anchor_ahead",
-        "fail_closed_possible_backup_rollback",
-    }
+    assert _classify_recovery(local, authority) == recovery
