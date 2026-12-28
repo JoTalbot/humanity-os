@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import multiprocessing
 import sqlite3
 from pathlib import Path
 
@@ -17,6 +18,11 @@ def _database(path: Path, value: str) -> None:
         connection.execute("CREATE TABLE IF NOT EXISTS item (value TEXT NOT NULL)")
         connection.execute("DELETE FROM item")
         connection.execute("INSERT INTO item VALUES (?)", (value,))
+
+
+def _publish_after_barrier(source: str, store: str, barrier: object) -> None:
+    barrier.wait(timeout=15)
+    publish_generation(source, store)
 
 
 def _value(directory: Path) -> str:
@@ -78,13 +84,46 @@ def test_manifest_rejects_path_traversal_and_digest_tampering(tmp_path: Path) ->
 
     manifest["generation"] = "../outside.sqlite"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(ValueError, match="invalid_generation_name"):
-        with open_published_snapshot(store):
-            pass
+    with pytest.raises(ValueError, match="invalid_generation_name"), open_published_snapshot(
+        store
+    ):
+        pass
 
     manifest["generation"] = generation.name
     manifest["sha256"] = "0" * 64
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(ValueError, match="digest_mismatch"):
-        with open_published_snapshot(store):
-            pass
+    with pytest.raises(ValueError, match="digest_mismatch"), open_published_snapshot(
+        store
+    ):
+        pass
+
+
+def test_concurrent_process_publishers_leave_a_valid_current_generation(
+    tmp_path: Path,
+) -> None:
+    context = multiprocessing.get_context("spawn")
+    store = tmp_path / "backups"
+    sources = [tmp_path / "writer-a.sqlite", tmp_path / "writer-b.sqlite"]
+    _database(sources[0], "writer-a")
+    _database(sources[1], "writer-b")
+    barrier = context.Barrier(2)
+    processes = [
+        context.Process(
+            target=_publish_after_barrier,
+            args=(str(source), str(store), barrier),
+        )
+        for source in sources
+    ]
+
+    for process in processes:
+        process.start()
+    for process in processes:
+        process.join(timeout=30)
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+            pytest.fail("concurrent publisher process timed out")
+
+    assert [process.exitcode for process in processes] == [0, 0]
+    assert _value(store) in {"writer-a", "writer-b"}
+    assert len(list(store.glob("generation-*.sqlite"))) == 2
