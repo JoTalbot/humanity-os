@@ -640,3 +640,27 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
     assert "Multi-chunk astral-Unicode reconstruction changed the exact UTF-8 bytes." in browser_audit
     assert "Conflicting overlapping chunks emitted a download." in browser_audit
     assert "A hash mismatch emitted a download." in browser_audit
+
+
+
+def test_document_search_and_context_ignore_stale_workspace_responses(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    browser_audit = (
+        Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs"
+    ).read_text(encoding="utf-8")
+
+    assert "let documentSearchLoadGeneration=0;let documentContextLoadGeneration=0;" in script
+    assert "function invalidateDocumentSearches()" in script
+    assert "documentSearchLoadGeneration+=1;documentContextLoadGeneration+=1;" in script
+    assert "authSessionGeneration===sessionGeneration" in script
+    assert "workspaceSelectionEpoch===workspaceEpoch" in script
+    assert 'if(!isCurrent())return;' in script
+    assert 'if(isCurrent())notify(error.message,true);' in script
+    assert '$("#document-query").addEventListener("input",invalidateDocumentSearches);' in script
+    assert "async function verifyDocumentSearchWorkspaceInvalidation()" in browser_audit
+    assert "delayed private results cannot repopulate after sign-out" in browser_audit
+    assert "await verifyDocumentSearchWorkspaceInvalidation();" in browser_audit
