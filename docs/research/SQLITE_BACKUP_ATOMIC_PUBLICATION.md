@@ -21,9 +21,11 @@ Does writing a SQLite backup directly to its final pathname expose a partially w
 
 Failures before step 5 leave the prior destination untouched and remove staging artifacts. A failure at step 6 is materially different: the new pathname is already visible, but persistence of that directory entry across sudden power loss is uncertain. The prototype raises `PublicationDurabilityUncertain` rather than pretending the old destination is still present or attempting a risky rollback.
 
+The source/destination guard rejects identical resolved paths and existing aliases that refer to the same filesystem object (including hard links). This is a preflight guard, not a concurrency-safe exclusion: a hostile concurrent path replacement between the check and SQLite open remains outside the prototype's threat model.
+
 ## Test matrix
 
-`tests/test_sqlite_backup_publication.py` injects failures at the replace and post-replace directory-fsync boundaries, checks old/new destination visibility, verifies the published database, and rejects source/destination aliasing.
+`tests/test_sqlite_backup_publication.py` injects failures at the replace and post-replace directory-fsync boundaries, checks old/new destination visibility, verifies the published database, and rejects direct-path and hard-link source/destination aliases.
 
 Run:
 
@@ -40,6 +42,7 @@ pytest -q tests/test_sqlite_backup_publication.py
 - Existing processes with an already-open destination file descriptor may continue reading the old inode after replacement. This is expected POSIX behavior and requires an explicit reader coordination policy if consumers keep long-lived SQLite connections.
 - The prototype does not preserve destination ownership, ACLs, extended attributes, or mode bits; the staging file inherits secure `mkstemp` permissions. Production adoption would need an explicit metadata policy.
 - The tests inject Python exceptions; they do not emulate kernel panic, device-cache loss, filesystem journaling modes, or actual power interruption.
+- The alias check is not a defense against concurrent path mutation; production code would need directory/file-descriptor-relative operations and an explicit trusted-directory policy if that threat matters.
 - This is not a backup authenticity mechanism and does not cover external sidecar files or application-level restore semantics.
 
 ## Decision
