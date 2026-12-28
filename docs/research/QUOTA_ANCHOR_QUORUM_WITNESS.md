@@ -144,3 +144,21 @@ conservative behavior: the current majority remains readable, a mixed
 current/stale pair is not a quorum, and a write through that pair cannot
 silently heal or count the stale member. This is a fail-closed availability
 trade-off, not a complete re-enrollment implementation.
+
+
+## Loss of the committed majority
+
+If a committed revision was accepted by two of three witnesses and only the
+third, stale witness remains reachable, its older state is not a recovery
+authority. A read must fail because no exact state has a majority. A writer
+must not initialize a replacement history from that stale genesis or accept a
+new successor from the obsolete predecessor. When the original majority
+returns, it can still prove the committed tuple.
+
+If the original majority is permanently lost, this fixed-membership model
+cannot safely reconstruct the latest committed state from a minority. Recovery
+requires an independently retained authenticated commit record or an
+operator-approved disaster-recovery procedure that establishes a new trust
+epoch without pretending the old history was preserved. Otherwise remain
+unavailable. This model deliberately does not implement that exceptional
+trust-root replacement procedure.
