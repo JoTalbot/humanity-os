@@ -54,6 +54,15 @@ def run_case(mode: str) -> dict[str, Any]:
             writer.commit()
             while_pinned = _checkpoint(writer, mode, wal_path)
 
+            # Re-read through the same transaction: checkpointing must not
+            # silently advance or invalidate the reader's established snapshot.
+            pinned_value_after_checkpoint = reader.execute(
+                "SELECT value FROM payload"
+            ).fetchone()[0]
+            writer_visible_rows = int(
+                writer.execute("SELECT COUNT(*) FROM payload").fetchone()[0]
+            )
+
             reader.rollback()
             reader.close()
             reader = None
@@ -62,6 +71,8 @@ def run_case(mode: str) -> dict[str, Any]:
                 "mode": mode,
                 "sqlite_version": sqlite3.sqlite_version,
                 "pinned_snapshot_value": pinned_value,
+                "pinned_snapshot_value_after_checkpoint": pinned_value_after_checkpoint,
+                "writer_visible_rows": writer_visible_rows,
                 "while_reader_pinned": while_pinned,
                 "after_reader_release": after_release,
             }
