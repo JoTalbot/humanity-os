@@ -28,7 +28,13 @@ def publish_backup(source_path: str | Path, destination_path: str | Path) -> Non
     parent = destination.parent
     if not parent.is_dir():
         raise FileNotFoundError(parent)
-    if source.resolve() == destination.resolve():
+    same_path = source.resolve() == destination.resolve()
+    same_inode = (
+        source.exists()
+        and destination.exists()
+        and os.path.samefile(source, destination)
+    )
+    if same_path or same_inode:
         raise ValueError("source_and_destination_must_differ")
 
     descriptor, staging_name = tempfile.mkstemp(
