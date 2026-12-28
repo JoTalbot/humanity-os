@@ -66,7 +66,9 @@ def test_anchor_cannot_prepare_a_second_operation_while_one_is_pending():
     prepared = prepare(anchor, base, target, "op-4", expected_revision=0)
 
     with pytest.raises(StaleRecoveryError, match="pending"):
-        prepare(prepared, base, target, "op-5", expected_revision=prepared.revision)
+        prepare(
+            prepared, base, target, "op-5", expected_revision=prepared.revision
+        )
 
 
 def test_finalize_refuses_to_advance_anchor_before_target_is_durable():
@@ -104,7 +106,6 @@ def test_lost_ack_after_commit_can_be_recovered_idempotently():
 
     with pytest.raises(StaleRecoveryError):
         committed_receipt(committed, "unknown-op")
-
 
 
 def test_stale_concurrent_writer_loses_anchor_compare_and_swap():
