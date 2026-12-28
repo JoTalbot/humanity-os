@@ -30,6 +30,7 @@ def run_probe(*, batches: int = 6, rows_per_batch: int = 32) -> dict[str, object
 
         wal_path = Path(f"{database}-wal")
         wal_sizes: list[int] = []
+        checkpoint_progress: list[dict[str, int]] = []
         for _ in range(batches):
             writer.executemany(
                 "INSERT INTO payload VALUES (?)",
@@ -37,6 +38,16 @@ def run_probe(*, batches: int = 6, rows_per_batch: int = 32) -> dict[str, object
             )
             writer.commit()
             wal_sizes.append(os.path.getsize(wal_path) if wal_path.exists() else 0)
+            busy, log_frames, checkpointed_frames = writer.execute(
+                "PRAGMA wal_checkpoint(PASSIVE)"
+            ).fetchone()
+            checkpoint_progress.append(
+                {
+                    "busy": busy,
+                    "log_frames": log_frames,
+                    "checkpointed_frames": checkpointed_frames,
+                }
+            )
 
         reader_autocheckpoint_pages = reader.execute(
             "PRAGMA wal_autocheckpoint"
@@ -52,6 +63,7 @@ def run_probe(*, batches: int = 6, rows_per_batch: int = 32) -> dict[str, object
             "reader_autocheckpoint_pages": reader_autocheckpoint_pages,
             "reader_pinned_during_writes": True,
             "wal_bytes_after_each_batch": wal_sizes,
+            "passive_checkpoint_after_each_batch_while_reader_pinned": checkpoint_progress,
             "wal_checkpoint_after_reader_release": {
                 "busy": checkpoint[0],
                 "log_frames": checkpoint[1],
