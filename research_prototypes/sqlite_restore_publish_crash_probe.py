@@ -110,19 +110,20 @@ def run_case(crash_point: str | None) -> dict[str, str | int | bool]:
             integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
         finally:
             connection.close()
+        expected_generation = (
+            "new-generation"
+            if crash_point in ("after_replace", None)
+            else "old-generation"
+        )
         return {
             "crash_point": crash_point or "none",
             "exit_code": completed.returncode,
             "expected_exit_code": expected_code,
             "marker": marker,
             "integrity": integrity,
-            "expected_generation": (
-                "new-generation"
-                if crash_point in ("after_replace", None)
-                else "old-generation"
-            ),
+            "expected_generation": expected_generation,
             "passed": completed.returncode == expected_code
-            and marker == ("new-generation" if crash_point == "after_replace" or crash_point is None else "old-generation")
+            and marker == expected_generation
             and integrity == "ok",
         }
 
@@ -133,7 +134,9 @@ def run_matrix() -> list[dict[str, str | int | bool]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--worker", nargs=3, metavar=("TARGET", "STAGED", "CRASH_POINT"))
+    parser.add_argument(
+        "--worker", nargs=3, metavar=("TARGET", "STAGED", "CRASH_POINT")
+    )
     args = parser.parse_args()
     if args.worker:
         target, staged, point = args.worker
