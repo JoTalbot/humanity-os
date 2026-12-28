@@ -203,15 +203,18 @@ def test_certificate_rejects_duplicate_or_unknown_witness_ids():
             certificate.acknowledgements[0],
         ),
         certificate.authority_id,
+        certificate.configuration_digest,
     )
     unknown_ack = certificate.acknowledgements[0].__class__(
-        "outsider", "publish-1", certificate.snapshot, cluster.authority_id
+        "outsider", "publish-1", certificate.snapshot, cluster.authority_id,
+        cluster.configuration_digest
     )
     unknown = certificate.__class__(
         certificate.operation_id,
         certificate.snapshot,
         (unknown_ack, certificate.acknowledgements[1]),
         certificate.authority_id,
+        certificate.configuration_digest,
     )
 
     assert not cluster.verify_certificate(duplicate)
@@ -419,7 +422,8 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
 
     def malformed_certificate(operation_id, snapshot, acknowledgements):
         return QuorumCertificate(
-            operation_id, snapshot, acknowledgements, cluster.authority_id
+            operation_id, snapshot, acknowledgements, cluster.authority_id,
+            cluster.configuration_digest,
         )
 
     if malformed == "ack_type":
@@ -428,7 +432,8 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
         )
     elif malformed == "unhashable_witness_id":
         forged_shape = WitnessAck(
-            [], "publish-1", valid.snapshot, cluster.authority_id
+            [], "publish-1", valid.snapshot, cluster.authority_id,
+            cluster.configuration_digest,
         )
         candidate = malformed_certificate(
             valid.operation_id, valid.snapshot, (forged_shape, second)
@@ -444,8 +449,14 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
             None,
             valid.snapshot,
             (
-                WitnessAck("w1", "", valid.snapshot, cluster.authority_id),
-                WitnessAck("w2", "", valid.snapshot, cluster.authority_id),
+                WitnessAck(
+                    "w1", "", valid.snapshot, cluster.authority_id,
+                    cluster.configuration_digest,
+                ),
+                WitnessAck(
+                    "w2", "", valid.snapshot, cluster.authority_id,
+                    cluster.configuration_digest,
+                ),
             ),
         )
     elif malformed == "revision_exceeds_sequence":
@@ -454,8 +465,14 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
             "publish-1",
             impossible,
             (
-                WitnessAck("w1", "publish-1", impossible, cluster.authority_id),
-                WitnessAck("w2", "publish-1", impossible, cluster.authority_id),
+                WitnessAck(
+                    "w1", "publish-1", impossible, cluster.authority_id,
+                    cluster.configuration_digest,
+                ),
+                WitnessAck(
+                    "w2", "publish-1", impossible, cluster.authority_id,
+                    cluster.configuration_digest,
+                ),
             ),
         )
     else:
@@ -464,8 +481,14 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
             valid.operation_id,
             invalid_snapshot,
             (
-                WitnessAck("w1", "publish-1", invalid_snapshot, cluster.authority_id),
-                WitnessAck("w2", "publish-1", invalid_snapshot, cluster.authority_id),
+                WitnessAck(
+                    "w1", "publish-1", invalid_snapshot, cluster.authority_id,
+                    cluster.configuration_digest,
+                ),
+                WitnessAck(
+                    "w2", "publish-1", invalid_snapshot, cluster.authority_id,
+                    cluster.configuration_digest,
+                ),
             ),
         )
 
@@ -533,3 +556,37 @@ def test_authority_id_is_required_for_every_quorum_domain():
 def test_authority_id_must_be_non_empty():
     with pytest.raises(ValueError, match="authority id"):
         QuorumAnchor(WITNESSES, authority_id="")
+
+
+def test_certificate_cannot_be_replayed_across_membership_configurations():
+    source = QuorumAnchor(("w1", "w2", "w3"), authority_id="shared-authority")
+    other = QuorumAnchor(("w1", "w2", "w4"), authority_id="shared-authority")
+
+    certificate = source.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2"),
+    )
+
+    # The same two witness names and same authority ID are not enough:
+    # the certificate must be scoped to the complete configured membership.
+    assert source.verify_certificate(certificate)
+    assert not other.verify_certificate(certificate)
+
+
+def test_configuration_digest_is_independent_of_member_order():
+    source = QuorumAnchor(("w1", "w2", "w3"), authority_id="shared-authority")
+    reordered = QuorumAnchor(("w3", "w1", "w2"), authority_id="shared-authority")
+
+    certificate = source.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2"),
+    )
+
+    assert source.configuration_digest == reordered.configuration_digest
+    assert reordered.verify_certificate(certificate)
