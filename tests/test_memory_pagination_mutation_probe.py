@@ -66,3 +66,29 @@ def test_memory_keyset_page_can_repeat_seen_item_moved_behind(tmp_path):
         item["id"] for item in second_page["items"] + third_page["items"]
     }
     assert identifiers["first"] in later_ids
+
+
+def test_memory_restore_during_traversal_can_hide_newly_active_row(tmp_path):
+    store, identifiers, base = _seed_memories(tmp_path)
+    # Keep the row's original ordering value while excluding it from the filter.
+    with store._connect() as connection:
+        connection.execute(
+            "UPDATE memory_items SET status = 'archived' WHERE id = ?",
+            (identifiers["last"],),
+        )
+
+    first_page = store.list_memories_page(status="active", limit=1)
+    assert [item["id"] for item in first_page["items"]] == [identifiers["first"]]
+
+    # The public restore operation changes both filter membership and updated_at.
+    restored = store.set_archived(identifiers["last"], archived=False)
+    assert restored is not None
+    assert restored["status"] == "active"
+    assert datetime.fromisoformat(restored["updated_at"]) > base
+
+    second_page = store.list_memories_page(
+        status="active", limit=10, cursor=first_page["next_cursor"]
+    )
+    returned = {item["id"] for item in second_page["items"]}
+    assert identifiers["middle"] in returned
+    assert identifiers["last"] not in returned
