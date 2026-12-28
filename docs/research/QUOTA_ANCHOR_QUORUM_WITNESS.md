@@ -320,3 +320,22 @@ research prototype remains fixed-membership and crash-fault-only.
 ### Certificate-shape validation boundary
 
 The model-level certificate verifier rejects malformed containers and acknowledgement records with False rather than leaking structural exceptions. It validates the operation identifier, immutable acknowledgement tuple, snapshot domain, witness identity membership, acknowledgement binding, and uniqueness before accepting a strict-majority shape. This remains structural consistency only: a caller able to construct model objects can still forge acknowledgements. Production must authenticate witness identity and acknowledgement bytes through the independent authority; this in-memory verifier is not a signature or Byzantine-proof check.
+
+
+## Historical idempotency receipts versus the current head
+
+An exact retry of an operation ID returns the original per-witness acknowledgements
+and therefore the original quorum certificate, even if later operations have
+advanced the committed head. This is intentional idempotency: the retry proves
+that the original operation was accepted; it does not assert that its snapshot
+is still current. The certificate verifier checks quorum shape and binding, not
+freshness against the live head. Callers must perform a fresh committed read
+before using a retried certificate as the current checkpoint position. The
+regression `test_retry_of_historical_operation_returns_receipt_not_current_head`
+pins this distinction by retrying revision 1 after revision 2 has committed.
+
+A production adapter should expose historical operation status separately from
+current-head reads (or make the result type explicitly identify a historical
+receipt), so a successful idempotent retry cannot be mistaken for a current
+anchor read. The model remains research-only and does not implement that API
+separation.
