@@ -81,6 +81,31 @@ def test_directory_fsync_failure_reports_visible_but_uncertain_result(
         assert connection.execute("SELECT value FROM item").fetchone() == ("new",)
 
 
+def test_foreign_key_check_failure_preserves_destination_and_cleans_staging(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source.sqlite"
+    destination = tmp_path / "backup.sqlite"
+    with sqlite3.connect(source) as connection:
+        connection.execute("CREATE TABLE parent (id INTEGER PRIMARY KEY)")
+        connection.execute(
+            "CREATE TABLE child (parent_id INTEGER REFERENCES parent(id))"
+        )
+        # Simulate a legacy/corrupt file written while FK enforcement was disabled.
+        connection.execute("INSERT INTO child VALUES (404)")
+    _database(destination, "known-good")
+
+    with pytest.raises(sqlite3.DatabaseError, match="backup_foreign_key_check_failed"):
+        publish_backup(source, destination)
+
+    with sqlite3.connect(destination) as connection:
+        assert connection.execute("SELECT value FROM item").fetchone() == (
+            "known-good",
+        )
+    assert not list(tmp_path.glob(".backup.sqlite.*.staging"))
+    assert not list(tmp_path.glob(".backup.sqlite.*.staging-*"))
+
+
 def test_source_and_destination_must_differ(tmp_path: Path) -> None:
     source = tmp_path / "source.sqlite"
     _database(source, "same")
@@ -120,6 +145,7 @@ def test_symlink_alias_is_rejected(tmp_path: Path) -> None:
     assert destination.is_symlink()
     with sqlite3.connect(source) as connection:
         assert connection.execute("SELECT value FROM item").fetchone() == ("same",)
+
 
 def test_missing_source_does_not_publish_empty_database(tmp_path: Path) -> None:
     source = tmp_path / "missing.sqlite"
