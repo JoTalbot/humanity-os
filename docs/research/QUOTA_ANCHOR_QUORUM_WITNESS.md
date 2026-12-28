@@ -463,3 +463,22 @@ epoch activation. Production needs a durable independent monotonic registry,
 authenticated quorum evidence, crash-recoverable registration receipts,
 atomic admission fencing, and an explicit recovery policy for a committed
 authorization whose activation acknowledgment was lost.
+
+
+
+## Rollover registry authority-domain binding
+
+The epoch registry is now explicitly constructed with a non-empty authority ID.
+Activation checks that the supplied previous quorum belongs to that same
+authority before looking up an idempotency receipt. This ordering preserves
+exact retry behavior for an already activated transition while preventing a
+valid authorization from one authority from being replayed into another
+authority's registry merely because both currently report the same numeric
+epoch. The regression verifies that a cross-authority attempt leaves the
+registry epoch unchanged and that omission/empty identity is rejected.
+
+The authority ID is a registry namespace and domain-separation input, not
+authentication. A production registry must bind this identity to an
+authenticated immutable authority record and protect its own epoch/receipt
+state against rollback. Membership reconfiguration remains a separate
+protocol; this check does not authorize arbitrary witness-set changes.
