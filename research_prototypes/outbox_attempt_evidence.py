@@ -88,12 +88,23 @@ def verify_attempt_chain(
     expected_operation_id: str,
     expected_idempotency_key: str,
     expected_scope_fingerprint: str,
+    expected_attempt_count: int,
+    expected_chain_head: str,
 ) -> Verification:
     """Fail closed on missing, reordered, altered, or cross-scope evidence."""
     if not isinstance(records, tuple) or not records:
         return Verification(False, "attempt_chain_missing")
     if not isinstance(signing_key, bytes) or not signing_key:
         return Verification(False, "verification_key_missing")
+    if (
+        not isinstance(expected_attempt_count, int)
+        or isinstance(expected_attempt_count, bool)
+        or expected_attempt_count < 1
+        or len(records) != expected_attempt_count
+    ):
+        return Verification(False, "attempt_count_mismatch")
+    if not isinstance(expected_chain_head, str) or not expected_chain_head:
+        return Verification(False, "chain_head_missing")
 
     previous_digest = ""
     digests: list[str] = []
@@ -139,6 +150,8 @@ def verify_attempt_chain(
         previous_digest = _digest(record)
         digests.append(previous_digest)
 
+    if not hmac.compare_digest(previous_digest, expected_chain_head):
+        return Verification(False, "chain_head_mismatch", tuple(digests))
     return Verification(True, "verified", tuple(digests))
 
 
@@ -161,6 +174,8 @@ def main() -> None:
         expected_operation_id="probe-operation",
         expected_idempotency_key="probe-key",
         expected_scope_fingerprint="probe-scope",
+        expected_attempt_count=1,
+        expected_chain_head=_digest(first),
     )
     assert result.valid
     print("PASS: authenticated attempt evidence chain")
