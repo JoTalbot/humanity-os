@@ -236,3 +236,65 @@ the three-store protocol has the same rollback impossibility as the earlier
 two-store model. A production design must document the independent failure
 domain, restore procedure, quorum/failover behavior, key rotation, receipt
 retention, and a tested response to witness unavailability or loss.
+
+
+## Witness quorum, fencing, and failover requirements
+
+The witness API must expose a linearizable conditional operation, not a
+read-then-write sequence assembled by clients. Otherwise two authority
+failovers can both observe predecessor n and independently publish competing
+successors. The witness must serialize compare-and-advance at its own trust
+boundary and durably bind each accepted transition to one unique operation
+receipt.
+
+A production contract should require:
+
+- **Linearizable CAS:** accept only when the stored predecessor tuple exactly
+  equals the caller's expected tuple. The witness assigns or verifies a
+  strictly increasing witness revision and rejects skipped, stale, or
+  conflicting transitions.
+- **Receipt authentication:** verify a cryptographic signature or
+  authenticated channel identity for the authority receipt. The receipt binds
+  authority identity/key epoch, operation ID, expected predecessor, target
+  tuple, and authority revision. A caller-supplied receipt string is only an
+  identifier, not proof.
+- **Idempotency:** the same operation ID and byte-for-byte equivalent signed
+  receipt return the original witness result. Reuse with a different target,
+  predecessor, authority epoch, or receipt is a conflict.
+- **Fencing:** each authority leader/failover epoch has a fencing token
+  protected by the witness. Once a newer epoch is accepted, a stale former
+  leader cannot advance the witness, even if it can still reach a replica.
+- **Quorum durability:** a successful witness response is issued only after
+  the record is committed to the configured durable quorum. Acknowledgement
+  from one potentially stale replica is insufficient. The documented failure
+  model must state what happens under partitions and loss of quorum.
+- **Failover continuity:** promotion of a replica requires proof that it has
+  the highest committed witness revision, or reconciliation against an
+  independent quorum/ledger. If the highest revision cannot be established,
+  the service remains unavailable for writes rather than electing a possibly
+  stale replica.
+- **Key rotation and revocation:** authority key epochs and revocation state
+  are themselves monotonic witness metadata. Recovery must not accept an old
+  key merely because a backup predates its revocation.
+- **Restore and rebuild:** restoring witness storage must verify the highest
+  accepted revision against a separately protected recovery record or
+  quorum. A restored snapshot alone cannot attest to its own freshness.
+
+### Partition and failover decision table
+
+| Condition | Witness write behavior | Recovery behavior |
+| --- | --- | --- |
+| Quorum available, expected predecessor current, receipt valid | Commit CAS and return durable receipt | Continue to local finalization |
+| Quorum unavailable or partitioned | Reject/timeout; do not acknowledge success | Preserve prepare intent and retry same operation after quorum recovery |
+| Two leaders present with different fencing epochs | Accept only the current fenced epoch | Reject stale leader; surface split-brain incident |
+| Promoted replica cannot prove highest committed revision | Keep writes unavailable | Reconcile from independent quorum/recovery evidence |
+| Duplicate operation and identical receipt | Return original committed result | Complete idempotently |
+| Duplicate operation ID with altered receipt/target | Reject as conflict | Fail closed and retain incident evidence |
+| Authority signing key revoked or epoch stale | Reject receipt | Require key-state reconciliation; never bypass revocation |
+
+This contract makes availability subordinate to integrity during uncertain
+failover. A design that permits writes from a stale replica to preserve
+availability can create two accepted histories and defeats the monotonic
+witness guarantee. The pure Python prototype remains only a tuple
+classification function: it does not simulate quorum consensus, fencing,
+signature verification, or crash-durable witness storage.
