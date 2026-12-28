@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import pathlib
 import sqlite3
 import tempfile
 import time
-import pathlib
 from typing import Any
 
 
