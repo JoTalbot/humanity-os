@@ -128,19 +128,29 @@ def _validate_operation_history(
     operations: dict[str, tuple[WitnessRecord, WitnessRecord, str, int]],
 ) -> None:
     """Require the retained operation registry to form one complete chain."""
-    by_revision: dict[int, tuple[WitnessRecord, WitnessRecord]] = {}
+    by_revision: dict[int, tuple[WitnessRecord, WitnessRecord, int]] = {}
     for fingerprint in operations.values():
-        expected, target, _, _ = fingerprint
-        if target.revision in by_revision:
+        expected, target, _, fencing_epoch = fingerprint
+        if (
+            type(fencing_epoch) is not int
+            or fencing_epoch < 0
+            or target.revision in by_revision
+        ):
             raise ValueError("invalid witness operation history")
-        by_revision[target.revision] = (expected, target)
+        by_revision[target.revision] = (expected, target, fencing_epoch)
 
     predecessor = WitnessRecord(0, 0, "0" * 64, "genesis")
+    previous_fencing_epoch = 0
     for revision in sorted(by_revision):
-        expected, target = by_revision[revision]
-        if revision != predecessor.revision + 1 or expected != predecessor:
+        expected, target, fencing_epoch = by_revision[revision]
+        if (
+            revision != predecessor.revision + 1
+            or expected != predecessor
+            or fencing_epoch < previous_fencing_epoch
+        ):
             raise ValueError("invalid witness operation history")
         predecessor = target
+        previous_fencing_epoch = fencing_epoch
 
     if predecessor != current:
         raise ValueError("invalid witness operation history")
