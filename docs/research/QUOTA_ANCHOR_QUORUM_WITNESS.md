@@ -257,3 +257,62 @@ that rejected selectors do not mutate witness state.
 
 This is input-boundary hardening for the in-memory research model only; it does
 not change the authentication or distributed-consensus limitations above.
+
+## Membership reconfiguration and quorum intersection (design-only)
+
+The executable model has a fixed witness set. Replacing that set by editing a
+configuration file is unsafe: two independently formed majorities need not
+intersect when the old and new configurations differ. Even when each
+configuration uses a strict majority internally, a write accepted by the old
+set may be invisible to a disjoint majority of the new set.
+
+A production reconfiguration protocol must make the configuration transition
+itself part of the replicated, authenticated log. A conservative joint-consensus
+contract is:
+
+1. Identify the exact old configuration digest and the complete proposed new
+   configuration (member IDs, public-key fingerprints, key epochs, quorum
+   rule, and trust epoch).
+2. Commit a joint-configuration entry only after it is acknowledged by a
+   strict majority of the old configuration **and** a strict majority of the
+   new configuration. Acknowledgements must bind the same entry digest and
+   predecessor; counts from different entries cannot be combined.
+3. While the joint entry is active, require both old and new majorities for
+   subsequent commits. Do not allow a new-only majority to publish while an
+   old-only majority can still accept writes.
+4. Commit a final new-configuration entry under the joint rule. Only after
+   that entry is durably certified may the old configuration be retired and
+   new-only quorum rules become active.
+5. Fence removed members and old leader epochs before admitting writes under
+   the final configuration. Rejoining members must prove installation of the
+   committed configuration and log prefix; they cannot vote based on stale
+   local state.
+
+This contract prevents a configuration edit from silently creating two
+independent write authorities, but it is not an implementation. The actual
+consensus protocol must define leader election, log matching, commit-index
+rules, persistence ordering, retries, and recovery after a crash at every
+configuration boundary. The adapter must authenticate member identities and
+configuration digests; a model-level acknowledgement count is not proof.
+
+Minimum adversarial acceptance matrix for a future implementation:
+
+- old-only quorum attempts a write after joint configuration begins: reject;
+- new-only quorum attempts a write before final configuration commits: reject;
+- old and new majorities acknowledge different entry digests: reject;
+- duplicate member IDs or key fingerprints across an invalid configuration:
+  reject before mutation;
+- crash after joint entry is accepted by one configuration but not the other:
+  recover the prior committed configuration, never infer joint commit;
+- crash after joint commit but before final commit: continue requiring both
+  majorities;
+- removed member or old-epoch leader attempts a post-transition write: reject;
+- stale member returns after retirement: quarantine until authenticated
+  snapshot/log catch-up and explicit admission;
+- replay a valid certificate against a different configuration digest:
+  reject, even if the sequence and checkpoint digest match.
+
+For configurations with weighted voting, dynamic quorum sizes, or Byzantine
+fault assumptions, the simple strict-majority rule above is insufficient;
+the protocol needs a separately reviewed quorum-intersection proof. This
+research prototype remains fixed-membership and crash-fault-only.
