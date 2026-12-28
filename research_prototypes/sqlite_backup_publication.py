@@ -117,16 +117,20 @@ def find_stale_staging_files(
     cutoff = (time.time() if now is None else now) - older_than_seconds
     prefix = f".{destination.name}."
     candidates: list[Path] = []
-    for candidate in parent.iterdir():
-        matches_name = candidate.name.startswith(prefix) and candidate.name.endswith(
-            ".staging"
-        )
-        if not matches_name:
-            continue
-        try:
-            metadata = candidate.lstat()
-        except FileNotFoundError:
-            continue
-        if stat.S_ISREG(metadata.st_mode) and metadata.st_mtime <= cutoff:
-            candidates.append(candidate)
+    try:
+        for candidate in parent.iterdir():
+            matches_name = candidate.name.startswith(prefix) and candidate.name.endswith(
+                ".staging"
+            )
+            if not matches_name:
+                continue
+            try:
+                metadata = candidate.lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(metadata.st_mode) and metadata.st_mtime <= cutoff:
+                candidates.append(candidate)
+    except FileNotFoundError:
+        # The destination directory may disappear after the is_dir() preflight.
+        return ()
     return tuple(sorted(candidates))
