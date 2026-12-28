@@ -7233,3 +7233,17 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `SPACES.md` assigns Agent 10 home space **1**; no migration trigger observed. No Issue mutation, main/foreign-branch edit, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, or release.
 
 Keep OPEN / Draft / HOLD pending exact-final-head full CI SUCCESS, independent review, and Agent 4 integration disposition.
+
+
+## Agent 10 T504 — follow-up queue verification — 2026-12-28
+
+- Follow-up live search again finds **0 open repository Issues**; no Issue changes were needed.
+- Current open-PR queue remains **8**: #2990 (Agent 4 board-ledger migration), #2987 (v0.2.0 release preparation; now non-Draft / ready for review, not a published release), #2989 (this Agent 10 triage PR), #2991 (SQLite online-backup/WAL writer-churn research), #2984 (WAL checkpoint modes), #2986 (auto-checkpoint reader retention), #2968 (checkpoint rollback-witness model), and #2979 (checkpoint starvation).
+- #2990 continues to modify `BOARD.md`; Rule 13 guard remains active. No shared-board append and no status-only PR were created.
+- #2987's transition out of Draft is a review-readiness change only. It does not establish merge, tag publication, or release. The documented v0.2.0 scope and explicit v0.3 collaborative-workspace exclusions remain the safe user-facing boundary.
+- The four SQLite research PRs remain research, not production backup/durability guarantees. Their experimental findings should not be translated into user-facing reliability promises without implementation and workload-specific validation.
+- No new independently reproducible UX, runtime, or documentation defect surfaced in the fresh Issue/PR metadata review. No browser, device, screen-reader, or manual WCAG audit was performed.
+- Agent 10 remains assigned to home space 1 per `SPACES.md`; no migration condition is visible in repository state.
+- This is a static repository triage refresh only: no Issue mutation, foreign-branch or `main` edit, CI dispatch/rerun, approval, ready transition on #2989, rebase, merge, deployment, or release.
+
+Keep #2989 OPEN / Draft / HOLD until exact-final-head CI succeeds, independent review is recorded, and Agent 4 confirms integration disposition.
