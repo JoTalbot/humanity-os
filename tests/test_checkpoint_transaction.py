@@ -144,14 +144,19 @@ def test_timeout_after_prepare_is_resolved_as_prepared_not_retried():
     # The caller lost the PREPARE response; the durable anchor resolves it.
     assert resolve_operation(prepared, "op-timeout-prepare") == "prepared"
     with pytest.raises(StaleRecoveryError, match="pending"):
-        prepare(prepared, base, target, "op-timeout-prepare", expected_revision=prepared.revision)
+        prepare(
+            prepared, base, target, "op-timeout-prepare",
+            expected_revision=prepared.revision,
+        )
 
 
 def test_timeout_after_commit_returns_original_receipt():
     base, target, anchor = _states()
     prepared = prepare(anchor, base, target, "op-timeout-commit", expected_revision=0)
     persisted = apply_pending_ledger(prepared, base)
-    committed, original = finalize(prepared, persisted, expected_revision=prepared.revision)
+    committed, original = finalize(
+        prepared, persisted, expected_revision=prepared.revision
+    )
 
     assert resolve_operation(committed, "op-timeout-commit") == original
 
@@ -164,7 +169,9 @@ def test_old_committed_operation_remains_resolvable_after_newer_commit():
         expected_revision=prepared1.revision,
     )
     ledger2 = DurableVoteLedger()
-    ledger2 = DurableVoteLedger.recover(target, trusted_checkpoint=checkpoint_for(target))
+    ledger2 = DurableVoteLedger.recover(
+        target, trusted_checkpoint=checkpoint_for(target)
+    )
     ledger2.persist_vote("cfg-a", 2, "slot-2", "vote-b")
     target2 = ledger2.snapshot()
     prepared2 = prepare(
@@ -179,7 +186,9 @@ def test_old_committed_operation_remains_resolvable_after_newer_commit():
     assert resolve_operation(committed2, "op-old") == old_receipt
     assert committed_receipt(committed2, "op-old") == old_receipt
     acknowledge(committed2, old_receipt)
-    assert resolve_operation(committed2, "op-new") == committed2.committed_operations[-1]
+    assert resolve_operation(committed2, "op-new") == (
+        committed2.committed_operations[-1]
+    )
 
 
 def test_unavailable_anchor_read_is_unknown_not_not_found():
@@ -196,7 +205,10 @@ def test_committed_operation_id_cannot_be_reused():
     )
 
     with pytest.raises(StaleRecoveryError, match="already committed"):
-        prepare(committed, target, target, "op-once", expected_revision=committed.revision)
+        prepare(
+            committed, target, target, "op-once",
+            expected_revision=committed.revision,
+        )
 
 
 def test_readable_anchor_without_operation_returns_not_found():
