@@ -577,6 +577,54 @@ def test_certificate_cannot_be_replayed_across_membership_configurations():
     assert not other.verify_certificate(certificate)
 
 
+def test_quorum_configuration_identity_and_membership_are_read_only():
+    cluster = QuorumAnchor(
+        WITNESSES, authority_id="research-cluster", trust_epoch=3
+    )
+    original = (
+        cluster.witness_ids,
+        cluster.quorum,
+        cluster.authority_id,
+        cluster.trust_epoch,
+        cluster.configuration_digest,
+    )
+
+    for name, value in zip(
+        (
+            "witness_ids",
+            "quorum",
+            "authority_id",
+            "trust_epoch",
+            "configuration_digest",
+        ),
+        (
+            ("attacker",),
+            1,
+            "attacker-authority",
+            0,
+            "f" * 64,
+        ),
+    ):
+        with pytest.raises(AttributeError):
+            setattr(cluster, name, value)
+
+    assert (
+        cluster.witness_ids,
+        cluster.quorum,
+        cluster.authority_id,
+        cluster.trust_epoch,
+        cluster.configuration_digest,
+    ) == original
+
+    certificate = cluster.advance(
+        operation_id="immutable-config",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+    assert cluster.verify_current_certificate(certificate)
+
+
 def test_configuration_digest_is_independent_of_member_order():
     source = QuorumAnchor(("w1", "w2", "w3"), authority_id="shared-authority", trust_epoch=0)
     reordered = QuorumAnchor(("w3", "w1", "w2"), authority_id="shared-authority", trust_epoch=0)
