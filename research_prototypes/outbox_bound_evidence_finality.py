@@ -139,6 +139,9 @@ def verify_chain(records: tuple[TimedAttempt, ...], *, signing_key: bytes,
                 return Verification(False, "attempt_bound_invalid")
         if record.transmitted_at_upper_epoch_seconds < record.transmitted_at_lower_epoch_seconds:
             return Verification(False, "attempt_time_interval_invalid")
+        if (index > 0 and record.transmitted_at_lower_epoch_seconds
+                < records[index - 1].transmitted_at_lower_epoch_seconds):
+            return Verification(False, "attempt_time_order_invalid")
         tag = hmac.new(signing_key, _payload(record), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(record.authenticator, tag):
             return Verification(False, "attempt_authentication_failed")
