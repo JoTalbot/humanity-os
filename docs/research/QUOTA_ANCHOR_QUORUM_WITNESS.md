@@ -884,3 +884,13 @@ linearizability, or provide independent anti-rollback durability. Its
 `ExternalWitness` lock and receipt map are test scaffolding, not a production
 witness implementation. Pytest/Ruff and exact-head CI must be run separately;
 no execution result is implied by adding these tests.
+
+
+A second hardening pass on the executable probe validates receipt structure at
+the registry boundary: the transition identity must agree with the embedded
+activation, and the witness revision must be a positive integer (with
+`bool` explicitly rejected despite Python's integer subclassing). Additional
+regressions cover malformed revision values, mismatched receipt identity, and
+a caller retry after the registry commit has already succeeded but its
+response was lost. These checks constrain the model's input boundary; they do
+not authenticate the receipt or prove that a remote witness actually issued it.
