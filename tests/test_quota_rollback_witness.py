@@ -64,7 +64,29 @@ def test_anchor_must_match_independent_witness(anchor, witness, expected):
     ],
 )
 def test_malformed_anchor_or_witness_fails_closed(record):
-    anchor = record if isinstance(record, DurableAnchor) else DurableAnchor(1, 1, _DIGEST_A, "op")
-    witness = record if isinstance(record, WitnessRecord) else WitnessRecord(1, 1, _DIGEST_A, "op")
+    anchor = (
+        record
+        if isinstance(record, DurableAnchor)
+        else DurableAnchor(1, 1, _DIGEST_A, "op")
+    )
+    witness = (
+        record
+        if isinstance(record, WitnessRecord)
+        else WitnessRecord(1, 1, _DIGEST_A, "op")
+    )
     with pytest.raises(ValueError, match="invalid|genesis"):
+        compare_anchor_to_witness(anchor, witness)
+
+
+@pytest.mark.parametrize(
+    ("anchor", "witness"),
+    [
+        (None, WitnessRecord(0, 0, "0" * 64, "genesis")),
+        (DurableAnchor(0, 0, "0" * 64, "genesis"), object()),
+        ({"sequence": 0}, WitnessRecord(0, 0, "0" * 64, "genesis")),
+        (DurableAnchor(0, 0, "0" * 64, "genesis"), None),
+    ],
+)
+def test_non_record_anchor_or_witness_fails_closed(anchor, witness):
+    with pytest.raises(ValueError, match="invalid checkpoint witness record"):
         compare_anchor_to_witness(anchor, witness)
