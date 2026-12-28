@@ -43,7 +43,7 @@ Environment: Python 3.13.5, SQLite 3.46.1, local temporary filesystem. With 240 
 - the content digest comparison and same-row-count payload-mutation regression were added in the follow-up; post-change execution is pending;
 - the WAL file still occupied 37,112 bytes after the passive checkpoint, illustrating why allocation size is not a direct measure of remaining checkpoint work.
 
-The original focused pytest module passed all 6 cases before the digest follow-up. The updated 8-case module has not yet been executed; Ruff is not available in the connector runtime. These are small synthetic observations, not performance conclusions.
+The original focused pytest module passed all 6 cases before the digest follow-up. The current module now includes additional payload, storage-class, UTF-8, insertion-order, identity-substitution, and multi-fetch-batch regressions; this expanded module has not yet been executed. Ruff is not available in the connector runtime. These are small synthetic observations, not performance conclusions.
 
 ## Interpretation
 
