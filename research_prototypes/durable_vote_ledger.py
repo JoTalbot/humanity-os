@@ -6,9 +6,9 @@ domain of the snapshot being checked.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,16 +127,25 @@ class DurableVoteLedger:
             or trusted_checkpoint.generation < 0
             or not isinstance(trusted_checkpoint.snapshot_digest, str)
             or len(trusted_checkpoint.snapshot_digest) != 64
-            or any(char not in "0123456789abcdef" for char in trusted_checkpoint.snapshot_digest)
+            or any(
+                char not in "0123456789abcdef"
+                for char in trusted_checkpoint.snapshot_digest
+            )
         ):
             raise ValueError("trusted_checkpoint is malformed")
         if not isinstance(snapshot, LedgerSnapshot):
             raise TypeError("snapshot must be a LedgerSnapshot")
         if type(snapshot.generation) is not int or snapshot.generation < 0:
             raise ValueError("snapshot contains an invalid generation")
-        if trusted_generation is not None and snapshot.generation < trusted_generation:
+        if (
+            trusted_generation is not None
+            and snapshot.generation < trusted_generation
+        ):
             raise StaleRecoveryError("snapshot predates trusted monotonic generation")
-        if trusted_checkpoint is not None and snapshot.generation != trusted_checkpoint.generation:
+        if (
+            trusted_checkpoint is not None
+            and snapshot.generation != trusted_checkpoint.generation
+        ):
             raise StaleRecoveryError("snapshot generation does not match trusted checkpoint")
         if not isinstance(snapshot.votes, tuple):
             raise TypeError("snapshot votes must be a tuple")
@@ -189,7 +198,10 @@ class DurableVoteLedger:
             raise ValueError("snapshot fencing epochs do not match persisted votes")
         if snapshot.generation != len(votes):
             raise ValueError("snapshot generation does not match its vote count")
-        if trusted_checkpoint is not None and _snapshot_digest(snapshot) != trusted_checkpoint.snapshot_digest:
+        if (
+            trusted_checkpoint is not None
+            and _snapshot_digest(snapshot) != trusted_checkpoint.snapshot_digest
+        ):
             raise StaleRecoveryError("snapshot contents do not match trusted checkpoint")
 
         ledger = cls()
@@ -206,5 +218,7 @@ def _snapshot_digest(snapshot: LedgerSnapshot) -> str:
         "votes": snapshot.votes,
         "high_water_epochs": snapshot.high_water_epochs,
     }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
