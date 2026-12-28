@@ -472,3 +472,59 @@ The first two non-zero terms follow by applying the ordinary intersection bound 
 Example: with n_A = n_B = 7, overlap m = 5, and joint thresholds q_A = q_B = 5, we get U = 9, k = 5, and L = max(0, 3, 3, 1) = 3. Under F = 2, at least one shared identity remains outside the fault/state-erasure budget. This is a stronger statement about two joint quorums (each satisfying both configurations) than the previous section's bound for one old-only certificate paired with one new-only certificate. Do not conflate these two certificate families.
 
 Bounded enumeration checked the proposed L against the exact minimum pairwise intersection over all joint-quorum subsets for all category sizes (old-only, overlap, new-only) with total universe size at most 8 and all valid positive q_A/q_B thresholds: 1,405 parameter cases, all equal, zero counterexamples. This supports the bound in the checked finite range but is not a general proof of tightness; safety relies only on the proved lower-bound direction. A production proof must additionally define joint-configuration activation, epoch/configuration binding, signer persistence, and transition completion rules. Liveness remains a separate per-configuration availability question.
+
+
+## Follow-up: reconfiguration activation, epoch fencing, and crash recovery
+
+The set-intersection bounds above are necessary inputs to a reconfiguration argument, but they do not define when a configuration becomes authoritative. The following is an abstract safety contract for a **dual-majority joint-consensus profile**. It is a review checklist, not a claim that every consensus protocol uses these exact transitions.
+
+Let each stable configuration have a monotonically increasing epoch e and a canonical configuration digest C_e. A transition to C_(e+1) has a unique transition identifier t. The abstract states are:
+
+- `STABLE(e, C_e)`: only the old stable configuration's decision rule is active.
+- `JOINT(e, e+1, C_e, C_(e+1), t)`: decisions require the protocol's joint quorum rule, here assumed to satisfy both old and new thresholds.
+- `STABLE(e+1, C_(e+1))`: only the new stable configuration's decision rule is active.
+
+The permitted path is:
+
+1. **Propose:** record a transition intent naming both configuration digests, both epochs, and t. An uncommitted intent does not change the active decision rule.
+2. **Enter joint:** commit the joint-configuration record under the protocol's joint decision rule. Only this durable decision changes the active state from STABLE(e) to JOINT(e,e+1).
+3. **Finalize:** commit the new-stable record under the joint decision rule. Only this durable decision changes JOINT(e,e+1) to STABLE(e+1).
+4. **Serve:** a node may vote or acknowledge a decision only after recovering the authoritative committed state and determining the active quorum family for that log position/decision index.
+
+The two commit points—not message delivery, local proposal, timeout, leader belief, or receipt of a certificate from an arbitrary peer—define the state transitions. A protocol with a different reconfiguration proof may use different authorization rules, but it must supply an equivalent argument for every transition and every crash boundary.
+
+### Required invariants
+
+- **Monotonic fencing:** a node never accepts a decision under an epoch lower than its durable highest committed epoch. Epochs are not reused, including after an abort or a restored backup.
+- **Configuration binding:** every vote and certificate is domain-separated and binds the protocol identifier, configuration digest(s), epoch(s), transition ID where applicable, log index/slot, term/ballot, and value digest. A signature for one configuration or phase cannot be replayed as authorization for another.
+- **Single active rule:** for each committed log position/decision index, recovery yields one authoritative configuration state. A node cannot infer JOINT or STABLE(e+1) merely from a locally persisted proposal.
+- **Joint-only middle phase:** after the joint record commits and before finalization commits, old-only and new-only quorum certificates are insufficient in this dual-majority profile.
+- **Recover before vote:** after restart, a signer must restore and validate its committed configuration state, highest epoch, and non-equivocation ledger before signing anything. If those records cannot be authenticated or their freshness cannot be established, it remains unavailable for voting.
+- **No implicit rollback:** once JOINT is committed, deleting the pending transition or reverting local state to STABLE(e) is not an abort protocol. An abort must itself be an explicit, uniquely identified decision authorized by the currently active joint rule; it must preserve monotonic epoch fencing.
+
+### Crash and partition matrix
+
+| Failure boundary | Authoritative recovery state | Safe action |
+| --- | --- | --- |
+| Intent proposed, joint record not committed | STABLE(e), if the durable log confirms no joint decision | Continue under old rule; discard or retry the uncommitted intent by its ID. |
+| Joint record committed, response lost | JOINT(e,e+1) | Resolve the decision from the authoritative log/anchor; do not resume old-only voting. |
+| Joint committed, finalization absent | JOINT(e,e+1) | Continue with joint quorums, or commit an explicit joint-authorized abort. Do not activate new-only voting. |
+| Finalization committed, response lost | STABLE(e+1) | Recover the committed new configuration and fence all old-epoch leaders/signers. |
+| Restart sees a stale snapshot or conflicting transition record | Unknown / invalid | Fail closed; do not vote until an authoritative recovery path resolves it. |
+| Anchor/log unavailable during an ambiguous commit outcome | Unknown | Do not guess whether the transition committed; wait or remain unavailable. |
+
+A stale leader that resumes after finalization must be rejected by durable epoch fencing even if it still holds an old lease, cached membership, or a previously valid old-epoch certificate. Lease expiration alone is not a substitute for configuration fencing unless the protocol proves the timing and clock assumptions needed for that claim.
+
+### Durable signer state and recovery obligations
+
+The signer’s durable record should include at least the active configuration digest and epoch, any committed transition identifier and phase, the highest accepted term/ballot or equivalent, and the vote/promise history needed to reject conflicting signatures. A recovery checkpoint must bind these fields together; independently restoring the configuration pointer and vote ledger can create a mixed state that never existed.
+
+The checkpoint/anchor model earlier in this document illustrates one possible ordering contract: persist an authenticated, monotonic PREPARED intent before mutating the ledger; apply only the exact prepared target; commit a receipt that binds the resulting snapshot; and resolve retries by operation ID using an authoritative lookup. A production consensus implementation must prove that its actual log, metadata store, and signer ledger provide equivalent atomicity and freshness. If both the snapshot and its purported freshness anchor can roll back together, the signer cannot detect that rollback from those two artifacts alone.
+
+Key rotation and identity replacement need explicit semantics too. Membership overlap must be counted by stable protocol identities, not by raw public-key byte equality or reusable node labels. If a replacement key represents the same logical member, the protocol must define whether it inherits that member's durable vote history; if it is a new identity, it must not silently inherit quorum weight or erase prior fault accounting.
+
+### What this model does not prove
+
+This abstract state machine does not establish the correctness of Raft, Paxos, a particular replicated log, leader leases, network timing, key management, or storage durability. It does not prove that a proposed transition is live or that the joint quorum is available. Those require protocol-specific proofs and operational availability checks. The model's purpose is to make the activation linearization points, stale-epoch rejection rules, and restart obligations explicit so they can be turned into implementation-specific tests.
+
+Suggested future adversarial tests should crash immediately before and after each durable transition; lose the response after a successful joint/finalize commit; restart a stale leader with old cached configuration; restore a signer snapshot with an older epoch or mismatched vote ledger; replay certificates across epochs/configuration digests; and partition the authority during operation lookup. Each test should assert not only that the invalid vote is rejected, but also that no acknowledgement or externally visible activation is emitted before the authoritative commit is established.
