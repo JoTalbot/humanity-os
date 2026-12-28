@@ -298,10 +298,13 @@ but avoids signing from an ambiguous or partially committed state.
 
 A final acknowledgement-loss window also matters: the anchor may commit
 successfully and the process may crash before the caller receives the receipt.
-The model retains the most recent committed operation ID so a retry can
-retrieve the same receipt without applying a second vote. The regression
-`test_lost_ack_after_commit_can_be_recovered_idempotently` covers this case.
-A production implementation must retain operation-result records for at least
+The model retains committed operation receipts across subsequent PREPARE and
+COMMIT transitions, so a delayed retry can retrieve the original receipt
+without applying a second vote. The regression
+`test_lost_ack_after_commit_can_be_recovered_idempotently` covers the initial
+case; delayed historical receipt lookup is covered by
+`test_old_committed_operation_remains_resolvable_after_newer_commit`. A
+production implementation must retain operation-result records for at least
 the full retry/replay horizon, not merely the most recent operation.
 
 
@@ -368,3 +371,27 @@ model acknowledgement check therefore validates membership in the durable
 receipt history, not equality with only the current checkpoint. This is
 necessary for a delayed caller to complete a lost-response retry safely after
 subsequent operations have committed.
+
+
+## Follow-up: network partition around anchor transitions
+
+A network partition can hide a successful conditional write from its caller.
+The caller must treat a lost PREPARE or COMMIT response as an unknown outcome,
+not as a failed write. While the anchor cannot be read, the caller must not
+issue a replacement operation, acknowledge a vote, or assume the old revision
+is still current. Once connectivity returns, it performs an authoritative
+operation-ID lookup: a pending intent is resumed, a committed receipt is
+returned unchanged, and a truly absent record is reported only after a
+successful authoritative read.
+
+The state-machine tests now exercise both partition windows: PREPARE became
+durable but its response/read path is unavailable, and COMMIT became durable
+but the response was lost. They verify that the outcome stays unknown during
+unavailability and is resolved by the same operation ID after the anchor is
+readable again. They also verify that a committed operation ID cannot be
+replayed as a new operation. A correctness proof still depends on the real
+anchor offering linearizable CAS and authoritative operation lookup after
+reconnection; stale or eventually consistent reads are insufficient to prove
+`not_found`. This model does not emulate packet loss, leases, quorum loss, or
+split-brain anchor replicas, and it does not claim a production network
+partition implementation.
