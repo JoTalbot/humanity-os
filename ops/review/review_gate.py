@@ -172,6 +172,8 @@ def parse_ruff_findings(stdout, returncode, worktree):
         return None
     if not isinstance(raw, list):
         return None
+    if (returncode == 0 and raw) or (returncode == 1 and not raw):
+        return None
     found = set()
     for item in raw:
         if not isinstance(item, dict):
@@ -438,8 +440,9 @@ def main():
             print(f'#{n}: FAIL cannot read PR')
             rc = 1
             continue
-        # phase 1: the mechanical gates.  The formal-review gate is checked in
-        # phase 2, AFTER this gate has written the record it is looking for.
+        # Phase 1 checks mechanical conditions. Phase 2 requires an authenticated
+        # non-author GitHub APPROVED review on the exact current head. A COMMENT
+        # evidence note submitted below never satisfies that approval gate.
         gates, overall = evaluate(pr, args.max_behind, not args.no_lint,
                                   require_review=False)
         detail = '; '.join(f"{k}={v[0]}" for k, v in gates.items())
