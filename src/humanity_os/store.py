@@ -1109,6 +1109,33 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            # Validate the export table schemas first.  This pass reads column
+            # metadata only -- never a row -- so a database whose shape drifted
+            # is reported with its own actionable error ("Unsupported ...
+            # schema") instead of being blamed on the identity ledger.  The
+            # authorship history check below still runs before any domain
+            # content is read, so the fail-closed guarantee is unchanged.
+            for table, columns in table_columns.items():
+                if table not in available:
+                    continue
+                actual_columns = {
+                    row["name"]
+                    for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
+                }
+                operational_columns = (
+                    {"worker_id", "lease_expires_at", "initiating_principal_id"}
+                    if table == "agent_runs"
+                    else {"initiating_principal_id"} if table == "agent_events" else set()
+                )
+                allowed_columns = set(columns) | operational_columns | {"workspace_id"}
+                if (
+                    not set(columns).issubset(actual_columns)
+                    or not actual_columns.issubset(allowed_columns)
+                ):
+                    raise ValueError(
+                        f"Unsupported {table} schema; update the workspace export version"
+                    )
+
             # Validate the exact v5 migration marker as well as the registry.
             # A retained table is not proof that the migration ledger is intact.
             self._require_authorship_history(connection)
@@ -1221,19 +1248,6 @@ class KnowledgeStore:
                     row["name"]
                     for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
                 }
-                operational_columns = (
-                    {"worker_id", "lease_expires_at", "initiating_principal_id"}
-                    if table == "agent_runs"
-                    else {"initiating_principal_id"} if table == "agent_events" else set()
-                )
-                allowed_columns = set(columns) | operational_columns | {"workspace_id"}
-                if (
-                    not set(columns).issubset(actual_columns)
-                    or not actual_columns.issubset(allowed_columns)
-                ):
-                    raise ValueError(
-                        f"Unsupported {table} schema; update the workspace export version"
-                    )
                 if "workspace_id" in actual_columns and legacy_owner_only:
                     workspace_ids = {
                         row["workspace_id"]
