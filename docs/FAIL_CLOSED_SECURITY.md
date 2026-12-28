@@ -580,3 +580,46 @@ The check is intentionally asymmetric:
 The guard runs before a new `agent_runs` row is inserted and again before an event row is appended. This makes rejected starts side-effect-free and protects later lifecycle events. The focused regression parameterizes every durable identity-table marker and verifies both run and event tables remain empty after denial; a pre-v5 ledger without identity markers retains the legacy bootstrap path.
 
 This is a narrow Agent Runtime lifecycle-write integrity guard. It does not accept Agent Runtime read/list/export paths, authentication audit events, domain events, or any other Store/resource family. Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborators disabled. Exact-head CI and independent review are required before integration; no broader T4 acceptance is claimed.
+## Portable workspace export requires intact authorship migration history — 2026-12-26
+
+`KnowledgeStore.export_workspace()` is an aggregate read across domain tables,
+including personal-private resources and security audit metadata. Checking only
+that `resource_authorship` exists is insufficient: a damaged database can retain
+the table while its version-5 `resource_authorship_registry` migration marker
+has been deleted, renamed, or made unreadable.
+
+The export now invokes the shared MemoryStore authorship-history guard before
+reading any exported domain table. It rejects a missing/renamed v5 marker and
+malformed migration-ledger structure as `PermissionError`; a genuine pre-workspace
+owner-local database retains the shared guard's narrow compatibility behavior.
+This is separate from the existing foreign personal-private authorship check,
+which still denies the entire aggregate export when any included private resource
+belongs to another human principal.
+
+Focused regressions cover a deleted marker, renamed marker, and ledger missing
+its required `name` column. Each case verifies that export is denied and that
+complete knowledge, revision, and authorship snapshots remain unchanged.
+
+This closes only the portable workspace export preflight. It does not accept
+legacy knowledge export, portable import authorship reconstruction, encrypted
+full-database backup/restore, every exported table's per-resource authorship
+completeness, or the full T4 import/export matrix. Import's canonical digest,
+schema/row validation, target safety backup, and destination-owner authorship
+reconstruction remain distinct controls and require their own acceptance evidence.
+Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and
+collaborator access disabled.
+
+
+## Portable export overflow regression — 2026-12-26
+
+The portable export preflight also normalizes `OverflowError` raised while
+parsing migration-ledger versions. SQLite can store a non-finite REAL value
+such as positive infinity even when the column was intended to hold integer
+migration versions. Such a ledger is malformed and must produce the same
+fail-closed `PermissionError` as other damaged migration metadata, not leak
+an uncaught conversion exception.
+
+A focused export regression inserts a non-finite REAL migration version and
+asserts that export is denied while the knowledge, revision, and authorship
+snapshots remain unchanged. This is a narrow malformed-ledger regression; it
+does not accept other export/import paths or complete T4.
