@@ -252,6 +252,24 @@ def run_scenarios() -> None:
         })
     ).may_replay_same_key
 
+    # First attempt is old enough, but the same-key retry is still in flight.
+    retry_in_flight = LookupEvidence(
+        **{
+            **base.__dict__,
+            "age_lower_bound_seconds": 12,
+            "age_upper_bound_seconds": 12,
+            "latest_attempt_age_lower_bound_seconds": 1,
+            "transmission_attempt_count": 2,
+            "max_inflight_commit_delay_seconds": 5,
+            "max_replication_lag_seconds": 3,
+            "clock_uncertainty_seconds": 1,
+            "safety_margin_seconds": 1,
+            "minimum_receipt_retention_seconds": 60,
+        }
+    )
+    assert classify_lookup(retry_in_flight).state == "negative_not_final"
+    assert not classify_lookup(retry_in_flight).may_replay_same_key
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
