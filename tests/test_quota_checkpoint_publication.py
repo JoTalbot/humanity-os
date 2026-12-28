@@ -55,6 +55,14 @@ def test_cursor_and_checkpoint_must_be_persisted_atomically():
     assert plan.action == "fail_closed_partial_persist"
 
 
+
+def test_partial_persist_fails_closed_even_when_page_is_unvalidated():
+    candidate = replace(
+        CANDIDATE, page_validated=False, persisted_atomically=False
+    )
+    plan = plan_checkpoint_publication(anchor=GENESIS, candidate=candidate, pending=None)
+    assert plan.action == "fail_closed_partial_persist"
+
 def test_candidate_must_extend_the_trusted_prefix():
     candidate = replace(CANDIDATE, prefix_digest="f" * 64)
     plan = plan_checkpoint_publication(anchor=GENESIS, candidate=candidate, pending=None)
@@ -143,6 +151,7 @@ def test_finalized_anchor_requires_exact_local_semantic_state_digest():
         PageCheckpoint(10, "a" * 64, "b" * 64, "cursor", "", 0, ZERO, True, True),
         PageCheckpoint(10, "a" * 64, "b" * 64, "cursor", "snap", 0, "f" * 64, True, True),
         PageCheckpoint(0, ZERO, "b" * 64, "cursor", "snap", 0, ZERO, True, True),
+        PageCheckpoint(10, "a" * 64, "b" * 64, "cursor", "snap", 0, "bad", True, True),
     ],
 )
 def test_malformed_page_checkpoints_are_rejected(candidate):
