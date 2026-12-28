@@ -366,8 +366,8 @@ def test_snapshot_restore_cannot_detect_replacement_with_valid_older_snapshot():
     assert restored.current == _GENESIS
     assert restored.operations == {}
 
-def _two_operation_ledger_with_increasing_epochs():
-    ledger = WitnessLedger(_GENESIS, fencing_epoch=8)
+def _two_operation_ledger_with_increasing_epochs(second_epoch=8):
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=second_epoch)
     assert advance_witness(
         ledger,
         _operation(fencing_epoch=7),
@@ -379,7 +379,7 @@ def _two_operation_ledger_with_increasing_epochs():
         expected=_TARGET,
         target=WitnessRecord(6, 2, "b" * 64, "receipt-2"),
         receipt_id="receipt-2",
-        fencing_epoch=8,
+        fencing_epoch=second_epoch,
     )
     assert advance_witness(
         ledger, second, quorum_available=True, receipt_authenticated=True
@@ -404,11 +404,14 @@ def test_snapshot_export_rejects_decreasing_fencing_epoch_in_linked_history():
         snapshot_ledger(ledger)
 
 
-def test_restore_accepts_equal_or_increasing_fencing_epoch_history():
-    snapshot = snapshot_ledger(_two_operation_ledger_with_increasing_epochs())
+@pytest.mark.parametrize("second_epoch", [7, 8])
+def test_restore_accepts_equal_or_increasing_fencing_epoch_history(second_epoch):
+    snapshot = snapshot_ledger(
+        _two_operation_ledger_with_increasing_epochs(second_epoch)
+    )
     restored = restore_ledger(json.loads(json.dumps(snapshot)))
 
     assert restored.current == WitnessRecord(6, 2, "b" * 64, "receipt-2")
     assert restored.operations["op-1"][3] == 7
-    assert restored.operations["op-2"][3] == 8
+    assert restored.operations["op-2"][3] == second_epoch
 
