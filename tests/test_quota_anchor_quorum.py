@@ -20,7 +20,7 @@ GENESIS = AnchorSnapshot(0, "0" * 64, 0)
 
 
 def test_majority_advance_returns_verifiable_certificate():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
 
     certificate = cluster.advance(
         operation_id="publish-1",
@@ -35,7 +35,7 @@ def test_majority_advance_returns_verifiable_certificate():
 
 
 def test_exact_retry_recovers_lost_response_without_double_advance():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     first = cluster.advance(
         operation_id="publish-1",
         expected=GENESIS,
@@ -58,7 +58,7 @@ def test_exact_retry_recovers_lost_response_without_double_advance():
 
 
 def test_partial_write_below_quorum_is_not_a_committed_anchor():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
 
     with pytest.raises(QuorumUnavailable, match="1/2"):
         cluster.advance(
@@ -75,7 +75,7 @@ def test_partial_write_below_quorum_is_not_a_committed_anchor():
 
 
 def test_retry_after_partial_write_can_complete_same_operation():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
 
     with pytest.raises(QuorumUnavailable):
         cluster.advance(
@@ -99,7 +99,7 @@ def test_retry_after_partial_write_can_complete_same_operation():
 
 
 def test_competing_operation_cannot_overwrite_majority_accepted_state():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     winner = cluster.advance(
         operation_id="winner",
         expected=GENESIS,
@@ -120,7 +120,7 @@ def test_competing_operation_cannot_overwrite_majority_accepted_state():
 
 
 def test_partial_operation_loses_when_another_operation_wins_other_majority():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
 
     with pytest.raises(QuorumUnavailable):
         cluster.advance(
@@ -153,7 +153,7 @@ def test_partial_operation_loses_when_another_operation_wins_other_majority():
 
 
 def test_read_requires_a_majority_of_the_same_exact_state():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     cluster.advance(
         operation_id="publish-1",
         expected=GENESIS,
@@ -167,7 +167,7 @@ def test_read_requires_a_majority_of_the_same_exact_state():
 
 
 def test_quorum_read_fails_closed_when_only_minority_is_available():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
 
     with pytest.raises(QuorumUnavailable):
         cluster.read_committed(available=("w1",))
@@ -175,13 +175,13 @@ def test_quorum_read_fails_closed_when_only_minority_is_available():
 
 def test_quorum_must_be_strict_majority_and_witness_ids_unique():
     with pytest.raises(ValueError, match="strict majority"):
-        QuorumAnchor(WITNESSES, quorum=1)
+        QuorumAnchor(WITNESSES, quorum=1, authority_id="research-cluster")
     with pytest.raises(ValueError, match="unique"):
-        QuorumAnchor(("w1", "w1", "w2"))
+        QuorumAnchor(("w1", "w1", "w2"), authority_id="research-cluster")
 
 
 def test_certificate_rejects_duplicate_or_unknown_witness_ids():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     certificate = cluster.advance(
         operation_id="publish-1",
         expected=GENESIS,
@@ -213,7 +213,7 @@ def test_certificate_rejects_duplicate_or_unknown_witness_ids():
 
 
 def test_operation_id_conflict_on_minority_does_not_block_another_majority():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
 
     with pytest.raises(QuorumUnavailable):
         cluster.advance(
@@ -245,7 +245,7 @@ def test_operation_id_conflict_on_minority_does_not_block_another_majority():
 
 
 def test_concurrent_competing_publishers_never_both_commit():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     start = Barrier(2)
 
     def publish(operation_id: str, sequence: int, digest: str):
@@ -285,7 +285,7 @@ def test_concurrent_competing_publishers_never_both_commit():
 
 
 def test_stale_witness_cannot_rejoin_by_counting_it_as_a_current_replica():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     committed = cluster.advance(
         operation_id="publish-1",
         expected=GENESIS,
@@ -324,7 +324,7 @@ def test_stale_witness_cannot_rejoin_by_counting_it_as_a_current_replica():
 
 
 def test_loss_of_committed_majority_never_falls_back_to_stale_genesis():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     committed = cluster.advance(
         operation_id="publish-1",
         expected=GENESIS,
@@ -370,7 +370,7 @@ def test_loss_of_committed_majority_never_falls_back_to_stale_genesis():
 def test_malformed_available_witness_selector_fails_closed(
     available, operation
 ):
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
 
     with pytest.raises(ValueError, match="invalid available witness set"):
         if operation == "advance":
@@ -401,7 +401,7 @@ def test_malformed_available_witness_selector_fails_closed(
     ],
 )
 def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     valid = cluster.advance(
         operation_id="publish-1",
         expected=GENESIS,
@@ -468,7 +468,7 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
 
 
 def test_retry_of_historical_operation_returns_receipt_not_current_head():
-    cluster = QuorumAnchor(WITNESSES)
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster")
     first = cluster.advance(
         operation_id="publish-1",
         expected=GENESIS,
@@ -510,6 +510,11 @@ def test_certificate_cannot_be_replayed_across_authority_domains():
 
     assert source.verify_certificate(certificate)
     assert not other.verify_certificate(certificate)
+
+
+def test_authority_id_is_required_for_every_quorum_domain():
+    with pytest.raises(TypeError, match="authority_id"):
+        QuorumAnchor(WITNESSES)
 
 
 def test_authority_id_must_be_non_empty():
