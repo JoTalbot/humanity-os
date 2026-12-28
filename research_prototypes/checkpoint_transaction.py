@@ -28,6 +28,7 @@ class ExternalAnchor:
     committed: TrustedCheckpoint
     pending: PendingIntent | None = None
     last_operation_id: str | None = None
+    revision: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,10 +46,16 @@ def prepare(
     base_snapshot: LedgerSnapshot,
     target_snapshot: LedgerSnapshot,
     operation_id: str,
+    *,
+    expected_revision: int,
 ) -> ExternalAnchor:
     """Durably record intent before writing the target ledger snapshot."""
     if not operation_id:
         raise ValueError("operation_id must be non-empty")
+    if type(expected_revision) is not int or expected_revision < 0:
+        raise ValueError("expected_revision must be a non-negative integer")
+    if anchor.revision != expected_revision:
+        raise StaleRecoveryError("anchor revision changed; compare-and-swap failed")
     if anchor.pending is not None:
         raise StaleRecoveryError("another checkpoint operation is pending")
     if checkpoint_for(base_snapshot) != anchor.committed:
@@ -58,6 +65,7 @@ def prepare(
     return ExternalAnchor(
         committed=anchor.committed,
         pending=PendingIntent(operation_id, base_snapshot, target_snapshot),
+        revision=anchor.revision + 1,
     )
 
 
@@ -76,9 +84,14 @@ def apply_pending_ledger(
 
 
 def finalize(
-    anchor: ExternalAnchor, ledger_snapshot: LedgerSnapshot
+    anchor: ExternalAnchor,
+    ledger_snapshot: LedgerSnapshot,
+    *,
+    expected_revision: int,
 ) -> tuple[ExternalAnchor, CommitReceipt]:
     """Advance the trusted anchor only after the target ledger is durable."""
+    if anchor.revision != expected_revision:
+        raise StaleRecoveryError("anchor revision changed; compare-and-swap failed")
     intent = anchor.pending
     if intent is None:
         raise StaleRecoveryError("there is no prepared operation")
@@ -86,7 +99,9 @@ def finalize(
         raise StaleRecoveryError("target ledger is not durably present")
     checkpoint = checkpoint_for(ledger_snapshot)
     committed = ExternalAnchor(
-        committed=checkpoint, last_operation_id=intent.operation_id
+        committed=checkpoint,
+        last_operation_id=intent.operation_id,
+        revision=anchor.revision + 1,
     )
     return committed, CommitReceipt(intent.operation_id, checkpoint)
 
@@ -96,7 +111,9 @@ def recover_pending(
 ) -> tuple[ExternalAnchor, LedgerSnapshot, CommitReceipt]:
     """Complete a prepared operation after either modeled crash window."""
     target = apply_pending_ledger(anchor, ledger_snapshot)
-    recovered_anchor, receipt = finalize(anchor, target)
+    recovered_anchor, receipt = finalize(
+        anchor, target, expected_revision=anchor.revision
+    )
     return recovered_anchor, target, receipt
 
 
