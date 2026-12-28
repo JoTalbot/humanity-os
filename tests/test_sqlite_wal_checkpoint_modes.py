@@ -60,7 +60,9 @@ def test_checkpoint_completes_after_reader_releases_snapshot(tmp_path, mode):
     writer, reader = _database_with_pinned_reader(database)
     try:
         reader.rollback()
-        busy, log_frames, checkpointed_frames = writer.execute(f"PRAGMA wal_checkpoint({mode})").fetchone()
+        busy, log_frames, checkpointed_frames = writer.execute(
+            f"PRAGMA wal_checkpoint({mode})"
+        ).fetchone()
         assert busy == 0
         assert log_frames >= 0
         assert checkpointed_frames == log_frames
