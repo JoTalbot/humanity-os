@@ -95,6 +95,9 @@ def test_abort_requires_joint_certificate_and_never_reuses_epoch(configurations)
     assert state.phase is Phase.STABLE
     assert state.active == Configuration(old.config_id, new.epoch, old.members, old.quorum)
     assert state.highest_epoch == new.epoch
+    with pytest.raises(ReconfigurationError, match="stale"):
+        state.accept_vote(epoch=old.epoch, config_id=old.config_id)
+    state.accept_vote(epoch=new.epoch, config_id=old.config_id)
     with pytest.raises(ReconfigurationError):
         state.propose(Configuration("cfg-third", 5, frozenset({"x"}), 1), "tx-2")
     state.propose(Configuration("cfg-third", 6, frozenset({"x"}), 1), "tx-3")
