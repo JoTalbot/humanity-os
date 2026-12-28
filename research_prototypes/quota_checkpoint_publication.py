@@ -41,6 +41,8 @@ class PublicationIntent:
     target_sequence: int
     target_chain_digest: str
     target_semantic_digest: str
+    target_cursor: str
+    target_snapshot_id: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +153,10 @@ def plan_checkpoint_publication(
         or pending.target_sequence <= pending.expected.sequence
         or not _digest(pending.target_chain_digest)
         or not _digest(pending.target_semantic_digest)
+        or not isinstance(pending.target_cursor, str)
+        or not pending.target_cursor
+        or not isinstance(pending.target_snapshot_id, str)
+        or not pending.target_snapshot_id
     ):
         raise ValueError("invalid publication intent")
 
@@ -176,6 +182,8 @@ def plan_checkpoint_publication(
             or candidate.semantic_digest != pending.target_semantic_digest
             or candidate.prefix_sequence != pending.expected.sequence
             or candidate.prefix_digest != pending.expected.chain_digest
+            or candidate.cursor != pending.target_cursor
+            or candidate.snapshot_id != pending.target_snapshot_id
         ):
             return PublicationPlan(
                 "fail_closed_local_target_conflict",
@@ -209,6 +217,8 @@ def plan_checkpoint_publication(
         or candidate.semantic_digest != pending.target_semantic_digest
         or candidate.prefix_sequence != pending.expected.sequence
         or candidate.prefix_digest != pending.expected.chain_digest
+        or candidate.cursor != pending.target_cursor
+        or candidate.snapshot_id != pending.target_snapshot_id
     ):
         return PublicationPlan(
             "fail_closed_candidate_conflict",
