@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import stat
 import tempfile
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -91,6 +93,7 @@ def publish_backup(source_path: str | Path, destination_path: str | Path) -> Non
             Path(f"{staging}-wal").unlink(missing_ok=True)
             Path(f"{staging}-shm").unlink(missing_ok=True)
 
+
 def find_stale_staging_files(
     destination_path: str | Path,
     *,
@@ -102,9 +105,6 @@ def find_stale_staging_files(
     This is an inspection aid, not an automatic recovery/garbage collector:
     age alone cannot prove that a long-running publisher is dead.
     """
-    import stat
-    import time
-
     if older_than_seconds < 0:
         raise ValueError("older_than_seconds_must_be_non_negative")
     destination = Path(destination_path)
@@ -115,7 +115,10 @@ def find_stale_staging_files(
     prefix = f".{destination.name}."
     candidates: list[Path] = []
     for candidate in parent.iterdir():
-        if not (candidate.name.startswith(prefix) and candidate.name.endswith(".staging")):
+        matches_name = candidate.name.startswith(prefix) and candidate.name.endswith(
+            ".staging"
+        )
+        if not matches_name:
             continue
         try:
             metadata = candidate.lstat()
