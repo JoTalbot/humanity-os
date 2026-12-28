@@ -63,7 +63,9 @@ def run_probe(*, batches: int = 6, rows_per_batch: int = 32) -> dict[str, object
             "reader_autocheckpoint_pages": reader_autocheckpoint_pages,
             "reader_pinned_during_writes": True,
             "wal_bytes_after_each_batch": wal_sizes,
-            "passive_checkpoint_after_each_batch_while_reader_pinned": checkpoint_progress,
+            "passive_checkpoint_after_each_batch_while_reader_pinned": (
+                checkpoint_progress
+            ),
             "wal_checkpoint_after_reader_release": {
                 "busy": checkpoint[0],
                 "log_frames": checkpoint[1],
