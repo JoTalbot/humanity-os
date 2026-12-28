@@ -1,0 +1,229 @@
+from __future__ import annotations
+
+import pytest
+
+from research_prototypes.quota_anchor_quorum import (
+    AnchorSnapshot,
+    OperationConflict,
+    QuorumAnchor,
+    QuorumUnavailable,
+)
+
+
+WITNESSES = ("w1", "w2", "w3")
+GENESIS = AnchorSnapshot(0, "0" * 64, 0)
+
+
+def test_majority_advance_returns_verifiable_certificate():
+    cluster = QuorumAnchor(WITNESSES)
+
+    certificate = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+
+    assert certificate.snapshot == AnchorSnapshot(10, "a" * 64, 1)
+    assert len(certificate.acknowledgements) == 3
+    assert cluster.verify_certificate(certificate)
+
+
+def test_exact_retry_recovers_lost_response_without_double_advance():
+    cluster = QuorumAnchor(WITNESSES)
+    first = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2"),
+    )
+
+    retry = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2", "w3"),
+    )
+
+    assert retry.snapshot == first.snapshot
+    assert retry.snapshot.revision == 1
+    assert cluster.read_committed().snapshot == retry.snapshot
+
+
+def test_partial_write_below_quorum_is_not_a_committed_anchor():
+    cluster = QuorumAnchor(WITNESSES)
+
+    with pytest.raises(QuorumUnavailable, match="1/2"):
+        cluster.advance(
+            operation_id="partial",
+            expected=GENESIS,
+            new_sequence=10,
+            new_digest="a" * 64,
+            available=("w1",),
+        )
+
+    committed = cluster.read_committed()
+    assert committed.snapshot == GENESIS
+    assert committed.operation_id is None
+
+
+def test_retry_after_partial_write_can_complete_same_operation():
+    cluster = QuorumAnchor(WITNESSES)
+
+    with pytest.raises(QuorumUnavailable):
+        cluster.advance(
+            operation_id="publish-1",
+            expected=GENESIS,
+            new_sequence=10,
+            new_digest="a" * 64,
+            available=("w1",),
+        )
+
+    completed = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2"),
+    )
+
+    assert len(completed.acknowledgements) == 2
+    assert cluster.read_committed().snapshot == completed.snapshot
+
+
+def test_competing_operation_cannot_overwrite_majority_accepted_state():
+    cluster = QuorumAnchor(WITNESSES)
+    winner = cluster.advance(
+        operation_id="winner",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2"),
+    )
+
+    with pytest.raises(QuorumUnavailable):
+        cluster.advance(
+            operation_id="loser",
+            expected=GENESIS,
+            new_sequence=11,
+            new_digest="b" * 64,
+        )
+
+    assert cluster.read_committed().snapshot == winner.snapshot
+
+
+def test_partial_operation_loses_when_another_operation_wins_other_majority():
+    cluster = QuorumAnchor(WITNESSES)
+
+    with pytest.raises(QuorumUnavailable):
+        cluster.advance(
+            operation_id="partial-a",
+            expected=GENESIS,
+            new_sequence=10,
+            new_digest="a" * 64,
+            available=("w1",),
+        )
+
+    winner = cluster.advance(
+        operation_id="operation-b",
+        expected=GENESIS,
+        new_sequence=12,
+        new_digest="b" * 64,
+        available=("w2", "w3"),
+    )
+
+    with pytest.raises(QuorumUnavailable):
+        cluster.advance(
+            operation_id="partial-a",
+            expected=GENESIS,
+            new_sequence=10,
+            new_digest="a" * 64,
+            available=("w1", "w2", "w3"),
+        )
+
+    assert cluster.read_committed().snapshot == winner.snapshot
+    assert cluster.read_committed().operation_id == "operation-b"
+
+
+def test_read_requires_a_majority_of_the_same_exact_state():
+    cluster = QuorumAnchor(WITNESSES)
+    cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2"),
+    )
+
+    with pytest.raises(QuorumUnavailable):
+        cluster.read_committed(available=("w1", "w3"))
+
+
+def test_quorum_read_fails_closed_when_only_minority_is_available():
+    cluster = QuorumAnchor(WITNESSES)
+
+    with pytest.raises(QuorumUnavailable):
+        cluster.read_committed(available=("w1",))
+
+
+def test_quorum_must_be_strict_majority_and_witness_ids_unique():
+    with pytest.raises(ValueError, match="strict majority"):
+        QuorumAnchor(WITNESSES, quorum=1)
+    with pytest.raises(ValueError, match="unique"):
+        QuorumAnchor(("w1", "w1", "w2"))
+
+
+def test_certificate_rejects_duplicate_or_unknown_witness_ids():
+    cluster = QuorumAnchor(WITNESSES)
+    certificate = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+
+    duplicate = certificate.__class__(
+        certificate.operation_id,
+        certificate.snapshot,
+        (
+            certificate.acknowledgements[0],
+            certificate.acknowledgements[0],
+        ),
+    )
+    unknown_ack = certificate.acknowledgements[0].__class__(
+        "outsider", "publish-1", certificate.snapshot
+    )
+    unknown = certificate.__class__(
+        certificate.operation_id,
+        certificate.snapshot,
+        (unknown_ack, certificate.acknowledgements[1]),
+    )
+
+    assert not cluster.verify_certificate(duplicate)
+    assert not cluster.verify_certificate(unknown)
+
+
+def test_operation_id_reuse_with_different_target_aborts_the_quorum_attempt():
+    cluster = QuorumAnchor(WITNESSES)
+
+    with pytest.raises(QuorumUnavailable):
+        cluster.advance(
+            operation_id="same-id",
+            expected=GENESIS,
+            new_sequence=10,
+            new_digest="a" * 64,
+            available=("w1",),
+        )
+
+    with pytest.raises(OperationConflict, match="operation id reused"):
+        cluster.advance(
+            operation_id="same-id",
+            expected=GENESIS,
+            new_sequence=11,
+            new_digest="b" * 64,
+            available=("w1", "w2", "w3"),
+        )
+
+    assert cluster.read_committed().snapshot == GENESIS
