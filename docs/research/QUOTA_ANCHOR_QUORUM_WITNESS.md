@@ -702,3 +702,23 @@ The regression pins the current behavior: a lost-response retry is idempotent
 but does not heal the unavailable member; a mixed current/stale selection is
 rejected without partial mutation; and the current strict majority can
 continue without treating the stale member as current.
+
+## Recovery operation receipts are not current-head reads
+
+The recovery authority retains idempotency receipts by transition ID. Once a
+later transition advances the witness majority, retrying an earlier transition
+ID still returns the original certificate. This is correct operation-history
+behavior: the receipt proves what that transition previously committed, but
+does not prove that its certificate is still the current quorum head.
+
+Callers must not infer freshness from a successful idempotent retry. A current
+activation decision must separately validate the returned certificate against
+the live authority head (as `verify_current()` does in this in-memory model),
+or perform a fresh authenticated majority read in a production implementation.
+A production API should make the distinction explicit, for example by
+separating a historical `OperationReceipt` result from a `CurrentHead` read,
+so callers cannot accidentally treat replay success as freshness evidence.
+
+The regression commits two transitions, retries the first, and pins the
+expected distinction: the first receipt is returned unchanged but is no longer
+current, while the second certificate remains current.
