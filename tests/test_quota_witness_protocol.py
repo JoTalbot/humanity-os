@@ -607,8 +607,8 @@ def test_snapshot_waits_for_transition_lock_and_captures_consistent_state():
     ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
     operation = _operation()
 
-    with ledger._transition_lock:
-        with ThreadPoolExecutor(max_workers=1) as executor:
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with ledger._transition_lock:
             pending = executor.submit(snapshot_ledger, ledger)
             assert not pending.done()
             assert advance_witness(
@@ -618,6 +618,6 @@ def test_snapshot_waits_for_transition_lock_and_captures_consistent_state():
                 receipt_authenticated=True,
             ) == "witness_advanced"
 
-    snapshot = pending.result(timeout=2)
+        snapshot = pending.result(timeout=2)
     assert snapshot["current"]["revision"] == 1
     assert set(snapshot["operations"]) == {"op-1"}
