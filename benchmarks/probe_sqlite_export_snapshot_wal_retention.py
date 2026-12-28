@@ -11,7 +11,6 @@ import pathlib
 import sqlite3
 import tempfile
 import time
-from typing import Any
 
 
 TABLES = ("knowledge", "knowledge_revisions", "decisions")
@@ -142,7 +141,7 @@ def run_case(*, hold_snapshot_during_writes: bool, batches: int = 5,
 
 
 def run_probe(*, batches: int = 5, rows_per_batch: int = 100,
-              payload_bytes: int = 256) -> dict[str, Any]:
+              payload_bytes: int = 256) -> dict[str, object]:
     return {
         "benchmark": "sqlite-export-snapshot-wal-retention",
         "result": "CHARACTERIZATION",
