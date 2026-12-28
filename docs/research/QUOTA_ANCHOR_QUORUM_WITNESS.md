@@ -104,3 +104,43 @@ A real adapter needs:
 
 Research-only. No runtime quota behavior, production schema, authority client,
 deployment, or release behavior is changed.
+
+
+## Stale-witness recovery and rejoin boundary
+
+A witness that missed a committed revision is not repaired by simply
+reappearing in the configured member list. If the other two members hold a
+majority-backed revision, that majority remains readable, but a read using
+one current member plus the stale witness must fail. A later compare-and-swap
+using that stale predecessor must also fail to obtain a majority; it may leave
+a newer minority prepare on the current member, which is not a commit.
+
+The prototype intentionally has no in-place witness reset or automatic
+catch-up operation. Such a method would need a stronger protocol than copying
+the highest sequence observed locally. A production rejoin procedure must:
+
+1. Quarantine the returning witness; do not count it toward read or write
+   quorum and do not serve its local state.
+2. Read the exact committed tuple from a trusted majority and verify its
+   authenticated commit evidence and membership epoch.
+3. Transfer a snapshot plus verifiable history/proof from that committed
+   point. If compacted history is used, require an independently authenticated
+   checkpoint and explicit proof that no committed revision is skipped.
+4. Install the state through a fenced, durable catch-up protocol. A stale
+   process must not be able to acknowledge writes after installation.
+5. Re-admit the witness only after its identity, key epoch, installed
+   revision, and membership configuration are committed by the authority.
+   If the old witness's monotonic state cannot be trusted, retire its identity
+   and enroll a new one; never lower a trusted revision to make it rejoin.
+
+If a majority is unavailable, there is no safe source for automatic repair.
+Stop and require operator recovery from an independently retained authority.
+A membership change itself needs a consensus/reconfiguration protocol; this
+fixed-membership model does not implement one.
+
+The regression named
+test_stale_witness_cannot_rejoin_by_counting_it_as_a_current_replica pins the
+conservative behavior: the current majority remains readable, a mixed
+current/stale pair is not a quorum, and a write through that pair cannot
+silently heal or count the stale member. This is a fail-closed availability
+trade-off, not a complete re-enrollment implementation.
