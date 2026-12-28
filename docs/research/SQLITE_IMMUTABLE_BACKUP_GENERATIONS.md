@@ -33,7 +33,7 @@ main-file/WAL-sidecar mixture.
 | During source backup / before generation rename | Previous manifest remains current; incomplete staging file may remain |
 | After generation rename, before manifest replacement | Previous manifest remains current; complete but unreferenced generation is an orphan |
 | During manifest staging write | Previous manifest remains current; manifest staging file may remain |
-| After atomic manifest replacement | New generation is current; directory fsync outcome determines durability certainty |
+| After atomic manifest replacement | New generation is visible; if the following directory fsync fails, the call reports failure but the visible pointer has changed and power-loss durability is unknown |
 | During reader lifetime while a new generation is published | Reader remains attached to its immutable generation |
 
 Concurrent publishers currently use atomic last-writer-wins manifest replacement;
@@ -51,14 +51,16 @@ window. This is an intentional disk-usage tradeoff, not an omission to hide.
 - an open reader retaining generation N while a new reader sees N+1;
 - simulated failure before manifest replacement, preserving the old current
   generation while leaving a complete orphan;
-- rejection of path traversal in manifest filenames and digest tampering.
+- rejection of path traversal in manifest filenames and digest tampering;
+- the visible-new-pointer / reported-failure state when directory fsync fails after manifest replacement.
 
 These include deterministic single-process fault-injection tests and a
 multi-process simultaneous-publisher probe. They do not prove power-loss
 durability or serialize publication order. Multi-process
 reader/writer contention, power-loss durability on supported filesystems,
-directory-fsync failure after pointer replacement, and safe generation
-reclamation remain required before production adoption.
+the post-replacement directory-fsync failure state is characterized but still
+requires filesystem-specific power-loss testing, and safe generation
+reclamation remains required before production adoption.
 
 ## Decision rationale
 
