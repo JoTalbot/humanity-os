@@ -22,6 +22,9 @@ class QuorumAnalysis:
     minimum_intersection: int
     minimum_honest_intersection: int
     intersection_survives_fault_budget: bool
+    worst_case_state_retaining_available_count: int
+    can_form_state_retaining_quorum: bool
+    state_retaining_liveness_margin: int
 
 
 def _exact_nonnegative_int(value: object, label: str) -> int:
@@ -126,6 +129,12 @@ def analyze_quorum(
 
     unavailable_count = len(unavailable)
     available_count = node_count - unavailable_count
+    # Conservatively assume unavailable, Byzantine, and state-erased identities
+    # are disjoint. Byzantine members may withhold votes; recovered members whose
+    # safety state was erased cannot count toward a state-retaining quorum.
+    state_retaining_available = max(
+        0, node_count - unavailable_count - byzantine_budget - recovery_budget
+    )
     intersection = minimum_quorum_intersection(node_count, quorum_size)
     honest_intersection = max(
         0, intersection - byzantine_budget - recovery_budget
@@ -143,4 +152,7 @@ def analyze_quorum(
         minimum_intersection=intersection,
         minimum_honest_intersection=honest_intersection,
         intersection_survives_fault_budget=honest_intersection > 0,
+        worst_case_state_retaining_available_count=state_retaining_available,
+        can_form_state_retaining_quorum=state_retaining_available >= quorum_size,
+        state_retaining_liveness_margin=state_retaining_available - quorum_size,
     )
