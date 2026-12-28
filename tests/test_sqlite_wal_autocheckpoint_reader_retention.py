@@ -1,6 +1,7 @@
 """Regression coverage for WAL auto-checkpoint behavior with old readers."""
 from __future__ import annotations
 
+import itertools
 import os
 import sqlite3
 
@@ -39,7 +40,7 @@ def test_pinned_reader_allows_wal_to_grow_past_auto_checkpoint_threshold(tmp_pat
 
     assert len(sizes) == 6
     assert sizes[0] > 0
-    assert all(later > earlier for earlier, later in zip(sizes, sizes[1:]))
+    assert all(later > earlier for earlier, later in itertools.pairwise(sizes))
 
 
 def test_released_reader_allows_auto_checkpoint_to_reuse_wal_file(tmp_path):
