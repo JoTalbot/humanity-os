@@ -28,7 +28,7 @@ def _states():
 
 def test_crash_after_prepare_before_ledger_write_is_completed_on_recovery():
     base, target, anchor = _states()
-    prepared = prepare(anchor, base, target, "op-1")
+    prepared = prepare(anchor, base, target, "op-1", expected_revision=0)
 
     recovered_anchor, recovered_ledger, receipt = recover_pending(prepared, base)
 
@@ -39,7 +39,7 @@ def test_crash_after_prepare_before_ledger_write_is_completed_on_recovery():
 
 def test_crash_after_ledger_write_before_anchor_commit_is_completed():
     base, target, anchor = _states()
-    prepared = prepare(anchor, base, target, "op-2")
+    prepared = prepare(anchor, base, target, "op-2", expected_revision=0)
     persisted = apply_pending_ledger(prepared, base)
 
     recovered_anchor, recovered_ledger, receipt = recover_pending(
@@ -53,7 +53,7 @@ def test_crash_after_ledger_write_before_anchor_commit_is_completed():
 
 def test_recovery_rejects_ledger_that_is_neither_base_nor_target():
     base, target, anchor = _states()
-    prepared = prepare(anchor, base, target, "op-3")
+    prepared = prepare(anchor, base, target, "op-3", expected_revision=0)
     divergent = DurableVoteLedger()
     divergent.persist_vote("cfg-x", 9, "other-slot", "other-vote")
 
@@ -63,25 +63,25 @@ def test_recovery_rejects_ledger_that_is_neither_base_nor_target():
 
 def test_anchor_cannot_prepare_a_second_operation_while_one_is_pending():
     base, target, anchor = _states()
-    prepared = prepare(anchor, base, target, "op-4")
+    prepared = prepare(anchor, base, target, "op-4", expected_revision=0)
 
     with pytest.raises(StaleRecoveryError, match="pending"):
-        prepare(prepared, base, target, "op-5")
+        prepare(prepared, base, target, "op-5", expected_revision=prepared.revision)
 
 
 def test_finalize_refuses_to_advance_anchor_before_target_is_durable():
     base, target, anchor = _states()
-    prepared = prepare(anchor, base, target, "op-6")
+    prepared = prepare(anchor, base, target, "op-6", expected_revision=0)
 
     with pytest.raises(StaleRecoveryError, match="not durably present"):
-        finalize(prepared, base)
+        finalize(prepared, base, expected_revision=prepared.revision)
 
 
 def test_receipt_cannot_be_acknowledged_until_anchor_commit_finishes():
     base, target, anchor = _states()
-    prepared = prepare(anchor, base, target, "op-7")
+    prepared = prepare(anchor, base, target, "op-7", expected_revision=0)
     persisted = apply_pending_ledger(prepared, base)
-    committed, receipt = finalize(prepared, persisted)
+    committed, receipt = finalize(prepared, persisted, expected_revision=prepared.revision)
 
     acknowledge(committed, receipt)
     with pytest.raises(StaleRecoveryError):
@@ -91,13 +91,41 @@ def test_receipt_cannot_be_acknowledged_until_anchor_commit_finishes():
 
 def test_lost_ack_after_commit_can_be_recovered_idempotently():
     base, target, anchor = _states()
-    prepared = prepare(anchor, base, target, "op-8")
+    prepared = prepare(anchor, base, target, "op-8", expected_revision=0)
     persisted = apply_pending_ledger(prepared, base)
-    committed, original_receipt = finalize(prepared, persisted)
+    committed, original_receipt = finalize(prepared, persisted, expected_revision=prepared.revision)
 
-    retried_receipt = committed_receipt(committed, "op-8")
+    retried_receipt = committed_receipt(committed, "op-8", expected_revision=0)
     assert retried_receipt == original_receipt
     acknowledge(committed, retried_receipt)
 
     with pytest.raises(StaleRecoveryError):
         committed_receipt(committed, "unknown-op")
+
+
+
+def test_stale_concurrent_writer_loses_anchor_compare_and_swap():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-cas", expected_revision=0)
+    persisted = apply_pending_ledger(prepared, base)
+    committed, _receipt = finalize(
+        prepared, persisted, expected_revision=prepared.revision
+    )
+
+    with pytest.raises(StaleRecoveryError, match="compare-and-swap"):
+        prepare(
+            committed, target, target, "stale-writer", expected_revision=0
+        )
+
+
+def test_partial_ledger_write_is_not_mistaken_for_base_or_target():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-partial", expected_revision=0)
+    partial = type(target)(
+        generation=target.generation,
+        votes=target.votes[:-1],
+        high_water_epochs=target.high_water_epochs,
+    )
+
+    with pytest.raises(StaleRecoveryError, match="neither"):
+        apply_pending_ledger(prepared, partial)
