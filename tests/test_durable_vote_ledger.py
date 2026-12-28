@@ -5,6 +5,7 @@ from research_prototypes.durable_vote_ledger import (
     ConflictingVoteError,
     DurableVoteLedger,
     StaleRecoveryError,
+    VoteReceipt,
 )
 
 
@@ -22,6 +23,11 @@ def test_crash_before_write_has_no_receipt_and_no_acknowledgement():
     recovered = DurableVoteLedger.recover(
         before_write, trusted_generation=before_write.generation
     )
+    forged_prewrite_receipt = VoteReceipt(
+        "cfg-a", 4, "proposal-1", "digest-b", 1
+    )
+    with pytest.raises(StaleRecoveryError):
+        recovered.acknowledge(forged_prewrite_receipt)
     receipt = recovered.persist_vote("cfg-a", 4, "proposal-1", "digest-b")
     recovered.acknowledge(receipt)
     assert recovered.generation == 1
