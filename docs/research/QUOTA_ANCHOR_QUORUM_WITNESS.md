@@ -861,3 +861,26 @@ This ordering makes the external witness the durable commit authority for the tr
 | Registry restored behind witness | Old registry state plus newer witness receipt | Reconcile by authenticated receipt; never lower witness or silently reopen prior epoch |
 
 The design still requires the witness to provide authenticated identity, durable idempotency-key uniqueness, linearizable compare-and-swap, and a queryable receipt ledger. If the witness can forget a committed transition ID, or if the registry can be restored without its durable prepare/commit journal, the protocol loses its recovery guarantee. The registry journal and witness must have independent anti-rollback durability and an explicit membership/key epoch. This is a protocol sketch, not an implemented consensus algorithm or proof of cross-service atomicity.
+
+
+## Executable cross-service activation probe
+
+The design above now has a deliberately small executable counterpart in
+`research_prototypes/quota_cross_service_activation.py`, with focused cases
+in `tests/test_quota_cross_service_activation.py`. The probe separates the
+registry journal from the external witness object and models three durable
+boundaries: PREPARED intent, witness CAS receipt, and registry COMMITTED receipt.
+
+The tests specify that PREPARED never changes the active epoch; a crash after
+witness CAS is recovered by querying the same transition ID; exact witness
+retries return the original receipt; conflicting reuse and stale predecessors
+fail closed; and a receipt that does not exactly match the prepared intent
+cannot activate the registry. The two service objects are retained across
+coordinator restart to model surviving durable state.
+
+This is an in-memory state-machine probe only. It does not serialize state,
+survive an actual process or machine restart, authenticate receipts, establish
+linearizability, or provide independent anti-rollback durability. Its
+`ExternalWitness` lock and receipt map are test scaffolding, not a production
+witness implementation. Pytest/Ruff and exact-head CI must be run separately;
+no execution result is implied by adding these tests.
