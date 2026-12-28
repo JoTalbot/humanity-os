@@ -137,6 +137,22 @@ def test_source_removed_after_preflight_is_not_recreated_or_published(
     assert not list(tmp_path.glob(".backup.sqlite.*.staging-*"))
 
 
+def test_read_only_source_uri_supports_reserved_path_characters(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source #1 ? snapshot.sqlite"
+    destination = tmp_path / "backup #1 ? copy.sqlite"
+    _database(source, "uri-safe")
+
+    publish_backup(source, destination)
+
+    with sqlite3.connect(destination) as connection:
+        assert connection.execute("SELECT value FROM item").fetchone() == (
+            "uri-safe",
+        )
+        assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+
+
 def test_source_and_destination_must_differ(tmp_path: Path) -> None:
     source = tmp_path / "source.sqlite"
     _database(source, "same")
