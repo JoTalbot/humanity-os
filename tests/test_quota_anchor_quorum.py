@@ -278,3 +278,39 @@ def test_concurrent_competing_publishers_never_both_commit():
         # over availability and no state is promoted without a majority.
         with pytest.raises(QuorumUnavailable):
             cluster.read_committed()
+
+
+def test_stale_witness_cannot_rejoin_by_counting_it_as_a_current_replica():
+    cluster = QuorumAnchor(WITNESSES)
+    committed = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2"),
+    )
+
+    # w3 missed the committed revision. The live majority remains readable,
+    # but pairing one current witness with the stale replica is not a quorum.
+    assert cluster.read_committed(available=("w1", "w2")).snapshot == (
+        committed.snapshot
+    )
+    with pytest.raises(QuorumUnavailable):
+        cluster.read_committed(available=("w1", "w3"))
+
+    # A subsequent CAS cannot silently repair w3: w1 advances, while w3
+    # rejects the stale predecessor. No majority certificate is produced.
+    with pytest.raises(QuorumUnavailable):
+        cluster.advance(
+            operation_id="publish-2",
+            expected=committed.snapshot,
+            new_sequence=20,
+            new_digest="b" * 64,
+            available=("w1", "w3"),
+        )
+
+    assert cluster.read_committed(available=("w1", "w2")).snapshot == (
+        committed.snapshot
+    )
+    with pytest.raises(QuorumUnavailable):
+        cluster.read_committed(available=("w1", "w3"))
