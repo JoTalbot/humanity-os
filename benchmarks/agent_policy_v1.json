@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "default_effect": "deny",
+  "profiles": {
+    "researcher": {
+      "tools": [
+        "knowledge.search",
+        "documents.search",
+        "documents.context"
+      ],
+      "max_risk": "read_only",
+      "max_input_bytes": 20000,
+      "max_output_bytes": 20000,
+      "workspace_scope": "selected",
+      "explicit_invocation_required": true
+    },
+    "curator": {
+      "tools": [
+        "documents.search",
+        "documents.context",
+        "memory.propose"
+      ],
+      "max_risk": "pending_review_write",
+      "max_input_bytes": 20000,
+      "max_output_bytes": 20000,
+      "workspace_scope": "selected",
+      "explicit_invocation_required": true
+    }
+  },
+  "tools": {
+    "knowledge.search": {
+      "risk": "read_only",
+      "approval_gate": "none"
+    },
+    "documents.search": {
+      "risk": "read_only",
+      "approval_gate": "none"
+    },
+    "documents.context": {
+      "risk": "read_only",
+      "approval_gate": "none"
+    },
+    "memory.propose": {
+      "risk": "pending_review_write",
+      "approval_gate": "after_proposal"
+    }
+  }
+}

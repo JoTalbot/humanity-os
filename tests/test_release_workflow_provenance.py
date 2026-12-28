@@ -1,0 +1,193 @@
+"""Regression tests for signed Release artifact provenance."""
+
+from pathlib import Path
+
+import yaml
+
+RELEASE_WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "release.yml"
+
+
+def _workflow() -> dict[str, object]:
+    workflow = yaml.load(
+        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+    assert isinstance(workflow, dict), "release workflow must be a YAML mapping"
+    return workflow
+
+
+def _jobs() -> dict[str, object]:
+    jobs = _workflow().get("jobs")
+    assert isinstance(jobs, dict), "release workflow must declare jobs"
+    return jobs
+
+
+def _steps(job_name: str) -> list[dict[str, object]]:
+    job = _jobs().get(job_name)
+    assert isinstance(job, dict), f"release workflow must declare {job_name!r}"
+    steps = job.get("steps")
+    assert isinstance(steps, list), f"{job_name!r} job must declare steps"
+    assert all(isinstance(step, dict) for step in steps)
+    return steps
+
+
+def _step_index(steps: list[dict[str, object]], name: str) -> int:
+    return next(
+        (index for index, step in enumerate(steps) if step.get("name") == name),
+        -1,
+    )
+
+
+def test_release_validation_generates_provenance_for_both_distributions() -> None:
+    steps = _steps("validate")
+    index = _step_index(steps, "Generate signed provenance for release distributions")
+    assert index >= 0, "release validation must generate signed provenance"
+    step = steps[index]
+    assert step.get("uses", "").startswith("actions/attest@")
+    assert len(step["uses"].split("@", 1)[1]) == 40, (
+        "attestation action must be pinned to a full commit SHA"
+    )
+    assert step.get("with", {}).get("subject-path") == "dist/*.whl\ndist/*.tar.gz\n"
+
+
+def test_release_validation_uploads_the_attested_artifacts_from_this_run() -> None:
+    steps = _steps("validate")
+    attest_index = _step_index(
+        steps, "Generate signed provenance for release distributions"
+    )
+    upload_index = _step_index(steps, "Upload validated release distributions")
+    assert 0 <= attest_index < upload_index, (
+        "provenance must be generated before the validated artifact is uploaded"
+    )
+    upload = steps[upload_index]
+    assert upload.get("with", {}).get("name") == (
+        "release-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    assert upload.get("with", {}).get("path") == "dist/"
+    assert upload.get("with", {}).get("if-no-files-found") == "error"
+
+
+def test_publish_verifies_each_distribution_against_the_expected_workflow() -> None:
+    steps = _steps("publish")
+    verify_index = _step_index(steps, "Verify release artifact provenance")
+    publish_index = _step_index(steps, "Publish GitHub release")
+    assert 0 <= verify_index < publish_index, (
+        "artifact provenance must be verified before publication"
+    )
+    verify = steps[verify_index]
+    run = verify.get("run")
+    assert isinstance(run, str)
+    assert "for artifact in dist/*.whl dist/*.tar.gz; do" in run
+    assert 'gh attestation verify "$artifact"' in run
+    assert '--repo "$GITHUB_REPOSITORY"' in run
+    assert (
+        '--signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"'
+        in run
+    )
+
+
+def test_publish_downloads_the_exact_artifact_from_the_current_run_attempt() -> None:
+    steps = _steps("publish")
+    download_index = _step_index(steps, "Download validated release distributions")
+    assert download_index >= 0, "publish job must download validated distributions"
+    download = steps[download_index]
+    assert download.get("uses", "").startswith("actions/download-artifact@")
+    assert len(download["uses"].split("@", 1)[1]) == 40, (
+        "artifact download action must be pinned to a full commit SHA"
+    )
+    assert download.get("with", {}).get("name") == (
+        "release-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    assert download.get("with", {}).get("path") == "dist"
+
+
+def test_release_jobs_use_least_privilege_for_attestation_and_publication() -> None:
+    jobs = _jobs()
+    validate = jobs.get("validate")
+    publish = jobs.get("publish")
+    assert isinstance(validate, dict)
+    assert isinstance(publish, dict)
+    assert validate.get("permissions") == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    assert publish.get("permissions") == {
+        "actions": "read",
+        "attestations": "read",
+        "contents": "write",
+    }
+
+
+def test_release_source_checkout_does_not_persist_repository_credentials() -> None:
+    steps = _steps("validate")
+    checkouts = [
+        step for step in steps
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    ]
+    assert len(checkouts) == 1, "release validation must have one source checkout"
+    checkout = checkouts[0]
+    assert len(checkout["uses"].split("@", 1)[1]) == 40, (
+        "source checkout action must be pinned to a full commit SHA"
+    )
+    assert checkout.get("with", {}).get("persist-credentials") == "false", (
+        "release validation must not persist the repository token in the checkout"
+    )
+
+
+def test_release_workflow_triggers_only_for_version_tags_or_manual_dispatch() -> None:
+    workflow = _workflow()
+    triggers = workflow.get("on")
+    assert isinstance(triggers, dict)
+    assert set(triggers) == {"push", "workflow_dispatch"}
+    assert triggers["push"].get("tags") == ["v*"]
+    dispatch = triggers["workflow_dispatch"]
+    assert isinstance(dispatch, dict)
+    version = dispatch.get("inputs", {}).get("version")
+    assert isinstance(version, dict)
+    assert version.get("required") == "true"
+    assert version.get("default") == "0.1.0"
+    assert version.get("type") == "string"
+
+
+def test_release_runs_for_the_same_version_are_queued_not_cancelled() -> None:
+    concurrency = _workflow().get("concurrency")
+    assert isinstance(concurrency, dict)
+    assert concurrency.get("group") == (
+        "${{ github.workflow }}-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
+    ), "tag and manual-dispatch runs must share the normalized v-prefixed release identity"
+    assert concurrency.get("queue") == "max"
+    assert concurrency.get("cancel-in-progress") in (None, "false"), (
+        "a newer release trigger must not cancel an active publication"
+    )
+
+
+def test_release_publication_is_blocked_until_validation_succeeds() -> None:
+    publish = _jobs().get("publish")
+    assert isinstance(publish, dict)
+    assert publish.get("needs") == "validate", (
+        "release publication must depend on successful validation"
+    )
+
+
+def test_release_checksum_manifest_is_created_and_verified_before_publication() -> None:
+    validate_steps = _steps("validate")
+    build_index = _step_index(validate_steps, "Build and verify distributions")
+    upload_index = _step_index(validate_steps, "Upload validated release distributions")
+    assert 0 <= build_index < upload_index, (
+        "distribution checksums must be generated before artifact upload"
+    )
+    build_run = validate_steps[build_index].get("run")
+    assert isinstance(build_run, str)
+    assert "(cd dist && sha256sum * > SHA256SUMS)" in build_run
+
+    publish_steps = _steps("publish")
+    publish_index = _step_index(publish_steps, "Publish GitHub release")
+    assert publish_index >= 0
+    publish_run = publish_steps[publish_index].get("run")
+    assert isinstance(publish_run, str)
+    checksum_index = publish_run.find("sha256sum --check SHA256SUMS")
+    release_index = publish_run.find('gh release create "$RELEASE_TAG"')
+    assert 0 <= checksum_index < release_index, (
+        "release assets must not be published before their checksum manifest verifies"
+    )
