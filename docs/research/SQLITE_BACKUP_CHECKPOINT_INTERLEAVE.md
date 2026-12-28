@@ -71,3 +71,14 @@ Keep production backup and checkpoint policy unchanged. Treat this as mechanism-
 - SQLite WAL and checkpoint behavior: https://www.sqlite.org/wal.html
 - SQLite Online Backup API: https://www.sqlite.org/backup.html
 - SQLite backup locking and step semantics: https://www.sqlite.org/c3ref/backup_finish.html
+
+
+## Digest boundary follow-up
+
+The focused regression module now also pins two independent properties of the digest:
+- changing a record's (batch_id, ordinal) identity while keeping the total row count and payload values unchanged changes the digest;
+- a 513-row fixture crosses the 256-row fetchmany() boundary twice, exercising the streaming loop rather than only its first batch.
+
+These tests protect against a count-preserving identity substitution and accidental truncation at a fetch boundary. They do not establish a memory ceiling for arbitrary payload sizes: each fetched batch still holds up to 256 decoded payload values, so peak Python memory depends on payload width. The digest remains a projection check, not a whole-file checksum or authenticity mechanism.
+
+The new regressions were added after the previously recorded validation. They have not been executed on this branch head; exact-head CI must validate them before any pass is claimed.
