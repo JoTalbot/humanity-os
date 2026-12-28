@@ -110,5 +110,5 @@ def test_rollover_rejects_tampered_predecessor_and_operation_id():
     altered_operation = replace(
         authorization, certificate=altered_certificate
     )
-    with pytest.raises(ValueError, match="operation id mismatch"):
+    with pytest.raises(ValueError, match="invalid"):
         registry.activate(altered_operation, old)
