@@ -141,6 +141,20 @@ class RecoveryQuorum:
         self._receipts: dict[str, RecoveryCertificate] = {}
         self._lock = RLock()
 
+    def _validated_witness_state(self, witness_id: str) -> tuple[int, str]:
+        state = self._states.get(witness_id)
+        if not isinstance(state, tuple) or len(state) != 2:
+            raise ValueError("invalid recovery witness state")
+        sequence, digest = state
+        if (
+            isinstance(sequence, bool)
+            or not isinstance(sequence, int)
+            or sequence < 0
+            or not _digest(digest)
+        ):
+            raise ValueError("invalid recovery witness state")
+        return sequence, digest
+
     def authorize(
         self, intent: RecoveryIntent, *, available: tuple[str, ...] | None = None
     ) -> RecoveryCertificate:
@@ -169,7 +183,10 @@ class RecoveryQuorum:
             raise ValueError("invalid recovery witness selector")
         if len(selected) < self.quorum:
             raise ValueError("independent recovery quorum unavailable")
-        predecessors = {self._states[item] for item in selected}
+        # Do not let bool-as-int or malformed mutable records become a
+        # predecessor. Validate before deriving the next sequence or mutating
+        # any witness.
+        predecessors = {self._validated_witness_state(item) for item in selected}
         if len(predecessors) != 1:
             raise ValueError("recovery quorum predecessor mismatch")
         predecessor_sequence, _ = next(iter(predecessors))
@@ -236,8 +253,15 @@ class RecoveryQuorum:
             return False
         if certificate != self._receipts.get(certificate.intent.transition_id):
             return False
+        try:
+            current_states = {
+                ack.witness_id: self._validated_witness_state(ack.witness_id)
+                for ack in certificate.acknowledgements
+            }
+        except ValueError:
+            return False
         return all(
-            self._states[ack.witness_id]
+            current_states[ack.witness_id]
             == (certificate.sequence, certificate.intent_digest)
             for ack in certificate.acknowledgements
         )
