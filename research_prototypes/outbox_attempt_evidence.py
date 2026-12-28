@@ -45,7 +45,8 @@ def _payload(record: AttemptEvidence) -> bytes:
 
 
 def _digest(record: AttemptEvidence) -> str:
-    return hashlib.sha256(_payload(record) + record.authenticator.encode("ascii")).hexdigest()
+    authenticated = _payload(record) + record.authenticator.encode("ascii")
+    return hashlib.sha256(authenticated).hexdigest()
 
 
 def sign_attempt(
@@ -99,7 +100,10 @@ def verify_attempt_chain(
     for expected_index, record in enumerate(records):
         if not isinstance(record, AttemptEvidence):
             return Verification(False, "attempt_record_invalid")
-        if record.attempt_index != expected_index or isinstance(record.attempt_index, bool):
+        if (
+            record.attempt_index != expected_index
+            or isinstance(record.attempt_index, bool)
+        ):
             return Verification(False, "attempt_sequence_invalid")
         if (
             record.operation_id != expected_operation_id
@@ -136,3 +140,31 @@ def verify_attempt_chain(
         digests.append(previous_digest)
 
     return Verification(True, "verified", tuple(digests))
+
+
+def main() -> None:
+    first = sign_attempt(
+        signing_key=b"synthetic-probe-key",
+        attempt_index=0,
+        operation_id="probe-operation",
+        idempotency_key="probe-key",
+        scope_fingerprint="probe-scope",
+        capability_revision="revision-1",
+        max_inflight_commit_delay_seconds=30,
+        max_replication_lag_seconds=2,
+        clock_uncertainty_seconds=1,
+        safety_margin_seconds=1,
+    )
+    result = verify_attempt_chain(
+        (first,),
+        signing_key=b"synthetic-probe-key",
+        expected_operation_id="probe-operation",
+        expected_idempotency_key="probe-key",
+        expected_scope_fingerprint="probe-scope",
+    )
+    assert result.valid
+    print("PASS: authenticated attempt evidence chain")
+
+
+if __name__ == "__main__":
+    main()
