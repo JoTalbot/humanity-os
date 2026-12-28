@@ -150,3 +150,34 @@ def test_retry_after_registry_commit_response_loss_is_idempotent():
     assert registry.active_configuration == "head-5"
     assert registry.is_committed("rollover-5")
     assert witness.revision == 1
+
+
+def test_restored_registry_without_intent_does_not_trust_or_rewind_witness_receipt():
+    # The witness survives independently, but the restored registry snapshot
+    # has lost both PREPARED and COMMITTED transition records.
+    _, witness = _services()
+    activation = _activation()
+    witness_receipt = witness.compare_and_swap(activation)
+    assert witness_receipt.witness_revision == 1
+    assert witness.head == "head-5"
+
+    restored_registry = ActivationRegistry(
+        active_epoch=4, active_configuration="cfg-4"
+    )
+    assert restored_registry.recover(witness, "rollover-5") is None
+    assert restored_registry.active_epoch == 4
+    assert restored_registry.active_configuration == "cfg-4"
+    assert not restored_registry.is_prepared("rollover-5")
+    assert not restored_registry.is_committed("rollover-5")
+
+    # A new transition based on the stale registry/witness predecessor cannot
+    # overwrite the independently advanced witness.
+    competing = _activation(
+        transition_id="replacement-transition", target="replacement-head"
+    )
+    restored_registry.prepare(competing)
+    with pytest.raises(ValueError, match="predecessor mismatch"):
+        witness.compare_and_swap(competing)
+    assert restored_registry.active_epoch == 4
+    assert witness.head == "head-5"
+    assert witness.query("rollover-5") == witness_receipt
