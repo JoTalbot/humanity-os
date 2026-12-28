@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from research_prototypes import upload_spool_lock as lock_module
 from research_prototypes.upload_spool_lock import cleanup_lock, writer_lock
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX flock prototype")
@@ -122,3 +123,27 @@ def test_lock_path_symlink_is_rejected(tmp_path: Path) -> None:
     (tmp_path / ".humanity-upload-spool.lock").symlink_to(outside)
     with pytest.raises(OSError), writer_lock(tmp_path):
         pass
+
+def test_lock_path_replacement_during_acquisition_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock_path = tmp_path / ".humanity-upload-spool.lock"
+    displaced_path = tmp_path / "displaced.lock"
+    original_flock = lock_module.fcntl.flock
+    replaced = False
+
+    def replace_before_lock(fd: int, operation: int) -> None:
+        nonlocal replaced
+        if not replaced:
+            os.replace(lock_path, displaced_path)
+            lock_path.write_text("replacement lock inode")
+            replaced = True
+        original_flock(fd, operation)
+
+    monkeypatch.setattr(lock_module.fcntl, "flock", replace_before_lock)
+    with pytest.raises(RuntimeError, match="changed while acquiring lock"):
+        with writer_lock(tmp_path):
+            pytest.fail("must not yield after the lock pathname was replaced")
+
+    assert replaced
+    assert lock_path.stat().st_ino != displaced_path.stat().st_ino
