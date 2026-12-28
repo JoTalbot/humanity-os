@@ -101,3 +101,22 @@ not a production fix. The prototype does not establish token authenticity
 and is not wired into application request handling. Agent 4 retains
 integration authority; no production source, shared board, or other agent
 branch is modified by this PR.
+
+
+## Cursor tampering boundary
+
+The v3 reference prototype binds a token to a collection and normalized status
+filter, but it deliberately does not authenticate the timestamp or record ID.
+Because the envelope is only base64-encoded JSON and the scope digest is
+unkeyed, a caller can alter the keyset boundary while retaining a valid scope
+digest. The regression suite records this limitation explicitly: scope binding
+prevents accidental cross-query replay, but it is not an integrity control.
+
+If cursor tampering is in scope for a deployment threat model, production
+tokens need an authenticated envelope (for example, HMAC over the complete
+canonical payload using a server-held, rotatable key), with constant-time
+verification and a defined key-rotation/expiry policy. This is separate from
+the collection/filter binding change. SQL workspace, principal, and resource
+visibility predicates must remain authoritative even after token
+authentication. No production security claim should be based on the unkeyed
+prototype.
