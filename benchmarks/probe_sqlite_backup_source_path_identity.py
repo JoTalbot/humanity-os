@@ -18,6 +18,19 @@ def _make_database(path: Path, marker: str) -> None:
         connection.execute("INSERT INTO marker(value) VALUES (?)", (marker,))
 
 
+def _make_wal_database(path: Path, marker: str) -> sqlite3.Connection:
+    """Create a committed WAL row and keep the writer open to retain sidecars."""
+    connection = sqlite3.connect(path)
+    mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()
+    if mode is None or str(mode[0]).lower() != "wal":
+        connection.close()
+        raise RuntimeError("SQLite did not enable WAL mode")
+    connection.execute("CREATE TABLE marker (value TEXT NOT NULL)")
+    connection.execute("INSERT INTO marker(value) VALUES (?)", (marker,))
+    connection.commit()
+    return connection
+
+
 def _read_backup(source_uri: str) -> str:
     with (
         sqlite3.connect(source_uri, uri=True) as source,
@@ -28,6 +41,41 @@ def _read_backup(source_uri: str) -> str:
     if row is None:
         raise RuntimeError("source snapshot has no marker")
     return str(row[0])
+
+
+def _run_wal_sidecar_probe(root: Path) -> dict[str, object]:
+    original = root / "wal-original.db"
+    replacement = root / "wal-replacement.db"
+    alias = root / "wal-source.db"
+    original_writer = _make_wal_database(original, "original-wal")
+    replacement_writer = _make_wal_database(replacement, "replacement-wal")
+    alias.symlink_to(original)
+    descriptor = -1
+    try:
+        resolved = alias.resolve(strict=True)
+        descriptor = os.open(
+            resolved,
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+        )
+        alias.unlink()
+        alias.symlink_to(replacement)
+
+        path_result = _read_backup(f"{alias.as_uri()}?mode=ro")
+        pinned = Path(f"/proc/self/fd/{descriptor}")
+        descriptor_result = _read_backup(f"{pinned.as_uri()}?mode=ro")
+        return {
+            "path_reopened_after_swap": path_result,
+            "descriptor_pinned_after_swap": descriptor_result,
+            "path_open_followed_replacement": path_result == "replacement-wal",
+            "descriptor_open_kept_original": descriptor_result == "original-wal",
+            "original_wal_sidecar_present": Path(f"{original}-wal").exists(),
+            "replacement_wal_sidecar_present": Path(f"{replacement}-wal").exists(),
+        }
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        original_writer.close()
+        replacement_writer.close()
 
 
 def run_probe() -> dict[str, object]:
@@ -50,8 +98,6 @@ def run_probe() -> dict[str, object]:
             os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
         )
         try:
-            # Simulate an attacker or concurrent maintenance process changing
-            # the path after preflight but before SQLite opens it.
             alias.unlink()
             alias.symlink_to(replacement)
 
@@ -72,11 +118,13 @@ def run_probe() -> dict[str, object]:
                 ),
                 "path_open_followed_replacement": path_result == "replacement-inode",
                 "descriptor_open_kept_original": pinned_result == "original-inode",
+                "wal_sidecar_probe": _run_wal_sidecar_probe(root),
                 "limitations": [
-                    "Does not validate WAL/SHM sidecar resolution through procfs.",
+                    "WAL sidecar result is specific to this Linux/Python/SQLite build.",
                     "Does not cover Windows, network filesystems, or power loss.",
                     "A pinned descriptor does not establish authorization or trust.",
                     "Production integration needs a reviewed descriptor-relative open policy.",
+                    "SHM contention, concurrent checkpointing, and hostile directory replacement need separate tests.",
                 ],
             }
         finally:
