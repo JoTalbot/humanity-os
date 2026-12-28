@@ -61,14 +61,20 @@ class IntentArchive:
 
     record_authorized() represents an authenticated authority boundary. The
     in-memory implementation does not implement signatures or access control.
+    The authority epoch is pinned at construction; rotation requires a new
+    archive instance and an explicit external migration protocol.
     """
 
     def __init__(self, *, authority_epoch: int = 1):
         if isinstance(authority_epoch, bool) or not isinstance(authority_epoch, int) or authority_epoch < 0:
             raise ValueError("invalid authority epoch")
-        self.authority_epoch = authority_epoch
+        self._authority_epoch = authority_epoch
         self._intents: dict[str, AuthorizedIntent] = {}
         self._lock = RLock()
+
+    @property
+    def authority_epoch(self) -> int:
+        return self._authority_epoch
 
     def record_authorized(self, activation: Activation) -> AuthorizedIntent:
         activation.validate()
@@ -136,10 +142,14 @@ class ActivationRegistry:
             raise ValueError("invalid active configuration")
         self.active_epoch = active_epoch
         self.active_configuration = active_configuration
-        self.authority_epoch = authority_epoch
+        self._authority_epoch = authority_epoch
         self._prepared: dict[str, Prepared] = {}
         self._committed: dict[str, WitnessReceipt] = {}
         self._lock = RLock()
+
+    @property
+    def authority_epoch(self) -> int:
+        return self._authority_epoch
 
     def prepare(self, activation: Activation, archive: IntentArchive) -> Prepared:
         activation.validate()
