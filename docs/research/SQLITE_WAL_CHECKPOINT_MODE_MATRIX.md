@@ -51,8 +51,15 @@ pytest -q tests/test_sqlite_wal_checkpoint_mode_matrix.py
 
 ## Limits
 
-This is a local same-process, two-connection mechanism probe. It does not
-measure multi-process scheduling, throughput, latency, starvation probability,
-network filesystems, crash recovery, power-loss durability, or production
-restore behavior. It is not a performance gate and changes no production
-code, schema, API, or defaults.
+This is a local same-process, two-connection mechanism probe. A follow-up
+invariant re-reads through the original reader transaction after checkpointing
+and confirms it still sees the pre-writer snapshot, while the writer sees all
+65 committed rows. On the current local runtime (SQLite 3.46.1), the focused
+pytest suite passes (2 tests); the observed status tuple is (0, 4, 3) for
+PASSIVE and (1, 4, 3) for FULL, RESTART, and TRUNCATE while pinned. These
+values are observations, not portable expectations.
+
+The probe does not measure multi-process scheduling, throughput, latency,
+starvation probability, network filesystems, crash recovery, power-loss
+durability, or production restore behavior. It is not a performance gate and
+changes no production code, schema, API, or defaults.
