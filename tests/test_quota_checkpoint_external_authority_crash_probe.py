@@ -177,7 +177,6 @@ def test_two_store_crash_boundaries_are_not_atomic(
     assert _classify_recovery(local, authority) == recovery
 
 
-
 def test_rollback_of_both_local_and_authority_backups_is_undetectable(tmp_path):
     """Negative control: a rollbackable 'external' anchor is not a trust root."""
     local_path = tmp_path / "local.sqlite"
