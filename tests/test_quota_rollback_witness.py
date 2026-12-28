@@ -58,6 +58,8 @@ def test_anchor_must_match_independent_witness(anchor, witness, expected):
         DurableAnchor(-1, 1, _DIGEST_A, "op"),
         DurableAnchor(1, 1, "not-a-digest", "op"),
         DurableAnchor(0, 1, "0" * 64, "genesis"),
+        DurableAnchor(0, 0, _DIGEST_A, "genesis"),
+        DurableAnchor(1, 1, _DIGEST_A, "genesis"),
         WitnessRecord(0, 0, "0" * 64, ""),
     ],
 )
