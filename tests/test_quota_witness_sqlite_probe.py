@@ -222,3 +222,41 @@ def test_independent_connections_serialize_competing_witness_cas(tmp_path):
         "SELECT COUNT(*) FROM witness_operations"
     ).fetchone() == (1,)
     check.close()
+
+
+def test_database_image_rollback_replays_old_fencing_epoch(tmp_path):
+    import shutil
+
+    path = tmp_path / "witness.sqlite"
+    backup_path = tmp_path / "witness-backup.sqlite"
+    connection = _open(path)
+    assert register_epoch(connection, "election-7", 7) == "fencing_epoch_registered"
+
+    # Capture a consistent old image while epoch 7 is still current.
+    backup = sqlite3.connect(backup_path)
+    connection.backup(backup)
+    backup.close()
+
+    assert register_epoch(connection, "election-8", 8) == "fencing_epoch_registered"
+    connection.close()
+
+    # Restore the entire witness database from the same rollback domain.
+    shutil.copyfile(backup_path, path)
+    restored = _open(path)
+    assert restored.execute(
+        "SELECT fencing_epoch FROM witness_state"
+    ).fetchone() == (7,)
+
+    # Negative control: the restored local state cannot know epoch 8 existed.
+    assert advance(
+        restored,
+        operation_id="replayed-old-leader",
+        expected_revision=0,
+        target_revision=1,
+        target_digest="c" * 64,
+        fencing_epoch=7,
+    ) == "witness_advanced"
+    assert restored.execute(
+        "SELECT revision, fencing_epoch FROM witness_state"
+    ).fetchone() == (1, 7)
+    restored.close()
