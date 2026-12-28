@@ -52,6 +52,8 @@ def run_probe(
                     started = time.monotonic()
                     delay = 0.0005
                     for attempt in range(1000):
+                        if time.monotonic() - started >= 5.0:
+                            raise TimeoutError("writer admission retry budget exhausted")
                         try:
                             connection.execute("BEGIN IMMEDIATE")
                             break
