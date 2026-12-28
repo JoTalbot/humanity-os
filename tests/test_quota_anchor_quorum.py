@@ -394,6 +394,8 @@ def test_malformed_available_witness_selector_fails_closed(
         "ack_list",
         "operation_id",
         "snapshot",
+        "missing_operation_id",
+        "revision_exceeds_sequence",
     ],
 )
 def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
@@ -422,6 +424,25 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
         )
     elif malformed == "operation_id":
         candidate = QuorumCertificate([], valid.snapshot, (first, second))
+    elif malformed == "missing_operation_id":
+        candidate = QuorumCertificate(
+            None,
+            valid.snapshot,
+            (
+                WitnessAck("w1", "", valid.snapshot),
+                WitnessAck("w2", "", valid.snapshot),
+            ),
+        )
+    elif malformed == "revision_exceeds_sequence":
+        impossible = AnchorSnapshot(1, "a" * 64, 2)
+        candidate = QuorumCertificate(
+            "publish-1",
+            impossible,
+            (
+                WitnessAck("w1", "publish-1", impossible),
+                WitnessAck("w2", "publish-1", impossible),
+            ),
+        )
     else:
         invalid_snapshot = AnchorSnapshot([], "a" * 64, 1)
         candidate = QuorumCertificate(
