@@ -115,6 +115,20 @@ class ActivationRegistry:
     def commit(self, receipt: WitnessReceipt) -> int:
         if not isinstance(receipt, WitnessReceipt):
             raise ValueError("invalid witness receipt")
+        if (
+            not isinstance(receipt.transition_id, str)
+            or not receipt.transition_id
+            or isinstance(receipt.witness_revision, bool)
+            or not isinstance(receipt.witness_revision, int)
+            or receipt.witness_revision < 1
+        ):
+            raise ValueError("invalid witness receipt")
+        try:
+            receipt.activation.validate()
+        except (AttributeError, TypeError, ValueError):
+            raise ValueError("invalid witness receipt") from None
+        if receipt.transition_id != receipt.activation.transition_id:
+            raise ValueError("invalid witness receipt")
         with self._lock:
             prior = self._committed.get(receipt.transition_id)
             if prior is not None:
