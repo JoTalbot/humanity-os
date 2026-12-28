@@ -24,6 +24,11 @@ def test_held_export_snapshot_remains_consistent_and_wal_is_reclaimed() -> None:
     }
     assert held["snapshot_counts"] == expected_snapshot
     assert held["snapshot_counts_after_writes"] == expected_snapshot
+    pinned_truncate = held["truncate_while_snapshot_held"]
+    assert pinned_truncate is not None
+    assert pinned_truncate[0] == 1  # reader pins frames needed by TRUNCATE
+    assert pinned_truncate[1] > pinned_truncate[2]
+    assert control["truncate_while_snapshot_held"] is None
     assert held["current_counts"] == expected_current
     assert held["final_truncate_checkpoint"] == [0, 0, 0]
     assert held["final_wal_bytes"] == 0
