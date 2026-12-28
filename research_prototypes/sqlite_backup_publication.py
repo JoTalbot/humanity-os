@@ -48,7 +48,10 @@ def publish_backup(source_path: str | Path, destination_path: str | Path) -> Non
     staging = Path(staging_name)
     replaced = False
     try:
-        with closing(sqlite3.connect(source)) as source_db, closing(
+        # mode=ro closes the check/open race where a source removed after
+        # preflight could otherwise be recreated by sqlite3.connect().
+        source_uri = f"{source.resolve().as_uri()}?mode=ro"
+        with closing(sqlite3.connect(source_uri, uri=True)) as source_db, closing(
             sqlite3.connect(staging)
         ) as target_db:
             source_db.backup(target_db)
