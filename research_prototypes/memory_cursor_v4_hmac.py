@@ -57,7 +57,7 @@ def normalize_status(status: str | None) -> str | None:
     if status is None:
         return None
     if not isinstance(status, str):
-        raise ValueError("status must be a string or None")
+        raise TypeError("status must be a string or None")
     normalized = status.strip().casefold()
     return normalized or None
 
