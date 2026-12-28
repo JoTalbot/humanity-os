@@ -6,6 +6,7 @@ Run: python benchmarks/probe_sqlite_backup_checkpoint_interleave.py
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sqlite3
 import tempfile
@@ -13,6 +14,33 @@ from contextlib import closing
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
+
+
+def _records_digest(connection: sqlite3.Connection) -> str:
+    """Hash ordered record identity and payload with unambiguous framing."""
+    digest = hashlib.sha256(b"humanity-os-sqlite-records-v1\0")
+    cursor = connection.execute(
+        "SELECT batch_id, ordinal, payload FROM records ORDER BY batch_id, ordinal"
+    )
+    while rows := cursor.fetchmany(256):
+        for batch_id, ordinal, payload in rows:
+            # SQLite's dynamic typing can store REAL/BLOB values despite the
+            # declared column affinities. Never truncate identifiers or hash
+            # a different storage class under the same framed representation.
+            if type(batch_id) is not int or type(ordinal) is not int:
+                raise ValueError("invalid_record_identifier")
+            if type(payload) is not str:
+                raise ValueError("invalid_record_payload")
+            if not (-(1 << 63) <= batch_id < (1 << 63)) or not (
+                -(1 << 63) <= ordinal < (1 << 63)
+            ):
+                raise ValueError("record_identifier_out_of_range")
+            payload_bytes = payload.encode("utf-8")
+            digest.update(batch_id.to_bytes(8, "big", signed=True))
+            digest.update(ordinal.to_bytes(8, "big", signed=True))
+            digest.update(len(payload_bytes).to_bytes(8, "big"))
+            digest.update(payload_bytes)
+    return digest.hexdigest()
 
 
 def run_probe(
@@ -130,6 +158,8 @@ def run_probe(
             ).fetchone()[0]
             source_rows = source.execute("SELECT COUNT(*) FROM records").fetchone()[0]
             backup_rows = target.execute("SELECT COUNT(*) FROM records").fetchone()[0]
+            source_digest = _records_digest(source)
+            backup_digest = _records_digest(target)
             wal_path = Path(f"{source_path}-wal")
             wal_bytes_after = wal_path.stat().st_size if wal_path.exists() else 0
 
@@ -147,6 +177,8 @@ def run_probe(
             raise AssertionError("backup_generation_and_batch_disagree")
         if source_rows != backup_rows:
             raise AssertionError("backup_does_not_match_final_source_snapshot")
+        if source_digest != backup_digest:
+            raise AssertionError("backup_record_content_digest_mismatch")
 
         checkpoint_event = next(event for event in observations if "checkpoint" in event)
         checkpoint = checkpoint_event["checkpoint"]
@@ -175,6 +207,10 @@ def run_probe(
             "wal_bytes_after_interleave": wal_bytes_after,
             "backup_rows": backup_rows,
             "source_rows": source_rows,
+            "record_digest_algorithm": "sha256-framed-v1",
+            "source_record_digest": source_digest,
+            "backup_record_digest": backup_digest,
+            "record_content_matches": source_digest == backup_digest,
             "backup_generation": generation,
             "backup_integrity_check": integrity,
             "backup_foreign_key_errors": len(foreign_key_errors),
