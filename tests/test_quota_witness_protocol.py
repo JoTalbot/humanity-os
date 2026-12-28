@@ -1,5 +1,7 @@
 """Adversarial transition tests for the in-memory witness protocol model."""
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
@@ -573,3 +575,49 @@ def test_snapshot_export_rejects_duplicate_receipt_ids_across_operation_history(
 
     with pytest.raises(ValueError, match="invalid witness operation history"):
         snapshot_ledger(ledger)
+
+
+def test_concurrent_identical_transitions_serialize_to_one_commit_and_retries():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    operation = _operation()
+    workers = 12
+    barrier = Barrier(workers)
+
+    def submit():
+        barrier.wait()
+        return advance_witness(
+            ledger,
+            operation,
+            quorum_available=True,
+            receipt_authenticated=True,
+        )
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        outcomes = list(executor.map(lambda _: submit(), range(workers)))
+
+    assert outcomes.count("witness_advanced") == 1
+    assert outcomes.count("witness_already_committed") == workers - 1
+    assert ledger.current == _TARGET
+    assert ledger.operations == {
+        "op-1": (_GENESIS, _TARGET, "receipt-1", 7)
+    }
+
+
+def test_snapshot_waits_for_transition_lock_and_captures_consistent_state():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    operation = _operation()
+
+    with ledger._transition_lock:
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            pending = executor.submit(snapshot_ledger, ledger)
+            assert not pending.done()
+            assert advance_witness(
+                ledger,
+                operation,
+                quorum_available=True,
+                receipt_authenticated=True,
+            ) == "witness_advanced"
+
+    snapshot = pending.result(timeout=2)
+    assert snapshot["current"]["revision"] == 1
+    assert set(snapshot["operations"]) == {"op-1"}
