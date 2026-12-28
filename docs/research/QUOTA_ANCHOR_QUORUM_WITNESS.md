@@ -382,3 +382,12 @@ verifier independently checks that the certificate and every acknowledgement
 match the receiving authority. This is structural domain separation only; it
 does not authenticate a caller-supplied identifier or turn model acknowledgements
 into signatures.
+
+
+## Quorum configuration type validation
+
+The configured quorum, when supplied, must be an actual integer and must
+equal the strict-majority threshold. Boolean values and numerically equal
+non-integers (for example `2.0`) are rejected rather than accepted through
+Python's permissive numeric equality rules. This keeps configuration parsing
+fail-closed and avoids silently normalizing a malformed quorum setting.
