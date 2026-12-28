@@ -312,8 +312,9 @@ def submit_review(pr, verdict, overall, token=None, dry_run=False,
 
 
 def existing_records(pr_number, head_sha):
-    """Collect review records with their authenticated GitHub timeline order."""
-    records = []
+    """Collect review records in GitHub timeline order, across both endpoints."""
+    ordered = []
+    sequence = 0
     for path, timestamp_key in (
             (f'repos/{REPO}/pulls/{pr_number}/reviews?per_page=100',
              'submitted_at'),
@@ -324,13 +325,14 @@ def existing_records(pr_number, head_sha):
             continue
         for item in data:
             for record in parse_records(item.get('body') or ''):
-                record['_source_created_at'] = item.get(timestamp_key) or ''
-                record['_source_id'] = int(item.get('id') or 0)
-                records.append(record)
-    records.sort(key=lambda record: (
-        record.get('_source_created_at', ''),
-        record.get('_source_id', 0)))
-    return records
+                ordered.append((
+                    item.get(timestamp_key) or '',
+                    int(item.get('id') or 0),
+                    sequence,
+                    record))
+                sequence += 1
+    ordered.sort(key=lambda entry: entry[:3])
+    return [entry[3] for entry in ordered]
 
 
 def gate_formal_review(pr, head_sha, attempts=4, delay=3.0):
