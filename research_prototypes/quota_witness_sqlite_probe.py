@@ -32,6 +32,7 @@ def initialize(connection: sqlite3.Connection) -> None:
         "target_revision INTEGER NOT NULL, target_digest TEXT NOT NULL, "
         "fencing_epoch INTEGER NOT NULL)"
     )
+    connection.commit()
 
 
 def register_epoch(
