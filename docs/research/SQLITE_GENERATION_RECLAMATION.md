@@ -132,3 +132,16 @@ selects a supported OS/filesystem matrix and accepts the reader-lifetime/retenti
 trade-off. If a prototype is approved, implement the lock protocol behind an opt-in
 research interface first; fail closed by skipping collection whenever lock semantics
 cannot be established.
+
+## Platform references
+
+The lock-backend distinctions above are based on the Linux man-pages documentation;
+they are implementation references, not a cross-platform portability guarantee:
+
+- `flock(2)`: lock ownership is tied to an open file description on Linux; NFS/SMB
+  behavior is emulated or mount-dependent, and other systems may implement different
+  semantics: https://man7.org/linux/man-pages/man2/flock.2.html
+- `fcntl(2)`: traditional record locks are process-associated and closing any file
+  descriptor for the file can release that process's locks; Linux OFD locks instead
+  attach to the open file description: https://man7.org/linux/man-pages/man2/fcntl.2.html
+- Linux OFD lock details: https://man7.org/linux/man-pages/man2/F_OFD_SETLK.2const.html
