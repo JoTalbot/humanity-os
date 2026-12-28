@@ -36,3 +36,12 @@ This is a prototype robustness bound, not a production wire-format decision.
 Production limits should be derived from actual identifier contracts and
 documented API response behavior; callers should receive a stable invalid-
 cursor response rather than a server error.
+
+Decision: implement
+
+Implement the query-bound, authenticated, expiring cursor design as a
+research-approved direction only. This PR contributes reference prototypes
+and evidence; production adoption remains gated on API/identifier contracts,
+clock-skew and key-management policy, client restart semantics, and a separate
+production implementation review. Existing SQL authorization predicates
+remain required.
