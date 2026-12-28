@@ -290,3 +290,30 @@ def test_stale_staging_scan_tolerates_parent_disappearing_after_preflight(
     assert find_stale_staging_files(
         destination, older_than_seconds=10.0, now=1000.0
     ) == ()
+
+
+
+def test_publish_backup_includes_committed_wal_frames_before_checkpoint(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source-wal.sqlite"
+    destination = tmp_path / "backup-wal.sqlite"
+    writer = sqlite3.connect(source)
+    try:
+        assert writer.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+        writer.execute("CREATE TABLE item (value TEXT NOT NULL)")
+        writer.execute("INSERT INTO item VALUES ('committed-in-wal')")
+        writer.commit()
+
+        wal_file = Path(f"{source}-wal")
+        assert wal_file.exists() and wal_file.stat().st_size > 32
+
+        publish_backup(source, destination)
+
+        with sqlite3.connect(destination) as backup:
+            assert backup.execute("SELECT value FROM item").fetchone() == (
+                "committed-in-wal",
+            )
+            assert backup.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    finally:
+        writer.close()
