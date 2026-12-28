@@ -152,11 +152,13 @@ checkpoint/anchor publication before considering a production design.
 
 `research_prototypes/benchmark_quota_semantic_checkpoint.py` compares full
 genesis checkpoint construction with checkpoint restoration plus paged suffix
-replay. It generates deterministic interleaved reservation histories, varies
-reservation cardinality and page size, checks every paged result for exact
-checkpoint equality, and reports best elapsed time, event throughput, and
-tracemalloc peak for both paths. The JSON output includes Python and platform
-metadata. Example:
+replay. It streams deterministic interleaved reservation histories rather
+than pre-building the full input list, varies reservation cardinality and page
+size, checks every paged result for exact checkpoint equality, and reports best
+elapsed time, event throughput, and `tracemalloc` peak for both paths. The
+memory measurement includes event generation and page buffers, but excludes
+interpreter baseline and process RSS. The JSON output includes Python and
+platform metadata. Example:
 
 ```sh
 python research_prototypes/benchmark_quota_semantic_checkpoint.py \
