@@ -10,6 +10,7 @@ from research_prototypes.checkpoint_transaction import (
     acknowledge,
     apply_pending_ledger,
     checkpoint_for,
+    committed_receipt,
     finalize,
     prepare,
     recover_pending,
@@ -85,3 +86,18 @@ def test_receipt_cannot_be_acknowledged_until_anchor_commit_finishes():
     acknowledge(committed, receipt)
     with pytest.raises(StaleRecoveryError):
         acknowledge(prepared, receipt)
+
+
+
+def test_lost_ack_after_commit_can_be_recovered_idempotently():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-8")
+    persisted = apply_pending_ledger(prepared, base)
+    committed, original_receipt = finalize(prepared, persisted)
+
+    retried_receipt = committed_receipt(committed, "op-8")
+    assert retried_receipt == original_receipt
+    acknowledge(committed, retried_receipt)
+
+    with pytest.raises(StaleRecoveryError):
+        committed_receipt(committed, "unknown-op")
