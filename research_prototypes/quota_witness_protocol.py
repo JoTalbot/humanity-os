@@ -144,8 +144,14 @@ def snapshot_ledger(ledger: WitnessLedger) -> dict[str, object]:
         if (
             not isinstance(receipt_id, str)
             or not receipt_id
+            or receipt_id != target.receipt_id
             or type(fencing_epoch) is not int
             or fencing_epoch < 0
+            or fencing_epoch > ledger.fencing_epoch
+            or target.revision != expected.revision + 1
+            or target.sequence <= expected.sequence
+            or target.revision > ledger.current.revision
+            or target.sequence > ledger.current.sequence
         ):
             raise ValueError("invalid witness operation registry")
         operations[operation_id] = {
