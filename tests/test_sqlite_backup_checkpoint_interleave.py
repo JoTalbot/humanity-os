@@ -49,7 +49,6 @@ def test_probe_rejects_non_positive_parameters(
         )
 
 
-
 def test_record_digest_detects_payload_changes_even_when_row_count_is_unchanged() -> None:
     connection = sqlite3.connect(":memory:")
     connection.execute(
