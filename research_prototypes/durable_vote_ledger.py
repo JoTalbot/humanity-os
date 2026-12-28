@@ -95,11 +95,11 @@ class DurableVoteLedger:
     @classmethod
     def recover(
         cls, snapshot: LedgerSnapshot, *, trusted_generation: int
-    ) -> "DurableVoteLedger":
+    ) -> DurableVoteLedger:
         if type(trusted_generation) is not int or trusted_generation < 0:
             raise ValueError("trusted_generation must be a non-negative integer")
         if not isinstance(snapshot, LedgerSnapshot):
-            raise ValueError("snapshot must be a LedgerSnapshot")
+            raise TypeError("snapshot must be a LedgerSnapshot")
         if snapshot.generation < trusted_generation:
             raise StaleRecoveryError("snapshot predates trusted monotonic generation")
         ledger = cls()
