@@ -106,3 +106,31 @@ and post-CAS completion require the candidate metadata to match the intent and
 the trusted anchor digest. This prevents a local attacker from replacing both
 the candidate cursor and its local intent without also changing the external
 trust anchor. The adapter must use the same canonical digest construction.
+
+
+
+## External-anchor rollback boundary
+
+The two-store crash probe models the anchor as an independently committed
+SQLite file, but independence of files is not the same as rollback resistance.
+A negative-control regression snapshots both stores at genesis, advances the
+local checkpoint and external anchor, then restores both older snapshots.
+The recovery classifier sees a mutually consistent genesis pair and returns
+`retry_page_verification`; no local comparison can infer that a later trusted
+revision once existed.
+
+Therefore the external authority is a real trust root only if its accepted
+revision cannot be rolled back together with the application backup set. An
+adapter must obtain monotonicity from outside that set (for example, a
+separately administered append-only witness, hardware-backed monotonic
+counter, quorum-backed log, or a service whose disaster-recovery process
+preserves and verifies the highest committed revision). Merely placing the
+anchor in another SQLite file, host directory, volume, or backup job is not
+sufficient if operators or an attacker can restore it to an older consistent
+snapshot.
+
+Authority disaster recovery must fail closed until the latest accepted
+revision and receipt are re-established from an independent witness. This
+probe does not implement that witness or prove any candidate mechanism; it
+pins the impossibility boundary so deployments do not overstate a
+rollbackable external database as anti-rollback protection.
