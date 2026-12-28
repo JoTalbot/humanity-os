@@ -127,11 +127,15 @@ def run_probe(readers: int = 3, rows_per_stage: int = 200, payload_bytes: int = 
                     error = process.stderr.read() if process.stderr else ""
                     raise RuntimeError(f"reader {index} failed to release cleanly: {error}")
                 alive.remove(index)
-                sample = checkpoint(writer, wal_path, alive.copy())
-                if sample["checkpointed_frames"] < checkpointed:
-                    raise RuntimeError("checkpointed frame count moved backwards")
-                checkpointed = sample["checkpointed_frames"]
-                samples.append(sample)
+                # Keep at least one reader pinned for comparable frame counts.
+                # Once the final reader exits, SQLite may reset the WAL; TRUNCATE
+                # below records that terminal state separately.
+                if alive:
+                    sample = checkpoint(writer, wal_path, alive.copy())
+                    if sample["checkpointed_frames"] < checkpointed:
+                        raise RuntimeError("checkpointed frame count moved backwards")
+                    checkpointed = sample["checkpointed_frames"]
+                    samples.append(sample)
 
             final = writer.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
             if final is None or len(final) != 3:
