@@ -1,4 +1,4 @@
-""""Crash-recovery decision model for a durable Outbox send protocol.
+"""Crash-recovery decision model for a durable Outbox send protocol.
 
 This is a pure research model. It does not implement storage or transport.
 """
