@@ -303,3 +303,28 @@ retrieve the same receipt without applying a second vote. The regression
 `test_lost_ack_after_commit_can_be_recovered_idempotently` covers this case.
 A production implementation must retain operation-result records for at least
 the full retry/replay horizon, not merely the most recent operation.
+
+
+## Follow-up: concurrent writers and partial ledger writes
+
+The protocol model now includes a monotonically increasing anchor revision.
+Prepare and finalize transitions require the caller's expected revision, modeling
+a linearizable compare-and-swap (CAS) at the external anchor. A writer that
+prepared from an old revision cannot overwrite a later committed state. Only
+one pending operation is admitted at a time. This is a serialization point,
+not a lock-free throughput design; a real implementation must use the anchor
+store's conditional-write/CAS primitive and treat a timeout as an unknown
+outcome to be resolved by reading the operation ID and revision.
+
+The model also treats a partial ledger write as neither the recorded base nor
+the exact target and fails closed. This is intentionally conservative. The
+protocol does not repair torn or partially durable physical writes: a
+production ledger must provide atomic record commit, a checksummed WAL with
+replay, or an equivalent durable-write protocol, and recovery must distinguish
+an incomplete tail from committed state before finalizing the anchor.
+
+Tests added for a stale concurrent writer attempting a CAS with an old anchor
+revision and for a partial snapshot that matches neither prepared endpoint.
+These are state-machine tests, not real parallel-thread or storage fault
+injection. They establish the expected transition rule, not the correctness of
+a particular external datastore's linearizability or fsync semantics.
