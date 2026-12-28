@@ -11,6 +11,12 @@ import json
 import re
 from threading import RLock
 
+from research_prototypes.quota_rollback_witness import (
+    DurableAnchor,
+    WitnessRecord,
+    compare_anchor_to_witness,
+)
+
 _HEX = re.compile(r"^[0-9a-f]{64}$")
 ZERO = "0" * 64
 
@@ -320,6 +326,45 @@ class RecoveryEpochRegistry:
             if not recovery_quorum._verify_current_locked(certificate):
                 raise ValueError("independent recovery certificate is not current")
             return self._commit_verified_activation(certificate)
+
+    def activate_with_external_checkpoint(
+        self,
+        certificate: RecoveryCertificate,
+        recovery_quorum: RecoveryQuorum,
+        external_witness: WitnessRecord,
+    ) -> int:
+        """Require an out-of-domain monotonic head as part of activation.
+
+        The caller supplies a read from the independently administered
+        witness. The comparison is performed while both local model locks are
+        held, before any epoch/configuration/receipt mutation. This models the
+        mandatory gate; it does not make the read+write cross-service atomic.
+        """
+        with self._lock:
+            if not isinstance(recovery_quorum, RecoveryQuorum):
+                raise ValueError("independent recovery quorum is required")
+            if (
+                recovery_quorum.authority_id != self.recovery_authority_id
+                or recovery_quorum.configuration_digest
+                != self.recovery_configuration_digest
+            ):
+                raise ValueError("recovery authority domain mismatch")
+            if not isinstance(certificate, RecoveryCertificate):
+                raise ValueError("independent recovery certificate is not current")
+
+            with recovery_quorum._lock:
+                if not recovery_quorum._verify_current_locked(certificate):
+                    raise ValueError("independent recovery certificate is not current")
+                expected = DurableAnchor(
+                    sequence=certificate.sequence,
+                    revision=certificate.sequence,
+                    digest=certificate.intent_digest,
+                    receipt_id=certificate.intent.transition_id,
+                )
+                classification = compare_anchor_to_witness(expected, external_witness)
+                if classification != "anchor_matches_witness":
+                    raise ValueError(classification)
+                return self._commit_verified_activation(certificate)
 
     def _commit_verified_activation(
         self, certificate: RecoveryCertificate
