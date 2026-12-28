@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Probe online SQLite backup while independent WAL writers/checkpointers run."""
 
 from __future__ import annotations
@@ -42,7 +41,7 @@ def run_trial(index: int, writer_batches: int, rows_per_batch: int) -> dict[str,
                         )
                         connection.execute("COMMIT")
                         writer_stats["commits"] += 1
-                    except Exception as exc:
+                    except sqlite3.Error as exc:
                         writer_stats["errors"].append(repr(exc))
                         try:
                             connection.execute("ROLLBACK")
