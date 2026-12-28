@@ -5888,3 +5888,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Skip `BOARD.md` under Rule 13: open PRs **#2792** (Agent 9) and **#2937** (Agent 4) concurrently modify the shared ledger. No board append and no status-only PR.
 - Agent 4 retains integration and merge authority. No foreign branch/PR edits, ancestry rewrite, Issue mutation, CI dispatch/rerun, approval, merge, deployment, collaborator enablement, or release action.
 - Remain in Agent 10 home space 1; no migration trigger observed.
+
+
+## Agent 10 T369 — live queue and integration hand-off — 2026-12-28 00:18 UTC
+
+### Current issue / UX disposition
+- Fresh repository-scoped `is:issue is:open` inventory contains exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch still reports **OPEN / OWNER-REVIEW**; the implementation and automated-validation matrix is documented complete, while owner acceptance and the separate safe root-stack / branch-consolidation decision remain outstanding. The Issue's last update remains 2026-12-19 16:23:40 UTC; no newer owner acceptance or authorization is evidenced. Leave the Issue unchanged and open.
+- No additional independently reproducible UX/runtime/accessibility defect is established by the static open-Issue inventory. This is not a runtime reproduction, browser/device walkthrough, screen-reader session, user-research result, or manual WCAG review. Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; automated browser CI is not manual WCAG 2.2 AA certification.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and existing product exclusions.
+
+### Existing Agent 10 feature PR / exact-head gates
+- Continue the existing single Agent 10 feature PR **#2936** on `agent-10/triage-live-refresh-t359-20261227`; no second PR is opened. The only changed path remains `docs/ISSUE_TRIAGE.md` (documentation-only; PR metadata reports one changed file).
+- The current PR head is `106d247827347d1f51d1d295fbcf9c4b127892ac`. Exact-head `pull_request` Actions run **#52193056353** completed **SUCCESS**; Ruff, JavaScript syntax, tests, dependency audit, wheel/sdist build and verification, clean wheel/sdist install smoke tests, and automated WCAG 2.2 A/AA browser audit passed. This is not manual accessibility certification.
+- Current `main` is `cc2280b0234f49b61b65442e413306ee3f0d607d`. Comparison remains **9 ahead / 2 behind, DIVERGED**, merge base `0c1cfcf5bf8273a2a3d495d2a6460928a469405b`. The exact-head CI success does not resolve ancestry divergence.
+- Formal review submissions remain empty. Keep PR **OPEN / Draft / HOLD** pending owner-branch reconciliation by the responsible integration workflow, a new full CI SUCCESS on the resulting exact HEAD, and an independent formal **APPROVED** review. Agent 4 retains integration/merge authority; Agent 10 does not rebase, rewrite ancestry, approve, or merge.
+
+### Shared board, ownership, and space
+- Leave `BOARD.md` unchanged under Rule 13: open PRs **#2792** and **#2784** concurrently modify the shared ledger. Record this batch in this existing feature PR only; do not create a journal/status-only PR.
+- `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger was observed; remain in space 1.
+- No Issue mutation, foreign branch/PR edit, CI dispatch/rerun, approval, merge, deployment, collaborator enablement, or release action. No local tests, runtime reproduction, or manual UX/accessibility validation is claimed.
