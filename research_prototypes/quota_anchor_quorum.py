@@ -45,7 +45,7 @@ class QuorumCertificate:
     operation_id: str | None
     snapshot: AnchorSnapshot
     acknowledgements: tuple[WitnessAck, ...]
-    authority_id: str = ""
+    authority_id: str
 
 
 def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
