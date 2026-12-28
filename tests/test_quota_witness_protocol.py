@@ -416,3 +416,28 @@ def test_restore_accepts_equal_or_increasing_fencing_epoch_history(second_epoch)
     assert restored.operations["op-1"][3] == 7
     assert restored.operations["op-2"][3] == second_epoch
 
+@pytest.mark.parametrize("invalid_epoch", [True, 7.0, "7"])
+def test_restore_rejects_non_integer_operation_fencing_epoch(invalid_epoch):
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    assert advance_witness(
+        ledger, _operation(), quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    snapshot = snapshot_ledger(ledger)
+    snapshot["operations"]["op-1"]["fencing_epoch"] = invalid_epoch
+
+    with pytest.raises(ValueError, match="invalid witness snapshot operation"):
+        restore_ledger(snapshot)
+
+
+@pytest.mark.parametrize("invalid_epoch", [True, 7.0, "7"])
+def test_snapshot_export_rejects_non_integer_operation_fencing_epoch(invalid_epoch):
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    assert advance_witness(
+        ledger, _operation(), quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    expected, target, receipt_id, _ = ledger.operations["op-1"]
+    ledger.operations["op-1"] = (expected, target, receipt_id, invalid_epoch)
+
+    with pytest.raises(ValueError, match="invalid witness operation registry"):
+        snapshot_ledger(ledger)
+
