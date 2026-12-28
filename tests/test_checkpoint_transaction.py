@@ -81,21 +81,24 @@ def test_receipt_cannot_be_acknowledged_until_anchor_commit_finishes():
     base, target, anchor = _states()
     prepared = prepare(anchor, base, target, "op-7", expected_revision=0)
     persisted = apply_pending_ledger(prepared, base)
-    committed, receipt = finalize(prepared, persisted, expected_revision=prepared.revision)
+    committed, receipt = finalize(
+        prepared, persisted, expected_revision=prepared.revision
+    )
 
     acknowledge(committed, receipt)
     with pytest.raises(StaleRecoveryError):
         acknowledge(prepared, receipt)
 
 
-
 def test_lost_ack_after_commit_can_be_recovered_idempotently():
     base, target, anchor = _states()
     prepared = prepare(anchor, base, target, "op-8", expected_revision=0)
     persisted = apply_pending_ledger(prepared, base)
-    committed, original_receipt = finalize(prepared, persisted, expected_revision=prepared.revision)
+    committed, original_receipt = finalize(
+        prepared, persisted, expected_revision=prepared.revision
+    )
 
-    retried_receipt = committed_receipt(committed, "op-8", expected_revision=0)
+    retried_receipt = committed_receipt(committed, "op-8")
     assert retried_receipt == original_receipt
     acknowledge(committed, retried_receipt)
 
