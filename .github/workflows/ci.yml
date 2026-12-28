@@ -44,6 +44,10 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Lint
         run: ruff check .
+      - name: Require a recorded decision for new research artifacts
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref || 'main' }}"
+          python ops/research/check_research_decision.py --base FETCH_HEAD
       - name: Check workspace JavaScript syntax
         run: node --check src/humanity_os/static/app.js
       - name: Test
