@@ -134,10 +134,10 @@ class RecoveryQuorum:
             raise ValueError("recovery witnesses must be unique named members")
         if not isinstance(authority_id, str) or not authority_id:
             raise ValueError("recovery authority id is required")
-        self.witness_ids = witness_ids
-        self.authority_id = authority_id
-        self.quorum = len(witness_ids) // 2 + 1
-        self.configuration_digest = hashlib.sha256(
+        self._witness_ids = witness_ids
+        self._authority_id = authority_id
+        self._quorum = len(witness_ids) // 2 + 1
+        self._configuration_digest = hashlib.sha256(
             json.dumps(
                 {"authority_id": authority_id, "witness_ids": sorted(witness_ids)},
                 sort_keys=True, separators=(",", ":"),
@@ -146,6 +146,22 @@ class RecoveryQuorum:
         self._states = {item: (0, ZERO) for item in witness_ids}
         self._receipts: dict[str, RecoveryCertificate] = {}
         self._lock = RLock()
+
+    @property
+    def witness_ids(self) -> tuple[str, ...]:
+        return self._witness_ids
+
+    @property
+    def authority_id(self) -> str:
+        return self._authority_id
+
+    @property
+    def quorum(self) -> int:
+        return self._quorum
+
+    @property
+    def configuration_digest(self) -> str:
+        return self._configuration_digest
 
     def _validated_witness_state(self, witness_id: str) -> tuple[int, str]:
         state = self._states.get(witness_id)
