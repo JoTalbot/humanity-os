@@ -164,7 +164,7 @@ def test_old_committed_operation_remains_resolvable_after_newer_commit():
         expected_revision=prepared1.revision,
     )
     ledger2 = DurableVoteLedger()
-    ledger2.restore(target)
+    ledger2 = DurableVoteLedger.recover(target, trusted_checkpoint=checkpoint_for(target))
     ledger2.persist_vote("cfg-a", 2, "slot-2", "vote-b")
     target2 = ledger2.snapshot()
     prepared2 = prepare(
@@ -175,7 +175,10 @@ def test_old_committed_operation_remains_resolvable_after_newer_commit():
         expected_revision=prepared2.revision,
     )
 
-    assert isinstance(resolve_operation(committed2, "op-old"), type(committed2.committed_operations[0]))
+    old_receipt = committed2.committed_operations[0]
+    assert resolve_operation(committed2, "op-old") == old_receipt
+    assert committed_receipt(committed2, "op-old") == old_receipt
+    acknowledge(committed2, old_receipt)
     assert resolve_operation(committed2, "op-new") == committed2.committed_operations[-1]
 
 
