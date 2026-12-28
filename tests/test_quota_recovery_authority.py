@@ -250,3 +250,22 @@ def test_registry_requires_explicit_recovery_authority_pin():
             source_configuration_digest=OLD_CONFIG,
             active_epoch=4,
         )
+
+@pytest.mark.parametrize(
+    ("recovery_authority_id", "recovery_configuration_digest"),
+    [
+        ("", "e" * 64),
+        ("trusted-dr", "not-a-digest"),
+    ],
+)
+def test_registry_rejects_malformed_recovery_authority_pin(
+    recovery_authority_id, recovery_configuration_digest
+):
+    with pytest.raises(ValueError):
+        RecoveryEpochRegistry(
+            source_authority_id="quota-cluster",
+            source_configuration_digest=OLD_CONFIG,
+            active_epoch=4,
+            recovery_authority_id=recovery_authority_id,
+            recovery_configuration_digest=recovery_configuration_digest,
+        )
