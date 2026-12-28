@@ -172,3 +172,19 @@ def test_target_epoch_must_advance(configurations, target):
     if target.epoch <= old.epoch:
         with pytest.raises(ReconfigurationError):
             state.propose(target, "tx-1")
+
+
+def test_recovery_rejects_joint_target_reusing_active_configuration_id(configurations):
+    old, new = configurations
+    snapshot_type = type(ReconfigurationState(old).snapshot())
+    malformed = snapshot_type(
+        phase=Phase.JOINT,
+        active=old,
+        target=Configuration(old.config_id, new.epoch, new.members, new.quorum),
+        transition_id="tx-reused-config",
+        highest_epoch=new.epoch,
+    )
+    # Even an exact byte-for-byte trusted-anchor match must satisfy the model's
+    # semantic transition invariants; trust does not make an impossible state valid.
+    with pytest.raises(ReconfigurationError, match="new configuration identity"):
+        ReconfigurationState.recover(malformed, trusted_snapshot=malformed)
