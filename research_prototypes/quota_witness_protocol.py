@@ -37,7 +37,33 @@ class WitnessLedger:
         _validate(self.current)
         if type(self.fencing_epoch) is not int or self.fencing_epoch < 0:
             raise ValueError("invalid fencing epoch")
-
+        if not isinstance(self.operations, dict):
+            raise ValueError("invalid witness operation registry")
+        for operation_id, fingerprint in self.operations.items():
+            if (
+                not isinstance(operation_id, str)
+                or not operation_id
+                or not isinstance(fingerprint, tuple)
+                or len(fingerprint) != 4
+            ):
+                raise ValueError("invalid witness operation registry")
+            expected, target, receipt_id, operation_epoch = fingerprint
+            _validate(expected)
+            _validate(target)
+            if (
+                not isinstance(receipt_id, str)
+                or not receipt_id
+                or receipt_id != target.receipt_id
+                or type(operation_epoch) is not int
+                or operation_epoch < 0
+                or operation_epoch > self.fencing_epoch
+                or target.revision != expected.revision + 1
+                or target.sequence <= expected.sequence
+                or target.revision > self.current.revision
+                or target.sequence > self.current.sequence
+            ):
+                raise ValueError("invalid witness operation registry")
+        _validate_operation_history(self.current, self.operations)
 
 
 def register_fencing_epoch(
