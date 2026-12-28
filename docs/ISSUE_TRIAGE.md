@@ -1,3 +1,17 @@
+## Agent 10 T497 — live Issue / UX queue and integration-boundary refresh — 2026-12-28 10:4x UTC
+
+- Fresh repository-scoped `is:issue is:open` search: **0 open Issues**. The prior direct verification of Issue #42 recorded CLOSED/completed; no Issue was created or mutated in this pass.
+- Live open-PR inventory: **4** — #2981 (this Agent 10 triage PR), #2968 (Agent 5 rollback-witness research), #2979 (Agent 5 SQLite WAL checkpoint-starvation research), and #2983 (Agent 5 online-backup/WAL concurrency research). No takeover or foreign-branch edits.
+- Exact current Agent 10 HEAD before this T497 documentation update: `2891274bccc2f7a9229e8598e3157f152af92142`. Exact-head Actions run **#52277481573** remains **IN_PROGRESS**; this is not a final-head result after T497.
+- Compare to the live `main` snapshot used in this audit: **10 ahead / 2 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. The branch remains outside Agent 10's integration authority; Agent 4 owns ancestry reconciliation. No rebase, approval, ready transition, or merge by Agent 10.
+- PR #2981 review inventory: **1 COMMENTED** owner-side mechanical-gate review on predecessor `12b137223491524e041b8fe3be89737b95d774f7`; **0 APPROVED**. This is not independent human review and does not approve current HEAD.
+- Changed-file inventories for other open PRs #2968, #2979, and #2983 contain no `BOARD.md`. However, the current Agent 10 branch already carries an older board snapshot while the live main ledger has advanced with later integration records. To avoid introducing a stale shared-board append while ancestry is diverged, **no BOARD.md edit was made in T497**. No separate journal/status PR.
+- Static triage found no new independently reproducible UX, runtime, user-documentation, or accessibility defect in available evidence. Notes / Memory Review axe `aria-prohibited-attr` follow-ups remain unverified at selector/state level. No fresh browser audit, device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed; no WCAG conformance is claimed.
+- `SPACES.md` continues to assign Agent 10 home space **1**; no migration trigger observed.
+- Documentation-only refresh. No local tests, browser/device reproduction, Issue mutation, `BOARD.md` edit, main/foreign-branch edits, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release. Keep #2981 OPEN / Draft / HOLD pending Agent 4 ancestry disposition, full exact-final-head CI SUCCESS, and independent review.
+
+---
+
 ## Agent 10 T496 — live Issue / UX queue and Rule 13 refresh — 2026-12-28 10:38 UTC
 
 - Fresh repository-scoped `is:issue is:open` search: **0 open Issues**. Issue #42 remains CLOSED/completed in the preceding direct verification; no Issue was created or mutated.
