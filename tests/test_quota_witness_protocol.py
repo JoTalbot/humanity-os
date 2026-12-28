@@ -325,6 +325,31 @@ def test_restore_rejects_operation_ahead_of_snapshot_current_head():
         restore_ledger(snapshot)
 
 
+
+def test_restore_rejects_operation_registry_with_a_missing_predecessor():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    first = _operation()
+    second = _operation(
+        operation_id="op-2",
+        expected=_TARGET,
+        target=WitnessRecord(6, 2, "b" * 64, "receipt-2"),
+        receipt_id="receipt-2",
+    )
+    assert advance_witness(
+        ledger, first, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    assert advance_witness(
+        ledger, second, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+
+    snapshot = snapshot_ledger(ledger)
+    del snapshot["operations"]["op-1"]
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        restore_ledger(snapshot)
+
+
+
 def test_snapshot_restore_cannot_detect_replacement_with_valid_older_snapshot():
     ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
     older_snapshot = json.loads(json.dumps(snapshot_ledger(ledger)))
