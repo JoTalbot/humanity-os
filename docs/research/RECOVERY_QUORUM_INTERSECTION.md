@@ -395,3 +395,25 @@ reconnection; stale or eventually consistent reads are insufficient to prove
 `not_found`. This model does not emulate packet loss, leases, quorum loss, or
 split-brain anchor replicas, and it does not claim a production network
 partition implementation.
+
+
+## Follow-up: bind pending intent to the committed anchor
+
+Adversarial review found that the state machine trusted the contents of a
+pending intent without rechecking that its recorded base snapshot still
+matched the anchor's committed checkpoint. A corrupted or stale anchor could
+therefore retain a plausible pending intent while its committed checkpoint
+had moved elsewhere; the ledger transition might then be applied and
+finalized against a detached history.
+
+Both the apply and finalize transitions now recompute the checkpoint for the
+intent's base snapshot and require exact equality with the anchor's committed
+checkpoint. A mismatch fails closed before accepting the ledger target or
+advancing the anchor. The regression mutates only the anchor's committed
+checkpoint while retaining the pending intent and verifies that both
+transitions reject it.
+
+This is a state-machine corruption check, not proof that a production anchor
+cannot be modified or rolled back. The committed checkpoint and pending intent
+must still be stored atomically under the anchor's authenticated, linearizable
+CAS contract.
