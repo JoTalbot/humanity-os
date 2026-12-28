@@ -382,6 +382,21 @@ does not authenticate a caller-supplied identifier or turn model acknowledgement
 into signatures.
 
 
+## QuorumAnchor configuration is read-only
+
+The in-memory QuorumAnchor now exposes witness membership, the strict-majority
+threshold, authority ID, trust epoch, and configuration digest through
+read-only properties backed by private attributes. This prevents accidental
+public reassignment from changing the verifier's trust domain or lowering its
+quorum after certificates have been issued. The regression test attempts to
+replace each public property and then verifies that a normal publication still
+passes current-certificate verification.
+
+This is an API-integrity guard against ordinary attribute assignment, not a
+Python security boundary: hostile code with access to the object can still
+mutate private attributes or internal witness state. It also does not provide
+cryptographic authentication, durable storage, or distributed consensus.
+
 ## Quorum configuration type validation
 
 The configured quorum, when supplied, must be an actual integer and must
