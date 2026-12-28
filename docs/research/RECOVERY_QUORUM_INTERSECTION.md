@@ -197,3 +197,45 @@ per-configuration high-water epochs and persisted votes, and the lower bound
 of generation versus vote count. This closes malformed-snapshot cases in the
 in-memory model; it does not authenticate the snapshot or make its generation
 anchor durable. Those remain external trust and storage obligations.
+
+
+
+## Follow-up: bind recovery to the exact checkpoint contents
+
+A monotonic generation number alone detects restoration of an older snapshot
+only when the restored snapshot also carries its original lower generation.
+It does **not** detect same-generation substitution, selective deletion, or a
+backup tool that restores old vote rows while preserving or rewriting the
+generation field. For example, a snapshot containing one acknowledged vote
+can be replaced by a different vote at the same generation; a generation-only
+comparison still accepts it if the generation matches the anchor.
+
+The prototype now offers an exact-state checkpoint:
+
+- `DurableVoteLedger.trusted_checkpoint()` returns the current generation and
+  a SHA-256 digest over a canonical serialization of generation, vote records,
+  and per-configuration fencing epochs.
+- `recover(..., trusted_checkpoint=...)` requires the restored generation to
+  match exactly, validates that generation equals the number of unique vote
+  records in this append-only model, and compares the canonical state digest.
+- Regressions cover same-generation vote substitution, same-generation vote
+  deletion, and impossible generation/count combinations.
+- The prior `trusted_generation=...` path remains available as an explicitly
+  weaker compatibility mode: it detects only snapshots older than the
+  generation floor and cannot detect same-generation content changes.
+
+The checkpoint is still **not a signature or an authenticated anchor**. Its
+generation and digest must be retained by an independent trusted authority
+outside the snapshot's rollback and write domain. If an attacker can rewrite
+both the snapshot and that external checkpoint, the comparison provides no
+protection. SHA-256 here is a content commitment, not proof of who produced
+the checkpoint. A production design must authenticate and serialize updates
+to the external anchor and define crash behavior between committing the vote
+and advancing the anchor; this in-memory prototype does not solve that
+cross-system atomicity problem.
+
+The exact-generation-equals-vote-count invariant depends on this prototype's
+append-only vote model, where each new unique vote increments generation once
+and no compaction/deletion operation exists. A production ledger with pruning
+or compaction needs a separately defined sequence/commit index and a
+checkpoint root over the retained state, not this count invariant.
