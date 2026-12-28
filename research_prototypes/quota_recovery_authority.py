@@ -231,6 +231,8 @@ class RecoveryEpochRegistry:
     def activate(
         self, certificate: RecoveryCertificate, recovery_quorum: RecoveryQuorum
     ) -> int:
+        if not isinstance(recovery_quorum, RecoveryQuorum):
+            raise ValueError("independent recovery quorum is required")
         if not recovery_quorum.verify_current(certificate):
             raise ValueError("independent recovery certificate is not current")
         intent = certificate.intent
