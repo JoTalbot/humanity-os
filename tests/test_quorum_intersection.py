@@ -96,3 +96,36 @@ def test_four_of_five_can_preserve_honest_intersection_but_tolerates_one_crash()
 def test_malformed_configuration_fails_closed(call):
     with pytest.raises(ValueError):
         call()
+
+
+def test_intersection_formula_matches_exhaustive_adversarial_set_oracle():
+    """Check the closed-form bound against all small quorum/fault subsets."""
+    from itertools import combinations
+
+    for node_count in range(2, 8):
+        members = tuple(range(node_count))
+        for quorum_size in range(1, node_count + 1):
+            quorums = tuple(combinations(members, quorum_size))
+            for byzantine in range(node_count):
+                for recovery in range(node_count - byzantine):
+                    budget = byzantine + recovery
+                    for left in quorums:
+                        for right in quorums:
+                            overlap = set(left).intersection(right)
+                            # Enumerate every possible set of identities whose
+                            # state cannot be trusted, up to the combined
+                            # Byzantine + state-erasure budget.
+                            worst_remaining = node_count
+                            for lost_count in range(min(budget, len(overlap)) + 1):
+                                for lost in combinations(overlap, lost_count):
+                                    worst_remaining = min(
+                                        worst_remaining,
+                                        len(overlap.difference(lost)),
+                                    )
+                            assert worst_remaining >= minimum_honest_intersection(
+                                node_count,
+                                quorum_size,
+                                byzantine,
+                                recovery,
+                            )
+                            assert worst_remaining == max(0, len(overlap) - budget)
