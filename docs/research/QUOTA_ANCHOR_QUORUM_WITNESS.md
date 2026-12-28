@@ -440,3 +440,26 @@ authorization before admitting new witnesses, and bind epoch plus membership
 configuration into signed durable acknowledgement bytes. Old-epoch evidence
 must remain verifiable for audit but must never authorize writes or current-head
 reads after the new epoch is active.
+
+
+## Quorum-authorized trust-epoch rollover prototype
+
+The companion `quota_trust_epoch_rollover.py` prototype models a narrowly
+scoped epoch transition. The current quorum first commits a domain-separated
+rollover intent containing the authority ID, full configuration digest, old
+and next epoch, unique transition ID, and exact predecessor snapshot. The
+resulting quorum certificate is the authorization evidence. The receiving
+registry checks the certificate against the previous quorum, requires it to
+remain the current quorum head, recomputes the intent digest from the retained
+predecessor, and accepts only a one-step epoch advance. Exact retries are
+idempotent; conflicting reuse of a transition ID, stale authorization,
+tampered intent, missing quorum, and epoch skips fail closed.
+
+This is a deterministic in-memory crash-fault model, not durable activation or
+cryptographic authorization. The registry and quorum state can both be
+rewound by restoring their process state; acknowledgements are not signed;
+there is no atomic cross-system commit between quorum authorization and new
+epoch activation. Production needs a durable independent monotonic registry,
+authenticated quorum evidence, crash-recoverable registration receipts,
+atomic admission fencing, and an explicit recovery policy for a committed
+authorization whose activation acknowledgment was lost.
