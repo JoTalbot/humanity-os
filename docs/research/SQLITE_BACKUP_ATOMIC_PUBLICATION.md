@@ -19,13 +19,13 @@ Does writing a SQLite backup directly to its final pathname expose a partially w
 5. Atomically replace the destination with `os.replace()`.
 6. `fsync()` the containing directory to persist the name replacement on POSIX filesystems.
 
-Failures before step 5 leave the prior destination untouched and remove staging artifacts. A failure at step 6 is materially different: the new pathname is already visible, but persistence of that directory entry across sudden power loss is uncertain. The prototype raises `PublicationDurabilityUncertain` rather than pretending the old destination is still present or attempting a risky rollback.
+The source must already exist as a regular file; a missing path is rejected before SQLite can create an empty database. Failures before step 5 leave the prior destination untouched and remove staging artifacts. A failure at step 6 is materially different: the new pathname is already visible, but persistence of that directory entry across sudden power loss is uncertain. The prototype raises `PublicationDurabilityUncertain` rather than pretending the old destination is still present or attempting a risky rollback.
 
 The source/destination guard rejects identical resolved paths and existing aliases that refer to the same filesystem object (including hard links). This is a preflight guard, not a concurrency-safe exclusion: a hostile concurrent path replacement between the check and SQLite open remains outside the prototype's threat model.
 
 ## Test matrix
 
-`tests/test_sqlite_backup_publication.py` injects failures at the replace and post-replace directory-fsync boundaries, checks old/new destination visibility, verifies the published database, and rejects direct-path and hard-link source/destination aliases.
+`tests/test_sqlite_backup_publication.py` injects failures at the replace and post-replace directory-fsync boundaries, checks old/new destination visibility, verifies the published database, rejects missing source paths without replacing the destination, and rejects direct-path and hard-link source/destination aliases.
 
 Run:
 
