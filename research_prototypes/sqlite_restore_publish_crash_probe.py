@@ -97,7 +97,12 @@ def run_case(crash_point: str | None) -> dict[str, str | int | bool]:
             str(staged),
             crash_point or "none",
         ]
-        completed = subprocess.run(command, cwd=Path(__file__).resolve().parents[1], check=False)
+        completed = subprocess.run(
+            command,
+            cwd=Path(__file__).resolve().parents[1],
+            check=False,
+            timeout=15,
+        )
         expected_code = _EXIT_CODES.get(crash_point, 0)
         connection = sqlite3.connect(target)
         try:
@@ -111,7 +116,11 @@ def run_case(crash_point: str | None) -> dict[str, str | int | bool]:
             "expected_exit_code": expected_code,
             "marker": marker,
             "integrity": integrity,
-            "expected_generation": "new-generation" if crash_point == "after_replace" or crash_point is None else "old-generation",
+            "expected_generation": (
+                "new-generation"
+                if crash_point in ("after_replace", None)
+                else "old-generation"
+            ),
             "passed": completed.returncode == expected_code
             and marker == ("new-generation" if crash_point == "after_replace" or crash_point is None else "old-generation")
             and integrity == "ok",
@@ -129,9 +138,10 @@ def main() -> int:
     if args.worker:
         target, staged, point = args.worker
         return _worker(Path(target), Path(staged), None if point == "none" else point)
-    for result in run_matrix():
+    results = run_matrix()
+    for result in results:
         print(result)
-    return 0 if all(result["passed"] for result in run_matrix()) else 1
+    return 0 if all(result["passed"] for result in results) else 1
 
 
 if __name__ == "__main__":
