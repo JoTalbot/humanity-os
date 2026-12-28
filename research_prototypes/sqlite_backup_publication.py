@@ -90,3 +90,37 @@ def publish_backup(source_path: str | Path, destination_path: str | Path) -> Non
             Path(f"{staging}-journal").unlink(missing_ok=True)
             Path(f"{staging}-wal").unlink(missing_ok=True)
             Path(f"{staging}-shm").unlink(missing_ok=True)
+
+def find_stale_staging_files(
+    destination_path: str | Path,
+    *,
+    older_than_seconds: float,
+    now: float | None = None,
+) -> tuple[Path, ...]:
+    """Report old regular staging files without deleting or modifying them.
+
+    This is an inspection aid, not an automatic recovery/garbage collector:
+    age alone cannot prove that a long-running publisher is dead.
+    """
+    import stat
+    import time
+
+    if older_than_seconds < 0:
+        raise ValueError("older_than_seconds_must_be_non_negative")
+    destination = Path(destination_path)
+    parent = destination.parent
+    if not parent.is_dir():
+        return ()
+    cutoff = (time.time() if now is None else now) - older_than_seconds
+    prefix = f".{destination.name}."
+    candidates: list[Path] = []
+    for candidate in parent.iterdir():
+        if not (candidate.name.startswith(prefix) and candidate.name.endswith(".staging")):
+            continue
+        try:
+            metadata = candidate.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(metadata.st_mode) and metadata.st_mtime <= cutoff:
+            candidates.append(candidate)
+    return tuple(sorted(candidates))
