@@ -583,3 +583,17 @@ partitions.
 - The SQLite probe now explicitly selects rollback-journal (`DELETE`) mode and `synchronous=FULL` during initialization, rather than inheriting connection defaults silently. A focused regression checks both effective PRAGMA values.
 - This makes the local transaction experiment's durability assumptions reproducible across newly initialized connections. It is not a claim of physical-media guarantees: filesystem, VFS, controller, power-loss behavior, and backup/restore controls remain outside this model. In particular, FULL synchronous does not prevent an administrator from restoring an older valid database image.
 - A production adapter must select and verify its supported journal/synchronous profile on every connection and test the actual storage stack under process termination and host/power failure. This research probe remains single-file SQLite, not an external monotonic authority or distributed consensus implementation.
+
+
+## SQLite witness CAS must compare the complete predecessor tuple
+
+The SQLite witness probe's conditional advance now accepts both
+`expected_revision` and `expected_digest`, and compares them with the stored
+revision and digest inside the same `BEGIN IMMEDIATE` transaction before
+writing. The operation-id fingerprint also includes the expected digest, so a
+retry cannot silently change its claimed predecessor while keeping the same
+operation ID and target. A revision-only comparison is insufficient: if the
+stored digest is altered or a same-revision fork is introduced, a caller that
+knows only the revision could otherwise advance from a predecessor it never
+validated. This is still a local single-database CAS; it does not authenticate
+the digest or protect the database from rollback.
