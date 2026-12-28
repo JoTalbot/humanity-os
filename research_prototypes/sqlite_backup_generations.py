@@ -16,10 +16,9 @@ import uuid
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterator
-from urllib.parse import quote
 
 _MANIFEST = "CURRENT.json"
-_GENERATION = re.compile(r"^generation-([0-9a-f]{32})\\.sqlite$")
+_GENERATION = re.compile(r"^generation-([0-9a-f]{32})\.sqlite$")
 _MANIFEST_SCHEMA = 1
 
 
@@ -55,7 +54,7 @@ def publish_generation(source_path: str | Path, store_directory: str | Path) -> 
     directory.mkdir(parents=True, exist_ok=True)
     if not directory.is_dir():
         raise NotADirectoryError(directory)
-    if source.resolve().parent == directory.resolve():
+    if source.resolve().is_relative_to(directory.resolve()):
         raise ValueError("source_must_not_be_inside_generation_store")
 
     generation_id = uuid.uuid4().hex
@@ -96,7 +95,7 @@ def publish_generation(source_path: str | Path, store_directory: str | Path) -> 
         try:
             with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
                 json.dump(manifest, stream, sort_keys=True, separators=(",", ":"))
-                stream.write("\\n")
+                stream.write("\n")
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(manifest_staging, directory / _MANIFEST)
