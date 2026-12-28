@@ -4,6 +4,7 @@ Run: python benchmarks/probe_sqlite_wal_checkpoint_modes.py
 Only the Python standard library is required.
 """
 from __future__ import annotations
+
 import json
 import os
 import sqlite3
