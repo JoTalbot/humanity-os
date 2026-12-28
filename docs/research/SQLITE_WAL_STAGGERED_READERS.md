@@ -27,7 +27,9 @@ snapshot counts therefore identify progressively newer WAL end marks.
 The writer disables automatic checkpointing only on its own connection and
 reads the setting back. It records a PASSIVE checkpoint tuple while every
 reader is pinned, then releases readers oldest-first and records another tuple
-after each release. Each sample includes the remaining reader indexes,
+after each release while at least one reader remains pinned. The final reader
+release is followed by a separate TRUNCATE checkpoint, since SQLite may reset
+the WAL and zero the frame counters once no reader remains. Each sample includes the remaining reader indexes,
 `(busy, log_frames, checkpointed_frames)`, WAL bytes, and elapsed time. The
 final TRUNCATE checkpoint and exact row count are checked after all readers exit.
 
@@ -39,8 +41,10 @@ final TRUNCATE checkpoint and exact row count are checked after all readers exit
 - Every reader is a distinct child process; each remains alive until the parent
   explicitly releases it.
 - The expected reader set is checked by process lifecycle before each sample.
-- Checkpointed frame counts must not move backwards as older readers are
-  released.
+- Checkpointed frame counts must not move backwards while at least one reader
+  remains pinned. The terminal all-readers-released state is reported by the
+  separate TRUNCATE tuple because SQLite may reset the WAL and return zero
+  frame counts after the last reader exits.
 - Cleanup releases and joins every child, with bounded termination as fallback.
 - The final row count must equal the deterministic expected count; TRUNCATE
   must report no busy condition and leave a zero-byte WAL.
