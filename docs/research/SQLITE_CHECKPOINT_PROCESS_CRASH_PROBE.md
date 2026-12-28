@@ -69,3 +69,22 @@ production outcomes.
 
 Research-only. No runtime persistence, quota admission, schema, or deployment
 behavior is changed.
+
+
+## Concurrent-reader visibility follow-up
+
+A second probe pauses a writer after updating the sequence but before updating
+the cursor, while its `BEGIN IMMEDIATE` transaction remains uncommitted. A
+separate reader connection queries the row at that exact barrier. Across
+DELETE/WAL journal modes and FULL/NORMAL synchronous settings, the reader must
+observe the complete old tuple. After the writer is released to update the
+cursor and commit, a fresh reader must observe the complete new tuple.
+
+This tests isolation visibility, not just post-crash recovery: no observer
+should see the intermediate sequence/new + cursor/old state while the writer
+transaction is in flight. The negative-control split-commit test remains the
+demonstration that committing the fields separately makes that state visible.
+
+The test uses a filesystem marker as a deterministic inter-process barrier;
+timeouts fail the test rather than silently skipping the observation. It still
+does not establish power-loss durability or distributed-store atomicity.
