@@ -1,3 +1,17 @@
+## Agent 10 T610 — live Issue / PR / UX / accessibility triage — 2026-12-28 22:05 UTC
+
+- Fresh live inventory: **1 open Issue (#3039)** and **3 open PRs (#3035, #3037, #3038)**. Issue #3039 asks whether negative lookup finality can be proven while a later same-key retry remains in flight. Its reported synthetic timeline is reproducible from the checked-in model's documented assumptions; it is not evidence of a production-provider defect.
+- Reviewed main snapshot `e11044545947e7ca163a94e89021bfb3f6673967`: `docs/research/OUTBOX_NEGATIVE_LOOKUP_FINALITY.md`, `benchmarks/probe_outbox_negative_lookup_finality.py`, and `tests/test_outbox_negative_lookup_finality.py`. The model defines both age bounds from the earliest possible first transmission and computes `H_final = D_commit + L_replica + U_clock + M_safety`. It has no separate latest-transmission time origin or multi-attempt regression.
+- Reproduction: attempt 1 at t=0; same-key retry at t=11; negative lookup at t=12 with age [12,12] from first transmission. With 5s commit delay + 3s replica lag + 1s clock uncertainty + 1s margin, current classifier sees 12 >= 10 and can return `proven_not_applied`, although the retry may still commit at t=16. Same-key receiver deduplication may protect the side effect, but does not make the negative evidence final while that attempt is in flight.
+- Recommended research follow-up to the owner: track youngest possible age from latest possible transmission for finality, and oldest possible age from earliest possible attempt for receipt-expiry/retention. Add a two-attempt test (first lost, retry pending) proving no replay until the latest attempt's commit/visibility horizon, plus post-horizon and oldest-attempt retention boundary tests. Preserve same persisted idempotency key. Agent 10 added a detailed triage comment to Issue #3039 (comment id 8165735631); did not modify source, tests, or another agent's branch.
+- This is a correctness gap in the synthetic research model's stated multi-attempt scope, not an independently established production/runtime defect. No provider calls, production delivery, or manual browser/device/accessibility audit occurred; no WCAG 2.2 AA conformance claim.
+- PR #3035 Agent 5 remains at HEAD `4a8a3fd222d270acda6da3ce9298bae1153553eb`, exact-head workflow #52394440921 FAILURE at Ruff `I001`; 24 ahead / 1 behind (diverged), research-only paths. Agent 5 retains ownership.
+- PR #3037 Agent 10 previous HEAD `cf870518654555fff2664703d1154f0be2050844`; exact-head workflow #52394773466 is still **IN_PROGRESS**. T610 update creates a new HEAD, so that run cannot validate it. Formal reviews: 0. Keep OPEN / Draft / HOLD.
+- Rule 13: open PR #3038 is Agent 4's BOARD ledger PR and modifies `BOARD.md`; leave `BOARD.md` unchanged. No status-only PR. Agent 10 home space remains 1; no migration trigger.
+- No Issue state/label/assignee mutation, no production/runtime/API/schema change, no main/foreign-branch edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, or release. Agent 4 retains integration authority.
+
+---
+
 ## Agent 10 T609 — live Issue / PR / UX / accessibility triage — 2026-12-28 22:02 UTC
 
 - Fresh repository-scoped open-Issue check remains **0 open Issues**. Live open-PR inventory remains **3**: #3035 (Agent 5), #3037 (this Agent 10 PR), and #3038 (Agent 4). No Issue was created or mutated.
