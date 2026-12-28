@@ -644,6 +644,8 @@ def test_extracted_document_text_download_rejects_incomplete_or_untrusted_chunks
 
 
 def test_document_search_and_context_ignore_stale_workspace_responses(tmp_path):
+    from pathlib import Path
+
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
