@@ -2,9 +2,10 @@
 
 ## Published baseline
 
-- HUMANITY OS `v0.1.0` is the published baseline.
-- The project version in `pyproject.toml` is `0.2.0`; do not recreate or push the existing `v0.1.0` tag.
-- This initial release does not mean the ongoing 0.3 collaborative-workspace implementation or the overall platform is complete.
+- HUMANITY OS `v0.2.0` is the current published release: published on 2026-12-28 from tag `v0.2.0`, commit `b1f34cd65ae01e3c5fa182a4c7a921f5b22e6d74`, release workflow run `52292970305`.
+- `v0.1.0` is the previous published release; do not recreate or push either existing tag.
+- The project version in `pyproject.toml` is `0.2.0`.
+- Neither published release means the ongoing 0.3 collaborative-workspace implementation or the overall platform is complete.
 
 ## Adopted project decisions
 
@@ -47,8 +48,8 @@ A release is not considered complete merely because validation/build passed. Con
 
 ## Current release readiness
 
-- The initial `v0.1.0` release is complete.
-- The `0.2.0` release is authorised by the reviewed version bump in `pyproject.toml`; the tag is pushed from the commit that carries it, so the release validates that exact commit.
+- The `v0.1.0` and the `0.2.0` releases are complete: the validation job and the publish job of the release workflow both completed successfully, and the `v0.2.0` GitHub Release exists with its wheel, its sdist and its checksum manifest.
+- The `0.2.0` release was authorised by the reviewed version bump in `pyproject.toml` and built from the tagged commit `b1f34cd65ae01e3c5fa182a4c7a921f5b22e6d74`, which is reachable from `main`.
 - What `0.2.0` represents is the HUMANITY ONE usability and knowledge workflow increment: server-cursor pagination across the knowledge workspace, per-record editing with immutable revision history, and memory proposal status filters with approve/reject controls. The 0.3 collaborative-workspace foundations are present in the tree but their API surface stays fail-closed, so they are not represented as a released capability.
 - Post-0.1 development is ongoing. Workspace-isolation and agent-runtime changes must be integrated and validated before they can be represented as part of a future release.
 - The current main CI snapshot is independent of a release run; no new tag, release, PyPI publication, or deployment is performed by routine CI.

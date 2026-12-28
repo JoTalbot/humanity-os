@@ -62,11 +62,12 @@ Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash
 - Added UI assertions and API coverage for revision history retrieval. CI is required on the resulting main commit before marking this increment validated.
 
 
-## Release 0.2.0 — authorised
+## Release 0.2.0 — published
 
-- The project version in `pyproject.toml` is `0.2.0`. The release is triggered by
-  pushing the `v0.2.0` tag from the commit that carries this bump, so the
-  release workflow validates exactly that commit.
+- The project version in `pyproject.toml` is `0.2.0`, and the release is
+  published from tag `v0.2.0`, which points at commit
+  `b1f34cd65ae01e3c5fa182a4c7a921f5b22e6d74`. That commit is reachable from
+  `main` and carries the reviewed version bump.
 - `0.2.0` is the HUMANITY ONE usability and knowledge workflow increment:
   server-cursor pagination across the knowledge workspace, per-record editing
   with immutable revision history, and memory proposal status filters with
@@ -76,9 +77,18 @@ Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash
   but the non-owner API surface stays fail-closed, and two items of the 0.3c
   checklist are still open. `0.2.0` therefore does not represent collaborative
   workspaces as a released capability.
-- The published evidence for this release (tag, target commit, workflow run,
-  attached assets and their checksums) is recorded below once the release
-  workflow has completed.
+- Published evidence: release workflow run `52292970305` completed with the
+  validation job and the publish job successful; the GitHub Release `v0.2.0`
+  was published on 2026-12-28 with the wheel
+  `humanity_os-0.2.0-py3-none-any.whl`, the sdist
+  `humanity_os-0.2.0.tar.gz` and the checksum manifest `SHA256SUMS`; both
+  distributions carry a signed attestation bound to the tagged commit, and
+  `sha256sum --check SHA256SUMS` verifies the published assets.
+- The first push of the `v0.2.0` tag pointed at commit `9dfaacca`, and its
+  release run failed in the publish step: that job has no checkout, so `gh`
+  could not resolve the repository and no release was created. The publish
+  step was fixed in `b1f34cd6`, the tag was re-pointed at that commit, and
+  run `52292970305` published the release from it.
 
 ## Memory workflow usability increment
 

@@ -6,7 +6,7 @@ HUMANITY OS releases are created only from a version tag that points to a commit
 
 - `v0.1.0` is already published and verified.
 - The repository status records the release workflow and CI as successful on commit `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`.
-- `pyproject.toml` currently declares version `0.2.0`. The `v0.2.0` tag is not yet pushed: the version bump is the reviewed step that authorises the release, and the tag is pushed only after that commit is on `main`.
+- `pyproject.toml` declares version `0.2.0`, and the `v0.2.0` release is published from tag `v0.2.0`, which points at commit `b1f34cd65ae01e3c5fa182a4c7a921f5b22e6d74`.
 
 ## Release gate
 
@@ -26,7 +26,7 @@ The project license decision is adopted: **GNU AGPL-3.0-or-later**. Copyright re
 
 ## Maintainer procedure for a future release
 
-Do not repeat the `v0.1.0` release. The next intentional version is `0.2.0`, whose version bump is committed on `main`; the `v0.2.0` tag is pushed from that commit, which is what triggers the release:
+Do not repeat the `v0.1.0` or the `v0.2.0` release. Choose the next intentional version, commit its version bump on `main`, and push the matching tag from that commit, which is what triggers the release:
 
 ```bash
 git checkout main
@@ -35,7 +35,7 @@ git pull --ff-only origin main
 # Confirm the exact version declared by the project.
 python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])"
 
-# VERSION is the exact approved version, here 0.2.0.
+# VERSION is the exact approved version that was committed to pyproject.toml.
 git tag -a vVERSION -m "HUMANITY OS VERSION"
 git push origin vVERSION
 ```
@@ -44,6 +44,6 @@ The tag push triggers the release workflow. A manually dispatched release must t
 
 ## Current status
 
-The initial `v0.1.0` release is published and verified, with the repository status recording successful release workflow and CI execution on `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`. The project version is now `0.2.0`; the `v0.2.0` tag is pushed from the commit that carries the bump, and every later release again requires a deliberate version increment and fresh exact-tag validation.
+The initial `v0.1.0` release is published and verified, with the repository status recording successful release workflow and CI execution on `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`. The `v0.2.0` release is published and verified as well: the tag `v0.2.0` points at `b1f34cd65ae01e3c5fa182a4c7a921f5b22e6d74`, release workflow run `52292970305` completed successfully in both the validation job and the publish job, and the GitHub Release `v0.2.0` carries the wheel, the sdist and `SHA256SUMS`. Every later release again requires a deliberate version increment and fresh exact-tag validation.
 
 Manual accessibility verification has been explicitly cancelled as a release requirement. Real-world OCR evaluation, clean-machine restore/crash-recovery validation, and independent security review remain deferred by owner instruction and are not release gates.

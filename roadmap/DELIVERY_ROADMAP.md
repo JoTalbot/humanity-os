@@ -34,6 +34,10 @@ The 0.2 usability increment now includes server-cursor pagination for Notes, mem
   from that commit, which is what triggers the release workflow. The version
   bump is the reviewed step that authorises the release; nothing is published
   without it.
+- The release is published: tag `v0.2.0` at commit
+  `b1f34cd65ae01e3c5fa182a4c7a921f5b22e6d74`, release workflow run
+  `52292970305`, with the wheel, the sdist and `SHA256SUMS` attached to the
+  GitHub Release.
 - `0.2.0` represents the HUMANITY ONE usability and knowledge workflow
   increment, which the roadmap above already records as delivered:
   server-cursor pagination for Notes, memory proposals and the approved memory
