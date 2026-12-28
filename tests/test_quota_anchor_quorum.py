@@ -347,3 +347,36 @@ def test_loss_of_committed_majority_never_falls_back_to_stale_genesis():
     assert cluster.read_committed(available=("w1", "w2")).snapshot == (
         committed.snapshot
     )
+
+
+@pytest.mark.parametrize(
+    "available",
+    [
+        ("w1", []),
+        ("w1", {}),
+        ("w1", 7),
+        ("w1", "unknown"),
+        ("w1", "w1"),
+        ["w1", "w2"],
+    ],
+)
+@pytest.mark.parametrize("operation", ["advance", "read_committed"])
+def test_malformed_available_witness_selector_fails_closed(
+    available, operation
+):
+    cluster = QuorumAnchor(WITNESSES)
+
+    with pytest.raises(ValueError, match="invalid available witness set"):
+        if operation == "advance":
+            cluster.advance(
+                operation_id="publish-1",
+                expected=GENESIS,
+                new_sequence=10,
+                new_digest="a" * 64,
+                available=available,
+            )
+        else:
+            cluster.read_committed(available=available)
+
+    # Invalid selectors must be rejected before any witness is mutated.
+    assert cluster.read_committed().snapshot == GENESIS
