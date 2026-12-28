@@ -434,3 +434,34 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
         )
 
     assert cluster.verify_certificate(candidate) is False
+
+
+
+def test_retry_of_historical_operation_returns_receipt_not_current_head():
+    cluster = QuorumAnchor(WITNESSES)
+    first = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+    second = cluster.advance(
+        operation_id="publish-2",
+        expected=first.snapshot,
+        new_sequence=20,
+        new_digest="b" * 64,
+    )
+
+    # An exact retry is an idempotent historical receipt. It is not a claim
+    # that the receipt's snapshot is still the current committed head.
+    retry = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+
+    assert retry == first
+    assert cluster.verify_certificate(retry)
+    assert retry.snapshot != second.snapshot
+    assert cluster.read_committed().snapshot == second.snapshot
