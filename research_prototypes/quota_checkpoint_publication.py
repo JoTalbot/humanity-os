@@ -86,6 +86,7 @@ def _valid_candidate(value: object) -> bool:
         and type(value.prefix_sequence) is int
         and value.prefix_sequence >= 0
         and _digest(value.prefix_digest)
+        and (value.prefix_sequence != 0 or value.prefix_digest == _ZERO)
         and type(value.page_validated) is bool
         and type(value.persisted_atomically) is bool
         and value.sequence > value.prefix_sequence
