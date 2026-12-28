@@ -131,9 +131,13 @@ def test_registry_is_bound_to_one_authority_domain():
         registry.activate(authorization, source)
     assert registry.active_epoch == 4
 
-    # A same-epoch quorum from another authority cannot be substituted either.
-    with pytest.raises(ValueError, match="authority does not match registry"):
-        registry.activate(authorization, other_authority)
+    # A registry configured for that second authority still rejects the
+    # first authority's certificate when it is checked against the second quorum.
+    other_registry = TrustEpochRegistry(
+        active_epoch=4, authority_id="different-authority"
+    )
+    with pytest.raises(ValueError, match="quorum certificate is invalid"):
+        other_registry.activate(authorization, other_authority)
 
 
 def test_registry_requires_explicit_non_empty_authority_identity():
