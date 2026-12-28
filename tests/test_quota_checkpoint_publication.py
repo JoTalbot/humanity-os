@@ -154,3 +154,45 @@ def test_boolean_sequence_is_not_an_integer():
     invalid = Anchor(True, ZERO, ZERO, 0)
     with pytest.raises(ValueError, match="invalid anchor"):
         plan_checkpoint_publication(anchor=invalid, candidate=None, pending=None)
+
+
+@pytest.mark.parametrize(
+    "intent",
+    [
+        replace(INTENT, operation_id=""),
+        replace(INTENT, target_sequence=True),
+        replace(INTENT, target_sequence=0),
+        replace(INTENT, target_chain_digest="not-a-digest"),
+        replace(INTENT, target_semantic_digest="f" * 63),
+        replace(INTENT, expected=Anchor(True, ZERO, ZERO, 0)),
+    ],
+)
+def test_malformed_publication_intents_are_rejected(intent):
+    with pytest.raises(ValueError, match="invalid publication intent"):
+        plan_checkpoint_publication(anchor=GENESIS, candidate=CANDIDATE, pending=intent)
+
+
+@pytest.mark.parametrize(
+    "anchor",
+    [
+        Anchor(True, ZERO, ZERO, 0),
+        Anchor(-1, ZERO, ZERO, 0),
+        Anchor(0, "f" * 64, ZERO, 0),
+        Anchor(0, ZERO, ZERO, True),
+        Anchor(1, "a" * 64, "b" * 64, -1),
+    ],
+)
+def test_malformed_trust_anchors_are_rejected(anchor):
+    with pytest.raises(ValueError, match="invalid anchor"):
+        plan_checkpoint_publication(anchor=anchor, candidate=None, pending=None)
+
+
+@pytest.mark.parametrize("receipt", ["", 1, True])
+def test_malformed_anchor_receipts_are_rejected(receipt):
+    with pytest.raises(ValueError, match="invalid anchor operation receipt"):
+        plan_checkpoint_publication(
+            anchor=GENESIS,
+            candidate=None,
+            pending=None,
+            anchor_operation_id=receipt,
+        )
