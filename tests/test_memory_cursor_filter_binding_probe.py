@@ -89,3 +89,28 @@ def test_v3_cursor_rejects_legacy_version_and_malformed_token() -> None:
         decode_cursor(legacy, **arguments)
     with pytest.raises(ValueError, match="invalid cursor"):
         decode_cursor("not-a-cursor", **arguments)
+
+
+def test_v3_scope_digest_does_not_claim_cursor_integrity() -> None:
+    import base64
+    import json
+
+    token = _cursor()
+    payload = json.loads(
+        base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+    )
+    payload["timestamp"] = "2099-01-01T00:00:00+00:00"
+    payload["record_id"] = "caller-controlled-boundary"
+    tampered = base64.urlsafe_b64encode(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+
+    decoded = decode_cursor(
+        tampered,
+        workspace_id="workspace-1",
+        principal_id="principal-1",
+        collection="proposals",
+        status="pending_review",
+    )
+    assert decoded["timestamp"] == "2099-01-01T00:00:00+00:00"
+    assert decoded["record_id"] == "caller-controlled-boundary"
