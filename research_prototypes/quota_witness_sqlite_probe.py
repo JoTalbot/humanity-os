@@ -1,7 +1,7 @@
 """Research-only SQLite probe for durable witness idempotency boundaries.
 
-SQLite is used as a local transactional stand-in, not as a distributed quorum
-or independently protected monotonic trust root. The probe demonstrates that
+SQLite is a local transactional stand-in, not a distributed quorum or
+independently protected monotonic trust root. The probe demonstrates that
 registration receipts and witness-operation fingerprints must be committed
 atomically with their corresponding state changes to make lost acknowledgments
 safe to retry.
@@ -12,28 +12,25 @@ import sqlite3
 
 
 def initialize(connection: sqlite3.Connection) -> None:
-    connection.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS witness_state (
-            singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-            revision INTEGER NOT NULL,
-            digest TEXT NOT NULL,
-            fencing_epoch INTEGER NOT NULL
-        );
-        INSERT OR IGNORE INTO witness_state VALUES (1, 0, ?, 0);
-        CREATE TABLE IF NOT EXISTS epoch_registrations (
-            registration_id TEXT PRIMARY KEY,
-            epoch INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS witness_operations (
-            operation_id TEXT PRIMARY KEY,
-            expected_revision INTEGER NOT NULL,
-            target_revision INTEGER NOT NULL,
-            target_digest TEXT NOT NULL,
-            fencing_epoch INTEGER NOT NULL
-        );
-        """,
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS witness_state ("
+        "singleton INTEGER PRIMARY KEY CHECK (singleton = 1), "
+        "revision INTEGER NOT NULL, digest TEXT NOT NULL, "
+        "fencing_epoch INTEGER NOT NULL)"
+    )
+    connection.execute(
+        "INSERT OR IGNORE INTO witness_state VALUES (1, 0, ?, 0)",
         ("0" * 64,),
+    )
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS epoch_registrations ("
+        "registration_id TEXT PRIMARY KEY, epoch INTEGER NOT NULL)"
+    )
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS witness_operations ("
+        "operation_id TEXT PRIMARY KEY, expected_revision INTEGER NOT NULL, "
+        "target_revision INTEGER NOT NULL, target_digest TEXT NOT NULL, "
+        "fencing_epoch INTEGER NOT NULL)"
     )
 
 
