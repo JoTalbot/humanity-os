@@ -339,3 +339,16 @@ current-head reads (or make the result type explicitly identify a historical
 receipt), so a successful idempotent retry cannot be mistaken for a current
 anchor read. The model remains research-only and does not implement that API
 separation.
+
+
+## Certificate revision-shape invariants
+
+A valid anchor advances its sequence by at least one for every committed
+revision. Therefore every non-genesis snapshot must have a positive revision
+and satisfy `revision <= sequence`; genesis is the unique zero-sequence,
+zero-revision state. Certificate structure also binds the absence of an
+operation ID exclusively to genesis. A non-genesis certificate without an
+operation ID is malformed, even if its acknowledgements repeat an empty ID.
+The model now rejects both impossible sequence/revision pairs and this missing
+operation binding before counting acknowledgements. This remains structural
+validation only and does not authenticate witness acknowledgements.
