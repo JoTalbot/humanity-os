@@ -52,11 +52,13 @@ deployment trust-boundary requirements.
    `flock`; the post-acquisition identity check must reject it before entering
    the critical section.
 
-These tests are committed, but have not yet been executed locally or by CI on
-the current branch head. The crash test proves lock release only; it does not
-prove a spool grace-period policy. The tests do not yet measure lock latency,
-starvation, upload throughput, or lock-path replacement under adversarial
-directory permissions.
+These tests are committed. The original five-test multiprocess suite passed
+in exact-head CI #52213972883 on the earlier PR head; the new deterministic
+lock-path replacement regression and post-acquisition recheck have not yet
+been executed by CI on the current branch head. No local execution is claimed.
+The crash test proves lock release only; it does not prove a spool grace-period
+policy. The tests do not yet measure lock latency, starvation, upload
+throughput, or lock-path replacement under adversarial directory permissions.
 
 ## Important limitations
 
