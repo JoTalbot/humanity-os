@@ -124,3 +124,18 @@ def test_recovery_certificate_requires_exact_current_majority_record():
     forged = replace(certificate, acknowledgements=certificate.acknowledgements[:1])
     with pytest.raises(ValueError, match="not current"):
         _registry().activate(forged, authority)
+
+
+def test_mixed_recovery_predecessors_fail_without_partial_mutation():
+    authority = _authority()
+    first = _intent()
+    authority.authorize(first, available=("recovery-a", "recovery-b"))
+    before = dict(authority._states)
+
+    second = replace(first, transition_id="second", new_configuration_digest="d" * 64)
+    with pytest.raises(ValueError, match="predecessor mismatch"):
+        authority.authorize(second, available=("recovery-a", "recovery-c"))
+    assert authority._states == before
+
+    certificate = authority.authorize(second, available=("recovery-a", "recovery-b"))
+    assert authority.verify_current(certificate)
