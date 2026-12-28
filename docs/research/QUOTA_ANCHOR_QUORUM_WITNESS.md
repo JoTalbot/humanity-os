@@ -584,3 +584,37 @@ linearizable quorum transaction (or consensus state machine); a Python lock
 does not coordinate independent processes, survive restart, authenticate
 witnesses, or provide anti-rollback durability. Automated test execution
 remains subject to exact-head CI.
+
+
+
+## Pin the independent recovery authority at activation
+
+Adversarial review found a missing trust-root selection step in
+`RecoveryEpochRegistry.activate()`: the caller supplied the
+`RecoveryQuorum` object to verify the certificate, but the registry had no
+preconfigured recovery-authority identity or membership digest. Consequently,
+any separately constructed recovery quorum with its own internally valid
+majority could present a certificate for the same source authority and epoch.
+A verifier must not let the untrusted activation caller choose which authority
+is trusted.
+
+The registry constructor now requires both the expected recovery authority ID
+and its complete recovery configuration digest. Activation checks both against
+the supplied quorum before certificate verification, idempotency lookup, or
+state mutation. The registry also serializes activation and receipt handling
+under a process-local lock, so concurrent retries cannot interleave its
+epoch/configuration/receipt update.
+
+Regressions prove that an otherwise valid certificate from an unpinned recovery
+authority is rejected without changing the active epoch, new configuration,
+or receipt map, and that the registry cannot be constructed without an explicit
+recovery-authority pin.
+
+This is explicit trust-root pinning in an in-memory model, not a secure
+provisioning mechanism. Production must provision the expected recovery
+authority identity and configuration digest through an independently
+authenticated administrative trust path, protect that pin and registry state
+against rollback, authenticate witness acknowledgements, and make activation
+durable and linearizable across processes. The local lock is not distributed
+consensus and does not protect against a compromised or reconfigured pinned
+authority.
