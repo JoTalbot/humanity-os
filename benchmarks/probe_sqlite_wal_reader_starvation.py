@@ -38,6 +38,9 @@ def run_probe(*, batches: int = 6, rows_per_batch: int = 32) -> dict[str, object
             writer.commit()
             wal_sizes.append(os.path.getsize(wal_path) if wal_path.exists() else 0)
 
+        reader_autocheckpoint_pages = reader.execute(
+            "PRAGMA wal_autocheckpoint"
+        ).fetchone()[0]
         reader.rollback()
         reader.close()
         checkpoint = writer.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
@@ -46,7 +49,7 @@ def run_probe(*, batches: int = 6, rows_per_batch: int = 32) -> dict[str, object
             "writer_autocheckpoint_pages": writer.execute(
                 "PRAGMA wal_autocheckpoint"
             ).fetchone()[0],
-            "reader_autocheckpoint_pages": None,
+            "reader_autocheckpoint_pages": reader_autocheckpoint_pages,
             "reader_pinned_during_writes": True,
             "wal_bytes_after_each_batch": wal_sizes,
             "wal_checkpoint_after_reader_release": {
