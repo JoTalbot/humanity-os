@@ -9,7 +9,6 @@ import argparse
 import json
 import random
 import sqlite3
-import statistics
 import tempfile
 import threading
 import time
@@ -85,7 +84,9 @@ def run_probe(
                 }
             except Exception as error:  # surfaced in the JSON report
                 with failure_lock:
-                    failures.append(f"worker {worker_id}: {type(error).__name__}: {error}")
+                    failures.append(
+                        f"worker {worker_id}: {type(error).__name__}: {error}"
+                    )
             finally:
                 connection.close()
 
@@ -143,7 +144,7 @@ def main() -> None:
         parser.error("--workers must be between 2 and 32")
     if args.transactions < 1 or args.transactions > 10000:
         parser.error("--transactions must be between 1 and 10000")
-    if args.hold_ms < 0 or args.hold_ms > 100:
+    if not 0 <= args.hold_ms <= 100:
         parser.error("--hold-ms must be between 0 and 100")
 
     report = run_probe(
