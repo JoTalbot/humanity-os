@@ -167,6 +167,37 @@ def test_historical_recovery_retry_is_not_a_current_head_read():
     assert second.sequence == first.sequence + 1
 
 
+def test_current_verifier_rejects_boolean_witness_sequence():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+
+    # bool is an int subclass in Python, and tuple equality treats True == 1.
+    # A structurally corrupted witness must not make a sequence-1 certificate
+    # appear current.
+    authority._states["recovery-a"] = (True, certificate.intent_digest)
+    assert authority.verify_current(certificate) is False
+
+
+def test_authorize_rejects_malformed_predecessor_without_partial_mutation():
+    authority = _authority()
+    authority.authorize(_intent())
+    before_receipts = dict(authority._receipts)
+    before_states = dict(authority._states)
+    for member in authority.witness_ids:
+        authority._states[member] = (True, before_states[member][1])
+
+    corrupted_states = dict(authority._states)
+    next_intent = replace(
+        _intent(),
+        transition_id="after-corrupt-state",
+        new_configuration_digest="d" * 64,
+    )
+    with pytest.raises(ValueError, match="invalid recovery witness state"):
+        authority.authorize(next_intent)
+    assert authority._states == corrupted_states
+    assert authority._receipts == before_receipts
+
+
 def test_retry_does_not_repair_an_unavailable_recovery_witness():
     authority = _authority()
     first = _intent()
