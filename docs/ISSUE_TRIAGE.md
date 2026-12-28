@@ -6299,3 +6299,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Leave `BOARD.md` untouched: fresh `is:open path:BOARD.md` search identifies open PRs **#2784** and **#2792** as competing board editors. Rule 13 conflict guard blocks an append; no status-only PR is opened.
 - Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
 - Exact-head CI for this batch's new commit must be checked independently; no predecessor CI is treated as validation. No CI dispatch/rerun, Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access change, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release was performed.
+
+## Agent 10 T398 — post-merge live triage and UX queue refresh — 2026-12-28 03:05 UTC
+
+### Issue queue / user impact
+- Fresh repository-scoped `is:issue is:open` search and direct Issue #42 read confirm that **#42 remains the sole open Issue**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators,” state **OPEN**, last updated **2026-12-19 16:23:40 UTC** (263 comments). Its documented implementation and automated acceptance matrix remains complete; outstanding exit gates are owner review and the separate safe root-stack / branch-consolidation decision.
+- No newer owner authorization or acceptance decision is evidenced by the current Issue timestamp or discussion. Keep #42 open and unchanged; no labels, assignees, comments, body, or state were modified. Engineering completion and merged triage documentation do not authorize Issue closure, merge, or collaborator enablement.
+- No other open Issue or independently reproducible UX/runtime/accessibility defect is evidenced by the static GitHub inventory. No local tests, runtime/browser/device reproduction, screen-reader session, user research, or manual WCAG review was performed or is claimed. The two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review remain known limitations; automated CI is not manual WCAG 2.2 AA certification.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+
+### Previous batch / current PR queue
+- Agent 10 PR **#2959** (T397 triage documentation) was merged externally at **2026-12-28 03:04:47 UTC**, commit `c521d3b2d4d7259f0452111e609a9eb74fc6b09c`. Agent 10 did not perform the merge.
+- The latest open-PR inventory includes Agent 5 research PR **#2958** and owner-held legacy PRs **#2784, #2727, #2730, and #2792**. They are outside Agent 10's ownership; no branch, PR, or review was modified.
+- Agent 10 PR **#2952** (T391–T394) was externally merged at 02:33:44 UTC; its closure is not a pending task. No new Issue or independently reproducible UX defect was found in this static refresh.
+
+### Branch / validation / Rule 13
+- Started this batch from live `main` on fresh branch `agent-10/triage-live-refresh-t398-20261228-0305`; the only intended change is this append to `docs/ISSUE_TRIAGE.md`.
+- Leave `BOARD.md` untouched: fresh `is:open path:BOARD.md` search identifies open PRs **#2784** and **#2792** as competing board editors. Rule 13 blocks a safe board append; no status-only PR is opened.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
+- Exact-head CI for this new commit must be checked independently; no predecessor CI is treated as validation. No CI dispatch/rerun, Issue mutation, foreign-branch/PR change, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release was performed.
