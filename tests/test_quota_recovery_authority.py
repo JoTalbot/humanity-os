@@ -1,5 +1,5 @@
 from dataclasses import replace
-from threading import Barrier, Thread
+from threading import Barrier, Event, Thread
 
 import pytest
 
@@ -71,6 +71,8 @@ def test_wrong_source_identity_or_configuration_cannot_activate():
         source_authority_id="other-cluster",
         source_configuration_digest=OLD_CONFIG,
         active_epoch=4,
+        recovery_authority_id=authority.authority_id,
+        recovery_configuration_digest=authority.configuration_digest,
     )
     with pytest.raises(ValueError, match="does not match"):
         wrong.activate(certificate, authority)
@@ -269,3 +271,59 @@ def test_registry_rejects_malformed_recovery_authority_pin(
             recovery_authority_id=recovery_authority_id,
             recovery_configuration_digest=recovery_configuration_digest,
         )
+
+def test_registry_holds_quorum_lock_through_activation_commit(monkeypatch):
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    registry = _registry(authority)
+    verified = Event()
+    allow_commit = Event()
+    competing_advance_done = Event()
+    outcomes = []
+
+    original_verify = authority._verify_current_locked
+
+    def paused_verify(candidate):
+        result = original_verify(candidate)
+        verified.set()
+        assert allow_commit.wait(timeout=5), "activation was not released"
+        return result
+
+    monkeypatch.setattr(authority, "_verify_current_locked", paused_verify)
+
+    def activate():
+        try:
+            outcomes.append(("activated", registry.activate(certificate, authority)))
+        except Exception as exc:  # surfaced in the parent assertion below
+            outcomes.append(("activation_error", exc))
+
+    def compete():
+        try:
+            authority.authorize(
+                replace(
+                    _intent(),
+                    transition_id="competing-after-verification",
+                    new_configuration_digest="d" * 64,
+                )
+            )
+        finally:
+            competing_advance_done.set()
+
+    activation_thread = Thread(target=activate)
+    activation_thread.start()
+    assert verified.wait(timeout=5), "activation did not verify its certificate"
+
+    competing_thread = Thread(target=compete)
+    competing_thread.start()
+    assert not competing_advance_done.wait(timeout=0.05), (
+        "competing authorization passed the verification/commit critical section"
+    )
+
+    allow_commit.set()
+    activation_thread.join(timeout=5)
+    competing_thread.join(timeout=5)
+    assert not activation_thread.is_alive()
+    assert not competing_thread.is_alive()
+    assert outcomes == [("activated", 5)]
+    assert registry.active_epoch == 5
+    assert competing_advance_done.is_set()
