@@ -1,3 +1,23 @@
+## Agent 10 T391 — live issue queue and UX triage refresh — 2026-12-28 02:04 UTC
+
+### Queue disposition
+- Fresh repository-scoped open-Issue inventory and direct read confirm exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators,” status **OPEN / OWNER-REVIEW** (last updated 2026-12-19 16:23:40 UTC).
+- The implementation and automated-validation acceptance matrix remains complete on the documented exact PR heads. Remaining gates are owner review and the separate safe root-stack / branch-consolidation decision. The latest owner-authored Issue discussion remains 2026-12-19 and supplies no newer authorization. No Issue fields, labels, assignees, comments, body, or state were changed; collaborator access remains disabled.
+- No new independently reproducible UX/runtime/accessibility defect or unowned triage item was established by the static open-Issue inventory and latest Issue discussion. No local tests, runtime/browser/device reproduction, screen-reader session, user research, or manual WCAG review is claimed.
+- Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; automated CI is not manual WCAG 2.2 AA certification. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and existing product exclusions.
+
+### Previous Agent 10 PR disposition
+- Prior Agent 10 PR **#2936** was closed as **MERGED** at 2026-12-28 02:01:59 UTC. The exact-head Actions run **#52205677303** for commit `5f810675d829436ef3f91dab868fb29cfe779aef` completed **SUCCESS** across the full quality workflow (lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-install smoke tests, and automated WCAG browser audit).
+- The merge was performed externally; Agent 10 did not merge it. The latest recorded review inventory before closure had no formal review submissions. CI success and external merge do not imply owner approval for Issue #42 or authorize collaborator enablement.
+
+### Current batch / branch / Rule 13
+- Started fresh from current `main` on `agent-10/triage-live-refresh-t391-20261228`; this batch changes only `docs/ISSUE_TRIAGE.md`.
+- Leave `BOARD.md` unchanged: open PRs **#2784** and **#2792** modify the shared ledger, so Rule 13 conflict guard applies. No status-only PR is opened.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
+- No Issue mutation, main/foreign-branch/foreign-PR/workflow/runtime/access change, CI dispatch/rerun, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release.
+
+---
+
 ## Agent 10 T383 — live issue queue and UX triage refresh — 2026-12-28 01:44 UTC
 
 ### Open Issue queue / owner acceptance
