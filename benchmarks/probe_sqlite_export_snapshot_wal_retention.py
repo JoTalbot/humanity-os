@@ -11,7 +11,6 @@ import pathlib
 import sqlite3
 import tempfile
 import time
-from typing import Any
 
 
 TABLES = ("knowledge", "knowledge_revisions", "decisions")
@@ -36,7 +35,7 @@ def _checkpoint(connection: sqlite3.Connection, wal_path: pathlib.Path) -> dict[
 
 
 def run_case(*, hold_snapshot_during_writes: bool, batches: int = 5,
-             rows_per_batch: int = 100, payload_bytes: int = 256) -> dict[str, Any]:
+             rows_per_batch: int = 100, payload_bytes: int = 256) -> dict[str, object]:
     """Compare a held export snapshot with a released-before-write control."""
     if batches < 1 or rows_per_batch < 1 or payload_bytes < 1:
         raise ValueError("workload_dimensions_must_be_positive")
