@@ -1,0 +1,254 @@
+"""Independent disaster-recovery authority model for trust-epoch rollover.
+
+The model deliberately does not call or depend on the failed old quorum.
+Its acknowledgements are structural crash-fault evidence, not signatures.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+import re
+
+_HEX = re.compile(r"^[0-9a-f]{64}$")
+ZERO = "0" * 64
+
+
+def _digest(value: object) -> bool:
+    return isinstance(value, str) and _HEX.fullmatch(value) is not None
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryIntent:
+    source_authority_id: str
+    source_configuration_digest: str
+    prior_trust_epoch: int
+    new_trust_epoch: int
+    new_configuration_digest: str
+    transition_id: str
+    continuity: str
+    checkpoint_sequence: int | None
+    checkpoint_revision: int | None
+    checkpoint_digest: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryAck:
+    witness_id: str
+    sequence: int
+    intent_digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryCertificate:
+    authority_id: str
+    configuration_digest: str
+    sequence: int
+    intent: RecoveryIntent
+    intent_digest: str
+    acknowledgements: tuple[RecoveryAck, ...]
+
+
+def _validate_intent(intent: RecoveryIntent) -> None:
+    if not isinstance(intent, RecoveryIntent):
+        raise ValueError("invalid recovery intent")
+    for value in (
+        intent.source_authority_id,
+        intent.transition_id,
+    ):
+        if not isinstance(value, str) or not value:
+            raise ValueError("invalid recovery identity")
+    if not _digest(intent.source_configuration_digest):
+        raise ValueError("invalid source configuration digest")
+    if not _digest(intent.new_configuration_digest):
+        raise ValueError("invalid new configuration digest")
+    for value in (intent.prior_trust_epoch, intent.new_trust_epoch):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError("invalid recovery epoch")
+    if intent.new_trust_epoch != intent.prior_trust_epoch + 1:
+        raise ValueError("recovery epoch must advance exactly once")
+    if intent.continuity == "unknown":
+        if any(value is not None for value in (
+            intent.checkpoint_sequence,
+            intent.checkpoint_revision,
+            intent.checkpoint_digest,
+        )):
+            raise ValueError("unknown continuity cannot claim a checkpoint")
+    elif intent.continuity == "preserved":
+        if (
+            isinstance(intent.checkpoint_sequence, bool)
+            or not isinstance(intent.checkpoint_sequence, int)
+            or intent.checkpoint_sequence < 0
+            or isinstance(intent.checkpoint_revision, bool)
+            or not isinstance(intent.checkpoint_revision, int)
+            or intent.checkpoint_revision < 0
+            or not _digest(intent.checkpoint_digest)
+        ):
+            raise ValueError("preserved continuity requires a valid checkpoint")
+        if intent.checkpoint_sequence == 0:
+            if intent.checkpoint_revision != 0 or intent.checkpoint_digest != ZERO:
+                raise ValueError("invalid genesis checkpoint")
+        elif not 0 < intent.checkpoint_revision <= intent.checkpoint_sequence:
+            raise ValueError("invalid checkpoint sequence/revision")
+    else:
+        raise ValueError("continuity must be preserved or unknown")
+
+
+def _intent_digest(intent: RecoveryIntent) -> str:
+    _validate_intent(intent)
+    payload = {
+        "checkpoint_digest": intent.checkpoint_digest,
+        "checkpoint_revision": intent.checkpoint_revision,
+        "checkpoint_sequence": intent.checkpoint_sequence,
+        "continuity": intent.continuity,
+        "new_configuration_digest": intent.new_configuration_digest,
+        "new_trust_epoch": intent.new_trust_epoch,
+        "prior_trust_epoch": intent.prior_trust_epoch,
+        "source_authority_id": intent.source_authority_id,
+        "source_configuration_digest": intent.source_configuration_digest,
+        "transition_id": intent.transition_id,
+        "type": "independent-recovery-rollover-v1",
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+class RecoveryQuorum:
+    """Independent majority authority; no reference to the old quorum exists."""
+
+    def __init__(self, witness_ids: tuple[str, ...], *, authority_id: str):
+        if (
+            not isinstance(witness_ids, tuple)
+            or len(witness_ids) < 3
+            or any(not isinstance(item, str) or not item for item in witness_ids)
+            or len(set(witness_ids)) != len(witness_ids)
+        ):
+            raise ValueError("recovery witnesses must be unique named members")
+        if not isinstance(authority_id, str) or not authority_id:
+            raise ValueError("recovery authority id is required")
+        self.witness_ids = witness_ids
+        self.authority_id = authority_id
+        self.quorum = len(witness_ids) // 2 + 1
+        self.configuration_digest = hashlib.sha256(
+            json.dumps(
+                {"authority_id": authority_id, "witness_ids": sorted(witness_ids)},
+                sort_keys=True, separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+        self._states = {item: (0, ZERO) for item in witness_ids}
+        self._receipts: dict[str, RecoveryCertificate] = {}
+
+    def authorize(
+        self, intent: RecoveryIntent, *, available: tuple[str, ...] | None = None
+    ) -> RecoveryCertificate:
+        _validate_intent(intent)
+        digest = _intent_digest(intent)
+        prior = self._receipts.get(intent.transition_id)
+        if prior is not None:
+            if prior.intent != intent:
+                raise ValueError("recovery transition id conflict")
+            return prior
+        selected = self.witness_ids if available is None else available
+        if (
+            not isinstance(selected, tuple)
+            or any(not isinstance(item, str) or item not in self._states for item in selected)
+            or len(set(selected)) != len(selected)
+        ):
+            raise ValueError("invalid recovery witness selector")
+        if len(selected) < self.quorum:
+            raise ValueError("independent recovery quorum unavailable")
+        sequence = max(self._states[item][0] for item in selected) + 1
+        acknowledgements = []
+        for member in selected:
+            current_sequence, _ = self._states[member]
+            if current_sequence == sequence - 1:
+                self._states[member] = (sequence, digest)
+                acknowledgements.append(RecoveryAck(member, sequence, digest))
+        if len(acknowledgements) < self.quorum:
+            raise ValueError("independent recovery quorum unavailable")
+        certificate = RecoveryCertificate(
+            self.authority_id, self.configuration_digest, sequence,
+            intent, digest, tuple(acknowledgements),
+        )
+        self._receipts[intent.transition_id] = certificate
+        return certificate
+
+    def verify_current(self, certificate: RecoveryCertificate) -> bool:
+        if not isinstance(certificate, RecoveryCertificate):
+            return False
+        if (
+            certificate.authority_id != self.authority_id
+            or certificate.configuration_digest != self.configuration_digest
+            or not isinstance(certificate.sequence, int)
+            or isinstance(certificate.sequence, bool)
+            or certificate.sequence < 1
+        ):
+            return False
+        try:
+            _validate_intent(certificate.intent)
+            expected = _intent_digest(certificate.intent)
+        except (TypeError, ValueError):
+            return False
+        if expected != certificate.intent_digest:
+            return False
+        if certificate != self._receipts.get(certificate.intent.transition_id):
+            return False
+        members = [ack.witness_id for ack in certificate.acknowledgements]
+        if (
+            len(set(members)) != len(members)
+            or any(member not in self._states for member in members)
+            or len(members) < self.quorum
+        ):
+            return False
+        return all(
+            ack.sequence == certificate.sequence
+            and ack.intent_digest == certificate.intent_digest
+            and self._states[ack.witness_id] == (certificate.sequence, certificate.intent_digest)
+            for ack in certificate.acknowledgements
+        )
+
+
+class RecoveryEpochRegistry:
+    """Local activation gate pinned to the expected old authority/configuration."""
+
+    def __init__(
+        self, *, source_authority_id: str, source_configuration_digest: str,
+        active_epoch: int,
+    ):
+        if not isinstance(source_authority_id, str) or not source_authority_id:
+            raise ValueError("source authority id is required")
+        if not _digest(source_configuration_digest):
+            raise ValueError("source configuration digest is invalid")
+        if isinstance(active_epoch, bool) or not isinstance(active_epoch, int) or active_epoch < 0:
+            raise ValueError("active epoch is invalid")
+        self.source_authority_id = source_authority_id
+        self.source_configuration_digest = source_configuration_digest
+        self.active_epoch = active_epoch
+        self.new_configuration_digest: str | None = None
+        self._receipts: dict[str, RecoveryCertificate] = {}
+
+    def activate(
+        self, certificate: RecoveryCertificate, recovery_quorum: RecoveryQuorum
+    ) -> int:
+        if not recovery_quorum.verify_current(certificate):
+            raise ValueError("independent recovery certificate is not current")
+        intent = certificate.intent
+        prior = self._receipts.get(intent.transition_id)
+        if prior is not None:
+            if prior != certificate:
+                raise ValueError("recovery transition id conflict")
+            return self.active_epoch
+        if (
+            intent.source_authority_id != self.source_authority_id
+            or intent.source_configuration_digest != self.source_configuration_digest
+            or intent.prior_trust_epoch != self.active_epoch
+            or intent.new_trust_epoch != self.active_epoch + 1
+        ):
+            raise ValueError("recovery intent does not match active source epoch")
+        if self.new_configuration_digest is not None:
+            raise ValueError("new recovery configuration already activated")
+        self.active_epoch = intent.new_trust_epoch
+        self.new_configuration_digest = intent.new_configuration_digest
+        self._receipts[intent.transition_id] = certificate
+        return self.active_epoch
