@@ -722,3 +722,27 @@ so callers cannot accidentally treat replay success as freshness evidence.
 The regression commits two transitions, retries the first, and pins the
 expected distinction: the first receipt is returned unchanged but is no longer
 current, while the second certificate remains current.
+
+## Strictly validate mutable recovery witness sequence state
+
+Adversarial review found a Python-specific validation hazard in the recovery
+authority. Python treats `bool` as a subclass of `int`, and tuple equality
+also treats `True == 1`. A caller-corrupted witness state of
+`(True, digest)` could therefore compare equal to a valid sequence-1 head.
+Without strict field validation, the current-certificate verifier could accept
+that malformed state; a later authorization could also derive its next
+sequence from the boolean value.
+
+The research model now validates each selected witness record before using it
+as a predecessor, requiring a two-element tuple, a non-boolean non-negative
+integer sequence, and a canonical SHA-256 digest. Current-certificate
+verification applies the same validation before comparing witness state.
+Regressions corrupt a current witness sequence to `True` and verify that
+freshness validation fails closed, then corrupt all selected predecessor
+sequences and verify that a new authorization fails without changing the
+corrupted state or retained receipt map.
+
+This protects the model's in-process invariant against malformed mutable
+records; it does not make the state immutable, durable, authenticated, or
+rollback-resistant. Production witnesses still require authenticated durable
+state and a linearizable quorum read/commit protocol.
