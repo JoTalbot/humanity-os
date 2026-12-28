@@ -50,10 +50,10 @@ bound reaches the guaranteed minimum receipt-retention cutoff.
 
 The synthetic chain signs attempt 0 at time interval [100,101] with a 34s
 horizon and attempt 1 at [120,121] with a 5s horizon. A lookup at [125,126]
-derives conservative ages 24s and 4s. The newer attempt alone clears its
-horizon; attempt 0 remains 10s short? Correction: its deficit is 10s only if
-age is 24s and H=34s. The probe test asserts the precise computed remaining
-wait. A caller-supplied short bound or age cannot override the signed values.
+derives conservative ages 24s and 4s. The newer attempt has a derived lower age of 4s against a 5s horizon, while
+the older attempt has a derived lower age of 24s against a 34s horizon. The
+older attempt therefore blocks replay for another 10s. A caller-supplied short
+bound or age cannot override the signed values.
 
 ## Trust boundary and limitations
 
