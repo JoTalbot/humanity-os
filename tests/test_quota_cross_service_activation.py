@@ -6,6 +6,7 @@ from research_prototypes.quota_cross_service_activation import (
     Activation,
     ActivationRegistry,
     ExternalWitness,
+    WitnessReceipt,
     activate,
 )
 
@@ -73,7 +74,7 @@ def test_competing_activations_from_one_predecessor_have_one_winner():
     registry.prepare(first)
     registry.prepare(second)
     receipt = witness.compare_and_swap(first)
-    registry.commit(receipt)
+    registry.commit(receipt, witness)
     with pytest.raises(ValueError, match="predecessor mismatch"):
         witness.compare_and_swap(second)
     assert registry.active_epoch == 5
@@ -94,9 +95,39 @@ def test_receipt_must_match_exact_prepared_intent():
     registry.prepare(activation)
     receipt = witness.compare_and_swap(activation)
     forged = replace(receipt, activation=replace(activation, target="other"))
-    with pytest.raises(ValueError, match="does not match"):
-        registry.commit(forged)
+    with pytest.raises(ValueError, match="not present in external witness"):
+        registry.commit(forged, witness)
     assert registry.active_epoch == 4
+
+
+def test_registry_rejects_structurally_valid_but_unissued_receipt():
+    registry, witness = _services()
+    activation = _activation()
+    registry.prepare(activation)
+    forged = WitnessReceipt("rollover-5", activation, 1)
+
+    with pytest.raises(ValueError, match="not present in external witness"):
+        registry.commit(forged, witness)
+
+    assert registry.active_epoch == 4
+    assert registry.active_configuration == "cfg-4"
+    assert registry.is_prepared("rollover-5")
+    assert witness.head == "head-4"
+    assert witness.revision == 0
+
+
+def test_registry_rejects_receipt_from_another_witness():
+    registry, witness = _services()
+    activation = _activation()
+    registry.prepare(activation)
+    other_witness = ExternalWitness(head="head-4")
+    foreign_receipt = other_witness.compare_and_swap(activation)
+
+    with pytest.raises(ValueError, match="not present in external witness"):
+        registry.commit(foreign_receipt, witness)
+
+    assert registry.active_epoch == 4
+    assert witness.head == "head-4"
 
 
 def test_registry_rejects_stale_source_epoch_before_prepare():
@@ -111,7 +142,6 @@ def test_invalid_bool_epoch_is_not_accepted_as_integer():
         activate(registry, witness, _activation(target_epoch=True))
 
 
-
 @pytest.mark.parametrize("revision", [0, -1, True, "1"])
 def test_registry_rejects_invalid_witness_receipt_revision(revision):
     registry, witness = _services()
@@ -120,7 +150,7 @@ def test_registry_rejects_invalid_witness_receipt_revision(revision):
     receipt = witness.compare_and_swap(activation)
     forged = replace(receipt, witness_revision=revision)
     with pytest.raises(ValueError, match="invalid witness receipt"):
-        registry.commit(forged)
+        registry.commit(forged, witness)
     assert registry.active_epoch == 4
     assert registry.is_prepared("rollover-5")
 
@@ -132,7 +162,7 @@ def test_registry_rejects_receipt_with_mismatched_transition_identity():
     receipt = witness.compare_and_swap(activation)
     forged = replace(receipt, transition_id="different-id")
     with pytest.raises(ValueError, match="invalid witness receipt"):
-        registry.commit(forged)
+        registry.commit(forged, witness)
     assert registry.active_epoch == 4
 
 
