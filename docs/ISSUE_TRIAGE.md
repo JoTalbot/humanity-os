@@ -1,3 +1,17 @@
+## Agent 10 T590 — live Issue / UX / research triage — 2026-12-28 17:18 UTC
+
+- Fresh GitHub repository Issue inventory: **0 open Issues**. Issue #42 is **CLOSED / completed**; it remains intentionally closed after its acceptance criteria were satisfied. No Issue was created, edited, assigned, labeled, or closed in this pass.
+- Live open-PR inventory: **3** — #3015 (this Agent 10 triage PR), #3017 (Agent 5 immutable SQLite backup-generation research prototype), and #3018 (Agent 4 integration/governance ledger; changes `BOARD.md`). The previous T589 snapshot of #3013/#3014 is historical: both have since been merged by the owner. This is a point-in-time inventory; branch owners retain their work.
+- PR #3017 is research/prototype scope, not a confirmed user-facing defect or production backup capability. Its stated failure boundary is important for operator-facing documentation: a directory-fsync error after atomic manifest replacement can be reported even though the new manifest may already be visible; concurrent publishers are last-writer-wins rather than ordered/CAS; generation garbage collection is intentionally deferred. Do not promise power-loss durability, ordered publication, or safe automatic retention from these probes.
+- Static triage of current Issue/PR evidence found no new independently reproducible UI, accessibility, runtime, or user-documentation defect. The known Notes / Memory Review axe `aria-prohibited-attr` follow-ups remain unverified at selector/state level. No fresh manual browser/device/screen-reader reproduction, user research, or manual WCAG 2.2 AA audit was performed; no conformance claim is made.
+- Exact-head validation for the previous PR #3015 HEAD `8ad8751eeac56976c16daf536862ccd209cf1eb4`: Actions run **#52343032273 COMPLETED / SUCCESS**. This validates only that SHA; this T590 update creates a new HEAD and requires new exact-head CI. Formal reviews on #3015: **0**.
+- Branch comparison before this update: `agent-10/triage-ux-20261228-1701z` is **1 ahead / 2 behind (DIVERGED)** from live `main` HEAD `2dd71165290518079b91b0787e7c2c4ec06823a3`, merge base `41ed2321b36efb7a0a1afd03556b18720dc7999b`; only changed path is `docs/ISSUE_TRIAGE.md`. Agent 4 retains ancestry reconciliation and merge authority; Agent 10 does not rebase, approve, mark ready, or merge.
+- Rule 13 conflict guard: open PR #3018 changes `BOARD.md`; no board append was made. This round is recorded in the existing Agent 10 feature PR #3015; no separate journal/status-only PR was created.
+- `SPACES.md` assigns Agent 10 home space **1**. No capacity, contention, latency, or availability trigger was observed; no migration.
+- Documentation-only triage update. No Issue mutation, `BOARD.md`/main/foreign-branch edit, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, or release action.
+
+---
+
 ## Agent 10 T589 — live Issue / UX / pagination triage — 2026-12-28 17:01 UTC
 
 - Fresh repository-scoped search `repo:JoTalbot/humanity-os is:issue is:open`: **0 open Issues**. Issue #42 remains recorded as CLOSED / completed in the preceding triage history. No Issue was created, edited, assigned, labeled, or closed.
