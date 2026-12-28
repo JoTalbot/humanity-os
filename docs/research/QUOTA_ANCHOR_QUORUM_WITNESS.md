@@ -242,3 +242,18 @@ not magically restore unavailable history or solve Byzantine compromise.
 Until such an authority and verifier exist, the only safe behavior after
 permanent quorum loss is to remain unavailable; a manually initialized
 genesis must be treated as a separately authorized new system, not recovery.
+
+
+## Malformed availability selectors
+
+The model validates the availability tuple before attempting set construction or
+witness-map lookup. This ordering matters for adversarial inputs: a tuple may
+contain an unhashable value (for example, a list or mapping), which previously
+raised an incidental TypeError during duplicate detection instead of the
+documented fail-closed ValueError. Non-string members, unknown witness IDs,
+duplicates, and non-tuple selectors now share one deterministic rejection
+path. The regression exercises both advance and read_committed and confirms
+that rejected selectors do not mutate witness state.
+
+This is input-boundary hardening for the in-memory research model only; it does
+not change the authentication or distributed-consensus limitations above.
