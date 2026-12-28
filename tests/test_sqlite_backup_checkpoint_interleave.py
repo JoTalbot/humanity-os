@@ -86,3 +86,24 @@ def test_record_digest_rejects_noncanonical_sqlite_storage_classes(
         _records_digest(connection)
 
     connection.close()
+
+
+def test_record_digest_is_stable_across_insertion_orders_and_utf8_payloads() -> None:
+    records = [
+        (2, 1, "naïve 雪"),
+        (1, 3, "café"),
+        (1, 0, "plain"),
+    ]
+    first = sqlite3.connect(":memory:")
+    second = sqlite3.connect(":memory:")
+    for connection in (first, second):
+        connection.execute(
+            "CREATE TABLE records (batch_id INTEGER, ordinal INTEGER, payload TEXT)"
+        )
+    first.executemany("INSERT INTO records VALUES (?, ?, ?)", records)
+    second.executemany("INSERT INTO records VALUES (?, ?, ?)", reversed(records))
+
+    assert _records_digest(first) == _records_digest(second)
+
+    first.close()
+    second.close()
