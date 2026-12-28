@@ -17,8 +17,6 @@ def re_fullmatch_sha256(value: str) -> bool:
     )
 
 
-_SHA256_HEX = re.compile(r"[0-9a-f]{64}\\Z")
-
 
 def initialize(connection: sqlite3.Connection) -> None:
     connection.execute(
