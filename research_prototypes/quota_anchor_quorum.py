@@ -165,6 +165,10 @@ class QuorumAnchor:
                 "witness ids must be a tuple of at least three unique names"
             )
         majority = len(witness_ids) // 2 + 1
+        if quorum is not None and (
+            isinstance(quorum, bool) or not isinstance(quorum, int)
+        ):
+            raise ValueError("quorum must be an integer strict majority")
         if quorum is not None and quorum != majority:
             raise ValueError("quorum must be a strict majority")
         if not isinstance(authority_id, str) or not authority_id:
