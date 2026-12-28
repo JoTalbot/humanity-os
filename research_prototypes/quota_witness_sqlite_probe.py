@@ -8,7 +8,11 @@ safe to retry.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
+
+
+_SHA256_HEX = re.compile(r"[0-9a-f]{64}\\Z")
 
 
 def initialize(connection: sqlite3.Connection) -> None:
@@ -39,7 +43,12 @@ def register_epoch(
     connection: sqlite3.Connection, registration_id: str, epoch: int
 ) -> str:
     """Atomically persist epoch and idempotency receipt in one local transaction."""
-    if not registration_id or type(epoch) is not int or epoch < 0:
+    if (
+        not isinstance(registration_id, str)
+        or not registration_id
+        or type(epoch) is not int
+        or epoch < 0
+    ):
         raise ValueError("invalid epoch registration")
     connection.execute("BEGIN IMMEDIATE")
     try:
@@ -86,12 +95,16 @@ def advance(
 ) -> str:
     """Atomically persist CAS result and retry fingerprint in one transaction."""
     if (
-        not operation_id
+        not isinstance(operation_id, str)
+        or not operation_id
         or type(expected_revision) is not int
+        or expected_revision < 0
         or type(target_revision) is not int
         or target_revision != expected_revision + 1
         or type(fencing_epoch) is not int
-        or len(target_digest) != 64
+        or fencing_epoch < 0
+        or not isinstance(target_digest, str)
+        or _SHA256_HEX.fullmatch(target_digest) is None
     ):
         raise ValueError("invalid witness operation")
     fingerprint = (
