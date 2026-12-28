@@ -53,6 +53,24 @@ The 0.2 usability increment now includes server-cursor pagination for Notes, mem
 - A `0.3.0` release is therefore not authorised by this commit, and the
   `v0.3.0` tag must not be created while those items are open.
 
+## Research disposition — 2026-12-28
+
+- The fresh research wave is no longer an open backlog. Every probe of the
+  backup/WAL/checkpoint batch, every other probe of the same wave, and every
+  open research pull request has an explicit `implement` or `close` decision
+  with its reason in
+  [`docs/research/RESEARCH_DISPOSITION_2026-12-28.md`](../docs/research/RESEARCH_DISPOSITION_2026-12-28.md).
+- One probe was adopted: backup verification now streams one payload row at a
+  time instead of materialising every table, so verification memory no longer
+  grows linearly with the size of the store.
+- The remaining probes close because the product already satisfies their
+  finding, because the probe itself concludes that production behaviour must
+  not change, or because the finding belongs to a subsystem the product does
+  not have yet.
+- Standing rule: a research pull request merges only when it states an
+  `implement` or `close` decision for itself. A probe decided as `close` does
+  not merge, and a duplicate of it is closed as a duplicate.
+
 ## Delivery discipline
 Work in coherent milestone batches. Run targeted checks during development and the configured integration, migration, recovery and security-related engineering checks at the release-candidate milestone. Never claim a test passed unless executed and recorded.
 
