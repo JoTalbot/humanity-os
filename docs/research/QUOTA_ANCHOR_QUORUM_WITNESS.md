@@ -635,3 +635,26 @@ but accidentally omits them from the public constructor signature. The
 prototype remains process-local and does not authenticate how the pins were
 provisioned; production provisioning must be controlled by an independently
 authenticated configuration authority.
+
+## Atomic certificate verification and epoch activation
+
+A further concurrency boundary exists between the recovery quorum and the
+activation registry. Verifying a certificate under the quorum's lock and then
+releasing that lock before updating the registry is insufficient: another
+authorization can advance the same witness majority after verification but
+before activation commits. The registry could then accept a certificate that
+is no longer current at the authority.
+
+The prototype now holds the recovery quorum's transition lock continuously
+from current-certificate verification through the registry's epoch/configuration
+and receipt mutation. The registry lock is acquired first, followed by the
+quorum lock; quorum authorization never acquires the registry lock, avoiding
+an inverse lock order in this model. A deterministic threaded regression pauses
+after successful verification and proves a competing authorization cannot
+advance the quorum until activation commits.
+
+This is only an in-process critical section. A production implementation must
+make certificate validation and registry activation one linearizable,
+durably committed operation in the independent recovery authority's protocol;
+a process-local Python lock is not a distributed transaction or crash-atomic
+commit.
