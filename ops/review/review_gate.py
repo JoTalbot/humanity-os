@@ -238,7 +238,7 @@ def review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
     for name, (status, detail) in verdict.items():
         rows.append(f'| {name} | **{status}** | {detail} |')
     summary = [
-        '## Formal review record — owner-side mechanical verification',
+        '## Mechanical gate evidence — not an independent approval',
         '',
         (f"PR #{pr['number']} · head `{pr['head']['sha'][:12]}` · "
          f"branch `{pr['head']['ref']}`"),
@@ -278,13 +278,10 @@ def review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
 
 def submit_review(pr, verdict, overall, token=None, dry_run=False,
                   reviewer_name='owner-review-gate'):
-    """Submit a formal review record on the pull request.
+    """Submit a mechanical evidence note, or an approval from a second identity.
 
-    With a second reviewer identity (REVIEWER_TOKEN) a real `event=APPROVE`
-    review is submitted.  With the single fleet account GitHub rejects
-    self-approval, so the record is delivered as a formal `event=COMMENT`
-    review submission instead -- it is still a formal review on the PR and it
-    carries the same machine-parseable record.
+    A COMMENT fallback is retained for audit visibility only. It never opens
+    the formal-review gate; only a non-author GitHub APPROVED review does.
     """
     reviewer_kind = 'agent' if token else 'mechanical-gate'
     body = review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
@@ -452,7 +449,7 @@ def main():
         if overall == 'PASS' and not args.no_review:
             state, _body = submit_review(pr, gates, overall, token=token,
                                          dry_run=args.dry_run)
-            print(f'#{n}: review {state}', flush=True)
+            print(f'#{n}: review evidence {state}', flush=True)
             if state.startswith('failed'):
                 rc = 1
                 overall = 'FAIL'
