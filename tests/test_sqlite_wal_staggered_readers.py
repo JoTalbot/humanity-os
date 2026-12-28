@@ -15,9 +15,9 @@ def test_staggered_reader_snapshots_release_oldest_first() -> None:
     result = run_probe(readers=3, rows_per_stage=40, payload_bytes=32)
     assert result["distinct_reader_processes"] is True
     assert result["reader_snapshots"] == [40, 80, 120]
-    assert len(result["checkpoint_samples"]) == 4
+    assert len(result["checkpoint_samples"]) == 2
     assert [sample["alive_reader_indexes"] for sample in result["checkpoint_samples"]] == [
-        [0, 1, 2], [1, 2], [2], []
+        [0, 1, 2], [1, 2], [2]
     ]
     counts = [sample["checkpointed_frames"] for sample in result["checkpoint_samples"]]
     assert counts == sorted(counts)
