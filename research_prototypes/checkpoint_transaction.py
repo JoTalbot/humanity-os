@@ -81,6 +81,8 @@ def apply_pending_ledger(
     intent = anchor.pending
     if intent is None:
         raise StaleRecoveryError("there is no prepared operation")
+    if checkpoint_for(intent.base_snapshot) != anchor.committed:
+        raise StaleRecoveryError("prepared base does not match committed anchor")
     if current_snapshot == intent.target_snapshot:
         return current_snapshot
     if current_snapshot != intent.base_snapshot:
@@ -100,6 +102,8 @@ def finalize(
     intent = anchor.pending
     if intent is None:
         raise StaleRecoveryError("there is no prepared operation")
+    if checkpoint_for(intent.base_snapshot) != anchor.committed:
+        raise StaleRecoveryError("prepared base does not match committed anchor")
     if ledger_snapshot != intent.target_snapshot:
         raise StaleRecoveryError("target ledger is not durably present")
     checkpoint = checkpoint_for(ledger_snapshot)
