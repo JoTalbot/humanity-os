@@ -25,8 +25,12 @@ the race; it does not close it.
 Both open the spool directory with `O_DIRECTORY | O_NOFOLLOW`, open a stable
 lock entry relative to that descriptor with `O_CREAT | O_RDWR | O_NOFOLLOW`,
 require a regular file, compare the opened inode with the current directory
-entry, and keep the descriptor open for the lock lifetime. The lock entry is
-not an orphan candidate and must never be removed/recreated during cleanup.
+entry, acquire `flock`, and then compare the opened inode with the named entry
+again before yielding. The post-acquisition check detects a deterministic
+replacement in the open/validate-to-flock window and fails closed rather than
+letting the process enter a critical section on an unlinked inode. The lock
+entry is not an orphan candidate and must never be removed/recreated during
+cleanup.
 
 This is a testable protocol skeleton, not an enforcement mechanism for the
 application: no current upload writer or cleaner has been wired to it. The
@@ -44,6 +48,9 @@ deployment trust-boundary requirements.
 4. A negative control showing that a non-cooperating actor can still mutate
    files while the exclusive advisory lock is held.
 5. Rejection of a symlink at the lock pathname.
+6. A deterministic lock-path replacement between the initial inode check and
+   `flock`; the post-acquisition identity check must reject it before entering
+   the critical section.
 
 These tests are committed, but have not yet been executed locally or by CI on
 the current branch head. The crash test proves lock release only; it does not
