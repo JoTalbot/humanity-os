@@ -1,4 +1,5 @@
 from dataclasses import replace
+from threading import Barrier, Thread
 
 import pytest
 
@@ -181,3 +182,42 @@ def test_recovery_certificate_verifier_rejects_malformed_shapes(malformation):
         candidate = replace(valid, sequence=True)
 
     assert authority.verify_current(candidate) is False
+
+
+
+def test_concurrent_recovery_authorizations_serialize_one_predecessor():
+    authority = _authority()
+    barrier = Barrier(2)
+    outcomes = []
+
+    intents = (
+        _intent(),
+        replace(
+            _intent(),
+            transition_id="concurrent-second",
+            new_configuration_digest="d" * 64,
+        ),
+    )
+
+    def publish(intent):
+        barrier.wait()
+        try:
+            outcomes.append(("certificate", authority.authorize(intent)))
+        except ValueError as exc:
+            outcomes.append(("rejected", str(exc)))
+
+    threads = [Thread(target=publish, args=(intent,)) for intent in intents]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=5)
+        assert not thread.is_alive(), "recovery authorization deadlocked"
+
+    accepted = [value for kind, value in outcomes if kind == "certificate"]
+    rejected = [value for kind, value in outcomes if kind == "rejected"]
+    assert len(accepted) == 1
+    assert len(rejected) == 1
+    assert "predecessor mismatch" in rejected[0]
+    assert authority.verify_current(accepted[0])
+    assert len(authority._receipts) == 1
+    assert len({state for state in authority._states.values()}) == 1
