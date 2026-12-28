@@ -239,3 +239,58 @@ append-only vote model, where each new unique vote increments generation once
 and no compaction/deletion operation exists. A production ledger with pruning
 or compaction needs a separately defined sequence/commit index and a
 checkpoint root over the retained state, not this count invariant.
+
+
+## Follow-up: serialize the vote/checkpoint crash window
+
+The exact-state digest closes same-generation substitution only if the external
+anchor and vote snapshot agree on one committed state. A naive two-write
+sequence still has an unsafe recovery ambiguity:
+
+- **Ledger first:** a crash after the vote write but before anchor advancement
+  leaves a newer ledger and an older anchor. Blindly trusting either side can
+  lose a vote or accept an uncommitted state.
+- **Anchor first:** advancing the anchor before the vote is durable can leave
+  the trusted checkpoint ahead of the ledger. Recovery then rejects the ledger
+  but may have no durable vote payload with which to repair it.
+
+The research prototype adds a small prepare/apply/finalize state machine in
+`research_prototypes/checkpoint_transaction.py`:
+
+1. **PREPARED:** the external anchor durably records an operation ID, the
+   committed base snapshot, and the exact target snapshot. No vote
+   acknowledgement is permitted.
+2. **APPLY:** the ledger is advanced to the target. Applying the same prepared
+   target again is idempotent. A ledger matching neither the recorded base nor
+   target fails closed.
+3. **COMMITTED:** only after verifying the exact target ledger does the
+   external anchor advance its committed generation+digest and clear the
+   pending intent.
+4. **ACKNOWLEDGE:** only a receipt matching the committed external anchor may
+   be acknowledged.
+
+Recovery from either modeled crash window replays the same pending intent:
+if the ledger is still at base, apply target; if already at target, do not
+apply twice; then finalize the anchor. This avoids choosing an arbitrary
+winner between two disagreeing stores.
+
+`tests/test_checkpoint_transaction.py` covers crash after PREPARED but before
+ledger write, crash after ledger write but before COMMITTED, divergent ledger
+state, duplicate prepare attempts, premature finalization, and acknowledgement
+before/after external commit.
+
+This is a protocol sketch with a deliberately strong assumption: the external
+anchor's PREPARED intent is itself durable, authenticated, linearizable, and
+available for recovery, and the ledger target write is atomic or independently
+detectable as complete. Storing a full target snapshot in the anchor is a
+clarity choice for this model, not a scalable production design; a real system
+would persist an authenticated operation record/payload or immutable content
+address and ensure it remains retrievable. If the anchor and ledger cannot
+provide these guarantees, a transactional outbox, replicated log, or consensus
+protocol is required. The model does not make two arbitrary storage systems
+atomic, and it does not claim protection against an attacker able to rewrite
+both domains.
+
+The key safety boundary is unchanged: no signature/acknowledgement escapes
+before the anchor records COMMITTED. This may reduce liveness during recovery,
+but avoids signing from an ambiguous or partially committed state.
