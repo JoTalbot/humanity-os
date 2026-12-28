@@ -8,8 +8,13 @@ safe to retry.
 """
 from __future__ import annotations
 
-import re
 import sqlite3
+
+
+def re_fullmatch_sha256(value: str) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(
+        char in "0123456789abcdef" for char in value
+    )
 
 
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}\\Z")
@@ -104,7 +109,7 @@ def advance(
         or type(fencing_epoch) is not int
         or fencing_epoch < 0
         or not isinstance(target_digest, str)
-        or _SHA256_HEX.fullmatch(target_digest) is None
+        or re_fullmatch_sha256(target_digest) is False
     ):
         raise ValueError("invalid witness operation")
     fingerprint = (
