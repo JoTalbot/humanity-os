@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 import tempfile
+from itertools import pairwise
 from pathlib import Path
 
 
@@ -48,7 +49,7 @@ def main() -> None:
             remaining = [item[1] for item in progress]
             jumps = [
                 (index, before, after)
-                for index, (before, after) in enumerate(zip(remaining, remaining[1:]), 1)
+                for index, (before, after) in enumerate(pairwise(remaining), 1)
                 if after > before
             ]
             print(f"SQLite: {sqlite3.sqlite_version}")
