@@ -669,3 +669,55 @@ def test_restart_loses_witness_state_and_does_not_validate_freshness():
     assert restarted.verify_certificate(committed)
     assert restarted.read_committed().snapshot == GENESIS
     assert restarted.read_committed().operation_id is None
+
+
+def test_current_certificate_verification_requires_live_quorum_match():
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster", trust_epoch=0)
+    first = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+
+    assert cluster.verify_current_certificate(first)
+
+    second = cluster.advance(
+        operation_id="publish-2",
+        expected=first.snapshot,
+        new_sequence=20,
+        new_digest="b" * 64,
+    )
+    assert cluster.verify_certificate(first)  # shape remains valid
+    assert not cluster.verify_current_certificate(first)
+    assert cluster.verify_current_certificate(second)
+
+
+def test_current_certificate_verification_fails_closed_without_live_majority():
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster", trust_epoch=0)
+    certificate = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+
+    assert not cluster.verify_current_certificate(
+        certificate, available=("w1",)
+    )
+
+
+def test_current_certificate_verification_rejects_old_certificate_after_restart():
+    cluster = QuorumAnchor(WITNESSES, authority_id="research-cluster", trust_epoch=0)
+    certificate = cluster.advance(
+        operation_id="publish-before-restart",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+    restarted = QuorumAnchor(
+        WITNESSES, authority_id="research-cluster", trust_epoch=0
+    )
+
+    assert restarted.verify_certificate(certificate)
+    assert not restarted.verify_current_certificate(certificate)
