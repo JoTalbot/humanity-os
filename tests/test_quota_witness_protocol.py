@@ -487,6 +487,45 @@ def test_ledger_constructor_rejects_malformed_operation_registry():
         )
 
 
+def test_advance_rejects_mutated_incomplete_ledger_history():
+    ledger = _two_operation_ledger_with_increasing_epochs()
+    del ledger.operations["op-1"]
+    before = ledger.current
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        advance_witness(
+            ledger,
+            _operation(
+                operation_id="op-3",
+                expected=before,
+                target=WitnessRecord(7, 3, "c" * 64, "receipt-3"),
+                receipt_id="receipt-3",
+                fencing_epoch=8,
+            ),
+            quorum_available=True,
+            receipt_authenticated=True,
+        )
+
+    assert ledger.current == before
+    assert "op-3" not in ledger.operations
+
+
+def test_advance_rejects_invalid_mutated_fencing_epoch():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    ledger.fencing_epoch = True
+
+    with pytest.raises(ValueError, match="invalid fencing epoch"):
+        advance_witness(
+            ledger,
+            _operation(),
+            quorum_available=True,
+            receipt_authenticated=True,
+        )
+
+    assert ledger.current == _GENESIS
+    assert ledger.operations == {}
+
+
 def test_receipt_id_cannot_be_reused_for_a_second_revision():
     ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
     first = _operation()
