@@ -70,3 +70,28 @@ drawing conclusions.
 - SQLite [Transactions](https://www.sqlite.org/lang_transaction.html)
 - SQLite [Isolation](https://sqlite.org/isolation.html)
 - Python [sqlite3 transaction control](https://docs.python.org/3/library/sqlite3.html#transaction-control)
+
+
+## Repeated scenario matrix
+
+For repeatable evidence across worker counts and scheduler/jitter seeds, run:
+
+```sh
+python benchmarks/run_sqlite_writer_fairness_matrix.py
+python benchmarks/run_sqlite_writer_fairness_matrix.py --workers 4 8 16 --transactions 200 --hold-ms 1 --seeds 7 19 31 43 59
+```
+
+The matrix runner invokes the same isolated probe for every worker-count/seed
+pair and emits machine-readable JSON. It reports integrity status per scenario,
+the distribution of Jain indices across seeds, worker-level acquisition-wait
+p95 values, and per-run spread between the most- and least-served worker.
+A non-zero exit status means at least one run failed or its transaction/counter
+integrity checks did not match the expected total.
+
+Use the raw per-seed fairness values and skew summary together: an aggregate
+index can conceal a single repeatedly under-served worker. The p95 summary is
+across workers and runs, not a global request-latency percentile. Keep worker
+count, hold duration, transaction count, seeds, Python/SQLite versions, and
+machine conditions with any comparison. The matrix remains a local,
+single-process characterization, not evidence of cross-process FIFO admission
+or a production regression.
