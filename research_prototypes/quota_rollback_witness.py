@@ -29,6 +29,8 @@ class WitnessRecord:
 
 
 def _validate(record: DurableAnchor | WitnessRecord) -> None:
+    if not isinstance(record, (DurableAnchor, WitnessRecord)):
+        raise ValueError("invalid checkpoint witness record")
     if (
         type(record.sequence) is not int
         or record.sequence < 0
