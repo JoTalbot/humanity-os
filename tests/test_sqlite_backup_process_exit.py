@@ -127,4 +127,9 @@ os._exit(0)
     assert result.returncode == 74
     current_manifest = json.loads((store / "CURRENT.json").read_text(encoding="utf-8"))
     assert current_manifest != previous_manifest
+    published_generation = store / current_manifest["generation"]
+    assert published_generation.is_file()
+    with sqlite3.connect(published_generation) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert connection.execute("SELECT value FROM item").fetchone() == ("next",)
     assert _snapshot_value(store) == "next"
