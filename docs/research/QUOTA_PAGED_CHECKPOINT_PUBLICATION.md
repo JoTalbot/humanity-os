@@ -340,12 +340,19 @@ preconditions hold.
 - `receipt_authenticated` and `quorum_available` are booleans supplied by
   the caller. They are test seams, not cryptographic verification or evidence
   that a consensus quorum committed the record.
-- The in-memory operation registry does not survive process restart and does
-  not establish durable idempotency. Production must atomically persist the
-  operation fingerprint and witness transition.
-- The model requires the fencing epoch to be pre-registered, but does not
+- The model now exports and restores a JSON-compatible snapshot containing
+  the witness head, registered fencing epoch, and operation fingerprints.
+  This supports deterministic restart simulation and structural validation;
+  it is not durable storage, authenticated snapshot provenance, atomic
+  persistence, or rollback protection. Replacing it with a valid older
+  snapshot remains undetectable without an independent monotonic trust root.
+  Production must atomically persist the operation registry and witness head
+  in the independently protected quorum trust domain.
+- The model includes a fencing-epoch registration transition, but
+  `epoch_authorized` is only a caller-supplied test assertion. It does not
   implement leader election, lease expiry, fencing-token issuance, or
-  monotonic epoch registration.
+  consensus-backed authorization. A real adapter must durably commit a
+  verified epoch before permitting writes under it.
 - A single Python call serializes transitions. It does not model concurrent
   requests, network partitions, quorum intersection, replica lag, or
   failover. Those require integration tests against the selected consensus
@@ -373,3 +380,23 @@ This remains an abstract gate: `epoch_authorized` is a caller assertion, not
 a verified lease, signed election certificate, or consensus proof. A real
 adapter must derive authorization from its leader-election/quorum protocol
 and durably commit the fencing epoch before allowing writes under it.
+
+
+### Simulated snapshot/restore boundary
+
+The protocol model's `snapshot_ledger` and `restore_ledger` functions provide
+a JSON-compatible restart seam. Restore validates the snapshot schema,
+current witness tuple, fencing epoch, and operation registry, including
+receipt binding and operation ordering relative to the restored head. Tests
+exercise exact operation retry after restart, stale-leader rejection after
+restart, malformed/corrupt snapshots, and an operation record ahead of the
+snapshot head.
+
+A negative-control test deliberately restores a structurally valid older
+snapshot and demonstrates that the model accepts it. This is expected: local
+structure checks cannot establish freshness or authenticity. The production
+design therefore needs an independently protected monotonic checkpoint (or
+equivalent quorum-backed append-only authority) whose rollback domain is
+outside the snapshot's control. Snapshot checksums or signatures alone do
+not prevent replay of an older correctly signed image; freshness must be
+anchored outside that image.
