@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Probe SQLite WAL checkpoint starvation caused by a pinned read snapshot.
 
 Uses only the Python standard library. This is a diagnostic benchmark, not a
