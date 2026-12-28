@@ -51,7 +51,7 @@ def _status(value: str | None) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str):
-        raise ValueError("invalid cursor")
+        raise TypeError("invalid cursor")
     return value.strip().casefold() or None
 
 
