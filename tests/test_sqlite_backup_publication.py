@@ -275,3 +275,19 @@ def test_stale_staging_scan_rejects_non_finite_now(
             older_than_seconds=10.0,
             now=timestamp,
         )
+
+
+
+def test_stale_staging_scan_tolerates_parent_disappearing_after_preflight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    destination = tmp_path / "backup.sqlite"
+
+    def missing_directory(_self: Path):
+        raise FileNotFoundError("injected_parent_disappearance")
+
+    monkeypatch.setattr(Path, "iterdir", missing_directory)
+
+    assert find_stale_staging_files(
+        destination, older_than_seconds=10.0, now=1000.0
+    ) == ()
