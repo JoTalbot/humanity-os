@@ -11,6 +11,11 @@ from dataclasses import dataclass
 from threading import RLock
 
 
+def _validate_transition_id(transition_id: object) -> None:
+    if not isinstance(transition_id, str) or not transition_id:
+        raise ValueError("invalid transition id")
+
+
 @dataclass(frozen=True, slots=True)
 class Activation:
     transition_id: str
@@ -78,6 +83,7 @@ class IntentArchive:
             return candidate
 
     def query(self, transition_id: str) -> AuthorizedIntent | None:
+        _validate_transition_id(transition_id)
         with self._lock:
             return self._intents.get(transition_id)
 
@@ -112,6 +118,7 @@ class ExternalWitness:
             return receipt
 
     def query(self, transition_id: str) -> WitnessReceipt | None:
+        _validate_transition_id(transition_id)
         with self._lock:
             return self._receipts.get(transition_id)
 
@@ -195,6 +202,7 @@ class ActivationRegistry:
     def recover(self, witness: ExternalWitness, archive: IntentArchive,
                 transition_id: str) -> int | None:
         """Rebuild PREPARED only from a pinned authorized intent plus exact witness receipt."""
+        _validate_transition_id(transition_id)
         with self._lock:
             if transition_id in self._committed:
                 return self.active_epoch
@@ -218,10 +226,14 @@ class ActivationRegistry:
         return self.commit(receipt, witness)
 
     def is_prepared(self, transition_id: str) -> bool:
-        return transition_id in self._prepared
+        _validate_transition_id(transition_id)
+        with self._lock:
+            return transition_id in self._prepared
 
     def is_committed(self, transition_id: str) -> bool:
-        return transition_id in self._committed
+        _validate_transition_id(transition_id)
+        with self._lock:
+            return transition_id in self._committed
 
 
 def activate(registry: ActivationRegistry, witness: ExternalWitness,
