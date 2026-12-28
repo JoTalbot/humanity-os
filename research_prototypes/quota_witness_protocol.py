@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from research_prototypes.quota_rollback_witness import (
-    DurableAnchor,
     WitnessRecord,
     _validate,
 )
