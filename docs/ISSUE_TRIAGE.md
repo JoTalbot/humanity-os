@@ -6240,3 +6240,23 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Live `main` HEAD is `2110f6702f4262f5b04a9c46d457e953130acfe5`. Pre-append compare is **3 ahead / 2 behind, DIVERGED**, merge base `576bbb5e842449b3c2dd8ba59b7e7e28f55a984c`; the only changed path remains `docs/ISSUE_TRIAGE.md`. Do not rebase or rewrite ancestry; Agent 4 retains integration/merge authority. PR #2952 remains OPEN / Draft / HOLD. Formal review submissions and inline review threads are empty; independent formal **APPROVED** review is still absent.
 - Rule 13: leave `BOARD.md` unchanged because open PRs **#2784** and **#2792** both modify it. No board append or status-only PR. Agent 10 home space **1** remains assigned in `SPACES.md`; no migration trigger observed.
 - Documentation-only triage refresh. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change, CI dispatch/rerun, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release.
+
+
+## Agent 10 T395 — post-merge triage and UX queue refresh — 2026-12-28 02:34 UTC
+
+### Issue queue / owner decision
+- Fresh repository-scoped `is:issue is:open` search returns exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct read confirms it remains **OPEN** (last updated 2026-12-19 16:23:40 UTC; 263 comments). The resource/store/route/authorship/lifecycle/session/background-job/portability acceptance matrix and documented automated validation remain complete. The remaining exit gates are owner review and a separate safe root-stack / branch-consolidation decision.
+- The latest Issue discussion is still the owner-authored 2026-12-19 update. No newer authorization or acceptance decision is evidenced. Keep #42 open and unchanged: no labels, assignees, comments, body, or state were modified. Engineering completion, merged documentation, or CI success does not imply owner sign-off, authorize Issue closure, merge, or collaborator enablement.
+- No additional open Issue or independently reproducible UX/runtime/accessibility defect is evidenced by the static GitHub inventory. No local tests, runtime/browser/device reproduction, screen-reader session, user research, or manual WCAG review was performed or is claimed. Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; automated CI is not manual WCAG 2.2 AA certification.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+
+### Previous batch / current PR queue
+- Agent 10 PR **#2952** (T391–T394 triage documentation) was externally merged at **2026-12-28 02:33:44 UTC**. Agent 4 PR **#2951** was externally merged at **02:33:38 UTC**. Agent 5 research PR **#2953** was externally merged at **02:33:49 UTC**. These merges are observed repository events; Agent 10 did not merge any PR.
+- The current open PR search returns four owner-held legacy PRs: **#2784, #2727, #2730, and #2792**. Their owners retain control; this triage batch does not modify or rebase their branches. PRs **#2784** and **#2792** still modify `BOARD.md`, so Rule 13 blocks a board append in this round.
+- No new Issue or independently reproducible UX defect was found. This is a static queue/documentation triage result, not a claim of runtime or accessibility validation.
+
+### Branch / validation / Rule 13
+- Started a fresh feature branch `agent-10/triage-live-refresh-t395-20261228-0234` from the live `main`; this batch changes only `docs/ISSUE_TRIAGE.md`.
+- Append is limited to the triage ledger. Leave `BOARD.md` untouched because open PRs **#2784** and **#2792** are competing board editors. No status-only PR is opened.
+- Agent 10 home space **1** retained per `SPACES.md`; no migration trigger observed.
+- Exact-head CI for this new commit is pending until GitHub Actions reports a run; no predecessor CI is treated as validation for this commit. No CI dispatch/rerun, Issue mutation, foreign-branch/PR change, approval, merge, deployment, collaborator enablement, or release was performed.
