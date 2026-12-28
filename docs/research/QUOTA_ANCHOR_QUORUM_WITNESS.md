@@ -539,3 +539,24 @@ majority loss, source/configuration mismatch, continuity-shape validation,
 configuration equivocation, transition-ID conflict, and mixed-predecessor
 rejection. The executable prototype intentionally makes no production-readiness
 claim.
+
+
+## Recovery certificate malformed-shape boundary
+
+Static review found that the independent recovery authority's certificate verifier
+built a set of acknowledgement witness IDs before validating their types. A
+reconstructed acknowledgement containing an unhashable witness ID, a non-record
+object, or a malformed acknowledgement container could therefore raise an
+incidental exception instead of returning a controlled rejection.
+
+The verifier now requires an immutable tuple of acknowledgement records and
+validates each record's witness identity, membership, strict integer sequence,
+and canonical digest before set construction or state lookup. It also rejects
+boolean-as-integer sequence values and malformed certificate containers before
+comparing the certificate with its retained receipt. New adversarial regressions
+cover non-record acknowledgements, list containers, unhashable member IDs,
+boolean sequence values, and malformed acknowledgement digests.
+
+This is structural input validation only. It does not authenticate acknowledgements,
+make the in-memory receipt registry durable, or prevent rollback of the recovery
+authority's own state. Automated execution remains subject to exact-head CI.
