@@ -196,14 +196,16 @@ def test_certificate_rejects_duplicate_or_unknown_witness_ids():
             certificate.acknowledgements[0],
             certificate.acknowledgements[0],
         ),
+        certificate.authority_id,
     )
     unknown_ack = certificate.acknowledgements[0].__class__(
-        "outsider", "publish-1", certificate.snapshot
+        "outsider", "publish-1", certificate.snapshot, cluster.authority_id
     )
     unknown = certificate.__class__(
         certificate.operation_id,
         certificate.snapshot,
         (unknown_ack, certificate.acknowledgements[1]),
+        certificate.authority_id,
     )
 
     assert not cluster.verify_certificate(duplicate)
@@ -409,48 +411,55 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
     first = valid.acknowledgements[0]
     second = valid.acknowledgements[1]
 
+    def malformed_certificate(operation_id, snapshot, acknowledgements):
+        return malformed_certificate(
+            operation_id, snapshot, acknowledgements, cluster.authority_id
+        )
+
     if malformed == "ack_type":
-        candidate = QuorumCertificate(
+        candidate = malformed_certificate(
             valid.operation_id, valid.snapshot, (object(), second)
         )
     elif malformed == "unhashable_witness_id":
-        forged_shape = WitnessAck([], "publish-1", valid.snapshot)
-        candidate = QuorumCertificate(
+        forged_shape = WitnessAck(
+            [], "publish-1", valid.snapshot, cluster.authority_id
+        )
+        candidate = malformed_certificate(
             valid.operation_id, valid.snapshot, (forged_shape, second)
         )
     elif malformed == "ack_list":
-        candidate = QuorumCertificate(
+        candidate = malformed_certificate(
             valid.operation_id, valid.snapshot, [first, second]
         )
     elif malformed == "operation_id":
-        candidate = QuorumCertificate([], valid.snapshot, (first, second))
+        candidate = malformed_certificate([], valid.snapshot, (first, second))
     elif malformed == "missing_operation_id":
-        candidate = QuorumCertificate(
+        candidate = malformed_certificate(
             None,
             valid.snapshot,
             (
-                WitnessAck("w1", "", valid.snapshot),
-                WitnessAck("w2", "", valid.snapshot),
+                WitnessAck("w1", "", valid.snapshot, cluster.authority_id),
+                WitnessAck("w2", "", valid.snapshot, cluster.authority_id),
             ),
         )
     elif malformed == "revision_exceeds_sequence":
         impossible = AnchorSnapshot(1, "a" * 64, 2)
-        candidate = QuorumCertificate(
+        candidate = malformed_certificate(
             "publish-1",
             impossible,
             (
-                WitnessAck("w1", "publish-1", impossible),
-                WitnessAck("w2", "publish-1", impossible),
+                WitnessAck("w1", "publish-1", impossible, cluster.authority_id),
+                WitnessAck("w2", "publish-1", impossible, cluster.authority_id),
             ),
         )
     else:
         invalid_snapshot = AnchorSnapshot([], "a" * 64, 1)
-        candidate = QuorumCertificate(
+        candidate = malformed_certificate(
             valid.operation_id,
             invalid_snapshot,
             (
-                WitnessAck("w1", "publish-1", invalid_snapshot),
-                WitnessAck("w2", "publish-1", invalid_snapshot),
+                WitnessAck("w1", "publish-1", invalid_snapshot, cluster.authority_id),
+                WitnessAck("w2", "publish-1", invalid_snapshot, cluster.authority_id),
             ),
         )
 
