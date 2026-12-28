@@ -777,3 +777,27 @@ production anti-rollback service. A real implementation still needs
 cryptographically authenticated witness evidence and an atomic/linearizable
 protocol coupling authority commit, external monotonic checkpoint advancement,
 and epoch activation, including crash recovery for partial completion.
+
+
+### Independent checkpoint as a cross-domain rollback detector
+
+The coordinated-restore regression now composes the recovery-authority model
+with the separate monotonic-witness model. After the recovery authority commits
+a second transition, the test retains that later head in a `WitnessRecord` that
+is explicitly outside the simulated backup. It then restores every mutable
+recovery-authority state and receipt to the older snapshot. The old certificate
+again passes the authority's local current-state verifier, and a registry
+restored from its pre-activation state accepts it; however, comparing the
+restored authority head with the untouched external checkpoint returns
+`fail_closed_anchor_rollback`.
+
+This is a detection proof at the model boundary, not yet an enforced activation
+protocol: the test intentionally demonstrates that the registry can still
+accept the replay if a caller omits the external comparison. Production must
+make the external monotonic-head comparison mandatory inside the same
+serialized activation command, not an optional caller-side preflight. The
+checkpoint must be independently administered and durably monotonic across
+restores; if it is restored alongside the authority, both models can agree on
+stale history and rollback becomes undetectable. Cross-service crash handling
+must also define durable ordering and retry semantics so that an advanced
+external head cannot be silently ignored or reset after a partial activation.
