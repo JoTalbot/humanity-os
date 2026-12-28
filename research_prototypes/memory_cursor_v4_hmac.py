@@ -127,9 +127,27 @@ def decode_cursor(
             raise ValueError("invalid cursor")
         if type(payload.get("v")) is not int or payload["v"] != _CURSOR_VERSION:
             raise ValueError("invalid cursor")
+        # Validate the complete payload shape before using any field. A valid
+        # MAC is not a substitute for structural validation (for example, a
+        # signer bug must not turn a non-string collection into AttributeError).
         key_id = payload.get("kid")
-        if not isinstance(key_id, str) or key_id not in keyring:
+        if not isinstance(key_id, str) or not key_id or key_id not in keyring:
             raise ValueError("invalid cursor")
+        for name in (
+            "timestamp", "record_id", "workspace_id", "principal_id", "collection"
+        ):
+            value = payload.get(name)
+            if not isinstance(value, str) or not value:
+                raise ValueError("invalid cursor")
+        if payload["collection"] != payload["collection"].strip():
+            raise ValueError("invalid cursor")
+        payload_status = payload.get("status")
+        if payload_status is not None and (
+            not isinstance(payload_status, str)
+            or payload_status != normalize_status(payload_status)
+        ):
+            raise ValueError("invalid cursor")
+
         signing_key = keyring[key_id]
         _validate_key(signing_key)
         expected_signature = hmac.new(signing_key, raw, hashlib.sha256).digest()
@@ -143,16 +161,6 @@ def decode_cursor(
             "status": normalize_status(status),
         }
         if any(payload.get(name) != value for name, value in expected_scope.items()):
-            raise ValueError("invalid cursor")
-        for name in ("timestamp", "record_id"):
-            if not isinstance(payload.get(name), str) or not payload[name]:
-                raise ValueError("invalid cursor")
-        if payload.get("collection") != payload["collection"].strip():
-            raise ValueError("invalid cursor")
-        if payload.get("status") is not None and (
-            not isinstance(payload["status"], str)
-            or payload["status"] != normalize_status(payload["status"])
-        ):
             raise ValueError("invalid cursor")
         return payload
     except (KeyError, TypeError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
