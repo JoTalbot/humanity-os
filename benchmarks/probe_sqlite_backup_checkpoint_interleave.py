@@ -6,11 +6,11 @@ Run: python benchmarks/probe_sqlite_backup_checkpoint_interleave.py
 from __future__ import annotations
 
 import argparse
-from itertools import pairwise
 import json
 import sqlite3
 import tempfile
 from contextlib import closing
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
