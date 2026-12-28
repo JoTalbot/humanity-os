@@ -28,8 +28,11 @@ closes its read transaction before the same writes.
 
 After every writer commit, the benchmark records the `PASSIVE` checkpoint tuple
 (`busy`, `log_frames`, `checkpointed_frames`), derived uncheckpointed-frame
-count, WAL byte size, and commit latency. It then releases the reader, runs a
-final `TRUNCATE`, and records final WAL size. Run:
+count, WAL byte size, and commit latency. While the reader remains pinned, it
+also attempts `TRUNCATE` and records its status tuple; only then does it release
+the reader, run a final `TRUNCATE`, and record final WAL size. A busy pinned
+`TRUNCATE` is expected evidence that SQLite will not discard frames still
+needed by the active snapshot, not an application failure. Run:
 
 ```sh
 python benchmarks/probe_sqlite_export_snapshot_wal_retention.py
@@ -45,6 +48,8 @@ pytest -q tests/test_sqlite_export_snapshot_wal_retention.py
   uncheckpointed frames; use both the file size and checkpoint tuple.
 - The held reader must continue to see the original counts after writer commits,
   while a fresh writer connection sees all committed rows.
+- While the reader is pinned, `TRUNCATE` should report busy and leave frames
+  available to the snapshot; the benchmark records this tuple explicitly.
 - After releasing the reader, a successful `TRUNCATE` should reclaim the WAL
   for this disposable local-filesystem experiment.
 - Compare results only with the same SQLite version and workload. This is a
