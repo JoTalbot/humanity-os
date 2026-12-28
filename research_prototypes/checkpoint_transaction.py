@@ -127,11 +127,7 @@ def acknowledge(
     anchor: ExternalAnchor, receipt: CommitReceipt
 ) -> None:
     """Acknowledge only a receipt whose checkpoint is externally committed."""
-    if (
-        anchor.pending is not None
-        or anchor.committed != receipt.checkpoint
-        or anchor.last_operation_id != receipt.operation_id
-    ):
+    if receipt not in anchor.committed_operations:
         raise StaleRecoveryError("checkpoint commit is not externally durable")
 
 
@@ -139,9 +135,10 @@ def committed_receipt(
     anchor: ExternalAnchor, operation_id: str
 ) -> CommitReceipt:
     """Recover a lost acknowledgement after the anchor commit already landed."""
-    if anchor.pending is not None or anchor.last_operation_id != operation_id:
-        raise StaleRecoveryError("operation is not the latest committed operation")
-    return CommitReceipt(operation_id, anchor.committed)
+    for receipt in reversed(anchor.committed_operations):
+        if receipt.operation_id == operation_id:
+            return receipt
+    raise StaleRecoveryError("operation has no committed receipt")
 
 
 class AnchorUnavailableError(RuntimeError):
