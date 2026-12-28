@@ -20,12 +20,16 @@ python benchmarks/probe_sqlite_writer_fairness.py --workers 12 --transactions 25
 The standard-library-only probe creates a disposable WAL database and gives
 each thread its own SQLite connection. All workers start together, repeatedly
 attempt `BEGIN IMMEDIATE` with `timeout=0`, and use bounded exponential
-backoff with per-worker jitter only for the exact `SQLITE_BUSY` result.
+backoff with per-worker jitter for `SQLITE_BUSY` and its extended result codes
+(such as `SQLITE_BUSY_RECOVERY`), identified by the primary result-code byte.
 Each successful transaction increments one counter row. The report includes
 per-worker completions, retry counts, p50/p95/max acquisition latency, elapsed
 time, final counter, and Jain's fairness index.
 
-The final counter and total completed transaction count are integrity checks.
+The retry classifier masks extended result codes to their primary byte;
+non-BUSY errors fail immediately. This avoids treating `SQLITE_BUSY_RECOVERY`
+as a permanent failure. The final counter and total completed transaction count
+are integrity checks.
 The fairness index is descriptive: it is not a pass/fail threshold and must
 not be interpreted as a SQLite guarantee.
 
