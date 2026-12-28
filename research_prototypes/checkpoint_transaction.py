@@ -1,0 +1,105 @@
+"""Crash-safe protocol model for an external recovery checkpoint.
+
+The anchor stores a durable PREPARED intent before the vote ledger is changed.
+Recovery either completes that exact intent or fails closed. This is a protocol
+model, not a distributed transaction or a production storage implementation.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from research_prototypes.durable_vote_ledger import (
+    LedgerSnapshot,
+    StaleRecoveryError,
+    TrustedCheckpoint,
+    _snapshot_digest,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class PendingIntent:
+    operation_id: str
+    base_snapshot: LedgerSnapshot
+    target_snapshot: LedgerSnapshot
+
+
+@dataclass(frozen=True, slots=True)
+class ExternalAnchor:
+    committed: TrustedCheckpoint
+    pending: PendingIntent | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CommitReceipt:
+    operation_id: str
+    checkpoint: TrustedCheckpoint
+
+
+def checkpoint_for(snapshot: LedgerSnapshot) -> TrustedCheckpoint:
+    return TrustedCheckpoint(snapshot.generation, _snapshot_digest(snapshot))
+
+
+def prepare(
+    anchor: ExternalAnchor,
+    base_snapshot: LedgerSnapshot,
+    target_snapshot: LedgerSnapshot,
+    operation_id: str,
+) -> ExternalAnchor:
+    """Durably record intent before writing the target ledger snapshot."""
+    if not operation_id:
+        raise ValueError("operation_id must be non-empty")
+    if anchor.pending is not None:
+        raise StaleRecoveryError("another checkpoint operation is pending")
+    if checkpoint_for(base_snapshot) != anchor.committed:
+        raise StaleRecoveryError("base snapshot does not match committed anchor")
+    if target_snapshot.generation != base_snapshot.generation + 1:
+        raise ValueError("target must advance exactly one ledger generation")
+    return ExternalAnchor(
+        committed=anchor.committed,
+        pending=PendingIntent(operation_id, base_snapshot, target_snapshot),
+    )
+
+
+def apply_pending_ledger(
+    anchor: ExternalAnchor, current_snapshot: LedgerSnapshot
+) -> LedgerSnapshot:
+    """Idempotently apply a prepared target, rejecting unrelated ledger state."""
+    intent = anchor.pending
+    if intent is None:
+        raise StaleRecoveryError("there is no prepared operation")
+    if current_snapshot == intent.target_snapshot:
+        return current_snapshot
+    if current_snapshot != intent.base_snapshot:
+        raise StaleRecoveryError("ledger is neither the prepared base nor target")
+    return intent.target_snapshot
+
+
+def finalize(
+    anchor: ExternalAnchor, ledger_snapshot: LedgerSnapshot
+) -> tuple[ExternalAnchor, CommitReceipt]:
+    """Advance the trusted anchor only after the target ledger is durable."""
+    intent = anchor.pending
+    if intent is None:
+        raise StaleRecoveryError("there is no prepared operation")
+    if ledger_snapshot != intent.target_snapshot:
+        raise StaleRecoveryError("target ledger is not durably present")
+    checkpoint = checkpoint_for(ledger_snapshot)
+    committed = ExternalAnchor(committed=checkpoint)
+    return committed, CommitReceipt(intent.operation_id, checkpoint)
+
+
+def recover_pending(
+    anchor: ExternalAnchor, ledger_snapshot: LedgerSnapshot
+) -> tuple[ExternalAnchor, LedgerSnapshot, CommitReceipt]:
+    """Complete a prepared operation after either modeled crash window."""
+    target = apply_pending_ledger(anchor, ledger_snapshot)
+    recovered_anchor, receipt = finalize(anchor, target)
+    return recovered_anchor, target, receipt
+
+
+def acknowledge(
+    anchor: ExternalAnchor, receipt: CommitReceipt
+) -> None:
+    """Acknowledge only a receipt whose checkpoint is externally committed."""
+    if anchor.pending is not None or anchor.committed != receipt.checkpoint:
+        raise StaleRecoveryError("checkpoint commit is not externally durable")
