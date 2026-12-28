@@ -419,3 +419,24 @@ Production must authenticate the configuration digest and bind it, the trust
 epoch, and each witness identity into signed durable acknowledgement bytes.
 Membership changes still require a separately implemented joint-consensus
 reconfiguration protocol.
+
+## Explicit trust-epoch binding in the crash-fault model
+
+The quorum prototype now requires a non-negative integer `trust_epoch` at
+cluster construction. The epoch is included in the canonical configuration
+digest and copied into every model acknowledgement and quorum certificate.
+Verification checks both the certificate epoch and every acknowledgement
+epoch against the receiving cluster. Thus a certificate from epoch N is
+rejected by an otherwise identical verifier configured for epoch N+1, even
+when authority ID, witness IDs, quorum size, operation ID, and snapshot match.
+
+This is a verifier-side fencing/domain-separation property only. The prototype
+does not implement an epoch transition, durable anti-rollback registry,
+authorization of a rollover, key rotation/revocation, signed attestations, or
+joint-consensus membership changes. A caller can still forge the integer,
+digest, and model records. Production must obtain the active epoch from an
+independent authenticated anti-rollback authority, atomically commit rollover
+authorization before admitting new witnesses, and bind epoch plus membership
+configuration into signed durable acknowledgement bytes. Old-epoch evidence
+must remain verifiable for audit but must never authorize writes or current-head
+reads after the new epoch is active.
