@@ -3,7 +3,7 @@
 **Status:** research design; not implemented in production  
 **Owner:** Agent 5  
 **Date:** 2026-12-28  
-**Decision:** keep automatic reclamation disabled
+**Decision: close** — the design-only investigation is complete; defer implementation until the supported OS/filesystem matrix and retention policy are approved. Automatic reclamation remains disabled.
 
 ## Problem
 
