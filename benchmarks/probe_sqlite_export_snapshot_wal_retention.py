@@ -3,8 +3,6 @@
 Run: python benchmarks/probe_sqlite_export_snapshot_wal_retention.py
 This is a synthetic mechanism probe, not a production SLO.
 """
-from __future__ import annotations
-
 import argparse
 import json
 import pathlib
