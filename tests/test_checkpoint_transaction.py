@@ -282,7 +282,9 @@ def test_prepare_rejects_semantically_invalid_target_snapshot():
     malformed_target = type(base)(generation=1, votes=(), high_water_epochs=())
 
     with pytest.raises(ValueError, match="generation"):
-        prepare(anchor, base, malformed_target, "op-invalid-target", expected_revision=0)
+        prepare(
+            anchor, base, malformed_target, "op-invalid-target", expected_revision=0
+        )
 
 
 def test_prepare_rejects_semantically_invalid_base_snapshot():
