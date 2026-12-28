@@ -25,8 +25,9 @@ composition:
   exact scope fingerprint, capability revision, transmission-time interval,
   and all four timing bounds.
 - The chain verifier requires independently trusted attempt count and chain
-  head, stable identity/scope, contiguous indexes, valid HMACs, and an intact
-  digest chain. Truncation and substitution fail closed.
+  head, stable identity/scope, contiguous indexes, nondecreasing transmission-time lower bounds,
+  valid HMACs, and an intact digest chain. Truncation, substitution, and
+  out-of-order signed timestamps fail closed.
 - The finality function accepts a bounded lookup-time interval, not caller
   supplied per-attempt ages. It derives each conservative age as
   `lookup_time_lower - transmitted_at_upper_i`.
