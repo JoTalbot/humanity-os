@@ -74,6 +74,38 @@ def test_crash_before_manifest_switch_leaves_previous_generation_current(
     assert len(list(store.glob("generation-*.sqlite"))) == 2
 
 
+
+def test_directory_fsync_failure_after_manifest_replace_leaves_new_pointer_visible(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import research_prototypes.sqlite_backup_generations as generations
+
+    source = tmp_path / "source.sqlite"
+    store = tmp_path / "backups"
+    _database(source, "before")
+    publish_generation(source, store)
+
+    original_fsync_directory = generations._fsync_directory
+    calls = 0
+
+    def fail_after_manifest_replace(directory: Path) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated directory fsync failure after manifest replace")
+        original_fsync_directory(directory)
+
+    monkeypatch.setattr(generations, "_fsync_directory", fail_after_manifest_replace)
+    _database(source, "after")
+    with pytest.raises(OSError, match="after manifest replace"):
+        publish_generation(source, store)
+
+    # Visibility has changed even though the publisher reported failure:
+    # durability after a real power loss remains unknown.
+    assert _value(store) == "after"
+    assert calls == 2
+
+
 def test_manifest_rejects_path_traversal_and_digest_tampering(tmp_path: Path) -> None:
     source = tmp_path / "source.sqlite"
     store = tmp_path / "backups"
