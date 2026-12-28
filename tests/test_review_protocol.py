@@ -576,7 +576,6 @@ def test_github_approval_still_wins_over_a_signed_record(monkeypatch,
 def test_trusted_reviewer_registry_is_versioned_in_the_repository():
     """The registry of accepted signers must be auditable, not a local file."""
     import json
-    from pathlib import Path
 
     path = Path(__file__).resolve().parents[1] / 'ops' / 'review' / \
         'trusted_reviewers.json'
@@ -591,7 +590,6 @@ def test_trusted_reviewer_registry_is_versioned_in_the_repository():
 
 def test_the_private_key_is_not_committed():
     """No private key material may ever enter the repository."""
-    from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
     marker = 'BEGIN ' + 'PRIVATE KEY'
@@ -755,7 +753,6 @@ def test_a_retired_key_stays_verifiable_for_audit(monkeypatch, tmp_path):
 
 def test_the_registry_shipped_in_the_repository_has_an_active_key():
     import json
-    from pathlib import Path
 
     path = Path(__file__).resolve().parents[1] / 'ops' / 'review' / \
         'trusted_reviewers.json'
@@ -855,11 +852,26 @@ def test_the_repository_root_is_found_in_the_deployed_layout(tmp_path,
     """The deployed copy protects the triage clone, not its own directory."""
     from ops.review import rotate_signing_key as rsk
 
+    deployed = tmp_path / 'deployed'
+    deployed.mkdir()
     clone = tmp_path / 'repo'
     (clone / '.git').mkdir(parents=True)
-    monkeypatch.setenv('TRIAGE_ROOT', str(tmp_path))
     monkeypatch.setattr(rsk, 'REPO_ROOT_OVERRIDE', None)
-    assert rsk.repository_root() == os.path.realpath(clone)
+
+    root = rsk.repository_root(start=str(deployed), triage_root=str(tmp_path))
+    assert root == os.path.realpath(clone)
+
+
+def test_the_repository_root_is_unknown_without_a_working_tree(tmp_path,
+                                                               monkeypatch):
+    """Without a repository the check cannot be made, and must not guess."""
+    from ops.review import rotate_signing_key as rsk
+
+    deployed = tmp_path / 'deployed'
+    deployed.mkdir()
+    monkeypatch.setattr(rsk, 'REPO_ROOT_OVERRIDE', None)
+    assert rsk.repository_root(start=str(deployed),
+                               triage_root=str(tmp_path / 'absent')) is None
 
 
 def test_rotation_retires_the_old_key_and_activates_the_new_one(tmp_path):

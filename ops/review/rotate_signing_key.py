@@ -108,7 +108,19 @@ def _write_private_key(path, key):
     os.chmod(path, 0o600)
 
 
-def repository_root():
+def _find_repo_root(start):
+    """The nearest ancestor of `start` that is a git working tree."""
+    here = os.path.abspath(start)
+    while True:
+        if os.path.exists(os.path.join(here, '.git')):
+            return os.path.realpath(here)
+        parent = os.path.dirname(here)
+        if parent == here:
+            return None
+        here = parent
+
+
+def repository_root(start=None, triage_root=None):
     """The root of the repository this tool protects, or None.
 
     The nearest ancestor of this file that is a git working tree wins, so the
@@ -118,15 +130,11 @@ def repository_root():
     """
     if REPO_ROOT_OVERRIDE:
         return os.path.realpath(REPO_ROOT_OVERRIDE)
-    here = os.path.dirname(os.path.abspath(__file__))
-    while True:
-        if os.path.exists(os.path.join(here, '.git')):
-            return os.path.realpath(here)
-        parent = os.path.dirname(here)
-        if parent == here:
-            break
-        here = parent
-    triage = os.environ.get('TRIAGE_ROOT')
+    found = _find_repo_root(start or os.path.dirname(os.path.abspath(__file__)))
+    if found:
+        return found
+    triage = triage_root if triage_root is not None else \
+        os.environ.get('TRIAGE_ROOT')
     if triage:
         clone = os.path.join(triage, 'repo')
         if os.path.exists(os.path.join(clone, '.git')):
