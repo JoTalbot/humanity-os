@@ -74,6 +74,24 @@ def test_four_of_five_can_preserve_honest_intersection_but_tolerates_one_crash()
     assert analysis.crash_tolerance == 1
     assert analysis.minimum_honest_intersection == 2
     assert analysis.intersection_survives_fault_budget
+    # The Byzantine member may withhold its vote. Nominal crash tolerance
+    # does not imply a safe quorum remains available.
+    assert analysis.worst_case_state_retaining_available_count == 3
+    assert not analysis.can_form_state_retaining_quorum
+    assert analysis.state_retaining_liveness_margin == -1
+
+
+def test_seven_node_recovery_threshold_is_safe_but_not_live_under_worst_case_withholding():
+    analysis = analyze_quorum(
+        tuple("abcdefg"),
+        6,
+        byzantine_budget=2,
+        recovery_budget=1,
+    )
+    assert analysis.minimum_honest_intersection == 2
+    assert analysis.worst_case_state_retaining_available_count == 4
+    assert not analysis.can_form_state_retaining_quorum
+    assert analysis.state_retaining_liveness_margin == -2
 
 
 @pytest.mark.parametrize(
