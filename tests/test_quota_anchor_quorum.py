@@ -512,6 +512,13 @@ def test_certificate_cannot_be_replayed_across_authority_domains():
     assert not other.verify_certificate(certificate)
 
 
+def test_certificate_and_acknowledgement_require_authority_identity():
+    with pytest.raises(TypeError, match="authority_id"):
+        WitnessAck("w1", "publish-1", GENESIS)
+    with pytest.raises(TypeError, match="authority_id"):
+        QuorumCertificate("publish-1", GENESIS, ())
+
+
 def test_authority_id_is_required_for_every_quorum_domain():
     with pytest.raises(TypeError, match="authority_id"):
         QuorumAnchor(WITNESSES)
