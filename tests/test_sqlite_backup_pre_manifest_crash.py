@@ -7,7 +7,10 @@ from pathlib import Path
 import pytest
 
 import research_prototypes.sqlite_backup_generations as generations
-from research_prototypes.sqlite_backup_generations import open_published_snapshot, publish_generation
+from research_prototypes.sqlite_backup_generations import (
+    open_published_snapshot,
+    publish_generation,
+)
 
 
 def _write_database(path: Path, value: str) -> None:
