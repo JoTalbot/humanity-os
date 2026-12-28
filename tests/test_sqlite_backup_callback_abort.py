@@ -62,6 +62,40 @@ def test_progress_callback_exception_aborts_backup_and_leaves_incomplete_target(
     assert copied_rows != 3_000
 
 
+def test_terminal_callback_exception_is_raised_after_complete_backup(tmp_path):
+    source = _create_source(tmp_path / "source.db", rows=250, payload_bytes=128)
+    staging_path = tmp_path / "terminal-callback.db"
+    destination = sqlite3.connect(staging_path)
+    samples = []
+
+    def fail_on_terminal_notification(status, remaining, total):
+        samples.append((status, remaining, total))
+        if status == sqlite3.SQLITE_DONE:
+            raise BackupCancelled("terminal callback failed")
+
+    try:
+        with pytest.raises(BackupCancelled, match="terminal callback failed"):
+            source.backup(
+                destination,
+                pages=1,
+                progress=fail_on_terminal_notification,
+                sleep=0,
+            )
+    finally:
+        destination.close()
+        source.close()
+
+    assert samples
+    assert samples[-1][0] == sqlite3.SQLITE_DONE
+    assert samples[-1][1] == 0
+
+    # The callback raised after SQLite reported completion; verify the
+    # committed destination independently after closing and reopening it.
+    with sqlite3.connect(staging_path) as inspection:
+        assert inspection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert inspection.execute("SELECT count(*) FROM records").fetchone()[0] == 250
+
+
 def test_uninterrupted_backup_is_complete_control(tmp_path):
     source = _create_source(tmp_path / "source.db", rows=250, payload_bytes=128)
     destination = sqlite3.connect(tmp_path / "complete.db")
