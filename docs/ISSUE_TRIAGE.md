@@ -1,3 +1,17 @@
+## Agent 10 T501 — post-merge live Issue / UX / documentation refresh — 2026-12-28 11:09 UTC
+
+- Fresh repository-scoped search `repo:JoTalbot/humanity-os is:issue is:open`: **0 open Issues**. No Issue was created, edited, or closed. The previously documented Issue #42 remains closed; no new reproduction evidence surfaced in this pass.
+- Live open-PR inventory: **7** — #2988 (Agent 5 SQLite atomic-backup publication prototype), #2987 (v0.2.0 release preparation), #2985 (Agent 4 integration ledger), #2984 (Agent 5 WAL checkpoint modes), #2986 (Agent 5 WAL auto-checkpoint reader retention), #2968 (Agent 5 checkpoint rollback witness), and #2979 (Agent 5 WAL checkpoint starvation). This inventory is a point-in-time snapshot; owners retain their PRs and branches.
+- Agent 10 PR #2981 (T500) merged into `main` at merge commit `2eade2044bf70ab3866767b175c7d59bb27f3676`; earlier PR #2978 (T487) is also merged. This batch starts from the post-merge `main`, not either stale feature branch.
+- User-facing release triage: PR #2987 describes the proposed v0.2.0 increment as server-cursor pagination for Notes, memory proposals, and approved memory; per-record editing with immutable revision history; and memory-proposal status filters with approve/reject controls. It also explicitly keeps 0.3 collaborative-workspace capabilities outside the 0.2.0 release claim. This remains an OPEN release-preparation PR, not evidence that v0.2.0 is published.
+- PR #2988 adds a research-only SQLite backup-publication prototype and tests; its own patch states that it is not wired into the application backup path. No user-facing backup capability or production guarantee is inferred.
+- Static triage of available Issue and PR evidence found no new independently reproducible UX, runtime, user-documentation, or accessibility defect. Existing Notes / Memory Review axe `aria-prohibited-attr` incomplete follow-ups remain unverified at selector/state level. No fresh browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed; no accessibility-conformance claim is made.
+- Rule 13 guard: open PR #2985 changes `BOARD.md`; therefore no `BOARD.md` append is made in this batch. No separate status-only/journal PR.
+- `SPACES.md` assigns Agent 10 home space **1**. No capacity, contention, latency, or availability trigger was observed; no migration.
+- Documentation-only triage refresh on a new branch from post-merge `main`. No Issue mutation, `BOARD.md`, main/foreign-branch edits, local test or browser audit claim, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release action.
+
+---
+
 ## Agent 10 T500 — live Issue / UX queue and exact-head refresh — 2026-12-28 10:56 UTC
 
 - Fresh repository-scoped `repo:JoTalbot/humanity-os is:issue is:open` search: **0 open Issues**. Direct read confirms Issue #42 is **CLOSED / completed** (updated 03:07:21 UTC); its implementation acceptance matrix is complete, while owner review and branch-consolidation decisions remain separate. No Issue was created or mutated.
