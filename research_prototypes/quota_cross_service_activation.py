@@ -73,6 +73,14 @@ class IntentArchive:
         self._lock = RLock()
 
     @property
+    def active_epoch(self) -> int:
+        return self._active_epoch
+
+    @property
+    def active_configuration(self) -> str:
+        return self._active_configuration
+
+    @property
     def authority_epoch(self) -> int:
         return self._authority_epoch
 
@@ -102,10 +110,18 @@ class ExternalWitness:
             raise ValueError("invalid witness head")
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
             raise ValueError("invalid witness revision")
-        self.head = head
-        self.revision = revision
+        self._head = head
+        self._revision = revision
         self._receipts: dict[str, WitnessReceipt] = {}
         self._lock = RLock()
+
+    @property
+    def head(self) -> str:
+        return self._head
+
+    @property
+    def revision(self) -> int:
+        return self._revision
 
     def compare_and_swap(self, activation: Activation) -> WitnessReceipt:
         activation.validate()
@@ -115,11 +131,11 @@ class ExternalWitness:
                 if prior.activation != activation:
                     raise ValueError("witness transition id conflict")
                 return prior
-            if activation.predecessor != self.head:
+            if activation.predecessor != self._head:
                 raise ValueError("witness predecessor mismatch")
-            self.revision += 1
-            self.head = activation.target
-            receipt = WitnessReceipt(activation.transition_id, activation, self.revision)
+            self._revision += 1
+            self._head = activation.target
+            receipt = WitnessReceipt(activation.transition_id, activation, self._revision)
             self._receipts[activation.transition_id] = receipt
             return receipt
 
@@ -140,8 +156,8 @@ class ActivationRegistry:
             raise ValueError("invalid authority epoch")
         if not isinstance(active_configuration, str) or not active_configuration:
             raise ValueError("invalid active configuration")
-        self.active_epoch = active_epoch
-        self.active_configuration = active_configuration
+        self._active_epoch = active_epoch
+        self._active_configuration = active_configuration
         self._authority_epoch = authority_epoch
         self._prepared: dict[str, Prepared] = {}
         self._committed: dict[str, WitnessReceipt] = {}
@@ -169,7 +185,7 @@ class ActivationRegistry:
                 if prior.activation != activation:
                     raise ValueError("registry transition id conflict")
                 return prior
-            if activation.source_epoch != self.active_epoch:
+            if activation.source_epoch != self._active_epoch:
                 raise ValueError("registry source epoch mismatch")
             self._prepared[activation.transition_id] = Prepared(activation)
             return self._prepared[activation.transition_id]
@@ -196,18 +212,18 @@ class ActivationRegistry:
             if prior is not None:
                 if prior != receipt:
                     raise ValueError("committed receipt conflict")
-                return self.active_epoch
+                return self._active_epoch
             prepared = self._prepared.get(receipt.transition_id)
             if prepared is None or prepared.activation != receipt.activation:
                 raise ValueError("receipt does not match prepared intent")
             activation = prepared.activation
-            if activation.source_epoch != self.active_epoch:
+            if activation.source_epoch != self._active_epoch:
                 raise ValueError("registry source epoch mismatch")
-            self.active_epoch = activation.target_epoch
-            self.active_configuration = activation.target
+            self._active_epoch = activation.target_epoch
+            self._active_configuration = activation.target
             self._committed[receipt.transition_id] = receipt
             del self._prepared[receipt.transition_id]
-            return self.active_epoch
+            return self._active_epoch
 
     def recover(self, witness: ExternalWitness, archive: IntentArchive,
                 transition_id: str) -> int | None:
@@ -215,7 +231,7 @@ class ActivationRegistry:
         _validate_transition_id(transition_id)
         with self._lock:
             if transition_id in self._committed:
-                return self.active_epoch
+                return self._active_epoch
         intent = archive.query(transition_id)
         receipt = witness.query(transition_id)
         if intent is None or receipt is None:
@@ -225,7 +241,7 @@ class ActivationRegistry:
         if intent.activation != receipt.activation:
             return None
         activation = intent.activation
-        if activation.source_epoch != self.active_epoch:
+        if activation.source_epoch != self._active_epoch:
             return None
         # Reconstruct only the exact archived, authority-epoch-pinned intent.
         with self._lock:
