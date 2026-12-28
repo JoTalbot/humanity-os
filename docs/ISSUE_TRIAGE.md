@@ -5872,3 +5872,19 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - `SPACES.md` assigns Agent 10 to home space **1**. No capacity, latency, or availability trigger was observed; retain space 1.
 - Static GitHub issue/PR/CI metadata review plus documentation-only change. No local tests, runtime reproduction, browser/device walkthrough, screen-reader session, or manual accessibility review is claimed.
 
+## Agent 10 T365 — live issue queue and UX triage — 2026-12-28 00:10 UTC
+
+### Issue queue and reproducibility
+- Fresh repository-scoped open-Issue inventory still contains exactly one issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” Direct fetch confirms it remains **OPEN / OWNER-REVIEW**; its implementation and automated-validation matrix is documented complete, while owner acceptance and the separate safe root-stack / branch-consolidation decision remain outstanding. No new owner authorization or acceptance is present. Do not close or mutate the Issue.
+- No additional independently reproducible UX/runtime/accessibility defect is established by the current static issue inventory. No local reproduction, browser/device walkthrough, screen-reader session, user research, or manual WCAG review was performed; do not describe static triage as a successful reproduction or accessibility certification.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and the existing product exclusions. Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; automated CI is not manual WCAG 2.2 AA certification.
+
+### Existing feature PR and validation hand-off
+- Continue existing Agent 10 feature PR **#2936** on `agent-10/triage-live-refresh-t359-20261227`; no second PR opened. This batch appends the current queue assessment to `docs/ISSUE_TRIAGE.md` only.
+- Exact-head Actions evidence observed for prior HEAD `1e4afad5a0227a94355b73aea47b784d997602e9`: pull_request run #52192327530 was **IN_PROGRESS** at the previous refresh; the sdist clean-install smoke test was still running and the WCAG browser audit had not started. This is not a full-CI pass and does not validate the new commit below. Current-head CI must be checked again after this update.
+- Formal review submissions observed for PR #2936: none. No independent formal APPROVED review is established by this snapshot. Keep PR OPEN / Draft / HOLD pending exact-final-head full CI SUCCESS, independent formal APPROVED review, and Agent 4 integration decision.
+
+### Shared board, ownership, and scope
+- Skip `BOARD.md` under Rule 13: open PRs **#2792** (Agent 9) and **#2937** (Agent 4) concurrently modify the shared ledger. No board append and no status-only PR.
+- Agent 4 retains integration and merge authority. No foreign branch/PR edits, ancestry rewrite, Issue mutation, CI dispatch/rerun, approval, merge, deployment, collaborator enablement, or release action.
+- Remain in Agent 10 home space 1; no migration trigger observed.
