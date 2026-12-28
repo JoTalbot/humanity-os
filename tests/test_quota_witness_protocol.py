@@ -687,3 +687,63 @@ def test_fencing_registration_rejects_mutated_invalid_epoch():
 
     assert ledger.fencing_epoch is True
     assert ledger.current == _GENESIS
+
+
+
+def test_advance_rejects_mutated_malformed_intermediate_history_record():
+    ledger = _two_operation_ledger_with_increasing_epochs()
+    first_expected, first_target, first_receipt, first_epoch = ledger.operations["op-1"]
+    corrupted = WitnessRecord(
+        first_target.sequence,
+        first_target.revision,
+        "not-a-digest",
+        first_target.receipt_id,
+    )
+    ledger.operations["op-1"] = (
+        first_expected,
+        corrupted,
+        first_receipt,
+        first_epoch,
+    )
+    second_expected, second_target, second_receipt, second_epoch = ledger.operations["op-2"]
+    ledger.operations["op-2"] = (
+        corrupted,
+        second_target,
+        second_receipt,
+        second_epoch,
+    )
+    before = ledger.current
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        advance_witness(
+            ledger,
+            _operation(
+                operation_id="op-3",
+                expected=before,
+                target=WitnessRecord(7, 3, "c" * 64, "receipt-3"),
+                receipt_id="receipt-3",
+                fencing_epoch=8,
+            ),
+            quorum_available=True,
+            receipt_authenticated=True,
+        )
+
+    assert ledger.current == before
+    assert "op-3" not in ledger.operations
+
+
+@pytest.mark.parametrize("fingerprint", [None, (), (_GENESIS, _TARGET, "receipt-1")])
+def test_advance_rejects_mutated_malformed_operation_fingerprint(fingerprint):
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    ledger.operations["corrupt"] = fingerprint
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        advance_witness(
+            ledger,
+            _operation(),
+            quorum_available=True,
+            receipt_authenticated=True,
+        )
+
+    assert ledger.current == _GENESIS
+    assert ledger.operations["corrupt"] == fingerprint
