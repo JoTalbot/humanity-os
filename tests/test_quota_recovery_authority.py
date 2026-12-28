@@ -1,0 +1,126 @@
+from dataclasses import replace
+
+import pytest
+
+from research_prototypes.quota_recovery_authority import (
+    RecoveryEpochRegistry,
+    RecoveryIntent,
+    RecoveryQuorum,
+)
+
+OLD_CONFIG = "a" * 64
+NEW_CONFIG = "b" * 64
+CHECKPOINT = "c" * 64
+
+
+def _intent(*, continuity="unknown"):
+    values = (None, None, None) if continuity == "unknown" else (12, 7, CHECKPOINT)
+    return RecoveryIntent(
+        source_authority_id="quota-cluster",
+        source_configuration_digest=OLD_CONFIG,
+        prior_trust_epoch=4,
+        new_trust_epoch=5,
+        new_configuration_digest=NEW_CONFIG,
+        transition_id="incident-2026-12",
+        continuity=continuity,
+        checkpoint_sequence=values[0],
+        checkpoint_revision=values[1],
+        checkpoint_digest=values[2],
+    )
+
+
+def _authority():
+    return RecoveryQuorum(("recovery-a", "recovery-b", "recovery-c"),
+                          authority_id="independent-dr")
+
+
+def _registry():
+    return RecoveryEpochRegistry(
+        source_authority_id="quota-cluster",
+        source_configuration_digest=OLD_CONFIG,
+        active_epoch=4,
+    )
+
+
+def test_rollover_is_authorized_without_old_quorum_and_binds_new_configuration():
+    authority = _authority()
+    intent = _intent()
+    certificate = authority.authorize(intent)
+    registry = _registry()
+
+    assert registry.activate(certificate, authority) == 5
+    assert registry.new_configuration_digest == NEW_CONFIG
+    assert registry.activate(certificate, authority) == 5
+
+
+def test_independent_recovery_authority_requires_its_own_majority():
+    authority = _authority()
+    with pytest.raises(ValueError, match="quorum unavailable"):
+        authority.authorize(_intent(), available=("recovery-a", "recovery-c")[:1])
+
+
+def test_wrong_source_identity_or_configuration_cannot_activate():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    wrong = RecoveryEpochRegistry(
+        source_authority_id="other-cluster",
+        source_configuration_digest=OLD_CONFIG,
+        active_epoch=4,
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        wrong.activate(certificate, authority)
+
+
+def test_same_epoch_cannot_activate_two_new_configurations():
+    authority = _authority()
+    registry = _registry()
+    first = authority.authorize(_intent())
+    registry.activate(first, authority)
+
+    second_intent = replace(
+        _intent(), transition_id="second", new_configuration_digest="d" * 64
+    )
+    second = authority.authorize(second_intent)
+    with pytest.raises(ValueError, match="source epoch"):
+        registry.activate(second, authority)
+
+
+def test_unknown_continuity_cannot_claim_old_checkpoint():
+    with pytest.raises(ValueError, match="cannot claim"):
+        RecoveryQuorum(("a", "b", "c"), authority_id="dr").authorize(
+            replace(_intent(), checkpoint_digest=CHECKPOINT)
+        )
+
+
+def test_preserved_continuity_requires_valid_checkpoint():
+    authority = _authority()
+    malformed = replace(
+        _intent(continuity="preserved"), checkpoint_revision=99
+    )
+    with pytest.raises(ValueError, match="checkpoint"):
+        authority.authorize(malformed)
+
+
+def test_conflicting_transition_id_is_rejected():
+    authority = _authority()
+    authority.authorize(_intent())
+    conflict = replace(_intent(), new_configuration_digest="d" * 64)
+    with pytest.raises(ValueError, match="transition id conflict"):
+        authority.authorize(conflict)
+
+
+def test_certificate_is_bound_to_independent_authority():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    other = RecoveryQuorum(("recovery-a", "recovery-b", "recovery-c"),
+                           authority_id="different-dr")
+    with pytest.raises(ValueError, match="not current"):
+        _registry().activate(certificate, other)
+
+
+def test_recovery_certificate_requires_exact_current_majority_record():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    forged = replace(certificate, acknowledgements=certificate.acknowledgements[:1])
+    with pytest.raises(ValueError, match="not current"):
+        _registry().activate(forged, authority)
