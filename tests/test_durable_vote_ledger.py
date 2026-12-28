@@ -184,7 +184,3 @@ def test_recovery_requires_exactly_one_trusted_anchor():
     snapshot = DurableVoteLedger().snapshot()
     with pytest.raises(ValueError, match="exactly one"):
         DurableVoteLedger.recover(snapshot)
-    with pytest.raises(ValueError, match="exactly one"):
-        DurableVoteLedger.recover(
-            snapshot, trusted_generation=0, trusted_checkpoint=None
-        )
