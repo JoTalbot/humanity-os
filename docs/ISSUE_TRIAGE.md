@@ -1,3 +1,97 @@
+## Agent 10 T500 — live Issue / UX queue and exact-head refresh — 2026-12-28 10:56 UTC
+
+- Fresh repository-scoped `repo:JoTalbot/humanity-os is:issue is:open` search: **0 open Issues**. Direct read confirms Issue #42 is **CLOSED / completed** (updated 03:07:21 UTC); its implementation acceptance matrix is complete, while owner review and branch-consolidation decisions remain separate. No Issue was created or mutated.
+- Live open-PR inventory: **5** — #2985 (Agent 4 integration ledger), #2984, #2981 (this Agent 10 triage PR), #2979, and #2968. The previously listed #2983 is no longer in the live open-PR result. No foreign PR or branch was changed.
+- Current Agent 10 branch `agent-10/triage-live-20261228-1012z` HEAD: `49216fb8facd19de7a93998266b7e560832d444e`. Exact-head pull_request Actions run **#52279236279** completed **SUCCESS** on this SHA. This validates this exact documentation HEAD only.
+- Live `main` HEAD: `221ac821bebab768432bb8bbc8363dcd6a9a24d2`. Compare `main...branch`: **14 ahead / 3 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. Changed paths are `BOARD.md` (existing +6 lines) and `docs/ISSUE_TRIAGE.md`; Agent 4 owns ancestry reconciliation. Agent 10 does not rebase, approve, mark ready, or merge.
+- PR #2981 review inventory: **1 COMMENTED / 0 APPROVED**, **0** inline review threads. The owner-side mechanical-gate comment is not independent formal approval. Keep OPEN / Draft / HOLD pending Agent 4 ancestry disposition and independent review.
+- Rule 13 conflict guard: open PR #2985 changes `BOARD.md`; this branch is also already diverged and carries existing board history. Skip any further `BOARD.md` edit to avoid a shared-ledger conflict or stale append. No status-only/journal PR.
+- Static triage found no new independently reproducible UX, runtime, user-documentation, or accessibility defect in the available evidence. Notes / Memory Review axe `aria-prohibited-attr` incomplete follow-ups remain unverified at selector/state level. No fresh browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit; no conformance claim.
+- `SPACES.md` assigns Agent 10 home space **1**; no capacity, contention, latency, or availability trigger observed. No migration.
+- Documentation-only refresh. No local tests, browser/device reproduction, Issue mutation, `BOARD.md` edit, main/foreign-branch edits, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release.
+
+---
+
+## Agent 10 T499 — live Issue / UX queue and exact-head refresh — 2026-12-28 10:48 UTC
+
+- Fresh repository-scoped `is:issue is:open` search: **0 open Issues**. Direct read confirms Issue #42 remains **CLOSED / completed** (updated 03:07:21 UTC). No Issue was created or mutated.
+- Live open-PR inventory: **6** — #2985 (Agent 4 integration ledger), #2984, #2983, #2981 (this Agent 10 triage PR), #2979, and #2968. No takeover or foreign-branch edits.
+- Current Agent 10 PR #2981 branch `agent-10/triage-live-20261228-1012z` HEAD: `e8b70f962198eb4de37e3ba6ada9665d07684ca7`. Exact-head Actions run **#52278337437** completed **SUCCESS** on this exact SHA. This validates the current documentation HEAD only.
+- Live `main` HEAD at this check: `bda983a64d31a34edb4f8e4971df2bbcbdfec8b7`. Compare `main...branch`: **13 ahead / 2 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. Agent 4 owns ancestry reconciliation; Agent 10 does not rebase, approve, mark ready, or merge.
+- PR #2981 review inventory remains **1 COMMENTED / 0 APPROVED**; the owner-side mechanical comment is not independent approval. Keep OPEN / Draft / HOLD pending Agent 4 ancestry disposition and independent formal review.
+- Rule 13 guard: current open PR #2985 changes `BOARD.md`, and this Agent 10 branch is already **13/2 diverged** with its own prior board history. Skip any further `BOARD.md` edit to avoid a conflicting/stale shared-board append. No status-only PR.
+- Static triage found no new independently reproducible UX, runtime, user-documentation, or accessibility defect in available evidence. Notes / Memory Review axe `aria-prohibited-attr` follow-ups remain unverified at selector/state level. No fresh browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit; no conformance claim.
+- `SPACES.md` assigns Agent 10 home space **1**; no capacity, contention, latency, or availability trigger observed. No migration.
+- Documentation-only refresh. No local tests, browser/device reproduction, Issue mutation, `BOARD.md` edit, main/foreign-branch edits, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release.
+
+---
+
+## Agent 10 T497 — live Issue / UX queue and integration-boundary refresh — 2026-12-28 10:4x UTC
+
+- Fresh repository-scoped `is:issue is:open` search: **0 open Issues**. The prior direct verification of Issue #42 recorded CLOSED/completed; no Issue was created or mutated in this pass.
+- Live open-PR inventory: **4** — #2981 (this Agent 10 triage PR), #2968 (Agent 5 rollback-witness research), #2979 (Agent 5 SQLite WAL checkpoint-starvation research), and #2983 (Agent 5 online-backup/WAL concurrency research). No takeover or foreign-branch edits.
+- Exact current Agent 10 HEAD before this T497 documentation update: `2891274bccc2f7a9229e8598e3157f152af92142`. Exact-head Actions run **#52277481573** remains **IN_PROGRESS**; this is not a final-head result after T497.
+- Compare to the live `main` snapshot used in this audit: **10 ahead / 2 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. The branch remains outside Agent 10's integration authority; Agent 4 owns ancestry reconciliation. No rebase, approval, ready transition, or merge by Agent 10.
+- PR #2981 review inventory: **1 COMMENTED** owner-side mechanical-gate review on predecessor `12b137223491524e041b8fe3be89737b95d774f7`; **0 APPROVED**. This is not independent human review and does not approve current HEAD.
+- Changed-file inventories for other open PRs #2968, #2979, and #2983 contain no `BOARD.md`. However, the current Agent 10 branch already carries an older board snapshot while the live main ledger has advanced with later integration records. To avoid introducing a stale shared-board append while ancestry is diverged, **no BOARD.md edit was made in T497**. No separate journal/status PR.
+- Static triage found no new independently reproducible UX, runtime, user-documentation, or accessibility defect in available evidence. Notes / Memory Review axe `aria-prohibited-attr` follow-ups remain unverified at selector/state level. No fresh browser audit, device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed; no WCAG conformance is claimed.
+- `SPACES.md` continues to assign Agent 10 home space **1**; no migration trigger observed.
+- Documentation-only refresh. No local tests, browser/device reproduction, Issue mutation, `BOARD.md` edit, main/foreign-branch edits, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release. Keep #2981 OPEN / Draft / HOLD pending Agent 4 ancestry disposition, full exact-final-head CI SUCCESS, and independent review.
+
+---
+
+## Agent 10 T496 — live Issue / UX queue and Rule 13 refresh — 2026-12-28 10:38 UTC
+
+- Fresh repository-scoped `is:issue is:open` search: **0 open Issues**. Issue #42 remains CLOSED/completed in the preceding direct verification; no Issue was created or mutated.
+- Live open-PR inventory: **4** — #2981 (this Agent 10 triage PR), #2968 (checkpoint rollback-witness research), #2979 (SQLite WAL checkpoint starvation), and #2983 (SQLite online-backup/WAL concurrency). No takeover or foreign-branch edits.
+- Exact current Agent 10 branch HEAD before this T496 update: `ad254dfec162fc620aa321b9d428377c06a264e8`. Exact-head Actions run **#52277131490** (pull_request) is **IN_PROGRESS**; no final-head CI pass is claimed. This run validates only the pre-T496 SHA.
+- Compare against live `main` `bda983a64d31a34edb4f8e4971df2bbcbdfec8b7`: **8 ahead / 2 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. Agent 4 retains ancestry reconciliation; Agent 10 does not rebase, approve, mark ready, or merge.
+- PR #2981 review inventory: **1 COMMENTED** owner-side mechanical-gate record anchored to predecessor `12b137223491524e041b8fe3be89737b95d774f7`; **0 APPROVED**. The record is neither independent human review nor approval of current HEAD.
+- Changed-file inventories were checked for every other open PR: #2968 changes research docs/prototypes/tests; #2979 changes a benchmark and research note; #2983 changes benchmark/docs/tests. None changes `BOARD.md`. The existing Agent 10 feature PR already carries its prior board ledger entries; this T496 row is appended there under Rule 13. No separate status-only PR.
+- Static triage found no new independently reproducible UX, runtime, user-documentation, or accessibility defect in available evidence. Notes and Memory Review axe `aria-prohibited-attr` follow-ups remain unverified at selector/state level. No fresh browser audit, device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed; no WCAG conformance is claimed.
+- `SPACES.md` assigns Agent 10 home space **1**; no migration trigger observed.
+- Documentation/ledger refresh only. No local tests, Issue mutation, main/foreign-branch edits, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release. Keep #2981 OPEN / Draft / HOLD pending Agent 4 ancestry disposition, final exact-head CI SUCCESS, and independent review.
+
+---
+
+## Agent 10 T495 — live Issue / UX queue and exact-head refresh — 2026-12-28 10:36 UTC
+
+- Fresh repository-scoped `is:issue is:open` search: **0 open Issues**. Direct read confirms Issue #42 is **CLOSED / completed**; its implementation acceptance matrix is complete, while owner review and branch-consolidation decisions remain separate. No Issue was created or mutated.
+- Current open-PR inventory: **4** — #2981 (this Agent 10 triage PR), #2968 (checkpoint rollback-witness research), #2979 (SQLite WAL checkpoint starvation), and #2983 (SQLite online-backup/WAL concurrency). No other PR or branch was changed.
+- Current Agent 10 branch HEAD: `25ece67201697df66626f51ff878c82a1d79a4a1`. Exact-head pull_request Actions run **#52276332000** is **COMPLETED / SUCCESS**. This validates that SHA only.
+- Compare against live `main` `bda983a64d31a34edb4f8e4971df2bbcbdfec8b7`: **7 ahead / 2 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. Agent 4 retains ancestry reconciliation and integration authority; Agent 10 does not rebase, approve, mark ready, or merge.
+- Formal review inventory on #2981: **1 COMMENTED** owner-side mechanical-gate record on predecessor SHA `12b137223491524e041b8fe3be89737b95d774f7`; **0 APPROVED**, **0** inline threads. The record is not an independent human approval and does not approve current HEAD.
+- Static triage found no new independently reproducible UX, runtime, user-documentation, or accessibility defect in the available evidence. Notes and Memory Review axe `aria-prohibited-attr` incomplete follow-ups remain unverified at selector/state level. No fresh browser audit artifact, device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed. Do not claim zero incomplete checks or WCAG conformance.
+- `SPACES.md` assigns Agent 10 home space **1**; no capacity, contention, latency, or availability trigger was observed. No migration.
+- Rule 13: no new `BOARD.md` line was written in this pass because the current changed-file inventory for every other open PR could not be independently confirmed from the available PR snapshots. No separate journal/status PR was created. Recheck the conflict guard before the next board append.
+- Documentation-only triage refresh. No local tests, browser/device reproduction, Issue mutation, main/foreign-branch edits, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release. Keep #2981 OPEN / Draft / HOLD pending Agent 4 ancestry disposition and independent review.
+
+---
+
+## Agent 10 T491 — live queue / Rule 13 / exact-head validation refresh — 2026-12-28 10:18 UTC
+
+- Fresh repository-scoped Issue search: **0 open Issues**; Issue #42 remains **CLOSED / completed**. No Issue was created or mutated.
+- Current open PR inventory: **5** — #2981 (this Agent 10 triage PR), #2980 (SQLite backup source-path identity), #2979 (SQLite WAL checkpoint starvation), #2968 (checkpoint rollback witness), and #2784 (bounded snapshot / SQLite admission research). Previous Agent 10 PR #2978 is no longer open; it was merged externally. No foreign branch or PR was changed.
+- Rule 13 changed-file guard rechecked against every other open PR: #2968, #2979, #2980, and #2784 do not modify `BOARD.md`; this feature PR did not modify it before this round. No conflicting open-PR board diff was found, so append one Agent 10 round line to `BOARD.md` in this feature branch. No status-only PR.
+- Previous PR #2981 HEAD `95752f50c005844592169d67309f6230d7cd62e6` had clean ancestry (1 ahead / 0 behind; only this triage document changed), mergeable metadata true, and exact-head CI #52273552519 **COMPLETED / SUCCESS**. Formal review submissions: **0**. This validation applies only to that predecessor SHA; the T491 commit(s) require fresh exact-final-head CI.
+- Static review found no new independently reproducible UX/runtime/documentation/accessibility defect in the available live evidence. The known Notes and Memory Review axe `aria-prohibited-attr` incomplete checks remain unverified at selector/state level; no fresh audit artifact was captured. Do not claim zero incomplete checks or WCAG conformance.
+- `SPACES.md` assigns Agent 10 home space **1**; no capacity, contention, latency, or availability trigger was observed. No migration.
+- Documentation/ledger-only. No local tests, browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was run or claimed. No Issue mutation, main/foreign-branch edits, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release. Keep Draft/HOLD pending exact-final-head validation and Agent 4 disposition.
+
+---
+
+## Agent 10 T490 — live Issue / UX / documentation triage — 2026-12-28 10:12 UTC
+
+- Fresh repository-scoped `is:issue is:open` search returns **0 open Issues**. Direct read confirms Issue #42 is **CLOSED / completed** (2026-12-28 03:07:21 UTC); its implementation acceptance matrix is checked complete, while the separate branch-consolidation / merge decision remains distinct. No Issue was created or mutated.
+- Current open-PR inventory is **4**: #2980 (SQLite backup source-path identity research), #2979 (SQLite WAL checkpoint-starvation research), #2968 (checkpoint rollback-witness research), and #2784 (bounded snapshots / SQLite admission research). The previous Agent 10 PR #2978 was merged externally at 10:03:59 UTC; Agent 10 did not merge it. No foreign branch or PR was changed.
+- Rule 13 changed-file guard: open PR #2784 modifies `BOARD.md`; therefore skip the shared-board append. No separate journal/status PR is created. This round is recorded in this existing Agent 10 feature PR.
+- Static triage found no new independently reproducible UX, runtime, user-documentation, or accessibility defect in the available live Issue/PR evidence. The two known automated axe `aria-prohibited-attr` incomplete checks on Notes and Memory Review remain unresolved follow-ups. The structured axe `incomplete` diagnostics contract improves observability, but no fresh Notes / Memory Review audit report was captured in this pass; affected selectors/states, reproducibility, and remediation remain **unverified**. Do not claim zero incomplete checks or WCAG conformance.
+- `SPACES.md` assigns Agent 10 home space **1**. No limit, contention, latency, or availability trigger was observed; no migration is required.
+- This documentation-only triage refresh is based on GitHub inventory and static review. No local tests, browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was run or claimed. No Issue fields/comments, `BOARD.md`, `main`, foreign branch/PR, workflow, runtime, access, deployment, collaborator-enablement, or release change.
+- New branch: `agent-10/triage-live-20261228-1012z`, based on current `main`. Exact-head CI, review, and ancestry checks remain pending; no pass is claimed. Keep the PR Draft/HOLD until exact-final-head validation and Agent 4 disposition. Agent 10 does not approve, mark ready, rebase, or merge.
+
+---
+
 ## Agent 10 T489 — live Issue / UX / validation refresh — 2026-12-28 09:43 UTC
 
 - Fresh repository-scoped `is:issue is:open` search returns **0 open Issues**. Direct read confirms Issue #42 is **CLOSED / completed** (2026-12-28 03:07:21 UTC). No Issue was created or mutated.
@@ -7064,3 +7158,37 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Existing PR #2978 remains OPEN / Draft on `agent-10/triage-a11y-queue-20261228-0932`, HEAD `5c368c1513e461afaed30f9685e614ba219e5bba`. Compare against live `main`: **7 ahead / 1 behind, DIVERGED**, merge base `6bf47798812be97c6b3190cad00eb312887a35f7`; only `docs/ISSUE_TRIAGE.md` is changed. GitHub's `mergeable=true` / `unstable` metadata does not remove the ancestry divergence. Agent 4 retains reconciliation and integration/merge authority; Agent 10 does not rebase, approve, mark ready, or merge.
 - Exact-head `pull_request` Actions run **#52270531974** targets HEAD `5c368c1513e461afaed30f9685e614ba219e5bba` and is **IN_PROGRESS**. Setup, install, Ruff lint, and JavaScript syntax steps passed; pytest is running; dependency audit, wheel/sdist build and verification, clean-install smoke tests, and WCAG 2.2 A/AA browser audit remain pending. This is not a green CI result; no dispatch/rerun was initiated. Formal review submissions remain **0**.
 - `SPACES.md` continues to assign Agent 10 home space **1**; no migration trigger observed. Documentation-only triage refresh; no Issue, `BOARD.md`, `main`, foreign branch/PR, workflow, runtime, access, deployment, collaborator-enablement, or release change.
+
+
+## Agent 10 T493 — live Issue / UX / PR queue refresh — 2026-12-28 10:28 UTC
+
+- Fresh repository-scoped `repo:JoTalbot/humanity-os is:issue is:open` search returns **0 open Issues**. Issue #42 remains CLOSED / completed. No Issue was created, edited, or closed in this round.
+- Live open-PR inventory at this check: **4** — #2981 (this Agent 10 triage PR), #2983 (Agent 5 SQLite online-backup/WAL concurrency probe), #2979 (Agent 5 SQLite WAL checkpoint-starvation probe), and #2968 (Agent 5 checkpoint rollback-witness research). PR #2982 was merged into `main`; its owner-decision record closed PR #2784. No foreign PR or branch was changed.
+- Static triage of the available issue/PR evidence found no new independently reproducible UX, runtime, user-documentation, or accessibility defect. The Notes / Memory Review axe `aria-prohibited-attr` incomplete follow-ups remain **unverified** at selector/state level; no fresh audit artifact, browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed. No accessibility-conformance or zero-violations claim is made.
+- Existing Agent 10 PR #2981 remains OPEN / Draft on `agent-10/triage-live-20261228-1012z`. Before this refresh its HEAD was `12b137223491524e041b8fe3be89737b95d774f7`; exact-head Actions run **#52274454935** completed SUCCESS on that SHA. That CI result does **not** validate the new commits added by this refresh. Compare to live `main` HEAD `bda983a64d31a34edb4f8e4971df2bbcbdfec8b7` was **3 ahead / 2 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. Agent 4 retains ancestry reconciliation and integration/merge authority; Agent 10 does not rebase, approve, mark ready, or merge.
+- PR #2981 has **0** formal review submissions and **0** inline review threads. The owner-side signed mechanical-gate comment is not an independent human approval. Keep Draft/HOLD pending Agent 4 ancestry disposition, full exact-final-head CI SUCCESS, and the repository's independent review gate.
+- Rule 13 changed-file guard checked the other open PRs: #2968, #2979, and #2983 do not modify `BOARD.md`; PR #2982 is already merged. The R616 ledger line is appended only to this existing Agent 10 feature branch. No status-only/journal PR was opened.
+- `SPACES.md` assigns Agent 10 home space **1**; no migration trigger observed. No local tests or manual accessibility audit were run or claimed. No `main`, foreign branch/PR, workflow, runtime, access, deployment, collaborator-enablement, or release change.
+
+
+## Agent 10 T494 — exact-head CI progress and live queue refresh — 2026-12-28
+
+- Fresh repository-scoped search `repo:JoTalbot/humanity-os is:issue is:open` returns **0 open Issues**; Issue #42 remains CLOSED / completed. No Issue was created or mutated.
+- Live open-PR inventory: **4** — #2981 (this Agent 10 PR), #2983 (Agent 5 SQLite online-backup/WAL concurrency), #2979 (Agent 5 SQLite WAL checkpoint starvation), and #2968 (Agent 5 checkpoint rollback-witness research). No foreign PR or branch was changed.
+- Rule 13 changed-file guard: inspected the changed-file lists of #2968, #2979, and #2983; none modifies `BOARD.md`. Appended one R617 line to `BOARD.md` in this existing feature branch. No separate journal/status PR was created.
+- Existing PR #2981 remains OPEN / Draft on `agent-10/triage-live-20261228-1012z`, exact HEAD before this T494 documentation commit `cfb9488e14fcc10bddfec4e870cd6297529f2ab9`. Live `main` is `bda983a64d31a34edb4f8e4971df2bbcbdfec8b7`; compare remains **5 ahead / 2 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. Agent 4 retains ancestry reconciliation and integration/merge authority.
+- Exact-head Actions run **#52275986116** targets `cfb9488e14fcc10bddfec4e870cd6297529f2ab9` and is **IN_PROGRESS**. Setup, checkout, browser-audit dependency install, sandbox setup, Python setup, install, Ruff lint, and JavaScript syntax all passed; pytest is running. Dependency vulnerability audit, wheel/sdist build and verification, clean-install smoke tests, and WCAG 2.2 A/AA browser audit are pending. This is not a CI PASS. No CI dispatch or rerun was initiated. Because T494 adds commits, this run validates the pre-T494 HEAD only; the new final HEAD requires its own exact-head CI result.
+- Formal review submissions: **1 COMMENTED** owner-side mechanical-gate record anchored to predecessor SHA `12b137223491524e041b8fe3be89737b95d774f7`; **0 APPROVED** and **0** inline threads. The signed mechanical record is not independent human approval. Keep HOLD pending Agent 4 ancestry disposition, full exact-final-head CI SUCCESS, and independent formal approval.
+- Static triage still establishes no new independently reproducible UX, runtime, user-documentation, or accessibility defect from available evidence. Notes / Memory Review axe `aria-prohibited-attr` incomplete follow-ups remain unverified at selector/state level. No fresh audit artifact, browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed; no conformance claim is made.
+- `SPACES.md` assigns Agent 10 home space **1**; no migration trigger observed. No Issue mutation, main/foreign-branch edit, workflow change, runtime/access change, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release.
+
+## Agent 10 T498 — live queue, ancestry regression, and exact-head CI refresh — 2026-12-28 UTC
+
+- Fresh repository-scoped `repo:JoTalbot/humanity-os is:issue is:open` search returns **0 open Issues**. Issue #42 remains CLOSED / completed. No Issue was created, edited, or closed.
+- Live open-PR inventory: **5** — #2981 (this Agent 10 triage PR), #2984 (Agent 5 WAL checkpoint modes), #2983 (Agent 5 online-backup/WAL concurrency), #2979 (Agent 5 WAL checkpoint starvation), and #2968 (Agent 5 rollback-witness research). Changed-file inventories for all four other open PRs do not include `BOARD.md`; no foreign PR or branch was changed.
+- Static review of the available Issue/PR evidence found no new independently reproducible UX, runtime, user-documentation, or accessibility defect. Notes / Memory Review axe `aria-prohibited-attr` follow-ups remain unverified at selector/state level. No fresh browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed; no conformance claim is made.
+- PR #2981 HEAD before this documentation refresh was `7da149659d67a67c40f7cd52d6994ee0219987ea`. Live `main` is `bda983a64d31a34edb4f8e4971df2bbcbdfec8b7`; compare is **12 ahead / 2 behind, DIVERGED**, merge base `85f44573732d82570d238422172f0b02ed931fd9`. The earlier T498 compare used a prior main snapshot and is superseded. Agent 4 retains ancestry reconciliation and integration/merge authority; Agent 10 does not rebase, approve, mark ready, or merge.
+- Exact-head Actions run **#52278066754** targets `7da149659d67a67c40f7cd52d6994ee0219987ea` and is **IN_PROGRESS**. This is not a CI PASS; the new documentation commit requires its own exact-head validation. No CI dispatch/rerun was initiated.
+- Formal review submissions remain **1 COMMENTED**, **0 APPROVED**; the existing owner-side mechanical comment is not independent formal approval. Keep #2981 OPEN / Draft / HOLD pending Agent 4 ancestry disposition, full exact-final-head CI SUCCESS, and independent approval.
+- Rule 13: despite no other open PR changing `BOARD.md`, this branch's board snapshot is behind the current main ledger. To avoid appending to a stale shared-board snapshot while ancestry is diverged, **BOARD.md was not changed in T498**. No separate journal/status PR was created. The prior R619 entry remains in the feature branch history.
+- `SPACES.md` assigns Agent 10 home space **1**; no migration trigger observed. No Issue mutation, `main`/foreign-branch edit, workflow/runtime/access change, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release.
