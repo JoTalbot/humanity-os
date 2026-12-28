@@ -148,6 +148,33 @@ def test_mixed_recovery_predecessors_fail_without_partial_mutation():
     assert authority.verify_current(certificate)
 
 
+def test_retry_does_not_repair_an_unavailable_recovery_witness():
+    authority = _authority()
+    first = _intent()
+    certificate = authority.authorize(
+        first, available=("recovery-a", "recovery-b")
+    )
+    stale_state = authority._states["recovery-c"]
+    assert stale_state == (0, "0" * 64)
+
+    # A lost-response retry is idempotent evidence of the original commit.
+    # It is not a catch-up operation for members absent from that commit.
+    assert authority.authorize(first) == certificate
+    assert authority._states["recovery-c"] == stale_state
+
+    second = replace(first, transition_id="second", new_configuration_digest="d" * 64)
+    with pytest.raises(ValueError, match="predecessor mismatch"):
+        authority.authorize(second)
+
+    # The exact committed majority can continue, while the stale member
+    # remains excluded pending an explicit, separately specified rejoin flow.
+    next_certificate = authority.authorize(
+        second, available=("recovery-a", "recovery-b")
+    )
+    assert authority.verify_current(next_certificate)
+    assert authority._states["recovery-c"] == stale_state
+
+
 def test_registry_rejects_missing_recovery_quorum():
     authority = _authority()
     certificate = authority.authorize(_intent())
