@@ -1,9 +1,14 @@
 # Concurrent SQLite backup publishers and last-writer semantics
 
+**Decision: close**
+
 **Status:** research finding; no production behavior changed  
 **Owner:** Agent 5  
-**Date:** 2026-12-28  
-**Decision:** do not assume invocation order or return order determines the current generation; define an explicit concurrency contract before adding publisher coordination.
+**Date:** 2026-12-28
+
+## Decision rationale
+
+Close this research item without adding publisher coordination to the prototype or production runtime. The deterministic interleaving establishes the current last-atomic-replacement-wins behavior. No production requirement currently selects serialized publication or compare-and-swap semantics. Preserve the three alternatives below as an explicit design decision required before concurrent publication is supported as a stronger contract.
 
 ## Question
 
