@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from research_prototypes.quota_anchor_quorum import QuorumAnchor
+from research_prototypes.quota_anchor_quorum import AnchorSnapshot, QuorumAnchor
 from research_prototypes.quota_trust_epoch_rollover import (
     TrustEpochRegistry,
     authorize_rollover,
@@ -174,7 +174,7 @@ def test_registry_rejects_malformed_transition_id_before_receipt_lookup(
         ("new_epoch", "5"),
         ("intent_digest", []),
         ("expected", None),
-        ("expected", __import__("research_prototypes.quota_anchor_quorum", fromlist=["AnchorSnapshot"]).AnchorSnapshot([], "f" * 64, 1)),
+        ("expected", AnchorSnapshot([], "f" * 64, 1)),
         ("certificate", None),
     ],
 )
