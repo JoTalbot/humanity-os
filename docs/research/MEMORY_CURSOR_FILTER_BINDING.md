@@ -152,3 +152,29 @@ Production adoption still needs an explicit key provisioning/rotation policy,
 token expiry policy, and deployment threat-model review. HMAC authenticates
 the cursor payload; it does not authorize access to records. Existing SQL
 workspace, principal, and resource-visibility predicates remain mandatory.
+
+
+## Expiring authenticated v5 follow-up
+
+The v4 prototype authenticates the full cursor and supports key rotation, but
+a valid token remains replayable for as long as its signing key remains in
+the verifier keyring. Key retirement is a coarse revocation mechanism and
+does not provide a bounded exposure window for an individual leaked cursor.
+
+The research-only `research_prototypes/memory_cursor_v5_expiring.py` adds
+signed integer `iat` and `exp` claims. Issuance requires a positive TTL no
+greater than one hour (default 15 minutes); verification receives an explicit
+clock value for deterministic tests and independently enforces a verifier
+maximum TTL. It rejects future-issued, expired, overlong, malformed, and
+wrong-scope tokens while preserving HMAC-SHA-256, key IDs/keyrings, and
+constant-time MAC comparison. The prototype remains disconnected from
+production request handling.
+
+Focused tests cover the valid interval, the exact expiry boundary, future
+issuance, verifier-side maximum lifetime, invalid issuer TTLs, scope mismatch,
+and key removal. Production adoption still requires an operational clock
+skew policy, key provisioning/rotation, and a decision on whether cursor
+expiry should be absolute or sliding. Short TTLs can interrupt long-running
+pagination, so clients need a documented restart behavior. Expiry is not
+authorization: all SQL workspace, principal, and resource-visibility
+predicates remain mandatory.
