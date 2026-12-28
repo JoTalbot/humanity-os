@@ -62,6 +62,11 @@ def advance_witness(
     ):
         raise ValueError("invalid witness operation")
 
+    if not quorum_available:
+        return "witness_quorum_unavailable"
+    if not receipt_authenticated:
+        return "fail_closed_unauthenticated_receipt"
+
     prior = ledger.operations.get(operation.operation_id)
     fingerprint = (operation.target, operation.receipt_id, operation.fencing_epoch)
     if prior is not None:
@@ -69,10 +74,6 @@ def advance_witness(
             return "witness_already_committed"
         return "fail_closed_operation_id_conflict"
 
-    if not quorum_available:
-        return "witness_quorum_unavailable"
-    if not receipt_authenticated:
-        return "fail_closed_unauthenticated_receipt"
     if operation.fencing_epoch < ledger.fencing_epoch:
         return "fail_closed_stale_fencing_epoch"
     if operation.fencing_epoch > ledger.fencing_epoch:
