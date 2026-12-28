@@ -11,9 +11,10 @@ backup restart work without corrupting the destination?
 
 The standard-library-only probe
 benchmarks/probe_sqlite_online_backup_writer_churn.py creates a temporary
-WAL database, seeds 5,000 rows, and copies it with pages=1. A second
-connection commits three small transactions at deterministic progress
-callback intervals. The probe records each callback's remaining and total
+WAL database, seeds 5,000 rows, and copies it with pages=1. By default, a
+second connection commits three small transactions at deterministic progress
+callback intervals; --writer-connection same instead writes through the
+source connection being backed up. The probe records each callback's remaining and total
 page counts, counts increases in remaining (a restart/work-growth signal),
 and validates the resulting destination with PRAGMA integrity_check
 and exact inclusion of writes committed before the terminal callback. Writes
@@ -48,8 +49,10 @@ SQLite documents that a write to the source through another connection (or
 an external process) can cause the next backup step to restart the copy.
 The same-handle write case is a distinct optimization: for a file-backed
 source, SQLite updates the destination along with the source rather than
-restarting the entire operation. The five-run probe uses a second connection,
-so it exercises the restart-prone case.
+restarting the entire operation. The default five-run probe uses a second connection,
+so it exercises the restart-prone case. The optional same-handle mode lets
+the experiment contrast that path with SQLite's in-place source/destination
+update optimization.
 
 SQLite explicitly warns that sufficiently frequent restarts can prevent a
 backup from ever completing. Therefore a successful backup gives a
@@ -62,6 +65,29 @@ backup_step(), not by continuously inspecting the live source. Python's
 sqlite3 wrapper exposes these values to its callback as
 (status, remaining, total), and its sleep parameter controls retry delay when
 the database is busy or locked.
+
+## Same-handle versus second-connection spot check
+
+A second controlled experiment ran five repetitions for each combination of
+writer handle (same or separate) and page batch size (1, 8, or 32), with
+5,000 seed rows and one attempted writer commit. On the available runtime:
+
+| Pages per step | Writer handle | Callbacks | Commits | Backup rows | Integrity |
+| ---: | --- | ---: | ---: | ---: | --- |
+| 1 | same | 18 | 1 | 5,001 | ok |
+| 1 | separate | 19 | 1 | 5,001 | ok |
+| 8 | same | 3 | 1 | 5,001 | ok |
+| 8 | separate | 4 | 1 | 5,001 | ok |
+| 32 | same | 1 | 0 | 5,000 | ok |
+| 32 | separate | 1 | 0 | 5,000 | ok |
+
+All five repetitions in each row produced the same counts. With one injected
+write, neither mode showed an increase in remaining; the second-connection
+case added one callback with an unchanged remaining count. At 32 pages, the
+copy completed before the callback could inject a write. This small experiment
+is consistent with the documented same-handle optimization, but does not
+measure sustained churn or establish a general callback-count/performance
+relationship.
 
 ## Operational implications
 
@@ -87,8 +113,9 @@ the database is busy or locked.
   testing.
 - Progress-page increases are an observable work-growth signal, not a formal
   count of internal restart operations.
-- The probe does not compare same-handle source writes against second-handle
-  writes, and does not measure a sustained-writer non-completion threshold.
+- The same-handle comparison is a small deterministic spot check, not a
+  cross-version performance benchmark; sustained-writer non-completion was
+  not stress-tested.
 - No production code, backup policy, schema, or runtime defaults were changed.
 
 ## References
