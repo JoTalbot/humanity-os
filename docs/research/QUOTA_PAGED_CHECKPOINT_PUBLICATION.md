@@ -17,8 +17,9 @@ planner for three durable boundaries:
    external trust anchor.
 
 The checkpoint tuple binds sequence, event-chain digest, and semantic-state
-digest. A page cursor is part of the local checkpoint record, not an
-independent progress marker. The planner refuses to publish if the cursor and
+digest. The durable prepare intent additionally binds the exact pagination
+cursor and source snapshot identifier to that target. A page cursor is part of
+the local checkpoint record, not an independent progress marker. The planner refuses to publish if the cursor and
 checkpoint were not committed atomically, if the page was not validated, or
 if the candidate does not extend the exact trusted anchor prefix.
 
@@ -45,7 +46,9 @@ if the candidate does not extend the exact trusted anchor prefix.
 - The external anchor is not advanced until the candidate and operation intent
   are durable.
 - The anchor CAS compares the full expected tuple and revision; retries reuse
-  the same operation ID and target.
+  the same operation ID and target. The durable intent binds the target cursor
+  and source snapshot ID, so recovery rejects cursor/snapshot substitution even
+  when sequence and content digests still match.
 - A finalized anchor is accepted only with a matching operation receipt and
   exact local checkpoint tuple.
 - An anchor ahead of the durable local checkpoint, a forked prefix, missing
@@ -79,3 +82,17 @@ change runtime quota admission, persistence, or deployment behavior.
 
 - Structural validation checks that a prefix digest is well-formed, but a well-formed digest that disagrees with the trusted anchor is a state conflict. Return the explicit fail-closed prefix-conflict action rather than raising an input-shape exception; recovery tooling must preserve the distinction between malformed input and a validly encoded fork.
 - When no publication intent exists, check cursor/checkpoint atomic persistence before page-validation status. If persistence was split, recovery cannot safely assume which progress marker advanced and must fail closed; only an atomically persisted but unvalidated candidate may be discarded and replayed.
+
+
+## Cursor and snapshot substitution finding
+
+A checkpoint can retain the expected sequence, chain digest, and semantic
+state digest while its persisted cursor or source snapshot identifier is
+replaced. If recovery compares only the content tuple, it can accept the
+checkpoint and publish an anchor while resuming from a cursor that skips or
+repeats source events, or from a different read snapshot. The operation-bound
+prepare intent therefore records the exact target cursor and snapshot ID.
+Both pre-CAS retry and post-CAS completion require exact equality with those
+fields. This is an integrity binding in the local durable intent; the adapter
+must persist it atomically with the other intent fields and protect the
+underlying local store according to its threat model.
