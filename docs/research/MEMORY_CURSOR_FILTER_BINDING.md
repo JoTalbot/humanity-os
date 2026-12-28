@@ -34,10 +34,17 @@ application database and exercises the real `MemoryStore` methods:
    returned IDs with a fresh approved listing.
 4. Reuse the proposal cursor against the active-memory collection and compare
    with a fresh active-memory listing.
+5. Generate a cursor from the active-memory collection and replay it against
+   approved proposals, recording whether the cross-collection token is accepted.
 
-The probe asserts that both replays silently omit rows. It uses only a
-temporary database; it does not alter production code, defaults, schemas,
-or user data.
+The probe asserts that the status-filter replay and proposal-to-memory replay
+omit rows. It also asserts that the reverse memory-to-proposal replay is
+accepted, even though the token came from a different collection. This
+direction is not expected to omit rows in this fixture because memory
+`updated_at` values are newer than proposal `created_at` values; that
+asymmetry is important evidence that a shared cursor format is not query-bound.
+The probe uses only a temporary database; it does not alter production code,
+defaults, schemas, or user data.
 
 ## Expected interpretation
 
@@ -62,7 +69,9 @@ Focused acceptance cases:
 
 - pending-review proposal cursor reused with approved/rejected filter: reject;
 - active-memory cursor reused with archived filter: reject;
-- proposal cursor reused for memory collection, and vice versa: reject;
+- proposal cursor reused for memory collection, and vice versa: reject (the
+  current implementation accepts both directions; the observed omission is
+  direction-dependent because the collections order on different timestamps);
 - same collection, filter, workspace, and principal: normal pagination still
   returns every row exactly once;
 - workspace/principal mismatch: existing rejection behavior remains intact.
