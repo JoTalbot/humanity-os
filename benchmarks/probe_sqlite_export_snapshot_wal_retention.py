@@ -7,21 +7,21 @@ from __future__ import annotations
 
 import argparse
 import json
+import pathlib
 import sqlite3
 import tempfile
 import time
-from pathlib import Path
 from typing import Any
 
 
 TABLES = ("knowledge", "knowledge_revisions", "decisions")
 
 
-def _wal_bytes(path: Path) -> int:
+def _wal_bytes(path: pathlib.Path) -> int:
     return path.stat().st_size if path.exists() else 0
 
 
-def _checkpoint(connection: sqlite3.Connection, wal_path: Path) -> dict[str, int]:
+def _checkpoint(connection: sqlite3.Connection, wal_path: pathlib.Path) -> dict[str, int]:
     row = connection.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
     if row is None or len(row) != 3:
         raise RuntimeError("checkpoint returned an invalid status row")
@@ -42,8 +42,8 @@ def run_case(*, hold_snapshot_during_writes: bool, batches: int = 5,
         raise ValueError("workload_dimensions_must_be_positive")
 
     with tempfile.TemporaryDirectory(prefix="sqlite-export-wal-retention-") as directory:
-        database = Path(directory) / "workspace.sqlite"
-        wal_path = Path(f"{database}-wal")
+        database = pathlib.Path(directory) / "workspace.sqlite"
+        wal_path = pathlib.Path(f"{database}-wal")
         writer = sqlite3.connect(database, timeout=5.0)
         reader: sqlite3.Connection | None = None
         try:
