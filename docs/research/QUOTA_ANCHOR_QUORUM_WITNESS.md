@@ -746,3 +746,34 @@ This protects the model's in-process invariant against malformed mutable
 records; it does not make the state immutable, durable, authenticated, or
 rollback-resistant. Production witnesses still require authenticated durable
 state and a linearizable quorum read/commit protocol.
+
+
+## Whole-authority rollback can replay a superseded recovery authorization
+
+A focused negative control now snapshots the complete in-memory recovery authority
+(witness states plus its transition-receipt registry) after one valid recovery
+transition. It then commits a later transition, confirms the first certificate
+is no longer current, and restores the older mutually consistent snapshot. The
+first certificate becomes current again because every local record that could
+prove the later transition existed was rolled back together. Reconstructing the
+epoch registry from its pre-activation backup then accepts the replayed
+certificate.
+
+This is not a quorum-intersection failure: a strict majority of witnesses can
+all be consistently stale after a coordinated restore. Nor can a receipt ledger
+inside the same backup domain detect the restore. The recovery protocol needs
+an independently administered monotonic checkpoint outside every authority,
+registry, witness, and backup restore domain. It must bind at least the recovery
+authority/configuration identity, committed sequence, intent digest, and
+transition ID; activation must compare the certificate against that current
+external head and fail closed on any lower sequence or digest mismatch. If the
+external checkpoint is unavailable, recovery must stop rather than reset it
+from the restored authority. If the external checkpoint is also restored, the
+system has lost its independent trust root and cannot prove rollback.
+
+The regression deliberately restores private in-memory dictionaries to model
+this coordinated rollback; it does not implement backup serialization or a
+production anti-rollback service. A real implementation still needs
+cryptographically authenticated witness evidence and an atomic/linearizable
+protocol coupling authority commit, external monotonic checkpoint advancement,
+and epoch activation, including crash recovery for partial completion.
