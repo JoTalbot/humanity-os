@@ -300,3 +300,26 @@ def test_restore_rejects_corrupt_operation_registry_entry():
 
     with pytest.raises(ValueError, match="invalid witness snapshot operation"):
         restore_ledger(snapshot)
+
+
+def test_restore_rejects_operation_ahead_of_snapshot_current_head():
+    snapshot = snapshot_ledger(WitnessLedger(_GENESIS, fencing_epoch=7))
+    snapshot["operations"]["future-op"] = {
+        "expected": {
+            "sequence": 4,
+            "revision": 1,
+            "digest": "b" * 64,
+            "receipt_id": "prior-receipt",
+        },
+        "target": {
+            "sequence": 5,
+            "revision": 2,
+            "digest": "c" * 64,
+            "receipt_id": "future-receipt",
+        },
+        "receipt_id": "future-receipt",
+        "fencing_epoch": 7,
+    }
+
+    with pytest.raises(ValueError, match="invalid witness snapshot operation"):
+        restore_ledger(snapshot)
