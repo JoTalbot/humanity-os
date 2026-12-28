@@ -104,6 +104,23 @@ def test_hard_link_alias_is_rejected(tmp_path: Path) -> None:
     with sqlite3.connect(source) as connection:
         assert connection.execute("SELECT value FROM item").fetchone() == ("same",)
 
+
+def test_symlink_alias_is_rejected(tmp_path: Path) -> None:
+    source = tmp_path / "source.sqlite"
+    destination = tmp_path / "backup.sqlite"
+    _database(source, "same")
+    try:
+        destination.symlink_to(source)
+    except (NotImplementedError, OSError):
+        pytest.skip("symlinks are unavailable on this filesystem")
+
+    with pytest.raises(ValueError, match="source_and_destination_must_differ"):
+        publish_backup(source, destination)
+
+    assert destination.is_symlink()
+    with sqlite3.connect(source) as connection:
+        assert connection.execute("SELECT value FROM item").fetchone() == ("same",)
+
 def test_missing_source_does_not_publish_empty_database(tmp_path: Path) -> None:
     source = tmp_path / "missing.sqlite"
     destination = tmp_path / "backup.sqlite"
