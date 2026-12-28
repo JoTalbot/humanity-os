@@ -107,7 +107,7 @@ def test_invalid_duration_types_fail_closed():
     with pytest.raises(ValueError):
         run(records, now_lower=140, now_upper=141, retention=0)
 
- 
+
 def test_out_of_order_transmission_intervals_fail_closed():
     first = sign(signing_key=KEY, attempt_index=0, operation_id="op", idempotency_key="same-key",
         scope_fingerprint="scope", capability_revision="first", transmitted_at_lower_epoch_seconds=100,
