@@ -323,3 +323,20 @@ def test_restore_rejects_operation_ahead_of_snapshot_current_head():
 
     with pytest.raises(ValueError, match="invalid witness snapshot operation"):
         restore_ledger(snapshot)
+
+
+def test_snapshot_restore_cannot_detect_replacement_with_valid_older_snapshot():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    older_snapshot = json.loads(json.dumps(snapshot_ledger(ledger)))
+    assert advance_witness(
+        ledger,
+        _operation(),
+        quorum_available=True,
+        receipt_authenticated=True,
+    ) == "witness_advanced"
+
+    # A structurally valid old image is indistinguishable without an external
+    # monotonic trust root; this is a documented negative control, not safety.
+    restored = restore_ledger(older_snapshot)
+    assert restored.current == _GENESIS
+    assert restored.operations == {}
