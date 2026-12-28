@@ -78,3 +78,53 @@ os._exit(0)
     with sqlite3.connect(orphan) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert connection.execute("SELECT value FROM item").fetchone() == ("next",)
+
+
+
+def test_process_exit_after_manifest_replace_exposes_new_pointer_but_not_durability(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source.sqlite"
+    store = tmp_path / "backups"
+    _write_database(source, "previous")
+    publish_generation(source, store)
+    previous_manifest = json.loads((store / "CURRENT.json").read_text(encoding="utf-8"))
+
+    _write_database(source, "next")
+    child = """
+import os
+import sys
+import research_prototypes.sqlite_backup_generations as generations
+
+original_fsync = generations._fsync_directory
+calls = 0
+
+def exit_after_manifest_replace(directory):
+    global calls
+    calls += 1
+    if calls == 1:
+        original_fsync(directory)
+        return
+    os._exit(74)
+
+generations._fsync_directory = exit_after_manifest_replace
+generations.publish_generation(sys.argv[1], sys.argv[2])
+os._exit(0)
+"""
+    environment = os.environ.copy()
+    project_root = str(Path(__file__).resolve().parents[1])
+    environment["PYTHONPATH"] = os.pathsep.join(
+        part for part in (project_root, environment.get("PYTHONPATH", "")) if part
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", child, str(source), str(store)],
+        cwd=project_root,
+        env=environment,
+        check=False,
+        timeout=20,
+    )
+
+    assert result.returncode == 74
+    current_manifest = json.loads((store / "CURRENT.json").read_text(encoding="utf-8"))
+    assert current_manifest != previous_manifest
+    assert _snapshot_value(store) == "next"
