@@ -577,3 +577,9 @@ partitions.
 - The restored image reports epoch 7 and accepts a new epoch-7 witness transition. This is an intentional negative control: the local database cannot distinguish its restored state from a legitimate earlier state, so a monotonic value stored in the same rollback domain is not a rollback-resistant trust root.
 - The result does not weaken the separate external-witness design; it makes the boundary explicit. Protection requires a monotonic authority whose state and recovery controls are outside the application database's backup/restore domain.
 - The test uses SQLite's online backup API to capture a consistent image and restores only after closing the target connection. Runtime behavior and production adapters remain unchanged.
+
+
+### SQLite durability profile for the local probe
+- The SQLite probe now explicitly selects rollback-journal (`DELETE`) mode and `synchronous=FULL` during initialization, rather than inheriting connection defaults silently. A focused regression checks both effective PRAGMA values.
+- This makes the local transaction experiment's durability assumptions reproducible across newly initialized connections. It is not a claim of physical-media guarantees: filesystem, VFS, controller, power-loss behavior, and backup/restore controls remain outside this model. In particular, FULL synchronous does not prevent an administrator from restoring an older valid database image.
+- A production adapter must select and verify its supported journal/synchronous profile on every connection and test the actual storage stack under process termination and host/power failure. This research probe remains single-file SQLite, not an external monotonic authority or distributed consensus implementation.
