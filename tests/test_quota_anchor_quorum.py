@@ -173,6 +173,12 @@ def test_quorum_read_fails_closed_when_only_minority_is_available():
         cluster.read_committed(available=("w1",))
 
 
+@pytest.mark.parametrize("quorum", [True, False, 2.0, "2"])
+def test_quorum_rejects_non_integer_values(quorum):
+    with pytest.raises(ValueError, match="integer strict majority"):
+        QuorumAnchor(WITNESSES, quorum=quorum, authority_id="research-cluster")
+
+
 def test_quorum_must_be_strict_majority_and_witness_ids_unique():
     with pytest.raises(ValueError, match="strict majority"):
         QuorumAnchor(WITNESSES, quorum=1, authority_id="research-cluster")
