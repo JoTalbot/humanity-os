@@ -40,6 +40,38 @@ completed generation remains on disk as an orphan.
   simulate SIGKILL, kernel panic, power loss, torn writes, or filesystem cache
   loss, and therefore does not establish crash durability.
 
+
+## Retry and concurrent-publisher contract
+
+The prototype has no logical operation identifier and performs an unconditional
+manifest replacement. Therefore a publisher error is not equivalent to
+"nothing was published":
+
+- If failure is known to occur before manifest replacement, the prior pointer
+  remains authoritative; a later attempt is a new publication attempt, not a
+  recovery promotion of the orphan.
+- If manifest replacement may have happened but the final directory fsync did
+  not return, the caller's outcome is UNKNOWN. A blind retry can create another
+  immutable generation and advance CURRENT.json again. The first attempt may
+  already be visible, even though its caller received an exception or process
+  termination.
+- Two concurrent publishers can each complete their own durability sequence
+  and return success, while the single CURRENT.json pointer names only one of
+  their generations. The current manifest identifies the visible winner, not
+  the full history of successful callers; the losing generation remains an
+  orphan and must not be treated as failed or automatically promoted.
+
+A future idempotent API would need an explicit logical operation identity and
+durable outcome record, plus a defined serialization/compare-and-swap rule for
+advancing the pointer. Reusing a caller-supplied operation ID must resolve to
+the same recorded result rather than silently creating a second generation.
+The operation record and pointer transition must themselves share a documented
+atomicity and durability protocol; merely adding an ID to a transient request
+or deriving identity from a mutable source pathname is insufficient. Until
+such a protocol exists, callers should surface UNKNOWN to the caller/operator
+and reconcile by reading the authoritative manifest; they must not claim that
+the original request definitely failed, nor retry automatically.
+
 ## Disposition
 
 Close this investigation as research only. Do not add automatic orphan promotion,
