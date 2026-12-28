@@ -462,3 +462,53 @@ def test_model_does_not_authenticate_a_forged_receipt_without_adapter_proof():
         receipt_authenticated=True,
     ) == "witness_advanced"
     assert ledger.current == forged.target
+
+
+
+def test_receipt_id_cannot_be_reused_for_a_second_revision():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    first = _operation()
+    second = _operation(
+        operation_id="op-2",
+        expected=_TARGET,
+        target=WitnessRecord(6, 2, "b" * 64, "receipt-1"),
+        receipt_id="receipt-1",
+    )
+
+    assert advance_witness(
+        ledger, first, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    assert advance_witness(
+        ledger, second, quorum_available=True, receipt_authenticated=True
+    ) == "fail_closed_receipt_reuse"
+    assert ledger.current == _TARGET
+    assert set(ledger.operations) == {"op-1"}
+
+
+def test_restore_rejects_duplicate_receipt_ids_across_operation_history():
+    ledger = _two_operation_ledger_with_increasing_epochs()
+    snapshot = snapshot_ledger(ledger)
+    snapshot["operations"]["op-2"]["receipt_id"] = "receipt-1"
+    snapshot["operations"]["op-2"]["target"]["receipt_id"] = "receipt-1"
+    snapshot["current"]["receipt_id"] = "receipt-1"
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        restore_ledger(snapshot)
+
+
+def test_snapshot_export_rejects_duplicate_receipt_ids_across_operation_history():
+    ledger = _two_operation_ledger_with_increasing_epochs()
+    expected, target, _, epoch = ledger.operations["op-2"]
+    duplicate_target = WitnessRecord(
+        target.sequence, target.revision, target.digest, "receipt-1"
+    )
+    ledger.operations["op-2"] = (
+        expected,
+        duplicate_target,
+        "receipt-1",
+        epoch,
+    )
+    ledger.current = duplicate_target
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        snapshot_ledger(ledger)
