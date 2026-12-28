@@ -1,4 +1,6 @@
 """Crash-window tests for the prepared external-checkpoint protocol model."""
+from dataclasses import replace
+
 import pytest
 
 from research_prototypes.checkpoint_transaction import (
@@ -256,4 +258,19 @@ def test_partition_after_commit_does_not_cause_duplicate_operation():
         prepare(
             durable_commit, target, target, "op-partition-commit",
             expected_revision=durable_commit.revision,
+        )
+
+
+def test_recovery_rejects_pending_intent_detached_from_committed_anchor():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-anchor-drift", expected_revision=0)
+    corrupted_anchor = replace(prepared, committed=checkpoint_for(target))
+
+    with pytest.raises(StaleRecoveryError, match="prepared base does not match"):
+        apply_pending_ledger(corrupted_anchor, base)
+
+    with pytest.raises(StaleRecoveryError, match="prepared base does not match"):
+        finalize(
+            corrupted_anchor, target,
+            expected_revision=corrupted_anchor.revision,
         )
