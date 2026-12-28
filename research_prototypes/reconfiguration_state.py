@@ -128,7 +128,11 @@ class ReconfigurationState:
             raise ReconfigurationError("abort requires committed JOINT state")
         self._require_pending()
         self._validate_certificate(certificate, action="abort")
-        # Keep the epoch high-water mark: an aborted epoch is never reused.
+        # Re-enter old membership under the consumed epoch; never un-fence old leaders.
+        old = self._active
+        new = self._target
+        assert new is not None
+        self._active = Configuration(old.config_id, new.epoch, old.members, old.quorum)
         self._target = None
         self._transition_id = None
         self._phase = Phase.STABLE
@@ -160,10 +164,19 @@ class ReconfigurationState:
         )
 
     @classmethod
-    def recover(cls, snapshot: ReconfigurationSnapshot) -> ReconfigurationState:
-        """Restore the exact phase; reject malformed or rollback-shaped snapshots."""
+    def recover(
+        cls,
+        snapshot: ReconfigurationSnapshot,
+        *,
+        trusted_snapshot: ReconfigurationSnapshot,
+    ) -> ReconfigurationState:
+        """Restore only the exact state committed by an external trusted anchor."""
         if not isinstance(snapshot, ReconfigurationSnapshot):
             raise TypeError("snapshot must be a ReconfigurationSnapshot")
+        if not isinstance(trusted_snapshot, ReconfigurationSnapshot):
+            raise TypeError("trusted_snapshot must be a ReconfigurationSnapshot")
+        if snapshot != trusted_snapshot:
+            raise ReconfigurationError("snapshot does not match external trusted anchor")
         if not isinstance(snapshot.phase, Phase):
             raise ReconfigurationError("invalid phase")
         if not isinstance(snapshot.active, Configuration):
@@ -174,9 +187,7 @@ class ReconfigurationState:
             if snapshot.target is not None or snapshot.transition_id is not None:
                 raise ReconfigurationError("stable snapshot cannot retain pending transition")
             if snapshot.highest_epoch != snapshot.active.epoch:
-                # An aborted transition may leave a higher epoch high-water mark.
-                if snapshot.highest_epoch <= snapshot.active.epoch:
-                    raise ReconfigurationError("invalid stable epoch high-water mark")
+                raise ReconfigurationError("stable active epoch must equal epoch high-water mark")
         else:
             if not isinstance(snapshot.target, Configuration):
                 raise ReconfigurationError("joint snapshot requires target configuration")
