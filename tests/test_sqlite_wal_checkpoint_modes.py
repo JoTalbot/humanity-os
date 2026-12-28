@@ -1,7 +1,8 @@
 """Deterministic regression coverage for WAL checkpoint-mode semantics."""
 from __future__ import annotations
-import pytest
 import sqlite3
+
+import pytest
 
 def _database_with_pinned_reader(path):
     writer = sqlite3.connect(path, timeout=0)
