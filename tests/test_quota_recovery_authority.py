@@ -570,3 +570,74 @@ def test_external_checkpoint_record_is_validated_before_activation():
         )
     assert registry.active_epoch == 4
     assert registry._receipts == {}
+
+
+def test_external_checkpoint_gate_holds_quorum_lock_through_activation_commit(
+    monkeypatch,
+):
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    registry = _registry(authority)
+    comparison_started = Event()
+    allow_commit = Event()
+    competing_advance_done = Event()
+    outcomes = []
+
+    original_compare = compare_anchor_to_witness
+
+    def paused_compare(anchor, witness):
+        result = original_compare(anchor, witness)
+        comparison_started.set()
+        assert allow_commit.wait(timeout=5), "external checkpoint gate was not released"
+        return result
+
+    monkeypatch.setattr(
+        "research_prototypes.quota_recovery_authority.compare_anchor_to_witness",
+        paused_compare,
+    )
+
+    def activate():
+        try:
+            outcomes.append(
+                (
+                    "activated",
+                    registry.activate_with_external_checkpoint(
+                        certificate, authority, _external_head(certificate)
+                    ),
+                )
+            )
+        except Exception as exc:  # surfaced in the parent assertion below
+            outcomes.append(("activation_error", exc))
+
+    def compete():
+        try:
+            authority.authorize(
+                replace(
+                    _intent(),
+                    transition_id="external-gate-competing-advance",
+                    new_configuration_digest="d" * 64,
+                )
+            )
+        finally:
+            competing_advance_done.set()
+
+    activation_thread = Thread(target=activate)
+    activation_thread.start()
+    assert comparison_started.wait(timeout=5), (
+        "external checkpoint comparison was not reached"
+    )
+
+    competing_thread = Thread(target=compete)
+    competing_thread.start()
+    assert not competing_advance_done.wait(timeout=0.05), (
+        "competing authorization passed the external-check/activation critical section"
+    )
+
+    allow_commit.set()
+    activation_thread.join(timeout=5)
+    competing_thread.join(timeout=5)
+    assert not activation_thread.is_alive()
+    assert not competing_thread.is_alive()
+    assert outcomes == [("activated", 5)]
+    assert registry.active_epoch == 5
+    assert competing_advance_done.is_set()
