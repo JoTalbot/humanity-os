@@ -1,10 +1,6 @@
 """Crash-window tests for the prepared external-checkpoint protocol model."""
 import pytest
 
-from research_prototypes.durable_vote_ledger import (
-    DurableVoteLedger,
-    StaleRecoveryError,
-)
 from research_prototypes.checkpoint_transaction import (
     AnchorUnavailableError,
     ExternalAnchor,
@@ -16,6 +12,10 @@ from research_prototypes.checkpoint_transaction import (
     prepare,
     recover_pending,
     resolve_operation,
+)
+from research_prototypes.durable_vote_ledger import (
+    DurableVoteLedger,
+    StaleRecoveryError,
 )
 
 
