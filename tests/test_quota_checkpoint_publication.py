@@ -110,7 +110,7 @@ def test_finalized_anchor_requires_local_checkpoint_and_matching_receipt():
 
 
 def test_anchor_advanced_without_local_checkpoint_fails_closed():
-    committed = Anchor(10, "a" * 64, "b" * 64, 1)
+    committed = Anchor(10, "a" * 64, "b" * 64, 1, checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"))
     plan = plan_checkpoint_publication(
         anchor=committed, candidate=None, pending=INTENT,
         anchor_operation_id="publish-10",
@@ -119,7 +119,7 @@ def test_anchor_advanced_without_local_checkpoint_fails_closed():
 
 
 def test_anchor_advanced_with_unvalidated_checkpoint_fails_closed():
-    committed = Anchor(10, "a" * 64, "b" * 64, 1)
+    committed = Anchor(10, "a" * 64, "b" * 64, 1, checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"))
     candidate = replace(CANDIDATE, page_validated=False)
     plan = plan_checkpoint_publication(
         anchor=committed, candidate=candidate, pending=INTENT,
@@ -129,7 +129,7 @@ def test_anchor_advanced_with_unvalidated_checkpoint_fails_closed():
 
 
 def test_anchor_advanced_with_forked_local_prefix_fails_closed():
-    committed = Anchor(10, "a" * 64, "b" * 64, 1)
+    committed = Anchor(10, "a" * 64, "b" * 64, 1, checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"))
     candidate = replace(CANDIDATE, prefix_digest="f" * 64)
     plan = plan_checkpoint_publication(
         anchor=committed, candidate=candidate, pending=INTENT,
@@ -234,7 +234,7 @@ def test_prepared_intent_binds_cursor_and_source_snapshot(field, value):
     ],
 )
 def test_finalized_anchor_rejects_cursor_or_snapshot_substitution(field, value):
-    committed = Anchor(10, "a" * 64, "b" * 64, 1)
+    committed = Anchor(10, "a" * 64, "b" * 64, 1, checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"))
     candidate = replace(CANDIDATE, **{field: value})
     plan = plan_checkpoint_publication(
         anchor=committed,
