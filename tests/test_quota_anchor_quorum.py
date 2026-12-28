@@ -4,6 +4,7 @@ import pytest
 
 from research_prototypes.quota_anchor_quorum import (
     AnchorSnapshot,
+    OperationConflict,
     QuorumAnchor,
     QuorumUnavailable,
 )
@@ -226,7 +227,7 @@ def test_operation_id_conflict_on_minority_does_not_block_another_majority():
 
     assert committed.snapshot == AnchorSnapshot(11, "b" * 64, 1)
     assert cluster.read_committed().snapshot == committed.snapshot
-    with pytest.raises(QuorumUnavailable):
+    with pytest.raises(OperationConflict):
         cluster.advance(
             operation_id="same-id",
             expected=GENESIS,
