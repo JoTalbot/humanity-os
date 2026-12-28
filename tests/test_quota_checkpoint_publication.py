@@ -256,6 +256,43 @@ def test_finalized_anchor_binds_cursor_and_snapshot_metadata_digest():
     assert plan.action == "fail_closed_anchor_conflict"
 
 
+
+def test_old_backup_without_checkpoint_cannot_restart_from_advanced_anchor():
+    committed = Anchor(
+        10, "a" * 64, "b" * 64, 1,
+        checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"),
+    )
+    plan = plan_checkpoint_publication(anchor=committed, candidate=None, pending=None)
+    assert plan.action == "fail_closed_anchor_without_checkpoint"
+
+
+def test_old_backup_checkpoint_behind_trusted_anchor_fails_closed():
+    committed = Anchor(
+        20, "c" * 64, "d" * 64, 2,
+        checkpoint_metadata_digest("cursor-20", "sqlite-snapshot-2"),
+    )
+    plan = plan_checkpoint_publication(anchor=committed, candidate=CANDIDATE, pending=None)
+    assert plan.action == "fail_closed_stale_candidate"
+
+
+def test_completed_checkpoint_matching_anchor_can_resume_without_intent():
+    committed = Anchor(
+        10, "a" * 64, "b" * 64, 1,
+        checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"),
+    )
+    plan = plan_checkpoint_publication(anchor=committed, candidate=CANDIDATE, pending=None)
+    assert plan.action == "verify_next_page"
+
+
+def test_same_sequence_checkpoint_with_wrong_metadata_fails_closed():
+    committed = Anchor(
+        10, "a" * 64, "b" * 64, 1,
+        checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"),
+    )
+    substituted = replace(CANDIDATE, cursor="cursor-from-old-backup")
+    plan = plan_checkpoint_publication(anchor=committed, candidate=substituted, pending=None)
+    assert plan.action == "fail_closed_local_anchor_conflict"
+
 def test_checkpoint_metadata_digest_is_domain_separated_and_unambiguous():
     assert checkpoint_metadata_digest("ab", "c") != checkpoint_metadata_digest(
         "a", "bc"
