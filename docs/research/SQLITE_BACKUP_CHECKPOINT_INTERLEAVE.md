@@ -1,0 +1,66 @@
+# SQLite online-backup and WAL-checkpoint interleaving
+
+**Status:** research-only deterministic probe; no production behavior change.  
+**Owner:** Agent 5  
+**Date:** 2026-12-28
+
+## Question
+
+Can a WAL writer commit and a separate `PASSIVE` checkpoint run from an online-backup progress callback without producing an inconsistent backup? Does the backup progress sequence expose a restart/rebase after the source changes?
+
+This complements the existing backup/writer interleave probe: that probe verifies a coherent snapshot when a writer commits during `Connection.backup()`, but it does not explicitly run a checkpoint between backup steps. It also complements the WAL reader/checkpoint probes, which do not include the online-backup API.
+
+## Method
+
+`benchmarks/probe_sqlite_backup_checkpoint_interleave.py` creates a disposable WAL database with:
+
+- a batch marker containing the expected row count;
+- a generation watermark;
+- records linked to each batch by a foreign key.
+
+The online backup copies a bounded number of pages per step. On the first progress callback, a second connection commits a complete writer batch and advances the generation watermark in the same transaction. A third connection immediately runs `PRAGMA wal_checkpoint(PASSIVE)`. The backup then continues.
+
+The resulting destination is checked using `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, marker-to-row counts, and generation-to-batch parity. The final source and backup row counts must agree. Callback page-count/remaining observations are retained to detect a progress restart/rebase signal after the source write.
+
+Run:
+
+```sh
+python benchmarks/probe_sqlite_backup_checkpoint_interleave.py --pages-per-step 1
+pytest -q tests/test_sqlite_backup_checkpoint_interleave.py
+```
+
+## Local observation
+
+Environment: Python 3.13.5, SQLite 3.46.1, local temporary filesystem. With 240 seed rows, a 24-row writer batch, 512-byte payloads, and both one-page and eight-page backup steps:
+
+- the writer committed during backup and the passive checkpoint returned `(busy=0, log_frames=9, checkpointed_frames=9)`;
+- backup progress exposed a rebase/restart signal as the source page count grew from 40 to 43;
+- the destination contained all 264 rows, matching the final source, with generation/batch parity, `integrity_check=ok`, and zero foreign-key errors;
+- the WAL file still occupied 37,112 bytes after the passive checkpoint, illustrating why allocation size is not a direct measure of remaining checkpoint work.
+
+The focused pytest module passed all 6 cases locally. Ruff was not available in the connector runtime, so no local Ruff result is claimed. These are small synthetic observations, not performance conclusions.
+
+## Interpretation
+
+The experiment exercises three concurrent SQLite roles in one process: online backup, a writer, and a passive checkpointer. A successful result means the final backup remained internally coherent under this deterministic interleave and that the passive checkpoint call returned a non-busy result. The page-count/remaining trace can show whether backup work was restarted or rebased after the source changed.
+
+`PASSIVE` is intentionally used: it attempts checkpoint progress without waiting for readers or writers. Its `(busy, log_frames, checkpointed_frames)` tuple must be interpreted as progress evidence; WAL file size alone is not a reliable measure of remaining checkpoint work. This probe does not infer that every WAL frame must be checkpointed during backup.
+
+## Limits
+
+- Synthetic schema and local temporary filesystem only; no production `KnowledgeStore` instance is exercised.
+- One writer commit and one passive checkpoint are injected. This is not a sustained-write or starvation benchmark.
+- The test does not characterize FULL, RESTART, or TRUNCATE checkpoint blocking; those modes have different waiting semantics and require separate bounded-time experiments.
+- It does not establish power-loss, OS-crash, storage-cache, network-filesystem, multi-host, or cross-platform durability.
+- The backup's internal restart/rebase behavior is SQLite implementation behavior, not an application-level consistency defect by itself.
+- No SQLite pragmas, application transaction boundaries, backup defaults, or production code are changed.
+
+## Decision
+
+Keep production backup and checkpoint policy unchanged. Treat this as mechanism-level evidence only. A production decision requires repeated size-scaled runs, sustained writer rates, concurrent reader snapshots, all checkpoint modes, actual store-schema verification, and measurements on the supported deployment filesystem.
+
+## References
+
+- SQLite WAL and checkpoint behavior: https://www.sqlite.org/wal.html
+- SQLite Online Backup API: https://www.sqlite.org/backup.html
+- SQLite backup locking and step semantics: https://www.sqlite.org/c3ref/backup_finish.html
