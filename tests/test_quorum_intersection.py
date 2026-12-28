@@ -37,6 +37,17 @@ def test_quorum_threshold_preserves_one_honest_intersection(nodes, faults, quoru
     assert minimum_honest_intersection(nodes, quorum, faults) >= 1
 
 
+def test_state_erasing_recovery_consumes_intersection_budget():
+    # A recovered correct signer may have forgotten its earlier vote while
+    # retaining the identity/key; count it with Byzantine signers for this
+    # conservative non-equivocation intersection check.
+    assert minimum_honest_intersection(7, 5, 2, recovery_budget=1) == 0
+    assert minimum_quorum_for_honest_intersection(
+        7, 2, recovery_budget=1
+    ) == 6
+    assert minimum_honest_intersection(7, 6, 2, recovery_budget=1) == 2
+
+
 def test_crash_availability_and_intersection_are_separate_properties():
     analysis = analyze_quorum(
         ("a", "b", "c", "d", "e"),
@@ -49,7 +60,7 @@ def test_crash_availability_and_intersection_are_separate_properties():
     assert analysis.liveness_margin == 0
     assert analysis.minimum_intersection == 1
     assert analysis.minimum_honest_intersection == 0
-    assert not analysis.intersection_survives_byzantine_budget
+    assert not analysis.intersection_survives_fault_budget
 
 
 def test_four_of_five_can_preserve_honest_intersection_but_tolerates_one_crash():
@@ -62,7 +73,7 @@ def test_four_of_five_can_preserve_honest_intersection_but_tolerates_one_crash()
     assert analysis.can_form_quorum
     assert analysis.crash_tolerance == 1
     assert analysis.minimum_honest_intersection == 2
-    assert analysis.intersection_survives_byzantine_budget
+    assert analysis.intersection_survives_fault_budget
 
 
 @pytest.mark.parametrize(
@@ -75,6 +86,7 @@ def test_four_of_five_can_preserve_honest_intersection_but_tolerates_one_crash()
         lambda: minimum_quorum_intersection(5, 6),
         lambda: minimum_honest_intersection(5, 3, True),
         lambda: minimum_quorum_for_honest_intersection(5, 5),
+        lambda: minimum_quorum_for_honest_intersection(7, 2, 5),
         lambda: analyze_quorum(("a", "a"), 1),
         lambda: analyze_quorum(("a", "b"), 1, unavailable=("c",)),
         lambda: analyze_quorum(("a", "b"), True),
