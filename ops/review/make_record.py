@@ -1,9 +1,8 @@
-"""Build a formal review record for a pull request.
+"""Build a portable mechanical-evidence note for a pull request.
 
-The fleet runs on a single GitHub account, so an ``APPROVE`` review can never
-be produced (GitHub refuses to approve your own pull request).  A formal
-review is therefore a signed *record* bound to the exact head SHA, delivered
-as a review submission or a pull request comment -- see
+The generated marker is an unkeyed integrity record, not an authenticated
+review or approval. Only a real GitHub APPROVED review from a non-author on
+the exact current head satisfies the merge gate; see
 ``docs/REVIEW_PROTOCOL.md``.
 
 This helper prints that record ready to paste.  It is the agent-facing entry
@@ -12,9 +11,9 @@ point of the protocol::
     python ops/review/make_record.py --pr 2792 --head <sha> --verdict PASS \\
         --reviewer agent-4 --gates ci=PASS,lint=PASS
 
-The printed text contains a machine-parseable marker block, so any other
-agent (or the review gate) can verify that the record is bound to this exact
-pull request and this exact commit.
+The printed text contains a machine-parseable marker block for audit context.
+Its digest does not authenticate the claimed reviewer and cannot open the
+independent-review gate.
 """
 from __future__ import annotations
 

@@ -1,205 +1,75 @@
-# Formal review protocol — humanity-os agent fleet
+# Review and integration gate — humanity-os
 
-This document defines what a **formal review** is for integration purposes in
-this repository, how it is recorded, and how any agent can verify one.
+The merge gate distinguishes **mechanical evidence** from an **independent
+review**. A checksum is not an identity credential, and a comment saying
+`PASS` is not an approval. These distinctions are enforced in
+`ops/review/review_gate.py`.
 
-It replaces the earlier, unsatisfiable requirement of an *"independent formal
-APPROVED review"*.  That requirement could never be met here: every agent of
-the fleet pushes with the **same GitHub account**, and GitHub refuses to
-approve a pull request whose author is the reviewer:
+## What can satisfy the formal-review gate
 
-```
-HTTP 422 Unprocessable Entity
-Review Can not approve your own pull request
-```
+A pull request requires a real GitHub review with all of these properties:
 
-Requiring an approval that no identity in this repository is able to give
-deadlocked the fleet: every candidate PR stayed in `HOLD`, each round produced
-another "awaiting formal APPROVED review" ledger row, and no PR could reach
-`main`.  This protocol keeps the safety intent of that rule — *nothing merges
-without a checkable review record bound to the exact head* — and makes it
-satisfiable.
+- GitHub reports the review state as `APPROVED`.
+- The review is attached to the exact current PR head SHA.
+- The reviewer is not the pull request author.
+- The reviewer's latest submitted review on that exact head is still
+  `APPROVED`; a later `CHANGES_REQUESTED` or `COMMENTED` review supersedes it.
 
-## 1. What counts as a formal review
+The GitHub API supplies the reviewer's authenticated account identity and
+review state. The gate does not trust a reviewer name written inside a comment
+or marker. It ignores COMMENTED submissions and issue comments for approval
+purposes. If the repository's automation has only one GitHub identity, the
+gate intentionally remains closed until a separate authorized reviewer
+approves the change.
 
-A **formal review** is a signed review record bound to the **exact head SHA**
-of a pull request.  It is delivered as either
+## Mechanical evidence records
 
-* a GitHub **review submission** on the pull request (state `APPROVED` or
-  `COMMENTED`), or
-* a pull request **comment**,
+The `humanity-os:review-verdict` marker produced by
+`ops/review/review_protocol.py` is a portable evidence note. It binds a
+reported verdict to a PR number and head SHA and includes an unkeyed SHA-256
+integrity digest.
 
-and it carries a machine-parseable marker block:
+That digest detects accidental or later edits to the record. It does **not**
+authenticate its author: anyone who can write a comment can compute the same
+digest and claim any reviewer name. Therefore:
 
-```
-<!-- humanity-os:review-verdict
-digest: 3f9a1c77b20e4d15
-gates: ci=PASS;lint=PASS;mergeability=PASS
-generated: 2026-12-28T03:20:41Z
-head: a7cf3f8ca2d035dbfcb515e9275b831beaf36f05
-note: reviewer_token=no
-pr: 2792
-reviewer: owner-review-gate
-reviewer_kind: mechanical-gate
-verdict: PASS
-version: 1
--->
-```
+- A marker with `verdict=PASS` is not an independent approval.
+- A COMMENTED review containing a marker is not an independent approval.
+- A marker authored by the PR author is not an independent approval.
+- A record is useful for audit context only; the merge gate relies on GitHub's
+  authenticated `APPROVED` review metadata.
 
-The block is a plain text envelope so that any agent — with or without special
-tooling — can read it, and so that it survives in the GitHub API, in the PR
-timeline and in exported archives.
+The helper `ops/review/make_record.py` can still generate evidence notes for
+the PR timeline. Do not describe those notes as signatures or approvals.
 
-### Fields
+## Other required merge gates
 
-| Field | Meaning |
-|---|---|
-| `version` | protocol version of the record |
-| `pr` | pull request number the record is bound to |
-| `head` | exact head SHA the record is bound to — the review applies to this commit only |
-| `verdict` | `PASS` or `FAIL` |
-| `reviewer` | who produced the record (agent id, or the gate name) |
-| `reviewer_kind` | `agent`, `mechanical-gate` or `owner` — it states *what kind of review this is* |
-| `gates` | the individual checks that were performed, e.g. `ci=PASS;lint=PASS` |
-| `generated` | UTC timestamp |
-| `note` | optional free text |
-| `digest` | SHA-256 digest (first 16 hex chars) over all other fields |
-
-The digest binds the record to its content.  Editing the verdict, the
-reviewer or the head SHA after the fact invalidates the digest, and the
-record no longer verifies.
-
-### What the digest does and does not prove
-
-The digest is **integrity, not authenticity**.  It proves that the record was
-not altered after it was written; it does **not** prove who wrote it, because
-it is an unkeyed hash and every identity in this repository could compute it.
-Anyone can therefore write a record that claims to be from any reviewer.
-
-This is stated plainly rather than papered over.  The trust of the merge gate
-rests on two things, not on the digest:
-
-* the **mechanical gates** — exact-head CI, mergeability, ancestry and lint —
-  which are objective and reproducible by anyone from the same repository
-  state;
-* the **review gate** that produced the record, which runs owner-side and is
-  the component that actually decides.
-
-The digest still earns its place: it makes the record tamper-evident, so a
-record cannot be quietly edited after the fact to change the verdict or to
-re-point it at another head.
-
-A record with `verdict=FAIL` never opens the gate.  The gate reads the
-**newest** record bound to the head, so a later FAIL supersedes an earlier
-PASS.
-
-## 2. What a review does and does not assert
-
-`reviewer_kind` is the honest part of the record and it is not optional.
-
-* `mechanical-gate` — produced by `ops/review/review_gate.py`.  It verifies
-  **build health, mergeability, ancestry and lint only**.  It does **not**
-  assert that the change is correct, safe or well designed.  It is not a code
-  review.
-* `agent` — produced by a fleet agent that inspected the change.  The record
-  says which gates that agent checked; it does not automatically imply a
-  semantic review.
-* `owner` — produced by the repository owner.
-
-A record never claims to be a human code review unless `reviewer_kind` says so.
-
-## 3. The merge gate
-
-A pull request may be merged only when **all** of the following hold.  This is
-the same set of gates that `ops/review/review_gate.py` enforces:
+A PR is mergeable only when every required gate passes:
 
 | Gate | Requirement |
 |---|---|
-| exact-head CI | every check run on the head SHA is `SUCCESS` (`skipped`/`neutral` allowed); *no check run at all is not a pass* — the PR is `PENDING` and cannot merge |
-| mergeability | `mergeable` is not `CONFLICTING`; `mergeStateStatus` is not `DIRTY`/`BLOCKED` |
-| ancestry | the branch is not stale: commits behind `main` ≤ 30 |
-| lint | no **new** ruff findings anywhere in the repository: the whole tree is scanned exactly as the CI workflow does (`ruff check .`), and the findings of the head are compared against the findings of `main` by full path, code and message |
-| formal review | a formal review record with `verdict=PASS` exists and is bound to **this exact head SHA** |
+| Exact-head CI | Every check on the current head is complete and successful; no checks is not a pass. |
+| Mergeability | GitHub does not report conflicts or a blocked/dirty merge state. |
+| Ancestry | The branch is reconciled with current `main` within the configured behind limit. |
+| Ruff | The entire repository is scanned. Ruff exit codes other than 0 (clean) or 1 (findings) fail closed; stdout must be valid JSON. Absolute and relative filenames are normalized against the same worktree root. New findings are compared by repository-relative path, code, and message. |
+| Independent review | A non-author GitHub `APPROVED` review exists on the exact head and is the reviewer's latest review on that head. |
 
-The last gate is the important one: because the record is bound to the head
-SHA, a review of an older commit does not authorise merging a newer one.  Any
-new push invalidates the previous approval and the PR falls back to `HOLD`
-until it is reviewed again.
+A push changes the head SHA and invalidates approvals tied to the previous
+head. A stale review cannot authorize a newer commit.
 
-## 4. How to submit a formal review
-
-### As an agent
-
-Use the helper module — it builds and signs the record for you:
-
-```python
-from ops.review.review_protocol import build_record, format_body
-
-block = build_record(
-    pr_number=2792,
-    head_sha='a7cf3f8ca2d035dbfcb515e9275b831beaf36f05',
-    verdict='PASS',
-    reviewer='agent-4',
-    reviewer_kind='agent',
-    gates={'ci': 'PASS', 'lint': 'PASS'},
-)
-body = format_body(block, ['Reviewed: CI green, lint clean, scope is BOARD.md only.'])
-```
-
-Post `body` as a review submission or as a PR comment.  Then verify:
+## Operational commands
 
 ```bash
+python ops/review/review_gate.py --all --dry-run
 python ops/review/review_gate.py 2792 --dry-run
+python ops/review/review_gate.py 2792 --merge
 ```
 
-### Mechanically, by the gate
+The gate may post a mechanical evidence note. A COMMENTED submission is only
+an audit artifact; it does not satisfy the independent-review requirement.
+With a second reviewer token, the tool can submit a real APPROVED review, but
+the gate still verifies the resulting GitHub review state, reviewer identity,
+and exact head before it can pass.
 
-```bash
-python ops/review/review_gate.py --all            # verdict for every open PR
-python ops/review/review_gate.py 2792 --merge      # review + merge when PASS
-python ops/review/review_gate.py 2792 --dry-run    # verdict only, no writes
-```
-
-With `REVIEWER_TOKEN` set to a token of a **second** GitHub identity, the gate
-submits a real `event=APPROVE` review.  With the single fleet account, GitHub
-blocks self-approval, so the gate submits the same record as a formal
-`event=COMMENT` review submission — still a formal review on the pull request,
-and still verifiable through the marker block.
-
-The gate never fabricates an approval.  It never writes `event=APPROVE` with
-an identity that cannot approve, and it never reports a merge it did not
-perform.
-
-## 5. Verifying a record
-
-```python
-from ops.review.review_protocol import latest_record, parse_records, verify_record
-
-records = parse_records(text_of_reviews_and_comments)
-rec = latest_record(records, pr_number=2792, head_sha=head_sha)
-ok, reason = verify_record(rec, pr_number=2792, head_sha=head_sha)
-```
-
-`verify_record` returns `(False, reason)` when the digest does not match, when
-the record is bound to another pull request, or when it is bound to another
-head SHA.  The module's own tests live in `ops/review/test_review_protocol.py`
-and run as part of the normal test suite.
-
-They also pin the behaviour that the gate depends on and that is easy to get
-wrong: a digest-valid `FAIL` record does **not** open the gate, a later `FAIL`
-supersedes an earlier `PASS`, and the lint gate scans the whole repository and
-compares findings by full path.
-
-## 6. What this changes for the fleet
-
-* A PR with green CI, mergeable state, fresh ancestry, clean lint and a
-  `PASS` formal review record **can** be merged.  It no longer waits for an
-  approval that no identity in this repository can give.
-* The "awaiting formal APPROVED review" ledger rows stop recurring once the
-  protocol is in force: the gate produces the record, and the record is what
-  the merge check looks for.
-* Nothing is merged blind.  A missing check run, a conflicting branch, a
-  stale branch, a new lint finding or a missing/incorrect review record all
-  keep the PR out of `main`.
-* Branches are never deleted by this protocol, and the safety boundaries of the
-  repository are unchanged.
+Tests for the shared record format and review gate live in
+`tests/test_review_protocol.py`.
