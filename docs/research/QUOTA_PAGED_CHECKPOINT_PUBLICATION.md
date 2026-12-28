@@ -35,6 +35,7 @@ if the candidate does not extend the exact trusted anchor prefix.
 | After prepare intent, before anchor CAS | Checkpoint and intent durable | Previous anchor | Retry CAS with the same operation ID and expected anchor |
 | Anchor CAS committed, response lost | Checkpoint and intent durable | Target anchor + receipt | Verify exact target and receipt; complete idempotently |
 | Anchor advanced but local checkpoint absent/rolled back | Missing or stale local checkpoint | Target anchor | Fail closed; restore/replay from a trusted source |
+| Local database restored from a backup older than the external anchor | Missing or earlier checkpoint, with no pending intent | Advanced trusted anchor | Fail closed; do not restart paging from the restored cursor or republish from the backup |
 | Anchor advanced but local semantic digest differs | Conflicting local state | Target anchor | Fail closed; do not rewrite or silently repair the trusted tuple |
 
 ## Invariants
@@ -53,7 +54,11 @@ if the candidate does not extend the exact trusted anchor prefix.
 - A finalized anchor is accepted only with a matching operation receipt and
   exact local checkpoint tuple.
 - An anchor ahead of the durable local checkpoint, a forked prefix, missing
-  receipt, or semantic digest mismatch fails closed.
+  receipt, or semantic digest mismatch fails closed. A missing checkpoint at a
+  non-genesis anchor, or a restored checkpoint behind that anchor after intent
+  cleanup, is classified as a likely backup rollback rather than a fresh start.
+  A checkpoint at the anchor sequence may resume only when chain, semantic,
+  cursor, and snapshot metadata all match the trusted anchor.
 - A page replay or retry must be idempotent; duplicate delivery cannot advance
   the cursor twice or change the semantic result.
 
