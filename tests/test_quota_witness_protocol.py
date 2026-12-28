@@ -365,3 +365,50 @@ def test_snapshot_restore_cannot_detect_replacement_with_valid_older_snapshot():
     restored = restore_ledger(older_snapshot)
     assert restored.current == _GENESIS
     assert restored.operations == {}
+
+def _two_operation_ledger_with_increasing_epochs():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=8)
+    assert advance_witness(
+        ledger,
+        _operation(fencing_epoch=7),
+        quorum_available=True,
+        receipt_authenticated=True,
+    ) == "witness_advanced"
+    second = _operation(
+        operation_id="op-2",
+        expected=_TARGET,
+        target=WitnessRecord(6, 2, "b" * 64, "receipt-2"),
+        receipt_id="receipt-2",
+        fencing_epoch=8,
+    )
+    assert advance_witness(
+        ledger, second, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    return ledger
+
+
+def test_restore_rejects_decreasing_fencing_epoch_in_linked_history():
+    snapshot = snapshot_ledger(_two_operation_ledger_with_increasing_epochs())
+    snapshot["operations"]["op-2"]["fencing_epoch"] = 6
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        restore_ledger(snapshot)
+
+
+def test_snapshot_export_rejects_decreasing_fencing_epoch_in_linked_history():
+    ledger = _two_operation_ledger_with_increasing_epochs()
+    expected, target, receipt_id, _ = ledger.operations["op-2"]
+    ledger.operations["op-2"] = (expected, target, receipt_id, 6)
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        snapshot_ledger(ledger)
+
+
+def test_restore_accepts_equal_or_increasing_fencing_epoch_history():
+    snapshot = snapshot_ledger(_two_operation_ledger_with_increasing_epochs())
+    restored = restore_ledger(json.loads(json.dumps(snapshot)))
+
+    assert restored.current == WitnessRecord(6, 2, "b" * 64, "receipt-2")
+    assert restored.operations["op-1"][3] == 7
+    assert restored.operations["op-2"][3] == 8
+
