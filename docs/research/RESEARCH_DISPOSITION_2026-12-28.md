@@ -43,6 +43,7 @@ belongs to a subsystem the product does not have yet.
 | `SQLITE_BACKUP_WAL_CONCURRENCY` | close | The product publishes through the SQLite online backup API (`source.backup(target)`) and never copies the raw `.db` file, so the finding that a live-WAL backup must not copy the main file is already satisfied. |
 | `SQLITE_BACKUP_SOURCE_PATH_IDENTITY` | close | The note's own decision is to keep production behaviour unchanged; a descriptor-relative mitigation needs a separate portability and WAL-sidecar design review. The product opens the source through its normal connection factory and claims no pathname identity. |
 | `SQLITE_BACKUP_CALLBACK_ABORT` | close | Research-only by its own safety boundary. The product copies with the default single step, so the restart behaviour the probe describes cannot arise there. |
+| `SQLITE_BACKUP_CONCURRENT_WRITES` | close | A duplicate of `SQLITE_ONLINE_BACKUP_WRITER_CHURN`: the progress callback of the online backup is not monotonic under concurrent writes, the completed backup is a consistent snapshot, and the risk is liveness rather than integrity. The note is in `main`, because the production queue merged #2995 before this record was written; it is kept as a duplicate and the branch is preserved. |
 | `SQLITE_ONLINE_BACKUP_WRITER_CHURN` | close | The finding is a liveness risk for chunked backups. The product copies in one step, which holds the read transaction for the whole copy and cannot be restarted by a concurrent writer. |
 | `SQLITE_BACKUP_ATOMIC_PUBLICATION` | close | The publication prototype stays a prototype. The note's coordination requirement for long-lived readers is already a precondition of the product's restore path, which requires the application to be stopped first. |
 | `SQLITE_BACKUP_CRASH_BOUNDARIES` | close | Research-only by its own safety boundary; its staging and no-overwrite invariants are already what the product's restore implements. |
@@ -66,6 +67,7 @@ belongs to a subsystem the product does not have yet.
 | `SQLITE_WAL_SNAPSHOT_UPGRADE` | close | The read-modify-write paths of the product (`update`, `delete`, `create_decision`) open their write transaction with `BEGIN IMMEDIATE`, and the remaining write paths write before they read, so a stale read-to-write upgrade is not reachable. The note itself states that it does not justify changing application transaction modes. |
 | `SQLITE_WAL_TRANSACTION_BOUNDARIES` | close | A static survey of transaction boundaries; it produced no defect and changes no mode. |
 | `SQLITE_WAL_RECOVERY_PROBE` | close | Research-only; the product keeps relying on its durable checkpoint tuple and its external-authority protocol. |
+| `SQLITE_BUSY_ADMISSION_RETRY` | close | The prototype bounds a retry around `BEGIN IMMEDIATE` and classifies only the exact `SQLITE_BUSY` result as retryable, which is the right shape, but the note requires caller-specific metrics, cancellation semantics, transaction-level integration tests and an explicit idempotency and revalidation review before adoption. That is a per-caller contract, so the prototype is not wired into the connection factories. |
 
 ### Upload spool
 
@@ -96,7 +98,7 @@ belongs to a subsystem the product does not have yet.
 
 | Pull request | Decision | Reason |
 |---|---|---|
-| #2995 — SQLite backup restarts under concurrent writes | close | The question is already answered by the merged `SQLITE_ONLINE_BACKUP_WRITER_CHURN.md`, and the product copies in one step, so the probe cannot change product behaviour. The branch is preserved. |
+| #2995 — SQLite backup restarts under concurrent writes | close | The question is already answered by the merged `SQLITE_ONLINE_BACKUP_WRITER_CHURN.md`, and the product copies in one step, so the probe cannot change product behaviour. The production queue merged this pull request before this record was written, so the note is in `main` as a recorded duplicate; the branch is preserved. |
 | #2984 — WAL checkpoint modes under pinned readers | close | The checkpoint-mode and reader-starvation questions are already answered by the merged WAL notes listed above; the new notes add no new mechanism. The branch is preserved. |
 | #2968 — independent checkpoint rollback witness | close | `QUOTA_PAGED_CHECKPOINT_PUBLICATION.md` is already in `main`, and the remaining prototypes describe a quorum witness for an external authority the product does not have. The branch is preserved. |
 
@@ -127,7 +129,9 @@ has not been answered yet.
 ## Scope and limitations
 
 This record covers the fresh backup/WAL/checkpoint batch, the other probes of
-the same wave, and the open research pull requests. It is not a re-audit of
+the same wave, and the open research pull requests. Coverage was checked
+against `main`: every research note added to `main` up to this commit is named
+in one of the tables above. It is not a re-audit of
 the research notes that are already merged in `main`: a scan of those notes
 for an unimplemented product recommendation returns notes that state their own
 result — "no production change proposed", "keep production behaviour
