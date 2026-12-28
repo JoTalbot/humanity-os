@@ -292,9 +292,10 @@ def test_stale_witness_cannot_rejoin_by_counting_it_as_a_current_replica():
 
     # w3 missed the committed revision. The live majority remains readable,
     # but pairing one current witness with the stale replica is not a quorum.
-    assert cluster.read_committed(available=("w1", "w2")).snapshot == (
-        committed.snapshot
-    )
+    # The failed attempt may have advanced w1 alone. Neither pair now
+    # contains a majority of one exact state, so recovery stops everywhere.
+    with pytest.raises(QuorumUnavailable):
+        cluster.read_committed(available=("w1", "w2"))
     with pytest.raises(QuorumUnavailable):
         cluster.read_committed(available=("w1", "w3"))
 
