@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+
 def _database_with_pinned_reader(path):
     writer = sqlite3.connect(path, timeout=0)
     writer.execute("PRAGMA journal_mode=WAL")
@@ -23,6 +24,7 @@ def _database_with_pinned_reader(path):
     writer.commit()
     writer.execute("PRAGMA busy_timeout=0")
     return writer, reader
+
 
 @pytest.mark.parametrize("mode", ["FULL", "RESTART", "TRUNCATE"])
 def test_strong_checkpoint_modes_report_busy_with_old_reader(tmp_path, mode):
@@ -53,6 +55,7 @@ def test_passive_can_report_not_busy_while_checkpoint_is_incomplete(tmp_path):
         reader.rollback()
         reader.close()
         writer.close()
+
 
 @pytest.mark.parametrize("mode", ["PASSIVE", "FULL", "RESTART", "TRUNCATE"])
 def test_checkpoint_completes_after_reader_releases_snapshot(tmp_path, mode):
