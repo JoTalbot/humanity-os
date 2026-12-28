@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from itertools import pairwise
 
 
 def test_online_backup_restarts_after_write_from_second_connection(tmp_path):
@@ -41,7 +42,7 @@ def test_online_backup_restarts_after_write_from_second_connection(tmp_path):
         # therefore moves backwards before the operation completes.
         remaining = [item[1] for item in progress]
         assert write_committed
-        assert any(after > before for before, after in zip(remaining, remaining[1:]))
+        assert any(after > before for before, after in pairwise(remaining))
         assert progress[-1][0] == sqlite3.SQLITE_DONE
         assert progress[-1][1] == 0
 
