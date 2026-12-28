@@ -559,3 +559,14 @@ restoring the SQLite file from an older backup. Production acceptance still
 requires fault injection against the actual quorum-backed adapter, including
 commit-before-ack loss, pre-commit process death, duplicate retries, conflicting
 IDs, stale leaders, partitions, and backup/restore rollback.
+
+
+The SQLite probe also rejects malformed request identifiers, negative/bool
+revision or epoch values, and noncanonical lowercase SHA-256 digests before
+opening a write transaction. A two-connection race regression opens separate
+SQLite connections and submits competing transitions from the same expected
+predecessor; the database write lock serializes them so exactly one advances
+and the other observes a stale predecessor. This is a single-file SQLite
+serialization property under the test's local connection setup, not evidence
+of multi-host consensus, quorum intersection, or behavior under network
+partitions.
