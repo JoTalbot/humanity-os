@@ -158,15 +158,15 @@ class RecoveryQuorum:
             raise ValueError("invalid recovery witness selector")
         if len(selected) < self.quorum:
             raise ValueError("independent recovery quorum unavailable")
-        sequence = max(self._states[item][0] for item in selected) + 1
+        predecessors = {self._states[item] for item in selected}
+        if len(predecessors) != 1:
+            raise ValueError("recovery quorum predecessor mismatch")
+        predecessor_sequence, _ = next(iter(predecessors))
+        sequence = predecessor_sequence + 1
         acknowledgements = []
         for member in selected:
-            current_sequence, _ = self._states[member]
-            if current_sequence == sequence - 1:
-                self._states[member] = (sequence, digest)
-                acknowledgements.append(RecoveryAck(member, sequence, digest))
-        if len(acknowledgements) < self.quorum:
-            raise ValueError("independent recovery quorum unavailable")
+            self._states[member] = (sequence, digest)
+            acknowledgements.append(RecoveryAck(member, sequence, digest))
         certificate = RecoveryCertificate(
             self.authority_id, self.configuration_digest, sequence,
             intent, digest, tuple(acknowledgements),
