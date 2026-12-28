@@ -255,8 +255,6 @@ def test_finalized_anchor_binds_cursor_and_snapshot_metadata_digest():
     )
     assert plan.action == "fail_closed_anchor_conflict"
 
-
-
 def test_old_backup_without_checkpoint_cannot_restart_from_advanced_anchor():
     committed = Anchor(
         10, "a" * 64, "b" * 64, 1,
