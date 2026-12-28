@@ -20,9 +20,24 @@ def _backup_to_path(source: sqlite3.Connection, temporary_path: Path) -> None:
         journal_mode = destination.execute("PRAGMA journal_mode=DELETE").fetchone()
         if journal_mode is None or journal_mode[0].lower() != "delete":
             raise sqlite3.DatabaseError("backup destination did not leave WAL mode")
+    finally:
+        destination.close()
+
+
+def _validate_backup_file(path: Path) -> None:
+    with path.open("rb") as database_file:
+        header = database_file.read(16)
+    if header != b"SQLite format 3\x00":
+        raise sqlite3.DatabaseError("backup file has no valid SQLite database header")
+
+    destination = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+    try:
         integrity = destination.execute("PRAGMA integrity_check").fetchone()
         if integrity is None or integrity[0] != "ok":
             raise sqlite3.DatabaseError("backup integrity_check did not return ok")
+        journal_mode = destination.execute("PRAGMA journal_mode").fetchone()
+        if journal_mode is None or journal_mode[0].lower() != "delete":
+            raise sqlite3.DatabaseError("published backup is not standalone DELETE mode")
     finally:
         destination.close()
 
@@ -80,6 +95,7 @@ def publish_sqlite_backup(
     published = False
     try:
         _backup_to_path(source, temporary)
+        _validate_backup_file(temporary)
         if existing_mode is not None:
             os.chmod(temporary, existing_mode)
         _fsync_file(temporary)
