@@ -647,7 +647,7 @@ def test_certificate_and_acknowledgement_reject_boolean_trust_epochs():
 
 
 
-def test_restarting_quorum_model_loses_witness_state_and_does_not_validate_freshness():
+def test_restart_loses_witness_state_and_does_not_validate_freshness():
     cluster = QuorumAnchor(
         WITNESSES, authority_id="research-cluster", trust_epoch=0
     )
