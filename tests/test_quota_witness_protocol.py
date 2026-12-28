@@ -89,7 +89,7 @@ def test_quorum_recovery_retries_the_same_operation():
             "fail_closed_unregistered_fencing_epoch",
         ),
         (
-            _operation(expected=WitnessRecord(4, 0, "0" * 64, "genesis")),
+            _operation(expected=WitnessRecord(4, 0, "0" * 64, "prior-op")),
             7,
             "fail_closed_stale_predecessor",
         ),
