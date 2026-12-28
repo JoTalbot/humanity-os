@@ -64,8 +64,7 @@ def test_joint_phase_rejects_old_only_and_new_only_votes(configurations):
         state.accept_vote(epoch=old.epoch, config_id=old.config_id)
     with pytest.raises(ReconfigurationError):
         state.accept_vote(epoch=new.epoch, config_id="cfg-unrelated")
-    state.accept_vote(epoch=new.epoch, config_id=old.config_id)
-    state.accept_vote(epoch=new.epoch, config_id=new.config_id)
+    state.accept_vote(epoch=new.epoch, config_id="joint:tx-1")
 
 
 def test_finalization_is_joint_authorized_and_fences_old_epoch(configurations):
