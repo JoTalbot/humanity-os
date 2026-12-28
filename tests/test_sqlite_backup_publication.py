@@ -87,3 +87,19 @@ def test_source_and_destination_must_differ(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="source_and_destination_must_differ"):
         publish_backup(source, source)
+
+
+def test_hard_link_alias_is_rejected(tmp_path: Path) -> None:
+    source = tmp_path / "source.sqlite"
+    destination = tmp_path / "backup.sqlite"
+    _database(source, "same")
+    try:
+        os.link(source, destination)
+    except (NotImplementedError, OSError):
+        pytest.skip("hard links are unavailable on this filesystem")
+
+    with pytest.raises(ValueError, match="source_and_destination_must_differ"):
+        publish_backup(source, destination)
+
+    with sqlite3.connect(source) as connection:
+        assert connection.execute("SELECT value FROM item").fetchone() == ("same",)
