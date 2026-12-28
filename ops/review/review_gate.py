@@ -289,14 +289,24 @@ def existing_records(pr_number, head_sha):
     return records
 
 
-def gate_formal_review(pr, head_sha):
+def gate_formal_review(pr, head_sha, attempts=4, delay=3.0):
     """A formal review record bound to THIS head must exist.
 
     This is the gate that replaces the impossible "independent APPROVED
     review": it is satisfied by a signed record from any fleet identity.
+
+    The GitHub API does not necessarily list a review that was just
+    submitted, so the lookup is retried a few times.  The gate fails closed:
+    if the record cannot be read back, the PR is NOT merged.
     """
-    records = existing_records(pr['number'], head_sha)
-    rec = latest_record(records, pr['number'], head_sha)
+    rec = None
+    for attempt in range(attempts):
+        records = existing_records(pr['number'], head_sha)
+        rec = latest_record(records, pr['number'], head_sha)
+        if rec is not None:
+            break
+        if attempt + 1 < attempts:
+            time.sleep(delay)
     if rec is None:
         return 'FAIL', f'no formal review record bound to head {head_sha[:12]}'
     ok, reason = verify_record(rec, pr['number'], head_sha)
@@ -386,12 +396,30 @@ def main():
                 rc = 1
                 overall = 'FAIL'
         if overall == 'PASS' and args.require_review:
-            status, rdetail = gate_formal_review(pr, pr['head']['sha'])
-            gates['formal review'] = (status, rdetail)
-            print(f'#{n}: formal review {status} [{rdetail}]', flush=True)
-            if status != 'PASS':
-                overall = 'FAIL'
-                rc = 1
+            if args.dry_run:
+                # a dry run writes nothing, so there is no record to find yet;
+                # report what the gate would look for instead of failing.
+                rec = latest_record(existing_records(n, pr['head']['sha']),
+                                    n, pr['head']['sha'])
+                if rec is None:
+                    gates['formal review'] = (
+                        'WOULD-CREATE',
+                        ('no record for this head yet; the gate writes one on '
+                         'a real run'))
+                else:
+                    gates['formal review'] = (
+                        'PASS',
+                        (f"formal review {rec['verdict']} by "
+                         f"{rec.get('reviewer')}"))
+                print(f'#{n}: formal review {gates["formal review"][0]} '
+                      f'[{gates["formal review"][1]}]', flush=True)
+            else:
+                status, rdetail = gate_formal_review(pr, pr['head']['sha'])
+                gates['formal review'] = (status, rdetail)
+                print(f'#{n}: formal review {status} [{rdetail}]', flush=True)
+                if status != 'PASS':
+                    overall = 'FAIL'
+                    rc = 1
         if overall == 'PASS' and args.merge:
             if args.cap and merged_count >= args.cap:
                 print(f'#{n}: cap reached ({args.cap}), not merging', flush=True)
