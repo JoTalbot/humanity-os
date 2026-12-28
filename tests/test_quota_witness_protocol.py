@@ -1,7 +1,7 @@
 """Adversarial transition tests for the in-memory witness protocol model."""
 import json
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 
 import pytest
 
@@ -607,9 +607,16 @@ def test_snapshot_waits_for_transition_lock_and_captures_consistent_state():
     ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
     operation = _operation()
 
+    started = Event()
+
+    def take_snapshot():
+        started.set()
+        return snapshot_ledger(ledger)
+
     with ThreadPoolExecutor(max_workers=1) as executor:
         with ledger._transition_lock:
-            pending = executor.submit(snapshot_ledger, ledger)
+            pending = executor.submit(take_snapshot)
+            assert started.wait(timeout=2)
             assert not pending.done()
             assert advance_witness(
                 ledger,
