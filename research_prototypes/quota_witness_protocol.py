@@ -99,6 +99,10 @@ def advance_witness(
     receipt_authenticated: bool,
 ) -> str:
     """Classify/apply one serialized CAS; rejected transitions leave state intact."""
+    _validate(ledger.current)
+    if type(ledger.fencing_epoch) is not int or ledger.fencing_epoch < 0:
+        raise ValueError("invalid fencing epoch")
+    _validate_operation_history(ledger.current, ledger.operations)
     _validate(operation.expected)
     _validate(operation.target)
     if (
