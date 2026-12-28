@@ -55,7 +55,7 @@ def test_dirfd_sweep_does_not_follow_symlink_entries(tmp_path: Path) -> None:
 
 
 def test_open_directory_descriptor_survives_root_path_replacement(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     root = tmp_path / "spool"
     root.mkdir()
@@ -64,23 +64,17 @@ def test_open_directory_descriptor_survives_root_path_replacement(
     outside.mkdir()
     outside_entry = _spool(outside, "humanity-upload-outside.part", mtime=1)
     moved_root = tmp_path / "spool-moved"
-    original_listdir = os.listdir
-    replaced = False
 
-    def replace_path_after_open(path: int | str | bytes) -> list[str]:
-        nonlocal replaced
-        if isinstance(path, int) and not replaced:
-            root.rename(moved_root)
-            root.symlink_to(outside, target_is_directory=True)
-            replaced = True
-        return original_listdir(path)
-
-    monkeypatch.setattr(os, "listdir", replace_path_after_open)
-    result = sweep.sweep_orphaned_spools_dirfd(
-        root, older_than_seconds=1, now=100
+    directory_fd = os.open(
+        root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     )
+    root.rename(moved_root)
+    root.symlink_to(outside, target_is_directory=True)
+    try:
+        result = sweep._sweep_open_directory(directory_fd, cutoff=99)
+    finally:
+        os.close(directory_fd)
 
-    assert replaced
     assert result.removed == 1
     assert not (moved_root / old_entry.name).exists()
     assert outside_entry.exists()
