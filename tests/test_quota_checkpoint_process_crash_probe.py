@@ -188,7 +188,7 @@ def test_reader_never_observes_half_written_checkpoint_tuple(
             if process.poll() is not None:
                 stdout, stderr = process.communicate(timeout=5)
                 pytest.fail(f"writer exited before ready: {stdout} {stderr}")
-            if __import__("time").monotonic() >= deadline:
+            if time.monotonic() >= deadline:
                 pytest.fail("writer did not reach the uncommitted update")
             time.sleep(0.01)
 
