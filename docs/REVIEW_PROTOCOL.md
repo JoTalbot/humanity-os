@@ -45,6 +45,9 @@ material ever appears in the tree.
 The registry is the trust anchor, so it is deliberately narrow:
 
 - A record signed by a key that is **not** in the registry opens nothing.
+- A record signed by a key that is **retired** opens nothing. Retired keys stay
+  in the registry so that the records they signed remain verifiable for audit,
+  but they no longer carry authority.
 - A record whose signature does not verify opens nothing.
 - An **unsigned** record opens nothing, whatever verdict it claims.
 - Of the records bound to the head, the **newest** one decides: a later signed
@@ -108,6 +111,44 @@ The owner-side gate signs its own record with the key at
 `REVIEW_GATE_KEY` (default `<triage root>/review_gate_key.pem`); the
 matching public key must be listed in `ops/review/trusted_reviewers.json` for
 that record to open the gate.
+
+## The signing key
+
+The key is the trust anchor, so it is managed explicitly by
+`ops/review/rotate_signing_key.py`:
+
+```bash
+python ops/review/rotate_signing_key.py --check
+python ops/review/rotate_signing_key.py --rotate --key-out /path/to/key.pem
+```
+
+`--check` verifies that the private key exists, lives outside the repository
+tree, is readable by nobody but its owner (mode `0600`), matches a key in the
+trusted registry, and that the registry holds no private key material. It
+exits non-zero when anything is wrong, so it can serve as a fail-closed
+precondition of the merge queue.
+
+`--rotate` generates a new Ed25519 key, writes the private half with mode
+`0600` outside the repository, and prints the updated registry. The registry
+is deliberately **not** written into the repository directly: the operator
+commits the printed registry through a pull request, so every change of the
+trust anchor is reviewed and auditable in the version history. The previous key
+is kept with status `retired`, which drops its authority immediately while
+keeping the records it signed verifiable.
+
+### What the signature does and does not prove
+
+It proves that the record was produced by the holder of the corresponding
+private key, and that its content, digest, verdict and head SHA were not
+altered afterwards. It therefore defeats a forged marker, a tampered verdict
+and a transplanted approval.
+
+It does not prove that a human read the diff, and it does not separate the
+operator of the merge queue from the holder of the key. In this repository
+the key is held by the owner-side gate that the owner delegated the queue to,
+so the record is attributable to that delegated role. A repository with a
+second GitHub identity gets the stronger form instead: a real `APPROVED`
+review, which is checked first.
 
 Tests for the shared record format and review gate live in
 `tests/test_review_protocol.py`.

@@ -11,7 +11,11 @@ pin the properties the merge gate relies on:
 """
 from __future__ import annotations
 
+import json
+import os
+import stat
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +24,7 @@ from ops.review.review_protocol import (
     build_record,
     key_id,
     latest_record,
+    load_private_key,
     parse_records,
     sign_record,
     verify_record,
@@ -690,3 +695,194 @@ def test_mergeability_gate_handles_rest_booleans_and_fails_closed(pr, expected):
 
     status, _detail = gate_mergeable(pr)
     assert status == expected
+
+
+# ------------------------------------------------- key rotation and hygiene
+
+def _registry_entry(key, status='active'):
+    from cryptography.hazmat.primitives import serialization
+    pem = key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    return {'role': 'owner-review-gate', 'status': status,
+            'public_key_pem': pem}
+
+
+def test_a_retired_key_can_no_longer_open_the_gate(monkeypatch, tmp_path):
+    """Rotating the key must immediately drop the old key's authority."""
+    from ops.review import review_gate
+
+    key = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', private_key=key)
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    registry = tmp_path / 'trusted_reviewers.json'
+    registry.write_text(json.dumps({'version': 2, 'reviewers': {
+        key_id(key.public_key()): _registry_entry(key, 'retired')}}),
+        encoding='utf-8')
+
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: [])
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS', str(registry))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: parse_records(block))
+
+    status, _detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL'
+
+
+def test_a_retired_key_stays_verifiable_for_audit(monkeypatch, tmp_path):
+    """The audit trail must survive a rotation."""
+    from ops.review import review_gate
+
+    key = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', private_key=key)
+
+    registry = tmp_path / 'trusted_reviewers.json'
+    registry.write_text(json.dumps({'version': 2, 'reviewers': {
+        key_id(key.public_key()): _registry_entry(key, 'retired')}}),
+        encoding='utf-8')
+
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS', str(registry))
+    known = review_gate.known_reviewers()
+    assert key_id(key.public_key()) in known
+    rec = parse_records(block)[0]
+    ok, reason = verify_signature(rec, known[key_id(key.public_key())])
+    assert ok, reason
+
+
+def test_the_registry_shipped_in_the_repository_has_an_active_key():
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / 'ops' / 'review' / \
+        'trusted_reviewers.json'
+    data = json.loads(path.read_text(encoding='utf-8'))
+    active = [k for k, v in data['reviewers'].items()
+              if v.get('status', 'active') == 'active']
+    assert active, 'the registry must contain at least one active key'
+
+
+def test_the_key_check_accepts_a_correct_setup(tmp_path):
+    from ops.review import rotate_signing_key as rsk
+
+    key = _key()
+    key_path = tmp_path / 'key.pem'
+    rsk._write_private_key(str(key_path), key)
+    registry = tmp_path / 'trusted_reviewers.json'
+    registry.write_text(json.dumps({'version': 2, 'reviewers': {
+        key_id(key.public_key()): _registry_entry(key)}}), encoding='utf-8')
+
+    ok, problems = rsk.check(str(key_path), str(registry))
+    assert ok, problems
+
+
+def test_the_key_check_rejects_a_world_readable_key(tmp_path):
+    from ops.review import rotate_signing_key as rsk
+
+    key = _key()
+    key_path = tmp_path / 'key.pem'
+    rsk._write_private_key(str(key_path), key)
+    os.chmod(key_path, 0o644)
+    registry = tmp_path / 'trusted_reviewers.json'
+    registry.write_text(json.dumps({'version': 2, 'reviewers': {
+        key_id(key.public_key()): _registry_entry(key)}}), encoding='utf-8')
+
+    ok, problems = rsk.check(str(key_path), str(registry))
+    assert not ok
+    assert any('readable by others' in p for p in problems)
+
+
+def test_the_key_check_rejects_a_key_outside_the_registry(tmp_path):
+    from ops.review import rotate_signing_key as rsk
+
+    key = _key()
+    key_path = tmp_path / 'key.pem'
+    rsk._write_private_key(str(key_path), key)
+    registry = tmp_path / 'trusted_reviewers.json'
+    registry.write_text(json.dumps({'version': 2, 'reviewers': {}}),
+                        encoding='utf-8')
+
+    ok, problems = rsk.check(str(key_path), str(registry))
+    assert not ok
+    assert any('not listed in the trusted registry' in p for p in problems)
+
+
+def test_the_key_check_rejects_private_material_in_the_registry(tmp_path):
+    from ops.review import rotate_signing_key as rsk
+
+    key = _key()
+    key_path = tmp_path / 'key.pem'
+    rsk._write_private_key(str(key_path), key)
+    registry = tmp_path / 'trusted_reviewers.json'
+    entry = _registry_entry(key)
+    entry['public_key_pem'] = entry['public_key_pem'] + '\n' + (
+        '-----BEGIN ' + 'PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----')
+    registry.write_text(json.dumps({'version': 2, 'reviewers': {
+        key_id(key.public_key()): entry}}), encoding='utf-8')
+
+    ok, problems = rsk.check(str(key_path), str(registry))
+    assert not ok
+    assert any('private key material' in p for p in problems)
+
+
+def test_the_key_check_rejects_a_key_inside_the_repository(tmp_path):
+    from ops.review import rotate_signing_key as rsk
+
+    inside = Path(rsk.REPO_ROOT) / 'tests' / 'key-inside-repo.pem'
+    try:
+        key = _key()
+        rsk._write_private_key(str(inside), key)
+        registry = tmp_path / 'trusted_reviewers.json'
+        registry.write_text(json.dumps({'version': 2, 'reviewers': {
+            key_id(key.public_key()): _registry_entry(key)}}), encoding='utf-8')
+
+        ok, problems = rsk.check(str(inside), str(registry))
+        assert not ok
+        assert any('inside the repository' in p for p in problems)
+    finally:
+        if inside.exists():
+            inside.unlink()
+
+
+def test_rotation_retires_the_old_key_and_activates_the_new_one(tmp_path):
+    from ops.review import rotate_signing_key as rsk
+
+    old = _key()
+    key_path = tmp_path / 'rotated.pem'
+    rsk._write_private_key(str(key_path), old)
+    registry_path = tmp_path / 'trusted_reviewers.json'
+    registry_path.write_text(json.dumps({'version': 2, 'reviewers': {
+        key_id(old.public_key()): _registry_entry(old, 'active')}}),
+        encoding='utf-8')
+
+    out_path = tmp_path / 'registry.json'
+    registry, kid, path = rsk.rotate(str(key_path), str(registry_path),
+                                      str(out_path))
+
+    assert path == str(key_path)
+    assert kid != key_id(old.public_key())
+    entries = registry['reviewers']
+    assert entries[key_id(old.public_key())]['status'] == 'retired'
+    assert entries[kid]['status'] == 'active'
+
+    written = json.loads(out_path.read_text(encoding='utf-8'))
+    assert written['reviewers'][kid]['status'] == 'active'
+
+    mode = stat.S_IMODE(os.stat(key_path).st_mode)
+    assert mode == 0o600, f'the rotated key must be 0600, got {mode:04o}'
+
+    # the new key really is the one written to disk
+    loaded = load_private_key(key_path)
+    assert key_id(loaded.public_key()) == kid
+
+
+def test_rotation_writes_the_private_key_with_restrictive_permissions(tmp_path):
+    from ops.review import rotate_signing_key as rsk
+
+    key_path = tmp_path / 'fresh.pem'
+    rsk._write_private_key(str(key_path), _key())
+    mode = stat.S_IMODE(os.stat(key_path).st_mode)
+    assert mode == 0o600
