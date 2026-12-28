@@ -106,6 +106,37 @@ def test_foreign_key_check_failure_preserves_destination_and_cleans_staging(
     assert not list(tmp_path.glob(".backup.sqlite.*.staging-*"))
 
 
+def test_source_removed_after_preflight_is_not_recreated_or_published(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "source.sqlite"
+    destination = tmp_path / "backup.sqlite"
+    _database(source, "new")
+    _database(destination, "known-good")
+    real_connect = sqlite3.connect
+
+    def remove_source_before_open(database: object, *args: object, **kwargs: object):
+        if isinstance(database, str) and database.startswith(source.as_uri()):
+            source.unlink()
+        return real_connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(
+        "research_prototypes.sqlite_backup_publication.sqlite3.connect",
+        remove_source_before_open,
+    )
+
+    with pytest.raises(sqlite3.OperationalError):
+        publish_backup(source, destination)
+
+    assert not source.exists()
+    with sqlite3.connect(destination) as connection:
+        assert connection.execute("SELECT value FROM item").fetchone() == (
+            "known-good",
+        )
+    assert not list(tmp_path.glob(".backup.sqlite.*.staging"))
+    assert not list(tmp_path.glob(".backup.sqlite.*.staging-*"))
+
+
 def test_source_and_destination_must_differ(tmp_path: Path) -> None:
     source = tmp_path / "source.sqlite"
     _database(source, "same")
