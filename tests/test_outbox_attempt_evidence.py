@@ -57,6 +57,8 @@ def _verify(records, **overrides):
         "expected_operation_id": "op-1",
         "expected_idempotency_key": "idem-1",
         "expected_scope_fingerprint": "scope-a",
+        "expected_attempt_count": len(records),
+        "expected_chain_head": probe._digest(records[-1]) if records else "",
     }
     args.update(overrides)
     return verify_attempt_chain(records, **args)
@@ -67,6 +69,24 @@ def test_valid_chain_preserves_each_capability_revision() -> None:
     assert result.valid
     assert result.reason == "verified"
     assert len(result.record_digests) == 2
+
+
+def test_truncated_prefix_fails_authoritative_attempt_count() -> None:
+    first, second = _chain()
+    result = _verify(
+        (first,),
+        expected_attempt_count=2,
+        expected_chain_head=probe._digest(second),
+    )
+    assert not result.valid
+    assert result.reason == "attempt_count_mismatch"
+
+
+def test_wrong_trusted_chain_head_fails_closed() -> None:
+    first, _ = _chain()
+    result = _verify((first,), expected_chain_head="0" * 64)
+    assert not result.valid
+    assert result.reason == "chain_head_mismatch"
 
 
 def test_tampered_bound_fails_authentication() -> None:
