@@ -13,9 +13,9 @@ import re
 import sqlite3
 import tempfile
 import uuid
+from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
-from typing import Iterator
 
 _MANIFEST = "CURRENT.json"
 _GENERATION = re.compile(r"^generation-([0-9a-f]{32})\.sqlite$")
