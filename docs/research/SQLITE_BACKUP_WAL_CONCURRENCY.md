@@ -36,3 +36,9 @@ These are local observations, not a guarantee for every SQLite VFS, filesystem, 
 - The threaded stress sample is scheduling-sensitive and should be rerun on the repository's exact CI matrix.
 - No claim about abrupt process termination, power loss, filesystem crash consistency, sidecar replacement, or concurrent restore.
 - No production implementation, timeout, checkpoint policy, or backup policy is changed by this research.
+
+## WAL-only committed-data follow-up
+
+A separate local experiment held the source connection open in WAL mode with automatic checkpointing disabled. After checkpointing one row, it committed a second row and copied only the main database file while the WAL remained live. The raw main-file copy contained only the checkpointed row; Python's SQLite online backup contained both committed rows and passed `integrity_check`. This was repeated four times on the local Linux/SQLite 3.46.1 runtime. The result demonstrates why copying only the main `.db` file is not a valid live-WAL backup strategy. The regression test is POSIX-gated because copying an open database file has platform-specific sharing semantics.
+
+A further non-crash experiment observed that the destination connection inherited WAL journal mode in this runtime, created destination `-wal` / `-shm` files while open, and removed those sidecars after clean close; reopening the database returned the expected rows and `integrity_check=ok`. This is not a crash-durability claim. Abrupt termination, fsync ordering, power-loss behavior, and recovery after partially materialized sidecars remain untested and must not be inferred from clean-close behavior.
