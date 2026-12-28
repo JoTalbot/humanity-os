@@ -570,3 +570,10 @@ and the other observes a stale predecessor. This is a single-file SQLite
 serialization property under the test's local connection setup, not evidence
 of multi-host consensus, quorum intersection, or behavior under network
 partitions.
+
+
+### Latest follow-up — whole-database rollback negative control
+- Added a backup/restore regression for the SQLite witness probe. It snapshots the database while fencing epoch 7 is current, commits epoch 8, then restores the earlier complete database image.
+- The restored image reports epoch 7 and accepts a new epoch-7 witness transition. This is an intentional negative control: the local database cannot distinguish its restored state from a legitimate earlier state, so a monotonic value stored in the same rollback domain is not a rollback-resistant trust root.
+- The result does not weaken the separate external-witness design; it makes the boundary explicit. Protection requires a monotonic authority whose state and recovery controls are outside the application database's backup/restore domain.
+- The test uses SQLite's online backup API to capture a consistent image and restores only after closing the target connection. Runtime behavior and production adapters remain unchanged.
