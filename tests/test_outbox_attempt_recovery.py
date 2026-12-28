@@ -1,4 +1,4 @@
-""""Tests for the synthetic Outbox crash-recovery decision model."""
+"""Tests for the synthetic Outbox crash-recovery decision model."""
 
 from __future__ import annotations
 
