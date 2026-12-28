@@ -115,10 +115,10 @@ equivalent transition rule; this calculator does not model reconfiguration.
 
 - `research_prototypes/quorum_intersection.py` implements strict input
   validation, majority thresholds, pairwise intersection bounds, Byzantine
-  and state-erasing recovery budgets, and current-round availability.
+  and state-erasing recovery budgets, and both nominal and worst-case state-retaining availability.
 - `tests/test_quorum_intersection.py` covers 3/4/5/7/10-member examples,
-  recovery-state loss, crash-availability versus intersection separation,
-  and malformed values including bool-as-int rejection.
+  recovery-state loss, Byzantine-withholding liveness, crash-availability versus
+  intersection separation, and malformed values including bool-as-int rejection.
 - The model is deterministic and standard-library-only; tests use pytest.
 
 ## What this does not prove
@@ -186,7 +186,8 @@ failure injection and a real consensus design.
 Regression cases live in `tests/test_durable_vote_ledger.py`. They cover
 write-before-ack, pre-write and post-write crash boundaries, acknowledged
 snapshot rollback, stale fencing epochs, configuration scoping, and malformed
-inputs. These are model tests only; repository pytest/Ruff and Actions status
+inputs. Recovery regressions also reject duplicate vote/fencing keys, mismatched
+high-water epochs, invalid generation counters, and inconsistent vote counts. These are model tests only; repository pytest/Ruff and Actions status
 must be checked separately on the exact final commit.
 
 Recovery now validates the snapshot as untrusted input before rebuilding the
