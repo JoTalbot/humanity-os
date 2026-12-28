@@ -70,3 +70,19 @@ approval.
 **Research only; no production change proposed.** The purpose is to close the
 single-process limitation in the earlier characterization and provide a
 repeatable basis for a later controlled thread-versus-process comparison.
+
+## Initial local smoke evidence
+
+A local smoke matrix on Python 3.13.5 / SQLite 3.46.1 used four independent
+spawned processes, 100 transactions per process, a 0.25 ms hold, and seeds
+17, 23, 41, 59, and 73. All five runs completed 400/400 transactions, the
+final counter was 400 in every run, and no worker reported an error. The
+observed Jain completion index was 1.0 for each run; total BUSY retries were
+46, 47, 40, 42, and 52. The maximum per-worker admission wait observed in
+each run was approximately 299, 300, 234, 285, and 280 ms.
+
+These values validate the harness and illustrate that retry volume and tail
+wait can vary while equal fixed-work completion remains perfect. They do not
+show that admission was FIFO: every worker was required to complete the same
+fixed transaction count, and this small local sample is not a starvation test.
+
