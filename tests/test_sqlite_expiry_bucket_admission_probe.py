@@ -989,7 +989,7 @@ def test_ttl_purge_rejects_bucket_expiry_moved_after_live_reservation(tmp_path):
 def test_malformed_persisted_clock_fails_closed_without_mutation(tmp_path, operation):
     database = tmp_path / f"malformed-clock-{operation}.sqlite3"
     store = SQLiteExpiryBucketAdmission(database, limits())
-    reservation = reserve(store, now=100, ttl=60)
+    reserve(store, now=100, ttl=60)
 
     with sqlite3.connect(database) as connection:
         connection.execute("PRAGMA ignore_check_constraints=ON")

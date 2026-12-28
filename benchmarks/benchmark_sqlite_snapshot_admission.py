@@ -28,7 +28,7 @@ from benchmarks.prototype_sqlite_snapshot_admission import (
 
 def _nearest_rank(values: list[float], percentile: float) -> float:
     ordered = sorted(values)
-    index = max(0, min(len(ordered) - 1, int((len(ordered) * percentile + 0.999999)) - 1))
+    index = max(0, min(len(ordered) - 1, int(len(ordered) * percentile + 0.999999) - 1))
     return ordered[index]
 
 
@@ -58,11 +58,11 @@ def _worker(
                     now=base_time,
                     expires_at=base_time + 600,
                 )
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - collect worker failures
                 failures.append(type(error).__name__ + ":" + str(error))
             else:
                 samples.append((time.perf_counter() - started) * 1000)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - relay worker failures to the parent
         worker_error = type(error).__name__ + ":" + str(error)
     results.put(
         {

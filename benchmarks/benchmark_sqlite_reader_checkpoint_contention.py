@@ -127,7 +127,7 @@ def _run_design(
             except sqlite3.OperationalError as exc:
                 outcomes["reserve_busy" if _is_busy(exc) else "reserve_errors"] += 1
                 continue
-            except Exception:
+            except Exception:  # noqa: BLE001 - count every reserve failure
                 outcomes["reserve_errors"] += 1
                 continue
 
@@ -141,7 +141,7 @@ def _run_design(
             except sqlite3.OperationalError as exc:
                 outstanding.append(reservation.token)
                 outcomes["release_busy" if _is_busy(exc) else "release_errors"] += 1
-            except Exception:
+            except Exception:  # noqa: BLE001 - count every release failure
                 outstanding.append(reservation.token)
                 outcomes["release_errors"] += 1
         return {
@@ -171,7 +171,7 @@ def _run_design(
     for token in outstanding:
         try:
             stores[0].release(token)
-        except Exception:
+        except Exception:  # noqa: BLE001 - cleanup must isolate failures
             cleanup_errors += 1
     usage = stores[0].usage(now=_NOW)
     audit = stores[0].audit_consistency() if design == "ttl_bucket" else None

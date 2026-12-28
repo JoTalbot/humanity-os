@@ -248,4 +248,3 @@ class SQLiteSnapshotAdmission:
                 connection.rollback()
                 raise
         return global_usage
-}

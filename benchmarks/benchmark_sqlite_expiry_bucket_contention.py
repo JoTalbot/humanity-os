@@ -77,7 +77,7 @@ def _run_workers(
                 outcome = "ok"
             except sqlite3.OperationalError as exc:
                 outcome = "busy" if _is_sqlite_busy(exc) else "error"
-            except Exception:
+            except Exception:  # noqa: BLE001 - classify any worker failure
                 outcome = "error"
             samples.append(((time.perf_counter() - started) * 1000, outcome))
         return samples

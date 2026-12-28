@@ -20,7 +20,7 @@ from pathlib import Path
 
 def _percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
-    index = max(0, min(len(ordered) - 1, int((len(ordered) * fraction + 0.999999)) - 1))
+    index = max(0, min(len(ordered) - 1, int(len(ordered) * fraction + 0.999999) - 1))
     return ordered[index]
 
 
