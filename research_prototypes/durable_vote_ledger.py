@@ -151,8 +151,17 @@ class DurableVoteLedger:
             raise TypeError("snapshot votes must be a tuple")
         if not isinstance(snapshot.high_water_epochs, tuple):
             raise TypeError("snapshot high-water epochs must be a tuple")
+        # An exact external checkpoint is the authority for the complete
+        # snapshot. Check it before semantic invariants so deletion or
+        # substitution is classified as stale/tampered state, not merely as
+        # an internally inconsistent ledger.
+        if (
+            trusted_checkpoint is not None
+            and _snapshot_digest(snapshot) != trusted_checkpoint.snapshot_digest
+        ):
+            raise StaleRecoveryError("snapshot contents do not match trusted checkpoint")
 
-        votes: dict[tuple[str, int, str], str] = {}
+        votes: dict[tuple[str, int, str], str] = {};
         for record in snapshot.votes:
             if not isinstance(record, tuple) or len(record) != 4:
                 raise ValueError("snapshot contains a malformed vote record")
@@ -198,12 +207,6 @@ class DurableVoteLedger:
             raise ValueError("snapshot fencing epochs do not match persisted votes")
         if snapshot.generation != len(votes):
             raise ValueError("snapshot generation does not match its vote count")
-        if (
-            trusted_checkpoint is not None
-            and _snapshot_digest(snapshot) != trusted_checkpoint.snapshot_digest
-        ):
-            raise StaleRecoveryError("snapshot contents do not match trusted checkpoint")
-
         ledger = cls()
         ledger._generation = snapshot.generation
         ledger._votes = votes
