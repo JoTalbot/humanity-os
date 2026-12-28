@@ -30,7 +30,7 @@ class WitnessLedger:
 
     current: WitnessRecord
     fencing_epoch: int = 0
-    operations: dict[str, tuple[WitnessRecord, str, int]] = field(
+    operations: dict[str, tuple[WitnessRecord, WitnessRecord, str, int]] = field(
         default_factory=dict
     )
 
@@ -68,7 +68,7 @@ def advance_witness(
         return "fail_closed_unauthenticated_receipt"
 
     prior = ledger.operations.get(operation.operation_id)
-    fingerprint = (operation.target, operation.receipt_id, operation.fencing_epoch)
+    fingerprint = (\n        operation.expected,\n        operation.target,\n        operation.receipt_id,\n        operation.fencing_epoch,\n    )
     if prior is not None:
         if prior == fingerprint:
             return "witness_already_committed"
