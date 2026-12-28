@@ -63,6 +63,7 @@ def test_record_digest_detects_payload_changes_even_when_row_count_is_unchanged(
     assert changed_digest != original_digest
     connection.close()
 
+
 @pytest.mark.parametrize(
     ("batch_id", "ordinal", "payload"),
     [
@@ -107,3 +108,18 @@ def test_record_digest_is_stable_across_insertion_orders_and_utf8_payloads() -> 
 
     first.close()
     second.close()
+
+
+def test_record_digest_rejects_text_that_is_not_valid_utf8() -> None:
+    connection = sqlite3.connect(":memory:")
+    connection.execute("CREATE TABLE records (batch_id, ordinal, payload)")
+    connection.execute(
+        "INSERT INTO records VALUES (1, 0, CAST(X'80' AS TEXT))"
+    )
+
+    # SQLite's default text decoder rejects malformed UTF-8 before Python can
+    # receive a str; the probe must fail rather than hash replacement text.
+    with pytest.raises(sqlite3.OperationalError):
+        _records_digest(connection)
+
+    connection.close()
