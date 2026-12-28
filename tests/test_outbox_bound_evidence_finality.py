@@ -140,8 +140,7 @@ def test_non_ascii_authenticator_and_chain_head_fail_closed():
 def test_non_ascii_signed_fields_fail_closed_without_encoding_exception():
     from dataclasses import replace
     first, second = chain()
-    malformed = replace(first, operation_id="op-é")
-    result = run((malformed, second), now_lower=140, now_upper=141,
-        expected_operation_id="op-é")
+    malformed = replace(first, capability_revision="revision-é")
+    result = run((malformed, second), now_lower=140, now_upper=141)
     assert result.state == "attempt_field_missing"
     assert not result.may_replay_same_key
