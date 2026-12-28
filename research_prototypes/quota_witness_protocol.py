@@ -112,6 +112,11 @@ def advance_witness(
         return "fail_closed_stale_predecessor"
     if operation.receipt_id != operation.target.receipt_id:
         return "fail_closed_receipt_target_mismatch"
+    if any(
+        committed[2] == operation.receipt_id
+        for committed in ledger.operations.values()
+    ):
+        return "fail_closed_receipt_reuse"
     if (
         operation.target.revision != ledger.current.revision + 1
         or operation.target.sequence <= ledger.current.sequence
@@ -129,14 +134,20 @@ def _validate_operation_history(
 ) -> None:
     """Require the retained operation registry to form one complete chain."""
     by_revision: dict[int, tuple[WitnessRecord, WitnessRecord, int]] = {}
+    seen_receipts: set[str] = set()
     for fingerprint in operations.values():
-        expected, target, _, fencing_epoch = fingerprint
+        expected, target, receipt_id, fencing_epoch = fingerprint
         if (
             type(fencing_epoch) is not int
             or fencing_epoch < 0
+            or not isinstance(receipt_id, str)
+            or not receipt_id
+            or receipt_id in seen_receipts
+            or receipt_id != target.receipt_id
             or target.revision in by_revision
         ):
             raise ValueError("invalid witness operation history")
+        seen_receipts.add(receipt_id)
         by_revision[target.revision] = (expected, target, fencing_epoch)
 
     predecessor = WitnessRecord(0, 0, "0" * 64, "genesis")
