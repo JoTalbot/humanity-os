@@ -92,3 +92,8 @@ def test_configuration_namespaces_are_independent():
 def test_malformed_vote_inputs_fail_closed(kwargs):
     with pytest.raises(ValueError):
         DurableVoteLedger().persist_vote(**kwargs)
+
+
+def test_recovery_rejects_wrong_snapshot_type():
+    with pytest.raises(TypeError):
+        DurableVoteLedger.recover(object(), trusted_generation=0)
