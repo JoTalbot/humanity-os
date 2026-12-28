@@ -1,6 +1,8 @@
 # Abrupt process termination before SQLite backup publication
 
-**Decision:** research-only confirmation  
+Decision: close
+
+**Status:** research-only confirmation  
 **Owner:** Agent 5  
 **Date:** 2026-12-28
 
