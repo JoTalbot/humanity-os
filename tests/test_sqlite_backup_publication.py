@@ -317,3 +317,27 @@ def test_publish_backup_includes_committed_wal_frames_before_checkpoint(
             assert backup.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     finally:
         writer.close()
+
+def test_staging_file_fsync_failure_preserves_previous_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "source.sqlite"
+    destination = tmp_path / "backup.sqlite"
+    _database(source, "new")
+    _database(destination, "known-good")
+
+    def fail_fsync(_descriptor: int) -> None:
+        raise OSError("injected_staging_file_fsync_failure")
+
+    monkeypatch.setattr(
+        "research_prototypes.sqlite_backup_publication.os.fsync", fail_fsync
+    )
+    with pytest.raises(OSError, match="injected_staging_file_fsync_failure"):
+        publish_backup(source, destination)
+
+    with sqlite3.connect(destination) as connection:
+        assert connection.execute("SELECT value FROM item").fetchone() == (
+            "known-good",
+        )
+    assert not list(tmp_path.glob(".backup.sqlite.*.staging"))
+    assert not list(tmp_path.glob(".backup.sqlite.*.staging-*"))
