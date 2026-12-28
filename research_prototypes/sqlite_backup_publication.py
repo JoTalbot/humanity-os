@@ -4,6 +4,7 @@ POSIX/local-filesystem experiment only; not production backup policy.
 """
 from __future__ import annotations
 
+import math
 import os
 import sqlite3
 import stat
@@ -105,8 +106,10 @@ def find_stale_staging_files(
     This is an inspection aid, not an automatic recovery/garbage collector:
     age alone cannot prove that a long-running publisher is dead.
     """
-    if older_than_seconds < 0:
-        raise ValueError("older_than_seconds_must_be_non_negative")
+    if not math.isfinite(older_than_seconds) or older_than_seconds < 0:
+        raise ValueError("older_than_seconds_must_be_finite_and_non_negative")
+    if now is not None and not math.isfinite(now):
+        raise ValueError("now_must_be_finite")
     destination = Path(destination_path)
     parent = destination.parent
     if not parent.is_dir():
