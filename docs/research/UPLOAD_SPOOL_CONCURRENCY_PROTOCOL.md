@@ -1,6 +1,6 @@
 # Upload spool writer/cleanup coordination protocol
 
-**Status:** design study; no production lock or startup integration.
+**Status:** research-only POSIX prototype; no production lock or startup integration.
 **Owner:** Agent 5
 **Date:** 2026-12-28
 
@@ -13,33 +13,48 @@ sequence that atomically says "unlink this name only if it still refers to the
 inode I inspected". Rechecking metadata immediately before unlink only narrows
 the race; it does not close it.
 
-## Candidate protocol: cooperative reader/writer lock
+## Prototype
 
-On a single POSIX host, a stable lock file can serialize cleanup against every
-process that mutates the spool:
+`research_prototypes/upload_spool_lock.py` now provides two context managers:
 
-1. Resolve and open the trusted spool directory; require controlled ownership
-   and permissions so an untrusted process cannot replace the lock entry.
-2. Open a dedicated lock file relative to that directory descriptor with
-   `O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC`. Validate with `fstat` that it
-   is a regular file. Never include this lock file in the orphan filename
-   pattern, and never delete/recreate it during normal cleanup.
-3. Each upload writer takes a shared advisory lock before creating or changing
-   a spool entry and holds it until the staged entry is fully committed or
-   discarded. This includes temporary-file creation, writes, fsync policy,
-   rename/publication, and error cleanup.
-4. The cleanup process takes an exclusive advisory lock before enumerating
-   entries and holds it through all metadata checks and unlink operations.
-5. Release the lock only after the complete writer/cleanup critical section.
+- `writer_lock(directory)`: shared `flock`, intended to cover the complete
+  staged-upload lifecycle, including create/write/publish/discard.
+- `cleanup_lock(directory)`: exclusive `flock`, intended to cover the entire
+  enumerate/check/unlink sweep.
 
-This is a cooperative protocol, not a defense against a hostile process with
-write access to the directory. A single writer that omits the lock invalidates
-the guarantee. Every worker, background task, crash-recovery path, and
-maintenance command must use the same lock inode and protocol.
+Both open the spool directory with `O_DIRECTORY | O_NOFOLLOW`, open a stable
+lock entry relative to that descriptor with `O_CREAT | O_RDWR | O_NOFOLLOW`,
+require a regular file, compare the opened inode with the current directory
+entry, and keep the descriptor open for the lock lifetime. The lock entry is
+not an orphan candidate and must never be removed/recreated during cleanup.
+
+This is a testable protocol skeleton, not an enforcement mechanism for the
+application: no current upload writer or cleaner has been wired to it. The
+prototype does not itself verify directory ownership/mode or protect against
+a privileged actor replacing the lock entry after validation. Those are
+deployment trust-boundary requirements.
+
+## Current test evidence
+
+`tests/test_upload_spool_lock.py` adds POSIX multiprocess probes for:
+
+1. Two independent writer processes concurrently holding shared locks.
+2. An exclusive cleaner waiting until an active shared writer exits.
+3. Kernel lock release after a writer process exits abruptly while holding it.
+4. A negative control showing that a non-cooperating actor can still mutate
+   files while the exclusive advisory lock is held.
+5. Rejection of a symlink at the lock pathname.
+
+These tests are committed, but have not yet been executed locally or by CI on
+the current branch head. The crash test proves lock release only; it does not
+prove a spool grace-period policy. The tests do not yet measure lock latency,
+starvation, upload throughput, or lock-path replacement under adversarial
+directory permissions.
 
 ## Important limitations
 
-- Advisory locks do not constrain non-cooperating processes.
+- Advisory locks do not constrain non-cooperating processes. A single writer
+  that omits the lock invalidates the coordination guarantee.
 - Locking a pathname is insufficient if participants can replace the lock file
   or resolve different spool directories. Directory ownership/permissions and
   stable inode identity are part of the trust boundary.
@@ -53,32 +68,27 @@ maintenance command must use the same lock inode and protocol.
   starvation under realistic workloads.
 - Threads and processes must not accidentally share/reuse a lock descriptor in
   a way that changes lock lifetime or ownership assumptions.
+- The current test uses the POSIX `fork` multiprocessing context. Windows
+  requires a separate implementation and test suite; other POSIX platforms
+  still need explicit CI validation.
 
 ## Required evidence before production consideration
 
-1. Multiprocess test: a writer holds a shared lock while cleanup requests the
-   exclusive lock; cleanup must not enter its critical section until the writer
-   exits.
-2. Multiprocess test: multiple writers may hold shared locks concurrently.
-3. Crash test: terminate a writer while it holds the lock; verify the kernel
-   releases the lock and the orphan grace period preserves recent partial data.
-4. Lock-path substitution test: replace the lock pathname and demonstrate that
-   the configured directory permission model prevents untrusted replacement,
-   or that all participants verify the same lock inode.
-5. Negative test: a deliberately non-cooperating writer demonstrates that
-   advisory locking alone cannot prevent child replacement.
-6. Stress matrix: upload duration/size, number of workers, cleanup frequency,
-   lock wait p50/p95/p99, writer throughput, cleanup duration, and maximum
-   cleanup wait. Include cancellation, worker restart, and process crash cases.
-7. Platform matrix: Linux local filesystems first; separately validate each
-   supported POSIX OS and filesystem. Windows requires a distinct locking
-   implementation and test suite.
+1. Run the new multiprocess tests repeatedly on supported Linux local filesystems.
+2. Add a process-crash + grace-period test proving recent partial uploads survive.
+3. Add lock-path replacement/permission tests for the actual deployment owner,
+   group, and mode model.
+4. Add cancellation, worker restart, and process-crash stress cases.
+5. Measure upload duration/size, worker count, cleanup frequency, lock wait
+   p50/p95/p99, writer throughput, cleanup duration, and maximum cleanup wait.
+6. Validate every supported POSIX OS and filesystem. Treat NFS, SMB, FUSE, and
+   overlay mounts as unsupported until individually tested.
 
 ## Decision
 
-Do not wire the directory-descriptor sweep into application startup based only
-on its current tests. It is safe against root-path substitution but not against
-concurrent child mutation. A cooperative writer/cleaner lock is a plausible
+Do not wire the directory-descriptor sweep or this lock prototype into
+application startup. The dirfd sweep is safe against root-path substitution
+but not concurrent child mutation. The cooperative lock is a plausible
 single-host design, but it becomes a correctness guarantee only after every
 writer path participates, the lock inode is protected, and multiprocess
 failure/stress tests pass. If these conditions cannot be guaranteed, retain
