@@ -412,7 +412,7 @@ def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
     second = valid.acknowledgements[1]
 
     def malformed_certificate(operation_id, snapshot, acknowledgements):
-        return malformed_certificate(
+        return QuorumCertificate(
             operation_id, snapshot, acknowledgements, cluster.authority_id
         )
 
