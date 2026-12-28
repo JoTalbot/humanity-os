@@ -68,10 +68,15 @@ except ImportError:  # pragma: no cover - dependency is declared by the project
           file=sys.stderr)
     raise SystemExit(2)
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))))
 REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         'trusted_reviewers.json')
+
+# The repository root is looked up rather than hard-coded, because this tool
+# runs in two places: inside the repository (as ops/review/...), and as a
+# deployed copy next to the gate, where the repository is the triage clone.
+# `REPO_ROOT_OVERRIDE` exists so that the tests can point the check at a
+# temporary directory instead of the real working tree.
+REPO_ROOT_OVERRIDE = None
 
 PRIVATE_MARKER = 'BEGIN ' + 'PRIVATE KEY'
 ACTIVE = 'active'
@@ -103,9 +108,37 @@ def _write_private_key(path, key):
     os.chmod(path, 0o600)
 
 
+def repository_root():
+    """The root of the repository this tool protects, or None.
+
+    The nearest ancestor of this file that is a git working tree wins, so the
+    in-repository copy finds its own repository.  The deployed copy, which
+    lives outside any working tree, falls back to the triage clone named by
+    TRIAGE_ROOT.  When neither exists the check cannot be made.
+    """
+    if REPO_ROOT_OVERRIDE:
+        return os.path.realpath(REPO_ROOT_OVERRIDE)
+    here = os.path.dirname(os.path.abspath(__file__))
+    while True:
+        if os.path.exists(os.path.join(here, '.git')):
+            return os.path.realpath(here)
+        parent = os.path.dirname(here)
+        if parent == here:
+            break
+        here = parent
+    triage = os.environ.get('TRIAGE_ROOT')
+    if triage:
+        clone = os.path.join(triage, 'repo')
+        if os.path.exists(os.path.join(clone, '.git')):
+            return os.path.realpath(clone)
+    return None
+
+
 def _is_inside_repository(path):
+    root = repository_root()
+    if root is None:
+        return False
     target = os.path.realpath(path)
-    root = os.path.realpath(REPO_ROOT)
     return target == root or target.startswith(root + os.sep)
 
 

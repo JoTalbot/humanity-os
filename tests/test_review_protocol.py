@@ -828,23 +828,38 @@ def test_the_key_check_rejects_private_material_in_the_registry(tmp_path):
     assert any('private key material' in p for p in problems)
 
 
-def test_the_key_check_rejects_a_key_inside_the_repository(tmp_path):
+def test_the_key_check_rejects_a_key_inside_the_repository(tmp_path,
+                                                          monkeypatch):
     from ops.review import rotate_signing_key as rsk
 
-    inside = Path(rsk.REPO_ROOT) / 'tests' / 'key-inside-repo.pem'
-    try:
-        key = _key()
-        rsk._write_private_key(str(inside), key)
-        registry = tmp_path / 'trusted_reviewers.json'
-        registry.write_text(json.dumps({'version': 2, 'reviewers': {
-            key_id(key.public_key()): _registry_entry(key)}}), encoding='utf-8')
+    # The repository root is redirected to a temporary directory, so the test
+    # never writes key material into the real working tree.
+    fake_repo = tmp_path / 'repo'
+    (fake_repo / '.git').mkdir(parents=True)
+    monkeypatch.setattr(rsk, 'REPO_ROOT_OVERRIDE', str(fake_repo))
 
-        ok, problems = rsk.check(str(inside), str(registry))
-        assert not ok
-        assert any('inside the repository' in p for p in problems)
-    finally:
-        if inside.exists():
-            inside.unlink()
+    inside = fake_repo / 'key-inside-repo.pem'
+    key = _key()
+    rsk._write_private_key(str(inside), key)
+    registry = tmp_path / 'trusted_reviewers.json'
+    registry.write_text(json.dumps({'version': 2, 'reviewers': {
+        key_id(key.public_key()): _registry_entry(key)}}), encoding='utf-8')
+
+    ok, problems = rsk.check(str(inside), str(registry))
+    assert not ok
+    assert any('inside the repository' in p for p in problems)
+
+
+def test_the_repository_root_is_found_in_the_deployed_layout(tmp_path,
+                                                            monkeypatch):
+    """The deployed copy protects the triage clone, not its own directory."""
+    from ops.review import rotate_signing_key as rsk
+
+    clone = tmp_path / 'repo'
+    (clone / '.git').mkdir(parents=True)
+    monkeypatch.setenv('TRIAGE_ROOT', str(tmp_path))
+    monkeypatch.setattr(rsk, 'REPO_ROOT_OVERRIDE', None)
+    assert rsk.repository_root() == os.path.realpath(clone)
 
 
 def test_rotation_retires_the_old_key_and_activates_the_new_one(tmp_path):
