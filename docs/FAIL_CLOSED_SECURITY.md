@@ -599,3 +599,46 @@ non-finite REAL migration version and verifies it is normalized to `PermissionEr
 failure; it does not accept any additional store adapter or complete T4.
 Exact-final-head CI and independent review remain required. Preserve non-owner
 `/v1/*` denial, loopback-only networking, and disabled collaborator access.
+## Portable workspace export requires intact authorship migration history — 2026-12-26
+
+`KnowledgeStore.export_workspace()` is an aggregate read across domain tables,
+including personal-private resources and security audit metadata. Checking only
+that `resource_authorship` exists is insufficient: a damaged database can retain
+the table while its version-5 `resource_authorship_registry` migration marker
+has been deleted, renamed, or made unreadable.
+
+The export now invokes the shared MemoryStore authorship-history guard before
+reading any exported domain table. It rejects a missing/renamed v5 marker and
+malformed migration-ledger structure as `PermissionError`; a genuine pre-workspace
+owner-local database retains the shared guard's narrow compatibility behavior.
+This is separate from the existing foreign personal-private authorship check,
+which still denies the entire aggregate export when any included private resource
+belongs to another human principal.
+
+Focused regressions cover a deleted marker, renamed marker, and ledger missing
+its required `name` column. Each case verifies that export is denied and that
+complete knowledge, revision, and authorship snapshots remain unchanged.
+
+This closes only the portable workspace export preflight. It does not accept
+legacy knowledge export, portable import authorship reconstruction, encrypted
+full-database backup/restore, every exported table's per-resource authorship
+completeness, or the full T4 import/export matrix. Import's canonical digest,
+schema/row validation, target safety backup, and destination-owner authorship
+reconstruction remain distinct controls and require their own acceptance evidence.
+Keep non-owner `/v1/*` access fail-closed, networking loopback-only, and
+collaborator access disabled.
+
+
+## Portable export overflow regression — 2026-12-26
+
+The portable export preflight also normalizes `OverflowError` raised while
+parsing migration-ledger versions. SQLite can store a non-finite REAL value
+such as positive infinity even when the column was intended to hold integer
+migration versions. Such a ledger is malformed and must produce the same
+fail-closed `PermissionError` as other damaged migration metadata, not leak
+an uncaught conversion exception.
+
+A focused export regression inserts a non-finite REAL migration version and
+asserts that export is denied while the knowledge, revision, and authorship
+snapshots remain unchanged. This is a narrow malformed-ledger regression; it
+does not accept other export/import paths or complete T4.

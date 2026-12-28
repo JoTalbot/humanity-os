@@ -669,3 +669,24 @@ def test_a_dry_run_reports_a_signed_record_as_passing(monkeypatch, tmp_path,
     review_gate.main()
     out = capsys.readouterr().out
     assert 'formal review PASS' in out, out
+
+
+@pytest.mark.parametrize(
+    ('pr', 'expected'),
+    [
+        ({'mergeable': True}, 'PASS'),
+        ({'mergeable': False}, 'FAIL'),
+        ({'mergeable': None}, 'PENDING'),
+        ({'mergeable': 'MERGEABLE'}, 'PASS'),
+        ({'mergeable': 'CONFLICTING'}, 'FAIL'),
+        ({'mergeable': True, 'mergeStateStatus': 'DIRTY'}, 'FAIL'),
+        ({'mergeable': True, 'mergeStateStatus': 'BLOCKED'}, 'FAIL'),
+        ({'mergeable': True, 'mergeStateStatus': 'UNKNOWN'}, 'PENDING'),
+        ({'mergeable': 'unexpected'}, 'PENDING'),
+    ],
+)
+def test_mergeability_gate_handles_rest_booleans_and_fails_closed(pr, expected):
+    from ops.review.review_gate import gate_mergeable
+
+    status, _detail = gate_mergeable(pr)
+    assert status == expected
