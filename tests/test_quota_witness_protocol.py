@@ -366,6 +366,7 @@ def test_snapshot_restore_cannot_detect_replacement_with_valid_older_snapshot():
     assert restored.current == _GENESIS
     assert restored.operations == {}
 
+
 def _two_operation_ledger_with_increasing_epochs(second_epoch=8):
     ledger = WitnessLedger(_GENESIS, fencing_epoch=second_epoch)
     assert advance_witness(
