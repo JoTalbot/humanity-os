@@ -274,3 +274,22 @@ def test_registry_rejects_unarchived_activation_before_prepare():
         registry.prepare(_activation(), archive)
     assert registry.active_epoch == 4
     assert not registry.is_prepared("rollover-5")
+
+@pytest.mark.parametrize("transition_id", [None, "", [], {}, 1, True])
+def test_lookup_and_recovery_reject_malformed_transition_ids(transition_id):
+    registry, witness, archive = _services()
+
+    with pytest.raises(ValueError, match="invalid transition id"):
+        archive.query(transition_id)
+    with pytest.raises(ValueError, match="invalid transition id"):
+        witness.query(transition_id)
+    with pytest.raises(ValueError, match="invalid transition id"):
+        registry.recover(witness, archive, transition_id)
+    with pytest.raises(ValueError, match="invalid transition id"):
+        registry.is_prepared(transition_id)
+    with pytest.raises(ValueError, match="invalid transition id"):
+        registry.is_committed(transition_id)
+
+    assert registry.active_epoch == 4
+    assert witness.revision == 0
+    assert witness.head == "head-4"
