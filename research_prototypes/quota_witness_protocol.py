@@ -7,6 +7,7 @@ the model has no network, persistence, cryptography, or consensus implementation
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from threading import RLock
 
 from research_prototypes.quota_rollback_witness import (
     WitnessRecord,
@@ -32,6 +33,7 @@ class WitnessLedger:
     operations: dict[str, tuple[WitnessRecord, WitnessRecord, str, int]] = field(
         default_factory=dict
     )
+    _transition_lock: RLock = field(default_factory=RLock, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         _validate(self.current)
@@ -73,6 +75,23 @@ def register_fencing_epoch(
     quorum_available: bool,
     epoch_authorized: bool,
 ) -> str:
+    """Serialize local model fencing registration; this is not distributed CAS."""
+    with ledger._transition_lock:
+        return _register_fencing_epoch_locked(
+            ledger,
+            new_epoch,
+            quorum_available=quorum_available,
+            epoch_authorized=epoch_authorized,
+        )
+
+
+def _register_fencing_epoch_locked(
+    ledger: WitnessLedger,
+    new_epoch: int,
+    *,
+    quorum_available: bool,
+    epoch_authorized: bool,
+) -> str:
     """Register a strictly newer leader epoch at the witness trust boundary."""
     if (
         type(new_epoch) is not int
@@ -92,6 +111,23 @@ def register_fencing_epoch(
 
 
 def advance_witness(
+    ledger: WitnessLedger,
+    operation: WitnessOperation,
+    *,
+    quorum_available: bool,
+    receipt_authenticated: bool,
+) -> str:
+    """Serialize local transitions; a production adapter still needs quorum CAS."""
+    with ledger._transition_lock:
+        return _advance_witness_locked(
+            ledger,
+            operation,
+            quorum_available=quorum_available,
+            receipt_authenticated=receipt_authenticated,
+        )
+
+
+def _advance_witness_locked(
     ledger: WitnessLedger,
     operation: WitnessOperation,
     *,
@@ -198,6 +234,12 @@ def _validate_operation_history(
 
 
 def snapshot_ledger(ledger: WitnessLedger) -> dict[str, object]:
+    """Take a consistent local snapshot relative to model transitions."""
+    with ledger._transition_lock:
+        return _snapshot_ledger_locked(ledger)
+
+
+def _snapshot_ledger_locked(ledger: WitnessLedger) -> dict[str, object]:
     """Export a JSON-compatible model snapshot; this is not durable storage."""
     _validate(ledger.current)
     if type(ledger.fencing_epoch) is not int or ledger.fencing_epoch < 0:
