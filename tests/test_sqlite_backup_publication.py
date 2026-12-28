@@ -277,7 +277,6 @@ def test_stale_staging_scan_rejects_non_finite_now(
         )
 
 
-
 def test_stale_staging_scan_tolerates_parent_disappearing_after_preflight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
