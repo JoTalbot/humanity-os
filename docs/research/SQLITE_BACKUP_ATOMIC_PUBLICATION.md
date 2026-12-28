@@ -21,13 +21,15 @@ Does writing a SQLite backup directly to its final pathname expose a partially w
 
 The read-only URI is a second line of defense after the initial regular-file preflight: if the source disappears between validation and SQLite open, SQLite must fail rather than silently create a new empty database. The regression injects that exact interleaving and verifies the previous destination remains intact and staging artifacts are removed. This prevents accidental creation on a missing source; it does not bind the path to a stable inode against every concurrent replacement.
 
+The URI is built with `Path.as_uri()` rather than raw path interpolation. This matters because characters such as spaces, `#`, and `?` have syntax in SQLite URI filenames; an unescaped path could open a different filename or fail unexpectedly. A regression publishes from and to paths containing these reserved characters.
+
 Failures before step 5 leave the prior destination untouched and remove staging artifacts. A failure at step 6 is materially different: the new pathname is already visible, but persistence of that directory entry across sudden power loss is uncertain. The prototype raises `PublicationDurabilityUncertain` rather than pretending the old destination is still present or attempting a risky rollback.
 
 The source/destination guard rejects identical resolved paths and existing aliases that refer to the same filesystem object (including hard links). This is a preflight guard, not a concurrency-safe exclusion: a hostile concurrent path replacement between the check and SQLite open remains outside the prototype's threat model.
 
 ## Test matrix
 
-`tests/test_sqlite_backup_publication.py` injects failures at replace and post-replace directory-fsync boundaries, verifies the staged copy, rejects foreign-key violations while preserving the old destination, exercises source removal between preflight and SQLite open, rejects missing source paths without replacing the destination, and rejects direct-path, symlink-resolved, and hard-link aliases.
+`tests/test_sqlite_backup_publication.py` injects failures at replace and post-replace directory-fsync boundaries, verifies the staged copy, rejects foreign-key violations while preserving the old destination, exercises source removal between preflight and SQLite open, confirms URI-safe handling of paths containing reserved characters, rejects missing source paths without replacing the destination, and rejects direct-path, symlink-resolved, and hard-link aliases.
 
 Run:
 
