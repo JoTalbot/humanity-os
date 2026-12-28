@@ -168,7 +168,6 @@ def test_old_committed_operation_remains_resolvable_after_newer_commit():
         prepared1, apply_pending_ledger(prepared1, base),
         expected_revision=prepared1.revision,
     )
-    ledger2 = DurableVoteLedger()
     ledger2 = DurableVoteLedger.recover(
         target, trusted_checkpoint=checkpoint_for(target)
     )
@@ -225,3 +224,36 @@ def test_operation_id_must_be_a_non_empty_string():
 
     with pytest.raises(ValueError, match="non-empty string"):
         resolve_operation(anchor, "")
+
+
+def test_partition_after_prepare_keeps_outcome_unknown_until_anchor_read_returns():
+    base, target, anchor = _states()
+    durable_prepared = prepare(
+        anchor, base, target, "op-partition-prepare", expected_revision=0
+    )
+
+    # A network partition hides the durable PREPARE result from the caller.
+    with pytest.raises(AnchorUnavailableError, match="outcome is unknown"):
+        resolve_operation(None, "op-partition-prepare")
+
+    assert resolve_operation(durable_prepared, "op-partition-prepare") == "prepared"
+
+
+def test_partition_after_commit_does_not_cause_duplicate_operation():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-partition-commit", expected_revision=0)
+    durable_commit, receipt = finalize(
+        prepared, apply_pending_ledger(prepared, base),
+        expected_revision=prepared.revision,
+    )
+
+    # The commit response is lost and the anchor is unreachable temporarily.
+    with pytest.raises(AnchorUnavailableError, match="outcome is unknown"):
+        resolve_operation(None, "op-partition-commit")
+
+    assert resolve_operation(durable_commit, "op-partition-commit") == receipt
+    with pytest.raises(StaleRecoveryError, match="already committed"):
+        prepare(
+            durable_commit, target, target, "op-partition-commit",
+            expected_revision=durable_commit.revision,
+        )
