@@ -8,6 +8,7 @@ from research_prototypes.quota_checkpoint_publication import (
     Anchor,
     PageCheckpoint,
     PublicationIntent,
+    checkpoint_metadata_digest,
     plan_checkpoint_publication,
 )
 
@@ -96,7 +97,7 @@ def test_competing_anchor_update_fails_closed():
 
 
 def test_finalized_anchor_requires_local_checkpoint_and_matching_receipt():
-    committed = Anchor(10, "a" * 64, "b" * 64, 1)
+    committed = Anchor(10, "a" * 64, "b" * 64, 1, checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"))
     no_receipt = plan_checkpoint_publication(
         anchor=committed, candidate=CANDIDATE, pending=INTENT
     )
@@ -138,7 +139,7 @@ def test_anchor_advanced_with_forked_local_prefix_fails_closed():
 
 
 def test_finalized_anchor_requires_exact_local_semantic_state_digest():
-    committed = Anchor(10, "a" * 64, "c" * 64, 1)
+    committed = Anchor(10, "a" * 64, "c" * 64, 1, checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"))
     plan = plan_checkpoint_publication(
         anchor=committed, candidate=CANDIDATE, pending=INTENT,
         anchor_operation_id="publish-10",
@@ -242,3 +243,23 @@ def test_finalized_anchor_rejects_cursor_or_snapshot_substitution(field, value):
         anchor_operation_id="publish-10",
     )
     assert plan.action == "fail_closed_local_target_conflict"
+
+
+def test_finalized_anchor_binds_cursor_and_snapshot_metadata_digest():
+    committed = Anchor(10, "a" * 64, "b" * 64, 1, "c" * 64)
+    plan = plan_checkpoint_publication(
+        anchor=committed,
+        candidate=CANDIDATE,
+        pending=INTENT,
+        anchor_operation_id="publish-10",
+    )
+    assert plan.action == "fail_closed_anchor_conflict"
+
+
+def test_checkpoint_metadata_digest_is_domain_separated_and_unambiguous():
+    assert checkpoint_metadata_digest("ab", "c") != checkpoint_metadata_digest(
+        "a", "bc"
+    )
+    assert checkpoint_metadata_digest("cursor", "snapshot") != (
+        __import__("hashlib").sha256(b"cursor:snapshot").hexdigest()
+    )
