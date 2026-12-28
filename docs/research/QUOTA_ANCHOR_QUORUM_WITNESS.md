@@ -917,3 +917,22 @@ PREPARED state. Blindly importing every witness receipt would turn the
 witness's receipt ledger into an unauthenticated command queue. The regression
 models the safe refusal and stale-predecessor rejection; it does not implement
 or prove the proposed reconstruction mechanism.
+
+## Certificate shape versus current-state verification
+
+`verify_certificate()` checks only the structure and configuration scope of a
+certificate. It intentionally does not prove that the local witness set still
+retains or endorses that state; a certificate from before a process restart can
+remain shape-valid even when every restarted in-memory witness is at genesis.
+
+The prototype now exposes `verify_current_certificate()` as a separate, stricter
+operation. It first checks certificate shape, then performs a fresh majority
+read from the selected live witness set and requires the exact snapshot and
+operation ID to match. It returns false when no majority is available or when
+the certificate is stale. This prevents callers from confusing a structurally
+well-formed historical certificate with a currently quorum-endorsed state.
+
+This is only a local model-level freshness check. It depends on the same
+in-memory witness objects and does not authenticate acknowledgements, survive
+rollback/restart, or establish a remote linearizable read. Production freshness
+must come from authenticated, durable witness reads in the pinned trust epoch.
