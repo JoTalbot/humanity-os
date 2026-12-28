@@ -66,3 +66,8 @@ The report-only scanner rejects non-finite age thresholds and explicit clock val
 
 
 The scanner also treats a destination-directory disappearance between its directory preflight and iteration as an empty result. Candidate disappearance during `lstat()` is likewise ignored. This keeps the report-only inspection operation race-tolerant without following symlinks or mutating the filesystem; permission and other unexpected I/O errors still propagate to the caller.
+
+
+## WAL-mode source coverage
+
+A focused regression keeps a source connection open in WAL mode, commits a row, confirms that non-empty WAL frames remain before checkpoint/connection close, and then publishes a backup through the read-only online-backup path. The resulting standalone backup must contain the committed row and pass PRAGMA integrity_check. Keeping the writer connection open is deliberate: closing the last connection could checkpoint or remove the WAL and would not prove that the backup API reads committed WAL state. This test covers a normal committed-WAL case; it does not model concurrent write churn, long-running readers, busy-handler policy, or filesystem crash behavior.
