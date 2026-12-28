@@ -71,3 +71,7 @@ The scanner also treats a destination-directory disappearance between its direct
 ## WAL-mode source coverage
 
 A focused regression keeps a source connection open in WAL mode, commits a row, confirms that non-empty WAL frames remain before checkpoint/connection close, and then publishes a backup through the read-only online-backup path. The resulting standalone backup must contain the committed row and pass PRAGMA integrity_check. Keeping the writer connection open is deliberate: closing the last connection could checkpoint or remove the WAL and would not prove that the backup API reads committed WAL state. This test covers a normal committed-WAL case; it does not model concurrent write churn, long-running readers, busy-handler policy, or filesystem crash behavior.
+
+## Existing-reader behavior across replacement
+
+A focused regression holds an explicit read transaction open on the old destination while publishing a replacement. The established SQLite connection continues reading the old database inode, while a fresh connection opened through the destination pathname sees the new database. This is expected POSIX rename behavior, not a partial-write condition. Consumers that retain long-lived SQLite connections therefore need a coordination/reopen policy if they require all readers to observe the newest backup generation.
