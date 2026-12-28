@@ -8,6 +8,7 @@ import pytest
 
 from research_prototypes.sqlite_backup_publication import (
     PublicationDurabilityUncertain,
+    find_stale_staging_files,
     publish_backup,
 )
 
@@ -209,8 +210,6 @@ def test_missing_source_does_not_publish_empty_database(tmp_path: Path) -> None:
 def test_stale_staging_scan_reports_old_regular_files_without_mutation(
     tmp_path: Path,
 ) -> None:
-    from research_prototypes.sqlite_backup_publication import find_stale_staging_files
-
     destination = tmp_path / "backup.sqlite"
     stale = tmp_path / ".backup.sqlite.abandoned.staging"
     recent = tmp_path / ".backup.sqlite.active.staging"
