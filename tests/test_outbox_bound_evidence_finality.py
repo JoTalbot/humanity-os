@@ -121,3 +121,27 @@ def test_out_of_order_transmission_intervals_fail_closed():
     result = run((first, second), now_lower=140, now_upper=141)
     assert result.state == "attempt_time_order_invalid"
     assert not result.may_replay_same_key
+
+
+def test_non_ascii_authenticator_and_chain_head_fail_closed():
+    from dataclasses import replace
+    first, second = chain()
+    malformed = replace(first, authenticator="é" + first.authenticator[1:])
+    bad_auth = run((malformed, second), now_lower=140, now_upper=141)
+    assert bad_auth.state == "attempt_authenticator_invalid"
+    assert not bad_auth.may_replay_same_key
+
+    bad_head = run((first, second), now_lower=140, now_upper=141,
+        expected_chain_head="é" + probe._digest(second)[1:])
+    assert bad_head.state == "chain_head_invalid"
+    assert not bad_head.may_replay_same_key
+
+
+def test_non_ascii_signed_fields_fail_closed_without_encoding_exception():
+    from dataclasses import replace
+    first, second = chain()
+    malformed = replace(first, operation_id="op-é")
+    result = run((malformed, second), now_lower=140, now_upper=141,
+        expected_operation_id="op-é")
+    assert result.state == "attempt_field_missing"
+    assert not result.may_replay_same_key
