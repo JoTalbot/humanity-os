@@ -16,7 +16,9 @@ connection commits three small transactions at deterministic progress
 callback intervals. The probe records each callback's remaining and total
 page counts, counts increases in remaining (a restart/work-growth signal),
 and validates the resulting destination with PRAGMA integrity_check
-and row-count bounds.
+and exact inclusion of writes committed before the terminal callback. Writes
+are injected only while `remaining > 0`; the terminal callback is not treated
+as an opportunity to mutate the source after the copied snapshot is complete.
 
 This is a controlled API experiment, not a production workload benchmark.
 The exact callback sequence and page counts depend on SQLite version, page
@@ -35,8 +37,10 @@ reported:
 
 The increases in remaining show that observed backup work can grow after
 concurrent commits; progress is not necessarily monotonic. The backup still
-completed with an integrity-valid destination containing all committed rows
-in this experiment.
+completed with an integrity-valid destination containing all writes injected
+before its terminal callback. The requested writer count is an upper bound:
+large page batches can finish before the probe reaches its next injection
+point, in which case no write is scheduled.
 
 ## Operational implications
 
