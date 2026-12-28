@@ -400,15 +400,44 @@ def github_approved_review(pr, head_sha):
                    f'{head_sha[:12]}')
 
 
-def trusted_reviewers():
-    """Load the registry of trusted reviewer keys: key id -> public key."""
+def _load_registry(path=None):
+    """Load the trusted reviewer registry as a dictionary."""
     try:
-        with open(TRUSTED_REVIEWERS, encoding='utf-8') as handle:
-            raw = json.load(handle)
+        with open(path or TRUSTED_REVIEWERS, encoding='utf-8') as handle:
+            return json.load(handle)
     except (OSError, ValueError):
         return {}
+
+
+def known_reviewers():
+    """Every reviewer key in the registry, active or retired: key id -> key.
+
+    Retired keys stay in the registry so that the records they signed remain
+    verifiable for audit.  Only active keys may open the merge gate.
+    """
     reviewers = {}
-    for key, entry in (raw.get('reviewers') or {}).items():
+    for key, entry in (_load_registry().get('reviewers') or {}).items():
+        pem = entry.get('public_key_pem')
+        if not pem:
+            continue
+        try:
+            reviewers[key] = load_public_key(pem)
+        except (ValueError, TypeError):
+            continue
+    return reviewers
+
+
+def trusted_reviewers():
+    """The active reviewer keys: key id -> public key.
+
+    A retired key is kept in the registry for the audit trail but can no
+    longer open the merge gate, so rotating the signing key immediately
+    invalidates the old key's authority.
+    """
+    reviewers = {}
+    for key, entry in (_load_registry().get('reviewers') or {}).items():
+        if entry.get('status', 'active') != 'active':
+            continue
         pem = entry.get('public_key_pem')
         if not pem:
             continue
