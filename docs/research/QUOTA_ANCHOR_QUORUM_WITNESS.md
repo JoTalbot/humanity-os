@@ -495,3 +495,47 @@ controlled validation path as incidental Python exceptions. Regressions assert
 that malformed values are rejected without changing the active epoch or
 recording a receipt. This remains input-shape validation, not cryptographic
 authentication or durable state protection.
+
+
+## Independent disaster-recovery authority prototype
+
+A review of the rollover implementation exposed an architectural mismatch:
+the existing `quota_trust_epoch_rollover.py` obtains authorization by advancing
+the existing quota quorum. That is not a valid mechanism for exceptional
+recovery after permanent loss of that quorum. If the old quorum is unavailable,
+it cannot authorize itself; if it is available, its vote is not independent of
+the failure domain being replaced.
+
+The new `quota_recovery_authority.py` model separates the recovery quorum
+from the old application/quota quorum. The recovery intent binds the old
+authority ID and configuration digest, prior and next trust epochs, the
+complete new configuration digest, a unique transition ID, and one of two
+explicit continuity states:
+
+- `preserved`: a validated last checkpoint tuple is included;
+- `unknown`: no old checkpoint is claimed, so the new epoch cannot imply
+  continuity with the unavailable history.
+
+The independent recovery authority requires its own strict majority and
+produces a model certificate. The activation registry is pinned to the exact
+old authority/configuration and accepts only the next epoch; it records the
+new configuration digest and rejects a second configuration for the same
+source epoch. It does not call, read, or require availability from the old
+quorum. The prototype also refuses to combine witnesses that report different
+predecessor tuples, avoiding a partial local update from a mixed recovery
+view.
+
+This is still a deterministic in-memory crash-fault model. Its acknowledgements
+are not signatures, its state can be rolled back with process memory, and it
+does not implement durable storage, Byzantine tolerance, key revocation,
+operator identity, or atomic admission of new production witnesses. A real
+recovery authority must be separately administered and anti-rollback durable;
+its approvals and witness acknowledgements must be authenticated, and the
+new membership must remain fenced until the recovery record is durably
+committed and independently verified.
+
+Focused regressions cover recovery without an old-quorum dependency, independent
+majority loss, source/configuration mismatch, continuity-shape validation,
+configuration equivocation, transition-ID conflict, and mixed-predecessor
+rejection. The executable prototype intentionally makes no production-readiness
+claim.
