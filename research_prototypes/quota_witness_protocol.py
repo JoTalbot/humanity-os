@@ -93,6 +93,10 @@ def _register_fencing_epoch_locked(
     epoch_authorized: bool,
 ) -> str:
     """Register a strictly newer leader epoch at the witness trust boundary."""
+    _validate(ledger.current)
+    if type(ledger.fencing_epoch) is not int or ledger.fencing_epoch < 0:
+        raise ValueError("invalid fencing epoch")
+    _validate_operation_history(ledger.current, ledger.operations)
     if (
         type(new_epoch) is not int
         or new_epoch < 0
