@@ -86,7 +86,16 @@ def run_case(*, hold_snapshot_during_writes: bool, batches: int = 5,
                 checkpoints.append(_checkpoint(writer, wal_path))
 
             pinned_counts_after_writes = None
+            truncate_while_snapshot_held = None
             if reader is not None:
+                # TRUNCATE cannot discard frames still needed by the pinned
+                # reader. Record the busy tuple before releasing that snapshot.
+                pinned_truncate_row = writer.execute(
+                    "PRAGMA wal_checkpoint(TRUNCATE)"
+                ).fetchone()
+                if pinned_truncate_row is None or len(pinned_truncate_row) != 3:
+                    raise RuntimeError("pinned truncate checkpoint returned an invalid status row")
+                truncate_while_snapshot_held = list(map(int, pinned_truncate_row))
                 pinned_counts_after_writes = {
                     table: int(reader.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
                     for table in TABLES
@@ -113,6 +122,7 @@ def run_case(*, hold_snapshot_during_writes: bool, batches: int = 5,
                 "payload_bytes": payload_bytes,
                 "snapshot_counts": snapshot_counts,
                 "snapshot_counts_after_writes": pinned_counts_after_writes,
+                "truncate_while_snapshot_held": truncate_while_snapshot_held,
                 "current_counts": current_counts,
                 "commit_latency_ms": commit_latencies_ms,
                 "checkpoint_observations": checkpoints,
