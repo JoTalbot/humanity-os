@@ -107,6 +107,26 @@ def test_anchor_advanced_without_local_checkpoint_fails_closed():
     assert plan.action == "fail_closed_anchor_without_checkpoint"
 
 
+def test_anchor_advanced_with_unvalidated_checkpoint_fails_closed():
+    committed = Anchor(10, "a" * 64, "b" * 64, 1)
+    candidate = replace(CANDIDATE, page_validated=False)
+    plan = plan_checkpoint_publication(
+        anchor=committed, candidate=candidate, pending=INTENT,
+        anchor_operation_id="publish-10",
+    )
+    assert plan.action == "fail_closed_anchor_without_checkpoint"
+
+
+def test_anchor_advanced_with_forked_local_prefix_fails_closed():
+    committed = Anchor(10, "a" * 64, "b" * 64, 1)
+    candidate = replace(CANDIDATE, prefix_digest="f" * 64)
+    plan = plan_checkpoint_publication(
+        anchor=committed, candidate=candidate, pending=INTENT,
+        anchor_operation_id="publish-10",
+    )
+    assert plan.action == "fail_closed_local_target_conflict"
+
+
 def test_finalized_anchor_requires_exact_local_semantic_state_digest():
     committed = Anchor(10, "a" * 64, "c" * 64, 1)
     plan = plan_checkpoint_publication(
