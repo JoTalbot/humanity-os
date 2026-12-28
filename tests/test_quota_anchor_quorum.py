@@ -644,3 +644,28 @@ def test_certificate_and_acknowledgement_reject_boolean_trust_epochs():
     forged_epoch = replace(certificate, trust_epoch=True)
     assert not cluster.verify_certificate(forged_epoch)
 
+
+
+
+def test_restarting_quorum_model_loses_witness_state_and_does_not_validate_freshness():
+    cluster = QuorumAnchor(
+        WITNESSES, authority_id="research-cluster", trust_epoch=0
+    )
+    committed = cluster.advance(
+        operation_id="publish-before-restart",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+
+    # A new model instance recreates every witness at genesis. Matching
+    # configuration metadata is enough for the shape-only verifier to accept
+    # the old certificate; it does not prove that the restarted witnesses
+    # retain, or currently endorse, that committed state.
+    restarted = QuorumAnchor(
+        WITNESSES, authority_id="research-cluster", trust_epoch=0
+    )
+
+    assert restarted.verify_certificate(committed)
+    assert restarted.read_committed().snapshot == GENESIS
+    assert restarted.read_committed().operation_id is None
