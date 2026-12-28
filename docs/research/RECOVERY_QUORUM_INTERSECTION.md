@@ -125,3 +125,43 @@ be used to select production quorum parameters without an explicit fault and
 recovery model, measured availability requirements, authenticated member
 identities, and a durable consensus design. No runtime, schema, API,
 authorization, workflow, or deployment behavior is changed by this research.
+
+
+## Crash-consistency prototype: write, acknowledge, recover
+
+The follow-up prototype `research_prototypes/durable_vote_ledger.py` models the
+critical ordering rule: a signer may acknowledge a vote only after the exact
+(configuration, epoch, slot, digest) record has been persisted. Repeating the
+same vote is idempotent; a different digest for the same slot is rejected.
+The per-configuration high-water epoch rejects stale fencing epochs after
+recovery.
+
+The model separates five failure boundaries:
+
+1. **Crash before persistence:** no receipt exists and no acknowledgement may
+   be issued. A recovered replica may retry because it has made no promise.
+2. **Crash after persistence, before acknowledgement:** recovery retains the
+   vote; retrying the same digest is idempotent and a conflicting digest is
+   rejected. This may sacrifice liveness, but not non-equivocation.
+3. **Crash after acknowledgement:** the persisted vote must survive every
+   supported recovery path. Restoring an older snapshot violates the model.
+4. **Rollback of an acknowledged vote:** recovery rejects a snapshot whose
+   generation is below a separately trusted monotonic generation anchor.
+5. **Stale fencing epoch:** after recovery, an epoch below the durable
+   high-water mark is rejected even if a caller presents a new proposal slot.
+
+The generation anchor is an explicit trust assumption, not a magic local
+counter. It must be stored in a failure domain that cannot be rolled back
+together with the vote snapshot (for example, a separately protected
+monotonic service or hardware-backed counter with an appropriate threat
+model). If an attacker or disaster recovery procedure can roll back both the
+snapshot and its anchor, this model cannot detect the rollback. Likewise,
+the prototype does not model torn sectors, fsync ordering, replication lag,
+quorum reads, signatures, or Byzantine storage; those require storage-level
+failure injection and a real consensus design.
+
+Regression cases live in `tests/test_durable_vote_ledger.py`. They cover
+write-before-ack, pre-write and post-write crash boundaries, acknowledged
+snapshot rollback, stale fencing epochs, configuration scoping, and malformed
+inputs. These are model tests only; repository pytest/Ruff and Actions status
+must be checked separately on the exact final commit.
