@@ -260,3 +260,10 @@ def test_database_image_rollback_replays_old_fencing_epoch(tmp_path):
         "SELECT revision, fencing_epoch FROM witness_state"
     ).fetchone() == (1, 7)
     restored.close()
+
+
+def test_probe_sets_explicit_sqlite_durability_pragmas(tmp_path):
+    connection = _open(tmp_path / "witness.sqlite")
+    assert connection.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+    assert connection.execute("PRAGMA synchronous").fetchone() == (2,)
+    connection.close()
