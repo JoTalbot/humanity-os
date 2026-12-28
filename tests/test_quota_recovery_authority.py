@@ -404,3 +404,30 @@ def test_registry_holds_quorum_lock_through_activation_commit(monkeypatch):
     assert outcomes == [("activated", 5)]
     assert registry.active_epoch == 5
     assert competing_advance_done.is_set()
+
+
+
+def test_full_recovery_authority_backup_restore_replays_superseded_authorization():
+    authority = _authority()
+    first = authority.authorize(_intent())
+
+    # Capture a mutually consistent backup of every in-memory authority record.
+    # The registry is also reconstructed below from its pre-activation state.
+    backed_up_states = dict(authority._states)
+    backed_up_receipts = dict(authority._receipts)
+
+    later_intent = replace(_intent(), transition_id="later-transition")
+    later = authority.authorize(later_intent)
+    assert later.sequence == first.sequence + 1
+    assert not authority.verify_current(first)
+
+    # Simulate restoring all recovery witnesses and the receipt ledger from the
+    # same older backup. Local verification can no longer know that the later
+    # authorization ever committed: the old authorization appears current again.
+    authority._states = dict(backed_up_states)
+    authority._receipts = dict(backed_up_receipts)
+    assert authority.verify_current(first)
+
+    # A registry restored to its pre-activation backup accepts that replay.
+    restored_registry = _registry(authority)
+    assert restored_registry.activate(first, authority) == 5
