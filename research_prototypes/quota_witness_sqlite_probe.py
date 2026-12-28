@@ -18,6 +18,14 @@ def re_fullmatch_sha256(value: str) -> bool:
 
 
 def initialize(connection: sqlite3.Connection) -> None:
+    """Initialize the probe with explicit local SQLite durability settings.
+
+    DELETE journaling and FULL synchronous are a conservative single-file
+    research baseline; they do not protect against restoring an older image,
+    broken storage guarantees, or loss of an independent authority.
+    """
+    connection.execute("PRAGMA journal_mode = DELETE")
+    connection.execute("PRAGMA synchronous = FULL")
     connection.execute(
         "CREATE TABLE IF NOT EXISTS witness_state ("
         "singleton INTEGER PRIMARY KEY CHECK (singleton = 1), "
