@@ -6,7 +6,6 @@ import yaml
 class _UniqueKeyLoader(yaml.SafeLoader):
     """Safe YAML loader that rejects duplicate and unhashable mapping keys."""
 
-
 def _construct_unique_mapping(
     loader: _UniqueKeyLoader,
     node: yaml.nodes.MappingNode,
@@ -40,12 +39,10 @@ def _construct_unique_mapping(
     loader.flatten_mapping(node)
     return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
 
-
 _UniqueKeyLoader.add_constructor(
     yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
     _construct_unique_mapping,
 )
-
 
 def workflow_job_timeouts(workflow: str, workflow_name: str) -> dict[str, int]:
     """Return all job-level timeouts, failing closed on invalid YAML or structure."""
