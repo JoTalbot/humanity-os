@@ -28,6 +28,7 @@ class ExternalAnchor:
     committed: TrustedCheckpoint
     pending: PendingIntent | None = None
     last_operation_id: str | None = None
+    committed_operations: tuple[CommitReceipt, ...] = ()
     revision: int = 0
 
 
@@ -58,6 +59,8 @@ def prepare(
         raise StaleRecoveryError("anchor revision changed; compare-and-swap failed")
     if anchor.pending is not None:
         raise StaleRecoveryError("another checkpoint operation is pending")
+    if any(item.operation_id == operation_id for item in anchor.committed_operations):
+        raise StaleRecoveryError("operation_id was already committed")
     if checkpoint_for(base_snapshot) != anchor.committed:
         raise StaleRecoveryError("base snapshot does not match committed anchor")
     if target_snapshot.generation != base_snapshot.generation + 1:
@@ -101,6 +104,9 @@ def finalize(
     committed = ExternalAnchor(
         committed=checkpoint,
         last_operation_id=intent.operation_id,
+        committed_operations=anchor.committed_operations + (
+            CommitReceipt(intent.operation_id, checkpoint),
+        ),
         revision=anchor.revision + 1,
     )
     return committed, CommitReceipt(intent.operation_id, checkpoint)
@@ -136,3 +142,27 @@ def committed_receipt(
     if anchor.pending is not None or anchor.last_operation_id != operation_id:
         raise StaleRecoveryError("operation is not the latest committed operation")
     return CommitReceipt(operation_id, anchor.committed)
+
+
+class AnchorUnavailableError(RuntimeError):
+    """The anchor cannot be read, so an operation outcome remains unknown."""
+
+
+def resolve_operation(
+    anchor: ExternalAnchor | None, operation_id: str
+) -> str | CommitReceipt:
+    """Resolve a timed-out request without blindly repeating its mutation.
+
+    Returns "prepared" when the operation is durable but not committed,
+    "not_found" when the readable anchor has no record, or the original
+    receipt when committed. A missing anchor represents an unavailable read,
+    not proof that the operation did not happen.
+    """
+    if anchor is None:
+        raise AnchorUnavailableError("anchor read unavailable; outcome is unknown")
+    if anchor.pending is not None and anchor.pending.operation_id == operation_id:
+        return "prepared"
+    for receipt in reversed(anchor.committed_operations):
+        if receipt.operation_id == operation_id:
+            return receipt
+    return "not_found"
