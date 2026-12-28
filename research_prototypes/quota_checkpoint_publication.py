@@ -183,7 +183,9 @@ def plan_checkpoint_publication(
         and anchor.semantic_digest == pending.target_semantic_digest
         and anchor.revision == pending.expected.revision + 1
         and anchor.metadata_digest
-        == checkpoint_metadata_digest(pending.target_cursor, pending.target_snapshot_id)
+        == checkpoint_metadata_digest(
+            pending.target_cursor, pending.target_snapshot_id
+        )
     )
     if target_is_anchor:
         if (
