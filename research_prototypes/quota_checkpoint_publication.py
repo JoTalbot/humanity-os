@@ -85,6 +85,8 @@ def _valid_anchor(value: object) -> bool:
             value.sequence != 0
             or (
                 value.chain_digest == _ZERO
+                and value.semantic_digest == _ZERO
+                and value.metadata_digest == _ZERO
                 and value.revision == 0
             )
         )
@@ -136,7 +138,12 @@ def plan_checkpoint_publication(
 
     if pending is None:
         if candidate is None:
-            return PublicationPlan("verify_next_page", "no durable page checkpoint exists")
+            if anchor.sequence != 0:
+                return PublicationPlan(
+                    "fail_closed_anchor_without_checkpoint",
+                    "trusted anchor is ahead of the restored local checkpoint; possible backup rollback",
+                )
+            return PublicationPlan("verify_next_page", "genesis anchor has no durable page checkpoint")
         if not candidate.persisted_atomically:
             return PublicationPlan(
                 "fail_closed_partial_persist",
@@ -144,6 +151,26 @@ def plan_checkpoint_publication(
             )
         if not candidate.page_validated:
             return PublicationPlan("discard_candidate", "page validation was not completed")
+        if candidate.sequence < anchor.sequence:
+            return PublicationPlan(
+                "fail_closed_stale_candidate",
+                "restored local checkpoint predates the trusted anchor; possible backup rollback",
+            )
+        if candidate.sequence == anchor.sequence:
+            if (
+                candidate.chain_digest != anchor.chain_digest
+                or candidate.semantic_digest != anchor.semantic_digest
+                or anchor.metadata_digest
+                != checkpoint_metadata_digest(candidate.cursor, candidate.snapshot_id)
+            ):
+                return PublicationPlan(
+                    "fail_closed_local_anchor_conflict",
+                    "restored local checkpoint does not match the trusted anchor",
+                )
+            return PublicationPlan(
+                "verify_next_page",
+                "local checkpoint matches the trusted anchor and no publication is pending",
+            )
         if (
             candidate.prefix_sequence != anchor.sequence
             or candidate.prefix_digest != anchor.chain_digest
@@ -151,10 +178,6 @@ def plan_checkpoint_publication(
             return PublicationPlan(
                 "fail_closed_prefix_conflict",
                 "candidate page does not extend the current trusted anchor",
-            )
-        if candidate.sequence <= anchor.sequence:
-            return PublicationPlan(
-                "fail_closed_stale_candidate", "candidate does not advance the anchor"
             )
         return PublicationPlan(
             "persist_prepare_intent",
