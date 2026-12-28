@@ -129,13 +129,18 @@ def plan_checkpoint_publication(
                 "fail_closed_partial_persist",
                 "cursor and checkpoint were not durably committed together",
             )
-        if candidate.prefix_sequence != anchor.sequence or candidate.prefix_digest != anchor.chain_digest:
+        if (
+            candidate.prefix_sequence != anchor.sequence
+            or candidate.prefix_digest != anchor.chain_digest
+        ):
             return PublicationPlan(
                 "fail_closed_prefix_conflict",
                 "candidate page does not extend the current trusted anchor",
             )
         if candidate.sequence <= anchor.sequence:
-            return PublicationPlan("fail_closed_stale_candidate", "candidate does not advance the anchor")
+            return PublicationPlan(
+                "fail_closed_stale_candidate", "candidate does not advance the anchor"
+            )
         return PublicationPlan(
             "persist_prepare_intent",
             "validated checkpoint is durable; persist operation-bound intent before anchor CAS",
