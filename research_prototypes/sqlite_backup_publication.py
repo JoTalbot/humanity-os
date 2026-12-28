@@ -1,0 +1,79 @@
+"""Research prototype for atomic publication of a verified SQLite backup.
+
+POSIX/local-filesystem experiment only; not production backup policy.
+"""
+from __future__ import annotations
+
+import os
+import sqlite3
+import tempfile
+from contextlib import closing
+from pathlib import Path
+
+
+class PublicationDurabilityUncertain(OSError):
+    """The replacement is visible, but parent-directory fsync failed."""
+
+
+def publish_backup(source_path: str | Path, destination_path: str | Path) -> None:
+    """Create, verify, fsync, then atomically replace a backup destination.
+
+    The staging file is created beside the destination so os.replace() does
+    not cross filesystem boundaries. The destination is unchanged for failures
+    before replace. A directory-fsync failure happens after visibility changes
+    and is reported separately because rollback would be unsafe.
+    """
+    source = Path(source_path)
+    destination = Path(destination_path)
+    parent = destination.parent
+    if not parent.is_dir():
+        raise FileNotFoundError(parent)
+    if source.resolve() == destination.resolve():
+        raise ValueError("source_and_destination_must_differ")
+
+    descriptor, staging_name = tempfile.mkstemp(
+        prefix=f".{destination.name}.", suffix=".staging", dir=parent
+    )
+    os.close(descriptor)
+    staging = Path(staging_name)
+    replaced = False
+    try:
+        with closing(sqlite3.connect(source)) as source_db, closing(
+            sqlite3.connect(staging)
+        ) as target_db:
+            source_db.backup(target_db)
+            integrity = target_db.execute("PRAGMA integrity_check").fetchone()
+            if integrity != ("ok",):
+                raise sqlite3.DatabaseError("backup_integrity_check_failed")
+            foreign_key_errors = target_db.execute(
+                "PRAGMA foreign_key_check"
+            ).fetchmany(1)
+            if foreign_key_errors:
+                raise sqlite3.DatabaseError("backup_foreign_key_check_failed")
+
+        file_fd = os.open(staging, os.O_RDONLY)
+        try:
+            os.fsync(file_fd)
+        finally:
+            os.close(file_fd)
+
+        os.replace(staging, destination)
+        replaced = True
+
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        try:
+            directory_fd = os.open(parent, flags)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError as error:
+            raise PublicationDurabilityUncertain(
+                "backup_visible_but_directory_fsync_failed"
+            ) from error
+    finally:
+        if not replaced:
+            staging.unlink(missing_ok=True)
+            Path(f"{staging}-journal").unlink(missing_ok=True)
+            Path(f"{staging}-wal").unlink(missing_ok=True)
+            Path(f"{staging}-shm").unlink(missing_ok=True)
