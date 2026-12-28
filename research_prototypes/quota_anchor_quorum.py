@@ -37,7 +37,7 @@ class WitnessAck:
     witness_id: str
     operation_id: str
     snapshot: AnchorSnapshot
-    authority_id: str = ""
+    authority_id: str
 
 
 @dataclass(frozen=True, slots=True)
