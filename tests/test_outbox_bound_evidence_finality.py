@@ -106,3 +106,18 @@ def test_invalid_duration_types_fail_closed():
         run(records, now_lower=True, now_upper=140)
     with pytest.raises(ValueError):
         run(records, now_lower=140, now_upper=141, retention=0)
+
+ 
+def test_out_of_order_transmission_intervals_fail_closed():
+    first = sign(signing_key=KEY, attempt_index=0, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="first", transmitted_at_lower_epoch_seconds=100,
+        transmitted_at_upper_epoch_seconds=101, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1)
+    second = sign(signing_key=KEY, attempt_index=1, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="second", transmitted_at_lower_epoch_seconds=90,
+        transmitted_at_upper_epoch_seconds=91, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1,
+        previous_digest=probe._digest(first))
+    result = run((first, second), now_lower=140, now_upper=141)
+    assert result.state == "attempt_time_order_invalid"
+    assert not result.may_replay_same_key
