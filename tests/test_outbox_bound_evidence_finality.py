@@ -47,7 +47,7 @@ def test_authenticated_older_long_bound_blocks_newer_short_bound():
     records = chain()
     result = run(records, now_lower=125, now_upper=126)
     assert result.state == "negative_not_final"
-    assert result.blocking_attempt_indexes == (0,)
+    assert result.blocking_attempt_indexes == (0, 1)
     assert result.remaining_wait_seconds == 10
     assert not result.may_replay_same_key
 
