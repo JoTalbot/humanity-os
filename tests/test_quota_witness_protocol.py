@@ -628,3 +628,34 @@ def test_snapshot_waits_for_transition_lock_and_captures_consistent_state():
         snapshot = pending.result(timeout=2)
     assert snapshot["current"]["revision"] == 1
     assert set(snapshot["operations"]) == {"op-1"}
+
+
+def test_fencing_registration_waits_for_inflight_transition_lock():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    started = Event()
+
+    def register_new_leader():
+        started.set()
+        return register_fencing_epoch(
+            ledger, 8, quorum_available=True, epoch_authorized=True
+        )
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with ledger._transition_lock:
+            pending = executor.submit(register_new_leader)
+            assert started.wait(timeout=2)
+            assert not pending.done()
+            assert ledger.fencing_epoch == 7
+
+        assert pending.result(timeout=2) == "fencing_epoch_registered"
+
+    assert ledger.fencing_epoch == 8
+    # Once the serialized registration commits, the prior leader is fenced.
+    assert advance_witness(
+        ledger,
+        _operation(fencing_epoch=7),
+        quorum_available=True,
+        receipt_authenticated=True,
+    ) == "fail_closed_stale_fencing_epoch"
+    assert ledger.current == _GENESIS
+    assert ledger.operations == {}
