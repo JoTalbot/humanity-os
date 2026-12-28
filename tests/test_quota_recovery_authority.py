@@ -4,6 +4,7 @@ import pytest
 
 from research_prototypes.quota_recovery_authority import (
     RecoveryEpochRegistry,
+    RecoveryAck,
     RecoveryIntent,
     RecoveryQuorum,
 )
@@ -146,3 +147,37 @@ def test_registry_rejects_missing_recovery_quorum():
     certificate = authority.authorize(_intent())
     with pytest.raises(ValueError, match="recovery quorum is required"):
         _registry().activate(certificate, None)
+
+
+@pytest.mark.parametrize(
+    "malformation",
+    [
+        "non_record_ack",
+        "list_ack_container",
+        "unhashable_member",
+        "boolean_ack_sequence",
+        "bad_ack_digest",
+        "boolean_certificate_sequence",
+    ],
+)
+def test_recovery_certificate_verifier_rejects_malformed_shapes(malformation):
+    authority = _authority()
+    valid = authority.authorize(_intent())
+    acknowledgements = valid.acknowledgements
+    if malformation == "non_record_ack":
+        candidate = replace(valid, acknowledgements=(object(), *acknowledgements[1:]))
+    elif malformation == "list_ack_container":
+        candidate = replace(valid, acknowledgements=list(acknowledgements))
+    elif malformation == "unhashable_member":
+        forged = RecoveryAck([], valid.sequence, valid.intent_digest)
+        candidate = replace(valid, acknowledgements=(forged, *acknowledgements[1:]))
+    elif malformation == "boolean_ack_sequence":
+        forged = replace(acknowledgements[0], sequence=True)
+        candidate = replace(valid, acknowledgements=(forged, *acknowledgements[1:]))
+    elif malformation == "bad_ack_digest":
+        forged = replace(acknowledgements[0], intent_digest="not-a-digest")
+        candidate = replace(valid, acknowledgements=(forged, *acknowledgements[1:]))
+    else:
+        candidate = replace(valid, sequence=True)
+
+    assert authority.verify_current(candidate) is False
