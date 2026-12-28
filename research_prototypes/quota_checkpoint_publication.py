@@ -160,15 +160,21 @@ def plan_checkpoint_publication(
         and anchor.revision == pending.expected.revision + 1
     )
     if target_is_anchor:
-        if candidate is None or not candidate.persisted_atomically:
+        if (
+            candidate is None
+            or not candidate.persisted_atomically
+            or not candidate.page_validated
+        ):
             return PublicationPlan(
                 "fail_closed_anchor_without_checkpoint",
-                "external anchor advanced but durable local checkpoint is unavailable",
+                "external anchor advanced but durable validated local checkpoint is unavailable",
             )
         if (
             candidate.sequence != pending.target_sequence
             or candidate.chain_digest != pending.target_chain_digest
             or candidate.semantic_digest != pending.target_semantic_digest
+            or candidate.prefix_sequence != pending.expected.sequence
+            or candidate.prefix_digest != pending.expected.chain_digest
         ):
             return PublicationPlan(
                 "fail_closed_local_target_conflict",
