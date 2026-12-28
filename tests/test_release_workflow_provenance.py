@@ -202,3 +202,27 @@ def test_release_checksum_manifest_is_created_and_verified_before_publication() 
     assert 0 <= checksum_index < release_index, (
         "release assets must not be published before their checksum manifest verifies"
     )
+
+
+def test_publish_names_the_repository_and_the_pushed_tag_explicitly() -> None:
+    """The publish job runs without a checkout, so ``gh`` cannot resolve the repo.
+
+    Without ``--repo`` the command fails with "failed to run git: fatal: not a
+    git repository", and without ``--verify-tag`` ``gh`` would create its own
+    tag from the default branch instead of publishing the tag that was pushed
+    and reviewed.
+    """
+    steps = _steps("publish")
+    publish_index = _step_index(steps, "Publish GitHub release")
+    assert publish_index >= 0, "publish job must create the GitHub release"
+    run = steps[publish_index].get("run")
+    assert isinstance(run, str)
+    assert 'gh release create "$RELEASE_TAG"' in run
+    assert '--repo "$GITHUB_REPOSITORY"' in run, (
+        "the publish job runs without a checkout, so gh must be told which "
+        "repository to publish the release to"
+    )
+    assert "--verify-tag" in run, (
+        "the release must be bound to the tag that was pushed, not to a tag "
+        "gh creates from the default branch"
+    )
