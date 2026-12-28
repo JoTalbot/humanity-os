@@ -64,8 +64,9 @@ def run_case(*, hold_reader: bool, batches: int, rows_per_batch: int) -> dict:
             reader.commit()
             reader.close()
 
+        wal_size_before_passive_checkpoint = wal_bytes(database)
         passive_checkpoint = checkpoint(writer, "PASSIVE")
-        wal_size_before_release = wal_bytes(database)
+        wal_size_after_passive_checkpoint = wal_bytes(database)
         if hold_reader:
             reader.commit()
             reader.close()
@@ -81,8 +82,9 @@ def run_case(*, hold_reader: bool, batches: int, rows_per_batch: int) -> dict:
             "rows_per_batch": rows_per_batch,
             "reader_snapshot_count": reader_snapshot_count,
             "final_row_count": final_count,
-            "wal_bytes_before_passive_checkpoint": wal_size_before_release,
+            "wal_bytes_before_passive_checkpoint": wal_size_before_passive_checkpoint,
             "passive_checkpoint": passive_checkpoint,
+            "wal_bytes_after_passive_checkpoint": wal_size_after_passive_checkpoint,
             "truncate_checkpoint_after_reader_release": truncate_checkpoint,
             "wal_bytes_after_truncate": wal_size_after_truncate,
             "writer_batch_ms_p50": round(ordered[len(ordered) // 2], 3),
