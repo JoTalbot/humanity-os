@@ -63,3 +63,6 @@ Tests use fixed mtimes to verify stale-vs-recent selection, destination-specific
 
 
 The report-only scanner rejects non-finite age thresholds and explicit clock values (NaN, positive infinity, and negative infinity). These values do not define a meaningful cutoff and could otherwise silently classify every candidate as stale or recent depending on comparison behavior. The scanner accepts only finite timestamps and a finite, non-negative age threshold.
+
+
+The scanner also treats a destination-directory disappearance between its directory preflight and iteration as an empty result. Candidate disappearance during `lstat()` is likewise ignored. This keeps the report-only inspection operation race-tolerant without following symlinks or mutating the filesystem; permission and other unexpected I/O errors still propagate to the caller.
