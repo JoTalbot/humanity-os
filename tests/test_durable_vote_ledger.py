@@ -133,3 +133,58 @@ def test_recovery_rejects_malformed_or_inconsistent_snapshot(snapshot):
 def test_recovery_rejects_wrong_snapshot_type():
     with pytest.raises(TypeError):
         DurableVoteLedger.recover(object(), trusted_generation=0)
+
+
+def test_trusted_checkpoint_detects_same_generation_vote_substitution():
+    ledger = DurableVoteLedger()
+    ledger.persist_vote("cfg-a", 4, "proposal-1", "digest-a")
+    snapshot = ledger.snapshot()
+    checkpoint = ledger.trusted_checkpoint()
+
+    recovered = DurableVoteLedger.recover(
+        snapshot, trusted_checkpoint=checkpoint
+    )
+    assert recovered.snapshot() == snapshot
+
+    substituted = LedgerSnapshot(
+        snapshot.generation,
+        (("cfg-a", 4, "proposal-1", "digest-b"),),
+        snapshot.high_water_epochs,
+    )
+    with pytest.raises(StaleRecoveryError, match="contents"):
+        DurableVoteLedger.recover(
+            substituted, trusted_checkpoint=checkpoint
+        )
+
+
+def test_trusted_checkpoint_detects_same_generation_vote_deletion():
+    ledger = DurableVoteLedger()
+    ledger.persist_vote("cfg-a", 4, "proposal-1", "digest-a")
+    snapshot = ledger.snapshot()
+    checkpoint = ledger.trusted_checkpoint()
+    deleted = LedgerSnapshot(snapshot.generation, (), ())
+
+    with pytest.raises(StaleRecoveryError, match="contents"):
+        DurableVoteLedger.recover(
+            deleted, trusted_checkpoint=checkpoint
+        )
+
+
+def test_recovery_requires_generation_to_match_vote_count():
+    inconsistent = LedgerSnapshot(
+        2,
+        (("cfg-a", 4, "proposal-1", "digest-a"),),
+        (("cfg-a", 4),),
+    )
+    with pytest.raises(ValueError, match="generation"):
+        DurableVoteLedger.recover(inconsistent, trusted_generation=1)
+
+
+def test_recovery_requires_exactly_one_trusted_anchor():
+    snapshot = DurableVoteLedger().snapshot()
+    with pytest.raises(ValueError, match="exactly one"):
+        DurableVoteLedger.recover(snapshot)
+    with pytest.raises(ValueError, match="exactly one"):
+        DurableVoteLedger.recover(
+            snapshot, trusted_generation=0, trusted_checkpoint=None
+        )
