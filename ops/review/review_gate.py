@@ -588,20 +588,28 @@ def main():
                 overall = 'FAIL'
         if overall == 'PASS' and args.require_review:
             if args.dry_run:
-                # a dry run writes nothing, so there is no record to find yet;
-                # report what the gate would look for instead of failing.
-                rec = latest_record(existing_records(n, pr['head']['sha']),
-                                    n, pr['head']['sha'])
-                if rec is None:
-                    gates['formal review'] = (
-                        'WOULD-CREATE',
-                        ('no record for this head yet; the gate writes one on '
-                         'a real run'))
+                # A dry run writes nothing, so there may be no record for
+                # this head yet.  Report what the gate would look for, using
+                # the very same checks the real run uses: an unsigned record
+                # must not be reported as a passing review.
+                approved, approved_detail = github_approved_review(
+                    pr, pr['head']['sha'])
+                signed, signed_detail = signed_record_review(
+                    pr, pr['head']['sha'])
+                if approved:
+                    gates['formal review'] = ('PASS', approved_detail)
+                elif signed:
+                    gates['formal review'] = ('PASS', signed_detail)
                 else:
-                    gates['formal review'] = (
-                        'PASS',
-                        (f"formal review {rec['verdict']} by "
-                         f"{rec.get('reviewer')}"))
+                    rec = latest_record(existing_records(n, pr['head']['sha']),
+                                        n, pr['head']['sha'])
+                    if rec is None:
+                        gates['formal review'] = (
+                            'WOULD-CREATE',
+                            ('no record for this head yet; the gate writes one '
+                             'on a real run'))
+                    else:
+                        gates['formal review'] = ('FAIL', signed_detail)
                 print(f'#{n}: formal review {gates["formal review"][0]} '
                       f'[{gates["formal review"][1]}]', flush=True)
             else:

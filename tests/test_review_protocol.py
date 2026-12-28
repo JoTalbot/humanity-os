@@ -11,6 +11,8 @@ pin the properties the merge gate relies on:
 """
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from ops.review.review_protocol import (
@@ -594,3 +596,76 @@ def test_the_private_key_is_not_committed():
     for path in root.rglob('trusted_reviewers.json'):
         text = path.read_text(encoding='utf-8', errors='ignore')
         assert marker not in text
+
+
+def test_a_dry_run_does_not_report_an_unsigned_record_as_passing(monkeypatch,
+                                                                 tmp_path,
+                                                                 capsys):
+    """The dry-run report must use the same checks as the real run.
+
+    Reporting a PASS for a record that the real gate would reject would be
+    a false statement about the state of the queue.
+    """
+    from ops.review import review_gate
+
+    key = _key()
+    unsigned = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                            'mechanical-gate')
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    def fake_gh_json(path):
+        if path.startswith('repos/JoTalbot/humanity-os/pulls/2792/reviews'):
+            return []
+        return pr
+
+    monkeypatch.setattr(review_gate, 'gh_json', fake_gh_json)
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, key))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: parse_records(unsigned))
+    monkeypatch.setattr(review_gate, 'evaluate',
+                        lambda p, mb, dl, require_review: (
+                            {'exact-head CI': ('PASS', '')}, 'PASS'))
+    monkeypatch.setattr(review_gate, 'submit_review',
+                        lambda *a, **k: ('dry-run', ''))
+    monkeypatch.setattr(sys, 'argv',
+                        ['review_gate.py', '2792', '--dry-run'])
+
+    review_gate.main()
+    out = capsys.readouterr().out
+    assert 'formal review FAIL' in out, out
+    assert 'formal review PASS' not in out, out
+
+
+def test_a_dry_run_reports_a_signed_record_as_passing(monkeypatch, tmp_path,
+                                                       capsys):
+    from ops.review import review_gate
+
+    key = _key()
+    signed = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                          'mechanical-gate', private_key=key)
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    def fake_gh_json(path):
+        if path.startswith('repos/JoTalbot/humanity-os/pulls/2792/reviews'):
+            return []
+        return pr
+
+    monkeypatch.setattr(review_gate, 'gh_json', fake_gh_json)
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, key))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: parse_records(signed))
+    monkeypatch.setattr(review_gate, 'evaluate',
+                        lambda p, mb, dl, require_review: (
+                            {'exact-head CI': ('PASS', '')}, 'PASS'))
+    monkeypatch.setattr(review_gate, 'submit_review',
+                        lambda *a, **k: ('dry-run', ''))
+    monkeypatch.setattr(sys, 'argv',
+                        ['review_gate.py', '2792', '--dry-run'])
+
+    review_gate.main()
+    out = capsys.readouterr().out
+    assert 'formal review PASS' in out, out
