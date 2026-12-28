@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fcntl", reason="POSIX flock prototype")
 from research_prototypes.upload_spool_lock import cleanup_lock, writer_lock
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX flock prototype")
