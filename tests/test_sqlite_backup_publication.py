@@ -207,6 +207,7 @@ def test_missing_source_does_not_publish_empty_database(tmp_path: Path) -> None:
         assert connection.execute("SELECT value FROM item").fetchone() == ("old",)
     assert not list(tmp_path.glob(".backup.sqlite.*.staging"))
 
+
 def test_stale_staging_scan_reports_old_regular_files_without_mutation(
     tmp_path: Path,
 ) -> None:
@@ -234,8 +235,6 @@ def test_stale_staging_scan_reports_old_regular_files_without_mutation(
 def test_stale_staging_scan_ignores_symlinks_and_rejects_negative_age(
     tmp_path: Path,
 ) -> None:
-    from research_prototypes.sqlite_backup_publication import find_stale_staging_files
-
     destination = tmp_path / "backup.sqlite"
     target = tmp_path / "target"
     link = tmp_path / ".backup.sqlite.link.staging"
