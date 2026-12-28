@@ -8,18 +8,31 @@ RING = {"k1": KEY}
 
 
 def token(**kwargs):
-    values = dict(timestamp="2026-12-28T12:00:00Z", record_id="r1",
-                  workspace_id="w1", principal_id="p1", collection="proposals",
-                  status=" Pending ", key_id="k1", signing_key=KEY,
-                  issued_at=1000, ttl_seconds=300)
+    values = {
+        "timestamp": "2026-12-28T12:00:00Z",
+        "record_id": "r1",
+        "workspace_id": "w1",
+        "principal_id": "p1",
+        "collection": "proposals",
+        "status": " Pending ",
+        "key_id": "k1",
+        "signing_key": KEY,
+        "issued_at": 1000,
+        "ttl_seconds": 300,
+    }
     values.update(kwargs)
     return encode_cursor(**values)
 
 
 def decode(value, **kwargs):
-    scope = dict(workspace_id="w1", principal_id="p1",
-                 collection="proposals", status="pending",
-                 keyring=RING, now=1100)
+    scope = {
+        "workspace_id": "w1",
+        "principal_id": "p1",
+        "collection": "proposals",
+        "status": "pending",
+        "keyring": RING,
+        "now": 1100,
+    }
     scope.update(kwargs)
     return decode_cursor(value, **scope)
 
