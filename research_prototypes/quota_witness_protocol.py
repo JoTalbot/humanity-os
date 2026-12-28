@@ -202,11 +202,26 @@ def _validate_operation_history(
     current: WitnessRecord,
     operations: dict[str, tuple[WitnessRecord, WitnessRecord, str, int]],
 ) -> None:
-    """Require the retained operation registry to form one complete chain."""
+    """Require every retained record to form one valid, complete chain."""
+    if not isinstance(operations, dict):
+        raise ValueError("invalid witness operation history")
+
     by_revision: dict[int, tuple[WitnessRecord, WitnessRecord, int]] = {}
     seen_receipts: set[str] = set()
-    for fingerprint in operations.values():
+    for operation_id, fingerprint in operations.items():
+        if (
+            not isinstance(operation_id, str)
+            or not operation_id
+            or not isinstance(fingerprint, tuple)
+            or len(fingerprint) != 4
+        ):
+            raise ValueError("invalid witness operation history")
         expected, target, receipt_id, fencing_epoch = fingerprint
+        try:
+            _validate(expected)
+            _validate(target)
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ValueError("invalid witness operation history") from exc
         if (
             type(fencing_epoch) is not int
             or fencing_epoch < 0
@@ -214,6 +229,8 @@ def _validate_operation_history(
             or not receipt_id
             or receipt_id in seen_receipts
             or receipt_id != target.receipt_id
+            or target.revision != expected.revision + 1
+            or target.sequence <= expected.sequence
             or target.revision in by_revision
         ):
             raise ValueError("invalid witness operation history")
