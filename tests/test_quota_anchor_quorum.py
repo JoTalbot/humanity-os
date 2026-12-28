@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 import pytest
 
 from research_prototypes.quota_anchor_quorum import (
@@ -235,3 +238,43 @@ def test_operation_id_conflict_on_minority_does_not_block_another_majority():
             new_digest="a" * 64,
             available=("w1", "w2", "w3"),
         )
+
+
+def test_concurrent_competing_publishers_never_both_commit():
+    cluster = QuorumAnchor(WITNESSES)
+    start = Barrier(2)
+
+    def publish(operation_id: str, sequence: int, digest: str):
+        start.wait()
+        try:
+            return cluster.advance(
+                operation_id=operation_id,
+                expected=GENESIS,
+                new_sequence=sequence,
+                new_digest=digest,
+            )
+        except QuorumUnavailable:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(
+            executor.map(
+                lambda item: publish(*item),
+                (
+                    ("publisher-a", 10, "a" * 64),
+                    ("publisher-b", 11, "b" * 64),
+                ),
+            )
+        )
+
+    committed = [result for result in results if result is not None]
+    assert len(committed) <= 1
+
+    if committed:
+        assert cluster.verify_certificate(committed[0])
+        assert cluster.read_committed().snapshot == committed[0].snapshot
+    else:
+        # Interleaved per-witness CAS may leave a split minority; safety wins
+        # over availability and no state is promoted without a majority.
+        with pytest.raises(QuorumUnavailable):
+            cluster.read_committed()
