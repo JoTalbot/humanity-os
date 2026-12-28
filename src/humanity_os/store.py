@@ -1136,9 +1136,15 @@ class KnowledgeStore:
                         f"Unsupported {table} schema; update the workspace export version"
                     )
 
-            # Validate the exact v5 migration marker as well as the registry.
-            # A retained table is not proof that the migration ledger is intact.
-            self._require_authorship_history(connection)
+            # Current-schema databases must retain the authorship registry
+            # AND a valid v5 migration marker: a retained table is not proof
+            # that the migration ledger is intact.  Without them the aggregate
+            # export cannot prove which private resources belong to the
+            # requester, so fail closed before reading any domain table.
+            # Legacy single-owner databases without migration markers retain
+            # their owner-only compatibility path.
+            if "schema_migrations" in available:
+                self._require_authorship_history(connection)
 
             # A workspace export is an aggregate read. Do not let an Owner/Admin
             # export another human's personal-private material merely because
