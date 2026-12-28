@@ -14,7 +14,6 @@ from research_prototypes.quota_recovery_authority import (
     RecoveryIntent,
     RecoveryQuorum,
 )
-from research_prototypes.quota_rollback_witness import WitnessRecord
 
 OLD_CONFIG = "a" * 64
 NEW_CONFIG = "b" * 64
@@ -561,7 +560,9 @@ def test_external_checkpoint_record_is_validated_before_activation():
     authority = _authority()
     certificate = authority.authorize(_intent())
     registry = _registry(authority)
-    malformed = WitnessRecord(True, 1, certificate.intent_digest, certificate.intent.transition_id)
+    malformed = WitnessRecord(
+        True, 1, certificate.intent_digest, certificate.intent.transition_id
+    )
 
     with pytest.raises(ValueError, match="invalid checkpoint witness record"):
         registry.activate_with_external_checkpoint(
