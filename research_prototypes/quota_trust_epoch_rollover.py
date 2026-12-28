@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import re
 
 from research_prototypes.quota_anchor_quorum import (
     AnchorSnapshot,
@@ -14,6 +15,8 @@ from research_prototypes.quota_anchor_quorum import (
     QuorumCertificate,
     QuorumUnavailable,
 )
+
+_HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _intent_digest(
@@ -116,6 +119,34 @@ class TrustEpochRegistry:
             raise ValueError("previous quorum is required")
         if previous_quorum.authority_id != self.authority_id:
             raise ValueError("previous quorum authority does not match registry")
+
+        # Validate every field used as a lookup key or by the digest arithmetic
+        # before touching the receipt map. Frozen dataclasses can still be
+        # reconstructed with malformed values via replace() or deserialization.
+        if (
+            not isinstance(authorization.transition_id, str)
+            or not authorization.transition_id
+        ):
+            raise ValueError("invalid rollover transition id")
+        if (
+            isinstance(authorization.old_epoch, bool)
+            or not isinstance(authorization.old_epoch, int)
+            or authorization.old_epoch < 0
+            or isinstance(authorization.new_epoch, bool)
+            or not isinstance(authorization.new_epoch, int)
+            or authorization.new_epoch < 0
+        ):
+            raise ValueError("invalid rollover epoch values")
+        if (
+            not isinstance(authorization.intent_digest, str)
+            or not _HEX_DIGEST.fullmatch(authorization.intent_digest)
+        ):
+            raise ValueError("invalid rollover intent digest")
+        if not isinstance(authorization.expected, AnchorSnapshot):
+            raise ValueError("invalid rollover predecessor snapshot")
+        if not isinstance(authorization.certificate, QuorumCertificate):
+            raise ValueError("invalid rollover quorum certificate")
+
         prior = self._receipts.get(authorization.transition_id)
         if prior is not None:
             if prior != authorization:
@@ -126,8 +157,6 @@ class TrustEpochRegistry:
         if (
             authorization.old_epoch != self.active_epoch
             or authorization.new_epoch != self.active_epoch + 1
-            or not isinstance(authorization.transition_id, str)
-            or not authorization.transition_id
         ):
             raise ValueError("rollover epoch sequence is invalid")
 
