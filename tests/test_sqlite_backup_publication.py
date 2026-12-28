@@ -205,3 +205,50 @@ def test_missing_source_does_not_publish_empty_database(tmp_path: Path) -> None:
     with sqlite3.connect(destination) as connection:
         assert connection.execute("SELECT value FROM item").fetchone() == ("old",)
     assert not list(tmp_path.glob(".backup.sqlite.*.staging"))
+
+def test_stale_staging_scan_reports_old_regular_files_without_mutation(
+    tmp_path: Path,
+) -> None:
+    from research_prototypes.sqlite_backup_publication import find_stale_staging_files
+
+    destination = tmp_path / "backup.sqlite"
+    stale = tmp_path / ".backup.sqlite.abandoned.staging"
+    recent = tmp_path / ".backup.sqlite.active.staging"
+    unrelated = tmp_path / ".other.sqlite.abandoned.staging"
+    stale.write_bytes(b"orphan")
+    recent.write_bytes(b"active")
+    unrelated.write_bytes(b"unrelated")
+    os.utime(stale, (100.0, 100.0))
+    os.utime(recent, (950.0, 950.0))
+    os.utime(unrelated, (100.0, 100.0))
+
+    result = find_stale_staging_files(
+        destination, older_than_seconds=100.0, now=1000.0
+    )
+
+    assert result == (stale,)
+    assert stale.read_bytes() == b"orphan"
+    assert recent.read_bytes() == b"active"
+    assert unrelated.read_bytes() == b"unrelated"
+
+
+def test_stale_staging_scan_ignores_symlinks_and_rejects_negative_age(
+    tmp_path: Path,
+) -> None:
+    from research_prototypes.sqlite_backup_publication import find_stale_staging_files
+
+    destination = tmp_path / "backup.sqlite"
+    target = tmp_path / "target"
+    link = tmp_path / ".backup.sqlite.link.staging"
+    target.write_bytes(b"do-not-follow")
+    try:
+        link.symlink_to(target)
+    except (NotImplementedError, OSError):
+        pytest.skip("symlinks are unavailable on this filesystem")
+    os.utime(target, (100.0, 100.0))
+
+    assert find_stale_staging_files(
+        destination, older_than_seconds=10.0, now=1000.0
+    ) == ()
+    with pytest.raises(ValueError, match="older_than_seconds_must_be_non_negative"):
+        find_stale_staging_files(destination, older_than_seconds=-1.0)
