@@ -16,12 +16,12 @@ With the old reader pinned, the local reproduction returned:
 
 | Mode | busy | log frames | checkpointed frames |
 | --- | ---: | ---: | ---: |
-| PASSIVE | 0 | 116 | 14 |
-| FULL | 1 | 116 | 14 |
-| RESTART | 1 | 116 | 14 |
-| TRUNCATE | 1 | 116 | 14 |
+| PASSIVE | 0 | 207 | 12 |
+| FULL | 1 | 207 | 12 |
+| RESTART | 1 | 207 | 12 |
+| TRUNCATE | 1 | 207 | 12 |
 
-The WAL remained 477,952 bytes in this run. After releasing the reader, all four modes reported no busy condition and completed all frames; TRUNCATE reduced the WAL file to zero bytes.
+The WAL remained 852,872 bytes in this run. After releasing the reader, all four modes reported no busy condition and completed all frames; TRUNCATE reduced the WAL file to zero bytes.
 
 ## Interpretation
 - A zero PASSIVE busy result does not mean the checkpoint caught up. Compare checkpointed_frames with log_frames and observe WAL size over time.
