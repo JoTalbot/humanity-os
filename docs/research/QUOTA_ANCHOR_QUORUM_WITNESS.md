@@ -316,3 +316,7 @@ For configurations with weighted voting, dynamic quorum sizes, or Byzantine
 fault assumptions, the simple strict-majority rule above is insufficient;
 the protocol needs a separately reviewed quorum-intersection proof. This
 research prototype remains fixed-membership and crash-fault-only.
+
+### Certificate-shape validation boundary
+
+The model-level certificate verifier rejects malformed containers and acknowledgement records with False rather than leaking structural exceptions. It validates the operation identifier, immutable acknowledgement tuple, snapshot domain, witness identity membership, acknowledgement binding, and uniqueness before accepting a strict-majority shape. This remains structural consistency only: a caller able to construct model objects can still forge acknowledgements. Production must authenticate witness identity and acknowledgement bytes through the independent authority; this in-memory verifier is not a signature or Byzantine-proof check.
