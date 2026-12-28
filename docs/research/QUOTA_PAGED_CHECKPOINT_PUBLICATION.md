@@ -460,3 +460,14 @@ retained history. Regressions cover live transition rejection and structurally
 corrupted snapshots. This is a model-level uniqueness invariant; a production
 adapter must still verify signed receipt bytes and authority-issued uniqueness
 inside the trusted quorum boundary.
+
+
+### Ledger construction validation
+
+The in-memory ledger constructor now applies the same structural checks as
+snapshot export/restore to any supplied operation registry. This prevents
+callers from bypassing the complete-history, receipt-uniqueness, and fencing
+epoch invariants by directly constructing a ledger from a malformed registry.
+Regression tests cover a missing predecessor and a malformed operation key.
+This closes a model API consistency gap only; it does not authenticate an
+imported registry or prove its storage has not been rolled back.
