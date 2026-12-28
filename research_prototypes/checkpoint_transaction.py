@@ -68,6 +68,8 @@ def prepare(
     return ExternalAnchor(
         committed=anchor.committed,
         pending=PendingIntent(operation_id, base_snapshot, target_snapshot),
+        last_operation_id=anchor.last_operation_id,
+        committed_operations=anchor.committed_operations,
         revision=anchor.revision + 1,
     )
 
