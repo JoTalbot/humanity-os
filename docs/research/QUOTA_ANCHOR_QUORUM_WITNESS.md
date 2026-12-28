@@ -237,8 +237,7 @@ Minimum acceptance tests for a future implementation:
 
 The rollover authority itself becomes a critical trust root and needs
 independent administration, anti-rollback durability, authenticated
-approvals, audit retention, and tested disaster recovery. This protocol does
-not magically restore unavailable history or solve Byzantine compromise.
+approvals, audit retention, and tested disaster recovery. This protocol doesnot magically restore unavailable history or solve Byzantine compromise.
 Until such an authority and verifier exist, the only safe behavior after
 permanent quorum loss is to remain unavailable; a manually initialized
 genesis must be treated as a separately authorized new system, not recovery.
@@ -477,8 +476,7 @@ authority's registry merely because both currently report the same numeric
 epoch. The regression verifies that a cross-authority attempt leaves the
 registry epoch unchanged and that omission/empty identity is rejected.
 
-The authority ID is a registry namespace and domain-separation input, not
-authentication. A production registry must bind this identity to an
+The authority ID is a registry namespace and domain-separation input, notauthentication. A production registry must bind this identity to an
 authenticated immutable authority record and protect its own epoch/receipt
 state against rollback. Membership reconfiguration remains a separate
 protocol; this check does not authorize arbitrary witness-set changes.
@@ -718,7 +716,6 @@ or perform a fresh authenticated majority read in a production implementation.
 A production API should make the distinction explicit, for example by
 separating a historical `OperationReceipt` result from a `CurrentHead` read,
 so callers cannot accidentally treat replay success as freshness evidence.
-
 The regression commits two transitions, retries the first, and pins the
 expected distinction: the first receipt is returned unchanged but is no longer
 current, while the second certificate remains current.
@@ -936,3 +933,26 @@ This is only a local model-level freshness check. It depends on the same
 in-memory witness objects and does not authenticate acknowledgements, survive
 rollback/restart, or establish a remote linearizable read. Production freshness
 must come from authenticated, durable witness reads in the pinned trust epoch.
+
+## Cross-service activation must verify witness receipt provenance
+
+Adversarial review found that the executable `ActivationRegistry.commit()`
+previously validated only the shape and prepared-intent binding of a
+`WitnessReceipt`. Because the receipt is a caller-constructible dataclass, a
+caller could fabricate the matching transition ID, activation, and positive
+revision, then advance the active registry epoch without any external witness
+having committed the compare-and-swap.
+
+The probe now requires `commit(receipt, witness)` and checks that the supplied
+witness's retained receipt for that transition ID exactly equals the candidate
+before mutating the registry. The normal activation and recovery paths pass the
+witness explicitly. Regressions cover both a structurally valid but never
+issued receipt and a receipt issued by a different witness; both leave the
+active epoch unchanged and preserve the prepared intent.
+
+This closes the model's receipt-provenance gap only within the in-memory
+experiment. A real adapter must authenticate witness identity and signed
+receipt bytes, bind them to the prepared intent and key/configuration epoch,
+and query a durable independently administered witness. An object lookup in a
+Python model is not cryptographic authentication, remote identity proof,
+durable anti-rollback, or a distributed atomic commit.
