@@ -391,3 +391,31 @@ equal the strict-majority threshold. Boolean values and numerically equal
 non-integers (for example `2.0`) are rejected rather than accepted through
 Python's permissive numeric equality rules. This keeps configuration parsing
 fail-closed and avoids silently normalizing a malformed quorum setting.
+
+
+## Configuration-bound certificate replay regression
+
+The authority identifier alone does not identify a fixed witness membership. Two
+clusters can accidentally reuse the same authority ID and share enough witness
+names to satisfy the receiver's local majority check, even when their complete
+member sets differ. A certificate containing acknowledgements from the shared
+members could therefore pass the old structural verifier in the wrong cluster.
+
+The model now computes a deterministic configuration digest from the authority
+ID, strict-majority threshold, and sorted complete witness-ID set. Every model
+acknowledgement and quorum certificate carries that digest, and verification
+requires an exact match at both levels. Sorting makes the digest independent of
+configuration declaration order while still distinguishing different member
+sets or quorum thresholds.
+
+Regressions demonstrate that a two-of-three certificate cannot be replayed
+between clusters with the same authority ID and two overlapping witness IDs
+but different third members, while a cluster with the same membership declared
+in a different order accepts the certificate.
+
+This is structural configuration binding in an in-memory research model, not
+authentication: a caller can still forge the digest and acknowledgements.
+Production must authenticate the configuration digest and bind it, the trust
+epoch, and each witness identity into signed durable acknowledgement bytes.
+Membership changes still require a separately implemented joint-consensus
+reconfiguration protocol.
