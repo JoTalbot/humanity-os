@@ -129,3 +129,8 @@ def test_intersection_formula_matches_exhaustive_adversarial_set_oracle():
                                 recovery,
                             )
                             assert worst_remaining == max(0, len(overlap) - budget)
+
+
+def test_analyze_quorum_rejects_non_tuple_unavailable_collection():
+    with pytest.raises(TypeError):
+        analyze_quorum(("a", "b"), 1, unavailable=["b"])
