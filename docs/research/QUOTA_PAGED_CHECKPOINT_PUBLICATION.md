@@ -354,10 +354,16 @@ preconditions hold.
   implement leader election, lease expiry, fencing-token issuance, or
   consensus-backed authorization. A real adapter must durably commit a
   verified epoch before permitting writes under it.
-- A single Python call serializes transitions. It does not model concurrent
-  requests, network partitions, quorum intersection, replica lag, or
-  failover. Those require integration tests against the selected consensus
-  and storage implementation.
+- The in-memory ledger uses a per-instance reentrant lock to serialize
+  threaded transition, fencing-registration, and snapshot calls. A concurrent
+  identical-operation regression requires exactly one commit result and
+  idempotent results for all competing retries; snapshot export waits for an
+  in-flight transition and captures a consistent local view. This lock is
+  process-local: it does not coordinate multiple processes, hosts, replicas,
+  or independent ledger instances, and provides no quorum intersection,
+  distributed linearizability, durable atomicity, or failover safety. Those
+  properties require integration tests against the selected consensus and
+  storage implementation.
 - The record validator is structural. It does not verify signed receipt
   bytes, authority key epochs, revocation proofs, or canonical serialization.
 
@@ -484,3 +490,19 @@ the retained history and fencing epoch and verify the transition fails before
 changing the head or appending an operation. This is defensive validation of
 the in-memory research model, not a substitute for encapsulated durable state
 or a trusted storage implementation.
+
+
+### Local concurrent-call serialization
+
+The research ledger now protects transition, fencing-epoch registration, and
+snapshot-export operations with one per-instance reentrant lock. The threaded
+regression launches identical operations concurrently and requires one
+successful advance with all remaining calls classified as exact retries. A
+second regression verifies that snapshot export cannot observe a transition
+between its head update and operation-registry update.
+
+This closes a thread-interleaving gap in the single-process model only. The
+lock is not shared across processes or hosts and is not a distributed
+consensus primitive. Production acceptance still requires a durable,
+linearizable quorum compare-and-advance and crash/restart fault injection
+against the actual storage adapter.
