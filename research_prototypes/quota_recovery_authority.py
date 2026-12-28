@@ -292,14 +292,38 @@ class RecoveryEpochRegistry:
             raise ValueError("recovery authority id is required")
         if not _digest(recovery_configuration_digest):
             raise ValueError("recovery configuration digest is invalid")
-        self.source_authority_id = source_authority_id
-        self.source_configuration_digest = source_configuration_digest
-        self.recovery_authority_id = recovery_authority_id
-        self.recovery_configuration_digest = recovery_configuration_digest
-        self.active_epoch = active_epoch
-        self.new_configuration_digest: str | None = None
+        self._source_authority_id = source_authority_id
+        self._source_configuration_digest = source_configuration_digest
+        self._recovery_authority_id = recovery_authority_id
+        self._recovery_configuration_digest = recovery_configuration_digest
+        self._active_epoch = active_epoch
+        self._new_configuration_digest: str | None = None
         self._receipts: dict[str, RecoveryCertificate] = {}
         self._lock = RLock()
+
+    @property
+    def source_authority_id(self) -> str:
+        return self._source_authority_id
+
+    @property
+    def source_configuration_digest(self) -> str:
+        return self._source_configuration_digest
+
+    @property
+    def recovery_authority_id(self) -> str:
+        return self._recovery_authority_id
+
+    @property
+    def recovery_configuration_digest(self) -> str:
+        return self._recovery_configuration_digest
+
+    @property
+    def active_epoch(self) -> int:
+        return self._active_epoch
+
+    @property
+    def new_configuration_digest(self) -> str | None:
+        return self._new_configuration_digest
 
     def activate(
         self, certificate: RecoveryCertificate, recovery_quorum: RecoveryQuorum
@@ -385,7 +409,7 @@ class RecoveryEpochRegistry:
             raise ValueError("recovery intent does not match active source epoch")
         if self.new_configuration_digest is not None:
             raise ValueError("new recovery configuration already activated")
-        self.active_epoch = intent.new_trust_epoch
-        self.new_configuration_digest = intent.new_configuration_digest
+        self._active_epoch = intent.new_trust_epoch
+        self._new_configuration_digest = intent.new_configuration_digest
         self._receipts[intent.transition_id] = certificate
         return self.active_epoch
