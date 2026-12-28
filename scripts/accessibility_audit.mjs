@@ -40,7 +40,32 @@ async function audit(label) {
           }))
         })),
         passes: report.passes.length,
-        incomplete: report.incomplete.map((item) => item.id)
+        incomplete: report.incomplete.map((item) => ({
+          id: item.id,
+          impact: item.impact,
+          description: item.description,
+          nodes: item.nodes.map((node) => ({
+            target: node.target,
+            summary: node.failureSummary,
+            checks: {
+              any: node.any.map((check) => ({
+                id: check.id,
+                message: check.message,
+                relatedTargets: (check.relatedNodes ?? []).map((related) => related.target)
+              })),
+              all: node.all.map((check) => ({
+                id: check.id,
+                message: check.message,
+                relatedTargets: (check.relatedNodes ?? []).map((related) => related.target)
+              })),
+              none: node.none.map((check) => ({
+                id: check.id,
+                message: check.message,
+                relatedTargets: (check.relatedNodes ?? []).map((related) => related.target)
+              }))
+            }
+          }))
+        }))
       };
     });
     const screen = `${label}-${mode}`;

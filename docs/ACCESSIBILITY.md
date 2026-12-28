@@ -50,7 +50,7 @@ Use this checklist when reviewing new screens and when triaging browser-audit ou
 
 ## Automated audit scope and interpretation
 
-Run the configured WCAG browser audit in CI and retain the exact commit SHA, workflow run, browser/version, route/state coverage, axe-core results, and incomplete/untested checks. At minimum, ensure the audit exercises login, overview, notes, documents, memory review, agents, and security screens, including representative validation and status states where fixtures allow.
+Run the configured WCAG browser audit in CI and retain the exact commit SHA, workflow run, browser/version, route/state coverage, axe-core results, and incomplete/untested checks. The audit output must retain incomplete rule IDs, impact, affected selectors, check messages, and related selectors so follow-up work can distinguish an untestable rule from an actual violation. Do not log raw element HTML or user-provided content as diagnostic evidence. At minimum, ensure the audit exercises login, overview, notes, documents, memory review, agents, and security screens, including representative validation and status states where fixtures allow.
 
 A zero-violation axe-core result means only that the automated rules exercised by that run found no violations. It does not prove keyboard completeness, screen-reader usability, meaningful focus order, correct error recovery, or full WCAG conformance. Do not convert a clean scan into a certification claim.
 
