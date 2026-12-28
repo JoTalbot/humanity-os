@@ -307,3 +307,29 @@ def test_authority_epoch_is_pinned_for_archive_and_registry_lifetime():
     assert registry.authority_epoch == 1
     assert archive.query("rollover-5") is None
     assert not registry.is_prepared("rollover-5")
+
+
+def test_witness_and_registry_state_are_read_only_through_public_attributes():
+    registry, witness, _ = _services()
+
+    for name, value in (
+        ("head", "forged-head"),
+        ("revision", 99),
+    ):
+        with pytest.raises(AttributeError):
+            setattr(witness, name, value)
+
+    for name, value in (
+        ("active_epoch", 99),
+        ("active_configuration", "forged-configuration"),
+    ):
+        with pytest.raises(AttributeError):
+            setattr(registry, name, value)
+
+    assert witness.head == "head-4"
+    assert witness.revision == 0
+    assert registry.active_epoch == 4
+    assert registry.active_configuration == "head-4"
+    assert activate(registry, witness, _services()[2], _activation()) == 5
+    assert witness.head == "head-5"
+    assert witness.revision == 1
