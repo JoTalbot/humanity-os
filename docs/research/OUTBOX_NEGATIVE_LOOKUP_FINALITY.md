@@ -76,3 +76,50 @@ The focused regression suite covers: finality at the exact lower-bound threshold
 - `D_commit`, `L_replica`, clock uncertainty, and minimum receipt visibility must be documented and independently verified for the exact provider, account, region, endpoint, and side-effect type.
 - If a request can remain in flight indefinitely, if the provider can evict receipts early, or if a lookup can read an unboundedly stale replica, the model must return no safe retry window.
 - Production acceptance still requires fault-injected receiver/store tests and provider sandbox evidence. No production Outbox implementation or external-delivery approval follows from this research.
+
+## Retry-attempt finality correction (2026-12-28)
+
+The original single-age formulation is valid only when there is one possible
+transmission, or when the supplied age lower bound is already conservative for
+the latest possible transmission. It is not sufficient to anchor finality
+solely to the first attempt when a later retry may still be in flight.
+
+Keep two independent age origins:
+
+- **Finality:** use the youngest possible age of the latest transmission
+  (`latest_attempt_age_lower_bound_seconds`). A negative lookup is not final
+  until this lower bound reaches
+  `D_commit + L_replica + U_clock + M_safety`.
+- **Retention:** continue using the oldest operation's age upper bound
+  (`age_upper_bound_seconds`) against `T_receipt_min`. The receipt can expire
+  relative to the first accepted attempt; retries must not reset this clock.
+
+The synthetic probe now accepts `transmission_attempt_count` and
+`latest_attempt_age_lower_bound_seconds`. For multiple attempts, a missing
+latest-attempt bound fails closed as `negative_not_final`. The default count of
+one preserves the original single-attempt scenarios. The caller must derive
+the latest-attempt bound from durable per-attempt transmission evidence; this
+probe does not invent or persist that evidence.
+
+### Two-attempt regression
+
+With `D_commit=5s`, `L_replica=3s`, `U_clock=1s`, and `M_safety=1s`,
+`H_final=10s`:
+
+| Time | Attempt 1 age | Attempt 2 age | Expected classification |
+|---|---:|---:|---|
+| t=12 | 12s | 1s | `negative_not_final` |
+| t=21 | 21s | 10s | `proven_not_applied`, if receipt retention remains valid |
+| t=60 | 60s | 49s | `negative_after_retention` |
+
+All retries retain the same persisted idempotency key. The model's
+`proven_not_applied` remains a policy decision based on assumed bounds, not
+proof that a provider actually honors them. No provider, production store, or
+delivery endpoint is contacted; no production Outbox behavior is changed.
+
+Run the focused regression suite with:
+
+```sh
+pytest -q tests/test_outbox_negative_lookup_finality.py
+python benchmarks/probe_outbox_negative_lookup_finality.py
+```
