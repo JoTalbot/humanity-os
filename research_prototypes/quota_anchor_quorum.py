@@ -5,6 +5,8 @@ Witness acknowledgements are model evidence, not cryptographic signatures.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from dataclasses import dataclass
 from threading import Lock
@@ -38,6 +40,7 @@ class WitnessAck:
     operation_id: str
     snapshot: AnchorSnapshot
     authority_id: str
+    configuration_digest: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +49,7 @@ class QuorumCertificate:
     snapshot: AnchorSnapshot
     acknowledgements: tuple[WitnessAck, ...]
     authority_id: str
+    configuration_digest: str
 
 
 def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
@@ -95,9 +99,12 @@ def _validate_available_witnesses(
 class _Witness:
     """One non-Byzantine witness with durable, monotonic compare-and-swap state."""
 
-    def __init__(self, witness_id: str, authority_id: str) -> None:
+    def __init__(
+        self, witness_id: str, authority_id: str, configuration_digest: str
+    ) -> None:
         self.witness_id = witness_id
         self.authority_id = authority_id
+        self.configuration_digest = configuration_digest
         self._snapshot = AnchorSnapshot(0, _GENESIS_DIGEST, 0)
         self._operation_id: str | None = None
         self._receipts: dict[
@@ -133,7 +140,10 @@ class _Witness:
             if target.sequence <= expected.sequence:
                 raise WitnessConflict("sequence must advance monotonically")
 
-            ack = WitnessAck(self.witness_id, operation_id, target, self.authority_id)
+            ack = WitnessAck(
+                self.witness_id, operation_id, target, self.authority_id,
+                self.configuration_digest,
+            )
             self._snapshot = target
             self._operation_id = operation_id
             self._receipts[operation_id] = (expected, target, ack)
@@ -176,8 +186,19 @@ class QuorumAnchor:
         self.witness_ids = witness_ids
         self.quorum = majority
         self.authority_id = authority_id
+        configuration = {
+            "authority_id": authority_id,
+            "quorum": majority,
+            "witness_ids": sorted(witness_ids),
+        }
+        self.configuration_digest = hashlib.sha256(
+            json.dumps(
+                configuration, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
         self._witnesses = {
-            item: _Witness(item, authority_id) for item in witness_ids
+            item: _Witness(item, authority_id, self.configuration_digest)
+            for item in witness_ids
         }
 
     def advance(
@@ -223,7 +244,8 @@ class QuorumAnchor:
                 f"majority not reached: {len(acknowledgements)}/{self.quorum}"
             )
         return QuorumCertificate(
-            operation_id, target, tuple(acknowledgements), self.authority_id
+            operation_id, target, tuple(acknowledgements), self.authority_id,
+            self.configuration_digest
         )
 
     def read_committed(
@@ -239,7 +261,8 @@ class QuorumAnchor:
         for witness_id in selected:
             snapshot, operation_id = self._witnesses[witness_id].read()
             ack = WitnessAck(
-                witness_id, operation_id or "", snapshot, self.authority_id
+                witness_id, operation_id or "", snapshot, self.authority_id,
+                self.configuration_digest
             )
             groups.setdefault((snapshot, operation_id), []).append(ack)
 
@@ -255,14 +278,18 @@ class QuorumAnchor:
             committed, key=lambda item: item[0][0].revision
         )
         return QuorumCertificate(
-            operation_id, snapshot, tuple(acknowledgements), self.authority_id
+            operation_id, snapshot, tuple(acknowledgements), self.authority_id,
+            self.configuration_digest
         )
 
     def verify_certificate(self, certificate: QuorumCertificate) -> bool:
         """Check model-level quorum shape; this does not authenticate acknowledgements."""
         if not isinstance(certificate, QuorumCertificate):
             return False
-        if certificate.authority_id != self.authority_id:
+        if (
+            certificate.authority_id != self.authority_id
+            or certificate.configuration_digest != self.configuration_digest
+        ):
             return False
         if (
             certificate.operation_id is not None
@@ -297,6 +324,7 @@ class QuorumAnchor:
                 not isinstance(ack.witness_id, str)
                 or ack.witness_id not in self._witnesses
                 or ack.authority_id != self.authority_id
+                or ack.configuration_digest != self.configuration_digest
                 or ack.operation_id != expected_operation_id
                 or ack.snapshot != certificate.snapshot
             ):
