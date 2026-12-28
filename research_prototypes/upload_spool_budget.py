@@ -32,17 +32,22 @@ class UploadSpoolBudget:
         self._reserved_bytes = 0
         self._lock = asyncio.Lock()
 
-    async def _reserve(self, amount: int) -> None:
+    async def _reserve(self, lease: UploadSpoolLease, amount: int) -> None:
         async with self._lock:
             if self._reserved_bytes + amount > self.max_reserved_bytes:
                 raise SpoolBudgetExceeded("aggregate upload spool budget exceeded")
+            # Update both counters in one non-awaiting critical section. If the
+            # caller is cancelled at the await boundary, close() still sees it.
             self._reserved_bytes += amount
+            lease._reserved_bytes += amount
 
-    async def _release(self, amount: int) -> None:
+    async def _release(self, lease: UploadSpoolLease) -> None:
         async with self._lock:
+            amount = lease._reserved_bytes
             if amount > self._reserved_bytes:
                 raise RuntimeError("spool budget release exceeds reserved bytes")
             self._reserved_bytes -= amount
+            lease._reserved_bytes = 0
 
     async def reserved_bytes(self) -> int:
         """Return a consistent snapshot of currently reserved payload bytes."""
@@ -63,19 +68,21 @@ class UploadSpoolLease:
             raise ValueError("reservation growth must be a non-negative exact integer")
         if self._closed:
             raise RuntimeError("spool lease is closed")
-        if amount == 0:
-            return
-        await self.budget._reserve(amount)
-        self._reserved_bytes += amount
+        if amount:
+            await self.budget._reserve(self, amount)
 
     async def close(self) -> None:
         if self._closed:
             return
+        release_task = asyncio.create_task(self.budget._release(self))
+        try:
+            await asyncio.shield(release_task)
+        except asyncio.CancelledError:
+            # Do not let cancellation interrupt the capacity release itself.
+            await release_task
+            self._closed = True
+            raise
         self._closed = True
-        amount = self._reserved_bytes
-        self._reserved_bytes = 0
-        if amount:
-            await self.budget._release(amount)
 
 
 @asynccontextmanager
