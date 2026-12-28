@@ -328,3 +328,36 @@ revision and for a partial snapshot that matches neither prepared endpoint.
 These are state-machine tests, not real parallel-thread or storage fault
 injection. They establish the expected transition rule, not the correctness of
 a particular external datastore's linearizability or fsync semantics.
+
+
+## Follow-up: resolve ambiguous anchor outcomes
+
+A caller timeout is not evidence that a conditional write failed. In
+particular, PREPARE or COMMIT may have reached durable storage even when the
+response was lost. The caller must read the anchor and resolve the same
+operation ID before attempting any new mutation or releasing an acknowledgement.
+
+The checkpoint model now retains committed operation receipts (rather than
+only the latest operation ID) and exposes `resolve_operation()`:
+
+- `prepared`: the exact operation is durably pending; resume its recorded
+  target through recovery, not a fresh PREPARE.
+- a committed receipt: return the original receipt idempotently, even after
+  later operations have committed.
+- `not_found`: a successful, authoritative read found no pending or committed
+  record for that ID. This is distinct from a read failure.
+- `AnchorUnavailableError`: the anchor could not be read; the outcome remains
+  unknown. Do not acknowledge, create a replacement operation, or infer that
+  the write failed. Retry the read when the anchor is available.
+
+Operation IDs are single-use within the retained receipt history. Reusing a
+committed ID is rejected. Production retention must cover the full retry and
+replay horizon (or use a durable deduplication index with equivalent
+retention); pruning receipts earlier would reintroduce ambiguous replay.
+
+Tests cover lost PREPARE response, lost COMMIT response, delayed retry after a
+newer commit, unavailable anchor reads, and operation-ID reuse. These remain
+state-machine tests: they do not prove network timeout behavior or a real
+anchor's read-after-write consistency. The production contract must specify
+linearizable operation lookup and conditional writes; if lookup is unavailable,
+the safe behavior is to wait/fail closed rather than guess.
