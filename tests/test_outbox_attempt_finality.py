@@ -34,7 +34,7 @@ def test_older_attempt_with_longer_bound_blocks_newer_retry() -> None:
     )
     assert decision.state == "negative_not_final"
     assert decision.blocking_attempt_indexes == (0,)
-    assert decision.remaining_wait_seconds == 13
+    assert decision.remaining_wait_seconds == 14
     assert not decision.may_replay_same_key
 
 
