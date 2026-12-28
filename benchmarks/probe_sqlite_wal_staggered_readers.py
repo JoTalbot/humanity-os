@@ -105,10 +105,19 @@ def run_probe(readers: int = 3, rows_per_stage: int = 200, payload_bytes: int = 
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                     stderr=subprocess.PIPE, text=True,
                 )
-                state = wait_for_reader(process, ready_file)
+                try:
+                    state = wait_for_reader(process, ready_file)
+                except Exception:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=2)
+                    raise
+                children.append((process, ready_file, release_file, state))
                 if state["pid"] == os.getpid() or state["snapshot_rows"] != expected_rows:
                     raise RuntimeError("reader process identity or snapshot sequence is invalid")
-                children.append((process, ready_file, release_file, state))
                 writer.executemany(
                     "INSERT INTO records(payload) VALUES (?)",
                     [(payload,) for _ in range(rows_per_stage)],
