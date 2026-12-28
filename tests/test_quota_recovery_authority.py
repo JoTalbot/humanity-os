@@ -51,7 +51,7 @@ def test_rollover_is_authorized_without_old_quorum_and_binds_new_configuration()
     authority = _authority()
     intent = _intent()
     certificate = authority.authorize(intent)
-    registry = _registry()
+    registry = _registry(authority)
 
     assert registry.activate(certificate, authority) == 5
     assert registry.new_configuration_digest == NEW_CONFIG
@@ -80,7 +80,7 @@ def test_wrong_source_identity_or_configuration_cannot_activate():
 
 def test_same_epoch_cannot_activate_two_new_configurations():
     authority = _authority()
-    registry = _registry()
+    registry = _registry(authority)
     first = authority.authorize(_intent())
     registry.activate(first, authority)
 
@@ -130,7 +130,7 @@ def test_recovery_certificate_requires_exact_current_majority_record():
     certificate = authority.authorize(_intent())
     forged = replace(certificate, acknowledgements=certificate.acknowledgements[:1])
     with pytest.raises(ValueError, match="not current"):
-        _registry().activate(forged, authority)
+        _registry(authority).activate(forged, authority)
 
 
 def test_mixed_recovery_predecessors_fail_without_partial_mutation():
