@@ -6,6 +6,7 @@ Run: python benchmarks/probe_sqlite_backup_checkpoint_interleave.py
 from __future__ import annotations
 
 import argparse
+from itertools import pairwise
 import json
 import sqlite3
 import tempfile
@@ -154,7 +155,7 @@ def run_probe(
         total_values = [event["total"] for event in observations]
         remaining_values = [event["remaining"] for event in observations]
         restart_signal = max(total_values) > (initial_total or 0) or any(
-            later > earlier for earlier, later in zip(remaining_values, remaining_values[1:])
+            later > earlier for earlier, later in pairwise(remaining_values)
         )
 
         return {
