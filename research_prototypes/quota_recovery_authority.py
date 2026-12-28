@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import re
+from threading import RLock
 
 _HEX = re.compile(r"^[0-9a-f]{64}$")
 ZERO = "0" * 64
@@ -138,8 +139,18 @@ class RecoveryQuorum:
         ).hexdigest()
         self._states = {item: (0, ZERO) for item in witness_ids}
         self._receipts: dict[str, RecoveryCertificate] = {}
+        self._lock = RLock()
 
     def authorize(
+        self, intent: RecoveryIntent, *, available: tuple[str, ...] | None = None
+    ) -> RecoveryCertificate:
+        # The predecessor check, witness updates, and retained receipt form one
+        # local state transition. Without this lock, concurrent callers could
+        # both validate the same predecessor and overwrite one another's acks.
+        with self._lock:
+            return self._authorize_locked(intent, available=available)
+
+    def _authorize_locked(
         self, intent: RecoveryIntent, *, available: tuple[str, ...] | None = None
     ) -> RecoveryCertificate:
         _validate_intent(intent)
@@ -175,6 +186,11 @@ class RecoveryQuorum:
         return certificate
 
     def verify_current(self, certificate: RecoveryCertificate) -> bool:
+        """Validate a certificate against one consistent local authority state."""
+        with self._lock:
+            return self._verify_current_locked(certificate)
+
+    def _verify_current_locked(self, certificate: RecoveryCertificate) -> bool:
         """Validate certificate shape before equality, hashing, or state lookup."""
         if not isinstance(certificate, RecoveryCertificate):
             return False
