@@ -56,6 +56,11 @@ def _digest(record: TimedAttempt) -> str:
     return hashlib.sha256(_payload(record) + record.authenticator.encode("ascii")).hexdigest()
 
 
+def _is_ascii_sha256(value: object) -> bool:
+    return (isinstance(value, str) and len(value) == 64
+            and all(character in "0123456789abcdef" for character in value))
+
+
 def _duration(name: str, value: int) -> None:
     if not isinstance(value, int) or isinstance(value, bool):
         raise TypeError(f"{name} must be an integer")
@@ -86,6 +91,11 @@ def sign_attempt(*, signing_key: bytes, attempt_index: int, operation_id: str,
         "safety_margin_seconds": safety_margin_seconds,
         "previous_digest": previous_digest,
     }
+    for name in ("operation_id", "idempotency_key", "scope_fingerprint", "capability_revision"):
+        if not isinstance(values[name], str) or not values[name].isascii() or not values[name]:
+            raise ValueError(f"{name} must be a non-empty ASCII string")
+    if not isinstance(previous_digest, str) or (previous_digest and not _is_ascii_sha256(previous_digest)):
+        raise ValueError("previous_digest must be empty or a lowercase SHA-256 hex digest")
     for name in ("attempt_index", "transmitted_at_lower_epoch_seconds",
                  "transmitted_at_upper_epoch_seconds", "max_inflight_commit_delay_seconds",
                  "max_replication_lag_seconds", "clock_uncertainty_seconds",
@@ -112,6 +122,12 @@ def verify_chain(records: tuple[TimedAttempt, ...], *, signing_key: bytes,
         return Verification(False, "attempt_count_mismatch")
     if not isinstance(expected_chain_head, str) or not expected_chain_head:
         return Verification(False, "chain_head_missing")
+    if not _is_ascii_sha256(expected_chain_head):
+        return Verification(False, "chain_head_invalid")
+    if not all(isinstance(value, str) and value.isascii() and value for value in (
+        expected_operation_id, expected_idempotency_key, expected_scope_fingerprint
+    )):
+        return Verification(False, "expected_identity_invalid")
     previous = ""
     for index, record in enumerate(records):
         if not isinstance(record, TimedAttempt):
@@ -122,10 +138,17 @@ def verify_chain(records: tuple[TimedAttempt, ...], *, signing_key: bytes,
                 or record.idempotency_key != expected_idempotency_key
                 or record.scope_fingerprint != expected_scope_fingerprint):
             return Verification(False, "attempt_identity_mismatch")
-        if not all(isinstance(value, str) and value for value in (
+        if not all(isinstance(value, str) and value.isascii() and value for value in (
             record.operation_id, record.idempotency_key, record.scope_fingerprint,
-            record.capability_revision, record.authenticator)):
+            record.capability_revision)):
             return Verification(False, "attempt_field_missing")
+        if not _is_ascii_sha256(record.authenticator):
+            return Verification(False, "attempt_authenticator_invalid")
+        if index == 0:
+            if record.previous_digest != "":
+                return Verification(False, "attempt_chain_broken")
+        elif not _is_ascii_sha256(record.previous_digest):
+            return Verification(False, "attempt_chain_broken")
         if record.previous_digest != previous:
             return Verification(False, "attempt_chain_broken")
         for name in ("transmitted_at_lower_epoch_seconds",
