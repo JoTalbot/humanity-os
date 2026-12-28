@@ -618,3 +618,20 @@ against rollback, authenticate witness acknowledgements, and make activation
 durable and linearizable across processes. The local lock is not distributed
 consensus and does not protect against a compromised or reconfigured pinned
 authority.
+
+## Recovery registry trust-root constructor contract
+
+The independent recovery registry must be constructed with both the expected
+recovery authority ID and its complete configuration digest. These values are
+mandatory trust-root pins, not optional metadata: the registry compares them
+with the supplied recovery quorum before certificate verification, receipt
+lookup, or activation mutation. Empty authority IDs and malformed digests are
+rejected during construction.
+
+The regression suite exercises the actual constructor path, including valid
+pinned construction, omitted required pins, and malformed pin values. This
+guards against a refactor that references the trust-root variables internally
+but accidentally omits them from the public constructor signature. The
+prototype remains process-local and does not authenticate how the pins were
+provisioned; production provisioning must be controlled by an independently
+authenticated configuration authority.
