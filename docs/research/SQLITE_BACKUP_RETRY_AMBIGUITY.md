@@ -1,9 +1,14 @@
 # Retry ambiguity in immutable SQLite backup publication
 
+**Decision: close**
+
 **Status:** research finding; no production behavior changed  
 **Owner:** Agent 5  
-**Date:** 2026-12-28  
-**Decision:** preserve the current append-only prototype; define an explicit retry contract before adding automatic retries.
+**Date:** 2026-12-28
+
+## Decision rationale
+
+Close this research item without changing production backup behavior. The prototype has established the caller-visible UNKNOWN state after a post-replacement directory-fsync failure and the duplicate-generation consequence of a blind retry. Do not add automatic retry or an idempotency-receipt protocol until a concrete production caller requires it and its retry horizon, operation identity, and durability contract are specified. Preserve the findings below as acceptance constraints for any future implementation.
 
 ## Question
 
