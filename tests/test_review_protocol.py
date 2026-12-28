@@ -228,6 +228,8 @@ def test_ruff_parser_fails_closed_on_execution_and_json_errors():
     assert parse_ruff_findings('', 2, '/tmp/work') is None
     assert parse_ruff_findings('not-json', 0, '/tmp/work') is None
     assert parse_ruff_findings('{}', 0, '/tmp/work') is None
+    assert parse_ruff_findings('[]', 1, '/tmp/work') is None
+    assert parse_ruff_findings('[{}]', 0, '/tmp/work') is None
 
 
 def test_ruff_parser_accepts_findings_and_normalizes_relative_paths():
