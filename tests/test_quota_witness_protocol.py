@@ -442,3 +442,23 @@ def test_snapshot_export_rejects_non_integer_operation_fencing_epoch(invalid_epo
     with pytest.raises(ValueError, match="invalid witness operation registry"):
         snapshot_ledger(ledger)
 
+
+
+def test_model_does_not_authenticate_a_forged_receipt_without_adapter_proof():
+    """Pin the trust boundary: True is a caller assertion, not verification."""
+    forged = _operation(
+        operation_id="caller-forged-op",
+        target=WitnessRecord(5, 1, "f" * 64, "caller-forged-receipt"),
+        receipt_id="caller-forged-receipt",
+    )
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+
+    # The model accepts this because its adapter seam is deliberately a bool.
+    # A production witness must verify signed receipt bytes/identity itself.
+    assert advance_witness(
+        ledger,
+        forged,
+        quorum_available=True,
+        receipt_authenticated=True,
+    ) == "witness_advanced"
+    assert ledger.current == forged.target

@@ -157,11 +157,15 @@ def gate_ancestry(pr, max_behind):
 
 
 def gate_lint(pr):
-    """No NEW ruff findings in the files the PR touches."""
-    pr_files = gh_json(f'repos/{REPO}/pulls/{pr["number"]}/files?per_page=100')
-    if pr_files is None:
+    """No NEW ruff findings between main and the head.
+
+    The scan covers the whole repository, exactly like the CI workflow does
+    (`ruff check .`), and findings are compared by their full path relative to
+    the repository root -- not by basename, which would confuse two files that
+    happen to share a name.
+    """
+    if gh_json(f'repos/{REPO}/pulls/{pr["number"]}/files?per_page=100') is None:
         return 'PENDING', 'cannot read PR files'
-    touched = {os.path.basename(f['filename']) for f in pr_files}
     head_sha = pr['head']['sha']
 
     def findings_at(ref):
@@ -172,13 +176,17 @@ def gate_lint(pr):
             return None
         try:
             p = subprocess.run(
-                [RUFF_PY, '-m', 'ruff', 'check', '--output-format=json', 'src', 'tests'],
+                [RUFF_PY, '-m', 'ruff', 'check', '--output-format=json', '.'],
                 cwd=wt, capture_output=True, text=True, timeout=900, check=False)
             try:
-                return {(os.path.basename(d.get('filename', '')), d.get('code'))
-                        for d in json.loads(p.stdout or '[]')}
+                raw = json.loads(p.stdout or '[]')
             except ValueError:
-                return set()
+                raw = []
+            found = set()
+            for d in raw:
+                path = os.path.relpath(d.get('filename', ''), wt)
+                found.add((path, d.get('code'), d.get('message', '')))
+            return found
         finally:
             git('worktree', 'remove', '--force', wt)
             git('worktree', 'prune')
@@ -187,9 +195,10 @@ def gate_lint(pr):
     head = findings_at(head_sha)
     if baseline is None or head is None:
         return 'PENDING', 'cannot compute lint findings'
-    new = [f for f in head if f not in baseline and (not touched or f[0] in touched)]
+    new = sorted(head - baseline)
     if new:
-        return 'FAIL', f'{len(new)} new lint finding(s): {new[:3]}'
+        detail = ', '.join(f'{path}:{code}' for path, code, _ in new[:3])
+        return 'FAIL', f'{len(new)} new lint finding(s): {detail}'
     return 'PASS', 'no new lint findings'
 
 
@@ -225,6 +234,12 @@ def review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
              'gate, not by a human reading the diff. It verifies build health, '
              'mergeability, ancestry and lint only; it does not assert '
              'correctness of the change.'),
+            '',
+            ('The digest over this record proves that the record was not '
+             'altered after it was written. It is not a cryptographic '
+             'signature: it does not authenticate who wrote the record. The '
+             'merge authority rests on the mechanical gates above and on the '
+             'review gate that produced this record.'),
         ]
     else:
         summary += [
@@ -312,7 +327,14 @@ def gate_formal_review(pr, head_sha, attempts=4, delay=3.0):
     ok, reason = verify_record(rec, pr['number'], head_sha)
     if not ok:
         return 'FAIL', f'invalid formal review record: {reason}'
-    return 'PASS', (f"formal review {rec['verdict']} by {rec.get('reviewer')} "
+    # Only a PASS record opens the gate.  A digest-valid FAIL record is a
+    # record, not an approval: the newest record for the head decides, so a
+    # later FAIL supersedes an earlier PASS.
+    verdict = rec.get('verdict')
+    if verdict != 'PASS':
+        return 'FAIL', (f'formal review verdict is {verdict}, not PASS '
+                        f'(by {rec.get("reviewer")})')
+    return 'PASS', (f"formal review {verdict} by {rec.get('reviewer')} "
                     f"({rec.get('reviewer_kind')})")
 
 

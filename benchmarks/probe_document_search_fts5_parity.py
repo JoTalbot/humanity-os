@@ -310,6 +310,32 @@ def fixtures(database: Path) -> DocumentStore:
     return store
 
 
+def assert_non_finite_migration_version_fails_closed() -> None:
+    """A non-finite SQLite REAL version must normalize to PermissionError."""
+    from humanity_os.memory import MemoryStore
+
+    with tempfile.TemporaryDirectory(prefix="humanity-invalid-migration-version-") as directory:
+        database = Path(directory) / "damaged.sqlite3"
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                "CREATE TABLE schema_migrations (version REAL, name TEXT)"
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+                (float("inf"), "unexpected_future_migration"),
+            )
+
+        with sqlite3.connect(database) as connection:
+            connection.row_factory = sqlite3.Row
+            try:
+                MemoryStore._require_event_authorship_registry(connection)
+            except PermissionError:
+                return
+        raise AssertionError(
+            "non-finite migration version escaped the fail-closed PermissionError boundary"
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limits", default="1,5,20,50")
@@ -338,6 +364,7 @@ def main() -> None:
         "nonexistent marker",
     ]
     assert_missing_registry_fails_closed()
+    assert_non_finite_migration_version_fails_closed()
 
     with tempfile.TemporaryDirectory(prefix="humanity-fts-parity-") as directory:
         database = Path(directory) / "documents.sqlite3"

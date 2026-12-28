@@ -69,6 +69,30 @@ The digest binds the record to its content.  Editing the verdict, the
 reviewer or the head SHA after the fact invalidates the digest, and the
 record no longer verifies.
 
+### What the digest does and does not prove
+
+The digest is **integrity, not authenticity**.  It proves that the record was
+not altered after it was written; it does **not** prove who wrote it, because
+it is an unkeyed hash and every identity in this repository could compute it.
+Anyone can therefore write a record that claims to be from any reviewer.
+
+This is stated plainly rather than papered over.  The trust of the merge gate
+rests on two things, not on the digest:
+
+* the **mechanical gates** — exact-head CI, mergeability, ancestry and lint —
+  which are objective and reproducible by anyone from the same repository
+  state;
+* the **review gate** that produced the record, which runs owner-side and is
+  the component that actually decides.
+
+The digest still earns its place: it makes the record tamper-evident, so a
+record cannot be quietly edited after the fact to change the verdict or to
+re-point it at another head.
+
+A record with `verdict=FAIL` never opens the gate.  The gate reads the
+**newest** record bound to the head, so a later FAIL supersedes an earlier
+PASS.
+
 ## 2. What a review does and does not assert
 
 `reviewer_kind` is the honest part of the record and it is not optional.
@@ -94,7 +118,7 @@ the same set of gates that `ops/review/review_gate.py` enforces:
 | exact-head CI | every check run on the head SHA is `SUCCESS` (`skipped`/`neutral` allowed); *no check run at all is not a pass* — the PR is `PENDING` and cannot merge |
 | mergeability | `mergeable` is not `CONFLICTING`; `mergeStateStatus` is not `DIRTY`/`BLOCKED` |
 | ancestry | the branch is not stale: commits behind `main` ≤ 30 |
-| lint | no **new** ruff findings in the files the PR touches (findings already on `main` are inherited) |
+| lint | no **new** ruff findings anywhere in the repository: the whole tree is scanned exactly as the CI workflow does (`ruff check .`), and the findings of the head are compared against the findings of `main` by full path, code and message |
 | formal review | a formal review record with `verdict=PASS` exists and is bound to **this exact head SHA** |
 
 The last gate is the important one: because the record is bound to the head
@@ -160,6 +184,11 @@ ok, reason = verify_record(rec, pr_number=2792, head_sha=head_sha)
 the record is bound to another pull request, or when it is bound to another
 head SHA.  The module's own tests live in `ops/review/test_review_protocol.py`
 and run as part of the normal test suite.
+
+They also pin the behaviour that the gate depends on and that is easy to get
+wrong: a digest-valid `FAIL` record does **not** open the gate, a later `FAIL`
+supersedes an earlier `PASS`, and the lint gate scans the whole repository and
+compares findings by full path.
 
 ## 6. What this changes for the fleet
 

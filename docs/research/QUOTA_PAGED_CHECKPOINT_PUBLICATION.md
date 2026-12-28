@@ -425,3 +425,22 @@ serialized registry, and verifies restore rejects the now-disconnected second
 operation. This is structural model coverage only; it does not implement
 durable atomic storage, cryptographic authentication, quorum, or rollback
 resistance.
+
+
+### Explicit trust-boundary negative control: caller-forged receipt assertion
+
+The transition API accepts `receipt_authenticated` and `quorum_available`
+as booleans so tests can explore decision branches without a real authority
+or consensus service. Those values are not evidence. A caller able to invoke
+the model can submit an arbitrary receipt identifier and set
+`receipt_authenticated=True`; the model will advance. A focused negative
+control now pins this behavior so the prototype cannot be mistaken for a
+cryptographic or quorum-enforcing implementation.
+
+A production adapter must not expose caller-controlled booleans as its trust
+boundary. It must receive the authority's signed receipt bytes, resolve the
+authority identity and key epoch from trusted configuration, verify the
+signature and operation binding locally, enforce revocation/rotation state,
+and obtain a linearizable quorum-committed CAS before acknowledging success.
+Until those mechanisms exist, the prototype remains a protocol decision
+model only and must not be used to authorize checkpoint publication.
