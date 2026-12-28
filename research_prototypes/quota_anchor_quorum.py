@@ -99,7 +99,7 @@ def _validate_available_witnesses(
 
 
 class _Witness:
-    """One non-Byzantine witness with durable, monotonic compare-and-swap state."""
+    """One non-Byzantine witness with process-local monotonic compare-and-swap state."""
 
     def __init__(
         self, witness_id: str, authority_id: str, configuration_digest: str,
