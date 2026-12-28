@@ -298,3 +298,62 @@ availability can create two accepted histories and defeats the monotonic
 witness guarantee. The pure Python prototype remains only a tuple
 classification function: it does not simulate quorum consensus, fencing,
 signature verification, or crash-durable witness storage.
+
+
+## Adversarial witness-transition acceptance model
+
+The pure model in `research_prototypes/quota_witness_protocol.py` turns selected
+witness API requirements into deterministic state-transition checks. It is
+deliberately in-memory and assumes a single serialized witness leader; it is
+not a consensus implementation or a production adapter.
+
+The transition model accepts a request only when the supplied expected tuple
+matches the current witness tuple, the candidate revision is exactly the next
+authority revision, the sequence advances, the receipt identifier binds to the
+target, the fencing epoch equals the currently registered epoch, the receipt
+is asserted authenticated, and quorum is asserted available. Rejected
+transitions leave both the current tuple and operation registry unchanged.
+
+### Adversarial cases pinned by tests
+
+| Attempt | Expected result | State effect |
+| --- | --- | --- |
+| Valid next transition | `witness_advanced` | Advance once and retain operation fingerprint |
+| Exact retry with same operation, target, receipt, and epoch | `witness_already_committed` | No second advance |
+| Same operation ID with altered target/receipt/epoch | `fail_closed_operation_id_conflict` | No mutation |
+| Retry while quorum is unavailable | `witness_quorum_unavailable` | No acknowledgement or mutation |
+| Retry with an unauthenticated receipt assertion | `fail_closed_unauthenticated_receipt` | No acknowledgement or mutation |
+| Old fencing epoch | `fail_closed_stale_fencing_epoch` | No mutation |
+| Unregistered future fencing epoch | `fail_closed_unregistered_fencing_epoch` | No mutation |
+| Stale expected predecessor | `fail_closed_stale_predecessor` | No mutation |
+| Receipt ID does not match target | `fail_closed_receipt_target_mismatch` | No mutation |
+| Repeated/skipped authority revision or non-advancing sequence | `fail_closed_nonmonotonic_target` | No mutation |
+
+The idempotent acknowledgement path still requires quorum and an authenticated
+receipt assertion. This prevents a cached operation identifier from becoming
+an unauthenticated success oracle or being acknowledged by an isolated
+replica. An exact retry may return the prior result only after those adapter
+preconditions hold.
+
+### Model boundaries and production acceptance gaps
+
+- `receipt_authenticated` and `quorum_available` are booleans supplied by
+  the caller. They are test seams, not cryptographic verification or evidence
+  that a consensus quorum committed the record.
+- The in-memory operation registry does not survive process restart and does
+  not establish durable idempotency. Production must atomically persist the
+  operation fingerprint and witness transition.
+- The model requires the fencing epoch to be pre-registered, but does not
+  implement leader election, lease expiry, fencing-token issuance, or
+  monotonic epoch registration.
+- A single Python call serializes transitions. It does not model concurrent
+  requests, network partitions, quorum intersection, replica lag, or
+  failover. Those require integration tests against the selected consensus
+  and storage implementation.
+- The record validator is structural. It does not verify signed receipt
+  bytes, authority key epochs, revocation proofs, or canonical serialization.
+
+Before production acceptance, add storage-backed crash/restart tests, a
+concurrent-CAS race test, partition and stale-replica failover tests, fencing
+registration/revocation tests, and receipt-signature/key-rotation tests.
+The model's passing unit tests alone cannot satisfy any of those gates.
