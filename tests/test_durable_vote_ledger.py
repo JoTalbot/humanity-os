@@ -4,6 +4,7 @@ import pytest
 from research_prototypes.durable_vote_ledger import (
     ConflictingVoteError,
     DurableVoteLedger,
+    LedgerSnapshot,
     StaleRecoveryError,
     VoteReceipt,
 )
@@ -92,6 +93,41 @@ def test_configuration_namespaces_are_independent():
 def test_malformed_vote_inputs_fail_closed(kwargs):
     with pytest.raises(ValueError):
         DurableVoteLedger().persist_vote(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "snapshot",
+    [
+        LedgerSnapshot(True, (), ()),
+        LedgerSnapshot(-1, (), ()),
+        LedgerSnapshot(
+            1,
+            (("cfg-a", 4, "slot", "digest"), ("cfg-a", 4, "slot", "digest")),
+            (("cfg-a", 4),),
+        ),
+        LedgerSnapshot(1, (("cfg-a", 4, "slot", "digest"),), ()),
+        LedgerSnapshot(
+            1,
+            (("cfg-a", 4, "slot", "digest"),),
+            (("cfg-a", 3),),
+        ),
+        LedgerSnapshot(
+            0,
+            (("cfg-a", 4, "slot", "digest"),),
+            (("cfg-a", 4),),
+        ),
+        LedgerSnapshot(1, (("cfg-a", True, "slot", "digest"),), (("cfg-a", 1),)),
+        LedgerSnapshot(1, (("cfg-a", 4, "slot", ""),), (("cfg-a", 4),)),
+        LedgerSnapshot(
+            1,
+            (("cfg-a", 4, "slot", "digest"),),
+            (("cfg-a", 4), ("cfg-a", 4)),
+        ),
+    ],
+)
+def test_recovery_rejects_malformed_or_inconsistent_snapshot(snapshot):
+    with pytest.raises(ValueError):
+        DurableVoteLedger.recover(snapshot, trusted_generation=0)
 
 
 def test_recovery_rejects_wrong_snapshot_type():
