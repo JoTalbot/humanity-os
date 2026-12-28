@@ -52,3 +52,11 @@ pytest -q tests/test_sqlite_backup_publication.py
 ## Decision
 
 Keep production backup behavior unchanged. Before adoption, run process-kill and filesystem-specific crash experiments on supported deployment storage, define metadata and reader-coordination policies, and test restore through the actual application store.
+
+## Crash-leftover staging inspection
+
+A process terminated with `SIGKILL`, host crash, or power loss cannot run the publisher's `finally` cleanup. It may leave a same-directory `.<destination>.<random>.staging` file (and, depending on SQLite journal mode/timing, adjacent SQLite sidecars). A follow-up prototype helper, `find_stale_staging_files()`, reports old regular staging files matching one destination's exact prefix/suffix. It uses `lstat()` so symlinks are not followed, sorts results deterministically, and never deletes, renames, opens, or modifies candidates.
+
+This deliberately stops short of automatic garbage collection. File age is only a heuristic: a valid backup operation can run longer than the configured age, and without a durable per-operation lease/lock or process identity protocol a scanner cannot prove that an old staging file is abandoned. Production cleanup would need coordination with publishers (for example, an exclusive lock/lease with crash-safe ownership semantics), a retention grace period, and a policy for SQLite sidecars. Until then, report-only inspection is safe; deletion is an operator-controlled action after confirming no publisher owns the candidate.
+
+Tests use fixed mtimes to verify stale-vs-recent selection, destination-specific matching, symlink exclusion, deterministic output, and non-mutation. They do not simulate SIGKILL or power loss; a future integration experiment should kill a subprocess during each publication phase and inspect resulting artifacts on each supported filesystem.
