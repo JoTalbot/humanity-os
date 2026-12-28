@@ -192,6 +192,8 @@ def test_malformed_publication_intents_are_rejected(intent):
         Anchor(-1, ZERO, ZERO, 0),
         Anchor(0, "f" * 64, ZERO, 0),
         Anchor(0, ZERO, ZERO, True),
+        Anchor(0, ZERO, "b" * 64, 0),
+        Anchor(0, ZERO, ZERO, 0, "c" * 64),
         Anchor(1, "a" * 64, "b" * 64, -1),
     ],
 )
