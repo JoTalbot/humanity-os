@@ -13,6 +13,8 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from humanity_os.models import (
     ClaimNode,
     ClaimRelation,
@@ -273,100 +275,74 @@ class KnowledgeStore:
 
     @staticmethod
     def verify_backup(backup_path: str | Path) -> int:
-        """Verify SQLite integrity and every stored record; return record count."""
+        """Verify SQLite integrity and every stored record; return record count.
+
+        Every payload table is streamed one row at a time, so verifying a
+        backup does not retain every serialized payload of the backup at once.
+        The knowledge table stays mandatory: a backup without it is not a
+        valid backup and is rejected, while the payload tables that older
+        backups may not carry are optional.
+        """
         path = Path(backup_path).expanduser()
         uri = f"{path.resolve().as_uri()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as connection:
             result = connection.execute("PRAGMA integrity_check").fetchone()[0]
             if result != "ok":
                 raise sqlite3.DatabaseError(f"Backup integrity check failed: {result}")
-            rows = connection.execute("SELECT payload FROM knowledge").fetchall()
-            conflict_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_conflicts'"
-            ).fetchone()
-            conflict_rows = (
-                connection.execute("SELECT payload FROM knowledge_conflicts").fetchall()
-                if conflict_table
-                else []
-            )
-            decision_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'decisions'"
-            ).fetchone()
-            decision_rows = (
-                connection.execute("SELECT payload FROM decisions").fetchall()
-                if decision_table
-                else []
-            )
-            revision_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_revisions'"
-            ).fetchone()
-            revision_rows = (
-                connection.execute("SELECT payload FROM knowledge_revisions").fetchall()
-                if revision_table
-                else []
-            )
-            assessment_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'evidence_assessments'"
-            ).fetchone()
-            assessment_rows = (
-                connection.execute("SELECT payload FROM evidence_assessments").fetchall()
-                if assessment_table
-                else []
-            )
-            claim_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'claims'"
-            ).fetchone()
-            claim_rows = (
-                connection.execute("SELECT payload FROM claims").fetchall()
-                if claim_table
-                else []
-            )
-            claim_relation_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'claim_relations'"
-            ).fetchone()
-            claim_relation_rows = (
-                connection.execute("SELECT payload FROM claim_relations").fetchall()
-                if claim_relation_table
-                else []
-            )
-            reasoning_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reasoning_runs'"
-            ).fetchone()
-            reasoning_rows = (
-                connection.execute("SELECT payload FROM reasoning_runs").fetchall()
-                if reasoning_table
-                else []
-            )
-            claim_assessment_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'claim_assessments'"
-            ).fetchone()
-            claim_assessment_rows = (
-                connection.execute("SELECT payload FROM claim_assessments").fetchall()
-                if claim_assessment_table
-                else []
-            )
-        for row in rows:
-            KnowledgeRecord.model_validate_json(row[0])
-        for row in conflict_rows:
-            KnowledgeConflict.model_validate_json(row[0])
-        for row in revision_rows:
-            KnowledgeRevision.model_validate_json(row[0])
-        for row in decision_rows:
-            DecisionRecord.model_validate_json(row[0])
-        for row in assessment_rows:
-            EvidenceAssessment.model_validate_json(row[0])
-        for row in claim_rows:
-            ClaimNode.model_validate_json(row[0])
-        for row in claim_relation_rows:
-            ClaimRelation.model_validate_json(row[0])
-        from humanity_os.models import ClaimAssessment
-        from humanity_os.reasoning import ReasoningRun
 
-        for row in reasoning_rows:
-            ReasoningRun.model_validate_json(row[0])
-        for row in claim_assessment_rows:
-            ClaimAssessment.model_validate_json(row[0])
-        return len(rows)
+            def validate_optional(
+                table: str, select: str, model: type[BaseModel]
+            ) -> None:
+                """Validate every payload of an optional table, if it exists."""
+                present = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                    (table,),
+                ).fetchone()
+                if present is None:
+                    return
+                for row in connection.execute(select):
+                    model.model_validate_json(row[0])
+
+            record_count = 0
+            for row in connection.execute('SELECT payload FROM "knowledge"'):
+                KnowledgeRecord.model_validate_json(row[0])
+                record_count += 1
+            validate_optional(
+                "knowledge_conflicts",
+                'SELECT payload FROM "knowledge_conflicts"',
+                KnowledgeConflict,
+            )
+            validate_optional(
+                "knowledge_revisions",
+                'SELECT payload FROM "knowledge_revisions"',
+                KnowledgeRevision,
+            )
+            validate_optional(
+                "decisions", 'SELECT payload FROM "decisions"', DecisionRecord
+            )
+            validate_optional(
+                "evidence_assessments",
+                'SELECT payload FROM "evidence_assessments"',
+                EvidenceAssessment,
+            )
+            validate_optional("claims", 'SELECT payload FROM "claims"', ClaimNode)
+            validate_optional(
+                "claim_relations",
+                'SELECT payload FROM "claim_relations"',
+                ClaimRelation,
+            )
+            from humanity_os.models import ClaimAssessment
+            from humanity_os.reasoning import ReasoningRun
+
+            validate_optional(
+                "reasoning_runs", 'SELECT payload FROM "reasoning_runs"', ReasoningRun
+            )
+            validate_optional(
+                "claim_assessments",
+                'SELECT payload FROM "claim_assessments"',
+                ClaimAssessment,
+            )
+            return record_count
 
 
     def restore(self, backup_path: str | Path, safety_backup_path: str | Path) -> int:
