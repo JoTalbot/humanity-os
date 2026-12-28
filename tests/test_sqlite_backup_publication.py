@@ -103,3 +103,15 @@ def test_hard_link_alias_is_rejected(tmp_path: Path) -> None:
 
     with sqlite3.connect(source) as connection:
         assert connection.execute("SELECT value FROM item").fetchone() == ("same",)
+
+def test_missing_source_does_not_publish_empty_database(tmp_path: Path) -> None:
+    source = tmp_path / "missing.sqlite"
+    destination = tmp_path / "backup.sqlite"
+    _database(destination, "old")
+
+    with pytest.raises(FileNotFoundError):
+        publish_backup(source, destination)
+
+    with sqlite3.connect(destination) as connection:
+        assert connection.execute("SELECT value FROM item").fetchone() == ("old",)
+    assert not list(tmp_path.glob(".backup.sqlite.*.staging"))
