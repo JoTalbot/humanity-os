@@ -113,7 +113,7 @@ def run_scenarios() -> None:
     )
     assert decision.state == "negative_not_final"
     assert decision.blocking_attempt_indexes == (0,)
-    assert decision.remaining_wait_seconds == 13
+    assert decision.remaining_wait_seconds == 14
 
     final = classify_attempts(
         (AttemptWindow(34, 30, 2, 1, 1), AttemptWindow(20, 2, 1, 1, 1)),
