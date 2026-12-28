@@ -6,6 +6,7 @@ Uses only the Python standard library and a temporary directory.
 from __future__ import annotations
 
 import argparse
+from itertools import pairwise
 import json
 import sqlite3
 import tempfile
@@ -73,7 +74,7 @@ def run_probe(*, rows: int = 5_000, pages: int = 1, writer_commits: int = 3) -> 
 
         remaining_resets = sum(
             current["remaining"] > previous["remaining"]
-            for previous, current in zip(progress_samples, progress_samples[1:])
+            for previous, current in pairwise(progress_samples)
         )
         return {
             "sqlite_version": sqlite3.sqlite_version,
