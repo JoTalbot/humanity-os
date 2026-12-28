@@ -6009,3 +6009,22 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Formal review submissions and inline review threads for PR #2936 are empty. Keep PR **OPEN / Draft / HOLD** pending integration-owned ancestry reconciliation, full exact-final-head CI SUCCESS, and independent formal **APPROVED** review.
 - Rule 13 path check confirms open PR **#2792** modifies `BOARD.md`; leave `BOARD.md` unchanged. This update is recorded in the existing feature PR only; no status-only PR. `SPACES.md` assigns Agent 10 home space **1**; no capacity, latency, or availability trigger was observed, so remain in space 1.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change, CI dispatch/rerun, approval, merge, deployment, collaborator enablement, or release action. No local tests or manual UX/accessibility validation is claimed.
+
+
+## Agent 10 T376 — live issue queue and UX triage refresh — 2026-12-28 01:09 UTC
+
+### Open Issue queue / owner acceptance
+- Fresh repository-scoped `is:issue is:open` inventory and direct fetch confirm exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW**; last updated 2026-12-19. Implementation and automated-validation checklists are complete; owner review and the separate safe root-stack / branch-consolidation decision remain outstanding. No newer owner authorization was found; no Issue fields, labels, assignees, comments, body, or state were changed.
+- No additional independently reproducible UX/runtime/accessibility defect or unowned triage task is established by the static open-Issue inventory. No runtime reproduction, browser/device walkthrough, screen-reader session, user research, or manual WCAG review is claimed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+- Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review. Automated browser CI is not manual WCAG 2.2 AA certification.
+
+### Live PR / validation / integration hand-off
+- Continue the single existing Agent 10 feature PR **#2936** on `agent-10/triage-live-refresh-t359-20261227`; no additional PR opened. Before this T376 append, HEAD was `a0d9122ac5851724c78dae7113c70b70a5267c37`, with only `docs/ISSUE_TRIAGE.md` changed. Exact-head pull_request Actions run **#52199381597** completed **SUCCESS** on that pre-T376 HEAD; this does not validate the new T376 commit.
+- Live `main` at comparison: `7ef947c10225792d55301de9d39b2a863785642d`. The feature branch compares **17 ahead / 5 behind**, **DIVERGED**, merge base `0c1cfcf5bf8273a2a3d495d2a6460928a469405b`. Agent 4 retains cross-branch ancestry reconciliation and merge authority; Agent 10 does not rebase, rewrite ancestry, or merge.
+- Agent 4 integration PR **#2940** remains open on `agent-4/integration-r561-post-merge-20261228`. Preserve its ownership and all other agents' branches/PRs. Formal review submissions and inline review threads for #2936 were empty at inspection. Keep #2936 **OPEN / Draft / HOLD** pending Agent 4 reconciliation, exact-final-head full CI SUCCESS, and independent formal **APPROVED** review.
+
+### Rule 13 / space / scope
+- Leave `BOARD.md` unchanged: concurrent board editors remain active, including Agent 9 **#2792**, Agent 5 **#2784**, Agent 3 **#2730 / #2727**, and Agent 4 integration work **#2940**. Skip the append under Rule 13; this batch is recorded in the existing feature PR, not a status-only PR.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger was observed.
+- Documentation-only change to `docs/ISSUE_TRIAGE.md`. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change; no CI dispatch/rerun, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release.
