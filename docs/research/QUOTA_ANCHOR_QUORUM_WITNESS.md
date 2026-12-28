@@ -831,3 +831,33 @@ cross-service protocol (or a durable intent/commit/recovery state machine) so
 that checkpoint advancement, activation, retries, and crash recovery have one
 unambiguous commit point. The test does not establish that distributed
 guarantee.
+
+
+## Cross-service activation: proposed durable commit protocol
+
+The in-process guard is not sufficient when the external witness and epoch registry are separate services. A production design must not implement this as "read witness, compare, then write registry": the witness can advance after the read, the registry can crash after its write, and a caller can lose the response. The read and registry mutation need one recoverable protocol with a single authoritative commit decision.
+
+A conservative design is a witness-coordinated activation intent:
+
+1. **Prepare:** the registry validates the recovery certificate and writes a durable PREPARED record keyed by the transition ID. It binds the exact source authority/configuration, prior and target epoch, recovery authority and configuration, certificate digest, expected witness predecessor, and target witness tuple. No active epoch changes in this step.
+2. **Witness CAS:** the external witness atomically compares its current tuple with the prepared predecessor and records the activation transition ID, certificate digest, target epoch, and target tuple. It returns an authenticated durable receipt. Repeating the exact CAS with the same transition ID and bytes returns the same receipt; reusing the ID with different bytes is a hard conflict.
+3. **Commit:** the registry verifies the authenticated witness receipt against the prepared record, then atomically changes the active epoch/configuration and marks the record COMMITTED. The receipt is retained with the registry transition record.
+4. **Recovery:** after restart, a PREPARED record is never treated as active. The registry queries the witness by transition ID. A matching committed witness receipt allows it to finish the exact registry commit; an explicit witness rejection/absence allows safe abort only if the witness protocol proves that the transition ID was not committed and cannot later appear. An unavailable or ambiguous witness leaves activation pending and blocks conflicting transitions. A COMMITTED registry record is an idempotent success only when its retained receipt and target fields match exactly.
+
+This ordering makes the external witness the durable commit authority for the transition. It also means witness CAS may succeed while the registry is down; the recovery procedure must finish that same transition rather than roll the witness back. A timeout is an unknown outcome, never proof of failure. Do not start a new transition ID to "retry" an ambiguous operation.
+
+### Required crash and concurrency matrix
+
+| Failure boundary | Durable state after restart | Required behavior |
+| --- | --- | --- |
+| Before registry prepare | No intent, no witness change | Retry may prepare normally |
+| After prepare, before witness CAS | PREPARED, witness predecessor unchanged | Query/retry exact CAS; no activation |
+| Witness CAS committed, response lost | PREPARED, witness has receipt | Query by ID and finish same commit |
+| Witness CAS rejected due predecessor mismatch | PREPARED, no matching receipt | Abort only with definitive non-commit evidence; otherwise remain pending |
+| After witness receipt, before registry commit | PREPARED, witness receipt durable | Finish registry commit idempotently |
+| Registry commit durable, response lost | COMMITTED, receipt retained | Exact retry returns committed result |
+| Two different activations race from one predecessor | At most one witness CAS commits | Loser remains uncommitted; never infer success from local prepare |
+| Witness unavailable during recovery | Registry may remain PREPARED | Fail closed; do not activate or discard ambiguous intent |
+| Registry restored behind witness | Old registry state plus newer witness receipt | Reconcile by authenticated receipt; never lower witness or silently reopen prior epoch |
+
+The design still requires the witness to provide authenticated identity, durable idempotency-key uniqueness, linearizable compare-and-swap, and a queryable receipt ledger. If the witness can forget a committed transition ID, or if the registry can be restored without its durable prepare/commit journal, the protocol loses its recovery guarantee. The registry journal and witness must have independent anti-rollback durability and an explicit membership/key epoch. This is a protocol sketch, not an implemented consensus algorithm or proof of cross-service atomicity.
