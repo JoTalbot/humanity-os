@@ -100,18 +100,64 @@ class DurableVoteLedger:
             raise ValueError("trusted_generation must be a non-negative integer")
         if not isinstance(snapshot, LedgerSnapshot):
             raise TypeError("snapshot must be a LedgerSnapshot")
+        if type(snapshot.generation) is not int or snapshot.generation < 0:
+            raise ValueError("snapshot contains an invalid generation")
         if snapshot.generation < trusted_generation:
             raise StaleRecoveryError("snapshot predates trusted monotonic generation")
+        if not isinstance(snapshot.votes, tuple):
+            raise ValueError("snapshot votes must be a tuple")
+        if not isinstance(snapshot.high_water_epochs, tuple):
+            raise ValueError("snapshot high-water epochs must be a tuple")
+
+        votes: dict[tuple[str, int, str], str] = {}
+        for record in snapshot.votes:
+            if not isinstance(record, tuple) or len(record) != 4:
+                raise ValueError("snapshot contains a malformed vote record")
+            configuration, epoch, slot, digest = record
+            if (
+                not isinstance(configuration, str)
+                or not configuration
+                or type(epoch) is not int
+                or epoch < 0
+                or not isinstance(slot, str)
+                or not slot
+                or not isinstance(digest, str)
+                or not digest
+            ):
+                raise ValueError("snapshot contains an invalid vote record")
+            key = (configuration, epoch, slot)
+            if key in votes:
+                raise ValueError("snapshot contains a duplicate vote key")
+            votes[key] = digest
+
+        high_water_epochs: dict[str, int] = {}
+        for record in snapshot.high_water_epochs:
+            if not isinstance(record, tuple) or len(record) != 2:
+                raise ValueError("snapshot contains a malformed fencing record")
+            configuration, epoch = record
+            if (
+                not isinstance(configuration, str)
+                or not configuration
+                or type(epoch) is not int
+                or epoch < 0
+            ):
+                raise ValueError("snapshot contains an invalid fencing record")
+            if configuration in high_water_epochs:
+                raise ValueError("snapshot contains a duplicate fencing record")
+            high_water_epochs[configuration] = epoch
+
+        expected_high_water: dict[str, int] = {}
+        for configuration, epoch, _slot in votes:
+            expected_high_water[configuration] = max(
+                expected_high_water.get(configuration, -1), epoch
+            )
+        if high_water_epochs != expected_high_water:
+            raise ValueError("snapshot fencing epochs do not match persisted votes")
+        if snapshot.generation < len(votes):
+            raise ValueError("snapshot generation is below its vote count")
+
         ledger = cls()
         ledger._generation = snapshot.generation
-        ledger._votes = {
-            (configuration, epoch, slot): digest
-            for configuration, epoch, slot, digest in snapshot.votes
-        }
-        ledger._high_water_epochs = dict(snapshot.high_water_epochs)
-        if any(
-            type(epoch) is not int or epoch < 0
-            for epoch in ledger._high_water_epochs.values()
-        ):
-            raise ValueError("snapshot contains an invalid fencing epoch")
+        ledger._votes = votes
+        ledger._high_water_epochs = high_water_epochs
         return ledger
