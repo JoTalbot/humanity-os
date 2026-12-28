@@ -42,6 +42,27 @@ before its terminal callback. The requested writer count is an upper bound:
 large page batches can finish before the probe reaches its next injection
 point, in which case no write is scheduled.
 
+## API semantics confirmed against upstream documentation
+
+SQLite documents that a write to the source through another connection (or
+an external process) can cause the next backup step to restart the copy.
+The same-handle write case is a distinct optimization: for a file-backed
+source, SQLite updates the destination along with the source rather than
+restarting the entire operation. The five-run probe uses a second connection,
+so it exercises the restart-prone case.
+
+SQLite explicitly warns that sufficiently frequent restarts can prevent a
+backup from ever completing. Therefore a successful backup gives a
+consistent, up-to-date snapshot, but the API does not provide a finite
+completion-time guarantee under unbounded source writes.
+
+The progress values are snapshots from the most recent backup step. The
+SQLite C API documentation states that pagecount/remaining are updated by
+backup_step(), not by continuously inspecting the live source. Python's
+sqlite3 wrapper exposes these values to its callback as
+(status, remaining, total), and its sleep parameter controls retry delay when
+the database is busy or locked.
+
 ## Operational implications
 
 - Do not treat a single progress sample or a monotonic countdown as a reliable
@@ -49,8 +70,11 @@ point, in which case no write is scheduled.
 - A backup worker should expose elapsed time, callback samples, and writer
   activity together; a fixed page-count estimate can understate remaining work.
 - If a product needs a bounded backup window, it needs an explicit writer
-  coordination/admission policy or a retry/deadline policy. This probe does
-  not establish a safe threshold.
+  coordination/admission policy or a deadline and abort/retry policy. A retry
+  policy alone does not prove that repeated attempts will eventually succeed.
+- Treat backup liveness separately from snapshot consistency. A valid final
+  snapshot is a safety property; eventual completion under sustained writes
+  requires an additional workload or scheduling assumption.
 - Completion should be followed by the application's normal integrity,
   manifest, and publication checks. This experiment validates only SQLite's
   destination integrity and row-count bounds.
@@ -63,4 +87,12 @@ point, in which case no write is scheduled.
   testing.
 - Progress-page increases are an observable work-growth signal, not a formal
   count of internal restart operations.
+- The probe does not compare same-handle source writes against second-handle
+  writes, and does not measure a sustained-writer non-completion threshold.
 - No production code, backup policy, schema, or runtime defaults were changed.
+
+## References
+
+- [SQLite Online Backup API — locking, restarts, and possible non-completion](https://www.sqlite.org/backup.html)
+- [SQLite backup_remaining()/backup_pagecount() API semantics](https://www.sqlite.org/c3ref/backup_finish.html)
+- [Python sqlite3.Connection.backup() parameters and progress callback](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.backup)
