@@ -39,6 +39,32 @@ class WitnessLedger:
             raise ValueError("invalid fencing epoch")
 
 
+
+def register_fencing_epoch(
+    ledger: WitnessLedger,
+    new_epoch: int,
+    *,
+    quorum_available: bool,
+    epoch_authorized: bool,
+) -> str:
+    """Register a strictly newer leader epoch at the witness trust boundary."""
+    if (
+        type(new_epoch) is not int
+        or new_epoch < 0
+        or type(quorum_available) is not bool
+        or type(epoch_authorized) is not bool
+    ):
+        raise ValueError("invalid fencing registration")
+    if not quorum_available:
+        return "witness_quorum_unavailable"
+    if not epoch_authorized:
+        return "fail_closed_unauthorized_fencing_epoch"
+    if new_epoch <= ledger.fencing_epoch:
+        return "fail_closed_nonmonotonic_fencing_epoch"
+    ledger.fencing_epoch = new_epoch
+    return "fencing_epoch_registered"
+
+
 def advance_witness(
     ledger: WitnessLedger,
     operation: WitnessOperation,
@@ -67,7 +93,12 @@ def advance_witness(
         return "fail_closed_unauthenticated_receipt"
 
     prior = ledger.operations.get(operation.operation_id)
-    fingerprint = (\n        operation.expected,\n        operation.target,\n        operation.receipt_id,\n        operation.fencing_epoch,\n    )
+    fingerprint = (
+        operation.expected,
+        operation.target,
+        operation.receipt_id,
+        operation.fencing_epoch,
+    )
     if prior is not None:
         if prior == fingerprint:
             return "witness_already_committed"
