@@ -321,6 +321,7 @@ transitions leave both the current tuple and operation registry unchanged.
 | Valid next transition | `witness_advanced` | Advance once and retain operation fingerprint |
 | Exact retry with same operation, target, receipt, and epoch | `witness_already_committed` | No second advance |
 | Same operation ID with altered predecessor/target/receipt/epoch | `fail_closed_operation_id_conflict` | No mutation |
+| Receipt ID reused by a different operation/revision | `fail_closed_receipt_reuse` | No mutation |
 | Retry while quorum is unavailable | `witness_quorum_unavailable` | No acknowledgement or mutation |
 | Retry with an unauthenticated receipt assertion | `fail_closed_unauthenticated_receipt` | No acknowledgement or mutation |
 | Old fencing epoch | `fail_closed_stale_fencing_epoch` | No mutation |
@@ -444,3 +445,18 @@ signature and operation binding locally, enforce revocation/rotation state,
 and obtain a linearizable quorum-committed CAS before acknowledging success.
 Until those mechanisms exist, the prototype remains a protocol decision
 model only and must not be used to authorize checkpoint publication.
+
+
+
+### Receipt uniqueness invariant
+
+Adversarial review found that the transition model bound each receipt identifier
+to its target tuple but did not prevent the same identifier from being reused
+for a later operation. That weakens the operation-to-receipt audit trail: two
+distinct authority revisions could appear to have one publication receipt.
+The transition now rejects receipt reuse across operation IDs, and snapshot
+export/restore require receipt identifiers to be unique across the complete
+retained history. Regressions cover live transition rejection and structurally
+corrupted snapshots. This is a model-level uniqueness invariant; a production
+adapter must still verify signed receipt bytes and authority-issued uniqueness
+inside the trusted quorum boundary.
