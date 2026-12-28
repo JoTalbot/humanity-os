@@ -124,6 +124,7 @@ def test_lock_path_symlink_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(OSError), writer_lock(tmp_path):
         pass
 
+
 def test_lock_path_replacement_during_acquisition_fails_closed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
