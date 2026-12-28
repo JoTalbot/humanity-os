@@ -36,7 +36,6 @@ def test_large_backup_batches_do_not_schedule_post_completion_writes() -> None:
     assert result["backup_contains_all_pre_completion_commits"] is True
 
 
-    
 def test_same_source_handle_writes_remain_included_in_backup() -> None:
     result = run_probe(
         rows=1_000,
