@@ -169,6 +169,7 @@ class QuorumAnchor:
             raise ValueError("invalid available witness set")
 
         acknowledgements: list[WitnessAck] = []
+        operation_conflicts = 0
         for witness_id in selected:
             try:
                 ack = self._witnesses[witness_id].accept(
@@ -177,12 +178,15 @@ class QuorumAnchor:
                     target=target,
                 )
             except OperationConflict:
-                raise
+                operation_conflicts += 1
+                continue
             except WitnessConflict:
                 continue
             acknowledgements.append(ack)
 
         if len(acknowledgements) < self.quorum:
+            if operation_conflicts:
+                raise OperationConflict("operation id conflicts with witness history")
             raise QuorumUnavailable(
                 f"majority not reached: {len(acknowledgements)}/{self.quorum}"
             )
