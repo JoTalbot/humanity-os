@@ -19,10 +19,12 @@ def _make_database(path: Path, marker: str) -> None:
 
 
 def _read_backup(source_uri: str) -> str:
-    with sqlite3.connect(source_uri, uri=True) as source:
-        with sqlite3.connect(":memory:") as snapshot:
-            source.backup(snapshot)
-            row = snapshot.execute("SELECT value FROM marker").fetchone()
+    with (
+        sqlite3.connect(source_uri, uri=True) as source,
+        sqlite3.connect(":memory:") as snapshot,
+    ):
+        source.backup(snapshot)
+        row = snapshot.execute("SELECT value FROM marker").fetchone()
     if row is None:
         raise RuntimeError("source snapshot has no marker")
     return str(row[0])
