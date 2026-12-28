@@ -92,14 +92,17 @@ def authorize_rollover(
 class TrustEpochRegistry:
     """Small state machine for authorized, idempotent epoch activation."""
 
-    def __init__(self, active_epoch: int):
+    def __init__(self, active_epoch: int, *, authority_id: str):
         if (
             isinstance(active_epoch, bool)
             or not isinstance(active_epoch, int)
             or active_epoch < 0
         ):
             raise ValueError("active epoch must be a non-negative integer")
+        if not isinstance(authority_id, str) or not authority_id:
+            raise ValueError("authority id must be a non-empty string")
         self.active_epoch = active_epoch
+        self.authority_id = authority_id
         self._receipts: dict[str, RolloverAuthorization] = {}
 
     def activate(
@@ -111,6 +114,8 @@ class TrustEpochRegistry:
             raise ValueError("invalid rollover authorization")
         if not isinstance(previous_quorum, QuorumAnchor):
             raise ValueError("previous quorum is required")
+        if previous_quorum.authority_id != self.authority_id:
+            raise ValueError("previous quorum authority does not match registry")
         prior = self._receipts.get(authorization.transition_id)
         if prior is not None:
             if prior != authorization:
