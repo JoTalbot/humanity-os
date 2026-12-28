@@ -92,7 +92,6 @@ def test_foreign_key_check_failure_preserves_destination_and_cleans_staging(
         connection.execute(
             "CREATE TABLE child (parent_id INTEGER REFERENCES parent(id))"
         )
-        # Simulate a legacy/corrupt file written while FK enforcement was disabled.
         connection.execute("INSERT INTO child VALUES (404)")
     _database(destination, "known-good")
 
@@ -248,5 +247,31 @@ def test_stale_staging_scan_ignores_symlinks_and_rejects_negative_age(
     assert find_stale_staging_files(
         destination, older_than_seconds=10.0, now=1000.0
     ) == ()
-    with pytest.raises(ValueError, match="older_than_seconds_must_be_non_negative"):
+    with pytest.raises(
+        ValueError, match="older_than_seconds_must_be_finite_and_non_negative"
+    ):
         find_stale_staging_files(destination, older_than_seconds=-1.0)
+
+
+@pytest.mark.parametrize("age", [float("nan"), float("inf"), float("-inf")])
+def test_stale_staging_scan_rejects_non_finite_age(
+    tmp_path: Path, age: float
+) -> None:
+    with pytest.raises(
+        ValueError, match="older_than_seconds_must_be_finite_and_non_negative"
+    ):
+        find_stale_staging_files(
+            tmp_path / "backup.sqlite", older_than_seconds=age
+        )
+
+
+@pytest.mark.parametrize("timestamp", [float("nan"), float("inf"), float("-inf")])
+def test_stale_staging_scan_rejects_non_finite_now(
+    tmp_path: Path, timestamp: float
+) -> None:
+    with pytest.raises(ValueError, match="now_must_be_finite"):
+        find_stale_staging_files(
+            tmp_path / "backup.sqlite",
+            older_than_seconds=10.0,
+            now=timestamp,
+        )
