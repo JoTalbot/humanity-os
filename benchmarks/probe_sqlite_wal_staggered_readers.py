@@ -84,9 +84,13 @@ def run_probe(readers: int = 3, rows_per_stage: int = 200, payload_bytes: int = 
         children: list[tuple[subprocess.Popen[str], Path, Path, dict[str, int]]] = []
         samples: list[dict[str, Any]] = []
         try:
-            writer.execute("PRAGMA journal_mode=WAL")
+            journal_mode = str(writer.execute("PRAGMA journal_mode=WAL").fetchone()[0]).lower()
+            if journal_mode != "wal":
+                raise RuntimeError(f"WAL mode unavailable; SQLite returned {journal_mode!r}")
             writer.execute("PRAGMA wal_autocheckpoint=0")
             configured = int(writer.execute("PRAGMA wal_autocheckpoint").fetchone()[0])
+            if configured != 0:
+                raise RuntimeError("writer connection did not disable auto-checkpointing")
             writer.execute("CREATE TABLE records (id INTEGER PRIMARY KEY, payload BLOB NOT NULL)")
             payload = b"x" * payload_bytes
             writer.executemany(
