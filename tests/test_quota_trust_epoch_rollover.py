@@ -23,7 +23,7 @@ def test_rollover_requires_quorum_and_activates_next_epoch_idempotently():
     authorization = authorize_rollover(
         old, transition_id="rotation-5", new_epoch=5
     )
-    registry = TrustEpochRegistry(active_epoch=4)
+    registry = TrustEpochRegistry(active_epoch=4, authority_id="rollover-research")
 
     assert registry.activate(authorization, old) == 5
     assert registry.activate(authorization, old) == 5
@@ -41,7 +41,7 @@ def test_rollover_fails_closed_without_current_quorum_head():
         new_sequence=99,
         new_digest="a" * 64,
     )
-    registry = TrustEpochRegistry(active_epoch=4)
+    registry = TrustEpochRegistry(active_epoch=4, authority_id="rollover-research")
     with pytest.raises(ValueError, match="current quorum head"):
         registry.activate(authorization, old)
 
@@ -51,7 +51,7 @@ def test_rollover_rejects_tampered_intent_and_operation_binding():
     authorization = authorize_rollover(
         old, transition_id="rotation-5", new_epoch=5
     )
-    registry = TrustEpochRegistry(active_epoch=4)
+    registry = TrustEpochRegistry(active_epoch=4, authority_id="rollover-research")
     with pytest.raises(ValueError, match="intent digest mismatch"):
         registry.activate(
             replace(authorization, intent_digest="f" * 64), old
@@ -72,7 +72,7 @@ def test_registry_rejects_conflicting_reuse_of_transition_id():
     authorization = authorize_rollover(
         old, transition_id="rotation-5", new_epoch=5
     )
-    registry = TrustEpochRegistry(active_epoch=4)
+    registry = TrustEpochRegistry(active_epoch=4, authority_id="rollover-research")
     registry.activate(authorization, old)
     conflicting = replace(authorization, intent_digest="e" * 64)
     with pytest.raises(ValueError, match="transition id conflict"):
@@ -84,7 +84,7 @@ def test_registry_rejects_unrelated_previous_epoch():
     authorization = authorize_rollover(
         old, transition_id="rotation-5", new_epoch=5
     )
-    registry = TrustEpochRegistry(active_epoch=3)
+    registry = TrustEpochRegistry(active_epoch=3, authority_id="rollover-research")
     with pytest.raises(ValueError, match="does not match previous quorum"):
         registry.activate(authorization, old)
 
@@ -95,7 +95,7 @@ def test_rollover_rejects_tampered_predecessor_and_operation_id():
     authorization = authorize_rollover(
         old, transition_id="rotation-5", new_epoch=5
     )
-    registry = TrustEpochRegistry(active_epoch=4)
+    registry = TrustEpochRegistry(active_epoch=4, authority_id="rollover-research")
 
     altered_predecessor = replace(
         authorization,
@@ -112,3 +112,32 @@ def test_rollover_rejects_tampered_predecessor_and_operation_id():
     )
     with pytest.raises(ValueError, match="invalid"):
         registry.activate(altered_operation, old)
+
+
+
+def test_registry_is_bound_to_one_authority_domain():
+    source = _cluster()
+    authorization = authorize_rollover(
+        source, transition_id="rotation-5", new_epoch=5
+    )
+    other_authority = QuorumAnchor(
+        WITNESSES, authority_id="different-authority", trust_epoch=4
+    )
+    registry = TrustEpochRegistry(
+        active_epoch=4, authority_id="different-authority"
+    )
+
+    with pytest.raises(ValueError, match="authority does not match registry"):
+        registry.activate(authorization, source)
+    assert registry.active_epoch == 4
+
+    # A same-epoch quorum from another authority cannot be substituted either.
+    with pytest.raises(ValueError, match="authority does not match registry"):
+        registry.activate(authorization, other_authority)
+
+
+def test_registry_requires_explicit_non_empty_authority_identity():
+    with pytest.raises(TypeError, match="authority_id"):
+        TrustEpochRegistry(active_epoch=4)
+    with pytest.raises(ValueError, match="authority id"):
+        TrustEpochRegistry(active_epoch=4, authority_id="")
