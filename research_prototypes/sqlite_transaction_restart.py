@@ -36,6 +36,18 @@ def is_retryable_snapshot_error(error: sqlite3.OperationalError) -> bool:
     return name == "SQLITE_BUSY_SNAPSHOT"
 
 
+def _validated_seconds(value: float, *, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be finite and non-negative")
+    try:
+        seconds = float(value)
+    except OverflowError as error:
+        raise ValueError(f"{name} must be finite and non-negative") from error
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError(f"{name} must be finite and non-negative")
+    return seconds
+
+
 def run_transaction_with_snapshot_retry(
     connection: _Connection,
     operation: Callable[[_Connection], _Result],
@@ -57,16 +69,10 @@ def run_transaction_with_snapshot_retry(
     The deadline bounds time between attempts; it cannot interrupt a SQLite
     call blocked by the connection's own busy timeout.
     """
-    timing = (deadline_seconds, base_delay_seconds, max_delay_seconds)
-    if any(
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-        or value < 0
-        for value in timing
-    ):
-        raise ValueError("retry timing values must be finite and non-negative")
-    if max_delay_seconds < base_delay_seconds:
+    deadline = _validated_seconds(deadline_seconds, name="deadline_seconds")
+    base_delay = _validated_seconds(base_delay_seconds, name="base_delay_seconds")
+    max_delay = _validated_seconds(max_delay_seconds, name="max_delay_seconds")
+    if max_delay < base_delay:
         raise ValueError("max_delay_seconds must be >= base_delay_seconds")
     if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
         raise ValueError("max_attempts must be a positive integer")
@@ -74,7 +80,7 @@ def run_transaction_with_snapshot_retry(
         raise ValueError("connection must be outside a transaction")
 
     started = monotonic()
-    next_delay = base_delay_seconds
+    next_delay = base_delay
     for attempt in range(max_attempts):
         try:
             connection.execute("BEGIN")
@@ -99,14 +105,14 @@ def run_transaction_with_snapshot_retry(
             if not retryable or attempt + 1 >= max_attempts:
                 raise
 
-            remaining = deadline_seconds - (monotonic() - started)
+            remaining = deadline - (monotonic() - started)
             if remaining <= 0:
                 raise
-            delay = min(next_delay, max_delay_seconds, remaining)
+            delay = min(next_delay, max_delay, remaining)
             if delay > 0:
                 sleep(delay)
-            if monotonic() - started >= deadline_seconds:
+            if monotonic() - started >= deadline:
                 raise
-            next_delay = min(next_delay * 2, max_delay_seconds)
+            next_delay = min(next_delay * 2, max_delay)
 
     raise AssertionError("unreachable")
