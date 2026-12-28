@@ -16,7 +16,8 @@ independent SQLite files:
 - an authority stand-in containing sequence, digest, and publication receipt.
 
 A child process uses `os._exit()` to bypass cleanup at five boundaries. The
-parent reopens both files and checks the exact durable tuple in each store.
+parent reopens both files, checks the exact durable tuple in each store, and
+classifies the state using only the observed local and authority records.
 
 The authority stand-in is intentionally another local SQLite file. It models
 independent commit ordering and receipt visibility only; it does not model
@@ -31,7 +32,7 @@ replication, or failover.
 | After local prepare commit | New checkpoint/cursor + operation-bound intent | Previous anchor | Retry the same CAS and operation ID |
 | After authority CAS commit, before response | New checkpoint/cursor + intent | Target anchor + receipt | Read authority receipt and complete idempotently |
 | Authority-first negative control | Previous local checkpoint; no intent | Target anchor + receipt | Fail closed: authority is ahead of local evidence |
-| Local backup rollback after CAS | Restored old checkpoint; no intent | Target anchor + receipt | Fail closed: possible backup rollback |
+| Local backup rollback after CAS | Restored old checkpoint; no intent | Target anchor + receipt | Fail closed: authority is ahead of local evidence |
 
 ## Findings
 
@@ -49,9 +50,10 @@ replication, or failover.
    leave the trusted anchor ahead of all local evidence. The negative control
    demonstrates this state and requires fail-closed recovery.
 5. Restoring an older local backup after authority advancement produces the
-   same dangerous ordering from recovery's perspective. The local database
-   must not be treated as a fresh genesis store or allowed to republish stale
-   progress.
+   same observed local/authority pair as the unsafe authority-first ordering.
+   The two records alone cannot distinguish those causes. Recovery must fail
+   closed in either case; diagnosing rollback versus ordering failure requires
+   additional trusted backup-generation or operation-history evidence.
 
 ## Protocol implications
 
