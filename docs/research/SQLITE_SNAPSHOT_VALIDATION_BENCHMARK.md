@@ -55,3 +55,5 @@ that repeated full-file validation is material, evaluate a separately reviewed
 design that preserves manifest integrity and detects post-publication
 tampering. Do not silently cache validation results or weaken verification as
 part of this research batch.
+
+Decision: close
