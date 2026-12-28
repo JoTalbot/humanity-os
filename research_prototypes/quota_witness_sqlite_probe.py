@@ -43,7 +43,7 @@ def initialize(connection: sqlite3.Connection) -> None:
     connection.execute(
         "CREATE TABLE IF NOT EXISTS witness_operations ("
         "operation_id TEXT PRIMARY KEY, expected_revision INTEGER NOT NULL, "
-        "target_revision INTEGER NOT NULL, target_digest TEXT NOT NULL, "
+        "expected_digest TEXT NOT NULL, target_revision INTEGER NOT NULL, target_digest TEXT NOT NULL, "
         "fencing_epoch INTEGER NOT NULL)"
     )
     connection.commit()
@@ -99,6 +99,7 @@ def advance(
     *,
     operation_id: str,
     expected_revision: int,
+    expected_digest: str,
     target_revision: int,
     target_digest: str,
     fencing_epoch: int,
@@ -109,6 +110,7 @@ def advance(
         or not operation_id
         or type(expected_revision) is not int
         or expected_revision < 0
+        or not re_fullmatch_sha256(expected_digest)
         or type(target_revision) is not int
         or target_revision != expected_revision + 1
         or type(fencing_epoch) is not int
@@ -118,12 +120,12 @@ def advance(
     ):
         raise ValueError("invalid witness operation")
     fingerprint = (
-        expected_revision, target_revision, target_digest, fencing_epoch
+        expected_revision, expected_digest, target_revision, target_digest, fencing_epoch
     )
     connection.execute("BEGIN IMMEDIATE")
     try:
         prior = connection.execute(
-            "SELECT expected_revision, target_revision, target_digest, fencing_epoch "
+            "SELECT expected_revision, expected_digest, target_revision, target_digest, fencing_epoch "
             "FROM witness_operations WHERE operation_id = ?",
             (operation_id,),
         ).fetchone()
@@ -140,11 +142,13 @@ def advance(
         if fencing_epoch != current[1]:
             connection.rollback()
             return "fail_closed_stale_or_unregistered_fencing_epoch"
-        if expected_revision != current[0]:
+        if expected_revision != current[0] or expected_digest != connection.execute(
+            "SELECT digest FROM witness_state WHERE singleton = 1"
+        ).fetchone()[0]:
             connection.rollback()
             return "fail_closed_stale_predecessor"
         connection.execute(
-            "INSERT INTO witness_operations VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO witness_operations VALUES (?, ?, ?, ?, ?, ?)",
             (operation_id, *fingerprint),
         )
         connection.execute(
