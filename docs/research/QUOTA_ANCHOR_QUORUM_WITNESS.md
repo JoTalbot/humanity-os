@@ -38,6 +38,15 @@ complete from its stale predecessor; its local prepare must be treated as
 conflicting evidence and recovery must fail closed. The caller must not infer
 commit from a timeout or a single witness acknowledgement.
 
+The model also exposes an idempotency-key boundary: if an operation ID was
+recorded only by an unavailable minority, the other majority can still accept
+a different target under that same ID. The minority's receipt is not a
+quorum-committed reservation. A production API must either reserve operation
+IDs through its own linearizable quorum step or derive IDs from a canonical
+request fingerprint; per-replica receipt checks alone do not provide global
+operation-ID uniqueness. The test pins this case rather than claiming a
+stronger guarantee.
+
 ## Safety argument (crash-fault model)
 
 For `N` witnesses, use `Q = floor(N / 2) + 1`. Any two quorums intersect.
