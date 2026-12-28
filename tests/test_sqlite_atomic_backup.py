@@ -92,3 +92,19 @@ def test_new_destination_is_created_when_no_prior_backup_exists(tmp_path):
             backup.close()
     finally:
         source.close()
+
+
+def test_destination_path_with_uri_reserved_characters(tmp_path):
+    source = _open_source(tmp_path / "source.db")
+    parent = tmp_path / "backup ?# directory"
+    parent.mkdir()
+    destination = parent / "backup.db"
+    try:
+        assert publish_sqlite_backup(source, destination) == destination
+        backup = sqlite3.connect(destination)
+        try:
+            assert backup.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        finally:
+            backup.close()
+    finally:
+        source.close()

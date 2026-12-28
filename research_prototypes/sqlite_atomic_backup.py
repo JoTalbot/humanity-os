@@ -30,7 +30,8 @@ def _validate_backup_file(path: Path) -> None:
     if header != b"SQLite format 3\x00":
         raise sqlite3.DatabaseError("backup file has no valid SQLite database header")
 
-    destination = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+    database_uri = f"{path.resolve().as_uri()}?mode=ro"
+    destination = sqlite3.connect(database_uri, uri=True, timeout=5)
     try:
         integrity = destination.execute("PRAGMA integrity_check").fetchone()
         if integrity is None or integrity[0] != "ok":
