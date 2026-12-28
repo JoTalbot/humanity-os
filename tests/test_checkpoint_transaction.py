@@ -197,3 +197,19 @@ def test_committed_operation_id_cannot_be_reused():
 
     with pytest.raises(StaleRecoveryError, match="already committed"):
         prepare(committed, target, target, "op-once", expected_revision=committed.revision)
+
+
+def test_readable_anchor_without_operation_returns_not_found():
+    _base, _target, anchor = _states()
+
+    assert resolve_operation(anchor, "never-submitted") == "not_found"
+
+
+def test_operation_id_must_be_a_non_empty_string():
+    base, target, anchor = _states()
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        prepare(anchor, base, target, 17, expected_revision=0)
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        resolve_operation(anchor, "")
