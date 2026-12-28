@@ -234,6 +234,10 @@ def restore_ledger(snapshot: object) -> WitnessLedger:
             or operation_epoch > fencing_epoch
             or target.revision != expected.revision + 1
             or target.sequence <= expected.sequence
+            or target.revision > _record_from_snapshot(snapshot["current"]).revision
+            or target.sequence > _record_from_snapshot(snapshot["current"]).sequence
+            or target.revision > ledger.current.revision
+            or target.sequence > ledger.current.sequence
         ):
             raise ValueError("invalid witness snapshot operation")
         operations[operation_id] = (
