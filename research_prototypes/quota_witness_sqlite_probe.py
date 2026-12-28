@@ -17,7 +17,6 @@ def re_fullmatch_sha256(value: str) -> bool:
     )
 
 
-
 def initialize(connection: sqlite3.Connection) -> None:
     connection.execute(
         "CREATE TABLE IF NOT EXISTS witness_state ("
