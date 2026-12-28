@@ -112,10 +112,46 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [x] Backfill legacy resources to the local owner principal and private personal workspace.
 - [x] Validate human/service actor references and make authorship identity immutable.
 - [x] Add an idempotent backfill test covering resources and immutable revisions.
-- [ ] Populate authorship atomically from every store create path using explicit request principal/workspace context.
-- [ ] Enforce author-only personal-private visibility and workspace-scoped read/update/delete/search/export paths.
-- [ ] Pass cross-workspace and non-author negative tests before reconsidering the non-owner API denial.
+- [x] Populate authorship atomically from every store create path using explicit request principal/workspace context.
+- [x] Enforce author-only personal-private visibility and workspace-scoped read/update/delete/search/export paths.
+- [x] Pass cross-workspace and non-author negative tests before reconsidering the non-owner API denial.
 
+
+
+## 0.3c acceptance — 2026-12-28
+
+The three open 0.3c items are closed. The acceptance evidence is the state of
+the tree, not a plan.
+
+- **Authorship population from every create path.** Three create paths did not
+  attribute their resource: authentication audit events, enrollment audit
+  events, and the baseline revision that the store seeds for a record that
+  predates revision history. All three now record their authorship in the
+  same transaction as the write. A workspace audit event has no individual
+  author, so it is attributed to the principal accountable for the workspace
+  rather than to the system: a system-authored row would make the aggregate
+  workspace export refuse to run, because the export only accepts
+  system-authored rows whose type it can trace back to a personal-private
+  parent.
+- **Author-only personal-private visibility and workspace-scoped paths.** The
+  knowledge, document and memory stores scope every read, update, delete,
+  search, context-building and export path by workspace, and hide a
+  personal-private resource from a principal that did not author it. The
+  aggregate workspace export refuses to run when the workspace holds another
+  principal's personal-private resource, instead of disclosing it.
+- **Cross-workspace and non-author negative coverage.**
+  `tests/test_cross_workspace_negative_coverage.py` states the negative case
+  once, over the families the checklist named as open: knowledge, documents
+  and memory, including the dependent relationships, the exports and the event
+  histories. It covers both halves of the negative case — a principal that
+  shares the workspace but did not author the resource, and a foreign
+  workspace — and asserts that the record itself is untouched afterwards.
+  `tests/test_authorship_population.py` states that every domain row has
+  exactly one authorship row.
+- **The non-owner API denial stays in place.** The acceptance items are met,
+  but lifting the non-owner `/v1/*` denial is a separate owner decision about
+  the whole collaborative surface, not a consequence of this checklist. The
+  fail-closed behaviour is unchanged.
 
 
 #### 0.3c validation — 2026-12-06

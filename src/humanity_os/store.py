@@ -48,6 +48,23 @@ class KnowledgeStore:
         return connection
 
     @staticmethod
+    def _attribution_recorded(
+        connection: sqlite3.Connection, resource_type: str, resource_id: str,
+    ) -> bool:
+        """Is this resource already attributed in the authorship registry?"""
+        registry = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'resource_authorship'"
+        ).fetchone()
+        if registry is None:
+            return False
+        return connection.execute(
+            "SELECT 1 FROM resource_authorship "
+            "WHERE resource_type = ? AND resource_id = ?",
+            (resource_type, resource_id),
+        ).fetchone() is not None
+
+    @staticmethod
     def _require_authorship_history(connection: sqlite3.Connection) -> None:
         """Reject damaged workspace authorship history before aggregate export."""
         from humanity_os.memory import MemoryStore
@@ -98,11 +115,24 @@ class KnowledgeStore:
                    BEGIN SELECT RAISE(ABORT, 'knowledge revisions are immutable'); END"""
             )
             # Seed one baseline snapshot for records created before revision history existed.
+            knowledge_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(knowledge)"
+                )
+            }
+            workspace_column = (
+                ", workspace_id" if "workspace_id" in knowledge_columns else ""
+            )
             existing_rows = connection.execute(
-                "SELECT id, payload FROM knowledge"
+                f"SELECT id, payload{workspace_column} FROM knowledge"
             ).fetchall()
             for existing_row in existing_rows:
                 record = KnowledgeRecord.model_validate_json(existing_row["payload"])
+                record_workspace = (
+                    existing_row["workspace_id"]
+                    if "workspace_id" in knowledge_columns
+                    else OWNER_WORKSPACE_ID
+                )
                 has_history = connection.execute(
                     "SELECT 1 FROM knowledge_revisions WHERE record_id = ? LIMIT 1",
                     (record.id,),
@@ -125,6 +155,29 @@ class KnowledgeStore:
                          "history initialized during migration", migrated_at.isoformat(),
                          baseline.model_dump_json()),
                     )
+                    # The seeded baseline is a domain resource like any other
+                    # revision, so it is attributed to the system that wrote
+                    # it. A revision that already carries an attribution keeps
+                    # it: re-materialising the history must not rewrite who
+                    # the record belongs to.
+                    if not self._attribution_recorded(
+                        connection, "knowledge_revisions",
+                        f"{record.id}:{record.revision}",
+                    ):
+                        record_resource_authorship(
+                            connection,
+                            resource_type="knowledge_revisions",
+                            resource_id=f"{record.id}:{record.revision}",
+                            workspace_id=record_workspace,
+                            actor_kind="system",
+                            actor_id=None,
+                            visibility=(
+                                "personal_private"
+                                if record.visibility == "private"
+                                else "workspace"
+                            ),
+                            created_at=migrated_at.isoformat(),
+                        )
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS decisions (
                     id TEXT PRIMARY KEY,
