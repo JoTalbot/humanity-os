@@ -47,6 +47,18 @@ def spool_lock(
         ) != (named.st_dev, named.st_ino):
             raise RuntimeError("spool lock must be a stable regular file")
         fcntl.flock(lock_fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        # Detect replacement between the pre-lock identity check and lock
+        # acquisition. This narrows the race but cannot prevent replacement
+        # after this check; directory permissions remain part of the protocol.
+        locked = os.fstat(lock_fd)
+        named_after_lock = os.stat(
+            _LOCK_NAME, dir_fd=directory_fd, follow_symlinks=False
+        )
+        if (locked.st_dev, locked.st_ino) != (
+            named_after_lock.st_dev,
+            named_after_lock.st_ino,
+        ):
+            raise RuntimeError("spool lock entry changed while acquiring lock")
         yield
     finally:
         if lock_fd is not None:
