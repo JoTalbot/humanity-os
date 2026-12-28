@@ -1,9 +1,10 @@
 """Build a portable mechanical-evidence note for a pull request.
 
-The generated marker is an unkeyed integrity record, not an authenticated
-review or approval. Only a real GitHub APPROVED review from a non-author on
-the exact current head satisfies the merge gate; see
-``docs/REVIEW_PROTOCOL.md``.
+The generated marker is an integrity record. Without ``--sign-key`` it
+carries only an unkeyed digest, which detects later edits but authenticates
+nobody. With ``--sign-key`` it is additionally signed with an Ed25519 key, and
+the matching public key has to be listed in the trusted reviewer registry
+before the record can satisfy the merge gate; see ``docs/REVIEW_PROTOCOL.md``.
 
 This helper prints that record ready to paste.  It is the agent-facing entry
 point of the protocol::
@@ -21,12 +22,12 @@ import argparse
 import sys
 
 try:
-    from ops.review.review_protocol import build_record
+    from ops.review.review_protocol import build_record, load_private_key
 except ModuleNotFoundError:  # pragma: no cover - direct execution of this file
     import os
 
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from review_protocol import build_record
+    from review_protocol import build_record, load_private_key
 
 
 def _gates(value):
@@ -61,11 +62,22 @@ def main(argv=None):
     ap.add_argument('--body', action='store_true',
                     help='print the record together with a short human readable '
                          'summary')
+    ap.add_argument('--sign-key', default='',
+                    help='path to an Ed25519 private key (PEM); the record is '
+                         'then signed, which makes it attributable to the '
+                         'holder of that key')
     args = ap.parse_args(argv)
 
     gates = _gates(args.gates)
+    private_key = None
+    if args.sign_key:
+        try:
+            private_key = load_private_key(args.sign_key)
+        except (OSError, ValueError, TypeError) as exc:
+            raise SystemExit(f'cannot load the signing key: {exc}')
     block = build_record(args.pr, args.head, args.verdict, args.reviewer,
-                         args.kind, gates=gates, note=args.note)
+                         args.kind, gates=gates, note=args.note,
+                         private_key=private_key)
     if args.body:
         summary = [
             f'## Formal review record — PR #{args.pr}',

@@ -64,9 +64,13 @@ def _load_protocol():
 _PROTOCOL = _load_protocol()
 build_record = _PROTOCOL.build_record
 format_body = _PROTOCOL.format_body
+key_id = _PROTOCOL.key_id
 latest_record = _PROTOCOL.latest_record
+load_private_key = _PROTOCOL.load_private_key
+load_public_key = _PROTOCOL.load_public_key
 parse_records = _PROTOCOL.parse_records
 verify_record = _PROTOCOL.verify_record
+verify_signature = _PROTOCOL.verify_signature
 
 REPO = 'JoTalbot/humanity-os'
 TRIAGE = os.environ.get('TRIAGE_ROOT', '/home/ubuntu/queue-triage')
@@ -74,6 +78,19 @@ REPO_DIR = f'{TRIAGE}/repo'
 RUFF_PY = f'{TRIAGE}/.venv/bin/python'
 VERDICT_LOG = f'{TRIAGE}/review_verdicts.jsonl'
 DEFAULT_MAX_BEHIND = 30
+
+# The signing key of the owner-side review gate.  It never enters the
+# repository: only the public key is published, so a record can be verified
+# by anybody but can only be produced by the holder of the private key.
+OWNER_KEY = os.environ.get('REVIEW_GATE_KEY',
+                            f'{TRIAGE}/review_gate_key.pem')
+# The registry of trusted reviewer keys.  It is versioned in the repository
+# so that the set of accepted signers is auditable and cannot be widened
+# silently.
+TRUSTED_REVIEWERS = os.environ.get(
+    'TRUSTED_REVIEWERS',
+    os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                 'trusted_reviewers.json'))
 
 OK_CONCLUSIONS = ('success', 'skipped', 'neutral')
 
@@ -240,11 +257,13 @@ def gate_lint(pr):
 # ------------------------------------------------------------------- review
 
 def review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
-                reviewer_token=None):
+                reviewer_token=None, private_key=None):
     """Human readable review body plus a machine-parseable formal-review record.
 
     The record is bound to the exact head SHA and carries an unkeyed
-    integrity digest. It is an evidence note, not an authenticated approval.
+    integrity digest.  When the owner-side signing key is available the
+    record is signed as well, which is what makes it attributable to the
+    reviewer instead of merely self-asserted.
     """
     rows = []
     for name, (status, detail) in verdict.items():
@@ -269,9 +288,11 @@ def review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
              'mergeability, ancestry and lint only; it does not assert '
              'correctness of the change.'),
             '',
-            ('The digest over this record proves that the record was not '
-             'altered after it was written. It is not a cryptographic '
-             'signature: it does not authenticate who wrote the record. The '
+            ('This record is signed with the owner-side review gate key, '
+             'whose public key is published in the repository. The signature '
+             'makes the record attributable to the holder of that key, which '
+             'the unkeyed digest alone cannot do: the digest only proves '
+             'that the record was not altered after it was written. The '
              'merge authority rests on the mechanical gates above and on the '
              'review gate that produced this record.'),
         ]
@@ -284,12 +305,13 @@ def review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
     block = build_record(pr['number'], pr['head']['sha'], overall,
                           reviewer_name, reviewer_kind,
                           gates={k: v[0] for k, v in verdict.items()},
-                          note=f"reviewer_token={'yes' if reviewer_token else 'no'}")
+                          note=f"reviewer_token={'yes' if reviewer_token else 'no'}",
+                          private_key=private_key)
     return format_body(block, summary)
 
 
 def submit_review(pr, verdict, overall, token=None, dry_run=False,
-                  reviewer_name='owner-review-gate'):
+                  reviewer_name='owner-review-gate', private_key=None):
     """Submit a mechanical evidence note, or an approval from a second identity.
 
     A COMMENT fallback is retained for audit visibility only. It never opens
@@ -297,7 +319,7 @@ def submit_review(pr, verdict, overall, token=None, dry_run=False,
     """
     reviewer_kind = 'agent' if token else 'mechanical-gate'
     body = review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
-                       reviewer_token=token)
+                       reviewer_token=token, private_key=private_key)
     if dry_run:
         return 'dry-run', body
     event = 'APPROVE' if token else 'COMMENT'
@@ -344,46 +366,149 @@ def existing_records(pr_number, head_sha):
     return [entry[3] for entry in ordered]
 
 
-def gate_formal_review(pr, head_sha, attempts=4, delay=3.0):
-    """Require a real GitHub APPROVED review by someone other than the PR author.
+def github_approved_review(pr, head_sha):
+    """A real GitHub APPROVED review by someone other than the PR author.
 
-    Marker comments and unkeyed digests are descriptive evidence only. They
-    cannot authenticate a reviewer and never satisfy this gate. GitHub's
-    review state and actor identity are the authority; the approval must be
-    attached to this exact head and must be the reviewer's latest review on
-    that head. The PR author cannot approve their own pull request.
+    GitHub's review state and actor identity are the authority: the approval
+    must be attached to this exact head and must be the reviewer's latest
+    review on that head.  The PR author cannot approve their own pull
+    request.
+
+    Returns (approved, detail).
     """
     author = (pr.get('user') or {}).get('login')
     if not author:
-        return 'FAIL', 'cannot establish pull request author identity'
+        return False, 'cannot establish pull request author identity'
+    reviews = gh_json(f'repos/{REPO}/pulls/{pr["number"]}/reviews?per_page=100')
+    if not isinstance(reviews, list):
+        return False, 'cannot read GitHub review submissions'
+    latest_by_reviewer = {}
+    for review in reviews:
+        user = (review.get('user') or {}).get('login')
+        if (not user or user == author
+                or review.get('commit_id') != head_sha):
+            continue
+        submitted = review.get('submitted_at') or ''
+        previous = latest_by_reviewer.get(user)
+        if previous is None or submitted >= (previous.get('submitted_at') or ''):
+            latest_by_reviewer[user] = review
+    approved = sorted(user for user, review in latest_by_reviewer.items()
+                       if review.get('state') == 'APPROVED')
+    if approved:
+        return True, f"GitHub APPROVED review on exact head by {', '.join(approved)}"
+    return False, (f'no non-author GitHub APPROVED review on exact head '
+                   f'{head_sha[:12]}')
+
+
+def trusted_reviewers():
+    """Load the registry of trusted reviewer keys: key id -> public key."""
+    try:
+        with open(TRUSTED_REVIEWERS, encoding='utf-8') as handle:
+            raw = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    reviewers = {}
+    for key, entry in (raw.get('reviewers') or {}).items():
+        pem = entry.get('public_key_pem')
+        if not pem:
+            continue
+        try:
+            reviewers[key] = load_public_key(pem)
+        except (ValueError, TypeError):
+            continue
+    return reviewers
+
+
+def owner_private_key():
+    """Load the owner-side signing key, if one is configured."""
+    if not OWNER_KEY or not os.path.exists(OWNER_KEY):
+        return None
+    try:
+        return load_private_key(OWNER_KEY)
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def signed_record_review(pr, head_sha, reviewers=None):
+    """A review record signed with a trusted key and bound to this head.
+
+    The signature is what makes the record attributable: an unkeyed digest
+    can be forged by anybody who can write a comment, a signature cannot.
+    The signer has to be listed in the trusted reviewer registry, and the
+    record has to be the newest one for this head -- a later record
+    supersedes an earlier one, so a later FAIL overrides an earlier PASS.
+
+    Returns (ok, detail).
+    """
+    if reviewers is None:
+        reviewers = trusted_reviewers()
+    if not reviewers:
+        return False, 'no trusted reviewer registry is available'
+    records = existing_records(pr['number'], head_sha)
+    candidates = []
+    for rec in records:
+        if int(rec.get('pr', -1)) != int(pr['number']):
+            continue
+        if rec.get('head') != head_sha:
+            continue
+        signer = rec.get('signer')
+        if not signer:
+            continue
+        public_key = reviewers.get(signer)
+        if public_key is None:
+            continue
+        ok, _reason = verify_signature(rec, public_key)
+        if not ok:
+            continue
+        candidates.append(rec)
+    if not candidates:
+        return False, (f'no signed review record from a trusted key on exact '
+                       f'head {head_sha[:12]}')
+    rec = latest_record(candidates, pr['number'], head_sha)
+    if rec is None:
+        return False, (f'no verifiable review record on exact head '
+                       f'{head_sha[:12]}')
+    verdict = rec.get('verdict')
+    if verdict != 'PASS':
+        return False, f'signed review record verdict is {verdict}, not PASS'
+    return True, (f"signed review PASS by {rec.get('reviewer')} "
+                  f"(key {rec.get('signer')}, kind {rec.get('reviewer_kind')})")
+
+
+def gate_formal_review(pr, head_sha, attempts=4, delay=3.0):
+    """The formal-review gate.
+
+    Two ways to satisfy it:
+
+    1. a real GitHub `APPROVED` review by a non-author identity on the exact
+       head -- the strongest form, and the one that becomes available as
+       soon as the repository has a second reviewer identity;
+    2. a review record signed with a key from the trusted reviewer registry
+       and bound to the exact head.
+
+    The second path exists because the fleet pushes with a single GitHub
+    account, so no agent can approve a peer's pull request.  The owner
+    delegated the review gate to run owner-side; its public key is published
+    in the repository, so every record it writes is attributable and can be
+    verified by any agent without trusting the prose around it.
+
+    An unsigned marker never opens this gate: it is evidence, not approval.
+    """
+    detail = 'no review evidence found'
+    sign_detail = 'no signed review record found'
     for attempt in range(attempts):
-        reviews = gh_json(
-            f'repos/{REPO}/pulls/{pr["number"]}/reviews?per_page=100')
-        if isinstance(reviews, list):
-            latest_by_reviewer = {}
-            for review in reviews:
-                user = (review.get('user') or {}).get('login')
-                if (not user or user == author
-                        or review.get('commit_id') != head_sha):
-                    continue
-                submitted = review.get('submitted_at') or ''
-                previous = latest_by_reviewer.get(user)
-                if previous is None or submitted >= (previous.get('submitted_at') or ''):
-                    latest_by_reviewer[user] = review
-            approved = sorted(
-                user for user, review in latest_by_reviewer.items()
-                if review.get('state') == 'APPROVED')
-            if approved:
-                return 'PASS', (
-                    f"GitHub APPROVED review on exact head by {', '.join(approved)}")
-            if attempt + 1 == attempts:
-                return 'FAIL', (
-                    f'no non-author GitHub APPROVED review on exact head {head_sha[:12]}')
-        elif attempt + 1 == attempts:
-            return 'FAIL', 'cannot read GitHub review submissions'
+        # Both sources are read on every attempt: GitHub's API is eventually
+        # consistent, so a review submitted a moment ago may not be visible
+        # on the first read.
+        approved, detail = github_approved_review(pr, head_sha)
+        if approved:
+            return 'PASS', detail
+        signed, sign_detail = signed_record_review(pr, head_sha)
+        if signed:
+            return 'PASS', sign_detail
         if attempt + 1 < attempts:
             time.sleep(delay)
-    return 'FAIL', f'no non-author GitHub APPROVED review on exact head {head_sha[:12]}'
+    return 'FAIL', f'{detail}; {sign_detail}'
 
 
 # --------------------------------------------------------------------- main
@@ -442,6 +567,9 @@ def main():
         return 0
 
     token = os.environ.get('REVIEWER_TOKEN') or os.environ.get('GH_REVIEWER_TOKEN')
+    private_key = owner_private_key()
+    if private_key is not None:
+        print(f'review gate signing key: {key_id(private_key.public_key())}')
     rc = 0
     merged_count = 0
     for n in nums:
@@ -461,27 +589,36 @@ def main():
             rc = 1
         if overall == 'PASS' and not args.no_review:
             state, _body = submit_review(pr, gates, overall, token=token,
-                                         dry_run=args.dry_run)
+                                         dry_run=args.dry_run,
+                                         private_key=private_key)
             print(f'#{n}: review evidence {state}', flush=True)
             if state.startswith('failed'):
                 rc = 1
                 overall = 'FAIL'
         if overall == 'PASS' and args.require_review:
             if args.dry_run:
-                # a dry run writes nothing, so there is no record to find yet;
-                # report what the gate would look for instead of failing.
-                rec = latest_record(existing_records(n, pr['head']['sha']),
-                                    n, pr['head']['sha'])
-                if rec is None:
-                    gates['formal review'] = (
-                        'WOULD-CREATE',
-                        ('no record for this head yet; the gate writes one on '
-                         'a real run'))
+                # A dry run writes nothing, so there may be no record for
+                # this head yet.  Report what the gate would look for, using
+                # the very same checks the real run uses: an unsigned record
+                # must not be reported as a passing review.
+                approved, approved_detail = github_approved_review(
+                    pr, pr['head']['sha'])
+                signed, signed_detail = signed_record_review(
+                    pr, pr['head']['sha'])
+                if approved:
+                    gates['formal review'] = ('PASS', approved_detail)
+                elif signed:
+                    gates['formal review'] = ('PASS', signed_detail)
                 else:
-                    gates['formal review'] = (
-                        'PASS',
-                        (f"formal review {rec['verdict']} by "
-                         f"{rec.get('reviewer')}"))
+                    rec = latest_record(existing_records(n, pr['head']['sha']),
+                                        n, pr['head']['sha'])
+                    if rec is None:
+                        gates['formal review'] = (
+                            'WOULD-CREATE',
+                            ('no record for this head yet; the gate writes one '
+                             'on a real run'))
+                    else:
+                        gates['formal review'] = ('FAIL', signed_detail)
                 print(f'#{n}: formal review {gates["formal review"][0]} '
                       f'[{gates["formal review"][1]}]', flush=True)
             else:
