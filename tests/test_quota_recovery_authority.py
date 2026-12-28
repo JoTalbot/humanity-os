@@ -681,3 +681,35 @@ def test_recovery_registry_trust_and_epoch_state_are_read_only():
     assert registry.activate(certificate, authority) == 5
     assert registry.active_epoch == 5
     assert registry.new_configuration_digest == NEW_CONFIG
+
+
+
+def test_recovery_quorum_identity_membership_and_threshold_are_read_only():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    registry = _registry(authority)
+    before = {
+        "witness_ids": authority.witness_ids,
+        "authority_id": authority.authority_id,
+        "quorum": authority.quorum,
+        "configuration_digest": authority.configuration_digest,
+    }
+    attempted = {
+        "witness_ids": ("attacker-a", "attacker-b", "attacker-c"),
+        "authority_id": "attacker-controlled-dr",
+        "quorum": 1,
+        "configuration_digest": "f" * 64,
+    }
+
+    for attribute, value in attempted.items():
+        with pytest.raises(AttributeError):
+            setattr(authority, attribute, value)
+
+    assert {
+        "witness_ids": authority.witness_ids,
+        "authority_id": authority.authority_id,
+        "quorum": authority.quorum,
+        "configuration_digest": authority.configuration_digest,
+    } == before
+    assert authority.verify_current(certificate)
+    assert registry.activate(certificate, authority) == 5
