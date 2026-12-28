@@ -3,6 +3,11 @@ from threading import Barrier, Event, Thread
 
 import pytest
 
+from research_prototypes.quota_rollback_witness import (
+    DurableAnchor,
+    WitnessRecord,
+    compare_anchor_to_witness,
+)
 from research_prototypes.quota_recovery_authority import (
     RecoveryEpochRegistry,
     RecoveryAck,
@@ -421,6 +426,15 @@ def test_full_recovery_authority_backup_restore_replays_superseded_authorization
     assert later.sequence == first.sequence + 1
     assert not authority.verify_current(first)
 
+    # Keep a monotonic checkpoint in a separate restore domain. It records
+    # the later authority head and is deliberately not part of the backup below.
+    independent_checkpoint = WitnessRecord(
+        later.sequence,
+        later.sequence,
+        later.intent_digest,
+        later.intent.transition_id,
+    )
+
     # Simulate restoring all recovery witnesses and the receipt ledger from the
     # same older backup. Local verification can no longer know that the later
     # authorization ever committed: the old authorization appears current again.
@@ -428,6 +442,19 @@ def test_full_recovery_authority_backup_restore_replays_superseded_authorization
     authority._receipts = dict(backed_up_receipts)
     assert authority.verify_current(first)
 
-    # A registry restored to its pre-activation backup accepts that replay.
+    # The independently retained checkpoint detects that restored authority
+    # state is behind. Restoring this checkpoint too would erase the evidence.
+    restored_anchor = DurableAnchor(
+        first.sequence,
+        first.sequence,
+        first.intent_digest,
+        first.intent.transition_id,
+    )
+    assert compare_anchor_to_witness(
+        restored_anchor, independent_checkpoint
+    ) == "fail_closed_anchor_rollback"
+
+    # A registry restored to its pre-activation backup accepts that replay;
+    # this confirms why the external comparison must gate activation itself.
     restored_registry = _registry(authority)
     assert restored_registry.activate(first, authority) == 5
