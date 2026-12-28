@@ -139,3 +139,10 @@ def test_mixed_recovery_predecessors_fail_without_partial_mutation():
 
     certificate = authority.authorize(second, available=("recovery-a", "recovery-b"))
     assert authority.verify_current(certificate)
+
+
+def test_registry_rejects_missing_recovery_quorum():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    with pytest.raises(ValueError, match="recovery quorum is required"):
+        _registry().activate(certificate, None)
