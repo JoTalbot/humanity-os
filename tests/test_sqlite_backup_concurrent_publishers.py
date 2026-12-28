@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import subprocess
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import research_prototypes.sqlite_backup_generations as generations
-from research_prototypes.sqlite_backup_generations import publish_generation
+from research_prototypes.sqlite_backup_generations import (
+    open_published_snapshot,
+    publish_generation,
+)
 
 
 def _write_database(path: Path, value: str) -> None:
@@ -56,14 +62,9 @@ def test_concurrent_publishers_both_succeed_but_only_one_is_current(
     assert len(list(store.glob("generation-*.sqlite"))) == 3
 
 
-
 def test_separate_process_publishers_both_succeed_but_one_generation_is_current(
     tmp_path: Path,
 ) -> None:
-    import os
-    import subprocess
-    import sys
-
     store = tmp_path / "backups"
     barrier = tmp_path / "barrier"
     barrier.mkdir()
@@ -133,8 +134,6 @@ generations.publish_generation(sys.argv[1], sys.argv[2])
     generation = store / manifest["generation"]
     assert generation.is_file()
     assert len(list(store.glob("generation-*.sqlite"))) == 2
-
-    from research_prototypes.sqlite_backup_generations import open_published_snapshot
 
     with open_published_snapshot(store) as connection:
         value = connection.execute("SELECT value FROM item").fetchone()[0]
