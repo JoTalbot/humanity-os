@@ -120,6 +120,5 @@ def test_lock_path_symlink_is_rejected(tmp_path: Path) -> None:
     outside = tmp_path / "outside.lock"
     outside.write_text("not the lock")
     (tmp_path / ".humanity-upload-spool.lock").symlink_to(outside)
-    with pytest.raises(OSError):
-        with writer_lock(tmp_path):
-            pass
+    with pytest.raises(OSError), writer_lock(tmp_path):
+        pass
