@@ -112,8 +112,11 @@ class ActivationRegistry:
             self._prepared[activation.transition_id] = Prepared(activation)
             return self._prepared[activation.transition_id]
 
-    def commit(self, receipt: WitnessReceipt) -> int:
-        if not isinstance(receipt, WitnessReceipt):
+    def commit(self, receipt: WitnessReceipt, witness: ExternalWitness) -> int:
+        """Activate only when the supplied witness retains this exact receipt."""
+        if not isinstance(receipt, WitnessReceipt) or not isinstance(
+            witness, ExternalWitness
+        ):
             raise ValueError("invalid witness receipt")
         if (
             not isinstance(receipt.transition_id, str)
@@ -129,6 +132,10 @@ class ActivationRegistry:
             raise ValueError("invalid witness receipt") from None
         if receipt.transition_id != receipt.activation.transition_id:
             raise ValueError("invalid witness receipt")
+        # A dataclass-shaped receipt is caller-constructible. Require a matching
+        # record from the independently retained witness before registry commit.
+        if witness.query(receipt.transition_id) != receipt:
+            raise ValueError("receipt is not present in external witness")
         with self._lock:
             prior = self._committed.get(receipt.transition_id)
             if prior is not None:
@@ -157,7 +164,7 @@ class ActivationRegistry:
         receipt = witness.query(transition_id)
         if receipt is None:
             return None
-        return self.commit(receipt)
+        return self.commit(receipt, witness)
 
     def is_prepared(self, transition_id: str) -> bool:
         return transition_id in self._prepared
@@ -175,4 +182,4 @@ def activate(registry: ActivationRegistry, witness: ExternalWitness,
     receipt = witness.compare_and_swap(activation)
     if stop_after == "witness":
         return None
-    return registry.commit(receipt)
+    return registry.commit(receipt, witness)
