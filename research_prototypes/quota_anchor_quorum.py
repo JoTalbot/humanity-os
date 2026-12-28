@@ -41,6 +41,7 @@ class WitnessAck:
     snapshot: AnchorSnapshot
     authority_id: str
     configuration_digest: str
+    trust_epoch: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +51,7 @@ class QuorumCertificate:
     acknowledgements: tuple[WitnessAck, ...]
     authority_id: str
     configuration_digest: str
+    trust_epoch: int
 
 
 def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
@@ -100,11 +102,13 @@ class _Witness:
     """One non-Byzantine witness with durable, monotonic compare-and-swap state."""
 
     def __init__(
-        self, witness_id: str, authority_id: str, configuration_digest: str
+        self, witness_id: str, authority_id: str, configuration_digest: str,
+        trust_epoch: int,
     ) -> None:
         self.witness_id = witness_id
         self.authority_id = authority_id
         self.configuration_digest = configuration_digest
+        self.trust_epoch = trust_epoch
         self._snapshot = AnchorSnapshot(0, _GENESIS_DIGEST, 0)
         self._operation_id: str | None = None
         self._receipts: dict[
@@ -142,7 +146,7 @@ class _Witness:
 
             ack = WitnessAck(
                 self.witness_id, operation_id, target, self.authority_id,
-                self.configuration_digest,
+                self.configuration_digest, self.trust_epoch,
             )
             self._snapshot = target
             self._operation_id = operation_id
@@ -164,7 +168,8 @@ class QuorumAnchor:
         quorum: int | None = None,
         *,
         authority_id: str,
-    ):
+        trust_epoch: int,
+    ): 
         if (
             not isinstance(witness_ids, tuple)
             or len(witness_ids) < 3
@@ -185,9 +190,17 @@ class QuorumAnchor:
             raise ValueError("authority id must be a non-empty string")
         self.witness_ids = witness_ids
         self.quorum = majority
+        if (
+            isinstance(trust_epoch, bool)
+            or not isinstance(trust_epoch, int)
+            or trust_epoch < 0
+        ):
+            raise ValueError("trust epoch must be a non-negative integer")
         self.authority_id = authority_id
+        self.trust_epoch = trust_epoch
         configuration = {
             "authority_id": authority_id,
+            "trust_epoch": trust_epoch,
             "quorum": majority,
             "witness_ids": sorted(witness_ids),
         }
@@ -197,7 +210,7 @@ class QuorumAnchor:
             ).encode("utf-8")
         ).hexdigest()
         self._witnesses = {
-            item: _Witness(item, authority_id, self.configuration_digest)
+            item: _Witness(item, authority_id, self.configuration_digest, trust_epoch)
             for item in witness_ids
         }
 
@@ -245,7 +258,7 @@ class QuorumAnchor:
             )
         return QuorumCertificate(
             operation_id, target, tuple(acknowledgements), self.authority_id,
-            self.configuration_digest
+            self.configuration_digest, self.trust_epoch,
         )
 
     def read_committed(
@@ -262,7 +275,7 @@ class QuorumAnchor:
             snapshot, operation_id = self._witnesses[witness_id].read()
             ack = WitnessAck(
                 witness_id, operation_id or "", snapshot, self.authority_id,
-                self.configuration_digest
+                self.configuration_digest, self.trust_epoch,
             )
             groups.setdefault((snapshot, operation_id), []).append(ack)
 
@@ -279,7 +292,7 @@ class QuorumAnchor:
         )
         return QuorumCertificate(
             operation_id, snapshot, tuple(acknowledgements), self.authority_id,
-            self.configuration_digest
+            self.configuration_digest, self.trust_epoch,
         )
 
     def verify_certificate(self, certificate: QuorumCertificate) -> bool:
@@ -289,6 +302,7 @@ class QuorumAnchor:
         if (
             certificate.authority_id != self.authority_id
             or certificate.configuration_digest != self.configuration_digest
+            or certificate.trust_epoch != self.trust_epoch
         ):
             return False
         if (
@@ -325,6 +339,7 @@ class QuorumAnchor:
                 or ack.witness_id not in self._witnesses
                 or ack.authority_id != self.authority_id
                 or ack.configuration_digest != self.configuration_digest
+                or ack.trust_epoch != self.trust_epoch
                 or ack.operation_id != expected_operation_id
                 or ack.snapshot != certificate.snapshot
             ):
