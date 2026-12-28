@@ -555,3 +555,22 @@ uses abstract signer identities and in-memory state; it does not implement
 cryptographic signatures, a replicated log, atomic durable storage, or a
 production consensus protocol. Repository CI is the execution authority for
 these new tests; no local test result is implied by adding them.
+
+
+### Recovery validation — reject reused joint configuration identity
+
+Adversarial review found that `propose()` rejected a target whose configuration
+ID matched the active configuration, but `recover()` did not independently
+enforce that invariant for an externally anchored JOINT snapshot. A malformed
+snapshot could therefore describe a membership transition while reusing the
+old configuration identity. Exact equality with a trusted checkpoint proves
+that the snapshot matches the anchor; it does not make an internally
+impossible transition valid.
+
+Recovery now rejects a JOINT target whose configuration ID equals the active
+configuration ID. A regression supplies the same malformed snapshot as both
+the candidate and trusted anchor and requires semantic validation to fail
+closed. This keeps checkpoint authenticity/freshness separate from state
+machine validity. The model still assumes the external anchor is authentic and
+does not prove production serialization, cryptographic binding, or consensus
+commit behavior. Repository tests, Ruff, and exact-head CI remain required.
