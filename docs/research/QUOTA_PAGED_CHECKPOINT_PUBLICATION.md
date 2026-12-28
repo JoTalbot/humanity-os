@@ -515,3 +515,10 @@ This demonstrates ordering between local transition and fencing-registration
 calls in one process. It does not prove distributed leader fencing: a real
 adapter must atomically couple epoch registration and write authorization in
 the same linearizable quorum authority.
+
+Fencing-epoch registration also revalidates the mutable ledger head, epoch type,
+and complete retained operation history before changing the epoch. Regressions
+corrupt the operation chain or mutate the epoch after construction and require
+registration to fail without changing the fencing epoch or witness head. This
+keeps the two state-changing entry points aligned in the in-memory model; it
+does not establish distributed fencing or storage authenticity.
