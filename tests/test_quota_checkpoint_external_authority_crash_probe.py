@@ -6,6 +6,7 @@ atomicity.
 """
 from __future__ import annotations
 
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -174,3 +175,38 @@ def test_two_store_crash_boundaries_are_not_atomic(
     assert local == expected_local
     assert authority == expected_authority
     assert _classify_recovery(local, authority) == recovery
+
+
+def test_rollback_of_both_local_and_authority_backups_is_undetectable(tmp_path):
+    """Negative control: a rollbackable 'external' anchor is not a trust root."""
+    local_path = tmp_path / "local.sqlite"
+    authority_path = tmp_path / "authority.sqlite"
+    local_genesis = tmp_path / "local-genesis.sqlite"
+    authority_genesis = tmp_path / "authority-genesis.sqlite"
+    _initialize(local_path, authority_path)
+    shutil.copy2(local_path, local_genesis)
+    shutil.copy2(authority_path, authority_genesis)
+
+    # Publish a valid-looking later checkpoint and anchor in separate stores.
+    with sqlite3.connect(local_path) as connection:
+        connection.execute(
+            "UPDATE checkpoint SET sequence = 10, cursor = 'cursor-10', "
+            "operation_id = 'publish-10'"
+        )
+    with sqlite3.connect(authority_path) as connection:
+        connection.execute(
+            "UPDATE anchor SET sequence = 10, digest = ?, receipt = ?",
+            ("a" * 64, "publish-10"),
+        )
+
+    # Disaster recovery restores both stores from mutually consistent,
+    # older backups. The local planner receives no evidence of the lost tip.
+    shutil.copy2(local_genesis, local_path)
+    shutil.copy2(authority_genesis, authority_path)
+
+    local, authority = _read_state(local_path, authority_path)
+    assert local == (0, "cursor-0", None)
+    assert authority == (0, "0" * 64, None)
+    # This is expected for the model, but proves the authority itself must
+    # provide rollback-resistant monotonicity outside these two backup sets.
+    assert _classify_recovery(local, authority) == "retry_page_verification"
