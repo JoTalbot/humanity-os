@@ -87,3 +87,28 @@ def test_registry_rejects_unrelated_previous_epoch():
     registry = TrustEpochRegistry(active_epoch=3)
     with pytest.raises(ValueError, match="does not match previous quorum"):
         registry.activate(authorization, old)
+
+def test_rollover_rejects_tampered_predecessor_and_operation_id():
+    from research_prototypes.quota_anchor_quorum import AnchorSnapshot
+
+    old = _cluster()
+    authorization = authorize_rollover(
+        old, transition_id="rotation-5", new_epoch=5
+    )
+    registry = TrustEpochRegistry(active_epoch=4)
+
+    altered_predecessor = replace(
+        authorization,
+        expected=AnchorSnapshot(777, "f" * 64, 777),
+    )
+    with pytest.raises(ValueError, match="intent digest mismatch"):
+        registry.activate(altered_predecessor, old)
+
+    altered_certificate = replace(
+        authorization.certificate, operation_id="ordinary-write"
+    )
+    altered_operation = replace(
+        authorization, certificate=altered_certificate
+    )
+    with pytest.raises(ValueError, match="operation id mismatch"):
+        registry.activate(altered_operation, old)
