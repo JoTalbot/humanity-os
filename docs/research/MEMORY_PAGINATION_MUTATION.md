@@ -78,3 +78,17 @@ Decision: close
 Close this research item with the live-traversal semantics documented above.
 Defer snapshot implementation until a product requirement and retention policy
 are approved.
+
+
+## Filter-membership mutation follow-up
+
+A third deterministic schedule now exercises the public restore operation:
+
+1. Seed three memories with stable ordering timestamps; mark the last row archived without changing its timestamp.
+2. Fetch the first active page, so the archived row is outside the active filter and the cursor boundary is fixed.
+3. Restore the archived row through `MemoryStore.set_archived(..., archived=False)`. The public operation makes it active and updates its mutable `updated_at` value.
+4. Continue with the first page's cursor. The restored row is now eligible for the active filter, but its new sort key is newer than the cursor boundary, so it is not returned by the continuation.
+
+This is another manifestation of live traversal semantics: the continuation is neither a snapshot of the initial filter membership nor a guarantee to include every row that becomes eligible mid-walk. The probe uses the real public restore method; only the initial fixture status is set directly to isolate the pre-page state.
+
+The finding reinforces the existing recommendation: do not promise snapshot completeness across page requests. A stable immutable ordering key would prevent update-driven movement but still would not freeze status-filter membership; true snapshot semantics require a versioned membership/revision boundary.
