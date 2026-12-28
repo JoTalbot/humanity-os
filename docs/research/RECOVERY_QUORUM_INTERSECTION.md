@@ -417,3 +417,21 @@ This is a state-machine corruption check, not proof that a production anchor
 cannot be modified or rolled back. The committed checkpoint and pending intent
 must still be stored atomically under the anchor's authenticated, linearizable
 CAS contract.
+
+
+## Follow-up: validate checkpoint snapshots at the trust boundary
+
+Adversarial review found that the prepared-checkpoint API checked only the
+base/target generation relationship before persisting an intent. A caller
+could therefore prepare a structurally malformed target snapshot, apply it,
+and finalize a commitment to state that the durable vote-ledger recovery
+validator would later reject. The prototype now validates both base and target
+snapshots against the vote-ledger invariants before PREPARE is accepted.
+Finalization also rejects boolean or otherwise malformed anchor revisions
+rather than relying on Python equality behavior (where True compares equal to
+1).
+
+Regressions cover malformed base and target snapshots, boolean anchor
+revisions, and boolean expected revisions. This closes an in-memory model
+validation gap; it does not authenticate the anchor or prove physical storage
+durability.

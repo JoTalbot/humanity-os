@@ -274,3 +274,40 @@ def test_recovery_rejects_pending_intent_detached_from_committed_anchor():
             corrupted_anchor, target,
             expected_revision=corrupted_anchor.revision,
         )
+
+
+
+def test_prepare_rejects_semantically_invalid_target_snapshot():
+    base, _target, anchor = _states()
+    malformed_target = type(base)(generation=1, votes=(), high_water_epochs=())
+
+    with pytest.raises(ValueError, match="generation"):
+        prepare(anchor, base, malformed_target, "op-invalid-target", expected_revision=0)
+
+
+def test_prepare_rejects_semantically_invalid_base_snapshot():
+    _base, target, _anchor = _states()
+    malformed_base = type(target)(
+        generation=0, votes=target.votes, high_water_epochs=target.high_water_epochs
+    )
+    anchor = ExternalAnchor(committed=checkpoint_for(malformed_base))
+
+    with pytest.raises(ValueError, match="generation"):
+        prepare(anchor, malformed_base, target, "op-invalid-base", expected_revision=0)
+
+
+def test_finalize_rejects_bool_as_expected_revision():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-bool-revision", expected_revision=0)
+    persisted = apply_pending_ledger(prepared, base)
+
+    with pytest.raises(ValueError, match="expected_revision"):
+        finalize(prepared, persisted, expected_revision=True)
+
+
+def test_prepare_rejects_bool_anchor_revision():
+    base, target, anchor = _states()
+    malformed_anchor = replace(anchor, revision=False)
+
+    with pytest.raises(ValueError, match="anchor revision"):
+        prepare(malformed_anchor, base, target, "op-bool-anchor", expected_revision=0)

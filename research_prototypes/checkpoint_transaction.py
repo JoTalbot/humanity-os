@@ -42,6 +42,13 @@ def checkpoint_for(snapshot: LedgerSnapshot) -> TrustedCheckpoint:
     return TrustedCheckpoint(snapshot.generation, _snapshot_digest(snapshot))
 
 
+def _validate_snapshot(snapshot: LedgerSnapshot) -> None:
+    """Reject malformed ledger state before it enters a trusted intent."""
+    from research_prototypes.durable_vote_ledger import DurableVoteLedger
+
+    DurableVoteLedger.recover(snapshot, trusted_generation=0)
+
+
 def prepare(
     anchor: ExternalAnchor,
     base_snapshot: LedgerSnapshot,
@@ -55,8 +62,12 @@ def prepare(
         raise ValueError("operation_id must be a non-empty string")
     if type(expected_revision) is not int or expected_revision < 0:
         raise ValueError("expected_revision must be a non-negative integer")
+    if type(anchor.revision) is not int or anchor.revision < 0:
+        raise ValueError("anchor revision must be a non-negative integer")
     if anchor.revision != expected_revision:
         raise StaleRecoveryError("anchor revision changed; compare-and-swap failed")
+    _validate_snapshot(base_snapshot)
+    _validate_snapshot(target_snapshot)
     if anchor.pending is not None:
         raise StaleRecoveryError("another checkpoint operation is pending")
     if any(item.operation_id == operation_id for item in anchor.committed_operations):
@@ -97,6 +108,10 @@ def finalize(
     expected_revision: int,
 ) -> tuple[ExternalAnchor, CommitReceipt]:
     """Advance the trusted anchor only after the target ledger is durable."""
+    if type(expected_revision) is not int or expected_revision < 0:
+        raise ValueError("expected_revision must be a non-negative integer")
+    if type(anchor.revision) is not int or anchor.revision < 0:
+        raise ValueError("anchor revision must be a non-negative integer")
     if anchor.revision != expected_revision:
         raise StaleRecoveryError("anchor revision changed; compare-and-swap failed")
     intent = anchor.pending
