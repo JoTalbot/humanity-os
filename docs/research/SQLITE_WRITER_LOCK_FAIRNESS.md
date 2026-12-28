@@ -23,13 +23,20 @@ attempt `BEGIN IMMEDIATE` with `timeout=0`, and use bounded exponential
 backoff with per-worker jitter for `SQLITE_BUSY` and its extended result codes
 (such as `SQLITE_BUSY_RECOVERY`), identified by the primary result-code byte.
 Each successful transaction increments one counter row. The report includes
-per-worker completions, retry counts, p50/p95/max acquisition latency, elapsed
-time, final counter, and Jain's fairness index.
+per-worker completions, retry counts, p50/p95/max writer-admission wait (measured
+immediately after `BEGIN IMMEDIATE` succeeds), transaction duration (measured
+from successful admission through commit), elapsed time, final counter, and
+Jain's fairness index. Admission wait deliberately excludes transaction hold,
+update, and commit time so lock-queue delay is not conflated with service time.
 
 The retry classifier masks extended result codes to their primary byte;
 non-BUSY errors fail immediately. This avoids treating `SQLITE_BUSY_RECOVERY`
 as a permanent failure. The final counter and total completed transaction count
 are integrity checks.
+The admission-wait metric ends at successful `BEGIN IMMEDIATE`; transaction
+duration is reported separately through commit. This separation matters because
+a slow commit must not be misreported as writer-lock queue wait.
+
 The fairness index is descriptive: it is not a pass/fail threshold and must
 not be interpreted as a SQLite guarantee.
 
