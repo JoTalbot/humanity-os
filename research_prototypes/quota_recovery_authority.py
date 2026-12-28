@@ -249,6 +249,8 @@ class RecoveryEpochRegistry:
     def __init__(
         self, *, source_authority_id: str, source_configuration_digest: str,
         active_epoch: int,
+        recovery_authority_id: str,
+        recovery_configuration_digest: str,
     ):
         if not isinstance(source_authority_id, str) or not source_authority_id:
             raise ValueError("source authority id is required")
