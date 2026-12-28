@@ -94,7 +94,7 @@ def test_abort_requires_joint_certificate_and_never_reuses_epoch(configurations)
     state.enter_joint(certificate(old, new, "tx-1", "enter_joint"))
     state.abort(certificate(old, new, "tx-1", "abort"))
     assert state.phase is Phase.STABLE
-    assert state.active == old
+    assert state.active == Configuration(old.config_id, new.epoch, old.members, old.quorum)
     assert state.highest_epoch == new.epoch
     with pytest.raises(ReconfigurationError):
         state.propose(Configuration("cfg-third", 5, frozenset({"x"}), 1), "tx-2")
@@ -106,7 +106,9 @@ def test_restart_preserves_joint_phase_and_rejects_rollback(configurations):
     state = ReconfigurationState(old)
     state.propose(new, "tx-1")
     state.enter_joint(certificate(old, new, "tx-1", "enter_joint"))
-    recovered = ReconfigurationState.recover(state.snapshot())
+    recovered = ReconfigurationState.recover(
+        state.snapshot(), trusted_snapshot=state.snapshot()
+    )
     assert recovered.phase is Phase.JOINT
     assert recovered.target == new
     with pytest.raises(ReconfigurationError):
@@ -118,11 +120,10 @@ def test_restart_preserves_joint_phase_and_rejects_rollback(configurations):
         transition_id=None,
         highest_epoch=old.epoch,
     )
-    # This snapshot is syntactically self-consistent; only an external trusted
-    # anchor can prove that it predates the already committed JOINT decision.
-    rolled_back = ReconfigurationState.recover(stale_snapshot)
-    assert rolled_back.phase is Phase.STABLE
-    assert rolled_back.active == old
+    with pytest.raises(ReconfigurationError, match="external trusted anchor"):
+        ReconfigurationState.recover(
+            stale_snapshot, trusted_snapshot=state.snapshot()
+        )
 
 
 def test_certificate_cannot_be_replayed_across_actions_or_configs(configurations):
