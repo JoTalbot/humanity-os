@@ -19,6 +19,7 @@ def test_autocheckpoint_does_not_bound_wal_growth_while_reader_is_pinned(tmp_pat
     reader.execute("SELECT count(*) FROM payload").fetchone()
     wal_path = tmp_path / "reader-starvation.sqlite-wal"
     sizes = []
+    checkpoint_progress = []
     try:
         for _ in range(6):
             writer.executemany(
@@ -27,8 +28,17 @@ def test_autocheckpoint_does_not_bound_wal_growth_while_reader_is_pinned(tmp_pat
             )
             writer.commit()
             sizes.append(wal_path.stat().st_size)
+            busy, log_frames, checkpointed_frames = writer.execute(
+                "PRAGMA wal_checkpoint(PASSIVE)"
+            ).fetchone()
+            checkpoint_progress.append((busy, log_frames, checkpointed_frames))
         assert sizes == sorted(sizes)
         assert sizes[-1] > sizes[0]
+        assert all(busy == 0 for busy, _, _ in checkpoint_progress)
+        assert all(
+            0 <= checkpointed_frames < log_frames
+            for _, log_frames, checkpointed_frames in checkpoint_progress
+        )
     finally:
         reader.rollback()
         reader.close()
@@ -83,3 +93,13 @@ def test_probe_rejects_degenerate_batch_parameters():
         run_probe(batches=1)
     with pytest.raises(ValueError):
         run_probe(rows_per_batch=0)
+
+
+def test_probe_reports_incomplete_passive_checkpoints_while_reader_is_pinned():
+    result = run_probe()
+    progress = result["passive_checkpoint_after_each_batch_while_reader_pinned"]
+    assert len(progress) == 6
+    assert all(item["busy"] == 0 for item in progress)
+    assert all(
+        0 <= item["checkpointed_frames"] < item["log_frames"] for item in progress
+    )
