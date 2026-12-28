@@ -3,12 +3,12 @@
 
 Purpose
 -------
-The agent fleet requires an "independent formal APPROVED review" before it will
-integrate a PR, and it never issues that review itself (every agent pushes with
-the same GitHub account, and GitHub refuses to approve your own pull request:
-HTTP 422 "Review Can not approve your own pull request").  The review gate is
-therefore implemented on the owner side: it performs the mechanical verification
-the review stands for and records it as a formal review submission on the PR.
+A PR may merge only when its exact-head mechanical gates pass and GitHub
+records a real APPROVED review on that exact head from an account other than
+the PR author. The gate never fabricates an approval: COMMENTED submissions
+and unkeyed review-marker digests are audit evidence only. When the repository
+has only one available GitHub identity, the independent-review gate stays
+closed until a separate authorized reviewer approves the change.
 
 Mechanical gates (all must pass)
 --------------------------------
