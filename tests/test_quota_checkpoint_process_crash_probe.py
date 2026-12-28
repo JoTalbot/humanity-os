@@ -7,6 +7,7 @@ from __future__ import annotations
 import sqlite3
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -182,14 +183,14 @@ def test_reader_never_observes_half_written_checkpoint_tuple(
         text=True,
     )
     try:
-        deadline = __import__("time").monotonic() + 10
+        deadline = time.monotonic() + 10
         while not ready_path.exists():
             if process.poll() is not None:
                 stdout, stderr = process.communicate(timeout=5)
                 pytest.fail(f"writer exited before ready: {stdout} {stderr}")
             if __import__("time").monotonic() >= deadline:
                 pytest.fail("writer did not reach the uncommitted update")
-            __import__("time").sleep(0.01)
+            time.sleep(0.01)
 
         with sqlite3.connect(database, timeout=5) as reader:
             during_write = reader.execute(
