@@ -19,9 +19,9 @@ planner for three durable boundaries:
 The trusted anchor binds sequence, event-chain digest, semantic-state digest,
 and a domain-separated metadata digest of the exact pagination cursor and
 source snapshot identifier. The durable prepare intent carries those exact
-metadata values and must match the anchor digest on both CAS retry and recovery. A page cursor is part of
-the local checkpoint record, not an independent progress marker. The planner refuses to publish if the cursor and
-checkpoint were not committed atomically, if the page was not validated, or
+metadata values and must match the anchor digest on both CAS retry and recovery. A page cursor is part of the local checkpoint record, not an independent
+progress marker. The planner refuses to publish if the cursor and checkpoint
+were not committed atomically, if the page was not validated, or
 if the candidate does not extend the exact trusted anchor prefix.
 
 ## Crash matrix
