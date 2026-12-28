@@ -71,6 +71,21 @@ def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
         raise ValueError("genesis anchor revision mismatch")
 
 
+def _validate_available_witnesses(
+    selected: tuple[str, ...], witnesses: dict[str, object]
+) -> None:
+    """Reject malformed member selectors before hashing or dictionary lookup."""
+    if (
+        not isinstance(selected, tuple)
+        or any(
+            not isinstance(item, str) or not item or item not in witnesses
+            for item in selected
+        )
+        or len(set(selected)) != len(selected)
+    ):
+        raise ValueError("invalid available witness set")
+
+
 class _Witness:
     """One non-Byzantine witness with durable, monotonic compare-and-swap state."""
 
@@ -161,12 +176,7 @@ class QuorumAnchor:
             raise ValueError("target sequence must advance")
 
         selected = self.witness_ids if available is None else available
-        if (
-            not isinstance(selected, tuple)
-            or len(set(selected)) != len(selected)
-            or any(item not in self._witnesses for item in selected)
-        ):
-            raise ValueError("invalid available witness set")
+        _validate_available_witnesses(selected, self._witnesses)
 
         acknowledgements: list[WitnessAck] = []
         operation_conflicts = 0
@@ -197,12 +207,7 @@ class QuorumAnchor:
     ) -> QuorumCertificate:
         """Return the highest exact state held by a majority; otherwise fail closed."""
         selected = self.witness_ids if available is None else available
-        if (
-            not isinstance(selected, tuple)
-            or len(set(selected)) != len(selected)
-            or any(item not in self._witnesses for item in selected)
-        ):
-            raise ValueError("invalid available witness set")
+        _validate_available_witnesses(selected, self._witnesses)
 
         groups: dict[
             tuple[AnchorSnapshot, str | None], list[WitnessAck]
