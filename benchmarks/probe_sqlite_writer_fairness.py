@@ -84,7 +84,7 @@ def run_probe(
                     "wait_ms_p95": round(percentile(latencies, 0.95), 3),
                     "wait_ms_max": round(max(latencies, default=0.0), 3),
                 }
-            except Exception as error:  # surfaced in the JSON report
+            except (sqlite3.Error, TimeoutError, RuntimeError) as error:
                 with failure_lock:
                     failures.append(
                         f"worker {worker_id}: {type(error).__name__}: {error}"
