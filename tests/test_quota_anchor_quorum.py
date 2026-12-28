@@ -9,7 +9,9 @@ from research_prototypes.quota_anchor_quorum import (
     AnchorSnapshot,
     OperationConflict,
     QuorumAnchor,
+    QuorumCertificate,
     QuorumUnavailable,
+    WitnessAck,
 )
 
 
@@ -380,3 +382,53 @@ def test_malformed_available_witness_selector_fails_closed(
 
     # Invalid selectors must be rejected before any witness is mutated.
     assert cluster.read_committed().snapshot == GENESIS
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        "ack_type",
+        "unhashable_witness_id",
+        "ack_list",
+        "operation_id",
+        "snapshot",
+    ],
+)
+def test_certificate_verification_fails_closed_on_malformed_shapes(malformed):
+    cluster = QuorumAnchor(WITNESSES)
+    valid = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+    first = valid.acknowledgements[0]
+    second = valid.acknowledgements[1]
+
+    if malformed == "ack_type":
+        candidate = QuorumCertificate(
+            valid.operation_id, valid.snapshot, (object(), second)
+        )
+    elif malformed == "unhashable_witness_id":
+        forged_shape = WitnessAck([], "publish-1", valid.snapshot)
+        candidate = QuorumCertificate(
+            valid.operation_id, valid.snapshot, (forged_shape, second)
+        )
+    elif malformed == "ack_list":
+        candidate = QuorumCertificate(
+            valid.operation_id, valid.snapshot, [first, second]
+        )
+    elif malformed == "operation_id":
+        candidate = QuorumCertificate([], valid.snapshot, (first, second))
+    else:
+        invalid_snapshot = AnchorSnapshot([], "a" * 64, 1)
+        candidate = QuorumCertificate(
+            valid.operation_id,
+            invalid_snapshot,
+            (
+                WitnessAck("w1", "publish-1", invalid_snapshot),
+                WitnessAck("w2", "publish-1", invalid_snapshot),
+            ),
+        )
+
+    assert cluster.verify_certificate(candidate) is False
