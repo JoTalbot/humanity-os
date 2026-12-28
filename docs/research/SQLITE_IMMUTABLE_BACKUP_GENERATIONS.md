@@ -36,6 +36,10 @@ main-file/WAL-sidecar mixture.
 | After atomic manifest replacement | New generation is current; directory fsync outcome determines durability certainty |
 | During reader lifetime while a new generation is published | Reader remains attached to its immutable generation |
 
+Concurrent publishers currently use atomic last-writer-wins manifest replacement;
+there is no compare-and-swap or publisher lock. Each completed generation is
+unique and valid, and the manifest should reference one complete generation,
+but callers needing publication ordering must serialize publishers externally.
 The prototype does not automatically delete staging files or old generations.
 Age alone is not proof that a publisher or reader is gone. Safe garbage
 collection needs an explicit lease/reference protocol or an offline maintenance
@@ -49,7 +53,9 @@ window. This is an intentional disk-usage tradeoff, not an omission to hide.
   generation while leaving a complete orphan;
 - rejection of path traversal in manifest filenames and digest tampering.
 
-These are deterministic single-process fault-injection tests. Multi-process
+These include deterministic single-process fault-injection tests and a
+multi-process simultaneous-publisher probe. They do not prove power-loss
+durability or serialize publication order. Multi-process
 reader/writer contention, power-loss durability on supported filesystems,
 directory-fsync failure after pointer replacement, and safe generation
 reclamation remain required before production adoption.
