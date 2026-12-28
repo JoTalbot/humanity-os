@@ -73,5 +73,8 @@ do not imply that a signed or expiring cursor by itself freezes the result set.
 - It does not change production code, schema, cursor format, API behavior, or
   authorization predicates.
 
-Decision: document the current live-traversal semantics; defer snapshot
-implementation until a product requirement and retention policy are approved.
+Decision: close
+
+Close this research item with the live-traversal semantics documented above.
+Defer snapshot implementation until a product requirement and retention policy
+are approved.
