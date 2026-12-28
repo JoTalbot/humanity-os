@@ -123,3 +123,41 @@ def test_record_digest_rejects_text_that_is_not_valid_utf8() -> None:
         _records_digest(connection)
 
     connection.close()
+
+
+
+def test_record_digest_detects_identity_changes_with_same_row_count() -> None:
+    connection = sqlite3.connect(":memory:")
+    connection.execute(
+        "CREATE TABLE records (batch_id INTEGER, ordinal INTEGER, payload TEXT)"
+    )
+    connection.executemany(
+        "INSERT INTO records VALUES (?, ?, ?)",
+        [(1, 0, "same"), (1, 1, "same")],
+    )
+    original_digest = _records_digest(connection)
+
+    connection.execute(
+        "UPDATE records SET ordinal=2 WHERE batch_id=1 AND ordinal=1"
+    )
+
+    assert connection.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 2
+    assert _records_digest(connection) != original_digest
+    connection.close()
+
+
+def test_record_digest_streams_across_multiple_fetch_batches() -> None:
+    connection = sqlite3.connect(":memory:")
+    connection.execute(
+        "CREATE TABLE records (batch_id INTEGER, ordinal INTEGER, payload TEXT)"
+    )
+    connection.executemany(
+        "INSERT INTO records VALUES (1, ?, ?)",
+        ((index, f"payload-{index}") for index in range(513)),
+    )
+
+    digest = _records_digest(connection)
+
+    assert len(digest) == 64
+    assert digest == _records_digest(connection)
+    connection.close()
