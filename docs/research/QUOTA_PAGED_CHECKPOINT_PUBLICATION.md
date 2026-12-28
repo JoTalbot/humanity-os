@@ -357,3 +357,19 @@ Before production acceptance, add storage-backed crash/restart tests, a
 concurrent-CAS race test, partition and stale-replica failover tests, fencing
 registration/revocation tests, and receipt-signature/key-rotation tests.
 The model's passing unit tests alone cannot satisfy any of those gates.
+
+
+### Fencing-epoch registration transition
+
+The model now includes `register_fencing_epoch`: a new leader epoch can be
+registered only through a quorum-available, explicitly authorized transition
+and only when its integer epoch is strictly greater than the currently
+registered epoch. A stale leader's subsequent witness advance is rejected;
+the newly registered epoch may advance the witness. The tests also pin
+fail-closed behavior for quorum loss, unauthorized registration, repeated or
+decreasing epochs, bool-as-int input, and non-boolean adapter assertions.
+
+This remains an abstract gate: `epoch_authorized` is a caller assertion, not
+a verified lease, signed election certificate, or consensus proof. A real
+adapter must derive authorization from its leader-election/quorum protocol
+and durably commit the fencing epoch before allowing writes under it.
