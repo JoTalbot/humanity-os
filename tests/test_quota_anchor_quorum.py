@@ -312,11 +312,12 @@ def test_stale_witness_cannot_rejoin_by_counting_it_as_a_current_replica():
             available=("w1", "w3"),
         )
 
-    assert cluster.read_committed(available=("w1", "w2")).snapshot == (
-        committed.snapshot
-    )
-    with pytest.raises(QuorumUnavailable):
-        cluster.read_committed(available=("w1", "w3"))
+    # The attempted repair advanced w1 alone before w3 rejected the stale
+    # predecessor. The former w1/w2 majority is therefore no longer an exact
+    # majority; every two-member read must fail closed until reconciliation.
+    for available in (("w1", "w2"), ("w1", "w3"), ("w2", "w3")):
+        with pytest.raises(QuorumUnavailable):
+            cluster.read_committed(available=available)
 
 
 def test_loss_of_committed_majority_never_falls_back_to_stale_genesis():
