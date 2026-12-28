@@ -25,7 +25,7 @@ The source/destination guard rejects identical resolved paths and existing alias
 
 ## Test matrix
 
-`tests/test_sqlite_backup_publication.py` injects failures at the replace and post-replace directory-fsync boundaries, checks old/new destination visibility, verifies the published database, rejects missing source paths without replacing the destination, and rejects direct-path and hard-link source/destination aliases.
+`tests/test_sqlite_backup_publication.py` injects failures at the replace and post-replace directory-fsync boundaries, checks old/new destination visibility, verifies the published database, rejects missing source paths without replacing the destination, and rejects direct-path, symlink-resolved, and hard-link source/destination aliases.
 
 Run:
 
