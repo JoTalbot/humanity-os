@@ -162,3 +162,83 @@ operator-approved disaster-recovery procedure that establishes a new trust
 epoch without pretending the old history was preserved. Otherwise remain
 unavailable. This model deliberately does not implement that exceptional
 trust-root replacement procedure.
+
+
+## Exceptional trust-epoch rollover after permanent quorum loss
+
+This section specifies a recovery contract; it is **not implemented** by
+`QuorumAnchor`. The current prototype has a fixed membership, no epoch field,
+no signatures, no enrollment API, and no external recovery authority. A
+minority witness must never be allowed to turn its local state into a new
+authoritative history merely by incrementing a counter.
+
+A rollover is permitted only as an explicit trust-root replacement under an
+independent disaster-recovery authority. That authority must be outside the
+failed witness quorum's failure and rollback domains and must retain its own
+durable, anti-rollback epoch registry. Its authorization record must bind at
+least:
+
+- the repository/system identity and the exact prior trust-epoch identifier;
+- the reason the prior quorum is declared permanently unavailable;
+- the last independently authenticated committed checkpoint, if one is
+  available, or an explicit `history-continuity-unknown` marker if it is not;
+- the complete new membership/configuration digest, witness identities, and
+  key identifiers/epochs;
+- the new monotonically increasing trust-epoch number and a unique rollover
+  operation identifier;
+- the operator/authority approvals and the signed, durable recovery record.
+
+The new epoch must be committed to the independent recovery registry before
+any new-epoch witness is admitted or any checkpoint is published. The
+registry must reject epoch rollback, duplicate/conflicting rollover IDs, and
+a second configuration for the same epoch. Authorization based only on a
+remaining minority, a local database value, or an unauthenticated operator
+boolean is insufficient.
+
+Epoch separation is a hard verification boundary. Every witness acknowledgement
+and quorum certificate must carry and authenticate the epoch identifier and
+configuration digest. Verification in epoch E+1 must reject certificates,
+receipts, membership proofs, and keys scoped to E, even when their sequence,
+revision, and checkpoint digest otherwise look valid. Old witness identities
+must be fenced or retired; a returning old-epoch witness is quarantined and
+cannot count toward the new quorum until it has been explicitly enrolled under
+the new configuration. Key rotation/revocation and process fencing must prevent
+a stale process from continuing to sign or acknowledge old-epoch writes.
+
+There are two distinct recovery outcomes:
+
+1. **Continuity-preserving rollover:** an independent authenticated commit
+   record establishes the last committed old-epoch tuple. The new epoch's
+   genesis/transition record references that tuple and the recovery
+   authorization, making the boundary auditable.
+2. **Continuity-unknown rollover:** no trustworthy record establishes the
+   last committed tuple. The new epoch must begin with an explicit, durable
+   history gap and must not claim to extend, supersede, or have recovered the
+   old history. Consumers requiring continuous history remain blocked until
+   an independently trusted reconciliation supplies the missing evidence.
+
+Minimum acceptance tests for a future implementation:
+
+- a minority cannot authorize or commit a rollover;
+- the recovery registry rejects a lower epoch, same-epoch conflicting
+  configuration, duplicate ID with different contents, and replayed
+  authorization;
+- a new epoch cannot publish before its signed rollover record is durable;
+- a certificate or receipt from the prior epoch is rejected by every new
+  epoch verifier, including after restart and restore;
+- an old process/key cannot acknowledge writes after fencing or revocation;
+- a returning old witness is quarantined until authenticated catch-up and
+  explicit new-epoch admission;
+- continuity-preserving and continuity-unknown bootstrap paths remain
+  distinguishable in durable audit records;
+- crashes at every boundary (authorization, registry commit, member
+  enrollment, first publication) recover idempotently without silently
+  reopening the old epoch.
+
+The rollover authority itself becomes a critical trust root and needs
+independent administration, anti-rollback durability, authenticated
+approvals, audit retention, and tested disaster recovery. This protocol does
+not magically restore unavailable history or solve Byzantine compromise.
+Until such an authority and verifier exist, the only safe behavior after
+permanent quorum loss is to remain unavailable; a manually initialized
+genesis must be treated as a separately authorized new system, not recovery.
