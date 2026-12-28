@@ -1,0 +1,47 @@
+# SQLite backup atomic-publication crash window
+
+**Status:** research prototype; POSIX/local-filesystem assumptions; no production behavior change.  
+**Owner:** Agent 5  
+**Date:** 2026-12-28
+
+## Question
+
+Does writing a SQLite backup directly to its final pathname expose a partially written artifact to readers or leave the prior known-good backup unavailable after a failed backup? What additional durability boundary exists after an atomic rename?
+
+## Prototype
+
+`research_prototypes/sqlite_backup_publication.py` implements this sequence:
+
+1. Create a unique staging file in the destination directory (same filesystem).
+2. Use SQLite's online backup API to populate the staging database.
+3. Run `PRAGMA integrity_check` and `PRAGMA foreign_key_check` against the staged copy.
+4. Close SQLite handles and `fsync()` the staging file.
+5. Atomically replace the destination with `os.replace()`.
+6. `fsync()` the containing directory to persist the name replacement on POSIX filesystems.
+
+Failures before step 5 leave the prior destination untouched and remove staging artifacts. A failure at step 6 is materially different: the new pathname is already visible, but persistence of that directory entry across sudden power loss is uncertain. The prototype raises `PublicationDurabilityUncertain` rather than pretending the old destination is still present or attempting a risky rollback.
+
+## Test matrix
+
+`tests/test_sqlite_backup_publication.py` injects failures at the replace and post-replace directory-fsync boundaries, checks old/new destination visibility, verifies the published database, and rejects source/destination aliasing.
+
+Run:
+
+```sh
+pytest -q tests/test_sqlite_backup_publication.py
+```
+
+## Interpretation and limits
+
+- Same-directory staging avoids cross-filesystem rename failures; it does not guarantee that the filesystem or storage device honors flushes correctly.
+- `os.replace()` gives atomic namespace replacement on the tested POSIX/local-filesystem model, not a universal power-loss durability guarantee.
+- File `fsync()` before rename and directory `fsync()` after rename address different persistence objects: file contents versus the directory entry.
+- A directory-fsync failure occurs after the new file becomes visible. Callers must treat the outcome as uncertain and reconcile by reopening/verifying the destination; they must not assume rollback.
+- Existing processes with an already-open destination file descriptor may continue reading the old inode after replacement. This is expected POSIX behavior and requires an explicit reader coordination policy if consumers keep long-lived SQLite connections.
+- The prototype does not preserve destination ownership, ACLs, extended attributes, or mode bits; the staging file inherits secure `mkstemp` permissions. Production adoption would need an explicit metadata policy.
+- The tests inject Python exceptions; they do not emulate kernel panic, device-cache loss, filesystem journaling modes, or actual power interruption.
+- This is not a backup authenticity mechanism and does not cover external sidecar files or application-level restore semantics.
+
+## Decision
+
+Keep production backup behavior unchanged. Before adoption, run process-kill and filesystem-specific crash experiments on supported deployment storage, define metadata and reader-coordination policies, and test restore through the actual application store.
