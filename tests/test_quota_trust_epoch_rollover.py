@@ -145,3 +145,50 @@ def test_registry_requires_explicit_non_empty_authority_identity():
         TrustEpochRegistry(active_epoch=4)
     with pytest.raises(ValueError, match="authority id"):
         TrustEpochRegistry(active_epoch=4, authority_id="")
+
+
+@pytest.mark.parametrize("transition_id", [[], {}, None, ""])
+def test_registry_rejects_malformed_transition_id_before_receipt_lookup(
+    transition_id,
+):
+    old = _cluster()
+    authorization = authorize_rollover(
+        old, transition_id="rotation-5", new_epoch=5
+    )
+    registry = TrustEpochRegistry(active_epoch=4, authority_id="rollover-research")
+
+    malformed = replace(authorization, transition_id=transition_id)
+    with pytest.raises(ValueError, match="invalid rollover transition id"):
+        registry.activate(malformed, old)
+
+    assert registry.active_epoch == 4
+    assert registry._receipts == {}
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("old_epoch", True),
+        ("new_epoch", False),
+        ("old_epoch", 4.0),
+        ("new_epoch", "5"),
+        ("intent_digest", []),
+        ("expected", None),
+        ("certificate", None),
+    ],
+)
+def test_registry_rejects_malformed_authorization_fields_before_activation(
+    field, value
+):
+    old = _cluster()
+    authorization = authorize_rollover(
+        old, transition_id="rotation-5", new_epoch=5
+    )
+    registry = TrustEpochRegistry(active_epoch=4, authority_id="rollover-research")
+
+    malformed = replace(authorization, **{field: value})
+    with pytest.raises(ValueError, match="invalid rollover"):
+        registry.activate(malformed, old)
+
+    assert registry.active_epoch == 4
+    assert registry._receipts == {}
