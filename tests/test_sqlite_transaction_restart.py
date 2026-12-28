@@ -115,6 +115,35 @@ def test_retry_stops_at_attempt_limit() -> None:
     assert connection.commits == 0
 
 
+def test_retry_stops_when_deadline_expires() -> None:
+    connection = FakeConnection()
+    now = [0.0]
+    calls = 0
+
+    def operation(_: FakeConnection) -> None:
+        nonlocal calls
+        calls += 1
+        raise CodedOperationalError(517, "SQLITE_BUSY_SNAPSHOT")
+
+    def sleep(delay: float) -> None:
+        now[0] += delay
+
+    with pytest.raises(CodedOperationalError):
+        run_transaction_with_snapshot_retry(
+            connection,
+            operation,
+            max_attempts=5,
+            deadline_seconds=0.01,
+            base_delay_seconds=0.02,
+            max_delay_seconds=0.02,
+            sleep=sleep,
+            monotonic=lambda: now[0],
+        )
+
+    assert calls == 1
+    assert connection.rollbacks == 1
+
+
 def test_connection_must_be_idle_and_callback_must_not_commit() -> None:
     connection = FakeConnection()
     connection.in_transaction = True
@@ -135,6 +164,7 @@ def test_connection_must_be_idle_and_callback_must_not_commit() -> None:
         {"max_attempts": True},
         {"deadline_seconds": -1},
         {"deadline_seconds": float("inf")},
+        {"deadline_seconds": 10**1000},
         {"base_delay_seconds": True},
         {"base_delay_seconds": 0.2, "max_delay_seconds": 0.1},
     ],
