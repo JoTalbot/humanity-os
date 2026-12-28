@@ -287,8 +287,20 @@ class RecoveryEpochRegistry:
             or recovery_quorum.configuration_digest != self.recovery_configuration_digest
         ):
             raise ValueError("recovery authority domain mismatch")
-        if not recovery_quorum.verify_current(certificate):
-            raise ValueError("independent recovery certificate is not current")
+
+        # Keep the authority state stable from certificate verification through
+        # registry mutation. Calling verify_current() alone releases the
+        # authority lock before activation commits, leaving a TOCTOU window in
+        # which a competing authorization can supersede the certificate.
+        with recovery_quorum._lock:
+            if not recovery_quorum._verify_current_locked(certificate):
+                raise ValueError("independent recovery certificate is not current")
+            return self._commit_verified_activation(certificate)
+
+    def _commit_verified_activation(
+        self, certificate: RecoveryCertificate
+    ) -> int:
+
         intent = certificate.intent
         prior = self._receipts.get(intent.transition_id)
         if prior is not None:
