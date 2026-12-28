@@ -506,3 +506,12 @@ lock is not shared across processes or hosts and is not a distributed
 consensus primitive. Production acceptance still requires a durable,
 linearizable quorum compare-and-advance and crash/restart fault injection
 against the actual storage adapter.
+
+A focused lock-order regression also holds the ledger transition lock while a
+new fencing epoch is requested. The registration must wait until the current
+critical section exits; after it commits, an operation carrying the previous
+epoch is rejected without changing the witness head or operation registry.
+This demonstrates ordering between local transition and fencing-registration
+calls in one process. It does not prove distributed leader fencing: a real
+adapter must atomically couple epoch registration and write authorization in
+the same linearizable quorum authority.
