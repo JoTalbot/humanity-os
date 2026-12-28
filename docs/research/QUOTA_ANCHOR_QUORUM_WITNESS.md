@@ -676,3 +676,29 @@ latest committed state. A production recovery decision must obtain a fresh
 majority read from independently durable witnesses and validate authenticated
 evidence against the pinned authority/configuration and anti-rollback policy.
 Never use this in-memory verifier as a restart or freshness check.
+
+## Independent recovery witness catch-up boundary
+
+The recovery quorum accepts a strict majority of currently available witnesses.
+If a transition commits on only that majority, an unavailable member retains
+its older predecessor. Retrying the same transition ID returns the retained
+certificate (idempotent operation history); it does not synchronize the absent
+member. A later write that selects both current and stale members fails closed
+on predecessor mismatch, while the exact committed majority can continue.
+
+This is an intentional safety boundary, not an implemented repair protocol.
+Do not "fix" it by overwriting a stale witness from an arbitrary caller or by
+counting a stale acknowledgement toward a majority. A production rejoin flow
+must first obtain an authenticated, fresh committed snapshot from a current
+majority, verify authority/configuration and fencing epoch, then install that
+snapshot through a separately authorized and durable catch-up operation.
+Rejoining must be fenced against concurrent writes (for example, by a
+linearizable compare-and-swap on the committed head); otherwise the copied
+snapshot can become stale during installation. If safe catch-up cannot be
+established, keep the member excluded and require explicit reconfiguration or
+operator recovery. The prototype intentionally does not implement this flow.
+
+The regression pins the current behavior: a lost-response retry is idempotent
+but does not heal the unavailable member; a mixed current/stale selection is
+rejected without partial mutation; and the current strict majority can
+continue without treating the stale member as current.
