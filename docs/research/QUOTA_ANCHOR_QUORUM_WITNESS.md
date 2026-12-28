@@ -560,3 +560,27 @@ boolean sequence values, and malformed acknowledgement digests.
 This is structural input validation only. It does not authenticate acknowledgements,
 make the in-memory receipt registry durable, or prevent rollback of the recovery
 authority's own state. Automated execution remains subject to exact-head CI.
+
+
+
+## Independent recovery quorum transition serialization
+
+Adversarial concurrency review found that `RecoveryQuorum.authorize()` checked
+that all selected witnesses shared one predecessor and then updated their
+states without a lock. Two callers could therefore both observe the same
+predecessor, interleave per-witness updates, and return certificates whose
+acknowledgements no longer matched one consistent retained majority state.
+
+The in-memory recovery authority now serializes predecessor validation,
+witness updates, and receipt retention under one re-entrant lock. Certificate
+verification uses the same lock so it observes a consistent state snapshot.
+A barrier-synchronized two-publisher regression races distinct transition IDs
+from the same predecessor and requires exactly one certificate; the loser
+must fail with predecessor mismatch, without partially overwriting the winner.
+
+This closes only a process-local race in the research model. A production
+multi-process or multi-host recovery authority still requires a durable,
+linearizable quorum transaction (or consensus state machine); a Python lock
+does not coordinate independent processes, survive restart, authenticate
+witnesses, or provide anti-rollback durability. Automated test execution
+remains subject to exact-head CI.
