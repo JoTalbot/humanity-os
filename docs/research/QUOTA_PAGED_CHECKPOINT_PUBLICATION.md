@@ -16,9 +16,10 @@ planner for three durable boundaries:
 3. Persist an operation-bound prepare intent, then compare-and-swap the
    external trust anchor.
 
-The checkpoint tuple binds sequence, event-chain digest, and semantic-state
-digest. The durable prepare intent additionally binds the exact pagination
-cursor and source snapshot identifier to that target. A page cursor is part of
+The trusted anchor binds sequence, event-chain digest, semantic-state digest,
+and a domain-separated metadata digest of the exact pagination cursor and
+source snapshot identifier. The durable prepare intent carries those exact
+metadata values and must match the anchor digest on both CAS retry and recovery. A page cursor is part of
 the local checkpoint record, not an independent progress marker. The planner refuses to publish if the cursor and
 checkpoint were not committed atomically, if the page was not validated, or
 if the candidate does not extend the exact trusted anchor prefix.
@@ -90,9 +91,10 @@ A checkpoint can retain the expected sequence, chain digest, and semantic
 state digest while its persisted cursor or source snapshot identifier is
 replaced. If recovery compares only the content tuple, it can accept the
 checkpoint and publish an anchor while resuming from a cursor that skips or
-repeats source events, or from a different read snapshot. The operation-bound
-prepare intent therefore records the exact target cursor and snapshot ID.
-Both pre-CAS retry and post-CAS completion require exact equality with those
-fields. This is an integrity binding in the local durable intent; the adapter
-must persist it atomically with the other intent fields and protect the
-underlying local store according to its threat model.
+repeats source events, or from a different read snapshot. The operation-bound prepare intent therefore records the exact target cursor
+and snapshot ID, while the externally protected anchor stores a domain-separated
+SHA-256 digest over their length-prefixed UTF-8 encodings. Both pre-CAS retry
+and post-CAS completion require the candidate metadata to match the intent and
+the trusted anchor digest. This prevents a local attacker from replacing both
+the candidate cursor and its local intent without also changing the external
+trust anchor. The adapter must use the same canonical digest construction.
