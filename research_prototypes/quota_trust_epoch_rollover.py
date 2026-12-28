@@ -19,6 +19,23 @@ from research_prototypes.quota_anchor_quorum import (
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 
 
+def _valid_snapshot(snapshot: AnchorSnapshot) -> bool:
+    if (
+        isinstance(snapshot.sequence, bool)
+        or not isinstance(snapshot.sequence, int)
+        or snapshot.sequence < 0
+        or isinstance(snapshot.revision, bool)
+        or not isinstance(snapshot.revision, int)
+        or snapshot.revision < 0
+        or not isinstance(snapshot.digest, str)
+        or not _HEX_DIGEST.fullmatch(snapshot.digest)
+    ):
+        return False
+    if snapshot.sequence == 0:
+        return snapshot.revision == 0 and snapshot.digest == "0" * 64
+    return 0 < snapshot.revision <= snapshot.sequence
+
+
 def _intent_digest(
     *,
     authority_id: str,
@@ -142,7 +159,10 @@ class TrustEpochRegistry:
             or not _HEX_DIGEST.fullmatch(authorization.intent_digest)
         ):
             raise ValueError("invalid rollover intent digest")
-        if not isinstance(authorization.expected, AnchorSnapshot):
+        if (
+            not isinstance(authorization.expected, AnchorSnapshot)
+            or not _valid_snapshot(authorization.expected)
+        ):
             raise ValueError("invalid rollover predecessor snapshot")
         if not isinstance(authorization.certificate, QuorumCertificate):
             raise ValueError("invalid rollover quorum certificate")
