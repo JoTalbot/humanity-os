@@ -77,11 +77,34 @@ https://arxiv.org/abs/2610.07759.
 
 ## Liveness is a separate calculation
 
-A round can form a quorum only when at least q members are available. The
-maximum number of unavailable members tolerated by that fixed threshold is
-N-q. Raising q to preserve an honest, state-retaining intersection therefore
-reduces the availability margin. The prototype reports both values instead
-of collapsing safety and liveness into a single PASS/FAIL flag.
+A round can form a *nominal* quorum only when at least q members are
+available. The maximum number of unavailable members tolerated by that fixed
+threshold is N-q. This raw count does not account for Byzantine members that
+withhold votes.
+
+The prototype now reports a second, conservative availability bound:
+```
+
+worst_case_state_retaining_available = max(0, N - unavailable - f - c)
+
+```
+
+This assumes the explicitly unavailable identities, Byzantine identities, and
+state-erased recovery identities are disjoint. It is deliberately conservative:
+Byzantine members may withhold votes, and a state-erased member cannot count as
+a trusted non-equivocating voter until its safety state is restored. The new
+`can_form_state_retaining_quorum` and
+`state_retaining_liveness_margin` fields therefore answer a stricter
+question than nominal quorum availability.
+
+For N=7, f=2, c=1, q=6, the pairwise intersection contains at least five
+identities and at least two remain outside both safety-fault budgets. Yet only
+four state-retaining voters are guaranteed if the two Byzantine members
+withhold and the recovered member is not trusted to vote. Thus q=6's nominal
+crash tolerance of N-q=1 is not a simultaneous liveness guarantee under the
+same f/c assumptions. The model keeps intersection safety, nominal
+availability, and worst-case state-retaining availability separate rather
+than collapsing them into one PASS/FAIL flag.
 
 A membership reconfiguration is especially sensitive: quorum sizes from two
 different configurations must not be compared as if they belonged to one
@@ -165,3 +188,11 @@ write-before-ack, pre-write and post-write crash boundaries, acknowledged
 snapshot rollback, stale fencing epochs, configuration scoping, and malformed
 inputs. These are model tests only; repository pytest/Ruff and Actions status
 must be checked separately on the exact final commit.
+
+Recovery now validates the snapshot as untrusted input before rebuilding the
+ledger: generation type/range, vote record shape and fields, duplicate vote
+keys, fencing record shape and uniqueness, exact correspondence between
+per-configuration high-water epochs and persisted votes, and the lower bound
+of generation versus vote count. This closes malformed-snapshot cases in the
+in-memory model; it does not authenticate the snapshot or make its generation
+anchor durable. Those remain external trust and storage obligations.
