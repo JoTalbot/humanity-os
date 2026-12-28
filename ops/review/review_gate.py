@@ -195,7 +195,8 @@ def gate_lint(pr):
     The scan covers the whole repository, exactly like the CI workflow does
     (`ruff check .`), and findings are compared by their full path relative to
     the repository root -- not by basename, which would confuse two files that
-    happen to share a name.
+    happen to share a name. Absolute filenames are normalized with
+    os.path.relpath by parse_ruff_findings before set comparison.
     """
     if gh_json(f'repos/{REPO}/pulls/{pr["number"]}/files?per_page=100') is None:
         return 'PENDING', 'cannot read PR files'
