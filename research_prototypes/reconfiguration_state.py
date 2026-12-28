@@ -148,11 +148,9 @@ class ReconfigurationState:
                 raise ReconfigurationError("vote does not match active stable configuration")
             return
         assert self._target is not None
-        if epoch != self._target.epoch or config_id not in {
-            self._active.config_id,
-            self._target.config_id,
-        }:
-            raise ReconfigurationError("vote is not valid in the active joint epoch")
+        joint_id = f"joint:{self._transition_id}"
+        if epoch != self._target.epoch or config_id != joint_id:
+            raise ReconfigurationError("vote is not bound to the active joint configuration")
 
     def snapshot(self) -> ReconfigurationSnapshot:
         return ReconfigurationSnapshot(
