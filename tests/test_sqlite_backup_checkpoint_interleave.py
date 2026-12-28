@@ -62,3 +62,27 @@ def test_record_digest_detects_payload_changes_even_when_row_count_is_unchanged(
 
     assert changed_digest != original_digest
     connection.close()
+
+@pytest.mark.parametrize(
+    ("batch_id", "ordinal", "payload"),
+    [
+        (1.5, 0, "fractional batch identifier"),
+        (1, 1.5, "fractional ordinal"),
+        (1, 0, sqlite3.Binary(b"not text")),
+    ],
+)
+def test_record_digest_rejects_noncanonical_sqlite_storage_classes(
+    batch_id: object, ordinal: object, payload: object
+) -> None:
+    connection = sqlite3.connect(":memory:")
+    connection.execute(
+        "CREATE TABLE records (batch_id, ordinal, payload)"
+    )
+    connection.execute(
+        "INSERT INTO records VALUES (?, ?, ?)", (batch_id, ordinal, payload)
+    )
+
+    with pytest.raises(ValueError, match="invalid_record_"):
+        _records_digest(connection)
+
+    connection.close()
