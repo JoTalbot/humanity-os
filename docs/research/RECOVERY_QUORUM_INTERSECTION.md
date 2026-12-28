@@ -361,3 +361,10 @@ state-machine tests: they do not prove network timeout behavior or a real
 anchor's read-after-write consistency. The production contract must specify
 linearizable operation lookup and conditional writes; if lookup is unavailable,
 the safe behavior is to wait/fail closed rather than guess.
+
+
+Committed receipts remain valid after later operations advance the anchor. The
+model acknowledgement check therefore validates membership in the durable
+receipt history, not equality with only the current checkpoint. This is
+necessary for a delayed caller to complete a lost-response retry safely after
+subsequent operations have committed.
