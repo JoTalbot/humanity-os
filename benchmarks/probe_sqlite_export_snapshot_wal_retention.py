@@ -11,6 +11,7 @@ import pathlib
 import sqlite3
 import tempfile
 import time
+from typing import Any
 
 
 TABLES = ("knowledge", "knowledge_revisions", "decisions")
