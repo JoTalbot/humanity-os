@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
-from benchmarks.probe_sqlite_backup_checkpoint_interleave import run_probe
+from benchmarks.probe_sqlite_backup_checkpoint_interleave import (
+    _records_digest,
+    run_probe,
+)
 
 
 @pytest.mark.parametrize("pages_per_step", [1, 8])
@@ -22,6 +27,9 @@ def test_online_backup_remains_consistent_with_writer_and_passive_checkpoint(
     assert result["backup_integrity_check"] == "ok"
     assert result["backup_foreign_key_errors"] == 0
     assert result["backup_rows"] == result["source_rows"]
+    assert result["record_content_matches"] is True
+    assert result["record_digest_algorithm"] == "sha256-framed-v1"
+    assert result["source_record_digest"] == result["backup_record_digest"]
     assert result["transaction_boundary_invariant"] is True
 
 
@@ -39,3 +47,19 @@ def test_probe_rejects_non_positive_parameters(
             payload_bytes=payload_bytes,
             pages_per_step=pages_per_step,
         )
+
+
+
+def test_record_digest_detects_payload_changes_even_when_row_count_is_unchanged() -> None:
+    connection = sqlite3.connect(":memory:")
+    connection.execute(
+        "CREATE TABLE records (batch_id INTEGER, ordinal INTEGER, payload TEXT)"
+    )
+    connection.execute("INSERT INTO records VALUES (1, 0, 'original')")
+    original_digest = _records_digest(connection)
+
+    connection.execute("UPDATE records SET payload='tampered' WHERE batch_id=1")
+    changed_digest = _records_digest(connection)
+
+    assert changed_digest != original_digest
+    connection.close()
