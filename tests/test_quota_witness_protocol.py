@@ -659,3 +659,31 @@ def test_fencing_registration_waits_for_inflight_transition_lock():
     ) == "fail_closed_stale_fencing_epoch"
     assert ledger.current == _GENESIS
     assert ledger.operations == {}
+
+def test_fencing_registration_rejects_mutated_incomplete_ledger_history():
+    ledger = _two_operation_ledger_with_increasing_epochs()
+    del ledger.operations["op-1"]
+    before_epoch = ledger.fencing_epoch
+    before_head = ledger.current
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        register_fencing_epoch(
+            ledger, 9, quorum_available=True, epoch_authorized=True
+        )
+
+    assert ledger.fencing_epoch == before_epoch
+    assert ledger.current == before_head
+    assert "op-1" not in ledger.operations
+
+
+def test_fencing_registration_rejects_mutated_invalid_epoch():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    ledger.fencing_epoch = True
+
+    with pytest.raises(ValueError, match="invalid fencing epoch"):
+        register_fencing_epoch(
+            ledger, 8, quorum_available=True, epoch_authorized=True
+        )
+
+    assert ledger.fencing_epoch is True
+    assert ledger.current == _GENESIS
