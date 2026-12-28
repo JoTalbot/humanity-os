@@ -161,3 +161,78 @@ monotonic compare-and-advance, receipt retention, quorum/failover semantics,
 backup exclusion, and recovery after witness loss. If the witness can be
 restored or rewritten by the same authority as the two databases, the
 three-store model merely moves the rollback problem one level outward.
+
+
+## Crash-consistency of the third-witness publication protocol
+
+The three-store comparison is necessary but not sufficient: publication across
+an application SQLite database, an anchor authority, and an independently
+retained witness is not one atomic transaction. A correct adapter must define
+the ordering and recovery semantics for every durable boundary. In particular,
+the witness must not be advanced by merely copying the current anchor value;
+it must validate an authority-issued operation receipt and enforce a
+compare-and-advance against its own last accepted tuple.
+
+### Durable-state matrix
+
+Let A be the application checkpoint, E the external anchor authority, and W
+the independent monotonic witness. n is the previous accepted tuple and n+1
+is the candidate tuple.
+
+| Durable state after crash | Interpretation | Recovery rule |
+| --- | --- | --- |
+| A=n, E=n, W=n | No publication became durable | Retry from n |
+| A=n+1, E=n, W=n | Local candidate committed, publication not accepted | Revalidate candidate and retry the same operation ID; do not invent a new receipt |
+| A=n+1, E=n+1, W=n | Authority committed, witness not advanced | Verify the authority's durable receipt and exact target; idempotently advance W from n to n+1 |
+| A=n, E=n+1, W=n | Authority committed but local checkpoint is absent/stale | Fail closed; restore/replay A from trusted source before declaring completion |
+| A=n, E=n+1, W=n+1 | Witness confirms a revision whose local checkpoint is absent/stale | Fail closed; never treat A=n as a fresh genesis or republish it |
+| A=n+1, E=n, W=n+1 | Inconsistent authority/witness ordering or rollback | Fail closed and raise an integrity incident |
+| A=n+1, E=n+1, W=n+1 | All three durable records agree | Accept only after exact tuple and receipt verification |
+| Any same-revision tuple mismatch | Fork, substitution, or corruption | Fail closed; do not auto-repair any store |
+
+The matrix assumes each individual store provides the durability guarantees
+claimed by its adapter. It does not assume a distributed transaction across
+stores. A restore of W to n after it had accepted n+1 is outside the safe
+model: W must detect that rollback from its own independent monotonic
+mechanism, or recovery cannot distinguish the restored witness from one that
+never advanced.
+
+### Required publication phases
+
+1. **Prepare locally.** Persist the complete candidate checkpoint and a
+   stable operation ID in one SQLite transaction. The candidate binds the
+   expected predecessor tuple and target tuple. A retry must reuse this
+   operation ID and exact target.
+2. **Commit at authority.** The anchor authority performs a conditional
+   compare-and-advance from the expected predecessor. It atomically retains
+   an authenticated receipt binding operation ID, predecessor, target, and
+   authority revision. Repeating the same operation ID and target returns
+   the same receipt; reusing the ID with a different target is rejected.
+3. **Witness the receipt.** The independent witness verifies the authority
+   receipt (including authority identity and operation binding), then
+   compare-and-advances from its exact previous tuple. It durably records the
+   receipt identity and target. A duplicate request is idempotent; a stale
+   predecessor, skipped revision, or conflicting reuse is rejected.
+4. **Finalize locally.** Mark the local operation complete only after reading
+   back the authority tuple/receipt and witness tuple/receipt from their
+   respective trust domains and verifying exact agreement. Cleanup of the
+   local prepare intent is safe only after this verification and must not
+   erase the evidence needed for recovery or audit.
+
+### Important limitation
+
+The ordering above intentionally allows recoverable intermediate states; it
+does not make them equivalent to a completed publication. A=n+1 with E/W at
+n is a pending candidate, not an accepted checkpoint. E=n+1 with W=n is an
+authority commit awaiting witness confirmation, not a trusted final state.
+W=n+1 with A or E behind is an integrity failure until the lagging store is
+reconciled from authenticated evidence. If the authority cannot provide a
+durable, verifiable receipt after a lost response, the protocol must stop
+rather than infer success from a local intent.
+
+The witness's own monotonicity is the ultimate assumption. If the same
+operator, backup policy, or attacker can restore W together with A and E,
+the three-store protocol has the same rollback impossibility as the earlier
+two-store model. A production design must document the independent failure
+domain, restore procedure, quorum/failover behavior, key rotation, receipt
+retention, and a tested response to witness unavailability or loss.
