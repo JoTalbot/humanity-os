@@ -801,3 +801,14 @@ restores; if it is restored alongside the authority, both models can agree on
 stale history and rollback becomes undetectable. Cross-service crash handling
 must also define durable ordering and retry semantics so that an advanced
 external head cannot be silently ignored or reset after a partial activation.
+
+
+## Mandatory external checkpoint at recovery activation
+
+The registry now exposes `activate_with_external_checkpoint()` as the guarded activation path. It requires an explicit `WitnessRecord` read from the independently administered monotonic checkpoint. While holding the registry lock and the recovery-quorum transition lock, it first verifies the certificate against the current recovery majority, then compares the certificate's sequence, intent digest, and transition ID with the external record. Only an exact match may mutate the active epoch, configuration, or receipt map. Rollback, an authority head ahead of the witness, a same-revision fork, and malformed witness records fail closed without partial registry mutation.
+
+The negative-control test restores all recovery-quorum witness state and receipts to an older mutually consistent snapshot while retaining a later external head. The restored authority's local verifier again accepts the old certificate, but the guarded activation path rejects it as `fail_closed_anchor_rollback`. Separate regressions pin the matching-head success path, unwitnessed advance, same-revision fork, and malformed-record rejection.
+
+The older `activate()` method remains an intentionally unanchored model primitive for isolated authority/registry experiments; it is not a safe production activation API. Production callers must expose only the guarded path and must not permit callers to bypass the external check.
+
+This change enforces the comparison in the activation call, but it does not solve cross-service atomicity. The external read can race with another authority transition unless the real protocol binds the witness head to the same linearizable command or uses a reservation/CAS protocol. Crash ordering must be explicit: if the recovery authority commits before the external checkpoint advances, activation must remain blocked as an unwitnessed advance; if the external checkpoint advances first and the authority commit never happens, the system needs an authenticated, idempotent recovery/retry path rather than rolling the witness back. The Python locks cover only this in-memory model and do not provide distributed transactions, authentication, durability, or quorum consensus.
