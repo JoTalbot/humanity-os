@@ -1,5 +1,7 @@
 # Receiver negative-lookup finality and safe retry boundary
 
+Decision: close — retain same-key retry semantics and require latest-attempt finality evidence; no production behavior change.
+
 Status: synthetic research only. No provider, production store, credential, or delivery endpoint is contacted.
 
 ## Question
