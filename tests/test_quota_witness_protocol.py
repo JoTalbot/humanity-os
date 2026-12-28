@@ -162,3 +162,19 @@ def test_idempotent_retry_still_requires_quorum_and_authenticated_receipt():
         ledger, operation, quorum_available=True, receipt_authenticated=False
     ) == "fail_closed_unauthenticated_receipt"
     assert ledger.current == _TARGET
+
+
+def test_operation_id_cannot_be_reused_with_a_different_predecessor():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    first = _operation()
+    altered = _operation(
+        expected=WitnessRecord(1, 0, "0" * 64, "prior-op")
+    )
+
+    assert advance_witness(
+        ledger, first, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    assert advance_witness(
+        ledger, altered, quorum_available=True, receipt_authenticated=True
+    ) == "fail_closed_operation_id_conflict"
+    assert ledger.current == _TARGET
