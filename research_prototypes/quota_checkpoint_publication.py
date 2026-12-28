@@ -88,10 +88,6 @@ def _valid_candidate(value: object) -> bool:
         and _digest(value.prefix_digest)
         and type(value.page_validated) is bool
         and type(value.persisted_atomically) is bool
-        and (
-            value.prefix_sequence != 0
-            or value.prefix_digest == _ZERO
-        )
         and value.sequence > value.prefix_sequence
     )
 
@@ -122,13 +118,13 @@ def plan_checkpoint_publication(
     if pending is None:
         if candidate is None:
             return PublicationPlan("verify_next_page", "no durable page checkpoint exists")
-        if not candidate.page_validated:
-            return PublicationPlan("discard_candidate", "page validation was not completed")
         if not candidate.persisted_atomically:
             return PublicationPlan(
                 "fail_closed_partial_persist",
                 "cursor and checkpoint were not durably committed together",
             )
+        if not candidate.page_validated:
+            return PublicationPlan("discard_candidate", "page validation was not completed")
         if (
             candidate.prefix_sequence != anchor.sequence
             or candidate.prefix_digest != anchor.chain_digest
