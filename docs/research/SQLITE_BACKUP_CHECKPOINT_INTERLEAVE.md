@@ -20,7 +20,11 @@ This complements the existing backup/writer interleave probe: that probe verifie
 
 The online backup copies a bounded number of pages per step. On the first progress callback, a second connection commits a complete writer batch and advances the generation watermark in the same transaction. A third connection immediately runs `PRAGMA wal_checkpoint(PASSIVE)`. The backup then continues.
 
-The resulting destination is checked using `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, marker-to-row counts, and generation-to-batch parity. The final source and backup row counts must agree. A streaming SHA-256 digest also covers every ordered `(batch_id, ordinal, payload)` tuple using fixed-width signed integer fields and an explicit payload-length prefix. The digest reads in 256-row batches, so it does not materialize the full record set in memory; a same-count payload edit changes the digest. It rejects non-integer SQLite identifier storage classes and non-TEXT payloads rather than truncating REAL values or silently changing the framed representation. Callback page-count/remaining observations are retained to detect a progress restart/rebase signal after the source write.
+The resulting destination is checked using `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, marker-to-row counts, and generation-to-batch parity. The final source and backup row counts must agree. A streaming SHA-256 digest also covers every ordered `(batch_id, ordinal, payload)` tuple using fixed-width signed integer fields and an explicit payload-length prefix. The digest reads in 256-row batches, so it does not materialize the full record set in memory; a same-count payload edit changes the digest. It rejects non-integer SQLite identifier storage classes and non-TEXT payloads rather than truncating REAL values or silently changing the framed representation.
+
+SQLite's default Python text decoder rejects malformed UTF-8 stored under TEXT affinity with `sqlite3.OperationalError` during row retrieval. A focused regression pins that fail-closed behavior: the digest does not receive replacement-decoded text or produce a misleading digest for invalid byte sequences.
+
+Callback page-count/remaining observations are retained to detect a progress restart/rebase signal after the source write.
 
 Run:
 
@@ -39,7 +43,7 @@ Environment: Python 3.13.5, SQLite 3.46.1, local temporary filesystem. With 240 
 - the content digest comparison and same-row-count payload-mutation regression were added in the follow-up; post-change execution is pending;
 - the WAL file still occupied 37,112 bytes after the passive checkpoint, illustrating why allocation size is not a direct measure of remaining checkpoint work.
 
-The original focused pytest module passed all 6 cases before the digest follow-up. The updated 7-case module has not yet been executed; Ruff is not available in the connector runtime. These are small synthetic observations, not performance conclusions.
+The original focused pytest module passed all 6 cases before the digest follow-up. The updated 8-case module has not yet been executed; Ruff is not available in the connector runtime. These are small synthetic observations, not performance conclusions.
 
 ## Interpretation
 
@@ -51,6 +55,7 @@ The experiment exercises three concurrent SQLite roles in one process: online ba
 
 - Synthetic schema and local temporary filesystem only; no production `KnowledgeStore` instance is exercised.
 - The digest covers the `records` table's ordered identity and payload, not schema objects, indexes, triggers, all database pages, or external files; structural checks remain separate. SHA-256 equality is evidence of content equivalence for this selected projection, not proof of backup authenticity.
+- Invalid UTF-8 TEXT is rejected by SQLite's default decoder before digest framing; this is a read failure, not a digest-level validation of raw database bytes.
 - One writer commit and one passive checkpoint are injected. This is not a sustained-write or starvation benchmark.
 - The test does not characterize FULL, RESTART, or TRUNCATE checkpoint blocking; those modes have different waiting semantics and require separate bounded-time experiments.
 - It does not establish power-loss, OS-crash, storage-cache, network-filesystem, multi-host, or cross-platform durability.
