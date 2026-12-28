@@ -81,7 +81,7 @@ def test_four_of_five_can_preserve_honest_intersection_but_tolerates_one_crash()
     assert analysis.state_retaining_liveness_margin == -1
 
 
-def test_seven_node_recovery_threshold_is_safe_but_not_live_under_worst_case_withholding():
+def test_recovery_threshold_can_break_safe_liveness():
     analysis = analyze_quorum(
         tuple("abcdefg"),
         6,
