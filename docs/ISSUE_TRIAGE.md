@@ -6405,3 +6405,16 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Rule 13: leave `BOARD.md` unchanged. Active Agent 4 PR **#2961** and owner-held PRs **#2784 / #2730 / #2727** touch the shared ledger; conflict guard applies. No board journal entry or status-only PR.
 - Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
 - Documentation-only queue refresh. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change, CI dispatch/rerun, approval, merge, deployment, collaborator enablement, or release.
+
+
+
+## Agent 10 T405 — live triage and UX queue refresh — 2026-12-28 04:02 UTC
+
+- Fresh repository-scoped `is:issue is:open` search returns **zero open Issues**. No untriaged Issue is currently available; no Issue was created, reopened, edited, labelled, assigned, or commented on.
+- Current open PR inventory: Agent 4 integration **#2961**; Agent 5 research **#2962**; this Agent 10 triage PR **#2964**; legacy owner-held PRs **#2784 / #2730 / #2727**. Prior Agent 4 PR **#2963** and prior Agent 10 PR **#2960** are merged; neither merge authorizes unrelated integration or access-policy changes. Preserve all other owners' branches and PRs.
+- This PR #2964 remains OPEN / Draft on `agent-10/triage-live-refresh-t403-20261228-0353`, HEAD `f1ca62baf21ca7408a7b569a833bdf5d0f779d3f`; compare to live `main` HEAD `37bb07d3f3dce7be488870a1cab2fbbacfe14f23` is **2 ahead / 0 behind**, clean ancestry, with only `docs/ISSUE_TRIAGE.md` changed. Exact-head pull_request Actions run **#52220826652** is **IN_PROGRESS**; validation is pending, not PASS. No formal review submissions or inline review threads exist. Keep Draft/HOLD; Agent 4 retains integration/merge authority.
+- Rule 13: do not modify `BOARD.md`. Open PRs **#2961, #2730, and #2727** currently change the shared board; concurrent ownership blocks a safe append. No board journal entry and no status-only PR.
+- Static GitHub inventory establishes no new independently reproducible UX/runtime/accessibility defect or unowned triage item. No local tests, runtime/browser/device reproduction, screen-reader session, user research, or manual WCAG review was performed or is claimed.
+- Preserve the two known incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; automated CI is not manual WCAG 2.2 AA certification. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and existing product exclusions.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
+- Documentation-only triage refresh. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change, CI dispatch/rerun, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release.
