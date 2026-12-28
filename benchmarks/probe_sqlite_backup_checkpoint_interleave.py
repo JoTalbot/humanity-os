@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import struct
 import sqlite3
 import tempfile
 from contextlib import closing
@@ -19,7 +18,7 @@ from typing import Any
 
 def _records_digest(connection: sqlite3.Connection) -> str:
     """Hash ordered record identity and payload with unambiguous framing."""
-    digest = hashlib.sha256(b"humanity-os-sqlite-records-v1\\0")
+    digest = hashlib.sha256(b"humanity-os-sqlite-records-v1\0")
     cursor = connection.execute(
         "SELECT batch_id, ordinal, payload FROM records ORDER BY batch_id, ordinal"
     )
