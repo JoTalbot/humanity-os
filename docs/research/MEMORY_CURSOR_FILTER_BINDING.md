@@ -120,3 +120,27 @@ the collection/filter binding change. SQL workspace, principal, and resource
 visibility predicates must remain authoritative even after token
 authentication. No production security claim should be based on the unkeyed
 prototype.
+
+
+## Authenticated v4 reference prototype
+
+The follow-up prototype in `research_prototypes/memory_cursor_v4_hmac.py`
+addresses the separate integrity question using HMAC-SHA-256 over the entire
+canonical JSON payload. It carries a key identifier (`kid`), collection,
+normalized status, workspace, principal, timestamp, and record ID. Verification
+uses `hmac.compare_digest`; decoding rejects unknown keys, malformed or
+duplicate-key JSON, altered boundaries, altered scope, and unexpected fields.
+The decoder accepts a keyring so an operator can retain old verification keys
+during rotation while issuing new cursors with the active key.
+
+The associated tests prove that timestamp and record-ID edits fail signature
+verification, that collection/filter/tenant/principal scope is enforced, and
+that a token signed by a retired key fails after that key is removed. The
+prototype requires at least 256-bit key material and uses only the Python
+standard library. It is research-only and is not imported by production
+request handling.
+
+Production adoption still needs an explicit key provisioning/rotation policy,
+token expiry policy, and deployment threat-model review. HMAC authenticates
+the cursor payload; it does not authorize access to records. Existing SQL
+workspace, principal, and resource-visibility predicates remain mandatory.
