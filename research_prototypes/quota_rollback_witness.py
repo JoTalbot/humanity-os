@@ -40,7 +40,13 @@ def _validate(record: DurableAnchor | WitnessRecord) -> None:
         or not record.receipt_id
     ):
         raise ValueError("invalid checkpoint witness record")
-    if record.sequence == 0 and (record.revision != 0 or record.receipt_id != "genesis"):
+    if record.sequence == 0 and (
+        record.revision != 0
+        or record.digest != "0" * 64
+        or record.receipt_id != "genesis"
+    ):
+        raise ValueError("invalid genesis checkpoint witness record")
+    if record.sequence > 0 and record.receipt_id == "genesis":
         raise ValueError("invalid genesis checkpoint witness record")
 
 
