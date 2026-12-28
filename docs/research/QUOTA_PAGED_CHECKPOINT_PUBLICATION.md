@@ -1,0 +1,100 @@
+# Paged checkpoint publication: crash boundaries and trust ordering
+
+## Research question
+
+How should a paged event replay publish a checkpoint without allowing a cursor,
+semantic snapshot, or external trust anchor to get ahead of the evidence that
+was durably validated?
+
+## Prototype
+
+`research_prototypes/quota_checkpoint_publication.py` is a pure recovery
+planner for three durable boundaries:
+
+1. Verify a page against one stable local SQLite read snapshot.
+2. Persist the semantic checkpoint and pagination cursor together.
+3. Persist an operation-bound prepare intent, then compare-and-swap the
+   external trust anchor.
+
+The trusted anchor binds sequence, event-chain digest, semantic-state digest,
+and a domain-separated metadata digest of the exact pagination cursor and
+source snapshot identifier. The durable prepare intent carries those exact
+metadata values and must match the anchor digest on both CAS retry and recovery. A page cursor is part of
+the local checkpoint record, not an independent progress marker. The planner refuses to publish if the cursor and
+checkpoint were not committed atomically, if the page was not validated, or
+if the candidate does not extend the exact trusted anchor prefix.
+
+## Crash matrix
+
+| Crash boundary | Durable local state | External anchor | Recovery |
+| --- | --- | --- | --- |
+| During page verification | Previous checkpoint/cursor only | Previous anchor | Re-read and verify the page; no cursor advance |
+| After page verification, before local transaction | Previous checkpoint/cursor only | Previous anchor | Re-run page verification; verified in-memory work is not durable evidence |
+| During checkpoint/cursor transaction | Either both old or both new | Previous anchor | SQLite transaction decides; never accept a split cursor/checkpoint pair |
+| After checkpoint persistence, before prepare intent | New validated checkpoint and cursor | Previous anchor | Persist an operation-bound prepare intent after rechecking prefix |
+| After prepare intent, before anchor CAS | Checkpoint and intent durable | Previous anchor | Retry CAS with the same operation ID and expected anchor |
+| Anchor CAS committed, response lost | Checkpoint and intent durable | Target anchor + receipt | Verify exact target and receipt; complete idempotently |
+| Anchor advanced but local checkpoint absent/rolled back | Missing or stale local checkpoint | Target anchor | Fail closed; restore/replay from a trusted source |
+| Anchor advanced but local semantic digest differs | Conflicting local state | Target anchor | Fail closed; do not rewrite or silently repair the trusted tuple |
+
+## Invariants
+
+- A cursor never advances unless the page's chain and semantic state are
+  validated and the resulting checkpoint is committed in the same local
+  transaction.
+- The local candidate binds its source snapshot identifier, prefix position,
+  terminal sequence, chain digest, semantic digest, and cursor.
+- The external anchor is not advanced until the candidate and operation intent
+  are durable.
+- The anchor CAS compares the full expected tuple and revision; retries reuse
+  the same operation ID and target. The durable intent binds the target cursor
+  and source snapshot ID, so recovery rejects cursor/snapshot substitution even
+  when sequence and content digests still match.
+- A finalized anchor is accepted only with a matching operation receipt and
+  exact local checkpoint tuple.
+- An anchor ahead of the durable local checkpoint, a forked prefix, missing
+  receipt, or semantic digest mismatch fails closed.
+- A page replay or retry must be idempotent; duplicate delivery cannot advance
+  the cursor twice or change the semantic result.
+
+## Adapter obligations and limits
+
+This planner does not verify event pages, authenticate the external anchor,
+perform SQLite transactions, or prove that `snapshot_id` is stable. A real
+adapter must:
+
+- open one consistent SQLite read snapshot and stream/verify the event chain
+  and semantic projection from that snapshot;
+- commit checkpoint tuple and cursor in one transaction, with the configured
+  SQLite durability mode;
+- persist the prepare intent before external publication;
+- perform anchor CAS and its idempotency receipt atomically in the anchor's
+  own trust domain;
+- read the durable anchor receipt from that authority, not from local state;
+- test process termination, OS crash, WAL recovery, backup rollback, duplicate
+  pages, and authority failover on the supported storage stack.
+
+The boolean evidence fields in the pure model represent adapter assertions;
+they are not cryptographic proofs. This remains research-only and does not
+change runtime quota admission, persistence, or deployment behavior.
+
+
+## Recovery classification refinements
+
+- Structural validation checks that a prefix digest is well-formed, but a well-formed digest that disagrees with the trusted anchor is a state conflict. Return the explicit fail-closed prefix-conflict action rather than raising an input-shape exception; recovery tooling must preserve the distinction between malformed input and a validly encoded fork.
+- When no publication intent exists, check cursor/checkpoint atomic persistence before page-validation status. If persistence was split, recovery cannot safely assume which progress marker advanced and must fail closed; only an atomically persisted but unvalidated candidate may be discarded and replayed.
+
+
+## Cursor and snapshot substitution finding
+
+A checkpoint can retain the expected sequence, chain digest, and semantic
+state digest while its persisted cursor or source snapshot identifier is
+replaced. If recovery compares only the content tuple, it can accept the
+checkpoint and publish an anchor while resuming from a cursor that skips or
+repeats source events, or from a different read snapshot. The operation-bound prepare intent therefore records the exact target cursor
+and snapshot ID, while the externally protected anchor stores a domain-separated
+SHA-256 digest over their length-prefixed UTF-8 encodings. Both pre-CAS retry
+and post-CAS completion require the candidate metadata to match the intent and
+the trusted anchor digest. This prevents a local attacker from replacing both
+the candidate cursor and its local intent without also changing the external
+trust anchor. The adapter must use the same canonical digest construction.
