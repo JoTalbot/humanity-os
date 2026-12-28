@@ -134,42 +134,114 @@ def test_cli_helper_rejects_a_malformed_gate():
               '--reviewer', 'agent-4', '--gates', 'ci'])
 
 
-def test_a_fail_record_does_not_open_the_gate():
-    """A digest-valid FAIL record is a record, not an approval.
-
-    The gate looks at the newest record for the head.  A FAIL record must
-    keep the pull request out of main even though its digest is valid.
-    """
+def test_formal_review_requires_authenticated_non_author_approval(monkeypatch):
+    """A self-authored marker/comment is never an independent approval."""
     from ops.review import review_gate
 
-    head = 'a7cf3f8ca2d035dbfcb515e9275b831beaf36f05'
-    failed = build_record(2792, head, 'FAIL', 'agent-4', 'agent',
-                          {'ci': 'FAIL'})
-    passed = build_record(2792, head, 'PASS', 'agent-4', 'agent',
-                          {'ci': 'PASS'})
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+    reviews = [{
+        'state': 'APPROVED', 'commit_id': SHA,
+        'user': {'login': 'independent-reviewer'},
+        'submitted_at': '2026-12-28T04:00:00Z',
+    }]
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: reviews)
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'PASS', detail
+    assert 'independent-reviewer' in detail
 
-    pr = {'number': 2792, 'head': {'sha': head}}
 
-    original = review_gate.existing_records
-    try:
-        # only a FAIL record exists -> the gate must refuse
-        review_gate.existing_records = lambda pr, sha: parse_records(failed)
-        status, detail = review_gate.gate_formal_review(pr, head, attempts=1)
-        assert status == 'FAIL', detail
-        assert 'not PASS' in detail
+def test_formal_review_rejects_comment_marker_even_if_it_claims_pass(monkeypatch):
+    from ops.review import review_gate
 
-        # a later FAIL supersedes an earlier PASS
-        review_gate.existing_records = lambda pr, sha: parse_records(
-            passed + '\n' + failed)
-        status, detail = review_gate.gate_formal_review(pr, head, attempts=1)
-        assert status == 'FAIL', detail
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+    reviews = [{
+        'state': 'COMMENTED', 'commit_id': SHA,
+        'user': {'login': 'pr-author'},
+        'body': _record(verdict='PASS'),
+        'submitted_at': '2026-12-28T04:00:00Z',
+    }]
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: reviews)
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL'
+    assert 'no non-author GitHub APPROVED' in detail
 
-        # only a PASS record -> the gate opens
-        review_gate.existing_records = lambda pr, sha: parse_records(passed)
-        status, detail = review_gate.gate_formal_review(pr, head, attempts=1)
-        assert status == 'PASS', detail
-    finally:
-        review_gate.existing_records = original
+
+def test_formal_review_rejects_author_and_stale_head_approvals(monkeypatch):
+    from ops.review import review_gate
+
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+    reviews = [
+        {'state': 'APPROVED', 'commit_id': SHA,
+         'user': {'login': 'pr-author'}, 'submitted_at': '2026-12-28T04:00:00Z'},
+        {'state': 'APPROVED', 'commit_id': OTHER_SHA,
+         'user': {'login': 'independent-reviewer'},
+         'submitted_at': '2026-12-28T04:01:00Z'},
+    ]
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: reviews)
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL', detail
+
+
+def test_latest_non_approval_supersedes_same_reviewers_approval(monkeypatch):
+    from ops.review import review_gate
+
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+    reviews = [
+        {'state': 'APPROVED', 'commit_id': SHA,
+         'user': {'login': 'independent-reviewer'},
+         'submitted_at': '2026-12-28T04:00:00Z'},
+        {'state': 'CHANGES_REQUESTED', 'commit_id': SHA,
+         'user': {'login': 'independent-reviewer'},
+         'submitted_at': '2026-12-28T04:01:00Z'},
+    ]
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: reviews)
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL', detail
+
+
+def test_existing_records_uses_github_timeline_order_for_equal_seconds(monkeypatch):
+    from ops.review import review_gate
+
+    generated = '2026-12-28T04:00:00Z'
+    earlier_comment = _record(verdict='FAIL', generated=generated)
+    later_review = _record(verdict='PASS', generated=generated)
+
+    def fake_gh_json(path):
+        if '/reviews?' in path:
+            return [{'id': 20, 'submitted_at': '2026-12-28T04:00:02Z',
+                     'body': later_review}]
+        return [{'id': 19, 'created_at': '2026-12-28T04:00:01Z',
+                 'body': earlier_comment}]
+
+    monkeypatch.setattr(review_gate, 'gh_json', fake_gh_json)
+    records = review_gate.existing_records(2792, SHA)
+    assert latest_record(records, 2792, SHA)['verdict'] == 'PASS'
+
+
+def test_ruff_parser_fails_closed_on_execution_and_json_errors():
+    from ops.review.review_gate import parse_ruff_findings
+
+    assert parse_ruff_findings('', 2, '/tmp/work') is None
+    assert parse_ruff_findings('not-json', 0, '/tmp/work') is None
+    assert parse_ruff_findings('{}', 0, '/tmp/work') is None
+
+
+def test_ruff_parser_accepts_findings_and_normalizes_relative_paths():
+    import json
+
+    from ops.review.review_gate import parse_ruff_findings
+
+    relative = [{'filename': 'pkg/a.py', 'code': 'F401',
+                 'message': 'unused import'}]
+    absolute = [{'filename': '/tmp/work/pkg/a.py', 'code': 'F401',
+                 'message': 'unused import'}]
+    expected = {('pkg/a.py', 'F401', 'unused import')}
+    assert parse_ruff_findings(json.dumps(relative), 1, '/tmp/work') == expected
+    assert parse_ruff_findings(json.dumps(absolute), 1, '/tmp/work') == expected
 
 
 def test_lint_gate_scans_the_whole_repository_and_compares_full_paths():
