@@ -894,3 +894,26 @@ regressions cover malformed revision values, mismatched receipt identity, and
 a caller retry after the registry commit has already succeeded but its
 response was lost. These checks constrain the model's input boundary; they do
 not authenticate the receipt or prove that a remote witness actually issued it.
+
+
+### Registry restore with a missing transition journal
+
+The executable probe now pins the difficult restore case separately from an
+ordinary coordinator restart. The external witness retains a committed
+transition receipt and its advanced head, while a newly restored registry has
+only the older active epoch/configuration and has lost both PREPARED and
+COMMITTED records. In that state, `recover(transition_id)` deliberately
+returns no result: the registry must not infer authority to activate solely
+from an otherwise well-formed witness receipt when its own durable intent and
+certificate binding are absent. It also cannot roll the witness back; a new
+transition prepared from the stale predecessor is rejected by witness CAS.
+
+This is a fail-closed availability gap, not a complete restore protocol. A
+production registry needs an independently recoverable, authenticated source
+for the missing transition intent (for example, a durable certificate/intent
+archive bound to the witness receipt and authority membership epoch), plus a
+reconciliation procedure that validates that evidence before reconstructing
+PREPARED state. Blindly importing every witness receipt would turn the
+witness's receipt ledger into an unauthenticated command queue. The regression
+models the safe refusal and stale-predecessor rejection; it does not implement
+or prove the proposed reconstruction mechanism.
