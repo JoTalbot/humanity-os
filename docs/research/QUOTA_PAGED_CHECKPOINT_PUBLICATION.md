@@ -134,3 +134,28 @@ revision and receipt are re-established from an independent witness. This
 probe does not implement that witness or prove any candidate mechanism; it
 pins the impossibility boundary so deployments do not overstate a
 rollbackable external database as anti-rollback protection.
+
+
+## Independent monotonic-witness prototype
+
+The two-store negative control above establishes an impossibility boundary:
+if disaster recovery restores both the application database and the supposed
+external authority to mutually consistent older snapshots, their pair cannot
+reconstruct the lost later revision. The follow-up prototype
+`research_prototypes/quota_rollback_witness.py` models the minimum additional
+comparison needed when a third witness is retained outside both backup sets.
+
+The witness binds the accepted sequence, authority revision, chain digest, and
+operation receipt ID. Recovery accepts only an exact tuple match. An authority
+behind the witness is classified as `fail_closed_anchor_rollback`; an authority
+ahead of it is `fail_closed_unwitnessed_advance`; same-revision tuple changes
+are `fail_closed_anchor_fork`. The prototype rejects malformed values,
+including bool-as-int and noncanonical genesis records.
+
+This is a classification model, not an implementation of a trusted witness.
+It does not prove that the witness is authentic, durable, append-only, or
+available. Production must specify witness write authorization, atomic
+monotonic compare-and-advance, receipt retention, quorum/failover semantics,
+backup exclusion, and recovery after witness loss. If the witness can be
+restored or rewritten by the same authority as the two databases, the
+three-store model merely moves the rollback problem one level outward.
