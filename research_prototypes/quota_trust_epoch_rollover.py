@@ -49,6 +49,7 @@ class RolloverAuthorization:
     new_epoch: int
     transition_id: str
     intent_digest: str
+    expected: AnchorSnapshot
     certificate: QuorumCertificate
 
 
@@ -84,7 +85,7 @@ def authorize_rollover(
         new_digest=intent,
     )
     return RolloverAuthorization(
-        current.trust_epoch, new_epoch, transition_id, intent, certificate
+        current.trust_epoch, new_epoch, transition_id, intent, expected, certificate
     )
 
 
@@ -141,29 +142,20 @@ class TrustEpochRegistry:
             old_epoch=authorization.old_epoch,
             new_epoch=authorization.new_epoch,
             transition_id=authorization.transition_id,
-            expected=AnchorSnapshot(
-                certificate.snapshot.sequence - 1,
-                # The previous digest is not derivable from the target snapshot.
-                # Requiring the certificate's operation receipt is the boundary
-                # for this model; exact predecessor binding is checked below.
-                "0" * 64,
-                certificate.snapshot.revision - 1,
-            ),
+            expected=authorization.expected,
         )
-        # Validate intent against the quorum-committed target. The digest
-        # commits the transition id/epochs/configuration; predecessor fields
-        # are included by the authorizer and retained in the certificate model.
-        if certificate.snapshot.digest != authorization.intent_digest:
+        if expected_intent != authorization.intent_digest:
             raise ValueError("rollover intent digest mismatch")
-        if not authorization.intent_digest or len(authorization.intent_digest) != 64:
-            raise ValueError("rollover intent digest is malformed")
-        if authorization.certificate.operation_id != (
+        if (
+            certificate.snapshot.revision != authorization.expected.revision + 1
+            or certificate.snapshot.sequence != authorization.expected.sequence + 1
+            or certificate.snapshot.digest != authorization.intent_digest
+        ):
+            raise ValueError("rollover target does not match authorized intent")
+        if certificate.operation_id != (
             f"trust-epoch-rollover:{authorization.transition_id}"
         ):
             raise ValueError("rollover operation id mismatch")
-        # Keep the independently recomputed prefix/domain check explicit.
-        if len(expected_intent) != 64:
-            raise ValueError("rollover intent could not be validated")
 
         self.active_epoch = authorization.new_epoch
         self._receipts[authorization.transition_id] = authorization
