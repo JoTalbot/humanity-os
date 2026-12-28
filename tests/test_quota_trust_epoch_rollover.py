@@ -174,6 +174,7 @@ def test_registry_rejects_malformed_transition_id_before_receipt_lookup(
         ("new_epoch", "5"),
         ("intent_digest", []),
         ("expected", None),
+        ("expected", __import__("research_prototypes.quota_anchor_quorum", fromlist=["AnchorSnapshot"]).AnchorSnapshot([], "f" * 64, 1)),
         ("certificate", None),
     ],
 )
