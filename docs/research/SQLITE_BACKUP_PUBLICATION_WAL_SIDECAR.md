@@ -69,7 +69,6 @@ replacement safe.
 
 ## Decision
 
-Keep the atomic-publication prototype research-only. Do not adopt main-file
-replacement as a complete SQLite publication protocol until sidecar ownership,
-reader quiescence, generation identity, and crash recovery are specified and
-tested.
+Decision: close
+
+This is a duplicate of `SQLITE_RESTORE_WAL_SIDECARS`: both probes reproduce stale WAL replay after replacing only the main database file while old destination sidecars remain. The fresh-reader observation adds useful characterization but no new production contract or distinct adoption path. Keep the prototype research-only; do not adopt main-file replacement as a complete SQLite publication protocol until sidecar ownership, reader quiescence, generation identity, and crash recovery are specified and tested.
