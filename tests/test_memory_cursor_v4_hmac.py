@@ -99,3 +99,23 @@ def test_signing_key_must_have_at_least_256_bits() -> None:
             key_id="weak",
             signing_key=b"short",
         )
+
+@pytest.mark.parametrize(
+    ("scope", "value"),
+    [
+        ("collection", "memories"),
+        ("status", "approved"),
+        ("workspace_id", "workspace-2"),
+        ("principal_id", "principal-2"),
+    ],
+)
+def test_valid_signature_is_rejected_for_different_request_scope(
+    scope: str, value: str
+) -> None:
+    with pytest.raises(ValueError, match="invalid cursor"):
+        _decode(_cursor(), **{scope: value})
+
+
+def test_new_key_can_issue_and_verify_rotated_cursor() -> None:
+    token = _cursor(key_id="key-b", key=KEY_B)
+    assert _decode(token)["kid"] == "key-b"
