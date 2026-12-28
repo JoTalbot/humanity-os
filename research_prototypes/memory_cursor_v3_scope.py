@@ -4,7 +4,6 @@ This module is deliberately not imported by application code. It demonstrates
 a deterministic query-scope digest and fail-closed cursor validation without
 changing the production cursor format.
 """
-
 from __future__ import annotations
 
 import base64
