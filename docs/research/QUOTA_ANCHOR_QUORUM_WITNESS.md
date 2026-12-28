@@ -370,3 +370,15 @@ bind it together with trust epoch and configuration digest into signed
 acknowledgement bytes. A caller-controlled authority string or unsigned field
 can still be forged; this model does not implement signatures, key custody,
 epoch rotation, or Byzantine protection.
+
+
+## Mandatory authority identity on model records
+
+The authority-domain identifier is mandatory not only when constructing a
+quorum cluster, but also when constructing individual witness acknowledgements
+and quorum certificates. The dataclasses deliberately provide no empty-string
+default: a record must state its domain at the construction boundary, and the
+verifier independently checks that the certificate and every acknowledgement
+match the receiving authority. This is structural domain separation only; it
+does not authenticate a caller-supplied identifier or turn model acknowledgements
+into signatures.
