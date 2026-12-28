@@ -641,3 +641,43 @@ def test_external_checkpoint_gate_holds_quorum_lock_through_activation_commit(
     assert outcomes == [("activated", 5)]
     assert registry.active_epoch == 5
     assert competing_advance_done.is_set()
+
+
+
+def test_recovery_registry_trust_and_epoch_state_are_read_only():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    registry = _registry(authority)
+    protected = {
+        "source_authority_id": "attacker-cluster",
+        "source_configuration_digest": "f" * 64,
+        "recovery_authority_id": "attacker-recovery",
+        "recovery_configuration_digest": "e" * 64,
+        "active_epoch": 99,
+        "new_configuration_digest": "d" * 64,
+    }
+    before = {
+        "source_authority_id": registry.source_authority_id,
+        "source_configuration_digest": registry.source_configuration_digest,
+        "recovery_authority_id": registry.recovery_authority_id,
+        "recovery_configuration_digest": registry.recovery_configuration_digest,
+        "active_epoch": registry.active_epoch,
+        "new_configuration_digest": registry.new_configuration_digest,
+    }
+
+    for attribute, value in protected.items():
+        with pytest.raises(AttributeError):
+            setattr(registry, attribute, value)
+
+    assert {
+        "source_authority_id": registry.source_authority_id,
+        "source_configuration_digest": registry.source_configuration_digest,
+        "recovery_authority_id": registry.recovery_authority_id,
+        "recovery_configuration_digest": registry.recovery_configuration_digest,
+        "active_epoch": registry.active_epoch,
+        "new_configuration_digest": registry.new_configuration_digest,
+    } == before
+
+    assert registry.activate(certificate, authority) == 5
+    assert registry.active_epoch == 5
+    assert registry.new_configuration_digest == NEW_CONFIG
