@@ -69,6 +69,10 @@ def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
         raise ValueError("invalid anchor revision")
     if snapshot.sequence == 0 and snapshot.revision != 0:
         raise ValueError("genesis anchor revision mismatch")
+    if snapshot.sequence > 0 and (
+        snapshot.revision == 0 or snapshot.revision > snapshot.sequence
+    ):
+        raise ValueError("anchor sequence/revision mismatch")
 
 
 def _validate_available_witnesses(
@@ -247,6 +251,15 @@ class QuorumAnchor:
         try:
             _validate_snapshot(certificate.snapshot)
         except (TypeError, ValueError):
+            return False
+
+        if (
+            certificate.snapshot.revision == 0
+            and certificate.operation_id is not None
+        ) or (
+            certificate.snapshot.revision > 0
+            and certificate.operation_id is None
+        ):
             return False
 
         expected_operation_id = certificate.operation_id or ""
