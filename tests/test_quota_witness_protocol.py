@@ -465,6 +465,28 @@ def test_model_does_not_authenticate_a_forged_receipt_without_adapter_proof():
 
 
 
+def test_ledger_constructor_rejects_incomplete_operation_history():
+    ledger = _two_operation_ledger_with_increasing_epochs()
+    operations = dict(ledger.operations)
+    del operations["op-1"]
+
+    with pytest.raises(ValueError, match="invalid witness operation history"):
+        WitnessLedger(
+            current=ledger.current,
+            fencing_epoch=ledger.fencing_epoch,
+            operations=operations,
+        )
+
+
+def test_ledger_constructor_rejects_malformed_operation_registry():
+    with pytest.raises(ValueError, match="invalid witness operation registry"):
+        WitnessLedger(
+            current=_GENESIS,
+            fencing_epoch=7,
+            operations={"": (_GENESIS, _TARGET, "receipt-1", 7)},
+        )
+
+
 def test_receipt_id_cannot_be_reused_for_a_second_revision():
     ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
     first = _operation()
