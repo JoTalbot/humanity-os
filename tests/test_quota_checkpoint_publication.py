@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from research_prototypes.quota_checkpoint_publication import (
@@ -42,29 +44,19 @@ def test_valid_durable_page_requires_prepare_before_anchor_publication():
 
 
 def test_unvalidated_page_is_discarded_before_intent():
-    candidate = PageCheckpoint(**{**CANDIDATE.__dict__, "page_validated": False})
+    candidate = replace(CANDIDATE, page_validated=False)
     plan = plan_checkpoint_publication(anchor=GENESIS, candidate=candidate, pending=None)
     assert plan.action == "discard_candidate"
 
 
 def test_cursor_and_checkpoint_must_be_persisted_atomically():
-    candidate = PageCheckpoint(
-        sequence=10, chain_digest="a" * 64, semantic_digest="b" * 64,
-        cursor="cursor-10", snapshot_id="sqlite-snapshot-1",
-        prefix_sequence=0, prefix_digest=ZERO,
-        page_validated=True, persisted_atomically=False,
-    )
+    candidate = replace(CANDIDATE, persisted_atomically=False)
     plan = plan_checkpoint_publication(anchor=GENESIS, candidate=candidate, pending=None)
     assert plan.action == "fail_closed_partial_persist"
 
 
 def test_candidate_must_extend_the_trusted_prefix():
-    candidate = PageCheckpoint(
-        sequence=10, chain_digest="a" * 64, semantic_digest="b" * 64,
-        cursor="cursor-10", snapshot_id="sqlite-snapshot-1",
-        prefix_sequence=0, prefix_digest="f" * 64,
-        page_validated=True, persisted_atomically=True,
-    )
+    candidate = replace(CANDIDATE, prefix_digest="f" * 64)
     plan = plan_checkpoint_publication(anchor=GENESIS, candidate=candidate, pending=None)
     assert plan.action == "fail_closed_prefix_conflict"
 
@@ -82,12 +74,7 @@ def test_intent_cannot_publish_without_durable_checkpoint():
 
 
 def test_intent_cannot_publish_unvalidated_page():
-    candidate = PageCheckpoint(
-        sequence=10, chain_digest="a" * 64, semantic_digest="b" * 64,
-        cursor="cursor-10", snapshot_id="sqlite-snapshot-1",
-        prefix_sequence=0, prefix_digest=ZERO,
-        page_validated=False, persisted_atomically=True,
-    )
+    candidate = replace(CANDIDATE, page_validated=False)
     plan = plan_checkpoint_publication(anchor=GENESIS, candidate=candidate, pending=INTENT)
     assert plan.action == "fail_closed_unvalidated_page"
 
