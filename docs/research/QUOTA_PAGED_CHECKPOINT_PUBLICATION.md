@@ -320,7 +320,7 @@ transitions leave both the current tuple and operation registry unchanged.
 | --- | --- | --- |
 | Valid next transition | `witness_advanced` | Advance once and retain operation fingerprint |
 | Exact retry with same operation, target, receipt, and epoch | `witness_already_committed` | No second advance |
-| Same operation ID with altered target/receipt/epoch | `fail_closed_operation_id_conflict` | No mutation |
+| Same operation ID with altered predecessor/target/receipt/epoch | `fail_closed_operation_id_conflict` | No mutation |
 | Retry while quorum is unavailable | `witness_quorum_unavailable` | No acknowledgement or mutation |
 | Retry with an unauthenticated receipt assertion | `fail_closed_unauthenticated_receipt` | No acknowledgement or mutation |
 | Old fencing epoch | `fail_closed_stale_fencing_epoch` | No mutation |
