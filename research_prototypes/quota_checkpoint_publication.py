@@ -6,6 +6,7 @@ boundaries and pass evidence from one consistent local snapshot.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 
@@ -19,6 +20,7 @@ class Anchor:
     chain_digest: str
     semantic_digest: str
     revision: int
+    metadata_digest: str = _ZERO
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +57,20 @@ def _digest(value: object) -> bool:
     return isinstance(value, str) and _HEX.fullmatch(value) is not None
 
 
+def checkpoint_metadata_digest(cursor: str, snapshot_id: str) -> str:
+    """Return a domain-separated digest binding the exact cursor and snapshot."""
+    cursor_bytes = cursor.encode("utf-8")
+    snapshot_bytes = snapshot_id.encode("utf-8")
+    payload = (
+        b"humanity-os/quota-checkpoint-metadata/v1\\0"
+        + len(cursor_bytes).to_bytes(8, "big")
+        + cursor_bytes
+        + len(snapshot_bytes).to_bytes(8, "big")
+        + snapshot_bytes
+    )
+    return hashlib.sha256(payload).hexdigest()
+
+
 def _valid_anchor(value: object) -> bool:
     return (
         isinstance(value, Anchor)
@@ -62,6 +78,7 @@ def _valid_anchor(value: object) -> bool:
         and value.sequence >= 0
         and _digest(value.chain_digest)
         and _digest(value.semantic_digest)
+        and _digest(value.metadata_digest)
         and type(value.revision) is int
         and value.revision >= 0
         and (
@@ -165,6 +182,8 @@ def plan_checkpoint_publication(
         and anchor.chain_digest == pending.target_chain_digest
         and anchor.semantic_digest == pending.target_semantic_digest
         and anchor.revision == pending.expected.revision + 1
+        and anchor.metadata_digest
+        == checkpoint_metadata_digest(pending.target_cursor, pending.target_snapshot_id)
     )
     if target_is_anchor:
         if (
