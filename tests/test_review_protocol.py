@@ -260,3 +260,24 @@ def test_lint_gate_scans_the_whole_repository_and_compares_full_paths():
     assert "'--output-format=json', '.'" in source, 'lint gate must scan the whole repo'
     assert 'os.path.relpath' in source, 'findings must be compared by full path'
     assert 'os.path.basename' not in source, 'basename matching is not allowed'
+
+
+@pytest.mark.parametrize(
+    ('pr', 'expected'),
+    [
+        ({'mergeable': True}, 'PASS'),
+        ({'mergeable': False}, 'FAIL'),
+        ({'mergeable': None}, 'PENDING'),
+        ({'mergeable': 'MERGEABLE'}, 'PASS'),
+        ({'mergeable': 'CONFLICTING'}, 'FAIL'),
+        ({'mergeable': True, 'mergeStateStatus': 'DIRTY'}, 'FAIL'),
+        ({'mergeable': True, 'mergeStateStatus': 'BLOCKED'}, 'FAIL'),
+        ({'mergeable': True, 'mergeStateStatus': 'UNKNOWN'}, 'PENDING'),
+        ({'mergeable': 'unexpected'}, 'PENDING'),
+    ],
+)
+def test_mergeability_gate_handles_rest_booleans_and_fails_closed(pr, expected):
+    from ops.review.review_gate import gate_mergeable
+
+    status, _detail = gate_mergeable(pr)
+    assert status == expected
