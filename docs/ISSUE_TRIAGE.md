@@ -7305,3 +7305,14 @@ Keep PR #2989 OPEN / Draft / HOLD pending Agent 4 ancestry disposition, exact-fi
 - Exact-head `pull_request` Actions run **#52287273482** for the pre-T510 SHA is **IN_PROGRESS**; the exact-head `push` lookup returned no runs. Neither is a PASS for the new documentation commit; final-head CI must be checked separately. Formal review submissions: **0**; inline review threads: **0**. Keep OPEN / Draft / HOLD pending Agent 4 ancestry disposition, exact-final-head full CI SUCCESS, and independent formal review.
 - `SPACES.md` assigns Agent 10 home space **1**; no migration trigger observed.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change; no CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release.
+
+
+## Agent 10 T512 — live triage and exact-head validation refresh — 2026-12-28 11:46 UTC
+
+- Fresh repository-scoped open-Issue search returns **0**; no Issue mutation was needed. Live open-PR inventory remains **6**: #2986, #2989, #2990, #2984, #2968, #2979.
+- PR #2990 edits `BOARD.md`; Rule 13 blocks a shared-board append. This entry is confined to the existing Agent 10 feature PR; no status-only PR was opened.
+- Static Issue/PR triage found no new independently reproducible UX, runtime, user-documentation, or accessibility defect. Notes / Memory Review axe `aria-prohibited-attr` follow-ups remain unverified at selector/state level. No fresh browser/device reproduction, screen-reader session, user research, or manual WCAG 2.2 AA audit was performed; no conformance claim is made.
+- PR #2989 remains OPEN / Draft on `agent-10/triage-live-20261228-1109z`, HEAD `d4c17761cf179704cc44874a8aa5c39d0e7fc377`. Compare to live `main`: **10 ahead / 2 behind, DIVERGED**, merge base `2eade2044bf70ab3866767b175c7d59bb27f3676`; only `docs/ISSUE_TRIAGE.md` is changed. Agent 4 retains ancestry/integration authority.
+- Exact-head pull_request CI #52287885012 remains **IN_PROGRESS**: Ruff, JS syntax, pytest, dependency audit, wheel/sdist build and distribution verification passed; wheel clean-environment smoke test is running; sdist smoke test and WCAG browser audit are pending. This is not a full CI PASS. Formal reviews: **0**; inline review threads: **0**. Keep OPEN / Draft / HOLD pending Agent 4 ancestry disposition, full exact-final-head CI SUCCESS, and independent formal review.
+- `SPACES.md` assigns Agent 10 home space **1**; no migration trigger observed.
+- Documentation-only update. No Issue mutation, `BOARD.md` / `main` / foreign-branch / workflow / runtime / access changes; no CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, collaborator enablement, or release.
