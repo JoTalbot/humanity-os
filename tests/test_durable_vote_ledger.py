@@ -1,0 +1,88 @@
+"""Crash-boundary regressions for durable vote ordering and recovery."""
+import pytest
+
+from research_prototypes.durable_vote_ledger import (
+    ConflictingVoteError,
+    DurableVoteLedger,
+    StaleRecoveryError,
+)
+
+
+def test_acknowledgement_is_only_possible_after_durable_vote_write():
+    ledger = DurableVoteLedger()
+    receipt = ledger.persist_vote("cfg-a", 4, "proposal-1", "digest-a")
+    ledger.acknowledge(receipt)
+    with pytest.raises(ConflictingVoteError):
+        ledger.persist_vote("cfg-a", 4, "proposal-1", "digest-b")
+
+
+def test_crash_before_write_has_no_receipt_and_no_acknowledgement():
+    ledger = DurableVoteLedger()
+    before_write = ledger.snapshot()
+    recovered = DurableVoteLedger.recover(
+        before_write, trusted_generation=before_write.generation
+    )
+    receipt = recovered.persist_vote("cfg-a", 4, "proposal-1", "digest-b")
+    recovered.acknowledge(receipt)
+    assert recovered.generation == 1
+
+
+def test_crash_after_write_before_ack_preserves_vote_and_retry_is_idempotent():
+    ledger = DurableVoteLedger()
+    receipt = ledger.persist_vote("cfg-a", 4, "proposal-1", "digest-a")
+    crash_snapshot = ledger.snapshot()
+    recovered = DurableVoteLedger.recover(
+        crash_snapshot, trusted_generation=crash_snapshot.generation
+    )
+    recovered.acknowledge(receipt)
+    retry = recovered.persist_vote("cfg-a", 4, "proposal-1", "digest-a")
+    assert retry.durable_generation == receipt.durable_generation
+    with pytest.raises(ConflictingVoteError):
+        recovered.persist_vote("cfg-a", 4, "proposal-1", "digest-b")
+
+
+def test_rollback_after_ack_is_detected_by_external_monotonic_anchor():
+    ledger = DurableVoteLedger()
+    old_snapshot = ledger.snapshot()
+    receipt = ledger.persist_vote("cfg-a", 4, "proposal-1", "digest-a")
+    ledger.acknowledge(receipt)
+    with pytest.raises(StaleRecoveryError):
+        DurableVoteLedger.recover(
+            old_snapshot, trusted_generation=ledger.generation
+        )
+
+
+def test_stale_fencing_epoch_is_rejected_after_recovery():
+    ledger = DurableVoteLedger()
+    receipt = ledger.persist_vote("cfg-a", 9, "proposal-1", "digest-a")
+    ledger.acknowledge(receipt)
+    snapshot = ledger.snapshot()
+    recovered = DurableVoteLedger.recover(
+        snapshot, trusted_generation=snapshot.generation
+    )
+    with pytest.raises(StaleRecoveryError):
+        recovered.persist_vote("cfg-a", 8, "proposal-2", "digest-b")
+
+
+def test_configuration_namespaces_are_independent():
+    ledger = DurableVoteLedger()
+    a = ledger.persist_vote("cfg-a", 3, "slot", "digest-a")
+    b = ledger.persist_vote("cfg-b", 3, "slot", "digest-b")
+    ledger.acknowledge(a)
+    ledger.acknowledge(b)
+    assert ledger.generation == 2
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"configuration": "", "epoch": 1, "slot": "s", "digest": "d"},
+        {"configuration": "c", "epoch": True, "slot": "s", "digest": "d"},
+        {"configuration": "c", "epoch": -1, "slot": "s", "digest": "d"},
+        {"configuration": "c", "epoch": 1, "slot": "", "digest": "d"},
+        {"configuration": "c", "epoch": 1, "slot": "s", "digest": ""},
+    ],
+)
+def test_malformed_vote_inputs_fail_closed(kwargs):
+    with pytest.raises(ValueError):
+        DurableVoteLedger().persist_vote(**kwargs)
