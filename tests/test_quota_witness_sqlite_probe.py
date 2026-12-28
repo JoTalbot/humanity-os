@@ -1,0 +1,126 @@
+"""Crash/retry acceptance tests for the research-only SQLite witness probe."""
+import sqlite3
+
+import pytest
+
+from research_prototypes.quota_witness_sqlite_probe import (
+    advance,
+    initialize,
+    register_epoch,
+)
+
+
+def _open(path):
+    connection = sqlite3.connect(path)
+    initialize(connection)
+    return connection
+
+
+def test_epoch_registration_retry_after_lost_ack_is_idempotent(tmp_path):
+    path = tmp_path / "witness.sqlite"
+    connection = _open(path)
+    assert register_epoch(connection, "election-8", 8) == "fencing_epoch_registered"
+    connection.close()  # Simulate process restart after commit, before client ack.
+
+    restarted = _open(path)
+    assert register_epoch(restarted, "election-8", 8) == "epoch_already_registered"
+    assert restarted.execute(
+        "SELECT fencing_epoch FROM witness_state"
+    ).fetchone() == (8,)
+    assert register_epoch(
+        restarted, "election-8", 9
+    ) == "fail_closed_registration_id_conflict"
+    restarted.close()
+
+
+def test_uncommitted_epoch_registration_rolls_back_on_restart(tmp_path):
+    path = tmp_path / "witness.sqlite"
+    connection = _open(path)
+    connection.execute("BEGIN IMMEDIATE")
+    connection.execute(
+        "UPDATE witness_state SET fencing_epoch = 8 WHERE singleton = 1"
+    )
+    connection.execute(
+        "INSERT INTO epoch_registrations VALUES ('election-8', 8)"
+    )
+    connection.close()  # Closing with an open transaction discards both writes.
+
+    restarted = _open(path)
+    assert restarted.execute(
+        "SELECT fencing_epoch FROM witness_state"
+    ).fetchone() == (0,)
+    assert restarted.execute(
+        "SELECT COUNT(*) FROM epoch_registrations"
+    ).fetchone() == (0,)
+    restarted.close()
+
+
+def test_operation_retry_after_lost_ack_is_idempotent(tmp_path):
+    path = tmp_path / "witness.sqlite"
+    connection = _open(path)
+    assert register_epoch(connection, "election-8", 8) == "fencing_epoch_registered"
+    request = dict(
+        operation_id="publish-1",
+        expected_revision=0,
+        target_revision=1,
+        target_digest="a" * 64,
+        fencing_epoch=8,
+    )
+    assert advance(connection, **request) == "witness_advanced"
+    connection.close()  # Durable commit happened; response is treated as lost.
+
+    restarted = _open(path)
+    assert advance(restarted, **request) == "witness_already_committed"
+    assert restarted.execute(
+        "SELECT revision, digest, fencing_epoch FROM witness_state"
+    ).fetchone() == (1, "a" * 64, 8)
+    altered = {**request, "target_digest": "b" * 64}
+    assert advance(
+        restarted, **altered
+    ) == "fail_closed_operation_id_conflict"
+    restarted.close()
+
+
+def test_stale_leader_cannot_advance_after_epoch_commit(tmp_path):
+    connection = _open(tmp_path / "witness.sqlite")
+    assert register_epoch(connection, "election-8", 8) == "fencing_epoch_registered"
+    result = advance(
+        connection,
+        operation_id="old-leader-op",
+        expected_revision=0,
+        target_revision=1,
+        target_digest="a" * 64,
+        fencing_epoch=7,
+    )
+    assert result == "fail_closed_stale_or_unregistered_fencing_epoch"
+    assert connection.execute(
+        "SELECT revision FROM witness_state"
+    ).fetchone() == (0,)
+    connection.close()
+
+
+def test_operation_record_and_head_roll_back_together_on_transaction_failure(
+    tmp_path,
+):
+    connection = _open(tmp_path / "witness.sqlite")
+    assert register_epoch(connection, "election-8", 8) == "fencing_epoch_registered"
+    connection.execute(
+        "CREATE TRIGGER reject_operation BEFORE INSERT ON witness_operations "
+        "BEGIN SELECT RAISE(ABORT, 'injected storage failure'); END"
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="injected storage failure"):
+        advance(
+            connection,
+            operation_id="publish-1",
+            expected_revision=0,
+            target_revision=1,
+            target_digest="a" * 64,
+            fencing_epoch=8,
+        )
+    assert connection.execute(
+        "SELECT revision, digest FROM witness_state"
+    ).fetchone() == (0, "0" * 64)
+    assert connection.execute(
+        "SELECT COUNT(*) FROM witness_operations"
+    ).fetchone() == (0,)
+    connection.close()
