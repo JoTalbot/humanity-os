@@ -150,7 +150,9 @@ operation receipt ID. Recovery accepts only an exact tuple match. An authority
 behind the witness is classified as `fail_closed_anchor_rollback`; an authority
 ahead of it is `fail_closed_unwitnessed_advance`; same-revision tuple changes
 are `fail_closed_anchor_fork`. The prototype rejects malformed values,
-including bool-as-int and noncanonical genesis records.
+including bool-as-int, a genesis tuple with a nonzero digest/revision or a
+non-`genesis` receipt, and reuse of the reserved `genesis` receipt at a
+positive sequence.
 
 This is a classification model, not an implementation of a trusted witness.
 It does not prove that the witness is authentic, durable, append-only, or
