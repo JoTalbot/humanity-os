@@ -60,3 +60,22 @@ A production implementation still needs a reviewed single-writer startup
 protocol, controlled spool-directory ownership/permissions, explicit
 multi-worker orchestration, aggregate quotas, free-space monitoring, and
 operational recovery policy.
+
+
+## Child-entry replacement race probe
+
+The follow-up regression deliberately replaces an eligible child after
+`stat(..., follow_symlinks=False)` returns but before the subsequent
+`unlinkat`-style operation. The replacement contains newer, active-upload
+content, yet the current name-based unlink removes it. This is a deterministic
+demonstration of the remaining check/unlink time-of-check-to-time-of-use
+(TOCTOU) window; it is **not** a desired safety property.
+
+The directory descriptor prevents root-path substitution, but it does not pin
+the identity of each child between inspection and unlink. Therefore the
+exclusive-startup requirement is a correctness precondition, not merely an
+operational preference. If the application cannot guarantee that no upload
+writer or other directory mutator is active for the entire sweep, this
+prototype must not be used. A production alternative would need a separately
+reviewed coordination/ownership protocol; this probe does not claim that
+adding another pathname operation closes the race.
