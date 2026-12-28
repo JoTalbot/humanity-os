@@ -522,3 +522,40 @@ corrupt the operation chain or mutate the epoch after construction and require
 registration to fail without changing the fencing epoch or witness head. This
 keeps the two state-changing entry points aligned in the in-memory model; it
 does not establish distributed fencing or storage authenticity.
+
+
+### Durable transaction and lost-acknowledgment probe
+
+Added `research_prototypes/quota_witness_sqlite_probe.py` and focused
+SQLite tests to make two adapter requirements executable:
+
+- A fencing-epoch update and its registration-id receipt are one local
+  transaction. If the process dies before commit, neither survives. If commit
+  succeeds but the response is lost, an exact retry with the same registration
+  ID and epoch returns `epoch_already_registered`; reusing that ID for a
+  different epoch fails closed.
+- A witness head update and its operation fingerprint are one local
+  transaction. After a commit whose acknowledgment is lost, an exact retry
+  returns `witness_already_committed`; changing the target under the same
+  operation ID fails closed. An injected storage error while inserting the
+  operation record leaves both the head and registry unchanged.
+- Once a higher epoch is durably registered, a request carrying the old epoch
+  cannot advance the head.
+
+The probe intentionally uses two distinct durable transactions for epoch
+registration and a later witness operation. It does not claim that the pair is
+one indivisible transaction: a crash after epoch commit but before publication
+leaves the new epoch active and the witness head unchanged. Recovery must
+retry or explicitly abandon the publication under the new epoch; it must
+never silently authorize the old leader. If a product requirement needs epoch
+change and a particular witness transition to succeed or fail as one unit,
+both records must be part of the same storage transaction / linearizable
+consensus command.
+
+SQLite here demonstrates only single-database transaction and restart
+semantics. It does not provide independent rollback resistance, remote quorum,
+leader election, multi-host fencing, authenticated receipts, or proof against
+restoring the SQLite file from an older backup. Production acceptance still
+requires fault injection against the actual quorum-backed adapter, including
+commit-before-ack loss, pre-commit process death, duplicate retries, conflicting
+IDs, stale leaders, partitions, and backup/restore rollback.
