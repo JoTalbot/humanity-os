@@ -6,6 +6,7 @@ from research_prototypes.quota_witness_protocol import (
     WitnessLedger,
     WitnessOperation,
     advance_witness,
+    register_fencing_epoch,
 )
 
 _GENESIS = WitnessRecord(0, 0, "0" * 64, "genesis")
@@ -178,3 +179,56 @@ def test_operation_id_cannot_be_reused_with_a_different_predecessor():
         ledger, altered, quorum_available=True, receipt_authenticated=True
     ) == "fail_closed_operation_id_conflict"
     assert ledger.current == _TARGET
+
+
+def test_registered_new_epoch_fences_the_previous_leader():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    assert register_fencing_epoch(
+        ledger, 8, quorum_available=True, epoch_authorized=True
+    ) == "fencing_epoch_registered"
+    assert ledger.fencing_epoch == 8
+
+    assert advance_witness(
+        ledger,
+        _operation(fencing_epoch=7),
+        quorum_available=True,
+        receipt_authenticated=True,
+    ) == "fail_closed_stale_fencing_epoch"
+    assert advance_witness(
+        ledger,
+        _operation(fencing_epoch=8),
+        quorum_available=True,
+        receipt_authenticated=True,
+    ) == "witness_advanced"
+
+
+@pytest.mark.parametrize(
+    ("epoch", "quorum", "authorized", "expected"),
+    [
+        (8, False, True, "witness_quorum_unavailable"),
+        (8, True, False, "fail_closed_unauthorized_fencing_epoch"),
+        (7, True, True, "fail_closed_nonmonotonic_fencing_epoch"),
+        (6, True, True, "fail_closed_nonmonotonic_fencing_epoch"),
+    ],
+)
+def test_fencing_registration_fails_closed(epoch, quorum, authorized, expected):
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    assert register_fencing_epoch(
+        ledger,
+        epoch,
+        quorum_available=quorum,
+        epoch_authorized=authorized,
+    ) == expected
+    assert ledger.fencing_epoch == 7
+
+
+def test_fencing_registration_rejects_bool_epoch_and_non_boolean_assertions():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    with pytest.raises(ValueError, match="invalid fencing registration"):
+        register_fencing_epoch(
+            ledger, True, quorum_available=True, epoch_authorized=True
+        )
+    with pytest.raises(ValueError, match="invalid fencing registration"):
+        register_fencing_epoch(
+            ledger, 8, quorum_available=1, epoch_authorized=True
+        )
