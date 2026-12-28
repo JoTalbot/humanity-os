@@ -294,3 +294,12 @@ both domains.
 The key safety boundary is unchanged: no signature/acknowledgement escapes
 before the anchor records COMMITTED. This may reduce liveness during recovery,
 but avoids signing from an ambiguous or partially committed state.
+
+
+A final acknowledgement-loss window also matters: the anchor may commit
+successfully and the process may crash before the caller receives the receipt.
+The model retains the most recent committed operation ID so a retry can
+retrieve the same receipt without applying a second vote. The regression
+`test_lost_ack_after_commit_can_be_recovered_idempotently` covers this case.
+A production implementation must retain operation-result records for at least
+the full retry/replay horizon, not merely the most recent operation.
