@@ -81,7 +81,7 @@ def _process_worker(
             connection.commit()
             acquired += 1
             transaction_times.append((time.monotonic() - acquired_at) * 1000)
-    except Exception as error:  # report child failures to the parent process
+    except Exception as error:  # noqa: BLE001 - report unexpected child failures to parent
         error_text = f"{type(error).__name__}: {error}"
         if connection is not None and connection.in_transaction:
             connection.rollback()
