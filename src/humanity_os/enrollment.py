@@ -16,7 +16,7 @@ from uuid import uuid4
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from humanity_os.schema import run_schema_migrations
+from humanity_os.schema import record_resource_authorship, run_schema_migrations
 
 _HANDLE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 _ROLES = frozenset({"owner", "admin", "editor", "reviewer", "viewer"})
@@ -91,18 +91,34 @@ class EnrollmentStore:
         occurred_at: str,
         event_type: str,
         workspace_id: str,
+        actor_id: str,
     ) -> None:
+        """Record an enrollment audit event and attribute it to its actor.
+
+        The event is attributed in the same transaction as the write, so an
+        audit trail row can never exist without an author.
+        """
         columns = {
             row["name"]
             for row in connection.execute("PRAGMA table_info(auth_audit_events)")
         }
         if "workspace_id" not in columns:
             raise PermissionError("Authentication audit workspace scope is unavailable")
-        connection.execute(
+        cursor = connection.execute(
             """INSERT INTO auth_audit_events(
                    occurred_at, event_type, subject, workspace_id
                ) VALUES (?, ?, ?, ?)""",
             (occurred_at, event_type, workspace_id, workspace_id),
+        )
+        record_resource_authorship(
+            connection,
+            resource_type="auth_audit_events",
+            resource_id=str(cursor.lastrowid),
+            workspace_id=workspace_id,
+            actor_kind="human",
+            actor_id=actor_id,
+            visibility="workspace",
+            created_at=occurred_at,
         )
 
     def create_invitation(
@@ -133,7 +149,8 @@ class EnrollmentStore:
                  invited_by_principal_id, now.isoformat(), expires_at.isoformat()),
             )
             self._record_audit_event(
-                connection, now.isoformat(), "workspace_invitation_created", workspace_id
+                connection, now.isoformat(), "workspace_invitation_created", workspace_id,
+                invited_by_principal_id,
             )
         # The raw token is returned exactly once; only its SHA-256 digest is stored.
         return {"id": invitation_id, "token": token, "expires_at": expires_at.isoformat()}
@@ -221,7 +238,7 @@ class EnrollmentStore:
                 raise EnrollmentError("Invitation has already been used")
             self._record_audit_event(
                 connection, now.isoformat(), "workspace_invitation_accepted",
-                invitation["workspace_id"],
+                invitation["workspace_id"], principal_id,
             )
         return {"principal_id": principal_id, "handle": normalized,
                 "workspace_id": invitation["workspace_id"], "role": invitation["role"]}
@@ -280,7 +297,7 @@ class EnrollmentStore:
             )
             if cursor.rowcount:
                 self._record_audit_event(
-                    connection, now, "workspace_invitation_revoked", workspace_id
+                    connection, now, "workspace_invitation_revoked", workspace_id, actor_id
                 )
             return cursor.rowcount == 1
 
@@ -353,7 +370,7 @@ class EnrollmentStore:
             except sqlite3.IntegrityError as exc:
                 raise EnrollmentError("This reviewer capability is already active") from exc
             self._record_audit_event(
-                connection, now, "reviewer_capability_granted", workspace_id
+                connection, now, "reviewer_capability_granted", workspace_id, actor_id
             )
         return grant_id
 
@@ -374,7 +391,7 @@ class EnrollmentStore:
             )
             if cursor.rowcount:
                 self._record_audit_event(
-                    connection, now, "reviewer_capability_revoked", workspace_id
+                    connection, now, "reviewer_capability_revoked", workspace_id, actor_id
                 )
         return cursor.rowcount == 1
 
@@ -443,10 +460,11 @@ class EnrollmentStore:
                 if revoked:
                     self._record_audit_event(
                         connection, now,
-                        "reviewer_capabilities_revoked_on_membership_change", workspace_id,
+                        "reviewer_capabilities_revoked_on_membership_change",
+                        workspace_id, actor_id,
                     )
             self._record_audit_event(
-                connection, now, "workspace_membership_updated", workspace_id
+                connection, now, "workspace_membership_updated", workspace_id, actor_id
             )
         return True
 

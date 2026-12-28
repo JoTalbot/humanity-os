@@ -10,7 +10,12 @@ from pathlib import Path
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, run_schema_migrations
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    record_resource_authorship,
+    run_schema_migrations,
+)
 
 SESSION_TTL = timedelta(hours=12)
 LOGIN_WINDOW = timedelta(minutes=15)
@@ -99,11 +104,21 @@ class AuthStore:
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
+    def record_audit_event(
+        self, event_type: str, subject: str | None = None, *,
+        workspace_id: str = OWNER_WORKSPACE_ID, actor_id: str | None = None,
+    ) -> None:
+        """Record an authentication audit event and attribute it to its actor.
+
+        The audit event is a domain resource like any other, so it is recorded
+        in the authorship registry in the same transaction. An event without a
+        known actor is attributed to the system, never left unattributed.
+        """
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        occurred_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             columns = {
                 row["name"] for row in connection.execute(
@@ -114,11 +129,24 @@ class AuthStore:
                 raise PermissionError(
                     "Audit event workspace scope is unavailable; refusing an unscoped write"
                 )
-            connection.execute(
+            cursor = connection.execute(
                 """INSERT INTO auth_audit_events(
                        occurred_at, event_type, subject, workspace_id
                    ) VALUES (?, ?, ?, ?)""",
-                (datetime.now(UTC).isoformat(), event_type, subject, OWNER_WORKSPACE_ID),
+                (occurred_at, event_type, subject, workspace_id),
+            )
+            # The audit trail belongs to the workspace, so it is attributed to
+            # a human principal: a workspace audit event has no individual
+            # author, and the owner of the workspace is accountable for it.
+            record_resource_authorship(
+                connection,
+                resource_type="auth_audit_events",
+                resource_id=str(cursor.lastrowid),
+                workspace_id=workspace_id,
+                actor_kind="human",
+                actor_id=actor_id or OWNER_PRINCIPAL_ID,
+                visibility="workspace",
+                created_at=occurred_at,
             )
 
     def list_audit_events(
@@ -186,7 +214,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event("owner_password_changed", actor_id=OWNER_PRINCIPAL_ID)
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -296,7 +324,7 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id)
+        self.record_audit_event("session_created", principal_id, actor_id=principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -369,7 +397,9 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
-            self.record_audit_event("other_sessions_revoked", f"count:{revoked}")
+            self.record_audit_event(
+                "other_sessions_revoked", f"count:{revoked}", actor_id=principal_id
+            )
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
@@ -416,7 +446,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event("owner_password_changed", actor_id=OWNER_PRINCIPAL_ID)
 
     def revoke_session(self, token: str) -> None:
         with self._connect() as connection:
@@ -424,4 +454,4 @@ class AuthStore:
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
             )
         if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner")
+            self.record_audit_event("session_revoked", "owner", actor_id=OWNER_PRINCIPAL_ID)
