@@ -140,6 +140,14 @@ prototype requires at least 256-bit key material and uses only the Python
 standard library. It is research-only and is not imported by production
 request handling.
 
+The follow-up also hardens parser structure independently of MAC verification:
+even a correctly signed payload is rejected when required fields have the wrong
+JSON types, the key identifier is empty, or duplicate JSON object keys occur.
+This guards against malformed tokens produced by a faulty or inconsistent
+trusted signer; authentication alone does not guarantee a well-formed envelope.
+The regression tests sign malformed payloads with the test key to exercise this
+boundary rather than relying only on unauthenticated attacker input.
+
 Production adoption still needs an explicit key provisioning/rotation policy,
 token expiry policy, and deployment threat-model review. HMAC authenticates
 the cursor payload; it does not authorize access to records. Existing SQL
