@@ -121,3 +121,130 @@ def advance_witness(
     ledger.current = operation.target
     ledger.operations[operation.operation_id] = fingerprint
     return "witness_advanced"
+
+
+def snapshot_ledger(ledger: WitnessLedger) -> dict[str, object]:
+    """Export a JSON-compatible model snapshot; this is not durable storage."""
+    _validate(ledger.current)
+    if type(ledger.fencing_epoch) is not int or ledger.fencing_epoch < 0:
+        raise ValueError("invalid fencing epoch")
+
+    operations: dict[str, dict[str, object]] = {}
+    for operation_id, fingerprint in ledger.operations.items():
+        if (
+            not isinstance(operation_id, str)
+            or not operation_id
+            or not isinstance(fingerprint, tuple)
+            or len(fingerprint) != 4
+        ):
+            raise ValueError("invalid witness operation registry")
+        expected, target, receipt_id, fencing_epoch = fingerprint
+        _validate(expected)
+        _validate(target)
+        if (
+            not isinstance(receipt_id, str)
+            or not receipt_id
+            or type(fencing_epoch) is not int
+            or fencing_epoch < 0
+        ):
+            raise ValueError("invalid witness operation registry")
+        operations[operation_id] = {
+            "expected": _record_snapshot(expected),
+            "target": _record_snapshot(target),
+            "receipt_id": receipt_id,
+            "fencing_epoch": fencing_epoch,
+        }
+
+    return {
+        "schema_version": 1,
+        "current": _record_snapshot(ledger.current),
+        "fencing_epoch": ledger.fencing_epoch,
+        "operations": operations,
+    }
+
+
+def _record_snapshot(record: WitnessRecord) -> dict[str, object]:
+    return {
+        "sequence": record.sequence,
+        "revision": record.revision,
+        "digest": record.digest,
+        "receipt_id": record.receipt_id,
+    }
+
+
+def _record_from_snapshot(value: object) -> WitnessRecord:
+    if not isinstance(value, dict) or set(value) != {
+        "sequence",
+        "revision",
+        "digest",
+        "receipt_id",
+    }:
+        raise ValueError("invalid witness snapshot record")
+    record = WitnessRecord(
+        sequence=value["sequence"],
+        revision=value["revision"],
+        digest=value["digest"],
+        receipt_id=value["receipt_id"],
+    )
+    _validate(record)
+    return record
+
+
+def restore_ledger(snapshot: object) -> WitnessLedger:
+    """Restore and structurally validate a model snapshot after simulated restart.
+
+    The caller must obtain the snapshot from independently protected storage.
+    This function provides no authenticity, atomic-write, or rollback proof.
+    """
+    if not isinstance(snapshot, dict) or set(snapshot) != {
+        "schema_version",
+        "current",
+        "fencing_epoch",
+        "operations",
+    }:
+        raise ValueError("invalid witness snapshot")
+    if type(snapshot["schema_version"]) is not int or snapshot["schema_version"] != 1:
+        raise ValueError("unsupported witness snapshot version")
+    fencing_epoch = snapshot["fencing_epoch"]
+    if type(fencing_epoch) is not int or fencing_epoch < 0:
+        raise ValueError("invalid witness snapshot fencing epoch")
+    raw_operations = snapshot["operations"]
+    if not isinstance(raw_operations, dict):
+        raise ValueError("invalid witness snapshot operation registry")
+
+    operations: dict[str, tuple[WitnessRecord, WitnessRecord, str, int]] = {}
+    for operation_id, raw in raw_operations.items():
+        if (
+            not isinstance(operation_id, str)
+            or not operation_id
+            or not isinstance(raw, dict)
+            or set(raw) != {"expected", "target", "receipt_id", "fencing_epoch"}
+        ):
+            raise ValueError("invalid witness snapshot operation")
+        expected = _record_from_snapshot(raw["expected"])
+        target = _record_from_snapshot(raw["target"])
+        receipt_id = raw["receipt_id"]
+        operation_epoch = raw["fencing_epoch"]
+        if (
+            not isinstance(receipt_id, str)
+            or not receipt_id
+            or receipt_id != target.receipt_id
+            or type(operation_epoch) is not int
+            or operation_epoch < 0
+            or operation_epoch > fencing_epoch
+            or target.revision != expected.revision + 1
+            or target.sequence <= expected.sequence
+        ):
+            raise ValueError("invalid witness snapshot operation")
+        operations[operation_id] = (
+            expected,
+            target,
+            receipt_id,
+            operation_epoch,
+        )
+
+    return WitnessLedger(
+        current=_record_from_snapshot(snapshot["current"]),
+        fencing_epoch=fencing_epoch,
+        operations=operations,
+    )
