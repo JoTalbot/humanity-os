@@ -103,7 +103,7 @@ def analyze_quorum(
     if len(set(node_ids)) != len(node_ids):
         raise ValueError("node IDs must be unique")
     if not isinstance(unavailable, tuple):
-        raise ValueError("unavailable must be a tuple")
+        raise TypeError("unavailable must be a tuple")
     if any(not isinstance(node, str) or not node for node in unavailable):
         raise ValueError("unavailable node IDs must be non-empty strings")
     if len(set(unavailable)) != len(unavailable):
