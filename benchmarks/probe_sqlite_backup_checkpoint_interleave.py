@@ -24,9 +24,20 @@ def _records_digest(connection: sqlite3.Connection) -> str:
     )
     while rows := cursor.fetchmany(256):
         for batch_id, ordinal, payload in rows:
+            # SQLite's dynamic typing can store REAL/BLOB values despite the
+            # declared column affinities. Never truncate identifiers or hash
+            # a different storage class under the same framed representation.
+            if type(batch_id) is not int or type(ordinal) is not int:
+                raise ValueError("invalid_record_identifier")
+            if type(payload) is not str:
+                raise ValueError("invalid_record_payload")
+            if not (-(1 << 63) <= batch_id < (1 << 63)) or not (
+                -(1 << 63) <= ordinal < (1 << 63)
+            ):
+                raise ValueError("record_identifier_out_of_range")
             payload_bytes = payload.encode("utf-8")
-            digest.update(int(batch_id).to_bytes(8, "big", signed=True))
-            digest.update(int(ordinal).to_bytes(8, "big", signed=True))
+            digest.update(batch_id.to_bytes(8, "big", signed=True))
+            digest.update(ordinal.to_bytes(8, "big", signed=True))
             digest.update(len(payload_bytes).to_bytes(8, "big"))
             digest.update(payload_bytes)
     return digest.hexdigest()
