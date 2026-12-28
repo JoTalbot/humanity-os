@@ -293,3 +293,17 @@ def test_lookup_and_recovery_reject_malformed_transition_ids(transition_id):
     assert registry.active_epoch == 4
     assert witness.revision == 0
     assert witness.head == "head-4"
+
+
+def test_authority_epoch_is_pinned_for_archive_and_registry_lifetime():
+    registry, _, archive = _services()
+
+    with pytest.raises(AttributeError):
+        archive.authority_epoch = 2
+    with pytest.raises(AttributeError):
+        registry.authority_epoch = 2
+
+    assert archive.authority_epoch == 1
+    assert registry.authority_epoch == 1
+    assert archive.query("rollover-5") is None
+    assert not registry.is_prepared("rollover-5")
