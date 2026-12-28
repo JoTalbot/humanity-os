@@ -1,0 +1,238 @@
+"""Crash-fault quorum model for an independently retained quota checkpoint.
+
+This is a deterministic in-memory research model, not a consensus service.
+Witness acknowledgements are model evidence, not cryptographic signatures.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from threading import Lock
+
+_HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_GENESIS_DIGEST = "0" * 64
+
+
+class WitnessConflict(RuntimeError):
+    """A witness has accepted a different state or operation."""
+
+
+class OperationConflict(WitnessConflict):
+    """An operation ID was already bound to another request."""
+
+
+class QuorumUnavailable(RuntimeError):
+    """The requested operation could not collect a majority certificate."""
+
+
+@dataclass(frozen=True, slots=True)
+class AnchorSnapshot:
+    sequence: int
+    digest: str
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class WitnessAck:
+    witness_id: str
+    operation_id: str
+    snapshot: AnchorSnapshot
+
+
+@dataclass(frozen=True, slots=True)
+class QuorumCertificate:
+    operation_id: str | None
+    snapshot: AnchorSnapshot
+    acknowledgements: tuple[WitnessAck, ...]
+
+
+def _validate_snapshot(snapshot: AnchorSnapshot) -> None:
+    if not isinstance(snapshot, AnchorSnapshot):
+        raise TypeError("invalid anchor snapshot")
+    if (
+        isinstance(snapshot.sequence, bool)
+        or not isinstance(snapshot.sequence, int)
+        or snapshot.sequence < 0
+    ):
+        raise ValueError("invalid anchor sequence")
+    if not isinstance(snapshot.digest, str) or not _HEX_DIGEST.fullmatch(
+        snapshot.digest
+    ):
+        raise ValueError("invalid anchor digest")
+    if snapshot.sequence == 0 and snapshot.digest != _GENESIS_DIGEST:
+        raise ValueError("genesis anchor mismatch")
+    if (
+        isinstance(snapshot.revision, bool)
+        or not isinstance(snapshot.revision, int)
+        or snapshot.revision < 0
+    ):
+        raise ValueError("invalid anchor revision")
+    if snapshot.sequence == 0 and snapshot.revision != 0:
+        raise ValueError("genesis anchor revision mismatch")
+
+
+class _Witness:
+    """One non-Byzantine witness with durable, monotonic compare-and-swap state."""
+
+    def __init__(self, witness_id: str) -> None:
+        self.witness_id = witness_id
+        self._snapshot = AnchorSnapshot(0, _GENESIS_DIGEST, 0)
+        self._operation_id: str | None = None
+        self._receipts: dict[
+            str, tuple[AnchorSnapshot, AnchorSnapshot, WitnessAck]
+        ] = {}
+        self._lock = Lock()
+
+    def read(self) -> tuple[AnchorSnapshot, str | None]:
+        with self._lock:
+            return self._snapshot, self._operation_id
+
+    def accept(
+        self,
+        *,
+        operation_id: str,
+        expected: AnchorSnapshot,
+        target: AnchorSnapshot,
+    ) -> WitnessAck:
+        with self._lock:
+            prior = self._receipts.get(operation_id)
+            if prior is not None:
+                prior_expected, prior_target, prior_ack = prior
+                if prior_expected != expected or prior_target != target:
+                    raise OperationConflict(
+                        "operation id reused with different target"
+                    )
+                return prior_ack
+
+            if self._snapshot != expected:
+                raise WitnessConflict("stale witness snapshot")
+            if target.revision != expected.revision + 1:
+                raise WitnessConflict("revision must advance exactly once")
+            if target.sequence <= expected.sequence:
+                raise WitnessConflict("sequence must advance monotonically")
+
+            ack = WitnessAck(self.witness_id, operation_id, target)
+            self._snapshot = target
+            self._operation_id = operation_id
+            self._receipts[operation_id] = (expected, target, ack)
+            return ack
+
+
+class QuorumAnchor:
+    """Majority-CAS model for crash-fault, independently administered witnesses.
+
+    Every witness must retain monotonic state outside the application's backup
+    set. A quorum certificate is meaningful only if witness identities and
+    acknowledgements are authenticated by a real adapter.
+    """
+
+    def __init__(self, witness_ids: tuple[str, ...], quorum: int | None = None):
+        if (
+            not isinstance(witness_ids, tuple)
+            or len(witness_ids) < 3
+            or any(not isinstance(item, str) or not item for item in witness_ids)
+            or len(set(witness_ids)) != len(witness_ids)
+        ):
+            raise ValueError(
+                "witness ids must be a tuple of at least three unique names"
+            )
+        majority = len(witness_ids) // 2 + 1
+        if quorum is not None and quorum != majority:
+            raise ValueError("quorum must be a strict majority")
+        self.witness_ids = witness_ids
+        self.quorum = majority
+        self._witnesses = {item: _Witness(item) for item in witness_ids}
+
+    def advance(
+        self,
+        *,
+        operation_id: str,
+        expected: AnchorSnapshot,
+        new_sequence: int,
+        new_digest: str,
+        available: tuple[str, ...] | None = None,
+    ) -> QuorumCertificate:
+        if not isinstance(operation_id, str) or not operation_id:
+            raise ValueError("invalid operation id")
+        _validate_snapshot(expected)
+        target = AnchorSnapshot(new_sequence, new_digest, expected.revision + 1)
+        _validate_snapshot(target)
+        if target.sequence <= expected.sequence:
+            raise ValueError("target sequence must advance")
+
+        selected = self.witness_ids if available is None else available
+        if (
+            not isinstance(selected, tuple)
+            or len(set(selected)) != len(selected)
+            or any(item not in self._witnesses for item in selected)
+        ):
+            raise ValueError("invalid available witness set")
+
+        acknowledgements: list[WitnessAck] = []
+        for witness_id in selected:
+            try:
+                ack = self._witnesses[witness_id].accept(
+                    operation_id=operation_id,
+                    expected=expected,
+                    target=target,
+                )
+            except OperationConflict:
+                raise
+            except WitnessConflict:
+                continue
+            acknowledgements.append(ack)
+
+        if len(acknowledgements) < self.quorum:
+            raise QuorumUnavailable(
+                f"majority not reached: {len(acknowledgements)}/{self.quorum}"
+            )
+        return QuorumCertificate(operation_id, target, tuple(acknowledgements))
+
+    def read_committed(
+        self, available: tuple[str, ...] | None = None
+    ) -> QuorumCertificate:
+        """Return the highest exact state held by a majority; otherwise fail closed."""
+        selected = self.witness_ids if available is None else available
+        if (
+            not isinstance(selected, tuple)
+            or len(set(selected)) != len(selected)
+            or any(item not in self._witnesses for item in selected)
+        ):
+            raise ValueError("invalid available witness set")
+
+        groups: dict[
+            tuple[AnchorSnapshot, str | None], list[WitnessAck]
+        ] = {}
+        for witness_id in selected:
+            snapshot, operation_id = self._witnesses[witness_id].read()
+            ack = WitnessAck(witness_id, operation_id or "", snapshot)
+            groups.setdefault((snapshot, operation_id), []).append(ack)
+
+        committed = [
+            (key, acks)
+            for key, acks in groups.items()
+            if len(acks) >= self.quorum
+        ]
+        if not committed:
+            raise QuorumUnavailable("no majority-backed anchor state is readable")
+
+        (snapshot, operation_id), acknowledgements = max(
+            committed, key=lambda item: item[0][0].revision
+        )
+        return QuorumCertificate(operation_id, snapshot, tuple(acknowledgements))
+
+    def verify_certificate(self, certificate: QuorumCertificate) -> bool:
+        """Check model-level quorum shape; this does not authenticate acknowledgements."""
+        if not isinstance(certificate, QuorumCertificate):
+            return False
+        _validate_snapshot(certificate.snapshot)
+        ids = [ack.witness_id for ack in certificate.acknowledgements]
+        if len(ids) < self.quorum or len(ids) != len(set(ids)):
+            return False
+        if any(item not in self._witnesses for item in ids):
+            return False
+        return all(
+            ack.snapshot == certificate.snapshot
+            and ack.operation_id == (certificate.operation_id or "")
+            for ack in certificate.acknowledgements
+        )
