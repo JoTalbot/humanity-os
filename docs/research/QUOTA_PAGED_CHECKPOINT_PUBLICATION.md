@@ -400,3 +400,28 @@ equivalent quorum-backed append-only authority) whose rollback domain is
 outside the snapshot's control. Snapshot checksums or signatures alone do
 not prevent replay of an older correctly signed image; freshness must be
 anchored outside that image.
+
+
+### Complete witness operation-history validation
+
+The restart validator now checks the retained operation registry as one
+complete revision chain, not merely as individually well-formed records.
+Starting at the canonical genesis tuple, every revision must have exactly one
+operation whose expected predecessor equals the prior revision's target, and
+the final target must equal the snapshot's current witness tuple. Missing
+predecessors, duplicate target revisions, forks, gaps, and a registry that
+does not terminate at the current head fail closed.
+
+This invariant assumes the operation registry is retained in full. A future
+compaction design must replace the discarded prefix with an independently
+authenticated checkpoint and prove the retained suffix begins at that exact
+checkpoint; silently pruning operation records is not compatible with this
+model's idempotency/history contract. The validator still cannot detect replay
+of a complete older, internally consistent snapshot without the independent
+monotonic trust root described above.
+
+The regression advances two operations, removes the first operation from the
+serialized registry, and verifies restore rejects the now-disconnected second
+operation. This is structural model coverage only; it does not implement
+durable atomic storage, cryptographic authentication, quorum, or rollback
+resistance.
