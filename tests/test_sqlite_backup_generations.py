@@ -14,7 +14,8 @@ from research_prototypes.sqlite_backup_generations import (
 
 def _database(path: Path, value: str) -> None:
     with sqlite3.connect(path) as connection:
-        connection.execute("CREATE TABLE item (value TEXT NOT NULL)")
+        connection.execute("CREATE TABLE IF NOT EXISTS item (value TEXT NOT NULL)")
+        connection.execute("DELETE FROM item")
         connection.execute("INSERT INTO item VALUES (?)", (value,))
 
 
