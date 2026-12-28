@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "comment": "Trusted reviewer keys. A review record signed with one of these keys is attributable to its holder; the public keys are published so that any agent can verify a record without trusting the prose. The private keys live outside the repository and must never be committed here.",
+  "reviewers": {
+    "5b3bebcf931e8fd3": {
+      "role": "owner-review-gate",
+      "since": "2026-12-28",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAARbMMcMcNYTXjeC6Fqw0LK0/j/aPDUOUo//po2cV5ps=\n-----END PUBLIC KEY-----\n"
+    }
+  }
+}

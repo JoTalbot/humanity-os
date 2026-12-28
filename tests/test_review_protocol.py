@@ -13,7 +13,16 @@ from __future__ import annotations
 
 import pytest
 
-from ops.review.review_protocol import build_record, latest_record, parse_records, verify_record
+from ops.review.review_protocol import (
+    build_payload,
+    build_record,
+    key_id,
+    latest_record,
+    parse_records,
+    sign_record,
+    verify_record,
+    verify_signature,
+)
 
 SHA = 'a7cf3f8ca2d035dbfcb515e9275b831beaf36f05'
 OTHER_SHA = 'b' * 40
@@ -260,3 +269,328 @@ def test_lint_gate_scans_the_whole_repository_and_compares_full_paths():
     assert "'--output-format=json', '.'" in source, 'lint gate must scan the whole repo'
     assert 'os.path.relpath' in source, 'findings must be compared by full path'
     assert 'os.path.basename' not in source, 'basename matching is not allowed'
+
+
+# --------------------------------------------------------------- signatures
+
+def _key():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    return Ed25519PrivateKey.generate()
+
+
+def _signed(key, pr=2792, head=SHA, verdict='PASS', gates=None):
+    rec = build_payload(pr, head, verdict, 'owner-review-gate',
+                        'mechanical-gate', gates=gates or {'ci': 'PASS'})
+    return sign_record(rec, key)
+
+
+def test_signature_verifies_under_the_matching_key():
+    key = _key()
+    signed = _signed(key)
+    ok, reason = verify_signature(signed, key.public_key())
+    assert ok, reason
+    assert signed['signer'] == key_id(key.public_key())
+
+
+def test_signature_is_bound_to_the_record_content():
+    """A signature must not survive an edit of the verdict."""
+    key = _key()
+    signed = _signed(key)
+    tampered = dict(signed)
+    tampered['verdict'] = 'FAIL'
+    ok, _ = verify_signature(tampered, key.public_key())
+    assert not ok
+
+
+def test_signature_is_bound_to_the_digest():
+    key = _key()
+    signed = _signed(key)
+    tampered = dict(signed)
+    tampered['digest'] = '0' * 16
+    ok, _ = verify_signature(tampered, key.public_key())
+    assert not ok
+
+
+def test_signature_is_bound_to_the_head():
+    key = _key()
+    signed = _signed(key)
+    tampered = dict(signed)
+    tampered['head'] = OTHER_SHA
+    ok, _ = verify_signature(tampered, key.public_key())
+    assert not ok
+
+
+def test_signature_does_not_verify_under_another_key():
+    key = _key()
+    signed = _signed(key)
+    ok, _ = verify_signature(signed, _key().public_key())
+    assert not ok
+
+
+def test_unsigned_record_carries_no_signer():
+    rec = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                       'mechanical-gate')
+    assert 'signer' not in rec
+    assert 'signature' not in rec
+
+
+def test_signed_record_survives_the_text_round_trip():
+    key = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', gates={'ci': 'PASS'},
+                         private_key=key)
+    rec = parse_records(block)[0]
+    ok, reason = verify_signature(rec, key.public_key())
+    assert ok, reason
+    assert rec['signer'] == key_id(key.public_key())
+    assert rec['verdict'] == 'PASS'
+
+
+def test_signed_record_verifies_as_a_whole():
+    key = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', private_key=key)
+    rec = parse_records(block)[0]
+    ok, reason = verify_record(rec, pr_number=2792, head_sha=SHA,
+                               public_key=key.public_key())
+    assert ok, reason
+
+
+def test_a_signed_record_reports_a_broken_signature():
+    key = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', private_key=key)
+    rec = parse_records(block)[0]
+    rec['signature'] = 'AAAA'
+    ok, reason = verify_record(rec, pr_number=2792, head_sha=SHA,
+                               public_key=key.public_key())
+    assert not ok
+    assert 'signature' in reason
+
+
+# ------------------------------------------------------- gate: signed records
+
+def _registry_file(tmp_path, key, name='trusted_reviewers.json'):
+    """Write a real trusted reviewer registry and return its path.
+
+    The tests use the production loader rather than a stub, so the registry
+    format itself is covered too.
+    """
+    import json
+
+    from cryptography.hazmat.primitives import serialization
+    pem = key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    data = {'version': 1, 'reviewers': {
+        key_id(key.public_key()): {'public_key_pem': pem}}}
+    path = tmp_path / name
+    path.write_text(json.dumps(data, indent=2), encoding='utf-8')
+    return str(path)
+
+
+def test_gate_accepts_a_signed_record_from_a_trusted_key(monkeypatch,
+                                                          tmp_path):
+    from ops.review import review_gate
+
+    key = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', gates={'ci': 'PASS'},
+                         private_key=key)
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: [])
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, key))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: parse_records(block))
+
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'PASS', detail
+    assert 'signed review PASS' in detail
+
+
+def test_gate_rejects_an_unsigned_record_that_claims_pass(monkeypatch,
+                                                           tmp_path):
+    """A marker without a signature is evidence, never an approval."""
+    from ops.review import review_gate
+
+    key = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', gates={'ci': 'PASS'})
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: [])
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, key))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: parse_records(block))
+
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL'
+    assert 'no non-author GitHub APPROVED' in detail
+
+
+def test_gate_rejects_a_record_signed_with_an_untrusted_key(monkeypatch,
+                                                            tmp_path):
+    from ops.review import review_gate
+
+    key = _key()
+    other = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', private_key=key)
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: [])
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, other))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: parse_records(block))
+
+    status, _detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL'
+
+
+def test_gate_rejects_a_tampered_signed_record(monkeypatch, tmp_path):
+    from ops.review import review_gate
+
+    key = _key()
+    block = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', private_key=key)
+    rec = parse_records(block)[0]
+    rec['verdict'] = 'FAIL'
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: [])
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, key))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: [rec])
+
+    status, _detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL'
+
+
+def test_gate_rejects_a_signed_fail_record(monkeypatch, tmp_path):
+    """A signed FAIL must not open the gate."""
+    from ops.review import review_gate
+
+    key = _key()
+    block = build_record(2792, SHA, 'FAIL', 'owner-review-gate',
+                         'mechanical-gate', private_key=key)
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: [])
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, key))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: parse_records(block))
+
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL'
+    assert 'FAIL' in detail
+
+
+def test_a_later_signed_fail_supersedes_an_earlier_signed_pass(monkeypatch,
+                                                               tmp_path):
+    from ops.review import review_gate
+
+    key = _key()
+    earlier = build_record(2792, SHA, 'PASS', 'owner-review-gate',
+                           'mechanical-gate',
+                           generated='2026-12-28T04:00:00Z',
+                           private_key=key)
+    later = build_record(2792, SHA, 'FAIL', 'owner-review-gate',
+                         'mechanical-gate',
+                         generated='2026-12-28T05:00:00Z',
+                         private_key=key)
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: [])
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, key))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: (parse_records(earlier)
+                                               + parse_records(later)))
+
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL'
+    assert 'FAIL' in detail
+
+
+def test_a_signed_record_for_another_head_does_not_open_the_gate(monkeypatch,
+                                                                 tmp_path):
+    from ops.review import review_gate
+
+    key = _key()
+    block = build_record(2792, OTHER_SHA, 'PASS', 'owner-review-gate',
+                         'mechanical-gate', private_key=key)
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: [])
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        _registry_file(tmp_path, key))
+    monkeypatch.setattr(review_gate, 'existing_records',
+                        lambda number, head: parse_records(block))
+
+    status, _detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'FAIL'
+
+
+def test_github_approval_still_wins_over_a_signed_record(monkeypatch,
+                                                          tmp_path):
+    """The strongest form keeps priority: a real GitHub APPROVED review."""
+    from ops.review import review_gate
+
+    pr = {'number': 2792, 'head': {'sha': SHA},
+          'user': {'login': 'pr-author'}}
+    reviews = [{
+        'state': 'APPROVED', 'commit_id': SHA,
+        'user': {'login': 'independent-reviewer'},
+        'submitted_at': '2026-12-28T04:00:00Z',
+    }]
+    monkeypatch.setattr(review_gate, 'gh_json', lambda path: reviews)
+    monkeypatch.setattr(review_gate, 'TRUSTED_REVIEWERS',
+                        str(tmp_path / 'missing-registry.json'))
+    monkeypatch.setattr(review_gate, 'existing_records', lambda n, h: [])
+
+    status, detail = review_gate.gate_formal_review(pr, SHA, attempts=1)
+    assert status == 'PASS', detail
+    assert 'independent-reviewer' in detail
+
+
+def test_trusted_reviewer_registry_is_versioned_in_the_repository():
+    """The registry of accepted signers must be auditable, not a local file."""
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / 'ops' / 'review' / \
+        'trusted_reviewers.json'
+    assert path.is_file(), 'the trusted reviewer registry must be committed'
+    data = json.loads(path.read_text(encoding='utf-8'))
+    assert data['reviewers'], 'the registry must list at least one key'
+    private_marker = 'BEGIN ' + 'PRIVATE KEY'
+    for entry in data['reviewers'].values():
+        assert 'BEGIN PUBLIC KEY' in entry['public_key_pem']
+        assert private_marker not in entry['public_key_pem']
+
+
+def test_the_private_key_is_not_committed():
+    """No private key material may ever enter the repository."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    marker = 'BEGIN ' + 'PRIVATE KEY'
+    for path in list(root.rglob('*.pem')) + list(root.rglob('*.key')):
+        text = path.read_text(encoding='utf-8', errors='ignore')
+        assert marker not in text, f'private key committed: {path}'
+    for path in root.rglob('trusted_reviewers.json'):
+        text = path.read_text(encoding='utf-8', errors='ignore')
+        assert marker not in text

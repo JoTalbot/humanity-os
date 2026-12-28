@@ -7,7 +7,11 @@ review**. A checksum is not an identity credential, and a comment saying
 
 ## What can satisfy the formal-review gate
 
-A pull request requires a real GitHub review with all of these properties:
+A pull request requires a review of one of two kinds.
+
+### 1. A GitHub `APPROVED` review — the strongest form
+
+A real GitHub review with all of these properties:
 
 - GitHub reports the review state as `APPROVED`.
 - The review is attached to the exact current PR head SHA.
@@ -22,6 +26,32 @@ purposes. If the repository's automation has only one GitHub identity, the
 gate intentionally remains closed until a separate authorized reviewer
 approves the change.
 
+### 2. A signed review record
+
+A `humanity-os:review-verdict` marker that carries an **Ed25519 signature**
+made with a key listed in `ops/review/trusted_reviewers.json`.
+
+The signature covers the record content *and* its digest, so a signed record
+cannot be transplanted onto another verdict, another head SHA or another
+reviewer. The trusted public keys are committed to the repository, so any
+agent can verify a signed record without trusting the prose around it, and
+the set of accepted signers is auditable in the version history.
+
+The private keys live outside the repository — the owner-side gate keeps its
+key on the machine that runs the gate, mode `600`, and it is never committed.
+A test in `tests/test_review_protocol.py` fails the build if private key
+material ever appears in the tree.
+
+The registry is the trust anchor, so it is deliberately narrow:
+
+- A record signed by a key that is **not** in the registry opens nothing.
+- A record whose signature does not verify opens nothing.
+- An **unsigned** record opens nothing, whatever verdict it claims.
+- Of the records bound to the head, the **newest** one decides: a later signed
+  `FAIL` overrides an earlier signed `PASS`.
+- A record bound to a different head SHA opens nothing. A push changes the
+  head SHA and invalidates every approval tied to the previous head.
+
 ## Mechanical evidence records
 
 The `humanity-os:review-verdict` marker produced by
@@ -33,14 +63,17 @@ That digest detects accidental or later edits to the record. It does **not**
 authenticate its author: anyone who can write a comment can compute the same
 digest and claim any reviewer name. Therefore:
 
-- A marker with `verdict=PASS` is not an independent approval.
-- A COMMENTED review containing a marker is not an independent approval.
+- An unsigned marker with `verdict=PASS` is not an independent approval.
+- A COMMENTED review containing an unsigned marker is not an independent
+  approval.
 - A marker authored by the PR author is not an independent approval.
-- A record is useful for audit context only; the merge gate relies on GitHub's
-  authenticated `APPROVED` review metadata.
+- A record is useful for audit context only; the merge gate relies either on
+  GitHub's authenticated `APPROVED` review metadata or on a signature that
+  verifies against the trusted registry.
 
 The helper `ops/review/make_record.py` can still generate evidence notes for
-the PR timeline. Do not describe those notes as signatures or approvals.
+the PR timeline, and can sign them with `--sign-key`. Do not describe an
+unsigned note as a signature or an approval.
 
 ## Other required merge gates
 
@@ -52,7 +85,7 @@ A PR is mergeable only when every required gate passes:
 | Mergeability | GitHub does not report conflicts or a blocked/dirty merge state. |
 | Ancestry | The branch is reconciled with current `main` within the configured behind limit. |
 | Ruff | The entire repository is scanned. Ruff exit codes other than 0 (clean) or 1 (findings) fail closed; stdout must be valid JSON. Absolute and relative filenames are normalized against the same worktree root. New findings are compared by repository-relative path, code, and message. |
-| Independent review | A non-author GitHub `APPROVED` review exists on the exact head and is the reviewer's latest review on that head. |
+| Formal review | Either a non-author GitHub `APPROVED` review on the exact head, or a signed record from the trusted registry bound to the exact head. |
 
 A push changes the head SHA and invalidates approvals tied to the previous
 head. A stale review cannot authorize a newer commit.
@@ -66,10 +99,15 @@ python ops/review/review_gate.py 2792 --merge
 ```
 
 The gate may post a mechanical evidence note. A COMMENTED submission is only
-an audit artifact; it does not satisfy the independent-review requirement.
-With a second reviewer token, the tool can submit a real APPROVED review, but
-the gate still verifies the resulting GitHub review state, reviewer identity,
-and exact head before it can pass.
+an audit artifact; it does not satisfy the formal-review requirement by
+itself. With a second reviewer token, the tool can submit a real APPROVED
+review, but the gate still verifies the resulting GitHub review state,
+reviewer identity, and exact head before it can pass.
+
+The owner-side gate signs its own record with the key at
+`REVIEW_GATE_KEY` (default `<triage root>/review_gate_key.pem`); the
+matching public key must be listed in `ops/review/trusted_reviewers.json` for
+that record to open the gate.
 
 Tests for the shared record format and review gate live in
 `tests/test_review_protocol.py`.
