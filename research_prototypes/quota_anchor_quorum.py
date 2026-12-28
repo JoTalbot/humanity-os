@@ -188,23 +188,23 @@ class QuorumAnchor:
             raise ValueError("quorum must be a strict majority")
         if not isinstance(authority_id, str) or not authority_id:
             raise ValueError("authority id must be a non-empty string")
-        self.witness_ids = witness_ids
-        self.quorum = majority
         if (
             isinstance(trust_epoch, bool)
             or not isinstance(trust_epoch, int)
             or trust_epoch < 0
         ):
             raise ValueError("trust epoch must be a non-negative integer")
-        self.authority_id = authority_id
-        self.trust_epoch = trust_epoch
+        self._witness_ids = witness_ids
+        self._quorum = majority
+        self._authority_id = authority_id
+        self._trust_epoch = trust_epoch
         configuration = {
             "authority_id": authority_id,
             "trust_epoch": trust_epoch,
             "quorum": majority,
             "witness_ids": sorted(witness_ids),
         }
-        self.configuration_digest = hashlib.sha256(
+        self._configuration_digest = hashlib.sha256(
             json.dumps(
                 configuration, sort_keys=True, separators=(",", ":")
             ).encode("utf-8")
@@ -215,6 +215,31 @@ class QuorumAnchor:
             )
             for item in witness_ids
         }
+
+    @property
+    def witness_ids(self) -> tuple[str, ...]:
+        """Configured witness membership (read-only)."""
+        return self._witness_ids
+
+    @property
+    def quorum(self) -> int:
+        """Strict-majority threshold (read-only)."""
+        return self._quorum
+
+    @property
+    def authority_id(self) -> str:
+        """Pinned authority identity (read-only)."""
+        return self._authority_id
+
+    @property
+    def trust_epoch(self) -> int:
+        """Pinned trust epoch (read-only)."""
+        return self._trust_epoch
+
+    @property
+    def configuration_digest(self) -> str:
+        """Canonical configuration fingerprint (read-only)."""
+        return self._configuration_digest
 
     def advance(
         self,
