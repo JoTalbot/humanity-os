@@ -230,4 +230,5 @@ jobs:
           test -n "$RELEASE_TAG"
           test -f dist/SHA256SUMS
           (cd dist && sha256sum --check SHA256SUMS)
-          gh release create "$RELEASE_TAG" dist/* --generate-notes --target "$GITHUB_SHA"
+          gh release create "$RELEASE_TAG" dist/* --generate-notes --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag
