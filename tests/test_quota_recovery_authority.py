@@ -14,6 +14,7 @@ from research_prototypes.quota_recovery_authority import (
     RecoveryIntent,
     RecoveryQuorum,
 )
+from research_prototypes.quota_rollback_witness import WitnessRecord
 
 OLD_CONFIG = "a" * 64
 NEW_CONFIG = "b" * 64
@@ -458,3 +459,113 @@ def test_full_recovery_authority_backup_restore_replays_superseded_authorization
     # this confirms why the external comparison must gate activation itself.
     restored_registry = _registry(authority)
     assert restored_registry.activate(first, authority) == 5
+
+
+def _external_head(certificate):
+    return WitnessRecord(
+        sequence=certificate.sequence,
+        revision=certificate.sequence,
+        digest=certificate.intent_digest,
+        receipt_id=certificate.intent.transition_id,
+    )
+
+
+def test_activation_requires_matching_independent_checkpoint():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    registry = _registry(authority)
+
+    assert registry.activate_with_external_checkpoint(
+        certificate, authority, _external_head(certificate)
+    ) == 5
+    assert registry.new_configuration_digest == NEW_CONFIG
+
+
+@pytest.mark.parametrize(
+    ("witness", "classification"),
+    [
+        (
+            WitnessRecord(0, 0, "0" * 64, "genesis"),
+            "fail_closed_anchor_rollback",
+        ),
+        (
+            WitnessRecord(2, 2, "d" * 64, "later-transition"),
+            "fail_closed_unwitnessed_advance",
+        ),
+        (
+            WitnessRecord(1, 1, "e" * 64, "different-transition"),
+            "fail_closed_anchor_fork",
+        ),
+    ],
+)
+def test_external_checkpoint_mismatch_blocks_activation_without_mutation(
+    witness, classification
+):
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    registry = _registry(authority)
+    before = (
+        registry.active_epoch,
+        registry.new_configuration_digest,
+        dict(registry._receipts),
+    )
+
+    with pytest.raises(ValueError, match=classification):
+        registry.activate_with_external_checkpoint(
+            certificate, authority, witness
+        )
+
+    assert (
+        registry.active_epoch,
+        registry.new_configuration_digest,
+        registry._receipts,
+    ) == before
+
+
+def test_external_checkpoint_detects_coordinated_authority_rollback_at_activation():
+    authority = _authority()
+    first_intent = _intent()
+    first = authority.authorize(first_intent)
+    registry = _registry(authority)
+    first_head = _external_head(first)
+
+    # Preserve the newer head outside the recovery authority's restore domain.
+    second_intent = replace(
+        first_intent,
+        transition_id="later-recovery",
+        new_configuration_digest="d" * 64,
+    )
+    second = authority.authorize(second_intent)
+    later_external_head = _external_head(second)
+    assert not authority.verify_current(first)
+
+    # Restore every local authority record to a mutually consistent older image.
+    authority._states = {
+        member: (first.sequence, first.intent_digest)
+        for member in authority.witness_ids
+    }
+    authority._receipts = {first_intent.transition_id: first}
+    assert authority.verify_current(first)
+    assert first_head.sequence < later_external_head.sequence
+
+    with pytest.raises(ValueError, match="fail_closed_anchor_rollback"):
+        registry.activate_with_external_checkpoint(
+            first, authority, later_external_head
+        )
+    assert registry.active_epoch == 4
+    assert registry.new_configuration_digest is None
+    assert registry._receipts == {}
+
+
+def test_external_checkpoint_record_is_validated_before_activation():
+    authority = _authority()
+    certificate = authority.authorize(_intent())
+    registry = _registry(authority)
+    malformed = WitnessRecord(True, 1, certificate.intent_digest, certificate.intent.transition_id)
+
+    with pytest.raises(ValueError, match="invalid checkpoint witness record"):
+        registry.activate_with_external_checkpoint(
+            certificate, authority, malformed
+        )
+    assert registry.active_epoch == 4
+    assert registry._receipts == {}
