@@ -28,6 +28,10 @@ def publish_backup(source_path: str | Path, destination_path: str | Path) -> Non
     parent = destination.parent
     if not parent.is_dir():
         raise FileNotFoundError(parent)
+    if not source.exists():
+        raise FileNotFoundError(source)
+    if not source.is_file():
+        raise ValueError("source_must_be_file")
     same_path = source.resolve() == destination.resolve()
     same_inode = (
         source.exists()
