@@ -482,3 +482,16 @@ authentication. A production registry must bind this identity to an
 authenticated immutable authority record and protect its own epoch/receipt
 state against rollback. Membership reconfiguration remains a separate
 protocol; this check does not authorize arbitrary witness-set changes.
+
+
+## Fail-closed rollover authorization shape validation
+
+The registry now validates the transition ID, strict integer epoch fields,
+canonical lowercase SHA-256 intent digest, predecessor snapshot type, and
+quorum-certificate type before performing an idempotency-map lookup or digest
+arithmetic. This prevents malformed reconstructed/deserialized dataclass
+instances (including unhashable transition IDs) from escaping the protocol's
+controlled validation path as incidental Python exceptions. Regressions assert
+that malformed values are rejected without changing the active epoch or
+recording a receipt. This remains input-shape validation, not cryptographic
+authentication or durable state protection.
