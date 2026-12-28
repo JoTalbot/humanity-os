@@ -20,7 +20,7 @@ This complements the existing backup/writer interleave probe: that probe verifie
 
 The online backup copies a bounded number of pages per step. On the first progress callback, a second connection commits a complete writer batch and advances the generation watermark in the same transaction. A third connection immediately runs `PRAGMA wal_checkpoint(PASSIVE)`. The backup then continues.
 
-The resulting destination is checked using `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, marker-to-row counts, and generation-to-batch parity. The final source and backup row counts must agree. Callback page-count/remaining observations are retained to detect a progress restart/rebase signal after the source write.
+The resulting destination is checked using `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, marker-to-row counts, and generation-to-batch parity. The final source and backup row counts must agree. A streaming SHA-256 digest also covers every ordered `(batch_id, ordinal, payload)` tuple using fixed-width signed integer fields and an explicit payload-length prefix. The digest reads in 256-row batches, so it does not materialize the full record set in memory; a same-count payload edit changes the digest. Callback page-count/remaining observations are retained to detect a progress restart/rebase signal after the source write.
 
 Run:
 
@@ -35,20 +35,20 @@ Environment: Python 3.13.5, SQLite 3.46.1, local temporary filesystem. With 240 
 
 - the writer committed during backup and the passive checkpoint returned `(busy=0, log_frames=9, checkpointed_frames=9)`;
 - backup progress exposed a rebase/restart signal as the source page count grew from 40 to 43;
-- the destination contained all 264 rows, matching the final source, with generation/batch parity, `integrity_check=ok`, and zero foreign-key errors;
+- the destination contained all 264 rows, matching the final source, with generation/batch parity, `integrity_check=ok`, and zero foreign-key errors;\n- the content digest matched between source and backup, and a focused mutation regression confirms that changing a payload without changing row count changes the digest;
 - the WAL file still occupied 37,112 bytes after the passive checkpoint, illustrating why allocation size is not a direct measure of remaining checkpoint work.
 
 The focused pytest module passed all 6 cases locally. Ruff was not available in the connector runtime, so no local Ruff result is claimed. These are small synthetic observations, not performance conclusions.
 
 ## Interpretation
 
-The experiment exercises three concurrent SQLite roles in one process: online backup, a writer, and a passive checkpointer. A successful result means the final backup remained internally coherent under this deterministic interleave and that the passive checkpoint call returned a non-busy result. The page-count/remaining trace can show whether backup work was restarted or rebased after the source changed.
+The experiment exercises three concurrent SQLite roles in one process: online backup, a writer, and a passive checkpointer. A successful result means the final backup remained internally coherent under this deterministic interleave, the passive checkpoint call returned a non-busy result, and the ordered record identities/payloads matched the final source snapshot by digest. The digest is a practical content-equivalence check, not a cryptographic authenticity proof: it does not protect against an attacker who can rewrite both compared databases or the measurement code. The page-count/remaining trace can show whether backup work was restarted or rebased after the source changed.
 
 `PASSIVE` is intentionally used: it attempts checkpoint progress without waiting for readers or writers. Its `(busy, log_frames, checkpointed_frames)` tuple must be interpreted as progress evidence; WAL file size alone is not a reliable measure of remaining checkpoint work. This probe does not infer that every WAL frame must be checkpointed during backup.
 
 ## Limits
 
-- Synthetic schema and local temporary filesystem only; no production `KnowledgeStore` instance is exercised.
+- Synthetic schema and local temporary filesystem only; no production `KnowledgeStore` instance is exercised.\n- The digest covers the `records` table's ordered identity and payload, not schema objects, indexes, triggers, all database pages, or external files; structural checks remain separate. SHA-256 equality is evidence of content equivalence for this selected projection, not proof of backup authenticity.
 - One writer commit and one passive checkpoint are injected. This is not a sustained-write or starvation benchmark.
 - The test does not characterize FULL, RESTART, or TRUNCATE checkpoint blocking; those modes have different waiting semantics and require separate bounded-time experiments.
 - It does not establish power-loss, OS-crash, storage-cache, network-filesystem, multi-host, or cross-platform durability.
@@ -57,7 +57,7 @@ The experiment exercises three concurrent SQLite roles in one process: online ba
 
 ## Decision
 
-Keep production backup and checkpoint policy unchanged. Treat this as mechanism-level evidence only. A production decision requires repeated size-scaled runs, sustained writer rates, concurrent reader snapshots, all checkpoint modes, actual store-schema verification, and measurements on the supported deployment filesystem.
+Keep production backup and checkpoint policy unchanged. Treat this as mechanism-level evidence only. A production decision requires repeated size-scaled runs, sustained writer rates, concurrent reader snapshots, all checkpoint modes, actual store-schema verification, digest CPU/throughput measurements, and measurements on the supported deployment filesystem.
 
 ## References
 
