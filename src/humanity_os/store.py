@@ -45,6 +45,18 @@ class KnowledgeStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    @staticmethod
+    def _require_authorship_history(connection: sqlite3.Connection) -> None:
+        """Reject damaged workspace authorship history before aggregate export."""
+        from humanity_os.memory import MemoryStore
+
+        try:
+            MemoryStore._require_event_authorship_registry(connection)
+        except (sqlite3.Error, ValueError, TypeError, KeyError, OverflowError) as exc:
+            raise PermissionError(
+                "Workspace export requires an intact resource authorship migration marker"
+            ) from exc
+
     def _initialise(self) -> None:
         with self._connect() as connection:
             connection.execute(
@@ -1097,15 +1109,42 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
-            # Current-schema databases must retain the authorship registry.
-            # Without it, the aggregate export cannot prove which private
-            # resources belong to the requester, so fail closed before reading
-            # any domain table. Legacy single-owner databases without migration
-            # markers retain their owner-only compatibility path.
-            if "schema_migrations" in available and "resource_authorship" not in available:
-                raise PermissionError(
-                    "Workspace export requires the resource authorship registry"
+            # Validate the export table schemas first.  This pass reads column
+            # metadata only -- never a row -- so a database whose shape drifted
+            # is reported with its own actionable error ("Unsupported ...
+            # schema") instead of being blamed on the identity ledger.  The
+            # authorship history check below still runs before any domain
+            # content is read, so the fail-closed guarantee is unchanged.
+            for table, columns in table_columns.items():
+                if table not in available:
+                    continue
+                actual_columns = {
+                    row["name"]
+                    for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
+                }
+                operational_columns = (
+                    {"worker_id", "lease_expires_at", "initiating_principal_id"}
+                    if table == "agent_runs"
+                    else {"initiating_principal_id"} if table == "agent_events" else set()
                 )
+                allowed_columns = set(columns) | operational_columns | {"workspace_id"}
+                if (
+                    not set(columns).issubset(actual_columns)
+                    or not actual_columns.issubset(allowed_columns)
+                ):
+                    raise ValueError(
+                        f"Unsupported {table} schema; update the workspace export version"
+                    )
+
+            # Current-schema databases must retain the authorship registry
+            # AND a valid v5 migration marker: a retained table is not proof
+            # that the migration ledger is intact.  Without them the aggregate
+            # export cannot prove which private resources belong to the
+            # requester, so fail closed before reading any domain table.
+            # Legacy single-owner databases without migration markers retain
+            # their owner-only compatibility path.
+            if "schema_migrations" in available:
+                self._require_authorship_history(connection)
 
             # A workspace export is an aggregate read. Do not let an Owner/Admin
             # export another human's personal-private material merely because
@@ -1215,19 +1254,6 @@ class KnowledgeStore:
                     row["name"]
                     for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
                 }
-                operational_columns = (
-                    {"worker_id", "lease_expires_at", "initiating_principal_id"}
-                    if table == "agent_runs"
-                    else {"initiating_principal_id"} if table == "agent_events" else set()
-                )
-                allowed_columns = set(columns) | operational_columns | {"workspace_id"}
-                if (
-                    not set(columns).issubset(actual_columns)
-                    or not actual_columns.issubset(allowed_columns)
-                ):
-                    raise ValueError(
-                        f"Unsupported {table} schema; update the workspace export version"
-                    )
                 if "workspace_id" in actual_columns and legacy_owner_only:
                     workspace_ids = {
                         row["workspace_id"]
