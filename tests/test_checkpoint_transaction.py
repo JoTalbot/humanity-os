@@ -6,6 +6,7 @@ from research_prototypes.durable_vote_ledger import (
     StaleRecoveryError,
 )
 from research_prototypes.checkpoint_transaction import (
+    AnchorUnavailableError,
     ExternalAnchor,
     acknowledge,
     apply_pending_ledger,
@@ -14,6 +15,7 @@ from research_prototypes.checkpoint_transaction import (
     finalize,
     prepare,
     recover_pending,
+    resolve_operation,
 )
 
 
@@ -133,3 +135,62 @@ def test_partial_ledger_write_is_not_mistaken_for_base_or_target():
 
     with pytest.raises(StaleRecoveryError, match="neither"):
         apply_pending_ledger(prepared, partial)
+
+
+def test_timeout_after_prepare_is_resolved_as_prepared_not_retried():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-timeout-prepare", expected_revision=0)
+
+    # The caller lost the PREPARE response; the durable anchor resolves it.
+    assert resolve_operation(prepared, "op-timeout-prepare") == "prepared"
+    with pytest.raises(StaleRecoveryError, match="pending"):
+        prepare(prepared, base, target, "op-timeout-prepare", expected_revision=prepared.revision)
+
+
+def test_timeout_after_commit_returns_original_receipt():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-timeout-commit", expected_revision=0)
+    persisted = apply_pending_ledger(prepared, base)
+    committed, original = finalize(prepared, persisted, expected_revision=prepared.revision)
+
+    assert resolve_operation(committed, "op-timeout-commit") == original
+
+
+def test_old_committed_operation_remains_resolvable_after_newer_commit():
+    base, target, anchor = _states()
+    prepared1 = prepare(anchor, base, target, "op-old", expected_revision=0)
+    committed1, _ = finalize(
+        prepared1, apply_pending_ledger(prepared1, base),
+        expected_revision=prepared1.revision,
+    )
+    ledger2 = DurableVoteLedger()
+    ledger2.restore(target)
+    ledger2.persist_vote("cfg-a", 2, "slot-2", "vote-b")
+    target2 = ledger2.snapshot()
+    prepared2 = prepare(
+        committed1, target, target2, "op-new", expected_revision=committed1.revision
+    )
+    committed2, _ = finalize(
+        prepared2, apply_pending_ledger(prepared2, target),
+        expected_revision=prepared2.revision,
+    )
+
+    assert isinstance(resolve_operation(committed2, "op-old"), type(committed2.committed_operations[0]))
+    assert resolve_operation(committed2, "op-new") == committed2.committed_operations[-1]
+
+
+def test_unavailable_anchor_read_is_unknown_not_not_found():
+    with pytest.raises(AnchorUnavailableError, match="outcome is unknown"):
+        resolve_operation(None, "op-unknown")
+
+
+def test_committed_operation_id_cannot_be_reused():
+    base, target, anchor = _states()
+    prepared = prepare(anchor, base, target, "op-once", expected_revision=0)
+    committed, _ = finalize(
+        prepared, apply_pending_ledger(prepared, base),
+        expected_revision=prepared.revision,
+    )
+
+    with pytest.raises(StaleRecoveryError, match="already committed"):
+        prepare(committed, target, target, "op-once", expected_revision=committed.revision)
