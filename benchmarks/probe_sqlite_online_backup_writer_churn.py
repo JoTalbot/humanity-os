@@ -6,10 +6,10 @@ Uses only the Python standard library and a temporary directory.
 from __future__ import annotations
 
 import argparse
-from itertools import pairwise
 import json
 import sqlite3
 import tempfile
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
