@@ -11,6 +11,7 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+
 def run_case(mode: str, *, release_reader: bool) -> dict[str, object]:
     if mode not in {"PASSIVE", "FULL", "RESTART", "TRUNCATE"}:
         raise ValueError(f"unsupported checkpoint mode: {mode}")
