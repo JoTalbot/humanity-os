@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("fcntl", reason="POSIX flock prototype")
 from research_prototypes.upload_spool_lock import cleanup_lock, writer_lock
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX flock prototype")
@@ -34,8 +35,12 @@ def test_two_writers_can_hold_shared_lock_concurrently(tmp_path: Path) -> None:
     ctx = multiprocessing.get_context("fork")
     first_entered, second_entered = ctx.Event(), ctx.Event()
     release = ctx.Event()
-    first = ctx.Process(target=_hold_shared, args=(str(tmp_path), first_entered, release))
-    second = ctx.Process(target=_hold_shared, args=(str(tmp_path), second_entered, release))
+    first = ctx.Process(
+        target=_hold_shared, args=(str(tmp_path), first_entered, release)
+    )
+    second = ctx.Process(
+        target=_hold_shared, args=(str(tmp_path), second_entered, release)
+    )
     first.start()
     second.start()
     try:
@@ -61,7 +66,8 @@ def test_cleanup_waits_for_active_writer(tmp_path: Path) -> None:
         target=_hold_shared, args=(str(tmp_path), writer_entered, release_writer)
     )
     cleaner = ctx.Process(
-        target=_hold_exclusive, args=(str(tmp_path), cleaner_entered, release_cleaner)
+        target=_hold_exclusive,
+        args=(str(tmp_path), cleaner_entered, release_cleaner),
     )
     writer.start()
     cleaner_started = False
@@ -96,7 +102,6 @@ def test_kernel_releases_writer_lock_after_process_crash(tmp_path: Path) -> None
     crashed.join(2)
     assert crashed.exitcode == 17
 
-    # A fresh process can immediately acquire the exclusive lock.
     with cleanup_lock(tmp_path):
         assert (tmp_path / ".humanity-upload-spool.lock").is_file()
 
