@@ -1,5 +1,9 @@
 # Outbox negative-lookup finality across overlapping attempts
 
+Decision: close
+
+Close this synthetic timing investigation with the per-attempt finality constraint documented below. Do not change production delivery or retry behavior from this prototype alone. Reopen implementation work only after authenticated, durable per-attempt evidence and provider-specific timing/retention contracts are independently established.
+
 Status: synthetic research-only timing model. No provider, production store,
 credential, or delivery endpoint is contacted.
 
