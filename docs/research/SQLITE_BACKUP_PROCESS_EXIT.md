@@ -46,6 +46,6 @@ The tested pre-pointer invariant holds under abrupt process exit: the manifest r
 
 ## Limits and follow-up
 
-The test runs on the CI host's filesystem and does not establish power-loss durability or behavior on network filesystems. A future durability study would need disposable VM or hardware-backed crash testing across the explicitly supported OS/filesystem matrix. The post-pointer-replacement / pre-directory-fsync boundary remains a separate UNKNOWN outcome and is not covered by this experiment.
+Both process-exit boundaries are covered by deterministic subprocess tests: before manifest replacement, and after replacement but before the final directory fsync. The latter establishes only that the new pointer and generation can be visible to a fresh reader after process termination. It does not establish whether that state survives kernel failure, power loss, or storage-cache loss; durability therefore remains UNKNOWN. The tests run on the CI host's filesystem and do not establish behavior on network filesystems. A future durability study would need disposable VM or hardware-backed crash testing across the explicitly supported OS/filesystem matrix.
 
 No production runtime, backup API, schema, or default behavior changes.
