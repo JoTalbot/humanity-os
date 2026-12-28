@@ -70,6 +70,9 @@ The 0.2 usability increment now includes server-cursor pagination for Notes, mem
 - Standing rule: a research pull request merges only when it states an
   `implement` or `close` decision for itself. A probe decided as `close` does
   not merge, and a duplicate of it is closed as a duplicate.
+- The rule is enforced by `ops/research/check_research_decision.py`, which
+  runs in CI and fails a pull request that adds a research note without a
+  recorded decision, or that adds a probe without such a note.
 
 ## Delivery discipline
 Work in coherent milestone batches. Run targeted checks during development and the configured integration, migration, recovery and security-related engineering checks at the release-candidate milestone. Never claim a test passed unless executed and recorded.

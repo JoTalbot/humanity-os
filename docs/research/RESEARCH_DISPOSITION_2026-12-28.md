@@ -67,6 +67,8 @@ belongs to a subsystem the product does not have yet.
 | `SQLITE_WAL_SNAPSHOT_UPGRADE` | close | The read-modify-write paths of the product (`update`, `delete`, `create_decision`) open their write transaction with `BEGIN IMMEDIATE`, and the remaining write paths write before they read, so a stale read-to-write upgrade is not reachable. The note itself states that it does not justify changing application transaction modes. |
 | `SQLITE_WAL_TRANSACTION_BOUNDARIES` | close | A static survey of transaction boundaries; it produced no defect and changes no mode. |
 | `SQLITE_WAL_RECOVERY_PROBE` | close | Research-only; the product keeps relying on its durable checkpoint tuple and its external-authority protocol. |
+| `SQLITE_WRITER_LOCK_FAIRNESS` | close | A local characterisation of writer-slot acquisition fairness. The product makes no FIFO admission promise, and fairness would need an admission queue the product does not have; the probe is the harness that would measure such a queue if one were built. |
+| `SQLITE_MULTIPROCESS_WRITER_FAIRNESS` | close | The multi-process counterpart: equal fixed-work completion with a varying retry volume and tail wait. The measurement characterises SQLite's own admission rather than a product contract, and the note states that it does not show FIFO admission. |
 | `SQLITE_BUSY_ADMISSION_RETRY` | close | The prototype bounds a retry around `BEGIN IMMEDIATE` and classifies only the exact `SQLITE_BUSY` result as retryable, which is the right shape, but the note requires caller-specific metrics, cancellation semantics, transaction-level integration tests and an explicit idempotency and revalidation review before adoption. That is a per-caller contract, so the prototype is not wired into the connection factories. |
 
 ### Upload spool
@@ -121,6 +123,12 @@ A research pull request may only be merged when it states an `implement` or
 consistent with this record. A probe decided as `close` does not merge; its
 finding is either already recorded in `main` or recorded here. A duplicate of
 a closed probe is closed as a duplicate.
+
+The requirement is enforced, not only documented.
+`ops/research/check_research_decision.py` runs in CI and fails a pull request
+that adds a research note without a recorded decision, or that adds a probe
+without such a note. The gate fails closed: when the changed files cannot be
+determined, the requirement cannot be verified and the run fails.
 
 This stops the accumulation of probes that change nothing, and it makes the
 remaining backlog visible: every probe that is still open has a question that
