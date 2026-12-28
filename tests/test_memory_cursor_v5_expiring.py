@@ -45,6 +45,11 @@ def test_issuer_rejects_invalid_lifetime(ttl):
         token(ttl_seconds=ttl)
 
 
+def test_issuer_rejects_payload_that_would_exceed_verifier_budget():
+    with pytest.raises(ValueError, match="invalid cursor"):
+        token(workspace_id="w" * 6000)
+
+
 def test_scope_and_key_rotation_still_apply():
     with pytest.raises(ValueError, match="invalid cursor"):
         decode(token(), collection="memories")
