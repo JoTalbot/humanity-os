@@ -175,14 +175,17 @@ class RecoveryQuorum:
         return certificate
 
     def verify_current(self, certificate: RecoveryCertificate) -> bool:
+        """Validate certificate shape before equality, hashing, or state lookup."""
         if not isinstance(certificate, RecoveryCertificate):
             return False
         if (
             certificate.authority_id != self.authority_id
             or certificate.configuration_digest != self.configuration_digest
-            or not isinstance(certificate.sequence, int)
             or isinstance(certificate.sequence, bool)
+            or not isinstance(certificate.sequence, int)
             or certificate.sequence < 1
+            or not _digest(certificate.intent_digest)
+            or not isinstance(certificate.acknowledgements, tuple)
         ):
             return False
         try:
@@ -192,19 +195,34 @@ class RecoveryQuorum:
             return False
         if expected != certificate.intent_digest:
             return False
+
+        # Validate each record before building a set or indexing the witness
+        # map. Reconstructed dataclasses can contain unhashable or wrong-typed
+        # fields even though the normal constructor annotations look strict.
+        members: list[str] = []
+        for ack in certificate.acknowledgements:
+            if not isinstance(ack, RecoveryAck):
+                return False
+            if (
+                not isinstance(ack.witness_id, str)
+                or not ack.witness_id
+                or ack.witness_id not in self._states
+                or isinstance(ack.sequence, bool)
+                or not isinstance(ack.sequence, int)
+                or ack.sequence != certificate.sequence
+                or not _digest(ack.intent_digest)
+                or ack.intent_digest != certificate.intent_digest
+            ):
+                return False
+            members.append(ack.witness_id)
+
+        if len(members) < self.quorum or len(members) != len(set(members)):
+            return False
         if certificate != self._receipts.get(certificate.intent.transition_id):
             return False
-        members = [ack.witness_id for ack in certificate.acknowledgements]
-        if (
-            len(set(members)) != len(members)
-            or any(member not in self._states for member in members)
-            or len(members) < self.quorum
-        ):
-            return False
         return all(
-            ack.sequence == certificate.sequence
-            and ack.intent_digest == certificate.intent_digest
-            and self._states[ack.witness_id] == (certificate.sequence, certificate.intent_digest)
+            self._states[ack.witness_id]
+            == (certificate.sequence, certificate.intent_digest)
             for ack in certificate.acknowledgements
         )
 
