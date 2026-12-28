@@ -109,3 +109,44 @@ def test_invalid_bool_epoch_is_not_accepted_as_integer():
     registry, witness = _services()
     with pytest.raises(ValueError, match="invalid activation epoch"):
         activate(registry, witness, _activation(target_epoch=True))
+
+
+
+@pytest.mark.parametrize("revision", [0, -1, True, "1"])
+def test_registry_rejects_invalid_witness_receipt_revision(revision):
+    registry, witness = _services()
+    activation = _activation()
+    registry.prepare(activation)
+    receipt = witness.compare_and_swap(activation)
+    forged = replace(receipt, witness_revision=revision)
+    with pytest.raises(ValueError, match="invalid witness receipt"):
+        registry.commit(forged)
+    assert registry.active_epoch == 4
+    assert registry.is_prepared("rollover-5")
+
+
+def test_registry_rejects_receipt_with_mismatched_transition_identity():
+    registry, witness = _services()
+    activation = _activation()
+    registry.prepare(activation)
+    receipt = witness.compare_and_swap(activation)
+    forged = replace(receipt, transition_id="different-id")
+    with pytest.raises(ValueError, match="invalid witness receipt"):
+        registry.commit(forged)
+    assert registry.active_epoch == 4
+
+
+def test_retry_after_registry_commit_response_loss_is_idempotent():
+    registry, witness = _services()
+    activation = _activation()
+    first_result = activate(registry, witness, activation)
+    assert first_result == 5
+
+    # Simulate the caller losing the response after the registry's durable
+    # commit: replay the same operation against the retained service records.
+    retry_result = activate(registry, witness, activation)
+    assert retry_result == 5
+    assert registry.active_epoch == 5
+    assert registry.active_configuration == "head-5"
+    assert registry.is_committed("rollover-5")
+    assert witness.revision == 1
