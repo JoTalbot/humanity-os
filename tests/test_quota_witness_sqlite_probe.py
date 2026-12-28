@@ -115,6 +115,7 @@ def test_operation_record_and_head_roll_back_together_on_transaction_failure(
             connection,
             operation_id="publish-1",
             expected_revision=0,
+            expected_digest="0" * 64,
             target_revision=1,
             target_digest="a" * 64,
             fencing_epoch=8,
@@ -199,6 +200,7 @@ def test_independent_connections_serialize_competing_witness_cas(tmp_path):
                 connection,
                 operation_id=operation_id,
                 expected_revision=0,
+                expected_digest="0" * 64,
                 target_revision=1,
                 target_digest=digest * 64,
                 fencing_epoch=8,
@@ -271,4 +273,31 @@ def test_probe_sets_explicit_sqlite_durability_pragmas(tmp_path):
     connection = _open(tmp_path / "witness.sqlite")
     assert connection.execute("PRAGMA journal_mode").fetchone() == ("delete",)
     assert connection.execute("PRAGMA synchronous").fetchone() == (2,)
+    connection.close()
+
+
+def test_same_revision_digest_mismatch_fails_closed(tmp_path):
+    connection = _open(tmp_path / "witness.sqlite")
+    assert register_epoch(connection, "election-8", 8) == "fencing_epoch_registered"
+    # Simulate a same-revision fork/corruption in the persisted predecessor.
+    connection.execute(
+        "UPDATE witness_state SET digest = ? WHERE singleton = 1", ("f" * 64,)
+    )
+    connection.commit()
+    result = advance(
+        connection,
+        operation_id="forked-predecessor",
+        expected_revision=0,
+        expected_digest="0" * 64,
+        target_revision=1,
+        target_digest="a" * 64,
+        fencing_epoch=8,
+    )
+    assert result == "fail_closed_stale_predecessor"
+    assert connection.execute(
+        "SELECT revision, digest FROM witness_state"
+    ).fetchone() == (0, "f" * 64)
+    assert connection.execute(
+        "SELECT COUNT(*) FROM witness_operations"
+    ).fetchone() == (0,)
     connection.close()
