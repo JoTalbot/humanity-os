@@ -161,7 +161,7 @@ class DurableVoteLedger:
         ):
             raise StaleRecoveryError("snapshot contents do not match trusted checkpoint")
 
-        votes: dict[tuple[str, int, str], str] = {};
+        votes: dict[tuple[str, int, str], str] = {}
         for record in snapshot.votes:
             if not isinstance(record, tuple) or len(record) != 4:
                 raise ValueError("snapshot contains a malformed vote record")
