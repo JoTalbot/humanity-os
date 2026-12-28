@@ -47,6 +47,9 @@ if the candidate does not extend the exact trusted anchor prefix.
   terminal sequence, chain digest, semantic digest, and cursor.
 - The external anchor is not advanced until the candidate and operation intent
   are durable.
+- The genesis anchor is canonical: sequence and revision are zero, and chain,
+  semantic, and checkpoint-metadata digests are all the all-zero SHA-256 value.
+  A noncanonical sequence-zero tuple is malformed, not an alternate trust root.
 - The anchor CAS compares the full expected tuple and revision; retries reuse
   the same operation ID and target. The durable intent binds the target cursor
   and source snapshot ID, so recovery rejects cursor/snapshot substitution even
