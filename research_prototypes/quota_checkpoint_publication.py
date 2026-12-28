@@ -85,6 +85,8 @@ def _valid_anchor(value: object) -> bool:
             value.sequence != 0
             or (
                 value.chain_digest == _ZERO
+                and value.semantic_digest == _ZERO
+                and value.metadata_digest == _ZERO
                 and value.revision == 0
             )
         )
