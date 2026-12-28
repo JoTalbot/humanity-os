@@ -7,18 +7,26 @@ participants that use this exact protocol.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import os
 import stat
 from collections.abc import Iterator
 from pathlib import Path
 
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - exercised on non-POSIX platforms
+    fcntl = None  # type: ignore[assignment]
+
 _LOCK_NAME = ".humanity-upload-spool.lock"
 
 
 @contextlib.contextmanager
-def spool_lock(directory: str | os.PathLike[str], *, exclusive: bool) -> Iterator[None]:
+def spool_lock(
+    directory: str | os.PathLike[str], *, exclusive: bool
+) -> Iterator[None]:
     """Hold a shared writer or exclusive cleaner lock for one critical section."""
+    if fcntl is None:
+        raise NotImplementedError("upload spool flock prototype requires POSIX")
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
     directory_fd = os.open(Path(directory), flags)
     lock_fd: int | None = None
