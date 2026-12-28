@@ -105,9 +105,9 @@ class DurableVoteLedger:
         if snapshot.generation < trusted_generation:
             raise StaleRecoveryError("snapshot predates trusted monotonic generation")
         if not isinstance(snapshot.votes, tuple):
-            raise ValueError("snapshot votes must be a tuple")
+            raise TypeError("snapshot votes must be a tuple")
         if not isinstance(snapshot.high_water_epochs, tuple):
-            raise ValueError("snapshot high-water epochs must be a tuple")
+            raise TypeError("snapshot high-water epochs must be a tuple")
 
         votes: dict[tuple[str, int, str], str] = {}
         for record in snapshot.votes:
