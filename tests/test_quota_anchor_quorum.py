@@ -4,7 +4,6 @@ import pytest
 
 from research_prototypes.quota_anchor_quorum import (
     AnchorSnapshot,
-    OperationConflict,
     QuorumAnchor,
     QuorumUnavailable,
 )
