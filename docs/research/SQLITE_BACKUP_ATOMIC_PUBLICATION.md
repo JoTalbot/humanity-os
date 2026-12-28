@@ -29,7 +29,7 @@ The source/destination guard rejects identical resolved paths and existing alias
 
 ## Test matrix
 
-`tests/test_sqlite_backup_publication.py` injects failures at replace and post-replace directory-fsync boundaries, verifies the staged copy, rejects foreign-key violations while preserving the old destination, exercises source removal between preflight and SQLite open, confirms URI-safe handling of paths containing reserved characters, rejects missing source paths without replacing the destination, and rejects direct-path, symlink-resolved, and hard-link aliases.
+`tests/test_sqlite_backup_publication.py` injects failures at staging-file fsync, replace, and post-replace directory-fsync boundaries. The pre-replace cases verify that the prior destination remains readable and staging artifacts are cleaned; the post-replace case verifies that the new pathname is visible while durability is reported as uncertain. The suite also verifies the staged copy, rejects foreign-key violations while preserving the old destination, exercises source removal between preflight and SQLite open, confirms URI-safe handling of paths containing reserved characters, rejects missing source paths without replacing the destination, and rejects direct-path, symlink-resolved, and hard-link aliases.
 
 Run:
 
