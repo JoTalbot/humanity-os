@@ -36,11 +36,14 @@ def _authority():
                           authority_id="independent-dr")
 
 
-def _registry():
+def _registry(authority=None):
+    authority = authority or _authority()
     return RecoveryEpochRegistry(
         source_authority_id="quota-cluster",
         source_configuration_digest=OLD_CONFIG,
         active_epoch=4,
+        recovery_authority_id=authority.authority_id,
+        recovery_configuration_digest=authority.configuration_digest,
     )
 
 
@@ -116,8 +119,8 @@ def test_certificate_is_bound_to_independent_authority():
     certificate = authority.authorize(_intent())
     other = RecoveryQuorum(("recovery-a", "recovery-b", "recovery-c"),
                            authority_id="different-dr")
-    with pytest.raises(ValueError, match="not current"):
-        _registry().activate(certificate, other)
+    with pytest.raises(ValueError, match="domain mismatch"):
+        _registry(authority).activate(certificate, other)
 
 
 def test_recovery_certificate_requires_exact_current_majority_record():
@@ -221,3 +224,29 @@ def test_concurrent_recovery_authorizations_serialize_one_predecessor():
     assert authority.verify_current(accepted[0])
     assert len(authority._receipts) == 1
     assert len({state for state in authority._states.values()}) == 1
+
+
+
+def test_registry_rejects_unpinned_recovery_authority_domain():
+    trusted = _authority()
+    untrusted = RecoveryQuorum(
+        ("recovery-a", "recovery-b", "recovery-c"),
+        authority_id="attacker-controlled-dr",
+    )
+    certificate = untrusted.authorize(_intent())
+    registry = _registry(trusted)
+
+    with pytest.raises(ValueError, match="domain mismatch"):
+        registry.activate(certificate, untrusted)
+    assert registry.active_epoch == 4
+    assert registry.new_configuration_digest is None
+    assert registry._receipts == {}
+
+
+def test_registry_requires_explicit_recovery_authority_pin():
+    with pytest.raises(TypeError):
+        RecoveryEpochRegistry(
+            source_authority_id="quota-cluster",
+            source_configuration_digest=OLD_CONFIG,
+            active_epoch=4,
+        )
