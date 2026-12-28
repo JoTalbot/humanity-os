@@ -30,6 +30,8 @@ INTENT = PublicationIntent(
     target_sequence=10,
     target_chain_digest="a" * 64,
     target_semantic_digest="b" * 64,
+    target_cursor="cursor-10",
+    target_snapshot_id="sqlite-snapshot-1",
 )
 
 
@@ -172,6 +174,8 @@ def test_boolean_sequence_is_not_an_integer():
         replace(INTENT, target_sequence=0),
         replace(INTENT, target_chain_digest="not-a-digest"),
         replace(INTENT, target_semantic_digest="f" * 63),
+        replace(INTENT, target_cursor=""),
+        replace(INTENT, target_snapshot_id=""),
         replace(INTENT, expected=Anchor(True, ZERO, ZERO, 0)),
     ],
 )
@@ -204,3 +208,37 @@ def test_malformed_anchor_receipts_are_rejected(receipt):
             pending=None,
             anchor_operation_id=receipt,
         )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("cursor", "cursor-11"),
+        ("snapshot_id", "sqlite-snapshot-2"),
+    ],
+)
+def test_prepared_intent_binds_cursor_and_source_snapshot(field, value):
+    candidate = replace(CANDIDATE, **{field: value})
+    plan = plan_checkpoint_publication(
+        anchor=GENESIS, candidate=candidate, pending=INTENT
+    )
+    assert plan.action == "fail_closed_candidate_conflict"
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("cursor", "cursor-11"),
+        ("snapshot_id", "sqlite-snapshot-2"),
+    ],
+)
+def test_finalized_anchor_rejects_cursor_or_snapshot_substitution(field, value):
+    committed = Anchor(10, "a" * 64, "b" * 64, 1)
+    candidate = replace(CANDIDATE, **{field: value})
+    plan = plan_checkpoint_publication(
+        anchor=committed,
+        candidate=candidate,
+        pending=INTENT,
+        anchor_operation_id="publish-10",
+    )
+    assert plan.action == "fail_closed_local_target_conflict"
