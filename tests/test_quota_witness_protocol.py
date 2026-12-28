@@ -146,3 +146,19 @@ def test_invalid_epoch_and_non_boolean_adapter_assertions_raise():
             quorum_available=1,
             receipt_authenticated=True,
         )
+
+
+def test_idempotent_retry_still_requires_quorum_and_authenticated_receipt():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    operation = _operation()
+    assert advance_witness(
+        ledger, operation, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+
+    assert advance_witness(
+        ledger, operation, quorum_available=False, receipt_authenticated=True
+    ) == "witness_quorum_unavailable"
+    assert advance_witness(
+        ledger, operation, quorum_available=True, receipt_authenticated=False
+    ) == "fail_closed_unauthenticated_receipt"
+    assert ledger.current == _TARGET
