@@ -352,3 +352,23 @@ operation ID is malformed, even if its acknowledgements repeat an empty ID.
 The model now rejects both impossible sequence/revision pairs and this missing
 operation binding before counting acknowledgements. This remains structural
 validation only and does not authenticate witness acknowledgements.
+
+
+## Authority-domain binding in model certificates
+
+A second replay boundary is distinct from witness membership: two independent
+quota authorities can use the same human-readable witness IDs and produce
+structurally identical snapshots. A certificate that binds only witness IDs,
+operation ID, and snapshot can therefore be replayed into the wrong authority
+instance. The model now carries an explicit non-empty `authority_id` on each
+witness acknowledgement and quorum certificate; verification requires both
+the certificate and every acknowledgement to match the receiving authority.
+The regression creates two authorities with the same member names and proves
+that a certificate from one is rejected by the other.
+
+This identifier is a domain-separation field, not authentication. A production
+adapter must derive it from an authenticated, immutable system identity and
+bind it together with trust epoch and configuration digest into signed
+acknowledgement bytes. A caller-controlled authority string or unsigned field
+can still be forged; this model does not implement signatures, key custody,
+epoch rotation, or Byzantine protection.
