@@ -360,9 +360,7 @@ A second replay boundary is distinct from witness membership: two independent
 quota authorities can use the same human-readable witness IDs and produce
 structurally identical snapshots. A certificate that binds only witness IDs,
 operation ID, and snapshot can therefore be replayed into the wrong authority
-instance. The model now carries an explicit non-empty `authority_id` on each
-witness acknowledgement and quorum certificate; verification requires both
-the certificate and every acknowledgement to match the receiving authority.
+instance. Every `QuorumAnchor` must be constructed with an explicit non-empty `authority_id`; there is deliberately no shared default authority. The model carries that ID on each witness acknowledgement and quorum certificate, and verification requires both the certificate and every acknowledgement to match the receiving authority. This prevents accidentally configured instances from silently sharing one model authority domain, although callers must still ensure the configured identity is unique and immutable.
 The regression creates two authorities with the same member names and proves
 that a certificate from one is rejected by the other.
 
