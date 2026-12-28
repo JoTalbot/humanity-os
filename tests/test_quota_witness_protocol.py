@@ -1,0 +1,148 @@
+"""Adversarial transition tests for the in-memory witness protocol model."""
+import pytest
+
+from research_prototypes.quota_rollback_witness import WitnessRecord
+from research_prototypes.quota_witness_protocol import (
+    WitnessLedger,
+    WitnessOperation,
+    advance_witness,
+)
+
+_GENESIS = WitnessRecord(0, 0, "0" * 64, "genesis")
+_TARGET = WitnessRecord(5, 1, "a" * 64, "receipt-1")
+
+
+def _operation(
+    *,
+    operation_id="op-1",
+    expected=_GENESIS,
+    target=_TARGET,
+    receipt_id="receipt-1",
+    fencing_epoch=7,
+):
+    return WitnessOperation(
+        operation_id=operation_id,
+        expected=expected,
+        target=target,
+        receipt_id=receipt_id,
+        fencing_epoch=fencing_epoch,
+    )
+
+
+def test_valid_transition_advances_once_and_exact_retry_is_idempotent():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    operation = _operation()
+
+    assert advance_witness(
+        ledger, operation, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    assert ledger.current == _TARGET
+    assert advance_witness(
+        ledger, operation, quorum_available=True, receipt_authenticated=True
+    ) == "witness_already_committed"
+    assert ledger.current == _TARGET
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({"quorum_available": False}, "witness_quorum_unavailable"),
+        (
+            {"receipt_authenticated": False},
+            "fail_closed_unauthenticated_receipt",
+        ),
+    ],
+)
+def test_unavailable_quorum_or_untrusted_receipt_never_advances(kwargs, expected):
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    inputs = {"quorum_available": True, "receipt_authenticated": True}
+    inputs.update(kwargs)
+
+    assert advance_witness(ledger, _operation(), **inputs) == expected
+    assert ledger.current == _GENESIS
+    assert ledger.operations == {}
+
+
+def test_quorum_recovery_retries_the_same_operation():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    operation = _operation()
+
+    assert advance_witness(
+        ledger, operation, quorum_available=False, receipt_authenticated=True
+    ) == "witness_quorum_unavailable"
+    assert advance_witness(
+        ledger, operation, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+
+
+@pytest.mark.parametrize(
+    ("operation", "epoch", "expected"),
+    [
+        (
+            _operation(fencing_epoch=6),
+            7,
+            "fail_closed_stale_fencing_epoch",
+        ),
+        (
+            _operation(fencing_epoch=8),
+            7,
+            "fail_closed_unregistered_fencing_epoch",
+        ),
+        (
+            _operation(expected=WitnessRecord(4, 0, "0" * 64, "genesis")),
+            7,
+            "fail_closed_stale_predecessor",
+        ),
+        (
+            _operation(receipt_id="different-receipt"),
+            7,
+            "fail_closed_receipt_target_mismatch",
+        ),
+        (
+            _operation(target=WitnessRecord(5, 3, "a" * 64, "receipt-1")),
+            7,
+            "fail_closed_nonmonotonic_target",
+        ),
+    ],
+)
+def test_conflicting_or_stale_transition_is_rejected_without_mutation(
+    operation, epoch, expected
+):
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=epoch)
+
+    assert advance_witness(
+        ledger, operation, quorum_available=True, receipt_authenticated=True
+    ) == expected
+    assert ledger.current == _GENESIS
+    assert ledger.operations == {}
+
+
+def test_operation_id_cannot_be_reused_for_an_altered_target():
+    ledger = WitnessLedger(_GENESIS, fencing_epoch=7)
+    first = _operation()
+    altered = _operation(target=WitnessRecord(6, 1, "b" * 64, "receipt-2"))
+
+    assert advance_witness(
+        ledger, first, quorum_available=True, receipt_authenticated=True
+    ) == "witness_advanced"
+    assert advance_witness(
+        ledger, altered, quorum_available=True, receipt_authenticated=True
+    ) == "fail_closed_operation_id_conflict"
+    assert ledger.current == _TARGET
+
+
+def test_invalid_epoch_and_non_boolean_adapter_assertions_raise():
+    with pytest.raises(ValueError, match="invalid witness operation"):
+        advance_witness(
+            WitnessLedger(_GENESIS, fencing_epoch=7),
+            _operation(fencing_epoch=True),
+            quorum_available=True,
+            receipt_authenticated=True,
+        )
+    with pytest.raises(ValueError, match="invalid witness operation"):
+        advance_witness(
+            WitnessLedger(_GENESIS, fencing_epoch=7),
+            _operation(),
+            quorum_available=1,
+            receipt_authenticated=True,
+        )
