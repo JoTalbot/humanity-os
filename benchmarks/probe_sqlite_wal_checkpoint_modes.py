@@ -19,12 +19,16 @@ def run_case(mode: str, *, release_reader: bool) -> dict[str, object]:
         writer.execute("PRAGMA journal_mode=WAL")
         writer.execute("PRAGMA wal_autocheckpoint=0")
         writer.execute("CREATE TABLE payload (value BLOB NOT NULL)")
-        writer.executemany("INSERT INTO payload VALUES (?)", [(b"seed" * 1024,) for _ in range(8)])
+        writer.executemany(
+            "INSERT INTO payload VALUES (?)", [(b"seed" * 1024,) for _ in range(8)]
+        )
         writer.commit()
         reader = sqlite3.connect(database, timeout=0)
         reader.execute("BEGIN")
         reader.execute("SELECT count(*) FROM payload").fetchone()
-        writer.executemany("INSERT INTO payload VALUES (?)", [(b"growth" * 1024,) for _ in range(96)])
+        writer.executemany(
+            "INSERT INTO payload VALUES (?)", [(b"growth" * 1024,) for _ in range(96)]
+        )
         writer.commit()
         if release_reader:
             reader.rollback()
