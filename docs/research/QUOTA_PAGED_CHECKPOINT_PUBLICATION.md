@@ -471,3 +471,16 @@ epoch invariants by directly constructing a ledger from a malformed registry.
 Regression tests cover a missing predecessor and a malformed operation key.
 This closes a model API consistency gap only; it does not authenticate an
 imported registry or prove its storage has not been rolled back.
+
+
+### Mutable in-memory ledger validation before transitions
+
+The ledger dataclass exposes mutable current state and an operation registry.
+Even with constructor validation, a caller could mutate either after
+construction and then ask the transition function to advance from corrupted
+state. The transition now revalidates the current witness tuple, fencing epoch,
+and complete operation history before evaluating a new CAS. Regressions mutate
+the retained history and fencing epoch and verify the transition fails before
+changing the head or appending an operation. This is defensive validation of
+the in-memory research model, not a substitute for encapsulated durable state
+or a trusted storage implementation.
