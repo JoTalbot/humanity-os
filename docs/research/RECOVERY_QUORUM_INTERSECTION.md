@@ -453,3 +453,22 @@ The inequality is about a pair of certificates drawn from different configuratio
 Availability must be checked separately for each required certificate: the old and new quorum thresholds must each be formable from their respective currently available, state-retaining members. A transition can satisfy the cross-intersection safety inequality and still be unavailable. Conversely, both configurations may individually have available majorities while the cross-configuration safety inequality fails.
 
 A minimal exhaustive oracle for future code should enumerate all subsets Q_A ⊆ A and Q_B ⊆ B at the requested sizes, calculate the minimum intersection, and compare it to max(0, q_A + q_B - |A ∪ B|). It should also enumerate fault placements up to F and verify the residual honest intersection. Boundary cases must include disjoint memberships, identical memberships, nested memberships, unequal quorum sizes, and equality q_A + q_B = U + F (which is unsafe because the required residual intersection is strictly positive). No production membership-transition behavior is implemented by this research-only derivation.
+
+## Follow-up: a conservative intersection bound for joint quorums
+
+Consider a joint configuration with old membership A and new membership B, where |A| = n_A, |B| = n_B, and |A ∩ B| = m. A joint quorum S is any signer set satisfying both |S ∩ A| >= q_A and |S ∩ B| >= q_B. Let U = |A ∪ B| = n_A + n_B - m.
+
+Every joint quorum has at least
+
+    k = max(q_A, q_B, q_A + q_B - m)
+
+members: it must meet each individual threshold, and at most m members can count toward both thresholds. For any two joint quorums S and T, the following is therefore a sound lower bound on their intersection:
+
+    |S ∩ T| >= L
+    L = max(0, 2*q_A - n_A, 2*q_B - n_B, 2*k - U)
+
+The first two non-zero terms follow by applying the ordinary intersection bound independently inside A and B. The final term follows because |S| and |T| are each at least k while both are subsets of A ∪ B. Thus, under a global budget F of identities that may be Byzantine or may have lost safety-relevant durable state, **L > F is a sufficient condition** for every pair of joint quorums to share at least one state-retaining identity. This is a conservative sufficient bound; this note does not claim it is always the exact minimum for arbitrary membership shapes.
+
+Example: with n_A = n_B = 7, overlap m = 5, and joint thresholds q_A = q_B = 5, we get U = 9, k = 5, and L = max(0, 3, 3, 1) = 3. Under F = 2, at least one shared identity remains outside the fault/state-erasure budget. This is a stronger statement about two joint quorums (each satisfying both configurations) than the previous section's bound for one old-only certificate paired with one new-only certificate. Do not conflate these two certificate families.
+
+Bounded enumeration checked the proposed L against the exact minimum pairwise intersection over all joint-quorum subsets for all category sizes (old-only, overlap, new-only) with total universe size at most 8 and all valid positive q_A/q_B thresholds: 1,405 parameter cases, all equal, zero counterexamples. This supports the bound in the checked finite range but is not a general proof of tightness; safety relies only on the proved lower-bound direction. A production proof must additionally define joint-configuration activation, epoch/configuration binding, signer persistence, and transition completion rules. Liveness remains a separate per-configuration availability question.
