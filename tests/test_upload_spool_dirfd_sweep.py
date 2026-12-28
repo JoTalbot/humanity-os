@@ -110,3 +110,43 @@ def test_invalid_age_threshold_fails_before_sweeping(
             tmp_path, older_than_seconds=value, now=100
         )
     assert old.exists()
+
+
+def test_dirfd_sweep_can_unlink_a_replacement_after_stale_stat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Expose the child-entry TOCTOU limit; this is not a safety guarantee."""
+    victim = _spool(tmp_path, "humanity-upload-raced.part", mtime=1)
+    replacement = tmp_path / "replacement.part"
+    directory_fd = os.open(
+        tmp_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    )
+    original_stat = os.stat
+    swapped = False
+
+    def replace_after_stat(
+        path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
+        *,
+        dir_fd: int | None = None,
+        follow_symlinks: bool = True,
+    ) -> os.stat_result:
+        nonlocal swapped
+        result = original_stat(
+            path, dir_fd=dir_fd, follow_symlinks=follow_symlinks
+        )
+        if path == victim.name and dir_fd == directory_fd and not swapped:
+            replacement.write_bytes(b"new active upload")
+            os.utime(replacement, (100, 100))
+            os.replace(replacement, victim)
+            swapped = True
+        return result
+
+    monkeypatch.setattr(sweep.os, "stat", replace_after_stat)
+    try:
+        result = sweep._sweep_open_directory(directory_fd, cutoff=50)
+    finally:
+        os.close(directory_fd)
+
+    assert swapped
+    assert result.removed == 1
+    assert not victim.exists()
