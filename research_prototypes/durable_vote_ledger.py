@@ -7,6 +7,8 @@ domain of the snapshot being checked.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,6 +16,14 @@ class LedgerSnapshot:
     generation: int
     votes: tuple[tuple[str, int, str, str], ...]
     high_water_epochs: tuple[tuple[str, int], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class TrustedCheckpoint:
+    """Externally retained commitment to one exact ledger snapshot."""
+
+    generation: int
+    snapshot_digest: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,18 +102,42 @@ class DurableVoteLedger:
             high_water_epochs=tuple(sorted(self._high_water_epochs.items())),
         )
 
+    def trusted_checkpoint(self) -> TrustedCheckpoint:
+        """Return a commitment that must be stored outside this ledger's rollback domain."""
+        snapshot = self.snapshot()
+        return TrustedCheckpoint(snapshot.generation, _snapshot_digest(snapshot))
+
     @classmethod
     def recover(
-        cls, snapshot: LedgerSnapshot, *, trusted_generation: int
+        cls,
+        snapshot: LedgerSnapshot,
+        *,
+        trusted_generation: int | None = None,
+        trusted_checkpoint: TrustedCheckpoint | None = None,
     ) -> DurableVoteLedger:
-        if type(trusted_generation) is not int or trusted_generation < 0:
+        if (trusted_generation is None) == (trusted_checkpoint is None):
+            raise ValueError("provide exactly one trusted recovery anchor")
+        if trusted_generation is not None and (
+            type(trusted_generation) is not int or trusted_generation < 0
+        ):
             raise ValueError("trusted_generation must be a non-negative integer")
+        if trusted_checkpoint is not None and (
+            not isinstance(trusted_checkpoint, TrustedCheckpoint)
+            or type(trusted_checkpoint.generation) is not int
+            or trusted_checkpoint.generation < 0
+            or not isinstance(trusted_checkpoint.snapshot_digest, str)
+            or len(trusted_checkpoint.snapshot_digest) != 64
+            or any(char not in "0123456789abcdef" for char in trusted_checkpoint.snapshot_digest)
+        ):
+            raise ValueError("trusted_checkpoint is malformed")
         if not isinstance(snapshot, LedgerSnapshot):
             raise TypeError("snapshot must be a LedgerSnapshot")
         if type(snapshot.generation) is not int or snapshot.generation < 0:
             raise ValueError("snapshot contains an invalid generation")
-        if snapshot.generation < trusted_generation:
+        if trusted_generation is not None and snapshot.generation < trusted_generation:
             raise StaleRecoveryError("snapshot predates trusted monotonic generation")
+        if trusted_checkpoint is not None and snapshot.generation != trusted_checkpoint.generation:
+            raise StaleRecoveryError("snapshot generation does not match trusted checkpoint")
         if not isinstance(snapshot.votes, tuple):
             raise TypeError("snapshot votes must be a tuple")
         if not isinstance(snapshot.high_water_epochs, tuple):
@@ -153,11 +187,24 @@ class DurableVoteLedger:
             )
         if high_water_epochs != expected_high_water:
             raise ValueError("snapshot fencing epochs do not match persisted votes")
-        if snapshot.generation < len(votes):
-            raise ValueError("snapshot generation is below its vote count")
+        if snapshot.generation != len(votes):
+            raise ValueError("snapshot generation does not match its vote count")
+        if trusted_checkpoint is not None and _snapshot_digest(snapshot) != trusted_checkpoint.snapshot_digest:
+            raise StaleRecoveryError("snapshot contents do not match trusted checkpoint")
 
         ledger = cls()
         ledger._generation = snapshot.generation
         ledger._votes = votes
         ledger._high_water_epochs = high_water_epochs
         return ledger
+
+
+def _snapshot_digest(snapshot: LedgerSnapshot) -> str:
+    """Hash a canonical representation for comparison with an external anchor."""
+    payload = {
+        "generation": snapshot.generation,
+        "votes": snapshot.votes,
+        "high_water_epochs": snapshot.high_water_epochs,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
