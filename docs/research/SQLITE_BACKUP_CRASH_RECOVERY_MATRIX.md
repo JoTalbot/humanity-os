@@ -61,6 +61,22 @@ manifest replacement. Therefore a publisher error is not equivalent to
   the full history of successful callers; the losing generation remains an
   orphan and must not be treated as failed or automatically promoted.
 
+### Cross-process characterization
+
+The regression `tests/test_sqlite_backup_concurrent_publishers.py` now exercises
+two independent Python processes. A filesystem rendezvous forces both publishers
+to reach the atomic manifest-replacement boundary before either replacement is
+allowed to proceed. Both child processes must exit successfully; the parent
+then validates that CURRENT.json names one readable generation while both
+immutable generation files remain present. This complements the existing
+thread-level race test and demonstrates the single-pointer/dual-success
+outcome across process boundaries on the CI host.
+
+The experiment does not test kernel crashes, power loss, filesystem-specific
+atomicity beyond the CI host, or a multi-host/network-filesystem deployment.
+It also does not define which caller owns the losing generation or add ordering,
+locking, compare-and-swap, idempotency, recovery, or cleanup semantics.
+
 A future idempotent API would need an explicit logical operation identity and
 durable outcome record, plus a defined serialization/compare-and-swap rule for
 advancing the pointer. Reusing a caller-supplied operation ID must resolve to
