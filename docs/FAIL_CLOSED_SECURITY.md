@@ -580,22 +580,3 @@ The check is intentionally asymmetric:
 The guard runs before a new `agent_runs` row is inserted and again before an event row is appended. This makes rejected starts side-effect-free and protects later lifecycle events. The focused regression parameterizes every durable identity-table marker and verifies both run and event tables remain empty after denial; a pre-v5 ledger without identity markers retains the legacy bootstrap path.
 
 This is a narrow Agent Runtime lifecycle-write integrity guard. It does not accept Agent Runtime read/list/export paths, authentication audit events, domain events, or any other Store/resource family. Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborators disabled. Exact-head CI and independent review are required before integration; no broader T4 acceptance is claimed.
-
-## Malformed authorship migration ledger fails closed — 2026-12-26
-
-The shared MemoryStore authorship-history guard validates the migration-ledger
-shape before reading its version/name pairs. A workspace-era database with a
-missing `name` column, unreadable ledger, or invalid version value is denied
-with `PermissionError`; SQLite parsing errors and `OverflowError` from converting
-non-finite REAL versions (for example positive infinity) must not escape as raw
-exceptions or trigger legacy compatibility fallback. A genuinely pre-workspace
-owner-local database with no durable identity markers and no migration ledger
-retains its existing compatibility path.
-
-The existing FTS5 parity probe creates a version-only migration ledger after
-DocumentStore initialization and asserts that both the production search path
-and the candidate path fail closed. A focused probe regression also inserts a
-non-finite REAL migration version and verifies it is normalized to `PermissionError`. This change normalizes that damaged-ledger
-failure; it does not accept any additional store adapter or complete T4.
-Exact-final-head CI and independent review remain required. Preserve non-owner
-`/v1/*` denial, loopback-only networking, and disabled collaborator access.

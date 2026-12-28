@@ -149,17 +149,7 @@ def latest_record(records, pr_number=None, head_sha=None):
             matching.append(rec)
     if not matching:
         return None
-    # The newest record wins.  Two records written within the same second
-    # carry the same timestamp, so the tie is broken by position: a pull
-    # request timeline is chronological, and the later record supersedes the
-    # earlier one.
-    best = None
-    best_key = None
-    for index, rec in enumerate(matching):
-        key = (rec.get('generated', ''), index)
-        if best_key is None or key >= best_key:
-            best, best_key = rec, key
-    return best
+    return max(matching, key=lambda r: r.get('generated', ''))
 
 
 def format_body(record_block, summary_lines):
