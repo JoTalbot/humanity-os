@@ -14,13 +14,14 @@ class QuorumAnalysis:
     quorum_size: int
     unavailable_count: int
     byzantine_budget: int
+    recovery_budget: int
     available_count: int
     can_form_quorum: bool
     crash_tolerance: int
     liveness_margin: int
     minimum_intersection: int
     minimum_honest_intersection: int
-    intersection_survives_byzantine_budget: bool
+    intersection_survives_fault_budget: bool
 
 
 def _exact_nonnegative_int(value: object, label: str) -> int:
@@ -47,27 +48,37 @@ def minimum_quorum_intersection(node_count: int, quorum_size: int) -> int:
 
 
 def minimum_honest_intersection(
-    node_count: int, quorum_size: int, byzantine_budget: int
+    node_count: int,
+    quorum_size: int,
+    byzantine_budget: int,
+    recovery_budget: int = 0,
 ) -> int:
-    """Conservative intersection lower bound after removing faulty members."""
+    """Lower-bound intersection members retaining non-equivocation state."""
     byzantine_budget = _exact_nonnegative_int(byzantine_budget, "byzantine_budget")
-    if byzantine_budget > node_count:
-        raise ValueError("byzantine_budget cannot exceed node_count")
+    recovery_budget = _exact_nonnegative_int(recovery_budget, "recovery_budget")
+    if byzantine_budget + recovery_budget > node_count:
+        raise ValueError("combined fault and recovery budget cannot exceed node_count")
     return max(
         0,
-        minimum_quorum_intersection(node_count, quorum_size) - byzantine_budget,
+        minimum_quorum_intersection(node_count, quorum_size)
+        - byzantine_budget
+        - recovery_budget,
     )
 
 
 def minimum_quorum_for_honest_intersection(
-    node_count: int, byzantine_budget: int
+    node_count: int,
+    byzantine_budget: int,
+    recovery_budget: int = 0,
 ) -> int:
-    """Smallest q whose any two quorums intersect in more than f members."""
+    """Smallest q leaving an intersection member outside both budgets."""
     node_count = _exact_nonnegative_int(node_count, "node_count")
     byzantine_budget = _exact_nonnegative_int(byzantine_budget, "byzantine_budget")
-    if node_count == 0 or byzantine_budget >= node_count:
-        raise ValueError("require 0 <= byzantine_budget < node_count")
-    return (node_count + byzantine_budget) // 2 + 1
+    recovery_budget = _exact_nonnegative_int(recovery_budget, "recovery_budget")
+    total_budget = byzantine_budget + recovery_budget
+    if node_count == 0 or total_budget >= node_count:
+        raise ValueError("require combined fault and recovery budget < node_count")
+    return (node_count + total_budget) // 2 + 1
 
 
 def analyze_quorum(
@@ -76,12 +87,14 @@ def analyze_quorum(
     *,
     unavailable: tuple[str, ...] = (),
     byzantine_budget: int = 0,
+    recovery_budget: int = 0,
 ) -> QuorumAnalysis:
     """Analyze static quorum geometry and current crash availability.
 
     The unavailable set models nodes that cannot vote in this round. The
-    byzantine budget is a worst-case membership bound; this function does not
-    identify faulty nodes or prove that honest nodes persist consistent state.
+    byzantine budget counts arbitrary faulty identities; the recovery budget
+    counts otherwise-correct identities whose safety-relevant vote state may
+    be erased or rolled back. Neither budget is dynamically detected here.
     """
     if not isinstance(node_ids, tuple) or not node_ids:
         raise ValueError("node_ids must be a non-empty tuple")
@@ -105,23 +118,29 @@ def analyze_quorum(
     byzantine_budget = _exact_nonnegative_int(
         byzantine_budget, "byzantine_budget"
     )
-    if byzantine_budget >= node_count:
-        raise ValueError("byzantine_budget must be smaller than node_count")
+    recovery_budget = _exact_nonnegative_int(recovery_budget, "recovery_budget")
+    if byzantine_budget + recovery_budget >= node_count:
+        raise ValueError(
+            "combined fault and recovery budget must be smaller than node_count"
+        )
 
     unavailable_count = len(unavailable)
     available_count = node_count - unavailable_count
     intersection = minimum_quorum_intersection(node_count, quorum_size)
-    honest_intersection = max(0, intersection - byzantine_budget)
+    honest_intersection = max(
+        0, intersection - byzantine_budget - recovery_budget
+    )
     return QuorumAnalysis(
         node_count=node_count,
         quorum_size=quorum_size,
         unavailable_count=unavailable_count,
         byzantine_budget=byzantine_budget,
+        recovery_budget=recovery_budget,
         available_count=available_count,
         can_form_quorum=available_count >= quorum_size,
         crash_tolerance=node_count - quorum_size,
         liveness_margin=available_count - quorum_size,
         minimum_intersection=intersection,
         minimum_honest_intersection=honest_intersection,
-        intersection_survives_byzantine_budget=honest_intersection > 0,
+        intersection_survives_fault_budget=honest_intersection > 0,
     )
