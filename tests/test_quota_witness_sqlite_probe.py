@@ -174,3 +174,51 @@ def test_invalid_epoch_registration_fails_before_opening_transaction(
         "SELECT fencing_epoch FROM witness_state"
     ).fetchone() == (0,)
     connection.close()
+
+
+def test_independent_connections_serialize_competing_witness_cas(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    path = tmp_path / "witness.sqlite"
+    setup = _open(path)
+    assert register_epoch(setup, "election-8", 8) == "fencing_epoch_registered"
+    setup.close()
+
+    barrier = Barrier(2)
+
+    def publish(operation_id, digest):
+        connection = sqlite3.connect(path, timeout=5)
+        barrier.wait()
+        try:
+            return advance(
+                connection,
+                operation_id=operation_id,
+                expected_revision=0,
+                target_revision=1,
+                target_digest=digest * 64,
+                fencing_epoch=8,
+            )
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(
+            pool.map(
+                lambda item: publish(*item),
+                [("leader-a", "a"), ("leader-b", "b")],
+            )
+        )
+
+    assert sorted(results) == [
+        "fail_closed_stale_predecessor",
+        "witness_advanced",
+    ]
+    check = _open(path)
+    assert check.execute(
+        "SELECT revision FROM witness_state"
+    ).fetchone() == (1,)
+    assert check.execute(
+        "SELECT COUNT(*) FROM witness_operations"
+    ).fetchone() == (1,)
+    check.close()
