@@ -486,3 +486,23 @@ def test_retry_of_historical_operation_returns_receipt_not_current_head():
     assert cluster.verify_certificate(retry)
     assert retry.snapshot != second.snapshot
     assert cluster.read_committed().snapshot == second.snapshot
+
+
+def test_certificate_cannot_be_replayed_across_authority_domains():
+    source = QuorumAnchor(WITNESSES, authority_id="tenant-a")
+    other = QuorumAnchor(WITNESSES, authority_id="tenant-b")
+
+    certificate = source.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+    )
+
+    assert source.verify_certificate(certificate)
+    assert not other.verify_certificate(certificate)
+
+
+def test_authority_id_must_be_non_empty():
+    with pytest.raises(ValueError, match="authority id"):
+        QuorumAnchor(WITNESSES, authority_id="")
