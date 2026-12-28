@@ -106,7 +106,6 @@ def test_reader_snapshot_pins_wal_checkpoint_until_reader_finishes(tmp_path):
             assert pinned[0] == 1
 
         reader.commit()
-        reader.close()
 
         with sqlite3.connect(database, timeout=5) as checkpoint:
             checkpoint.execute("PRAGMA busy_timeout=100")
