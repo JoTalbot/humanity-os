@@ -315,3 +315,35 @@ def test_stale_witness_cannot_rejoin_by_counting_it_as_a_current_replica():
     )
     with pytest.raises(QuorumUnavailable):
         cluster.read_committed(available=("w1", "w3"))
+
+
+def test_loss_of_committed_majority_never_falls_back_to_stale_genesis():
+    cluster = QuorumAnchor(WITNESSES)
+    committed = cluster.advance(
+        operation_id="publish-1",
+        expected=GENESIS,
+        new_sequence=10,
+        new_digest="a" * 64,
+        available=("w1", "w2"),
+    )
+
+    # Only the witness that missed the commit remains reachable. Its genesis
+    # state is not evidence that the committed revision never existed.
+    with pytest.raises(QuorumUnavailable):
+        cluster.read_committed(available=("w3",))
+
+    # A recovery writer must not initialize a new history from that stale
+    # replica or publish a competing successor from its old predecessor.
+    with pytest.raises(QuorumUnavailable):
+        cluster.advance(
+            operation_id="recovery-from-stale",
+            expected=GENESIS,
+            new_sequence=20,
+            new_digest="b" * 64,
+            available=("w3",),
+        )
+
+    # The actual majority state remains intact when its members return.
+    assert cluster.read_committed(available=("w1", "w2")).snapshot == (
+        committed.snapshot
+    )
