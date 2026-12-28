@@ -1,7 +1,7 @@
 """Benchmark genesis semantic checkpointing against paged suffix replay.
 
 Run from the repository root:
-    python research_prototypes/benchmark_quota_semantic_checkpoint.py \
+    python research_prototypes/benchmark_quota_semantic_checkpoint.py \\
         --reservations 1000 10000 --page-sizes 100 1000 --repeats 3
 
 The chain digests below are deterministic placeholders: this prototype does
@@ -17,32 +17,30 @@ import platform
 import time
 import tracemalloc
 from collections.abc import Iterator
+from itertools import islice
 
 from research_prototypes.quota_semantic_checkpoint import (
     create_semantic_checkpoint,
     replay_semantic_suffix,
 )
 
-
 _STATES = ("held", "committed", "release_pending", "released")
 
 
-def _events(reservations: int) -> list[dict[str, object]]:
-    """Build a deterministic interleaved history with four events per ID."""
-    result: list[dict[str, object]] = []
+def _events(reservations: int) -> Iterator[dict[str, object]]:
+    """Stream a deterministic interleaved history with four events per ID."""
+    sequence = 0
     for state in _STATES:
         for reservation in range(reservations):
-            result.append(
-                {
-                    "sequence": len(result) + 1,
-                    "reservation_id": f"reservation-{reservation:08d}",
-                    "idempotency_key": f"key-{reservation:08d}",
-                    "scope": f"tenant-{reservation % 17:02d}",
-                    "amount": 1 + reservation % 10_000,
-                    "state": state,
-                }
-            )
-    return result
+            sequence += 1
+            yield {
+                "sequence": sequence,
+                "reservation_id": f"reservation-{reservation:08d}",
+                "idempotency_key": f"key-{reservation:08d}",
+                "scope": f"tenant-{reservation % 17:02d}",
+                "amount": 1 + reservation % 10_000,
+                "state": state,
+            }
 
 
 def _digest(sequence: int) -> str:
@@ -59,14 +57,13 @@ def _measure(callable_) -> tuple[float, int, object]:
     return elapsed, peak, result
 
 
-def _pages(events: list[dict[str, object]], start: int, size: int) -> Iterator[list[dict[str, object]]]:
-    for offset in range(start, len(events), size):
-        yield events[offset : offset + size]
+def _pages(events: Iterator[dict[str, object]], size: int) -> Iterator[list[dict[str, object]]]:
+    while page := list(islice(events, size)):
+        yield page
 
 
 def benchmark(reservations: int, page_size: int, repeats: int) -> dict[str, object]:
-    events = _events(reservations)
-    total = len(events)
+    total = reservations * len(_STATES)
     genesis_seconds: list[float] = []
     genesis_peaks: list[int] = []
     paged_seconds: list[float] = []
@@ -74,17 +71,21 @@ def benchmark(reservations: int, page_size: int, repeats: int) -> dict[str, obje
 
     for _ in range(repeats):
         elapsed, peak, genesis = _measure(
-            lambda: create_semantic_checkpoint(events, chain_digest=_digest(total))
+            lambda: create_semantic_checkpoint(
+                _events(reservations), chain_digest=_digest(total)
+            )
         )
         genesis_seconds.append(elapsed)
         genesis_peaks.append(peak)
 
         def replay_pages() -> dict[str, object]:
+            event_stream = _events(reservations)
+            prefix = list(islice(event_stream, page_size))
             checkpoint = create_semantic_checkpoint(
-                events[: min(page_size, total)],
-                chain_digest=_digest(min(page_size, total)),
+                prefix, chain_digest=_digest(len(prefix))
             )
-            for page in _pages(events, min(page_size, total), page_size):
+            del prefix
+            for page in _pages(event_stream, page_size):
                 end_sequence = page[-1]["sequence"]
                 checkpoint = replay_semantic_suffix(
                     checkpoint,
@@ -140,6 +141,7 @@ def main() -> None:
                 "python": platform.python_version(),
                 "platform": platform.platform(),
                 "digest_note": "synthetic placeholders; no hash-chain verification",
+                "memory_note": "tracemalloc includes streamed event generation and page buffers; excludes interpreter baseline and process RSS",
                 "results": [
                     benchmark(count, page_size, args.repeats)
                     for count in args.reservations
