@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from dataclasses import replace
 
 import pytest
@@ -97,7 +98,13 @@ def test_competing_anchor_update_fails_closed():
 
 
 def test_finalized_anchor_requires_local_checkpoint_and_matching_receipt():
-    committed = Anchor(10, "a" * 64, "b" * 64, 1, checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"))
+    committed = Anchor(
+        10,
+        "a" * 64,
+        "b" * 64,
+        1,
+        checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"),
+    )
     no_receipt = plan_checkpoint_publication(
         anchor=committed, candidate=CANDIDATE, pending=INTENT
     )
@@ -139,7 +146,13 @@ def test_anchor_advanced_with_forked_local_prefix_fails_closed():
 
 
 def test_finalized_anchor_requires_exact_local_semantic_state_digest():
-    committed = Anchor(10, "a" * 64, "c" * 64, 1, checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"))
+    committed = Anchor(
+        10,
+        "a" * 64,
+        "c" * 64,
+        1,
+        checkpoint_metadata_digest("cursor-10", "sqlite-snapshot-1"),
+    )
     plan = plan_checkpoint_publication(
         anchor=committed, candidate=CANDIDATE, pending=INTENT,
         anchor_operation_id="publish-10",
@@ -261,5 +274,5 @@ def test_checkpoint_metadata_digest_is_domain_separated_and_unambiguous():
         "a", "bc"
     )
     assert checkpoint_metadata_digest("cursor", "snapshot") != (
-        __import__("hashlib").sha256(b"cursor:snapshot").hexdigest()
+        hashlib.sha256(b"cursor:snapshot").hexdigest()
     )
