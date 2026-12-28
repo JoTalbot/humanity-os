@@ -25,11 +25,11 @@ D. lint               no NEW ruff findings in the files the PR touches
 
 Review submission
 -----------------
-If REVIEWER_TOKEN (or GH_REVIEWER_TOKEN) points at a token of a SECOND GitHub
-identity, that identity submits a real `event=APPROVE` review.  Otherwise the
-default account submits a formal `event=COMMENT` review carrying the verdict --
-GitHub blocks self-approval, so the comment route is the only one available
-with a single identity, and it still creates a formal review submission.
+A review can satisfy the merge gate only when GitHub records a real
+`APPROVED` review on the exact PR head from an identity other than the PR
+author. A COMMENTED review or a marker with an unkeyed digest is evidence only,
+never an approval. With a single GitHub identity the gate intentionally stays
+closed until an independent authorized reviewer approves.
 
 Usage
 -----
@@ -156,6 +156,37 @@ def gate_ancestry(pr, max_behind):
     return 'PASS', f'ancestry {ahead} ahead / {behind} behind'
 
 
+def parse_ruff_findings(stdout, returncode, worktree):
+    """Parse Ruff JSON without treating execution/format errors as clean lint.
+
+    Ruff returns 1 when findings exist and 0 when clean; other exit codes are
+    execution/configuration failures. Relative filenames are relative to the
+    Ruff working directory, while absolute filenames must be relativized to
+    that same worktree so baseline and head paths compare consistently.
+    """
+    if returncode not in (0, 1):
+        return None
+    try:
+        raw = json.loads(stdout)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(raw, list):
+        return None
+    found = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        filename = item.get('filename')
+        if not isinstance(filename, str) or not filename:
+            return None
+        if os.path.isabs(filename):
+            path = os.path.relpath(filename, worktree)
+        else:
+            path = os.path.normpath(filename)
+        found.add((path, item.get('code'), item.get('message', '')))
+    return found
+
+
 def gate_lint(pr):
     """No NEW ruff findings between main and the head.
 
@@ -178,15 +209,7 @@ def gate_lint(pr):
             p = subprocess.run(
                 [RUFF_PY, '-m', 'ruff', 'check', '--output-format=json', '.'],
                 cwd=wt, capture_output=True, text=True, timeout=900, check=False)
-            try:
-                raw = json.loads(p.stdout or '[]')
-            except ValueError:
-                raw = []
-            found = set()
-            for d in raw:
-                path = os.path.relpath(d.get('filename', ''), wt)
-                found.add((path, d.get('code'), d.get('message', '')))
-            return found
+            return parse_ruff_findings(p.stdout, p.returncode, wt)
         finally:
             git('worktree', 'remove', '--force', wt)
             git('worktree', 'prune')
@@ -208,9 +231,8 @@ def review_body(pr, verdict, overall, reviewer_name, reviewer_kind,
                 reviewer_token=None):
     """Human readable review body plus a machine-parseable formal-review record.
 
-    The record is bound to the exact head SHA and carries a digest, so any
-    other agent can verify that a formal review exists for THIS head without
-    trusting the prose.
+    The record is bound to the exact head SHA and carries an unkeyed
+    integrity digest. It is an evidence note, not an authenticated approval.
     """
     rows = []
     for name, (status, detail) in verdict.items():
@@ -290,52 +312,67 @@ def submit_review(pr, verdict, overall, token=None, dry_run=False,
 
 
 def existing_records(pr_number, head_sha):
-    """Collect formal review records already present on the pull request."""
-    texts = []
-    for path in (f'repos/{REPO}/pulls/{pr_number}/reviews?per_page=100',
-                 f'repos/{REPO}/issues/{pr_number}/comments?per_page=100'):
-        data = gh_json(path)
-        if isinstance(data, list):
-            for item in data:
-                texts.append(item.get('body') or '')
+    """Collect review records with their authenticated GitHub timeline order."""
     records = []
-    for text in texts:
-        records.extend(parse_records(text))
+    for path, timestamp_key in (
+            (f'repos/{REPO}/pulls/{pr_number}/reviews?per_page=100',
+             'submitted_at'),
+            (f'repos/{REPO}/issues/{pr_number}/comments?per_page=100',
+             'created_at')):
+        data = gh_json(path)
+        if not isinstance(data, list):
+            continue
+        for item in data:
+            for record in parse_records(item.get('body') or ''):
+                record['_source_created_at'] = item.get(timestamp_key) or ''
+                record['_source_id'] = int(item.get('id') or 0)
+                records.append(record)
+    records.sort(key=lambda record: (
+        record.get('_source_created_at', ''),
+        record.get('_source_id', 0)))
     return records
 
 
 def gate_formal_review(pr, head_sha, attempts=4, delay=3.0):
-    """A formal review record bound to THIS head must exist.
+    """Require a real GitHub APPROVED review by someone other than the PR author.
 
-    This is the gate that replaces the impossible "independent APPROVED
-    review": it is satisfied by a signed record from any fleet identity.
-
-    The GitHub API does not necessarily list a review that was just
-    submitted, so the lookup is retried a few times.  The gate fails closed:
-    if the record cannot be read back, the PR is NOT merged.
+    Marker comments and unkeyed digests are descriptive evidence only. They
+    cannot authenticate a reviewer and never satisfy this gate. GitHub's
+    review state and actor identity are the authority; the approval must be
+    attached to this exact head and must be the reviewer's latest review on
+    that head. The PR author cannot approve their own pull request.
     """
-    rec = None
+    author = (pr.get('user') or {}).get('login')
+    if not author:
+        return 'FAIL', 'cannot establish pull request author identity'
     for attempt in range(attempts):
-        records = existing_records(pr['number'], head_sha)
-        rec = latest_record(records, pr['number'], head_sha)
-        if rec is not None:
-            break
+        reviews = gh_json(
+            f'repos/{REPO}/pulls/{pr["number"]}/reviews?per_page=100')
+        if isinstance(reviews, list):
+            latest_by_reviewer = {}
+            for review in reviews:
+                user = (review.get('user') or {}).get('login')
+                if (not user or user == author
+                        or review.get('commit_id') != head_sha):
+                    continue
+                submitted = review.get('submitted_at') or ''
+                previous = latest_by_reviewer.get(user)
+                if previous is None or submitted >= (previous.get('submitted_at') or ''):
+                    latest_by_reviewer[user] = review
+            approved = sorted(
+                user for user, review in latest_by_reviewer.items()
+                if review.get('state') == 'APPROVED')
+            if approved:
+                return 'PASS', (
+                    f"GitHub APPROVED review on exact head by {', '.join(approved)}")
+            if attempt + 1 == attempts:
+                return 'FAIL', (
+                    f'no non-author GitHub APPROVED review on exact head {head_sha[:12]}')
+        elif attempt + 1 == attempts:
+            return 'FAIL', 'cannot read GitHub review submissions'
         if attempt + 1 < attempts:
             time.sleep(delay)
-    if rec is None:
-        return 'FAIL', f'no formal review record bound to head {head_sha[:12]}'
-    ok, reason = verify_record(rec, pr['number'], head_sha)
-    if not ok:
-        return 'FAIL', f'invalid formal review record: {reason}'
-    # Only a PASS record opens the gate.  A digest-valid FAIL record is a
-    # record, not an approval: the newest record for the head decides, so a
-    # later FAIL supersedes an earlier PASS.
-    verdict = rec.get('verdict')
-    if verdict != 'PASS':
-        return 'FAIL', (f'formal review verdict is {verdict}, not PASS '
-                        f'(by {rec.get("reviewer")})')
-    return 'PASS', (f"formal review {verdict} by {rec.get('reviewer')} "
-                    f"({rec.get('reviewer_kind')})")
+    return 'FAIL', f'no non-author GitHub APPROVED review on exact head {head_sha[:12]}'
 
 
 # --------------------------------------------------------------------- main
