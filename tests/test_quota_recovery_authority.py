@@ -148,6 +148,25 @@ def test_mixed_recovery_predecessors_fail_without_partial_mutation():
     assert authority.verify_current(certificate)
 
 
+def test_historical_recovery_retry_is_not_a_current_head_read():
+    authority = _authority()
+    first_intent = _intent()
+    first = authority.authorize(first_intent)
+
+    second_intent = replace(
+        first_intent,
+        transition_id="second",
+        new_configuration_digest="d" * 64,
+    )
+    second = authority.authorize(second_intent)
+
+    # Exact retry reports the durable operation receipt, not current state.
+    assert authority.authorize(first_intent) == first
+    assert not authority.verify_current(first)
+    assert authority.verify_current(second)
+    assert second.sequence == first.sequence + 1
+
+
 def test_retry_does_not_repair_an_unavailable_recovery_witness():
     authority = _authority()
     first = _intent()
