@@ -528,3 +528,30 @@ Key rotation and identity replacement need explicit semantics too. Membership ov
 This abstract state machine does not establish the correctness of Raft, Paxos, a particular replicated log, leader leases, network timing, key management, or storage durability. It does not prove that a proposed transition is live or that the joint quorum is available. Those require protocol-specific proofs and operational availability checks. The model's purpose is to make the activation linearization points, stale-epoch rejection rules, and restart obligations explicit so they can be turned into implementation-specific tests.
 
 Suggested future adversarial tests should crash immediately before and after each durable transition; lose the response after a successful joint/finalize commit; restart a stale leader with old cached configuration; restore a signer snapshot with an older epoch or mismatched vote ledger; replay certificates across epochs/configuration digests; and partition the authority during operation lookup. Each test should assert not only that the invalid vote is rejected, but also that no acknowledgement or externally visible activation is emitted before the authoritative commit is established.
+
+
+### Executable reconfiguration state-machine probe
+
+Added `research_prototypes/reconfiguration_state.py` and
+`tests/test_reconfiguration_state.py` as a small deterministic model of the
+dual-majority profile above. The model requires both membership thresholds for
+joint-entry, finalization, and abort certificates; binds each certificate to
+both configuration IDs/epochs, the transition ID, and the action; and accepts
+joint-phase votes only under a transition-specific joint identifier. A
+proposal alone leaves the old stable rule active.
+
+The probe makes the epoch consequence of abort explicit: after a joint
+abort, the old membership resumes under the **consumed new epoch**, so old
+epoch leaders remain fenced and that epoch cannot be reused. Recovery requires
+the supplied snapshot to match an exact external trusted snapshot, modeling
+the need for an anchor outside the snapshot's rollback domain. A local
+snapshot by itself cannot prove that it is the newest committed state.
+
+Tests cover pre-commit proposal behavior, missing old/new threshold,
+certificate replay across action/configuration, joint-only vote binding,
+finalization authorization, explicit abort and epoch consumption, restart
+preservation, and rollback against a mismatching trusted anchor. The probe
+uses abstract signer identities and in-memory state; it does not implement
+cryptographic signatures, a replicated log, atomic durable storage, or a
+production consensus protocol. Repository CI is the execution authority for
+these new tests; no local test result is implied by adding them.
