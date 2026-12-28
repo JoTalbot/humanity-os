@@ -31,6 +31,14 @@ def _steps(job_name: str) -> list[dict[str, object]]:
     return steps
 
 
+def _project_version() -> str:
+    import tomllib
+
+    pyproject = Path(__file__).parents[1] / "pyproject.toml"
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    return str(data["project"]["version"])
+
+
 def _step_index(steps: list[dict[str, object]], name: str) -> int:
     return next(
         (index for index, step in enumerate(steps) if step.get("name") == name),
@@ -146,7 +154,10 @@ def test_release_workflow_triggers_only_for_version_tags_or_manual_dispatch() ->
     version = dispatch.get("inputs", {}).get("version")
     assert isinstance(version, dict)
     assert version.get("required") == "true"
-    assert version.get("default") == "0.1.0"
+    assert version.get("default") == _project_version(), (
+        "the manual dispatch input must default to the project version, so "
+        "that a dispatch cannot be started against a stale version"
+    )
     assert version.get("type") == "string"
 
 

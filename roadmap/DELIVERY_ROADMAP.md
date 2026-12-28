@@ -28,6 +28,27 @@ Publish source, specs, reproducible build, deployment/operator guides, known lim
 
 The 0.2 usability increment now includes server-cursor pagination for Notes, memory proposals, and the approved memory library, alongside record editing, immutable history, and lifecycle filters. The 0.1 release remains a completed milestone; later roadmap items are not implied to be implemented.
 
+## 0.2 release decision — 2026-12-28
+
+- The `0.2.0` version bump is committed on `main` and the `v0.2.0` tag is pushed
+  from that commit, which is what triggers the release workflow. The version
+  bump is the reviewed step that authorises the release; nothing is published
+  without it.
+- `0.2.0` represents the HUMANITY ONE usability and knowledge workflow
+  increment, which the roadmap above already records as delivered:
+  server-cursor pagination for Notes, memory proposals and the approved memory
+  library; per-record editing with immutable revision history; and the memory
+  status filters with approve/reject controls.
+- The 0.3 collaborative-workspace work is **not** represented in `0.2.0`. The
+  foundations are in the tree, the non-owner API surface is still fail-closed,
+  and the 0.3c checklist below still has two open items: populating authorship
+  atomically from every store create path, and enforcing author-only
+  personal-private visibility together with workspace-scoped
+  read/update/delete/search/export paths. Those two items are the remaining
+  work before a `0.3.0` release could be honest.
+- A `0.3.0` release is therefore not authorised by this commit, and the
+  `v0.3.0` tag must not be created while those items are open.
+
 ## Delivery discipline
 Work in coherent milestone batches. Run targeted checks during development and the configured integration, migration, recovery and security-related engineering checks at the release-candidate milestone. Never claim a test passed unless executed and recorded.
 

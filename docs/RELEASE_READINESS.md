@@ -3,7 +3,7 @@
 ## Published baseline
 
 - HUMANITY OS `v0.1.0` is the published baseline.
-- The project version in `pyproject.toml` remains `0.1.0`; do not recreate or push the existing `v0.1.0` tag.
+- The project version in `pyproject.toml` is `0.2.0`; do not recreate or push the existing `v0.1.0` tag.
 - This initial release does not mean the ongoing 0.3 collaborative-workspace implementation or the overall platform is complete.
 
 ## Adopted project decisions
@@ -48,7 +48,8 @@ A release is not considered complete merely because validation/build passed. Con
 ## Current release readiness
 
 - The initial `v0.1.0` release is complete.
-- The current project version remains `0.1.0`; no new release is authorized by this readiness document.
+- The `0.2.0` release is authorised by the reviewed version bump in `pyproject.toml`; the tag is pushed from the commit that carries it, so the release validates that exact commit.
+- What `0.2.0` represents is the HUMANITY ONE usability and knowledge workflow increment: server-cursor pagination across the knowledge workspace, per-record editing with immutable revision history, and memory proposal status filters with approve/reject controls. The 0.3 collaborative-workspace foundations are present in the tree but their API surface stays fail-closed, so they are not represented as a released capability.
 - Post-0.1 development is ongoing. Workspace-isolation and agent-runtime changes must be integrated and validated before they can be represented as part of a future release.
 - The current main CI snapshot is independent of a release run; no new tag, release, PyPI publication, or deployment is performed by routine CI.
 
