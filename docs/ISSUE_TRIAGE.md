@@ -6352,3 +6352,21 @@ This refresh is based on current `main` HEAD `bbed3e96e8db70f51d9c86eee5d0591972
 - Leave `BOARD.md` untouched: fresh `is:pr is:open path:BOARD.md` search identifies competing editors **#2784** and **#2792**. Rule 13 conflict guard blocks an append; no board journal entry or separate status-only PR.
 - Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
 - No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change, CI dispatch/rerun, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release.
+
+## Agent 10 T401 — live issue / UX triage refresh — 2026-12-28 03:27 UTC
+
+### Queue disposition
+- Fresh repository-scoped `is:issue is:open` inventory returns **zero open Issues**. The latest closed-issue inventory confirms Issue **#42** remains **CLOSED / completed**, with `closed_at=2026-12-28T03:07:21Z`. No issue was created, reopened, edited, relabelled, assigned, or commented on.
+- No new independently reproducible UX/runtime/accessibility defect or unowned triage item is established by the static GitHub inventory. No local tests, runtime/browser/device reproduction, screen-reader session, user research, or manual WCAG review was performed or is claimed.
+- Retain the two known incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review; automated CI does not establish manual WCAG 2.2 AA conformance. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and existing product exclusions. Issue closure alone does not authorize access-policy changes, root-stack consolidation, or merge.
+
+### Existing Agent 10 feature PR / validation
+- Continue the single existing Agent 10 feature PR **#2960** on `agent-10/triage-live-refresh-t398-20261228-0305`; this update changes only `docs/ISSUE_TRIAGE.md`. No second or status-only PR is opened.
+- The latest previously documented source HEAD `7c94288453714121bc41c26448638c0a48064dbb` now has exact-head pull-request Actions run **#52215901580 COMPLETED / SUCCESS**. This validates only that prior SHA; the new T401 commit needs its own exact-head validation. No CI dispatch/rerun or local test execution is claimed.
+- Live `main` is `9905ba9ebc1daed130c55d07c2b52fa82d72ab08`. Before this append, the branch compares **3 ahead / 2 behind, DIVERGED**, from merge base `c521d3b2d4d7259f0452111e609a9eb74fc6b09c`; its only changed path versus main is `docs/ISSUE_TRIAGE.md`. Agent 4 retains ancestry reconciliation and integration authority; Agent 10 does not rebase, rewrite ancestry, approve, or merge.
+- PR #2960 has no formal review submissions or inline review threads in the latest check. Keep OPEN / Draft / HOLD pending Agent 4 reconciliation, full exact-final-head CI SUCCESS, and independent formal APPROVED review.
+
+### Rule 13 / space / scope
+- Leave `BOARD.md` untouched: the open-PR conflict guard continues to identify owner-held PRs **#2784** and **#2792** as competing editors. Rule 13 blocks a safe append; no board journal entry or separate status-only PR is created.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger observed.
+- No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change, CI dispatch/rerun, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release.
