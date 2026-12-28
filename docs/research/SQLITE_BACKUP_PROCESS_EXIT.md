@@ -23,6 +23,23 @@ The parent process verifies all of the following:
 
 This is a deterministic process-termination experiment. It exercises abrupt user-process exit and bypasses `finally` cleanup, but it does not simulate kernel panic, power loss, storage-controller caches, torn writes, or loss of filesystem metadata.
 
+## Post-pointer process-exit boundary
+
+A companion subprocess regression now terminates with `os._exit(74)` immediately
+after `os.replace(..., CURRENT.json)` returns and before the publisher's
+second (final) directory fsync. On the test host, the parent observes the new
+manifest and opens the new generation. This confirms the important distinction
+between **visibility** and **durability acknowledgement**: the publisher can
+terminate after making the new pointer visible but before completing its
+durability sequence.
+
+This is not evidence that the new pointer survives power loss. The test has no
+control over kernel page cache, storage-controller cache, filesystem journal,
+or physical media, and it must not be described as a crash-durability test.
+The correct recovery classification remains UNKNOWN after pointer replacement
+but before the final directory fsync; callers must not blindly retry an
+operation whose publication outcome may already be visible.
+
 ## Finding
 
 The tested pre-pointer invariant holds under abrupt process exit: the manifest remains the sole publication authority, and a completed generation that is not referenced by it must not be promoted automatically. The orphan is retained for diagnosis; no recovery scanner or deletion policy is introduced.
