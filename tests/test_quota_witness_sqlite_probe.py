@@ -124,3 +124,53 @@ def test_operation_record_and_head_roll_back_together_on_transaction_failure(
         "SELECT COUNT(*) FROM witness_operations"
     ).fetchone() == (0,)
     connection.close()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"operation_id": "", "expected_revision": 0, "target_revision": 1,
+         "target_digest": "a" * 64, "fencing_epoch": 8},
+        {"operation_id": "op", "expected_revision": True, "target_revision": 2,
+         "target_digest": "a" * 64, "fencing_epoch": 8},
+        {"operation_id": "op", "expected_revision": -1, "target_revision": 0,
+         "target_digest": "a" * 64, "fencing_epoch": 8},
+        {"operation_id": "op", "expected_revision": 0, "target_revision": 1,
+         "target_digest": "g" * 64, "fencing_epoch": 8},
+        {"operation_id": "op", "expected_revision": 0, "target_revision": 1,
+         "target_digest": None, "fencing_epoch": 8},
+        {"operation_id": "op", "expected_revision": 0, "target_revision": 1,
+         "target_digest": "a" * 64, "fencing_epoch": True},
+    ],
+)
+def test_invalid_operation_input_fails_before_opening_transaction(tmp_path, kwargs):
+    connection = _open(tmp_path / "witness.sqlite")
+    with pytest.raises(ValueError, match="invalid witness operation"):
+        advance(connection, **kwargs)
+    assert not connection.in_transaction
+    assert connection.execute(
+        "SELECT revision FROM witness_state"
+    ).fetchone() == (0,)
+    connection.close()
+
+
+@pytest.mark.parametrize(
+    ("registration_id", "epoch"),
+    [
+        ("", 8),
+        (None, 8),
+        ("election-8", True),
+        ("election-8", -1),
+    ],
+)
+def test_invalid_epoch_registration_fails_before_opening_transaction(
+    tmp_path, registration_id, epoch
+):
+    connection = _open(tmp_path / "witness.sqlite")
+    with pytest.raises(ValueError, match="invalid epoch registration"):
+        register_epoch(connection, registration_id, epoch)
+    assert not connection.in_transaction
+    assert connection.execute(
+        "SELECT fencing_epoch FROM witness_state"
+    ).fetchone() == (0,)
+    connection.close()
