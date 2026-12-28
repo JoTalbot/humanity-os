@@ -15,6 +15,12 @@ import time
 from pathlib import Path
 
 
+def is_busy_error(error: sqlite3.OperationalError) -> bool:
+    """Match the primary SQLITE_BUSY code, including extended BUSY variants."""
+    code = getattr(error, "sqlite_errorcode", None)
+    return isinstance(code, int) and (code & 0xFF) == sqlite3.SQLITE_BUSY
+
+
 def percentile(values: list[float], fraction: float) -> float:
     if not values:
         return 0.0
@@ -58,7 +64,7 @@ def run_probe(
                             connection.execute("BEGIN IMMEDIATE")
                             break
                         except sqlite3.OperationalError as error:
-                            if getattr(error, "sqlite_errorcode", None) != sqlite3.SQLITE_BUSY:
+                            if not is_busy_error(error):
                                 raise
                             busy_count += 1
                             remaining = 5.0 - (time.monotonic() - started)
