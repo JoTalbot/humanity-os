@@ -14,9 +14,17 @@ from pathlib import Path
 from typing import Any
 
 
-def run_probe(*, rows: int = 5_000, pages: int = 1, writer_commits: int = 3) -> dict[str, Any]:
+def run_probe(
+    *,
+    rows: int = 5_000,
+    pages: int = 1,
+    writer_commits: int = 3,
+    writer_connection: str = "separate",
+) -> dict[str, Any]:
     if rows < 1 or pages < 1 or writer_commits < 0:
         raise ValueError("rows/pages must be positive and writer_commits non-negative")
+    if writer_connection not in {"same", "separate"}:
+        raise ValueError("writer_connection must be 'same' or 'separate'")
 
     with tempfile.TemporaryDirectory(prefix="sqlite-backup-churn-") as directory:
         root = Path(directory)
@@ -32,7 +40,11 @@ def run_probe(*, rows: int = 5_000, pages: int = 1, writer_commits: int = 3) -> 
         )
         source.commit()
 
-        writer = sqlite3.connect(source_path, timeout=5)
+        writer = (
+            source
+            if writer_connection == "same"
+            else sqlite3.connect(source_path, timeout=5)
+        )
         destination = sqlite3.connect(backup_path)
         progress_samples: list[dict[str, int]] = []
         committed_writes = 0
@@ -69,7 +81,8 @@ def run_probe(*, rows: int = 5_000, pages: int = 1, writer_commits: int = 3) -> 
             integrity = destination.execute("PRAGMA integrity_check").fetchone()[0]
         finally:
             destination.close()
-            writer.close()
+            if writer is not source:
+                writer.close()
             source.close()
 
         remaining_resets = sum(
@@ -78,6 +91,7 @@ def run_probe(*, rows: int = 5_000, pages: int = 1, writer_commits: int = 3) -> 
         )
         return {
             "sqlite_version": sqlite3.sqlite_version,
+            "writer_connection": writer_connection,
             "seed_rows": rows,
             "requested_writer_commits": writer_commits,
             "committed_writer_transactions": committed_writes,
@@ -98,10 +112,21 @@ def main() -> None:
     parser.add_argument("--rows", type=int, default=5_000)
     parser.add_argument("--pages", type=int, default=1)
     parser.add_argument("--writer-commits", type=int, default=3)
+    parser.add_argument(
+        "--writer-connection",
+        choices=("same", "separate"),
+        default="separate",
+        help="write through the backup source handle or a second connection",
+    )
     args = parser.parse_args()
     print(
         json.dumps(
-            run_probe(rows=args.rows, pages=args.pages, writer_commits=args.writer_commits),
+            run_probe(
+                rows=args.rows,
+                pages=args.pages,
+                writer_commits=args.writer_commits,
+                writer_connection=args.writer_connection,
+            ),
             indent=2,
             sort_keys=True,
         )
