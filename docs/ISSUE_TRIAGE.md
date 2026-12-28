@@ -1,3 +1,26 @@
+## Agent 10 T375 — live issue queue and UX triage refresh — 2026-12-28 01:02 UTC
+
+### Open Issue queue / owner acceptance
+- Fresh repository-scoped open-Issue inventory and direct read confirm exactly one open Issue: **#42**, “Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators.” It remains **OPEN / OWNER-REVIEW** (last updated 2026-12-19).
+- The implementation and automated-validation checklist remains checked complete. Remaining gates are owner review and the separate safe root-stack / branch-consolidation decision. Checked engineering evidence is not owner sign-off, merge authorization, or permission to enable collaborators. No Issue fields, labels, assignees, comments, or state were changed.
+- No additional independently reproducible UX/runtime/accessibility defect is established by the static open-Issue inventory. No runtime reproduction, browser/device walkthrough, screen-reader session, user research, or manual WCAG review is claimed.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, disabled collaborator access, and exclusions for public registration, remote hosting, federation, autonomous external actions, and implicit admin access to personal-private data.
+- Preserve the two incomplete automated axe `aria-prohibited-attr` checks on Notes and Memory Review. Automated browser CI is not manual WCAG 2.2 AA certification.
+
+### Live PR / integration hand-off
+- Live `main` at inspection: `7ef947c10225792d55301de9d39b2a863785642d`.
+- Current open PR queue observed: Agent 4 **#2940**, this Agent 10 PR **#2936**, Agent 9 **#2792**, Agent 5 **#2784**, and Agent 3 **#2730 / #2727**. Preserve all other owners' branches and PRs; no foreign branch or PR was changed.
+- Continue existing Agent 10 PR **#2936** on `agent-10/triage-live-refresh-t359-20261227`; no additional PR opened. Inspected HEAD: `0ce71e9b423d8d1a6ad89116ff0607da5c2a86b4`; only changed path is `docs/ISSUE_TRIAGE.md`.
+- Compare against the inspected live `main`: **16 ahead / 5 behind**, **DIVERGED**, merge base `0c1cfcf5bf8273a2a3d495d2a6460928a469405b`. Agent 4 retains cross-branch ancestry reconciliation and merge authority; Agent 10 does not rebase, merge, or rewrite ancestry.
+- Exact-head Actions run **#52198883145** for the inspected HEAD was **IN_PROGRESS** at 01:02 UTC. No success is inferred from an in-progress run. Formal review submissions and inline review threads were both empty. Any new commit in this batch requires its own exact-head CI verification and independent formal APPROVED review.
+
+### Rule 13 / space / scope
+- Leave `BOARD.md` unchanged: concurrent board editors include open PRs **#2792, #2784, #2730, and #2727**, with Agent 4 integration/board work also active in **#2940**. Skip the append under Rule 13; record this batch in the existing feature PR, not a status-only PR.
+- Retain Agent 10 home space **1** per `SPACES.md`; no migration trigger is observed.
+- Documentation-only triage update. No Issue mutation, `BOARD.md` / `main` / foreign-branch / foreign-PR / workflow / runtime / access change; no CI dispatch/rerun, approval, merge, local tests, manual UX/accessibility validation, deployment, collaborator enablement, or release.
+
+---
+
 ## Agent 10 T374 — live issue queue and UX triage refresh — 2026-12-28 00:58 UTC
 
 ### Open Issue queue / owner acceptance
