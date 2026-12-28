@@ -13,6 +13,7 @@ from typing import Any
 
 _VERSION = 5
 _MAX_TOKEN_LENGTH = 8192
+_MAX_PAYLOAD_BYTES = 6000
 _MAX_TTL_SECONDS = 3600
 _FIELDS = {
     "v", "kid", "timestamp", "record_id", "workspace_id", "principal_id",
@@ -83,6 +84,8 @@ def encode_cursor(*, timestamp: str, record_id: str, workspace_id: str,
         "exp": issued_at + ttl_seconds,
     }
     raw = _canonical(payload)
+    if len(raw) > _MAX_PAYLOAD_BYTES:
+        raise ValueError("invalid cursor")
     signature = hmac.new(signing_key, raw, hashlib.sha256).digest()
     return f"{_b64encode(raw)}.{_b64encode(signature)}"
 
@@ -102,6 +105,8 @@ def decode_cursor(token: str, *, workspace_id: str, principal_id: str,
         if len(parts) != 2:
             raise ValueError("invalid cursor")
         raw, supplied = _b64decode(parts[0]), _b64decode(parts[1])
+        if len(raw) > _MAX_PAYLOAD_BYTES:
+            raise ValueError("invalid cursor")
         payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs)
         if not isinstance(payload, dict) or set(payload) != _FIELDS:
             raise ValueError("invalid cursor")
