@@ -42,7 +42,11 @@ def run_probe(*, rows: int = 5_000, pages: int = 1, writer_commits: int = 3) -> 
             progress_samples.append(
                 {"status": status, "remaining": remaining, "total": total}
             )
-            if committed_writes < writer_commits and len(progress_samples) >= next_write_callback:
+            if (
+                remaining > 0
+                and committed_writes < writer_commits
+                and len(progress_samples) >= next_write_callback
+            ):
                 writer.execute(
                     "INSERT INTO records(value) VALUES (?)",
                     (f"concurrent-{committed_writes}",),
@@ -82,6 +86,9 @@ def run_probe(*, rows: int = 5_000, pages: int = 1, writer_commits: int = 3) -> 
             "backup_rows": backup_rows,
             "backup_integrity": integrity,
             "backup_row_count_is_consistent": rows <= backup_rows <= source_rows,
+            "backup_contains_all_pre_completion_commits": (
+                backup_rows == rows + committed_writes
+            ),
         }
 
 
