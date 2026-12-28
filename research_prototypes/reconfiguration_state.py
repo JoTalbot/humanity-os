@@ -189,6 +189,8 @@ class ReconfigurationState:
         else:
             if not isinstance(snapshot.target, Configuration):
                 raise ReconfigurationError("joint snapshot requires target configuration")
+            if snapshot.target.config_id == snapshot.active.config_id:
+                raise ReconfigurationError("joint target must have a new configuration identity")
             if not isinstance(snapshot.transition_id, str) or not snapshot.transition_id:
                 raise ReconfigurationError("joint snapshot requires transition ID")
             if snapshot.target.epoch != snapshot.highest_epoch:
