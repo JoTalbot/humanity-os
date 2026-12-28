@@ -256,17 +256,35 @@ class RecoveryEpochRegistry:
             raise ValueError("source configuration digest is invalid")
         if isinstance(active_epoch, bool) or not isinstance(active_epoch, int) or active_epoch < 0:
             raise ValueError("active epoch is invalid")
+        if not isinstance(recovery_authority_id, str) or not recovery_authority_id:
+            raise ValueError("recovery authority id is required")
+        if not _digest(recovery_configuration_digest):
+            raise ValueError("recovery configuration digest is invalid")
         self.source_authority_id = source_authority_id
         self.source_configuration_digest = source_configuration_digest
+        self.recovery_authority_id = recovery_authority_id
+        self.recovery_configuration_digest = recovery_configuration_digest
         self.active_epoch = active_epoch
         self.new_configuration_digest: str | None = None
         self._receipts: dict[str, RecoveryCertificate] = {}
+        self._lock = RLock()
 
     def activate(
         self, certificate: RecoveryCertificate, recovery_quorum: RecoveryQuorum
     ) -> int:
+        with self._lock:
+            return self._activate_locked(certificate, recovery_quorum)
+
+    def _activate_locked(
+        self, certificate: RecoveryCertificate, recovery_quorum: RecoveryQuorum
+    ) -> int:
         if not isinstance(recovery_quorum, RecoveryQuorum):
             raise ValueError("independent recovery quorum is required")
+        if (
+            recovery_quorum.authority_id != self.recovery_authority_id
+            or recovery_quorum.configuration_digest != self.recovery_configuration_digest
+        ):
+            raise ValueError("recovery authority domain mismatch")
         if not recovery_quorum.verify_current(certificate):
             raise ValueError("independent recovery certificate is not current")
         intent = certificate.intent
