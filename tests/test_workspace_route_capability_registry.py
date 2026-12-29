@@ -146,3 +146,88 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
         assert response.status_code == 403, (method, route_path, response.text)
 
     assert _table_counts(database) == before
+
+def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
+    tmp_path,
+):
+    """The transitional API gate denies every non-owner role/status uniformly."""
+    import pytest
+
+    import humanity_os.schema as schema_module
+    from fastapi.testclient import TestClient
+
+    database = tmp_path / "workspace-role-status-denial.sqlite3"
+    app = __import__("humanity_os.app", fromlist=["create_app"]).create_app(
+        str(database)
+    )
+
+    cases = (
+        ("admin", "active"),
+        ("editor", "active"),
+        ("reviewer", "active"),
+        ("viewer", "active"),
+        ("viewer", "suspended"),
+        ("viewer", "revoked"),
+        ("non-member", None),
+    )
+    sessions = []
+    with sqlite3.connect(database) as connection:
+        for index, (role, status) in enumerate(cases):
+            principal_id = f"principal:route-matrix-{index}"
+            connection.execute(
+                """INSERT INTO principals(
+                       id, kind, display_name, status, created_at
+                   ) VALUES (?, 'human', ?, 'active', '2026-12-29T00:00:00+00:00')""",
+                (principal_id, principal_id),
+            )
+            if status is not None:
+                connection.execute(
+                    """INSERT INTO workspace_memberships(
+                           id, workspace_id, principal_id, role, status, created_at
+                       ) VALUES (?, ?, ?, ?, ?, '2026-12-29T00:00:00+00:00')""",
+                    (
+                        f"membership:route-matrix-{index}",
+                        schema_module.OWNER_WORKSPACE_ID,
+                        principal_id,
+                        role,
+                        status,
+                    ),
+                )
+            token, csrf = app.state.auth_store.create_session(principal_id)
+            sessions.append((role, status, token, csrf))
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    before = _table_counts(database)
+    registered_routes = sorted(_registered_workspace_routes(app))
+
+    for role, status, token, csrf in sessions:
+        client.cookies.set("humanity_session", token)
+        for route_path, method in registered_routes:
+            request_path = "/".join(
+                "route-matrix-test-id"
+                if segment.startswith("{") and segment.endswith("}")
+                else segment
+                for segment in route_path.split("/")
+            )
+            response = client.request(
+                method,
+                request_path,
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert response.status_code == 403, (
+                role, status, method, route_path, response.status_code, response.text
+            )
+
+    # A legitimate owner remains able to reach the owner-scoped API.
+    owner_token, _ = app.state.auth_store.create_session(
+        schema_module.OWNER_PRINCIPAL_ID
+    )
+    client.cookies.set("humanity_session", owner_token)
+    assert client.get("/v1/knowledge").status_code == 200
+
+    # Rejected requests must not create, mutate, or delete domain rows.
+    after = _table_counts(database)
+    assert after == {
+        **before,
+        "auth_sessions": before.get("auth_sessions", 0) + 1,
+    }
