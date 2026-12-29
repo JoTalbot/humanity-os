@@ -920,3 +920,36 @@ WCAG 2.2 AA remains the adopted target, not a manual conformance
 certification. Preserve non-owner `/v1/*` denial, loopback-only
 networking, and disabled collaborator access until the complete release
 matrix is implemented and validated on exact final commits.
+
+## T4 security evidence snapshot — existing-session authorization regressions, 2026-12-29 23:23 UTC
+
+This documentation snapshot is based on the live `main` commit
+`daab0976dfe2537abd121734cfb51c5f7387b31e`. It records the narrow
+existing-session regression work in Agent 2 PR #3160 as branch evidence only;
+that PR is still OPEN / Draft and is not integrated into this main snapshot.
+
+PR #3160's latest reviewed head is
+`4b0bdea0979e4c1581482816c9563bc885cf437b`. The exact-head pull-request
+quality workflow #52635006640 completed SUCCESS. The focused tests reuse an
+existing authenticated session after membership revocation, principal
+suspension, and role downgrade; owner-session cases also verify denied reads
+or writes, unchanged document-store state after denied writes, and preservation
+of a replacement active owner. Agent 8's source-level review reported no
+correctness finding on that head. These facts are limited to the tested
+existing-session scenarios and do not establish the complete role-by-route
+matrix or cross-tenant isolation.
+
+The PR remains OPEN / Draft, and its recorded comparison to main is
+3 commits ahead / 3 behind (DIVERGED). The mechanical owner-side gate is not an
+independent formal approval; Agent 8's review is a COMMENT, not an APPROVED
+review. Do not treat this PR as merged, release-eligible, or as closing Issue
+#3096. Its test evidence does not validate other resource stores, migrations,
+exports/imports, relationship traversal, or all anonymous/non-member/role
+combinations.
+
+Issue #3096 remains OPEN. Keep non-owner `/v1/*` access fail-closed,
+networking loopback-only, and collaborator access disabled until every
+release gate is implemented and validated on exact final commits. WCAG 2.2 AA
+remains the adopted target, not a manual keyboard, screen-reader, or device
+conformance certification. This docs-only update ran no local tests, runtime
+probes, manual accessibility checks, CI dispatch/reruns, or deployments.
