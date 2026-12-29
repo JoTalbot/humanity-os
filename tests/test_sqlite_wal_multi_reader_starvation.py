@@ -1,6 +1,10 @@
 """Regression contract for staggered SQLite WAL readers and checkpoints."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import benchmarks.probe_sqlite_wal_multi_reader_starvation as probe
 from benchmarks.probe_sqlite_wal_multi_reader_starvation import run_probe
 
 
@@ -30,3 +34,22 @@ def test_staggered_readers_block_truncate_until_the_last_reader_exits():
     assert final["log_frames"] == 0
     assert final["checkpointed_frames"] == 0
     assert final["wal_bytes"] == 0
+
+
+def test_reader_readiness_is_published_only_after_complete_json(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    payload = {"pid": 123, "snapshot": "generation-2"}
+    real_replace = probe.os.replace
+
+    def verify_before_atomic_publish(source, destination) -> None:
+        assert Path(destination) == ready
+        assert not ready.exists()
+        assert json.loads(Path(source).read_text(encoding="utf-8")) == payload
+        real_replace(source, destination)
+
+    monkeypatch.setattr(probe.os, "replace", verify_before_atomic_publish)
+    probe._publish_ready_file(ready, payload)
+
+    assert json.loads(ready.read_text(encoding="utf-8")) == payload
