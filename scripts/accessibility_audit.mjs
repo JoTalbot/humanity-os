@@ -1884,6 +1884,70 @@ async function verifyDocumentAnswerInvalidation() {
   console.log("Browser grounded-answer invalidation regressions passed: query changes and sign-out clear old answers/consent and discard delayed provider responses.");
 }
 
+
+async function verifyGroundedAnswerClipboard() {
+  await page.locator('[data-tab="documents"]').click();
+  await page.locator("#document-query").fill("clipboard citation fixture");
+  await page.locator("#provider-consent").check();
+  await page.locator("#answer-submit").evaluate(button => { button.disabled = false; });
+  await page.route("**/v1/documents/answer", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      answer: "Grounded clipboard answer fixture.",
+      provider: "fixture-provider",
+      model: "fixture-model",
+      processing: { semantic_entailment_verified: true },
+      citations: [{
+        citation_id: "cite|[1]",
+        filename: "report|[final].pdf",
+        document_id: "doc|private",
+        chunk_id: "chunk[2]",
+        start_offset: 4,
+        end_offset: 42
+      }]
+    })
+  }));
+  await page.evaluate(() => {
+    window.__groundedClipboardWrites = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async value => { window.__groundedClipboardWrites.push(value); } }
+    });
+  });
+  await page.locator("#answer-form").evaluate(form => form.requestSubmit());
+  const copyButton = page.getByRole("button", { name: "Copy answer with citations" });
+  await copyButton.waitFor({ state: "visible" });
+  await copyButton.click();
+  await page.waitForFunction(() => window.__groundedClipboardWrites.length === 1);
+  const copied = await page.evaluate(() => window.__groundedClipboardWrites[0]);
+  for (const expected of [
+    "Grounded clipboard answer fixture.",
+    "cite\\|\\[1\\]",
+    "report\\|\\[final\\].pdf",
+    "doc\\|private",
+    "chunk\\[2\\]"
+  ]) {
+    if (!copied.includes(expected)) throw new Error("Copied grounded answer omitted or failed to escape citation metadata: " + expected);
+  }
+  await copyButton.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__groundedClipboardWrites.length === 2);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => { throw new Error("Clipboard permission denied."); } }
+    });
+  });
+  await copyButton.click();
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Clipboard permission denied.");
+  if (!(await page.locator("#answer-results").innerText()).includes("Grounded clipboard answer fixture.")) {
+    throw new Error("Clipboard denial removed the rendered grounded answer.");
+  }
+  await page.unroute("**/v1/documents/answer");
+  console.log("Browser grounded-answer clipboard regression passed: escaped citation metadata, click + keyboard activation, and denied clipboard preserve the answer.");
+}
+
 async function verifyDocumentSourceWorkspaceInvalidation() {
   const fixture = {
     items: [{
@@ -2014,6 +2078,7 @@ try {
   await verifyDocumentLibraryFilters();
   await verifyDocumentSearchWorkspaceInvalidation();
   await verifyDocumentAnswerInvalidation();
+  await verifyGroundedAnswerClipboard();
   await verifyDocumentSourceWorkspaceInvalidation();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
