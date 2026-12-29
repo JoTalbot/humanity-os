@@ -1597,7 +1597,83 @@ async function verifyDocumentSearchWorkspaceInvalidation() {
     throw new Error("A delayed context response restored content for an older query.");
   }
   await page.unroute("**/v1/documents/context");
-  console.log("Browser document-search/context race regression passed: delayed private results cannot repopulate after sign-out and query changes.");
+  // Exercise the distinct workspace-selection invalidation path when this
+  // account has another membership available in the login chooser.
+  const priorSession = await page.evaluate(async () => {
+    const response = await fetch("/auth/session");
+    return response.ok ? response.json() : null;
+  });
+  const previousWorkspaceId = priorSession?.workspace_id;
+  if (!previousWorkspaceId) throw new Error("Could not identify the current workspace before the switch-race fixture.");
+  await query.fill("pending search from previous workspace");
+  let releaseWorkspaceSearch;
+  let signalWorkspaceSearch;
+  const pendingWorkspaceSearch = new Promise(resolve => { releaseWorkspaceSearch = resolve; });
+  const workspaceSearchStarted = new Promise(resolve => { signalWorkspaceSearch = resolve; });
+  await page.route("**/v1/documents/search", async route => {
+    signalWorkspaceSearch();
+    await pendingWorkspaceSearch;
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ items: [{
+        filename: "STALE WORKSPACE SEARCH RESULT",
+        excerpt: "PRIVATE RESULT FROM PREVIOUS WORKSPACE",
+        document_id: "stale-workspace-doc", chunk_id: "stale-workspace-chunk",
+        start_offset: 0, end_offset: 30
+      }] })
+    });
+  });
+  const workspaceSearchResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/search"
+  );
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await workspaceSearchStarted;
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  const switchedSessionResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/auth/session");
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const initialSession = await switchedSessionResponse;
+  let actualWorkspaceSwitch = false;
+  if (!initialSession.ok()) {
+    await page.locator("#workspace-select-view").waitFor({ state: "visible" });
+    const alternateWorkspaceId = await page.locator("#workspace-choice option").evaluateAll(options => {
+      const alternate = options.find(option => option.value && option.value !== previousWorkspaceId);
+      return alternate ? alternate.value : null;
+    });
+    if (alternateWorkspaceId) {
+      await page.locator("#workspace-choice").selectOption(alternateWorkspaceId);
+      const selectedSessionResponse = page.waitForResponse(response =>
+        new URL(response.url()).pathname === "/auth/session" && response.ok()
+      );
+      await page.locator("#workspace-select-form button[type='submit']").click();
+      const selectedSession = await selectedSessionResponse;
+      if (!selectedSession.ok()) throw new Error("Could not unlock the alternate workspace for the search-race fixture.");
+      const selected = await selectedSession.json();
+      actualWorkspaceSwitch = selected.workspace_id !== previousWorkspaceId;
+    } else {
+      await page.locator("#workspace-choice").selectOption({ index: 0 });
+      const selectedSessionResponse = page.waitForResponse(response =>
+        new URL(response.url()).pathname === "/auth/session" && response.ok()
+      );
+      await page.locator("#workspace-select-form button[type='submit']").click();
+      await selectedSessionResponse;
+    }
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  releaseWorkspaceSearch();
+  const workspaceSearchResponse = await workspaceSearchResponsePromise;
+  await workspaceSearchResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if ((await page.locator("#document-results").innerText()).includes("STALE WORKSPACE")) {
+    throw new Error("A delayed document-search response restored content after workspace selection changed.");
+  }
+  await page.unroute("**/v1/documents/search");
+  if (!actualWorkspaceSwitch) {
+    console.log("Workspace-switch-specific search race was not exercised: no alternate workspace membership was available.");
+  }
+  console.log("Browser document-search/context race regression passed: delayed private results cannot repopulate after sign-out, query changes, and workspace selection.");
 }
 
 async function verifyDocumentSourceWorkspaceInvalidation() {
