@@ -150,3 +150,8 @@ The source viewer offers **Download extracted text** when indexed chunks are ava
 ## Sorting the current Notes page
 
 The Notes list can be sorted locally by title (A–Z or Z–A) or knowledge kind while preserving the default recent-first server order as the reset option. Sorting only rearranges the current page of up to 30 records already returned for the active search; it does not fetch more records, alter the cursor, change the server's search/ranking semantics, or claim to sort the complete workspace. Changing workspaces clears the rendered page and resets sorting to recent order. The browser regression verifies each order and confirms that sort changes issue no additional API requests.
+
+
+## Preventing stale document search and context results
+
+Document chunk search and local context preparation are bound to the submitted query, selected workspace ID and selection epoch, and authentication-session generation. A response or error is ignored when a newer request starts, the query changes, the workspace changes (including sign-out/reselection), or the authentication session is replaced. Starting a new query clears prior results immediately; changing workspaces and signing out clear both search and prepared-context content. Local context preparation remains local and does not invoke a model. The browser audit releases delayed search and context responses after sign-out and query changes and verifies that stale private results cannot repopulate either panel. It attempts the distinct workspace-selection race only when the account has an alternate workspace membership; on a single-workspace account that path is explicitly reported as NOT EXERCISED, not as passed.
