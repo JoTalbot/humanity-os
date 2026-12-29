@@ -1,0 +1,174 @@
+"""Research-only verifier for externally signed Outbox freshness receipts.
+
+This module verifies a receipt's authenticity and request binding. It does not
+contact an authority, establish freshness by itself, or prove provider delivery.
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+
+class ReceiptVerificationError(ValueError):
+    """A freshness receipt is malformed, unauthenticated, or misbound."""
+
+
+_HEX_256 = re.compile(r"^[0-9a-f]{64}$")
+_REQUIRED_TEXT = (
+    "root_id",
+    "authority_id",
+    "scope_digest",
+    "request_id",
+    "request_digest",
+    "signing_key_id",
+    "result_code",
+)
+
+
+@dataclass(frozen=True)
+class FreshnessReceipt:
+    protocol_version: int
+    root_id: str
+    root_epoch: int
+    authority_id: str
+    authority_epoch: int
+    scope_digest: str
+    request_id: str
+    request_digest: str
+    previous_tuple: tuple[int, int, str]
+    next_tuple: tuple[int, int, str]
+    root_commit_sequence: int
+    result_code: str
+    signing_key_id: str
+    signature: str
+
+    def signed_payload(self) -> dict[str, Any]:
+        """Return the exact versioned field set covered by the signature."""
+        return {
+            "authority_epoch": self.authority_epoch,
+            "authority_id": self.authority_id,
+            "next_tuple": list(self.next_tuple),
+            "previous_tuple": list(self.previous_tuple),
+            "protocol_version": self.protocol_version,
+            "request_digest": self.request_digest,
+            "request_id": self.request_id,
+            "result_code": self.result_code,
+            "root_commit_sequence": self.root_commit_sequence,
+            "root_epoch": self.root_epoch,
+            "root_id": self.root_id,
+            "scope_digest": self.scope_digest,
+            "signing_key_id": self.signing_key_id,
+        }
+
+    def signing_bytes(self) -> bytes:
+        """Canonical bytes for the explicitly constrained receipt data model."""
+        return json.dumps(
+            self.signed_payload(),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        ).encode("ascii")
+
+
+@dataclass(frozen=True)
+class ExpectedReceiptBinding:
+    root_id: str
+    minimum_root_epoch: int
+    authority_id: str
+    authority_epoch: int
+    scope_digest: str
+    request_id: str
+    request_digest: str
+    previous_tuple: tuple[int, int, str]
+    next_tuple: tuple[int, int, str]
+
+
+def _validate_receipt(receipt: FreshnessReceipt) -> None:
+    if type(receipt.protocol_version) is not int or receipt.protocol_version != 1:
+        raise ReceiptVerificationError("receipt_protocol_version_unsupported")
+    for name in _REQUIRED_TEXT:
+        value = getattr(receipt, name)
+        if not isinstance(value, str) or not value or not value.isascii():
+            raise ReceiptVerificationError(f"receipt_{name}_invalid")
+    for name in ("scope_digest", "request_digest"):
+        if not _HEX_256.fullmatch(getattr(receipt, name)):
+            raise ReceiptVerificationError(f"receipt_{name}_invalid")
+    for name in ("root_epoch", "authority_epoch", "root_commit_sequence"):
+        value = getattr(receipt, name)
+        if type(value) is not int or value < (1 if name == "root_commit_sequence" else 0):
+            raise ReceiptVerificationError(f"receipt_{name}_invalid")
+    for name in ("previous_tuple", "next_tuple"):
+        value = getattr(receipt, name)
+        if (
+            not isinstance(value, tuple)
+            or len(value) != 3
+            or type(value[0]) is not int
+            or type(value[1]) is not int
+            or value[0] < 0
+            or value[1] < 0
+            or not isinstance(value[2], str)
+            or not _HEX_256.fullmatch(value[2])
+        ):
+            raise ReceiptVerificationError(f"receipt_{name}_invalid")
+    try:
+        decoded = base64.b64decode(receipt.signature, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise ReceiptVerificationError("receipt_signature_encoding_invalid") from exc
+    if len(decoded) != 64:
+        raise ReceiptVerificationError("receipt_signature_length_invalid")
+
+
+def verify_freshness_receipt(
+    receipt: FreshnessReceipt,
+    *,
+    public_key: Ed25519PublicKey,
+    expected: ExpectedReceiptBinding,
+) -> None:
+    """Verify signature and exact caller-supplied request/authority binding.
+
+    A higher root epoch is accepted; callers must obtain the trusted minimum
+    epoch independently. This verifier cannot detect rollback of that trust
+    anchor or prove that the signer is an independently operated authority.
+    """
+    _validate_receipt(receipt)
+    try:
+        public_key.verify(
+            base64.b64decode(receipt.signature, validate=True),
+            receipt.signing_bytes(),
+        )
+    except (InvalidSignature, ValueError, binascii.Error) as exc:
+        raise ReceiptVerificationError("receipt_signature_invalid") from exc
+
+    bindings = (
+        (receipt.root_id, expected.root_id, "root_id"),
+        (receipt.authority_id, expected.authority_id, "authority_id"),
+        (receipt.scope_digest, expected.scope_digest, "scope_digest"),
+        (receipt.request_id, expected.request_id, "request_id"),
+        (receipt.request_digest, expected.request_digest, "request_digest"),
+        (receipt.previous_tuple, expected.previous_tuple, "previous_tuple"),
+        (receipt.next_tuple, expected.next_tuple, "next_tuple"),
+        (receipt.authority_epoch, expected.authority_epoch, "authority_epoch"),
+    )
+    for actual, wanted, name in bindings:
+        if actual != wanted:
+            raise ReceiptVerificationError(f"receipt_{name}_mismatch")
+    if receipt.root_epoch < expected.minimum_root_epoch:
+        raise ReceiptVerificationError("receipt_root_epoch_stale")
+    if receipt.result_code != "committed":
+        raise ReceiptVerificationError("receipt_result_not_committed")
+    if receipt.root_commit_sequence < 1:
+        raise ReceiptVerificationError("receipt_commit_sequence_invalid")
+
+
+def digest_request(payload: bytes) -> str:
+    """Small helper for test fixtures; callers must canonicalize payload first."""
+    return hashlib.sha256(payload).hexdigest()
