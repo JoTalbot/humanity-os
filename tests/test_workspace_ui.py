@@ -670,3 +670,6 @@ def test_document_search_and_context_ignore_stale_workspace_responses(tmp_path):
     assert "Changing the context query did not immediately clear prior prepared context." in browser_audit
     assert "A delayed context response restored content for an older query." in browser_audit
     assert "await verifyDocumentSearchWorkspaceInvalidation();" in browser_audit
+    assert "STALE WORKSPACE SEARCH RESULT" in browser_audit
+    assert "A delayed document-search response restored content after workspace selection changed." in browser_audit
+    assert "no alternate workspace membership was available" in browser_audit
