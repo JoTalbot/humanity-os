@@ -142,6 +142,41 @@ def test_tampered_record_fails_authentication_even_if_row_digest_is_rewritten(
     assert checked.reason == "attempt_authentication_failed"
 
 
+@pytest.mark.parametrize("authenticator", [None, "not-ascii-\u00e9"])
+def test_malformed_authenticator_fails_closed_without_raising(
+    tmp_path: Path, authenticator: str | None
+) -> None:
+    database = tmp_path / "malformed-authenticator.sqlite"
+    _seed(database, count=1)
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            """
+            SELECT record_json FROM outbox_attempt_records
+            WHERE operation_id = ? AND attempt_index = 0
+            """,
+            ("operation-1",),
+        ).fetchone()
+        values = json.loads(row[0])
+        values["authenticator"] = authenticator
+        connection.execute(
+            """
+            UPDATE outbox_attempt_records SET record_json = ?
+            WHERE operation_id = ? AND attempt_index = 0
+            """,
+            (
+                json.dumps(values, sort_keys=True, separators=(",", ":")),
+                "operation-1",
+            ),
+        )
+
+    with _open(database) as journal:
+        history = journal.load_history("operation-1")
+
+    assert not history.valid
+    assert history.reason == "attempt_record_invalid"
+    assert history.records == ()
+
+
 def test_coordinated_database_rollback_is_not_detected_without_external_anchor(
     tmp_path: Path,
 ) -> None:
