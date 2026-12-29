@@ -388,6 +388,28 @@ async function copySourcePassage(chunk,doc,locators){
   notify("Source passage and citation copied.");
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
 }
+async function copyGroundedAnswer(result,query){
+ if(typeof result?.answer!=="string"||!result.answer.trim()){notify("No grounded answer is available to copy.",true);return;}
+ const singleLine=value=>String(value??"Not recorded").replace(/[\\r\\n]+/g," ").trim()||"Not recorded";
+ const citations=Array.isArray(result.citations)?result.citations:[];
+ const lines=[
+  "# HUMANITY OS grounded answer",
+  "",
+  "Query: "+singleLine(query),
+  "Provider: "+singleLine(result.provider),
+  "Model: "+singleLine(result.model),
+  "",
+  result.answer.trim(),
+  "",
+  "## Sources",
+  ...(citations.length?citations.map(source=>"- ["+singleLine(source.citation_id)+"] "+singleLine(source.filename)+" | document "+singleLine(source.document_id)+" | chunk "+singleLine(source.chunk_id)+" | characters "+singleLine(source.start_offset)+"-"+singleLine(source.end_offset)):["No source citations were returned."])
+ ];
+ try{
+  if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");
+  await navigator.clipboard.writeText(lines.join("\n"));
+  notify("Grounded answer and source references copied.");
+ }catch(error){notify(error.message||"Could not copy grounded answer.",true);}
+}
 async function copyDocumentReference(doc){
  const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
  const source=doc.source||{};
@@ -787,6 +809,9 @@ $("#answer-form").addEventListener("submit",async event=>{
   if(!isCurrent())return;
   const card=itemCard("Grounded answer",result.answer,"Provider "+result.provider+" · model "+result.model+" · semantic entailment independently verified: "+result.processing.semantic_entailment_verified);
   for(const source of result.citations){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));row.append(sourceAction(source.document_id,source.chunk_id));card.append(row);}
+  const answerActions=element("div","item-actions");
+  answerActions.append(actionButton("Copy answer with citations",()=>copyGroundedAnswer(result,query)));
+  card.append(answerActions);
   renderList($("#answer-results"),[card],"No grounded answer returned.",item=>item);
   $("#provider-consent").checked=false;
   notify("Answer generated. Review its source citations.");
