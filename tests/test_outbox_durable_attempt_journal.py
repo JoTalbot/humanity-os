@@ -280,3 +280,52 @@ def test_concurrent_process_local_connections_serialize_attempt_indexes(
     assert history.valid
     assert history.attempt_count == 2
     assert [record.attempt_index for record in history.records] == [0, 1]
+
+
+def test_later_retry_blocks_negative_finality_until_its_own_age_bound(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "later-retry.sqlite"
+    with _open(database) as journal:
+        journal.create_operation("operation-1", "same-key", "scope-a")
+        _append(journal, index_time=100)
+        _append(journal, index_time=111)
+        history = journal.load_history("operation-1")
+
+    assert history.valid
+    # The first attempt is already older than its 10-second evidence bound,
+    # but the retry's [111, 112] send interval is not. A negative lookup at
+    # t=112 must not authorize replay while that later send can still commit.
+    early = classify_negative_lookup(
+        history.records,
+        signing_key=KEY,
+        expected_operation_id="operation-1",
+        expected_idempotency_key="same-key",
+        expected_scope_fingerprint="scope-a",
+        expected_attempt_count=history.attempt_count,
+        expected_chain_head=history.chain_head,
+        lookup_time_lower_epoch_seconds=112,
+        lookup_time_upper_epoch_seconds=112,
+        minimum_receipt_retention_seconds=60,
+    )
+    assert early.state == "negative_not_final"
+    assert not early.may_replay_same_key
+    assert early.blocking_attempt_indexes == (1,)
+    assert early.remaining_wait_seconds == 10
+
+    # Once the latest attempt itself reaches its required age, the negative
+    # result can become final (retention has not yet expired).
+    final = classify_negative_lookup(
+        history.records,
+        signing_key=KEY,
+        expected_operation_id="operation-1",
+        expected_idempotency_key="same-key",
+        expected_scope_fingerprint="scope-a",
+        expected_attempt_count=history.attempt_count,
+        expected_chain_head=history.chain_head,
+        lookup_time_lower_epoch_seconds=122,
+        lookup_time_upper_epoch_seconds=122,
+        minimum_receipt_retention_seconds=60,
+    )
+    assert final.state == "proven_not_applied"
+    assert final.may_replay_same_key
