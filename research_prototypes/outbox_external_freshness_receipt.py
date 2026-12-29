@@ -75,6 +75,7 @@ class FreshnessReceipt:
 class ExpectedReceiptBinding:
     root_id: str
     minimum_root_epoch: int
+    minimum_root_commit_sequence: int
     authority_id: str
     authority_epoch: int
     scope_digest: str
@@ -112,7 +113,7 @@ def _validate_expected(expected: ExpectedReceiptBinding) -> None:
         _validate_text(getattr(expected, name), name)
     for name in ("scope_digest", "request_digest"):
         _validate_digest(getattr(expected, name), name)
-    for name in ("minimum_root_epoch", "authority_epoch"):
+    for name in ("minimum_root_epoch", "minimum_root_commit_sequence", "authority_epoch"):
         value = getattr(expected, name)
         if type(value) is not int or value < 0:
             raise ReceiptVerificationError(f"expected_{name}_invalid")
@@ -169,7 +170,7 @@ def verify_freshness_receipt(
     """
     _validate_expected(expected)
     _validate_receipt(receipt)
-    if not callable(getattr(public_key, "verify", None)):
+    if not isinstance(public_key, Ed25519PublicKey):
         raise ReceiptVerificationError("receipt_public_key_invalid")
     try:
         public_key.verify(
@@ -196,8 +197,8 @@ def verify_freshness_receipt(
         raise ReceiptVerificationError("receipt_root_epoch_stale")
     if receipt.result_code != "committed":
         raise ReceiptVerificationError("receipt_result_not_committed")
-    if receipt.root_commit_sequence < 1:
-        raise ReceiptVerificationError("receipt_commit_sequence_invalid")
+    if receipt.root_commit_sequence < expected.minimum_root_commit_sequence:
+        raise ReceiptVerificationError("receipt_commit_sequence_stale")
 
 
 def digest_request(payload: bytes) -> str:
