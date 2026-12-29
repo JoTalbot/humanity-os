@@ -1670,10 +1670,11 @@ async function verifyDocumentSearchWorkspaceInvalidation() {
     throw new Error("A delayed document-search response restored content after workspace selection changed.");
   }
   await page.unroute("**/v1/documents/search");
-  if (!actualWorkspaceSwitch) {
-    console.log("Workspace-switch-specific search race was not exercised: no alternate workspace membership was available.");
+  if (actualWorkspaceSwitch) {
+    console.log("Browser document-search/context regressions passed: delayed private results cannot repopulate after sign-out, query changes, and an actual workspace switch.");
+  } else {
+    console.log("Browser document-search/context regressions passed for sign-out and query changes; workspace-switch race NOT EXERCISED (no alternate workspace membership available).");
   }
-  console.log("Browser document-search/context race regression passed: delayed private results cannot repopulate after sign-out, query changes, and workspace selection.");
 }
 
 async function verifyDocumentSourceWorkspaceInvalidation() {
