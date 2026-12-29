@@ -194,6 +194,9 @@ def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
             sessions.append((role, status, token, csrf))
 
     client = TestClient(app, client=("127.0.0.1", 50000))
+    owner_token, _ = app.state.auth_store.create_session(
+        schema_module.OWNER_PRINCIPAL_ID
+    )
     before = _table_counts(database)
     registered_routes = sorted(_registered_workspace_routes(app))
 
@@ -216,15 +219,8 @@ def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
             )
 
     # A legitimate owner remains able to reach the owner-scoped API.
-    owner_token, _ = app.state.auth_store.create_session(
-        schema_module.OWNER_PRINCIPAL_ID
-    )
     client.cookies.set("humanity_session", owner_token)
     assert client.get("/v1/knowledge").status_code == 200
 
     # Rejected requests must not create, mutate, or delete domain rows.
-    after = _table_counts(database)
-    assert after == {
-        **before,
-        "auth_sessions": before.get("auth_sessions", 0) + 1,
-    }
+    assert _table_counts(database) == before
