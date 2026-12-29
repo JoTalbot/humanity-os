@@ -11,6 +11,7 @@ import math
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self
 
 
 class ReceiverConflict(RuntimeError):
@@ -83,7 +84,7 @@ class SQLiteFakeReceiver:
     def close(self) -> None:
         self._connection.close()
 
-    def __enter__(self) -> SQLiteFakeReceiver:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
@@ -125,7 +126,7 @@ class SQLiteFakeReceiver:
                 return ReceiverResult(effect_id, True)
 
             effect_id = hashlib.sha256(
-                f"{scope}\0{idempotency_key}\0{digest}".encode("utf-8")
+                f"{scope}\0{idempotency_key}\0{digest}".encode()
             ).hexdigest()
             self._connection.execute(
                 """
