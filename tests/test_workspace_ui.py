@@ -728,6 +728,8 @@ def test_grounded_answer_can_be_copied_with_source_references(tmp_path):
     assert '"Provider: "+singleLine(result.provider)' in script
     assert '"Model: "+singleLine(result.model)' in script
     assert 'citations.map(source=>"- ["+singleLine(source.citation_id)+"] "' in script
+    assert "const markdownCell=value=>singleLine(value).replace(/\\\\/g,\"\\\\\\\\").replace(/\\|/g,\"\\\\|").replace(/\\[/g,\"\\\\[").replace(/\\]/g,\"\\\\]\");" in script
+    assert 'citations.map(source=>"- ["+markdownCell(source.citation_id)+"] "+markdownCell(source.filename)' in script
     assert 'navigator.clipboard.writeText(lines.join("\\n"))' in script
     assert "Grounded answer and source references copied." in script
     assert "Clipboard access is unavailable in this browser context." in script
