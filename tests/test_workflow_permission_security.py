@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 
-class _UniqueKeyLoader(yaml.BaseLoader):
+class _UniqueKeyLoader(yaml.SafeLoader):
     """Base YAML loader that rejects duplicate mapping keys instead of overwriting them."""
 
 
