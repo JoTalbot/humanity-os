@@ -146,7 +146,7 @@ def test_non_text_signature_is_rejected() -> None:
             receipt, public_key=PUBLIC, expected=_expected()
         )
 
- 
+
 def test_commit_sequence_below_independent_floor_is_rejected() -> None:
     expected = replace(_expected(), minimum_root_commit_sequence=92)
     with pytest.raises(ReceiptVerificationError, match="receipt_commit_sequence_stale"):
