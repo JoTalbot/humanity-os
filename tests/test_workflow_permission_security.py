@@ -137,3 +137,48 @@ def test_permission_guards_reject_unneeded_write_scopes() -> None:
             },
             scope="release publication job",
         )
+
+def test_ci_and_branch_audit_jobs_cannot_widen_workflow_permissions() -> None:
+    for name, expected in (
+        ("ci.yml", {"contents": "read"}),
+        ("prune-branches.yml", {"contents": "read", "pull-requests": "read"}),
+    ):
+        workflow = _workflow(name)
+        jobs = workflow.get("jobs")
+        assert isinstance(jobs, dict), f"{name} must declare jobs"
+        for job_name, job in jobs.items():
+            assert isinstance(job, dict), f"{name}:{job_name} must be a mapping"
+            override = job.get("permissions")
+            if override is not None:
+                assert isinstance(override, dict), (
+                    f"{name}:{job_name} permissions must be a mapping"
+                )
+                _assert_exact_permissions(
+                    override,
+                    expected,
+                    scope=f"{name}:{job_name}",
+                )
+
+
+def test_job_level_permission_widening_is_rejected() -> None:
+    ci = deepcopy(_workflow("ci.yml"))
+    ci["jobs"]["quality"]["permissions"] = {"contents": "write"}
+    with pytest.raises(AssertionError, match="ci.yml:quality permissions"):
+        _assert_exact_permissions(
+            ci["jobs"]["quality"]["permissions"],
+            {"contents": "read"},
+            scope="ci.yml:quality",
+        )
+
+    audit = deepcopy(_workflow("prune-branches.yml"))
+    audit["jobs"]["audit"]["permissions"] = {
+        "contents": "read",
+        "pull-requests": "write",
+    }
+    with pytest.raises(AssertionError, match="prune-branches.yml:audit permissions"):
+        _assert_exact_permissions(
+            audit["jobs"]["audit"]["permissions"],
+            {"contents": "read", "pull-requests": "read"},
+            scope="prune-branches.yml:audit",
+        )
+
