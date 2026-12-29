@@ -236,3 +236,13 @@ def test_callable_but_invalid_public_key_is_rejected() -> None:
         verify_freshness_receipt(
             _signed_receipt(), public_key=BrokenVerifier(), expected=_expected()  # type: ignore[arg-type]
         )
+
+
+
+def test_ascii_string_escaping_is_stable_for_jcs_subset() -> None:
+    """Freeze JSON escaping for the verifier's restricted ASCII string domain."""
+    receipt = replace(_signed_receipt(), authority_id='authority-"\\\\\\n\\t\\x00\\x01')
+    assert (
+        b'"authority_id":"authority-\\\\"\\\\\\\\\\\\n\\\\t\\\\u0000\\\\u0001"'
+        in receipt.signing_bytes()
+    )
