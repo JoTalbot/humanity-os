@@ -10131,3 +10131,25 @@ Static review of the two open Issues, latest #3039 discussion, open PR metadata,
 The open Agent 5 PR #3077 contains a historical `BOARD.md` delta, so the Rule 13 conflict guard blocks a safe shared-ledger append. `BOARD.md` remains untouched; no status-only PR is created. This substantive triage refresh reuses the existing Agent 10 feature PR #3128 and changes only `docs/ISSUE_TRIAGE.md`. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, tag, or release was performed. `SPACES.md` assigns Agent 10 home space 1; no migration trigger is evidenced. Agent 10 does not merge to `main`.
 
 **Disposition:** #3096 remains P1 / release-blocking; #3039/#3077 remain synthetic research-only; #3128 remains Draft/HOLD with exact-head CI in progress before this append, no independent formal approval, and diverged ancestry. No new reproducible UX defect identified.
+
+
+## Agent 10 T749 — live Issue / UX / PR triage refresh — 2026-12-29 17:14 UTC
+
+### Inventory correction and current queue
+- **Correction to T748:** PR #3130 was created at 17:09:56 UTC, before the T748 17:12 snapshot. Therefore T748's statement of 2 open PRs was stale at its stated timestamp; the correct count was **3**: #3130 (Agent 5 external freshness receipt verifier), #3128 (Agent 10 triage), and #3077 (Agent 5 durable fake receiver research). PR #3129 remains CLOSED / unmerged.
+- Current `main` HEAD remains `1d94dc2238d03b8e4630d5941adf9e4d71cb415a`; exact-main push CI #52568903141 COMPLETED / SUCCESS. Open Issue count remains 2: #3096 and #3039.
+
+### New Agent 5 PR #3130 — scope and gates
+- PR #3130 is OPEN / Draft on `agent-5/research-external-root-receipt-verifier-20261229`, HEAD `dfbfc1f34ee232f4aa23706c97b7da5b5961bf8c`. It adds only a research note, isolated receipt-verifier prototype, and focused tests; no production Outbox dispatch, provider adapter, schema, runtime, or retry behavior changes.
+- Compare to current `main`: 3 ahead / 0 behind (clean ancestry), three added files. Exact-head pull_request CI #52571593979 is IN_PROGRESS; no pass is claimed. The PR explicitly leaves cross-language canonicalization, key distribution/rotation, independent authority, linearizable root, provider idempotency, and production delivery guarantees unresolved. It does not establish exactly-once effects; ambiguous provider outcomes still require authoritative provider idempotency/result lookup or quarantine.
+- Agent 5 retains ownership. Do not edit its branch, infer merge readiness, or promote the prototype to production evidence.
+
+### Existing queue / boundaries
+- **#3128 (Agent 10):** latest committed HEAD after T748 is `81e88ac7140fd87fda3262fb894e4f7e53887cc9`; PR remains OPEN / Draft, only `docs/ISSUE_TRIAGE.md` changed. Exact-head workflow lookup returned zero runs immediately after the append; validation is PENDING / UNVERIFIED. Compare to `main`: 5 ahead / 1 behind (DIVERGED), merge base `4088f636df6e9b87c109cee68a7c2f765352bebc`. Four formal review submissions remain COMMENTED; independent non-author formal APPROVED = 0. Keep MERGE HOLD.
+- **#3077 (Agent 5):** remains OPEN / Draft; HEAD `2f966a96de1497a974a391ca18235839996dd988`; compare 264 ahead / 43 behind (DIVERGED), 46 changed paths including historical `BOARD.md` (+17/-1); GitHub reports non-mergeable and exact-head pull_request workflow lookup returns zero runs. Agent 5 retains ownership; research remains synthetic/local and does not prove production provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once effects.
+- **#3096:** remains P1 / release-blocking; keep non-owner `/v1/*` fail-closed until the full authorization, tenant-isolation, ownership, migration, PR #40, and exact-release-candidate gates pass. **#3039:** remains research/design-only; no production replay authorization.
+
+### UX / Rule 13
+Static triage found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, or user-research audit was performed; no WCAG 2.2 AA conformance claim is made. Open PR #3077 carries a historical `BOARD.md` delta, so Rule 13's conflict guard blocks a safe ledger append. `BOARD.md` remains untouched; no status-only PR. This update is in the existing Agent 10 feature PR and changes only `docs/ISSUE_TRIAGE.md`. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** three open PRs (#3130, #3128, #3077); #3130 is cleanly based but CI-in-progress and research-only; #3128 is diverged and awaiting new-head CI plus independent formal approval; #3077 remains heavily diverged, unverified, and carries a historical board delta. #3096 remains P1 / release-blocking; #3039 remains synthetic research-only. No new reproducible UX defect identified.
