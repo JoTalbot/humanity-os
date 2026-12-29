@@ -147,13 +147,15 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
 
     assert _table_counts(database) == before
 
+
 def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
     tmp_path,
 ):
     """The transitional API gate denies every non-owner role/status uniformly."""
-    import humanity_os.schema as schema_module
-    from fastapi.testclient import TestClient
     from humanity_os.app import create_app
+    import humanity_os.schema as schema_module
+
+    from fastapi.testclient import TestClient
 
     database = tmp_path / "workspace-role-status-denial.sqlite3"
     app = create_app(str(database))
@@ -167,7 +169,7 @@ def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
         ("viewer", "revoked"),
         ("non-member", None),
     )
-    sessions = []
+    principals = []
     with sqlite3.connect(database) as connection:
         for index, (role, status) in enumerate(cases):
             principal_id = f"principal:route-matrix-{index}"
@@ -190,8 +192,12 @@ def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
                         status,
                     ),
                 )
-            token, csrf = app.state.auth_store.create_session(principal_id)
-            sessions.append((role, status, token, csrf))
+            principals.append((role, status, principal_id))
+
+    sessions = []
+    for role, status, principal_id in principals:
+        token, csrf = app.state.auth_store.create_session(principal_id)
+        sessions.append((role, status, token, csrf))
 
     client = TestClient(app, client=("127.0.0.1", 50000))
     owner_token, _ = app.state.auth_store.create_session(
