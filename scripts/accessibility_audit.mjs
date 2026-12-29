@@ -329,7 +329,6 @@ async function verifyDocumentsSearchShortcut() {
   const search = page.locator("#document-query");
   const form = page.locator("#document-search-form");
   const shortcuts = [["Control+Shift+k", "Ctrl+Shift+K"], ["Meta+Shift+k", "⌘+Shift+K"]];
-  let submitCount = 0;
   await form.evaluate(element => {
     element.addEventListener("submit", () => {
       window.__documentsShortcutSubmitCount = (window.__documentsShortcutSubmitCount ?? 0) + 1;
