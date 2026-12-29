@@ -37,7 +37,8 @@ def _signed_receipt() -> FreshnessReceipt:
 
 def _expected() -> ExpectedReceiptBinding:
     return ExpectedReceiptBinding(
-        root_id="root-west-1", minimum_root_epoch=7, authority_id="authority-2",
+        root_id="root-west-1", minimum_root_epoch=7, minimum_root_commit_sequence=91,
+        authority_id="authority-2",
         authority_epoch=4, scope_digest=SCOPE, request_id="request-123",
         request_digest=REQUEST, previous_tuple=(2, 1, CHAIN),
         next_tuple=(3, 2, NEXT), signing_key_id="root-key-7",
@@ -104,6 +105,7 @@ def test_noncanonical_digest_shape_is_rejected() -> None:
     ("field", "value", "message"),
     [
         ("minimum_root_epoch", True, "expected_minimum_root_epoch_invalid"),
+        ("minimum_root_commit_sequence", True, "expected_minimum_root_commit_sequence_invalid"),
         ("authority_epoch", True, "expected_authority_epoch_invalid"),
         ("root_id", "", "expected_root_id_invalid"),
         ("scope_digest", "not-a-digest", "expected_scope_digest_invalid"),
@@ -142,4 +144,23 @@ def test_non_text_signature_is_rejected() -> None:
     with pytest.raises(ReceiptVerificationError, match="receipt_signature_encoding_invalid"):
         verify_freshness_receipt(
             receipt, public_key=PUBLIC, expected=_expected()
+        )
+
+ 
+def test_commit_sequence_below_independent_floor_is_rejected() -> None:
+    expected = replace(_expected(), minimum_root_commit_sequence=92)
+    with pytest.raises(ReceiptVerificationError, match="receipt_commit_sequence_stale"):
+        verify_freshness_receipt(
+            _signed_receipt(), public_key=PUBLIC, expected=expected
+        )
+
+
+def test_callable_but_invalid_public_key_is_rejected() -> None:
+    class BrokenVerifier:
+        def verify(self, signature: bytes, payload: bytes) -> None:
+            raise TypeError("malformed verifier")
+
+    with pytest.raises(ReceiptVerificationError, match="receipt_public_key_invalid"):
+        verify_freshness_receipt(
+            _signed_receipt(), public_key=BrokenVerifier(), expected=_expected()  # type: ignore[arg-type]
         )
