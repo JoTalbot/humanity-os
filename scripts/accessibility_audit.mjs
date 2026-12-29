@@ -1901,7 +1901,7 @@ async function verifyGroundedAnswerClipboard() {
       citations: [{
         citation_id: "cite|[1]",
         filename: "report|[final].pdf",
-        document_id: "doc\nprivate",
+        document_id: "doc\u2028private",
         chunk_id: "chunk[2]",
         truncated: true,
         start_offset: 4,
@@ -1946,7 +1946,7 @@ async function verifyGroundedAnswerClipboard() {
       throw new Error("Copied individual citation omitted normalized source provenance: " + expected);
     }
   }
-  if (/[\\r\\n]/.test(copiedCitation)) {
+  if (/[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]/.test(copiedCitation)) {
     throw new Error("Copied individual citation contains metadata-injected line breaks.");
   }
   await copyButton.focus();
