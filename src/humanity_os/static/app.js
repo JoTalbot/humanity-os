@@ -391,6 +391,7 @@ async function copySourcePassage(chunk,doc,locators){
 async function copyGroundedAnswer(result,query){
  if(typeof result?.answer!=="string"||!result.answer.trim()){notify("No grounded answer is available to copy.",true);return;}
  const singleLine=value=>String(value??"Not recorded").replace(/[\r\n]+/g," ").trim()||"Not recorded";
+ const markdownCell=value=>singleLine(value).replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/\[/g,"\\[").replace(/\]/g,"\\]");
  const citations=Array.isArray(result.citations)?result.citations:[];
  const lines=[
   "# HUMANITY OS grounded answer",
@@ -402,7 +403,7 @@ async function copyGroundedAnswer(result,query){
   result.answer.trim(),
   "",
   "## Sources",
-  ...(citations.length?citations.map(source=>"- ["+singleLine(source.citation_id)+"] "+singleLine(source.filename)+" | document "+singleLine(source.document_id)+" | chunk "+singleLine(source.chunk_id)+" | characters "+singleLine(source.start_offset)+"-"+singleLine(source.end_offset)):["No source citations were returned."])
+  ...(citations.length?citations.map(source=>"- ["+markdownCell(source.citation_id)+"] "+markdownCell(source.filename)+" | document "+markdownCell(source.document_id)+" | chunk "+markdownCell(source.chunk_id)+" | characters "+markdownCell(source.start_offset)+"-"+markdownCell(source.end_offset)):["No source citations were returned."])
  ];
  try{
   if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");
