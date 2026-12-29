@@ -794,7 +794,7 @@ def test_grounded_answer_citations_can_be_copied_individually(tmp_path):
 
     assert 'actionButton("Copy citation",()=>copyGroundedCitation(source))' in script
     assert "async function copyGroundedCitation(source)" in script
-    assert 'const singleLine=value=>String(value??"").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g," ").trim()||"Not recorded";' in script
+    assert r'const singleLine=value=>String(value??"").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g," ").trim()||"Not recorded";' in script
     assert 'const citation="["+singleLine(source.citation_id)+"] "+singleLine(source.filename)+' in script
     assert 'await navigator.clipboard.writeText(citation)' in script
     assert "Source citation copied." in script
