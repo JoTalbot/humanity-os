@@ -24,20 +24,12 @@ NEXT = "d" * 64
 
 def _signed_receipt() -> FreshnessReceipt:
     unsigned = FreshnessReceipt(
-        protocol_version=1,
-        root_id="root-west-1",
-        root_epoch=7,
-        authority_id="authority-2",
-        authority_epoch=4,
-        scope_digest=SCOPE,
-        request_id="request-123",
-        request_digest=REQUEST,
-        previous_tuple=(2, 1, CHAIN),
-        next_tuple=(3, 2, NEXT),
-        root_commit_sequence=91,
-        result_code="committed",
-        signing_key_id="root-key-7",
-        signature="",
+        protocol_version=1, root_id="root-west-1", root_epoch=7,
+        authority_id="authority-2", authority_epoch=4, scope_digest=SCOPE,
+        request_id="request-123", request_digest=REQUEST,
+        previous_tuple=(2, 1, CHAIN), next_tuple=(3, 2, NEXT),
+        root_commit_sequence=91, result_code="committed",
+        signing_key_id="root-key-7", signature="",
     )
     signature = base64.b64encode(PRIVATE.sign(unsigned.signing_bytes())).decode("ascii")
     return replace(unsigned, signature=signature)
@@ -45,15 +37,10 @@ def _signed_receipt() -> FreshnessReceipt:
 
 def _expected() -> ExpectedReceiptBinding:
     return ExpectedReceiptBinding(
-        root_id="root-west-1",
-        minimum_root_epoch=7,
-        authority_id="authority-2",
-        authority_epoch=4,
-        scope_digest=SCOPE,
-        request_id="request-123",
-        request_digest=REQUEST,
-        previous_tuple=(2, 1, CHAIN),
-        next_tuple=(3, 2, NEXT),
+        root_id="root-west-1", minimum_root_epoch=7, authority_id="authority-2",
+        authority_epoch=4, scope_digest=SCOPE, request_id="request-123",
+        request_digest=REQUEST, previous_tuple=(2, 1, CHAIN),
+        next_tuple=(3, 2, NEXT), signing_key_id="root-key-7",
     )
 
 
@@ -72,6 +59,7 @@ def test_valid_receipt_is_accepted() -> None:
         ("next_tuple", (4, 3, NEXT), "receipt_next_tuple_mismatch"),
         ("root_epoch", 6, "receipt_root_epoch_stale"),
         ("result_code", "rejected", "receipt_result_not_committed"),
+        ("signing_key_id", "retired-key", "receipt_signing_key_id_mismatch"),
     ],
 )
 def test_signed_but_misbound_receipt_is_rejected(
@@ -86,17 +74,16 @@ def test_signed_but_misbound_receipt_is_rejected(
 
 
 def test_tampered_receipt_is_rejected() -> None:
-    receipt = _signed_receipt()
-    tampered = replace(receipt, root_commit_sequence=92)
+    tampered = replace(_signed_receipt(), root_commit_sequence=92)
     with pytest.raises(ReceiptVerificationError, match="receipt_signature_invalid"):
         verify_freshness_receipt(tampered, public_key=PUBLIC, expected=_expected())
 
 
 def test_wrong_signing_key_is_rejected() -> None:
-    receipt = _signed_receipt()
     with pytest.raises(ReceiptVerificationError, match="receipt_signature_invalid"):
         verify_freshness_receipt(
-            receipt, public_key=Ed25519PrivateKey.generate().public_key(), expected=_expected()
+            _signed_receipt(), public_key=Ed25519PrivateKey.generate().public_key(),
+            expected=_expected(),
         )
 
 
