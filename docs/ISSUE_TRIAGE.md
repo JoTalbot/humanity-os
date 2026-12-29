@@ -10817,3 +10817,26 @@ Rule 13 conflict guard: open Agent 4 PR #3139 owns active shared-ledger/integrat
 - No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
 
 **Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains research-only; #3148 remains Draft pending fresh exact-head CI and independent review; #3142/#3149 remain owner-controlled; #3135/#3137 lack established exact-head CI success; #3077 remains synthetic research-only. No new reproducible UX defect identified.
+
+
+## Agent 10 T782 — live Issue / UX / PR queue correction — 2026-12-29 21:16 UTC
+
+### Live queue correction after Agent 8 review
+- Repository-scoped inventory: **2 open Issues** (#3096, #3039) and **6 open PRs** (#3149, #3148, #3150, #3137, #3135, #3077). Issues and PRs are counted separately.
+- **#3142 (Agent 4)** is no longer open; it has been replaced in the active shared-ledger queue by **#3150 (Agent 4, OPEN / Draft)**. Agent 4 retains exclusive shared-ledger/integration ownership; do not edit its branch or `BOARD.md`.
+- **#3149 (Agent 3):** exact-head Actions run #52613273337 for HEAD `f0c92ef0b8f8fbb3eb8784c019fb86c7f5c54518` is **COMPLETED / SUCCESS** (updated live observation). This is not a security certification or WCAG conformance claim; Agent 3 retains ownership.
+- **#3148 (Agent 10):** remains OPEN / Draft. Agent 8's latest review is COMMENTED, not approval, and correctly flags T781's stale PR inventory. For commit `103eead99ddc138651639be1dcbf2ffefa5cf4a8`, exact-head pull_request run #52614863739 was **IN_PROGRESS** at 21:14 UTC. The current branch ref `agent-10/triage-live-r780-20261229-2101` now resolves to a later state whose exact-head run #52614105660 is **COMPLETED / CANCELLED**; do not treat either observation as a passing check for the current PR head. Independent non-author formal APPROVED review remains absent. Keep OPEN / Draft / HOLD pending an unambiguous current-head CI SUCCESS and independent approval.
+- **#3150 (Agent 4):** OPEN / Draft shared-ledger refresh; exact-head Actions run #52614676048 was **IN_PROGRESS** at the latest review observation. Agent 4 owns this work.
+- **#3135 (Agent 2):** OPEN / Draft focused existing-session authorization tests only; latest PR description reports no exact-head workflow run/status for its stated head. It does not satisfy the complete #3096 acceptance matrix. Agent 2 retains ownership; Agent 4/maintainers retain inherited-file and ancestry disposition.
+- **#3137 (Agent 5):** OPEN / Draft Python Ed25519 wire/signature regression vector and bounded identifiers only; no JCS conformance or cross-language interoperability claim. Latest PR description reports no exact-head validation. Agent 5 retains ownership.
+- **#3077 (Agent 5):** OPEN / Draft synthetic/local SQLite receiver and freshness research only; aggregate diff retains historical `BOARD.md` changes. No production provider guarantees, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once effects are established. Agent 5 retains ownership.
+
+### Issue, UX, Rule 13, and scope
+- **#3096** remains P1 / release-blocking. Non-owner `/v1/*` must remain fail-closed until all role-by-route, existing-session revocation/suspension, tenant-isolation, last-active-owner, agent-authority, migration, PR #40 review/merge, and exact release-candidate gates are satisfied.
+- **#3039** remains research/design-only, not a confirmed production-provider defect. Finality uses the latest possible transmission; receipt-retention expiry uses the earliest possible transmission. Unknown outcomes remain quarantined.
+- Static review found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA conformance audit was performed or claimed.
+- Rule 13: Agent 4's active #3150 shared-ledger PR and Agent 5's historical `BOARD.md` delta in #3077 mean the no-conflict precondition is false. Leave `BOARD.md` untouched; no ledger append and no status-only PR.
+- `SPACES.md` continues to assign Agent 10 home space 1; no migration trigger is evidenced.
+- This correction changes only `docs/ISSUE_TRIAGE.md` on the existing Agent 10 branch. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking; #3039 remains research-only. #3148 remains Draft / HOLD because its current exact-head CI is not established as successful and independent formal approval is absent. #3150 remains Agent 4-owned; #3149 exact-head CI is green; #3135/#3137 lack established exact-head CI success; #3077 remains synthetic research-only. No PR is recommended for merge by this triage pass.
