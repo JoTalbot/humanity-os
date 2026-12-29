@@ -274,7 +274,7 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
         for step in publish_steps
     )
     assert any(
-        isinstance(step.get("run"), str) and "sha256sum --check SHA256SUMS" in step["run"]
+        isinstance(step.get("run"), str) and "set(checksums) != release_files" in step["run"]
         for step in publish_steps
     )
     assert any(
