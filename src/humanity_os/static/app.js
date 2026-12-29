@@ -636,6 +636,24 @@ function exportAgentRunsCsv(){
  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
  notify("Downloaded "+items.length+" loaded agent run records as CSV.");
 }
+function exportAgentRunsJson(){
+ const items=getFilteredAgentRuns();
+ if(!items.length){notify("There are no loaded agent runs matching the current filters.",true);return;}
+ const columns=["id","agent_id","tool_name","status","started_at","error_code"];
+ const records=items.map(run=>Object.fromEntries(columns.map(key=>[key,run[key]??null])));
+ const json=JSON.stringify(records,null,2)+"\\n";
+ const blob=new Blob([json],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download="humanity-os-agent-runs-"+new Date().toISOString().slice(0,10)+".json";
+ link.hidden=true;
+ document.body.append(link);
+ link.click();
+ link.remove();
+ window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ notify("Downloaded "+items.length+" loaded agent run records as JSON.");
+}
 function renderAgentRuns(){
  const filtered=getFilteredAgentRuns();
  const status=$("#agent-run-status-filter").value;
@@ -644,6 +662,7 @@ function renderAgentRuns(){
  const hasFilters=status!=="all"||profile!=="all"||query!=="";
  $("#agent-run-clear-filters").disabled=!hasFilters;
  $("#export-agent-runs").disabled=filtered.length===0;
+ $("#export-agent-runs-json").disabled=filtered.length===0;
  $("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";
  const emptyMessage=agentRunItems.length===0?"No agent runs yet.":"No agent runs match these filters.";
  renderList($("#agent-runs"),filtered,emptyMessage,run=>
@@ -942,6 +961,7 @@ $("#agent-form").addEventListener("submit",async event=>{
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
 $("#export-agent-runs").addEventListener("click",exportAgentRunsCsv);
+$("#export-agent-runs-json").addEventListener("click",exportAgentRunsJson);
 $("#agent-run-query").addEventListener("input",renderAgentRuns);
 $("#agent-run-status-filter").addEventListener("change",renderAgentRuns);
 $("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);
