@@ -38,3 +38,9 @@ The verifier also validates the caller's expected-binding object before comparin
 ## Result
 
 The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, tuple, or signing-key ID is rejected. Malformed caller expectations, boolean epochs/sequences, stale commit sequences, malformed tuples/digests, non-receipt objects, malformed signatures, and non-Ed25519 public-key objects are also rejected deterministically. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
+
+## Cross-runtime integer boundary
+
+The verifier now rejects integer claims and caller-supplied freshness floors above JavaScript's maximum safe integer (2^53 - 1), including root/authority epochs, root commit sequence, and both counters in predecessor/successor tuples. The same bound applies to expected bindings before comparison. Python's arbitrary-precision integers would otherwise accept values that a JavaScript JSON consumer cannot represent exactly; a rounded value could change the signed meaning across runtimes. Booleans remain rejected as integers.
+
+This is a conservative interoperability guard, not proof of cross-language canonicalization. The maximum safe value remains accepted; 2^53 is rejected. Frozen byte/signature vectors and independent implementations in every supported runtime are still required before a production wire contract can be accepted.
