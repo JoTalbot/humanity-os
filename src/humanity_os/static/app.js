@@ -8,7 +8,7 @@ let selectedWorkspaceId = null;
 let agentRunItems=[];
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";renderAgentRuns();invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();invalidateDocumentSearches();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];documentPageCursorStack=[null];documentNextCursor=null;$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";renderAgentRuns();invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();invalidateDocumentSearches();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];documentPageCursorStack=[null];documentNextCursor=null;$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -606,10 +606,19 @@ function getFilteredAgentRuns(){
  const status=$("#agent-run-status-filter").value;
  const profile=$("#agent-run-profile-filter").value;
  const query=$("#agent-run-query").value.trim().toLocaleLowerCase();
+ const dateFrom=$("#agent-run-date-from").value;
+ const dateTo=$("#agent-run-date-to").value;
  return agentRunItems.filter(run=>{
   if(status!=="all"&&run.status!==status)return false;
   if(profile!=="all"&&run.agent_id!==profile)return false;
   if(query&&!([run.agent_id,run.tool_name,run.status,run.started_at,run.id,run.error_code||""].join(" ").toLocaleLowerCase().includes(query)))return false;
+  if(dateFrom||dateTo){
+   const startedAt=new Date(run.started_at);
+   if(!Number.isFinite(startedAt.getTime()))return false;
+   const runDate=[startedAt.getFullYear(),String(startedAt.getMonth()+1).padStart(2,"0"),String(startedAt.getDate()).padStart(2,"0")].join("-");
+   if(dateFrom&&runDate<dateFrom)return false;
+   if(dateTo&&runDate>dateTo)return false;
+  }
   return true;
  });
 }
@@ -659,7 +668,7 @@ function renderAgentRuns(){
  const status=$("#agent-run-status-filter").value;
  const profile=$("#agent-run-profile-filter").value;
  const query=$("#agent-run-query").value.trim().toLocaleLowerCase();
- const hasFilters=status!=="all"||profile!=="all"||query!=="";
+ const hasFilters=status!=="all"||profile!=="all"||query!==""||$("#agent-run-date-from").value!==""||$("#agent-run-date-to").value!=="";
  $("#agent-run-clear-filters").disabled=!hasFilters;
  $("#export-agent-runs").disabled=filtered.length===0;
  $("#export-agent-runs-json").disabled=filtered.length===0;
@@ -965,10 +974,14 @@ $("#export-agent-runs-json").addEventListener("click",exportAgentRunsJson);
 $("#agent-run-query").addEventListener("input",renderAgentRuns);
 $("#agent-run-status-filter").addEventListener("change",renderAgentRuns);
 $("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);
+$("#agent-run-date-from").addEventListener("change",renderAgentRuns);
+$("#agent-run-date-to").addEventListener("change",renderAgentRuns);
 $("#agent-run-clear-filters").addEventListener("click",()=>{
  $("#agent-run-query").value="";
  $("#agent-run-status-filter").value="all";
  $("#agent-run-profile-filter").value="all";
+ $("#agent-run-date-from").value="";
+ $("#agent-run-date-to").value="";
  renderAgentRuns();
 });
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
