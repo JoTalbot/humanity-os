@@ -2147,6 +2147,18 @@ def test_existing_owner_session_cannot_read_or_write_after_authorization_change(
                 (OWNER_PRINCIPAL_ID,),
             )
 
+        active_owner_count = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+        assert active_owner_count >= 1
+
     denied_read = client.get(f"/v1/documents/{document_id}")
     assert denied_read.status_code == expected_status
 
