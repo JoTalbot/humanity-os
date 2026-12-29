@@ -97,3 +97,49 @@ def test_noncanonical_digest_shape_is_rejected() -> None:
     receipt = replace(_signed_receipt(), request_digest="not-a-digest")
     with pytest.raises(ReceiptVerificationError, match="receipt_request_digest_invalid"):
         verify_freshness_receipt(receipt, public_key=PUBLIC, expected=_expected())
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("minimum_root_epoch", True, "expected_minimum_root_epoch_invalid"),
+        ("authority_epoch", True, "expected_authority_epoch_invalid"),
+        ("root_id", "", "expected_root_id_invalid"),
+        ("scope_digest", "not-a-digest", "expected_scope_digest_invalid"),
+        ("request_digest", "G" * 64, "expected_request_digest_invalid"),
+        ("signing_key_id", "", "expected_signing_key_id_invalid"),
+        ("previous_tuple", (True, 1, CHAIN), "expected_previous_tuple_invalid"),
+        ("next_tuple", (3, -1, NEXT), "expected_next_tuple_invalid"),
+    ],
+)
+def test_malformed_expected_binding_is_rejected(
+    field: str, value: object, message: str
+) -> None:
+    expected = replace(_expected(), **{field: value})
+    with pytest.raises(ReceiptVerificationError, match=message):
+        verify_freshness_receipt(
+            _signed_receipt(), public_key=PUBLIC, expected=expected
+        )
+
+
+def test_non_binding_object_is_rejected() -> None:
+    with pytest.raises(ReceiptVerificationError, match="expected_binding_type_invalid"):
+        verify_freshness_receipt(
+            _signed_receipt(), public_key=PUBLIC, expected=None  # type: ignore[arg-type]
+        )
+
+
+def test_invalid_public_key_object_is_rejected() -> None:
+    with pytest.raises(ReceiptVerificationError, match="receipt_public_key_invalid"):
+        verify_freshness_receipt(
+            _signed_receipt(), public_key=object(), expected=_expected()  # type: ignore[arg-type]
+        )
+
+
+def test_non_text_signature_is_rejected() -> None:
+    receipt = replace(_signed_receipt(), signature=None)
+    with pytest.raises(ReceiptVerificationError, match="receipt_signature_encoding_invalid"):
+        verify_freshness_receipt(
+            receipt, public_key=PUBLIC, expected=_expected()
+        )
