@@ -23,13 +23,8 @@ class ReceiptVerificationError(ValueError):
 
 _HEX_256 = re.compile(r"^[0-9a-f]{64}$")
 _REQUIRED_TEXT = (
-    "root_id",
-    "authority_id",
-    "scope_digest",
-    "request_id",
-    "request_digest",
-    "signing_key_id",
-    "result_code",
+    "root_id", "authority_id", "scope_digest", "request_id",
+    "request_digest", "signing_key_id", "result_code",
 )
 
 
@@ -71,11 +66,8 @@ class FreshnessReceipt:
     def signing_bytes(self) -> bytes:
         """Canonical bytes for the explicitly constrained receipt data model."""
         return json.dumps(
-            self.signed_payload(),
-            sort_keys=True,
-            separators=(",", ":"),
-            ensure_ascii=True,
-            allow_nan=False,
+            self.signed_payload(), sort_keys=True, separators=(",", ":"),
+            ensure_ascii=True, allow_nan=False,
         ).encode("ascii")
 
 
@@ -90,6 +82,7 @@ class ExpectedReceiptBinding:
     request_digest: str
     previous_tuple: tuple[int, int, str]
     next_tuple: tuple[int, int, str]
+    signing_key_id: str
 
 
 def _validate_receipt(receipt: FreshnessReceipt) -> None:
@@ -109,14 +102,10 @@ def _validate_receipt(receipt: FreshnessReceipt) -> None:
     for name in ("previous_tuple", "next_tuple"):
         value = getattr(receipt, name)
         if (
-            not isinstance(value, tuple)
-            or len(value) != 3
-            or type(value[0]) is not int
-            or type(value[1]) is not int
-            or value[0] < 0
-            or value[1] < 0
-            or not isinstance(value[2], str)
-            or not _HEX_256.fullmatch(value[2])
+            not isinstance(value, tuple) or len(value) != 3
+            or type(value[0]) is not int or type(value[1]) is not int
+            or value[0] < 0 or value[1] < 0
+            or not isinstance(value[2], str) or not _HEX_256.fullmatch(value[2])
         ):
             raise ReceiptVerificationError(f"receipt_{name}_invalid")
     try:
@@ -135,15 +124,14 @@ def verify_freshness_receipt(
 ) -> None:
     """Verify signature and exact caller-supplied request/authority binding.
 
-    A higher root epoch is accepted; callers must obtain the trusted minimum
-    epoch independently. This verifier cannot detect rollback of that trust
-    anchor or prove that the signer is an independently operated authority.
+    The caller must resolve the public key from a trusted key-ID registry and
+    obtain the minimum root epoch outside the candidate restore domain. This
+    verifier cannot detect rollback of either trust anchor.
     """
     _validate_receipt(receipt)
     try:
         public_key.verify(
-            base64.b64decode(receipt.signature, validate=True),
-            receipt.signing_bytes(),
+            base64.b64decode(receipt.signature, validate=True), receipt.signing_bytes()
         )
     except (InvalidSignature, ValueError, binascii.Error) as exc:
         raise ReceiptVerificationError("receipt_signature_invalid") from exc
@@ -157,6 +145,7 @@ def verify_freshness_receipt(
         (receipt.previous_tuple, expected.previous_tuple, "previous_tuple"),
         (receipt.next_tuple, expected.next_tuple, "next_tuple"),
         (receipt.authority_epoch, expected.authority_epoch, "authority_epoch"),
+        (receipt.signing_key_id, expected.signing_key_id, "signing_key_id"),
     )
     for actual, wanted, name in bindings:
         if actual != wanted:
