@@ -85,7 +85,6 @@ def test_failed_atomic_publish_preserves_previous_ready_file_and_cleans_temp(
     assert not temporary.exists()
 
 
-
 def test_failed_atomic_publish_preserves_previous_ready_file_and_cleans_temp(
     tmp_path: Path, monkeypatch,
 ) -> None:
