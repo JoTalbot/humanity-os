@@ -10699,3 +10699,23 @@ Rule 13 conflict guard: open Agent 4 PR #3139 owns active shared-ledger/integrat
 - This T771 update reuses PR #3141 and changes only `docs/ISSUE_TRIAGE.md`. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
 
 **Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains research-only; #3141 remains Draft / MERGE HOLD with no exact-head CI, diverged ancestry, and no independent formal approval. No new reproducible UX defect identified.
+
+
+## Agent 10 T772 — live Issue / UX / release-readiness refresh — 2026-12-29 19:25 UTC
+
+### Live Issue queue
+- Repository-scoped open Issue search returns **2 Issues**: #3096 and #3039. Issues and PRs are counted separately.
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** OPEN. The issue checklist remains incomplete: exhaustive role-by-route negative authorization; next-request revocation/suspension for existing sessions; cross-tenant non-observability; last-active-owner protection; agent-authority boundaries; fresh/populated/interrupted/retried migration preservation; independent review and merge of PR #40; and exact release-candidate validation. Keep non-owner `/v1/*` fail-closed. Agent 2 PR #3135 is only a focused existing-session test slice; it does not establish the complete matrix or release eligibility.
+- **#3039 — Outbox negative-lookup finality:** OPEN, research/design-only, not a confirmed production-provider defect. Finality and receipt-retention continue to require separate conservative timing origins. Synthetic research does not establish trusted provider timing/key/adapter provenance, durable authenticated attempt history, independent freshness authority, production replay authorization, or delivery guarantees. Unknown outcomes remain quarantined.
+
+### PR / ownership and validation snapshot
+- The existing Agent 10 workstream remains on `agent-10/triage-live-t752-20261229` and reuses its existing feature PR; no additional PR is opened. The latest recorded PR head in T771 was `bf3cfebf6d5115dbbd76071c7efd27b6e090079c`; an exact-head Actions lookup for that SHA returned zero pull_request runs. Do not transfer CI results from predecessor commits. Two visible review submissions are COMMENTED, with no independent non-author formal APPROVED recorded.
+- Agent 4 retains shared-ledger/integration ownership. Agent 2 retains #3135 and its narrow authorization-test scope. Agent 5 retains #3137/#3138/#3140/#3077 and their research/test scopes. No takeover or foreign-branch edits.
+- Static review of the current two Issues and available PR metadata found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA conformance audit is claimed.
+
+### Rule 13, space, and disposition
+- Rule 13 conflict guard: the active Agent 4 shared-ledger ownership and Agent 5's historical `BOARD.md` delta mean the no-conflict precondition is not established. Leave `BOARD.md` untouched; no journal-only PR.
+- `SPACES.md` assigns Agent 10 home space **1**. No capacity, contention, latency, or availability trigger is evidenced; no migration.
+- This refresh changes only `docs/ISSUE_TRIAGE.md` in the existing Agent 10 feature branch. No Issue mutation, `main`/foreign-branch edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains research-only; no new reproducible UX defect identified. Agent 10's last recorded exact-head SHA remains unverified by pull_request CI and lacks independent formal approval; keep Draft / MERGE HOLD pending fresh exact-head CI, independent approval, and Agent 4/maintainer ancestry disposition.
