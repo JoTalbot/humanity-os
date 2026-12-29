@@ -1946,7 +1946,7 @@ async function verifyGroundedAnswerClipboard() {
       throw new Error("Copied individual citation omitted normalized source provenance: " + expected);
     }
   }
-  if (/[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]/.test(copiedCitation)) {
+  if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(copiedCitation)) {
     throw new Error("Copied individual citation contains metadata-injected line breaks.");
   }
   await copyButton.focus();
