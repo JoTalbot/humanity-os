@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -64,9 +63,10 @@ def test_failed_atomic_publish_preserves_previous_ready_file_and_cleans_temp(
     ready = tmp_path / "reader-two-ready.json"
     previous_payload = {"pid": 1, "snapshot": "generation-1"}
     ready.write_text(json.dumps(previous_payload), encoding="utf-8")
-    temporary = ready.with_name(f".{ready.name}.{os.getpid()}.tmp")
+    temporary_paths: list[Path] = []
 
     def fail_replace(source, destination) -> None:
+        temporary_paths.append(Path(source))
         assert Path(destination) == ready
         assert json.loads(Path(source).read_text(encoding="utf-8")) == {
             "pid": 2,
@@ -82,7 +82,33 @@ def test_failed_atomic_publish_preserves_previous_ready_file_and_cleans_temp(
         )
 
     assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
-    assert not temporary.exists()
+    assert len(temporary_paths) == 1
+    assert not temporary_paths[0].exists()
+
+
+def test_each_readiness_publication_uses_a_unique_staging_file(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    staged_paths: list[Path] = []
+    real_replace = probe.os.replace
+
+    def record_staging_path(source, destination) -> None:
+        staged_paths.append(Path(source))
+        real_replace(source, destination)
+
+    monkeypatch.setattr(probe.os, "replace", record_staging_path)
+    probe._publish_ready_file(ready, {"pid": 1, "snapshot": "generation-1"})
+    probe._publish_ready_file(ready, {"pid": 1, "snapshot": "generation-2"})
+
+    assert len(staged_paths) == 2
+    assert staged_paths[0] != staged_paths[1]
+    assert all(path.parent == ready.parent for path in staged_paths)
+    assert json.loads(ready.read_text(encoding="utf-8")) == {
+        "pid": 1,
+        "snapshot": "generation-2",
+    }
+    assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
 
 
 def test_existing_ready_file_remains_visible_until_atomic_replacement(

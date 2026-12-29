@@ -78,12 +78,20 @@ def _publish_ready_file(ready: Path, payload: dict[str, Any]) -> None:
     The parent treats path existence as the readiness signal, so the final
     path must never be visible while its JSON contents are still being written.
     """
-    temporary = ready.with_name(f".{ready.name}.{os.getpid()}.tmp")
+    temporary: Path | None = None
     try:
+        descriptor, temporary_name = tempfile.mkstemp(
+            dir=ready.parent,
+            prefix=f".{ready.name}.",
+            suffix=".tmp",
+        )
+        temporary = Path(temporary_name)
+        os.close(descriptor)
         temporary.write_text(json.dumps(payload), encoding="utf-8")
         os.replace(temporary, ready)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def hold_reader(database: Path, ready: Path, release: Path) -> int:
