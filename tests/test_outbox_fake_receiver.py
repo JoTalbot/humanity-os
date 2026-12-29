@@ -185,6 +185,7 @@ def test_independent_processes_converge_on_one_receiver_effect(
     tmp_path: Path,
 ) -> None:
     import subprocess
+    import subprocess
     import sys
 
     database = tmp_path / "receiver-process-race.sqlite"
@@ -205,7 +206,7 @@ print(result.effect_id)
     with ThreadPoolExecutor(max_workers=8) as pool:
         completed = list(
             pool.map(
-                lambda _: __import__("subprocess").run(
+                lambda _: subprocess.run(
                     command,
                     cwd=Path(__file__).resolve().parents[1],
                     capture_output=True,
