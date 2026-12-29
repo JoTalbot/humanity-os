@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import benchmarks.probe_sqlite_wal_multi_reader_starvation as probe
+import pytest
 from benchmarks.probe_sqlite_wal_multi_reader_starvation import run_probe
 
 
@@ -53,3 +55,30 @@ def test_reader_readiness_is_published_only_after_complete_json(
     probe._publish_ready_file(ready, payload)
 
     assert json.loads(ready.read_text(encoding="utf-8")) == payload
+
+
+def test_failed_atomic_publish_preserves_previous_ready_file_and_cleans_temp(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    previous_payload = {"pid": 1, "snapshot": "generation-1"}
+    ready.write_text(json.dumps(previous_payload), encoding="utf-8")
+    temporary = ready.with_name(f".{ready.name}.{os.getpid()}.tmp")
+
+    def fail_replace(source, destination) -> None:
+        assert Path(destination) == ready
+        assert json.loads(Path(source).read_text(encoding="utf-8")) == {
+            "pid": 2,
+            "snapshot": "generation-2",
+        }
+        raise OSError("simulated atomic replace failure")
+
+    monkeypatch.setattr(probe.os, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="simulated atomic replace failure"):
+        probe._publish_ready_file(
+            ready, {"pid": 2, "snapshot": "generation-2"},
+        )
+
+    assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
+    assert not temporary.exists()
