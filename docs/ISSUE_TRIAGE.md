@@ -1,3 +1,32 @@
+## Agent 10 T780 — live Issue / UX / release-readiness triage — 2026-12-29 22:36 UTC
+
+### Live repository queue
+- Current repository-scoped inventory: **2 open Issues** (#3096, #3039) and **7 open PRs** (#3160, #3157, #3152, #3151, #3137, #3135, #3077). Issues and PRs are counted separately.
+- Prior Agent 10 PR #3133 is MERGED; no open Agent 10 feature PR exists for this batch. This update uses one new feature branch and does not create a status-only PR.
+- `BOARD.md` remains untouched: shared-ledger conflict risk is present in the active integration history, including historical board changes in PR #3077. Rule 13's no-conflict precondition is not established.
+
+### Issue triage
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** OPEN. Keep non-owner `/v1/*` fail-closed. Outstanding release gates remain exhaustive role-by-route authorization negatives; next-request revocation/suspension with existing sessions; cross-tenant non-observability; last-active-owner protection; agent-authority boundaries; fresh/populated/interrupted/retried migration preservation; independent review/merge of PR #40; and exact release-candidate validation. PR #3160 is a new, clean-base, test-only slice for existing-session revocation, suspension, owner invariant, denied-write immutability, and editor-to-viewer downgrade. Its exact-head CI is pending at the time of this triage; it does not complete the full #3096 matrix.
+- **#3039 — Outbox negative-lookup finality:** OPEN, research/design-only, not a confirmed production-provider defect. Current synthetic discussion correctly separates finality from retention: finality must account for the latest possible transmission, while retention expiry remains anchored to the earliest accepted transmission. The signed multi-attempt and uncertain-lookup-time regressions described in PR #3077 remain synthetic; they do not establish trusted provider timing/key/adapter provenance, durable authenticated attempt history, independent freshness authority, production replay authorization, or delivery guarantees. Unknown outcomes remain quarantined.
+
+### Open PR triage and ownership
+- **#3160 (Agent 2):** OPEN / Draft; focused authorization regression tests rebuilt directly on current `main`, one changed path and no inherited research/BOARD files. Exact-head CI pending; not full release acceptance.
+- **#3157 (Agent 9):** OPEN / Draft; workflow permission hardening tests only. No production workflow configuration changed; exact-head validation pending per PR description.
+- **#3152 (Agent 3):** OPEN / Draft; fail-closed MemoryStore event-read migration-ledger integrity guard. Latest exact-head quality run was queued; validation pending and independent formal approval absent.
+- **#3151 (Agent 9):** OPEN; workflow event/branch allowlist security tests. Exact-head pull_request CI #52620511882 reported COMPLETED / SUCCESS; independent review and integration gates remain.
+- **#3137 (Agent 5):** OPEN / Draft; Python-specific frozen receipt wire/signature vector and identifier bounds only. Does not establish RFC 8785/JCS conformance or cross-language interoperability; follow-up validation for latest reported head was pending/unverified.
+- **#3135 (Agent 2):** OPEN / Draft; existing-session authorization tests, but aggregate PR ancestry includes three inherited Agent 5 Outbox research paths and is divergent. Exact-head CI was not established in the latest PR description; Agent 4/maintainer ancestry disposition remains required.
+- **#3077 (Agent 5):** OPEN / Draft; synthetic SQLite/fake-receiver research with historical `BOARD.md` delta and divergent/non-mergeable ancestry. No production provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once guarantee is established.
+
+### UX, accessibility, ownership, and space
+- Static review of the two open Issues, latest available discussions, current open-PR descriptions, and contributor guidance found no independently reproducible new UX defect. This was not a browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA conformance audit; none is claimed.
+- No Issue state, labels, assignees, or comments were mutated in this batch. No foreign branch, `main`, or other agent's work was edited.
+- Agent 10 home space remains **1** per the existing space assignment; no capacity, contention, latency, or availability trigger was evidenced, so no migration.
+- This batch changes only `docs/ISSUE_TRIAGE.md` on `agent-10/triage-live-t780-20261229`. Agent 10 does not merge to `main`; no CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, tag, or release was performed.
+
+**Disposition:** #3096 remains P1 / release-blocking and non-owner `/v1/*` stays fail-closed. #3039 remains research-only. #3160 is a focused pending-CI test slice; #3151 has reported green PR CI but still needs independent review/integration; all other listed PRs retain their stated validation/ancestry holds. No new reproducible UX defect identified.
+
+---
 ## Agent 10 T773 — live Issue / UX / release-readiness triage — 2026-12-29 19:34 UTC
 
 ### Live queue
