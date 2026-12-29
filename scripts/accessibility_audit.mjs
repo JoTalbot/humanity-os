@@ -1901,8 +1901,9 @@ async function verifyGroundedAnswerClipboard() {
       citations: [{
         citation_id: "cite|[1]",
         filename: "report|[final].pdf",
-        document_id: "doc|private",
+        document_id: "doc\\nprivate",
         chunk_id: "chunk[2]",
+        truncated: true,
         start_offset: 4,
         end_offset: 42
       }]
@@ -1925,7 +1926,7 @@ async function verifyGroundedAnswerClipboard() {
     "Grounded clipboard answer fixture.",
     "cite\\|\\[1\\]",
     "report\\|\\[final\\].pdf",
-    "doc\\|private",
+    "doc private",
     "chunk\\[2\\]"
   ]) {
     if (!copied.includes(expected)) throw new Error("Copied grounded answer omitted or failed to escape citation metadata: " + expected);
