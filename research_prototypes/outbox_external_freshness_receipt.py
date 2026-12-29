@@ -155,12 +155,19 @@ def _validate_receipt(receipt: FreshnessReceipt) -> None:
             raise ReceiptVerificationError(f"receipt_{name}_invalid")
     if not isinstance(receipt.signature, str):
         raise ReceiptVerificationError("receipt_signature_encoding_invalid")
+    # An Ed25519 signature is exactly 64 bytes, whose padded Base64 form
+    # is exactly 88 ASCII characters. Bound before decoding to avoid needless
+    # allocation on attacker-controlled oversized input.
+    if len(receipt.signature) != 88:
+        raise ReceiptVerificationError("receipt_signature_length_invalid")
     try:
         decoded = base64.b64decode(receipt.signature, validate=True)
     except (ValueError, binascii.Error) as exc:
         raise ReceiptVerificationError("receipt_signature_encoding_invalid") from exc
     if len(decoded) != 64:
         raise ReceiptVerificationError("receipt_signature_length_invalid")
+    if base64.b64encode(decoded).decode("ascii") != receipt.signature:
+        raise ReceiptVerificationError("receipt_signature_encoding_noncanonical")
 
 
 def verify_freshness_receipt(
