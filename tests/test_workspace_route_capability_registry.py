@@ -151,15 +151,12 @@ def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
     tmp_path,
 ):
     """The transitional API gate denies every non-owner role/status uniformly."""
-    import pytest
-
     import humanity_os.schema as schema_module
     from fastapi.testclient import TestClient
+    from humanity_os.app import create_app
 
     database = tmp_path / "workspace-role-status-denial.sqlite3"
-    app = __import__("humanity_os.app", fromlist=["create_app"]).create_app(
-        str(database)
-    )
+    app = create_app(str(database))
 
     cases = (
         ("admin", "active"),
