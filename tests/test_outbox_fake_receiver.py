@@ -88,6 +88,29 @@ def test_concurrent_duplicate_requests_commit_one_effect(tmp_path: Path) -> None
         assert receiver.effect_count() == 1
 
 
+@pytest.mark.parametrize(
+    "request",
+    [
+        {1: "numeric key"},
+        {"nested": {False: "boolean key"}},
+        {"amount": float("nan")},
+        {"amount": float("inf")},
+        {"unsupported": object()},
+    ],
+)
+def test_noncanonical_json_requests_are_rejected_before_write(
+    tmp_path: Path, request: dict[object, object]
+) -> None:
+    with SQLiteFakeReceiver(tmp_path / "invalid.sqlite") as receiver:
+        with pytest.raises((TypeError, ValueError)):
+            receiver.apply(
+                scope="payments:create",
+                idempotency_key="invalid-request",
+                request=request,  # type: ignore[arg-type]
+            )
+        assert receiver.effect_count() == 0
+
+
 def test_receiver_reports_wal_full_profile(tmp_path: Path) -> None:
     with SQLiteFakeReceiver(tmp_path / "profile.sqlite") as receiver:
         assert receiver._connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
