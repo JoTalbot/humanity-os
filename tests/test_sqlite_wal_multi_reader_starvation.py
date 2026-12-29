@@ -1,8 +1,8 @@
 """Regression contract for staggered SQLite WAL readers and checkpoints."""
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 
