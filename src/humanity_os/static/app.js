@@ -615,7 +615,7 @@ function getFilteredAgentRuns(){
 }
 function csvAgentRunCell(value){
  let text=String(value??"");
- if(/^[\\s]*[=+\\-@\\t\\r]/.test(text))text="'"+text;
+ if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;
  return '"'+text.replace(/"/g,'""')+'"';
 }
 function exportAgentRunsCsv(){
@@ -623,7 +623,7 @@ function exportAgentRunsCsv(){
  if(!items.length){notify("There are no loaded agent runs matching the current filters.",true);return;}
  const columns=["id","agent_id","tool_name","status","started_at","error_code"];
  const rows=[columns,...items.map(run=>columns.map(key=>run[key]))];
- const csv="\\uFEFF"+rows.map(row=>row.map(csvAgentRunCell).join(",")).join("\\r\\n")+"\\r\\n";
+ const csv="\uFEFF"+rows.map(row=>row.map(csvAgentRunCell).join(",")).join("\r\n")+"\r\n";
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob);
  const link=document.createElement("a");
