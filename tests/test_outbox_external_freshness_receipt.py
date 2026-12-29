@@ -147,6 +147,33 @@ def test_non_text_signature_is_rejected() -> None:
         )
 
 
+def test_oversized_signature_is_rejected_before_decode() -> None:
+    receipt = replace(_signed_receipt(), signature="A" * 100_000)
+    with pytest.raises(ReceiptVerificationError, match="receipt_signature_length_invalid"):
+        verify_freshness_receipt(receipt, public_key=PUBLIC, expected=_expected())
+
+
+def test_noncanonical_base64_signature_is_rejected() -> None:
+    receipt = _signed_receipt()
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    last_data_index = alphabet.index(receipt.signature[-3])
+    # The final Base64 sextet carries only two data bits for a 64-byte value;
+    # changing a padding bit can decode to the same signature bytes.
+    noncanonical = (
+        receipt.signature[:-3]
+        + alphabet[(last_data_index & 0b110000) | ((last_data_index + 1) & 0b001111)]
+        + receipt.signature[-2:]
+    )
+    with pytest.raises(
+        ReceiptVerificationError, match="receipt_signature_encoding_noncanonical"
+    ):
+        verify_freshness_receipt(
+            replace(receipt, signature=noncanonical),
+            public_key=PUBLIC,
+            expected=_expected(),
+        )
+
+
 def test_commit_sequence_below_independent_floor_is_rejected() -> None:
     expected = replace(_expected(), minimum_root_commit_sequence=92)
     with pytest.raises(ReceiptVerificationError, match="receipt_commit_sequence_stale"):
