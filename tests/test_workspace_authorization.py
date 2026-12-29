@@ -2033,3 +2033,200 @@ def test_private_knowledge_fails_closed_when_authorship_registry_is_missing(tmp_
         ).fetchone()
     assert row is not None
     assert KnowledgeRecord.model_validate_json(row[0]).content == private_record.content
+
+
+def test_existing_session_loses_workspace_access_after_membership_revocation(tmp_path):
+    database = tmp_path / "workspace-membership-revocation.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:revoked-session", "viewer")
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route("/test/revocation-context", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, "principal:revoked-session")
+
+    first = client.get("/test/revocation-context")
+    assert first.status_code == 200
+    assert first.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = 'revoked' "
+            "WHERE principal_id = ? AND workspace_id = ?",
+            ("principal:revoked-session", OWNER_WORKSPACE_ID),
+        )
+
+    denied = client.get("/test/revocation-context")
+    assert denied.status_code == 403
+    assert denied.json()["detail"] == "Principal has no active workspace membership"
+
+
+def test_existing_session_is_rejected_after_principal_suspension(tmp_path):
+    database = tmp_path / "workspace-principal-suspension.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:suspended-session", "viewer")
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route("/test/suspension-context", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, "principal:suspended-session")
+
+    first = client.get("/test/suspension-context")
+    assert first.status_code == 200
+    assert first.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            ("principal:suspended-session",),
+        )
+
+    denied = client.get("/test/suspension-context")
+    assert denied.status_code == 401
+    assert denied.json()["detail"] == "Authentication required"
+
+
+@pytest.mark.parametrize(
+    ("authorization_change", "expected_status"),
+    [("membership_revoked", 403), ("principal_suspended", 401)],
+)
+def test_existing_owner_session_cannot_read_or_write_after_authorization_change(
+    tmp_path, authorization_change, expected_status
+):
+    database = tmp_path / f"workspace-{authorization_change}.sqlite3"
+    app = create_app(str(database))
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    created = client.post(
+        "/v1/documents",
+        json={
+            "filename": "protected-before-revocation.txt",
+            "content": "Existing content must survive denied requests.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+    assert client.get(f"/v1/documents/{document_id}").status_code == 200
+    before = app.state.document_store.list()
+
+    with sqlite3.connect(database) as connection:
+        # Preserve the workspace invariant in both cases: the workspace must
+        # retain an active owner when the original owner is revoked or
+        # suspended by this existing-session regression.
+        replacement_owner = "principal:replacement-owner"
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'human', 'Replacement owner', 'active',
+                         '2026-12-29T00:00:00+00:00')""",
+            (replacement_owner,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active',
+                         '2026-12-29T00:00:00+00:00')""",
+            (
+                "membership:replacement-owner",
+                OWNER_WORKSPACE_ID,
+                replacement_owner,
+            ),
+        )
+        if authorization_change == "membership_revoked":
+            connection.execute(
+                "UPDATE workspace_memberships SET status = 'revoked' "
+                "WHERE principal_id = ? AND workspace_id = ?",
+                (OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID),
+            )
+        else:
+            connection.execute(
+                "UPDATE principals SET status = 'suspended' WHERE id = ?",
+                (OWNER_PRINCIPAL_ID,),
+            )
+
+        active_owner_count = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+        assert active_owner_count >= 1
+
+    denied_read = client.get(f"/v1/documents/{document_id}")
+    assert denied_read.status_code == expected_status
+
+    denied_write = client.post(
+        "/v1/documents",
+        json={
+            "filename": "must-not-be-created.txt",
+            "content": "Denied writes must not reach the document store.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_write.status_code == expected_status
+    assert app.state.document_store.list() == before
+
+
+
+def test_existing_session_cannot_write_after_role_downgrade(tmp_path):
+    database = tmp_path / "workspace-role-downgrade.sqlite3"
+    app = create_app(str(database))
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    created = client.post(
+        "/v1/documents",
+        json={
+            "filename": "before-role-downgrade.txt",
+            "content": "Existing owner content remains protected.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201, created.text
+    before = app.state.document_store.list()
+
+    with sqlite3.connect(database) as connection:
+        # Keep the workspace's last-active-owner invariant intact while the
+        # original owner's existing session is downgraded to viewer.
+        replacement_owner = "principal:replacement-owner-role-downgrade"
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'human', 'Replacement owner', 'active',
+                         '2026-12-29T00:00:00+00:00')""",
+            (replacement_owner,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active',
+                         '2026-12-29T00:00:00+00:00')""",
+            (
+                "membership:replacement-owner-role-downgrade",
+                OWNER_WORKSPACE_ID,
+                replacement_owner,
+            ),
+        )
+        connection.execute(
+            """UPDATE workspace_memberships
+               SET role = 'viewer'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID),
+        )
+
+    denied_write = client.post(
+        "/v1/documents",
+        json={
+            "filename": "after-role-downgrade.txt",
+            "content": "A stale owner session must not create this.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_write.status_code == 403
+    assert app.state.document_store.list() == before
