@@ -920,3 +920,65 @@ WCAG 2.2 AA remains the adopted target, not a manual conformance
 certification. Preserve non-owner `/v1/*` denial, loopback-only
 networking, and disabled collaborator access until the complete release
 matrix is implemented and validated on exact final commits.
+
+
+## T4 security evidence snapshot — post-merge current main, 2026-12-29 23:29 UTC
+
+This snapshot is anchored to current `main` HEAD
+`daab0976dfe2537abd121734cfb51c5f7387b31e`. The exact-SHA GitHub
+Actions push workflow run `52635847167` completed with conclusion
+`success` on this commit. This validates the repository workflow for this
+exact tree only; it does not establish acceptance of controls or operations
+outside the evidence explicitly listed here.
+
+Since the prior snapshot at `9065866e2fa96143fbc3db2e40a66bba3aa4f37d`,
+the integrated changes add the following bounded evidence:
+
+- **Memory event-read integrity:** `MemoryStore.list_events()` now invokes
+  the same resource-authorship migration-history/registry preflight used by
+  event writes. The preflight rejects duplicate migration versions in addition
+  to malformed, non-integer, missing, or invalid marker history. Focused
+  regressions cover missing/renamed markers, missing migration metadata,
+  malformed schema, coerced/non-finite versions, and duplicate versions.
+  This supports only the MemoryStore event-read integrity boundary; it is not
+  acceptance of all MemoryStore reads, other stores, or the full T4 matrix.
+- **Existing-session authorization regressions:** merged PR #3160 adds
+  focused tests proving that an already-issued session is denied after
+  membership revocation or principal suspension, and that owner read/write
+  requests are denied after the corresponding authorization change while
+  preserving an active-owner invariant and denied-write immutability. The
+  tests also cover stale editor-to-viewer write denial. These are regression
+  evidence for the tested cases, not exhaustive route/role/tenant coverage or
+  proof that every revocation path is complete.
+- **Workflow trigger boundaries:** integrated security tests pin the CI,
+  release, and branch-audit workflow event allowlists, reject privileged
+  `pull_request_target`/unexpected automatic triggers, and pin CI branch
+  filters. This is workflow-configuration regression coverage, not a
+  substitute for GitHub-hosted repository policy review.
+- **Agent-run JSON export:** the UI export remains a client-side projection of
+  already-loaded, filtered metadata onto six explicit fields. It makes no
+  additional API request and excludes arguments, results, traces, and session
+  identifiers. This feature and its tests do not add server-side
+  authorization, tenant isolation, or a new T4 security acceptance.
+
+Issue #3096 remains OPEN / P1 and release-blocking. The complete
+role-by-route and resource/operation matrix, next-request revocation and
+suspension across all routes, cross-tenant non-observability, last-active-owner
+protection across all lifecycle paths, agent-authority boundaries, migration
+preservation/retry coverage, independent review and integration of PR #40,
+and exact-release-candidate validation remain outstanding. Non-owner
+`/v1/*` requests therefore remain fail-closed; collaborator access remains
+disabled and networking remains loopback-only.
+
+Do not generalize the evidence above to untested Store adapters, broad
+read/list operations, relationship traversal, portable import/authorship
+reconstruction, legacy knowledge export, encrypted backup/restore, or every
+owner/non-owner/anonymous/damaged-schema combination. T4 remains in progress.
+
+This documentation-only refresh ran no local tests, runtime probes, CI
+dispatch/reruns, or manual keyboard, screen-reader, or device checks. The
+successful CI run belongs only to the exact main SHA above, not this branch's
+eventual HEAD. WCAG 2.2 AA remains the adopted target, not a manual conformance
+certification. Preserve the non-owner `/v1/*` denial, loopback-only
+networking, and disabled collaborator access until the complete release matrix
+is implemented and validated on exact final commits.
