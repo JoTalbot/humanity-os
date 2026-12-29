@@ -87,3 +87,13 @@ contract, an independently retained anti-rollback anchor, reviewed key and
 adapter provenance, clock-source guarantees, provider-specific capability
 evidence, and fault injection against the real store plus a durable fake
 receiver.
+
+
+## Later-retry finality regression
+
+A focused adversarial regression now separates the age of the first attempt
+from the age of a later retry. It verifies that an old first attempt cannot
+make a negative lookup final while the latest retry remains inside its own
+in-flight/replication/clock/margin bound, and that finality becomes available
+only after that later attempt ages past the bound. This is still synthetic
+evidence; it does not establish provider behavior or production acceptance.
