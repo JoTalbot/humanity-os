@@ -102,6 +102,7 @@ class SQLiteFakeReceiver:
                 or not value
                 or not value.strip()
                 or not value.isascii()
+                or "\\0" in value
             ):
                 raise ValueError(f"{name}_must_be_non_empty_ascii")
         canonical = _canonical_request(request)
