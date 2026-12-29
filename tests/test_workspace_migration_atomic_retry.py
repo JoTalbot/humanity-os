@@ -87,11 +87,13 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
     # A later startup can safely retry the same migration and reach the full schema.
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
         assert schema_module.run_schema_migrations(connection) == 7
         assert schema_module.run_schema_migrations(connection) == 7
         assert _workspace_query_indexes(connection) == set(_INDEXES)
-        assert _domain_table_snapshot(connection) == domain_before
         applied = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 7"
         ).fetchone()
         assert applied[0] == "workspace_query_indexes"
+        connection.row_factory = None
+        assert _domain_table_snapshot(connection) == domain_before
