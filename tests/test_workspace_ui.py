@@ -811,6 +811,7 @@ def test_agent_run_history_exports_only_filtered_loaded_metadata_as_safe_csv(tmp
     script = client.get("/static/app.js").text
 
     assert 'id="export-agent-runs"' in home
+    assert 'id="export-agent-runs" class="button button-secondary" type="button" disabled' in home
     assert "function getFilteredAgentRuns()" in script
     assert r'''if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;''' in script
     assert r'''const csv="\uFEFF"+rows.map(row=>row.map(csvAgentRunCell).join(",")).join("\r\n")+"\r\n";''' in script
@@ -824,4 +825,6 @@ def test_agent_run_history_exports_only_filtered_loaded_metadata_as_safe_csv(tmp
     assert 'link.download="humanity-os-agent-runs-"+new Date().toISOString().slice(0,10)+".csv";' in script
     assert '$("#export-agent-runs").addEventListener("click",exportAgentRunsCsv);' in script
     assert "arguments" not in script[script.index("function exportAgentRunsCsv()") : script.index("async function loadAgentRuns()")]
-    assert "result" not in script[script.index("function exportAgentRunsCsv()") : script.index("async function loadAgentRuns()")]
+    assert "result" not in script[script.index("function exportAgentRunsCsv()") : script.index("function renderAgentRuns()")]
+    assert "api(" not in script[script.index("function exportAgentRunsCsv()") : script.index("function renderAgentRuns()")]
+    assert '$("#export-agent-runs").disabled=filtered.length===0;' in script
