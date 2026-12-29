@@ -10,8 +10,9 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import asdict, dataclass
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
+from typing import Self
 
 from research_prototypes.outbox_bound_evidence_finality import (
     TimedAttempt,
@@ -84,7 +85,7 @@ class SQLiteAttemptJournal:
     def close(self) -> None:
         self._connection.close()
 
-    def __enter__(self) -> SQLiteAttemptJournal:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
