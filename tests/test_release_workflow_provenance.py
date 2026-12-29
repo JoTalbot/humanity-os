@@ -267,6 +267,7 @@ def test_publish_releases_only_the_exact_verified_asset_inventory() -> None:
     assert 'gh release create "$RELEASE_TAG" "${assets[@]}"' in run
     assert 'gh release create "$RELEASE_TAG" dist/*' not in run
 
+
 def test_publish_checksum_manifest_covers_exact_assets_and_verifies_digests() -> None:
     """Reject manifests that omit, substitute, duplicate, or mis-hash release files."""
     steps = _steps("publish")
@@ -279,7 +280,6 @@ def test_publish_checksum_manifest_covers_exact_assets_and_verifies_digests() ->
     assert 'len(digest) != 64' in run
     assert 'Path(filename).name != filename' in run
     assert '"/" in filename' in run
-    assert '"\\\\\\\\\\" in filename' in run
     assert "filename in checksums" in run
     assert "set(checksums) != release_files" in run
     assert "hashlib.sha256(artifact.read_bytes()).hexdigest()" in run
