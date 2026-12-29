@@ -2114,6 +2114,28 @@ def test_existing_owner_session_cannot_read_or_write_after_authorization_change(
 
     with sqlite3.connect(database) as connection:
         if authorization_change == "membership_revoked":
+            # Preserve the workspace invariant: it must always retain an
+            # active owner, even while this existing owner's membership is
+            # revoked for the session-revalidation regression.
+            replacement_owner = "principal:replacement-owner"
+            connection.execute(
+                """INSERT INTO principals(
+                       id, kind, display_name, status, created_at
+                   ) VALUES (?, 'human', 'Replacement owner', 'active',
+                             '2026-12-29T00:00:00+00:00')""",
+                (replacement_owner,),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'owner', 'active',
+                             '2026-12-29T00:00:00+00:00')""",
+                (
+                    "membership:replacement-owner",
+                    OWNER_WORKSPACE_ID,
+                    replacement_owner,
+                ),
+            )
             connection.execute(
                 "UPDATE workspace_memberships SET status = 'revoked' "
                 "WHERE principal_id = ? AND workspace_id = ?",
