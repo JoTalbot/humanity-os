@@ -5,8 +5,9 @@ import json
 import os
 from pathlib import Path
 
-import benchmarks.probe_sqlite_wal_multi_reader_starvation as probe
 import pytest
+
+import benchmarks.probe_sqlite_wal_multi_reader_starvation as probe
 from benchmarks.probe_sqlite_wal_multi_reader_starvation import run_probe
 
 
