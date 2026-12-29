@@ -872,3 +872,50 @@ Issue [#3096](https://github.com/JoTalbot/humanity-os/issues/3096) remains **OPE
 The full T4 resource/operation matrix remains incomplete. In particular, do not infer complete acceptance for all Store reads/lists, cross-resource relationships, portable import/authorship reconstruction, legacy knowledge export, encrypted backup/restore, or every owner/non-owner/anonymous/damaged-schema combination from the narrow integrated guards documented above.
 
 This documentation-only refresh ran no local tests, runtime probes, CI dispatch/reruns, or manual keyboard, screen-reader, or device checks. The observed main CI run is not evidence for this branch's eventual HEAD. WCAG 2.2 AA remains the adopted target, not a manual conformance certification. Preserve non-owner `/v1/*` denial, loopback-only networking, and disabled collaborator access until the complete release matrix is implemented and validated on exact final commits.
+
+
+## T4 security evidence snapshot — post-merge live main, 2026-12-29 21:53 UTC
+
+This snapshot is anchored to the verified `main` HEAD
+`9065866e2fa96143fbc3db2e40a66bba3aa4f37d`. The exact-SHA GitHub Actions
+`CI` workflow run `52621030752` completed with conclusion
+`success` on this commit. This confirms the repository workflow for
+this exact tree only; it does not certify controls or resource operations that
+remain outside the accepted security evidence below.
+
+The main tree advances beyond the previous T4 snapshot at
+`343064a02c9b3c79032c9d94c4a1cc7666641695`. The intervening merged
+change PR #3153 adds a client-side CSV export for the latest 30 already-loaded
+agent-run metadata records. Its documented scope is limited to six metadata
+columns, current UI filters, formula neutralization, and no additional API
+request. It does not add or validate server-side authorization, tenant
+isolation, run-history access control, or any other T4 security control. No
+security acceptance is inferred from this UI feature or its passing CI.
+
+The previously accepted security scope remains narrow and tied to the exact
+commits and paths recorded in the earlier snapshots. Do not generalize those
+guards to other Store adapters, read/list operations, relationship traversal,
+or export/import flows.
+
+Issue #3096 remains the release-eligibility blocker. Outstanding requirements
+still include exhaustive role-by-route authorization; next-request revocation
+and suspension; cross-tenant ID, search, cursor, export, source, citation, and
+history isolation; last-active-owner protection; agent-authority boundaries;
+migration preservation and retry behavior; independent review and integration
+of PR #40; and exact-release-candidate validation. Non-owner `/v1/*`
+access therefore remains fail-closed. Collaborator access remains disabled,
+and networking remains loopback-only.
+
+The full T4 resource/operation matrix remains incomplete, including broad
+read/list authorization, cross-resource relationships, portable import and
+authorship reconstruction, legacy knowledge export, encrypted backup/restore,
+and complete owner/non-owner/anonymous/damaged-schema combinations. None is
+accepted by this documentation refresh.
+
+This docs-only update ran no local tests, runtime probes, CI dispatch/reruns,
+or manual keyboard, screen-reader, or device checks. The successful CI run
+belongs to the exact main SHA above, not to this branch's eventual HEAD.
+WCAG 2.2 AA remains the adopted target, not a manual conformance
+certification. Preserve non-owner `/v1/*` denial, loopback-only
+networking, and disabled collaborator access until the complete release
+matrix is implemented and validated on exact final commits.
