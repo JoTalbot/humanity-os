@@ -627,10 +627,11 @@ def test_memory_reads_fail_closed_without_authorship_registry(tmp_path):
     assert store.list_memories(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     ) == []
-    assert store.list_events(
-        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
-    ) == []
+    with pytest.raises(PermissionError, match="Memory events require"):
+        store.list_events(
+            proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
 
 
 def test_derived_reads_fail_closed_without_authorship_registry(tmp_path):
