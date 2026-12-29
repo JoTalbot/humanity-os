@@ -248,13 +248,55 @@ class SQLiteAttemptJournal:
                 )
             try:
                 values = json.loads(record_json)
+                if not isinstance(values, dict):
+                    raise TypeError("attempt record must be a JSON object")
                 record = TimedAttempt(**values)
-            except (TypeError, ValueError, json.JSONDecodeError):
+                # Validate the shape before digesting: _digest() serializes the
+                # payload as ASCII and encodes the authenticator, so malformed
+                # strings (including NULL and non-ASCII values) must never
+                # escape as implementation exceptions.
+                string_fields = (
+                    "operation_id", "idempotency_key", "scope_fingerprint",
+                    "capability_revision", "previous_digest", "authenticator",
+                )
+                if any(
+                    not isinstance(getattr(record, name), str)
+                    or not getattr(record, name).isascii()
+                    for name in string_fields
+                ):
+                    raise TypeError("attempt record contains a non-ASCII string field")
+                if not record.operation_id or not record.idempotency_key or not record.scope_fingerprint or not record.capability_revision:
+                    raise ValueError("attempt record identity fields must be non-empty")
+                integer_fields = (
+                    "attempt_index", "transmitted_at_lower_epoch_seconds",
+                    "transmitted_at_upper_epoch_seconds",
+                    "max_inflight_commit_delay_seconds",
+                    "max_replication_lag_seconds", "clock_uncertainty_seconds",
+                    "safety_margin_seconds",
+                )
+                if any(
+                    not isinstance(getattr(record, name), int)
+                    or isinstance(getattr(record, name), bool)
+                    or getattr(record, name) < 0
+                    for name in integer_fields
+                ):
+                    raise TypeError("attempt record contains an invalid integer field")
+                if record.transmitted_at_upper_epoch_seconds < record.transmitted_at_lower_epoch_seconds:
+                    raise ValueError("attempt record has an invalid time interval")
+                if not record.authenticator:
+                    raise ValueError("attempt authenticator is empty")
+                if record.previous_digest and (
+                    len(record.previous_digest) != 64
+                    or any(c not in "0123456789abcdef" for c in record.previous_digest)
+                ):
+                    raise ValueError("attempt previous digest is invalid")
+                digest = _digest(record)
+            except (AttributeError, KeyError, TypeError, ValueError, UnicodeError, OverflowError):
                 return AttemptHistory(
                     operation_id, idempotency_key, scope_fingerprint,
                     count, chain_head, (), False, "attempt_record_invalid"
                 )
-            if _digest(record) != stored_digest:
+            if digest != stored_digest:
                 return AttemptHistory(
                     operation_id, idempotency_key, scope_fingerprint,
                     count, chain_head, (), False, "attempt_digest_mismatch"
