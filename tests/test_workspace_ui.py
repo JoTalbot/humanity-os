@@ -779,3 +779,20 @@ def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tm
     assert '$("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);' in script
     assert '$("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";' in script
     assert 'workspaceSelectionEpoch+=1;agentRunItems=[];' in script
+
+
+
+def test_grounded_answer_citations_can_be_copied_individually(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+
+    assert 'actionButton("Copy citation",()=>copyGroundedCitation(source))' in script
+    assert "async function copyGroundedCitation(source)" in script
+    assert 'const citation="["+singleLine(source.citation_id)+"] "+singleLine(source.filename)+' in script
+    assert 'await navigator.clipboard.writeText(citation)' in script
+    assert "Source citation copied." in script
+    assert "No source citation is available to copy." in script
+    assert "Clipboard access is unavailable in this browser context." in script
