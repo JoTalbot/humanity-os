@@ -127,7 +127,7 @@ class MemoryStore:
                     for row in migration_rows
                 ):
                     raise PermissionError(
-                        "Memory events require integer resource authorship migration versions"
+                        "Memory events require a valid integer resource authorship migration marker"
                     )
                 migration_versions = [row["version"] for row in migration_rows]
             except (sqlite3.Error, ValueError, TypeError, KeyError, OverflowError) as exc:
