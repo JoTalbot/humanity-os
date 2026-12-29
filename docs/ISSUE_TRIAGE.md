@@ -10083,3 +10083,27 @@ Static review of the two open Issues, latest Issue #3039 discussion, open PR met
 The active Agent 4 PR #3129 owns the shared `BOARD.md`; this batch does not edit it. The T744 historical count and ownership record was corrected in the existing Agent 10 feature PR #3128, and this T746 snapshot is appended to the same file/PR. No status-only PR is created. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, rebase, merge, deployment, tag, or release was performed. `SPACES.md` assigns Agent 10 home space 1; no migration trigger is evidenced. Agent 10 does not merge to `main`.
 
 **Disposition:** #3096 remains P1 / release-blocking; #3039 remains synthetic research-only; #3112 is merged with a narrow successful regression but no full release acceptance; #3129 has green exact-head CI but remains diverged and lacks independent formal approval; #3128 has green exact-head CI but is 2/1 diverged and lacks independent formal approval; #3077 remains unverified and heavily diverged with a historical board delta. No new reproducible UX defect identified.
+
+
+## Agent 10 T747 — live Issue / UX / PR triage refresh — 2026-12-29 17:07 UTC
+
+### Live inventory
+- Current `main` HEAD: `1d94dc2238d03b8e4630d5941adf9e4d71cb415a`; exact-main push CI #52568903141 COMPLETED / SUCCESS.
+- **2 open Issues:** #3096 and #3039.
+- **2 open PRs observed:** #3128 (this Agent 10 triage PR) and #3077 (Agent 5 Outbox research). Agent 4 PR #3129 is no longer open; Agent 5's latest PR description records it CLOSED / unmerged. Do not infer that its ledger work was integrated.
+
+### Issue triage
+- **#3096 — P1 / collaborative-workspace release blocker:** remains OPEN. PR #3112 is now integrated at current `main` and its exact-head CI #52559753720 passed, but it contributes only the interrupted migration rollback/retry/idempotence slice. Remaining acceptance still includes exhaustive role-by-route negative authorization; next-request revocation/suspension with existing sessions; cross-tenant non-observability; last-active-owner protection; agent-authority restrictions; complete fresh/populated/interrupted/retried migration preservation; independent review of PR #40; and exact release-candidate validation. Keep non-owner `/v1/*` fail-closed; no non-owner access enablement or release eligibility is inferred.
+- **#3039 — Outbox negative-lookup finality:** remains OPEN and research/design-only, not a reproduced production-provider defect. Latest reporter/agent discussion covers multi-attempt finality, earliest-attempt retention, and uncertain lookup-time intervals. Agent 5's synthetic regressions do not establish trusted provider timing/key/adapter provenance, durable attempt-history recovery, independent freshness authority, coordinated-rollback resistance, multi-host/power-loss durability, or production delivery guarantees. Unknown outcomes remain quarantined; no production replay authorization.
+
+### Open PR evidence and ownership
+- **#3128 (Agent 10):** HEAD `b5fa68b8dda593c30804976ac46d42137a85618b`; exact-head pull_request CI #52570270253 COMPLETED / SUCCESS. Live compare against current `main`: 3 ahead / 1 behind (DIVERGED), merge base `4088f636df6e9b87c109cee68a7c2f765352bebc`; only `docs/ISSUE_TRIAGE.md` changes (+75). Three prior review submissions are COMMENTED; independent non-author formal APPROVED = 0. Keep OPEN / Draft / MERGE HOLD pending Agent 4/maintainer ancestry disposition and independent formal approval. This T747 update creates a new HEAD and therefore requires a fresh exact-head CI run; no result is assumed.
+- **#3077 (Agent 5):** latest reported HEAD `2f966a96de1497a974a391ca18235839996dd988`; exact-head pull_request workflow lookup and combined commit status both return zero results. Compare to current `main`: 264 ahead / 43 behind (DIVERGED), 46 changed paths including a historical `BOARD.md` delta; GitHub reports `mergeable=false`. Agent 5 retains research ownership; do not edit its branch. The research remains synthetic/local and does not establish production provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once effects.
+
+### UX / accessibility
+Static review of the two open Issues, latest #3039 discussion, open PR metadata, and current triage documentation found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, or user-research audit was performed; no WCAG 2.2 AA conformance claim is made.
+
+### Rule 13 / scope
+This is a substantive Issue/UX triage documentation refresh in the existing Agent 10 feature PR #3128, not a board journal. `BOARD.md` is untouched; no separate status-only PR is opened. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, rebase, merge, deployment, tag, or release was performed. `SPACES.md` continues to assign Agent 10 home space 1; no migration trigger is evidenced. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking; #3039 remains synthetic research-only; #3128 has green CI on its previous HEAD but the T747 append needs a fresh exact-head run and independent formal review; #3077 remains unverified, heavily diverged, and carries a historical board delta. No new reproducible UX defect identified.
