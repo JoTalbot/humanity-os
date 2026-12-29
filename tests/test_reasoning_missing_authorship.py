@@ -89,3 +89,59 @@ def test_reasoning_writes_fail_closed_when_authorship_history_is_damaged(
 
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0] == 0
+
+def test_reasoning_run_rolls_back_when_authorship_insert_is_ignored(tmp_path):
+    database = tmp_path / "reasoning-ignored-authorship-insert.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "claim",
+            "title": "Reasoning authorship source",
+            "content": "A source-backed proposition.",
+        },
+    )
+    assert created.status_code == 201, created.text
+    claim = client.post(
+        "/v1/claims",
+        json={
+            "knowledge_id": created.json()["id"],
+            "statement": "The reasoning run must be attributed.",
+            "scope": "test-scope",
+            "temporal_scope": "2026",
+        },
+    )
+    assert claim.status_code == 201, claim.text
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER ignore_reasoning_run_authorship
+               BEFORE INSERT ON resource_authorship
+               WHEN NEW.resource_type = 'reasoning_runs'
+               BEGIN SELECT RAISE(IGNORE); END"""
+        )
+
+    with pytest.raises(
+        PermissionError,
+        match="confirmed persisted resource authorship record",
+    ):
+        application.state.reasoning_engine.run(
+            ReasoningQuery(
+                query="Explain the source-backed proposition",
+                root_claim_id=claim.json()["id"],
+                max_depth=0,
+            ),
+            actor="owner",
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'reasoning_runs'"""
+        ).fetchone()[0] == 0
+
