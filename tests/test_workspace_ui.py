@@ -694,3 +694,7 @@ def test_documents_search_shortcut_opens_documents_and_respects_editable_context
     assert "search.focus();" in script
     assert "search.select();" in script
     assert 'document.addEventListener("keydown",handleDocumentsSearchShortcut);' in script
+    browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text(encoding="utf-8")
+    assert "async function verifyDocumentsSearchShortcut()" in browser_audit
+    assert "await verifyDocumentsSearchShortcut();" in browser_audit
+    assert "without submitting" in browser_audit
