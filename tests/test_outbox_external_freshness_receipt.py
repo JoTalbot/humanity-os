@@ -155,6 +155,51 @@ def test_commit_sequence_below_independent_floor_is_rejected() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("root_epoch", 2**53, "receipt_root_epoch_invalid"),
+        ("authority_epoch", 2**53, "receipt_authority_epoch_invalid"),
+        ("root_commit_sequence", 2**53, "receipt_root_commit_sequence_invalid"),
+        ("previous_tuple", (2**53, 1, CHAIN), "receipt_previous_tuple_invalid"),
+        ("next_tuple", (3, 2**53, NEXT), "receipt_next_tuple_invalid"),
+    ],
+)
+def test_receipt_rejects_integers_outside_json_safe_range(
+    field: str, value: object, message: str
+) -> None:
+    receipt = replace(_signed_receipt(), **{field: value})
+    with pytest.raises(ReceiptVerificationError, match=message):
+        verify_freshness_receipt(receipt, public_key=PUBLIC, expected=_expected())
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("minimum_root_epoch", 2**53, "expected_minimum_root_epoch_invalid"),
+        ("minimum_root_commit_sequence", 2**53, "expected_minimum_root_commit_sequence_invalid"),
+        ("authority_epoch", 2**53, "expected_authority_epoch_invalid"),
+        ("previous_tuple", (2**53, 1, CHAIN), "expected_previous_tuple_invalid"),
+        ("next_tuple", (3, 2**53, NEXT), "expected_next_tuple_invalid"),
+    ],
+)
+def test_expected_binding_rejects_integers_outside_json_safe_range(
+    field: str, value: object, message: str
+) -> None:
+    expected = replace(_expected(), **{field: value})
+    with pytest.raises(ReceiptVerificationError, match=message):
+        verify_freshness_receipt(_signed_receipt(), public_key=PUBLIC, expected=expected)
+
+
+def test_maximum_json_safe_integer_remains_valid() -> None:
+    expected = replace(_expected(), minimum_root_commit_sequence=2**53 - 1)
+    receipt = replace(_signed_receipt(), root_commit_sequence=2**53 - 1)
+    signature = base64.b64encode(PRIVATE.sign(receipt.signing_bytes())).decode("ascii")
+    verify_freshness_receipt(
+        replace(receipt, signature=signature), public_key=PUBLIC, expected=expected
+    )
+
+
 def test_callable_but_invalid_public_key_is_rejected() -> None:
     class BrokenVerifier:
         def verify(self, signature: bytes, payload: bytes) -> None:
