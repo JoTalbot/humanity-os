@@ -106,6 +106,8 @@ def _validate_tuple(value: object, field: str) -> None:
 
 
 def _validate_expected(expected: ExpectedReceiptBinding) -> None:
+    if not isinstance(expected, ExpectedReceiptBinding):
+        raise ReceiptVerificationError("expected_binding_type_invalid")
     for name in ("root_id", "authority_id", "request_id", "signing_key_id"):
         _validate_text(getattr(expected, name), name)
     for name in ("scope_digest", "request_digest"):
