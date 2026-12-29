@@ -1937,7 +1937,7 @@ async function verifyGroundedAnswerClipboard() {
   await page.waitForFunction(() => window.__groundedClipboardWrites.length === 2);
   const copiedCitation = await page.evaluate(() => window.__groundedClipboardWrites[1]);
   for (const expected of [
-    "[cite|[1]] report [final].pdf",
+    "[cite|[1]] report|[final].pdf",
     "(document doc private, chunk chunk[2]",
     "characters 4-42",
     "excerpt truncated"
