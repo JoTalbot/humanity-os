@@ -82,13 +82,13 @@ def test_ci_workflow_grants_only_read_only_contents_permission() -> None:
     [
         lambda text: text.replace("  contents: read", "  contents: write", 1),
         lambda text: text.replace(
-            "  contents: read\\n",
-            "  contents: read\\n  id-token: write\\n",
+            "  contents: read\n",
+            "  contents: read\n  id-token: write\n",
             1,
         ),
         lambda text: text.replace(
-            "  quality:\\n",
-            "  quality:\\n    permissions:\\n      contents: write\\n",
+            "  quality:\n",
+            "  quality:\n    permissions:\n      contents: write\n",
             1,
         ),
     ],
@@ -109,39 +109,39 @@ def test_ci_permission_guard_fails_closed_for_malformed_or_non_mapping_yaml() ->
     "workflow",
     [
         (
-            "permissions:\\n"
-            "  contents: write\\n"
-            "  contents: read\\n"
-            "jobs:\\n"
-            "  quality:\\n"
-            "    runs-on: ubuntu-latest\\n"
+            "permissions:\n"
+            "  contents: write\n"
+            "  contents: read\n"
+            "jobs:\n"
+            "  quality:\n"
+            "    runs-on: ubuntu-latest\n"
         ),
         (
-            "permissions:\\n"
-            "  contents: read\\n"
-            "  contents: write\\n"
-            "jobs:\\n"
-            "  quality:\\n"
-            "    runs-on: ubuntu-latest\\n"
+            "permissions:\n"
+            "  contents: read\n"
+            "  contents: write\n"
+            "jobs:\n"
+            "  quality:\n"
+            "    runs-on: ubuntu-latest\n"
         ),
         (
-            "permissions:\\n"
-            "  contents: read\\n"
-            "jobs:\\n"
-            "  quality:\\n"
-            "    runs-on: ubuntu-latest\\n"
-            "    permissions:\\n"
-            "      contents: read\\n"
-            "      contents: write\\n"
+            "permissions:\n"
+            "  contents: read\n"
+            "jobs:\n"
+            "  quality:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    permissions:\n"
+            "      contents: read\n"
+            "      contents: write\n"
         ),
         (
-            "permissions:\\n"
-            "  contents: read\\n"
-            "jobs:\\n"
-            "  quality:\\n"
-            "    runs-on: ubuntu-latest\\n"
-            "  quality:\\n"
-            "    runs-on: ubuntu-latest\\n"
+            "permissions:\n"
+            "  contents: read\n"
+            "jobs:\n"
+            "  quality:\n"
+            "    runs-on: ubuntu-latest\n"
+            "  quality:\n"
+            "    runs-on: ubuntu-latest\n"
         ),
     ],
     ids=(
