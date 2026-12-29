@@ -697,3 +697,22 @@ Preserve the existing fail-closed non-owner API gate, loopback-only network
 boundary, and disabled collaborator access. Automated accessibility checks
 remain evidence of their tested UI paths only; they are not manual WCAG 2.2 AA
 conformance certification.
+
+## Migration-ledger version storage class is part of the trust boundary — 2026-12-29
+
+The shared MemoryStore authorship-history guard validates the SQLite storage
+class of every `schema_migrations.version` value before using the ledger to
+establish that workspace migration v5 was reached. A value that SQLite returns
+as REAL or TEXT is not accepted, even if Python or SQLite could coerce it to the
+integer `5`. The v5 marker is trusted only when its version is stored as an
+INTEGER and its name is exactly `resource_authorship_registry`.
+
+This rejects coerced values such as REAL `5.0` and TEXT `'5'` before the
+migration history can authorize the workspace authorship registry. The check
+is shared by MemoryStore's guarded lifecycle paths and is also inherited by
+the portable workspace-export preflight through that shared guard. It does not
+prove the integrity of unrelated migration ledgers, accept additional Store
+adapters or read/export/import paths, or complete the T4 acceptance matrix.
+Exact-final-head CI and independent review remain required for any unmerged
+follow-up. Preserve non-owner `/v1/*` denial, loopback-only networking, and
+disabled collaborator access.
