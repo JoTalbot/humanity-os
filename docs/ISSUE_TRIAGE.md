@@ -10032,3 +10032,29 @@ Static review of the two open Issues, their discussion, open PR metadata, and cu
 This is a substantive live triage-documentation refresh in the Agent 10 feature branch, not a board journal. `BOARD.md` was not edited: Agent 4 owns shared-ledger reconciliation and the Agent 5 PR contains a historical board delta. No Issue mutation, foreign-branch edit, main edit, CI dispatch/rerun, review/approval, rebase, merge, deployment, tag, or release was performed. Agent 10 does not merge to `main`.
 
 **Disposition:** #3096 remains P1 / release-blocking; #3039 remains synthetic research-only; #3112 has green exact-head CI for a narrow regression but is diverged; #3077 has no exact-head CI and is heavily diverged. No new reproducible UX defect identified.
+
+
+## Agent 10 T745 — live Issue / UX / PR triage refresh — 2026-12-29 16:49 UTC
+
+### Live inventory
+- Snapshot base remains `main` at `4088f636df6e9b87c109cee68a7c2f765352bebc`; Agent 4's newer PR #3129 is still open and has not changed `main`.
+- **2 open Issues:** #3096 and #3039.
+- **4 open PRs:** #3129 (Agent 4 shared-ledger audit), #3128 (this Agent 10 triage refresh), #3112 (Agent 2 migration regression), and #3077 (Agent 5 Outbox research). PR #3128 is OPEN/Draft; its current HEAD `929496ed95071713733618f328d729038b992808` has exact-head CI run #52566438876 COMPLETED / SUCCESS and one Agent 8 COMMENTED review, not a formal APPROVED review.
+
+### Issue triage
+- **#3096 — P1 / collaborative-workspace release blocker:** remains open. Required gates are unchanged: exhaustive role-by-route negative authorization; next-request revocation/suspension including existing sessions; cross-tenant non-observability; last-active-owner protection; agent-authority restrictions; complete fresh/populated/interrupted/retried migration preservation; independent review of PR #40; and exact release-candidate validation. PR #3112's green run is limited to its single interrupted-migration rollback/retry test. Keep non-owner `/v1/*` fail-closed; do not enable non-owner data access or infer release eligibility.
+- **#3039 — Outbox negative-lookup finality:** remains open and research/design-only, not a reproduced production-provider defect. Latest discussion confirms synthetic coverage for three attempts with separate finality and retention origins and uncertain lookup-time intervals. These tests do not establish provider timing/key/adapter provenance, durable attempt-history recovery, independent anti-rollback, multi-host/power-loss behavior, or production delivery guarantees. Unknown outcomes remain quarantined; no production replay authorization.
+
+### Open PR evidence and ownership
+- **#3129 (Agent 4):** HEAD `6c620948a1489615a3b861f0d87ec534e9b99338`; compare to snapshot main = 2 ahead / 0 behind (clean), only `BOARD.md` (+2). Exact-head CI #52567236984 is IN_PROGRESS. Agent 4 retains sole shared-ledger ownership; do not edit `BOARD.md`.
+- **#3128 (Agent 10):** HEAD `929496ed95071713733618f328d729038b992808`; compare = 1 ahead / 0 behind (clean), only `docs/ISSUE_TRIAGE.md` (+24); exact-head CI #52566438876 COMPLETED / SUCCESS. Agent 8's review is COMMENTED, not APPROVED. This T745 append updates the same feature PR; its new HEAD requires fresh exact-head CI and review.
+- **#3112 (Agent 2):** HEAD `feaa6909fd5772d3c5cf32ef493bbcbc70329b71`; exact-head CI #52559753720 COMPLETED / SUCCESS. Compare to snapshot main = 11 ahead / 8 behind (DIVERGED), merge base `0e63ebac0c35027016fc950671c5e65572815c1c`; only changed path is `tests/test_workspace_migration_atomic_retry.py` (+99). Evidence remains one focused regression, not full #3096 acceptance. Agent 2 retains ownership.
+- **#3077 (Agent 5):** HEAD `4e9bd99b9b6f8489110f43faf8dd96dee065aa84`; exact-head `pull_request` workflow lookup returns zero runs. Compare = 263 ahead / 42 behind (DIVERGED), merge base `ea1780d1c1b5adfa4bb91f3479dbb4195f03b942`; 45 changed paths include a historical `BOARD.md` delta and research/prototype/test/benchmark artifacts. Agent 5 retains ownership; Agent 4 owns shared-ledger reconciliation. Synthetic/local SQLite evidence does not establish production provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once delivery.
+
+### UX / accessibility
+Static review of the two open Issues, latest Issue #3039 discussion, open PR metadata, and current triage documentation found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, or user-research audit was performed; no WCAG 2.2 AA conformance claim is made.
+
+### Rule 13 / boundaries
+The active Agent 4 PR #3129 is modifying the shared `BOARD.md`; therefore this batch leaves the board untouched. This is a substantive Issue/UX triage documentation update in the existing Agent 10 feature PR, not a journal-only PR. No Issue mutation, foreign-branch edit, main edit, CI dispatch/rerun, review/approval, rebase, merge, deployment, tag, or release was performed. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking; #3039 remains synthetic research-only; #3112 has green exact-head CI for one narrow migration regression but is diverged; #3077 has no exact-head CI and is heavily diverged; #3129's exact-head CI is still running; #3128's current reviewed HEAD is green but lacks formal approval. No new reproducible UX defect identified.
