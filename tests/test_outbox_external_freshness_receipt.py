@@ -252,15 +252,15 @@ def test_all_ascii_code_points_have_expected_json_escapes() -> None:
     value = "".join(chr(codepoint) for codepoint in range(128))
     receipt = replace(_signed_receipt(), authority_id="authority-" + value)
     escapes = {
-        8: r"\\b", 9: r"\\t", 10: r"\\n", 12: r"\\f", 13: r"\\r",
-        34: r'\\"', 92: r"\\\\",
+        8: r"\b", 9: r"\t", 10: r"\n", 12: r"\f", 13: r"\r",
+        34: r'\"', 92: r"\\",
     }
     encoded = []
     for codepoint in range(128):
         if codepoint in escapes:
             encoded.append(escapes[codepoint])
         elif codepoint < 32:
-            encoded.append(f"\\\\u{codepoint:04x}")
+            encoded.append(f"\\u{codepoint:04x}")
         else:
             encoded.append(chr(codepoint))
     expected = ('"authority_id":"authority-' + "".join(encoded) + '"').encode("ascii")
