@@ -809,7 +809,11 @@ def test_agent_run_history_exports_only_filtered_loaded_metadata_as_safe_csv(tmp
     )
     home = client.get("/").text
     script = client.get("/static/app.js").text
+    browser_audit = (Path(__file__).resolve().parents[1] / "scripts" / "accessibility_audit.mjs").read_text(encoding="utf-8")
 
+    assert "async function verifyAgentRunFilters()" in browser_audit
+    assert "Browser agent-run CSV regression passed" in browser_audit
+    assert 'const downloadPromise = page.waitForEvent("download");' in browser_audit
     assert 'id="export-agent-runs"' in home
     assert 'id="export-agent-runs" class="button button-secondary" type="button" disabled' in home
     assert "function getFilteredAgentRuns()" in script
