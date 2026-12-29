@@ -160,3 +160,7 @@ Document chunk search and local context preparation are bound to the submitted q
 ## Documents search keyboard shortcut
 
 Press `Ctrl+Shift+K` (or `⌘+Shift+K` on macOS) outside an editable field to open the Documents tab and focus/select the document search query. The shortcut is ignored while an input, textarea, select, or content-editable element has focus, during IME composition, for repeated keydown events, when another handler has already prevented the event, or while the workspace is signed out. It does not save a shortcut-specific preference, change the query, or submit a search. The normal workspace-tab navigation still updates the existing session-scoped active-tab state.
+
+## Grounded answer lifecycle
+
+A generated grounded answer belongs to the exact query, selected workspace, and authentication session that initiated it. Changing the document query, switching workspaces, or signing out clears the displayed answer and resets the provider-consent checkbox. A delayed answer response is discarded if any of those boundaries changed while the provider request was in flight. Provider consent is therefore per request and does not carry over to a different query or session.
