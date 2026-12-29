@@ -92,6 +92,7 @@ def test_publish_verifies_each_distribution_against_the_expected_workflow() -> N
     assert "for artifact in dist/*.whl dist/*.tar.gz; do" in run
     assert 'gh attestation verify "$artifact"' in run
     assert '--repo "$GITHUB_REPOSITORY"' in run
+    assert '--predicate-type "https://slsa.dev/provenance/v1"' in run
     assert (
         '--signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"'
         in run
