@@ -22,16 +22,21 @@ independent failure domain, distributed receiver, or production adapter.
 - Reusing a key with a changed request fails closed.
 - Different scopes are isolated.
 - Multiple independent SQLite connections racing on one key converge on one row.
+- Independent processes racing on one key converge on one row.
+- An abrupt receiver-process exit immediately after transaction commit, before the caller can observe the acknowledgement, is recovered by reopening and replaying the same key.
+- Scope and idempotency-key inputs must be non-empty ASCII text; invalid identities fail before a transaction/write.
 - The fixture uses WAL and synchronous=FULL; this is a test profile, not a
   certification of power-loss durability or any deployment filesystem.
 
 ## Failure window exercised
 
-The restart regression commits the receiver effect, discards the receiver
-connection before the caller can persist/observe the response, reopens the
-database, and retries with the same key. The retry returns the original result
-and the durable effect count remains one. This models lost acknowledgement,
-not network delivery or a real remote process boundary.
+The restart regressions cover both connection disposal and abrupt process exit
+after the receiver commit but before acknowledgement observation. A fresh
+process reopens the database and retries with the same key; the original effect
+ID is returned and the durable effect count remains one. A separate eight-process
+race checks that independent SQLite connections converge on one effect. These
+are local process/storage tests, not network delivery or independent failure
+domain evidence.
 
 ## Reproduction
 
