@@ -1923,10 +1923,10 @@ async function verifyGroundedAnswerClipboard() {
   const copied = await page.evaluate(() => window.__groundedClipboardWrites[0]);
   for (const expected of [
     "Grounded clipboard answer fixture.",
-    "cite\\\\|\\\\[1\\\\]",
-    "report\\\\|\\\\[final\\\\].pdf",
-    "doc\\\\|private",
-    "chunk\\\\[2\\\\]"
+    "cite\\|\\[1\\]",
+    "report\\|\\[final\\].pdf",
+    "doc\\|private",
+    "chunk\\[2\\]"
   ]) {
     if (!copied.includes(expected)) throw new Error("Copied grounded answer omitted or failed to escape citation metadata: " + expected);
   }
