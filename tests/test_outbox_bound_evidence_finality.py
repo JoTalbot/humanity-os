@@ -144,3 +144,23 @@ def test_non_ascii_signed_fields_fail_closed_without_encoding_exception():
     result = run((malformed, second), now_lower=140, now_upper=141)
     assert result.state == "attempt_field_missing"
     assert not result.may_replay_same_key
+
+
+def test_signed_non_integer_attempt_index_fails_closed():
+    import hashlib
+    import hmac
+    from dataclasses import replace
+
+    first, = chain()[:1]
+    malformed = replace(first, attempt_index=0.0, authenticator="")
+    authenticator = hmac.new(KEY, probe._payload(malformed), hashlib.sha256).hexdigest()
+    malformed = replace(malformed, authenticator=authenticator)
+    result = run(
+        (malformed,),
+        now_lower=140,
+        now_upper=141,
+        expected_attempt_count=1,
+        expected_chain_head=probe._digest(malformed),
+    )
+    assert result.state == "attempt_sequence_invalid"
+    assert not result.may_replay_same_key

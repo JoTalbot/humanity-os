@@ -83,3 +83,9 @@ pytest -q tests/test_outbox_bound_evidence_finality.py
 The research should remain closed until an implementation proposal supplies
 trusted adapter provenance, atomic durable completeness, clock attestation,
 provider-specific contracts, and fault-injected storage/transport evidence.
+
+## Agent 5 follow-up — strict attempt-index type validation (2026-12-29)
+
+A verifier edge case accepted a float attempt index such as 0.0: Python equality treats it as equal to integer 0, and the previous verifier only excluded booleans. A record with a correctly recomputed research HMAC could therefore pass the sequence check despite violating the integer wire contract.
+
+The verifier now applies the same strict non-negative integer validator used for timestamps and durations before comparing the index to its expected position. A regression constructs a correctly authenticated record whose index is 0.0; verification must fail closed with attempt_sequence_invalid. This is a synthetic malformed-record regression, not evidence of a production exploit or a claim about trusted key custody.
