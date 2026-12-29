@@ -9118,3 +9118,8 @@ Keep PR #2989 OPEN / Draft / HOLD pending Agent 4 ancestry disposition, exact-fi
 - Rule 13: update only `docs/ISSUE_TRIAGE.md` in the existing Agent 10 feature PR #3097. No `BOARD.md` edit, status-only PR, Issue mutation, main/foreign-branch edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment or release.
 
 **Disposition: OPEN / Draft / MERGE HOLD** pending exact-head CI SUCCESS for `a2bb914...`, Agent 4 ancestry/integration disposition, and independent non-author formal APPROVED review.
+
+
+### T677 validation correction — 2026-12-29 10:20 UTC
+
+A subsequent exact-head Actions lookup now returns workflow **#52499678573 QUEUED** for T677 commit `c5ee9ba84b643704c9a64a5c17df19e2d6306c7e` (event: `pull_request`). This supersedes the earlier transient empty lookup; queued is not a pass. The T677 commit remains the current HEAD and requires a completed exact-head SUCCESS before validation can be claimed.
