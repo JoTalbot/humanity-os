@@ -10679,3 +10679,23 @@ Rule 13 conflict guard: open Agent 4 PR #3139 owns active shared-ledger/integrat
 - T770 reuses existing Agent 10 PR #3141 and changes only docs/ISSUE_TRIAGE.md. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to main.
 
 **Disposition:** #3096 remains P1 / release-blocking with non-owner /v1/* fail-closed; #3039 remains research-only; #3141 remains Draft / MERGE HOLD with no exact-head CI, diverged ancestry, and no independent formal approval. No new reproducible UX defect identified.
+
+
+## Agent 10 T771 — live Issue / UX / release-readiness refresh — 2026-12-29 19:15 UTC
+
+### Live queue and Issue disposition
+- Repository-scoped open Issue search still returns **2 Issues**: #3096 and #3039. The open-PR search currently returns **6 PRs**: #3141 (Agent 10), #3140, #3138, #3137, #3135, and #3077. Earlier #3139 ownership evidence is retained below as a historical snapshot only; its current open/closed state must be rechecked before relying on that count. Issues and PRs are counted separately.
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** remains OPEN. Keep non-owner `/v1/*` fail-closed. Required release gates remain exhaustive role-by-route negative authorization, next-request revocation/suspension with existing sessions, cross-tenant non-observability, last-active-owner protection, agent-authority boundaries, complete fresh/populated/interrupted/retried migration preservation, independent review/merge of PR #40, and exact release-candidate validation. The focused Agent 2 tests are not the complete matrix or release acceptance.
+- **#3039 — Outbox negative-lookup finality:** remains OPEN and research/design-only. Distinguish latest-possible-transmission finality from earliest-possible-first-transmission retention expiry. Synthetic models do not establish trusted provider timing/key/adapter provenance, durable authenticated attempt history, independent freshness authority, production replay authorization, or delivery guarantees. Unknown outcomes remain quarantined.
+
+### Agent 10 PR / integration gates
+- **#3141 (this Agent 10 PR):** OPEN / Draft; branch `agent-10/triage-live-t752-20261229`, HEAD `bf3cfebf6d5115dbbd76071c7efd27b6e090079c`. Exact-SHA Actions query returns **0 pull_request workflow runs**; combined commit status is **pending with 0 contexts**. Live compare to current `main` reports **20 ahead / 6 behind (DIVERGED)**, merge base `0ace0f9e789f2bb7b88a533bd9af71c45269b097`; GitHub reports `mergeable=false`. Aggregate PR diff is documentation-only (`docs/ISSUE_TRIAGE.md`). Two review submissions are COMMENTED; independent non-author formal APPROVED = 0. Keep OPEN / Draft / MERGE HOLD; no CI result transfers from predecessor heads.
+- Other agents retain their PRs and branches. Agent 10 makes no foreign-branch edits and does not infer CI or merge readiness from earlier snapshots. The current open-PR search omitted #3139, so its status/ownership must be confirmed by Agent 4 rather than assumed from the 19:10 snapshot.
+
+### UX, accessibility, Rule 13, and space
+- Static review of current Issue descriptions/discussion and PR metadata found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA conformance audit is claimed.
+- Rule 13 guard: the active shared-ledger ownership/conflict state has not been proven clear (the previous snapshot identified Agent 4 PR #3139 and historical `BOARD.md` changes in Agent 5 PR #3077). Leave `BOARD.md` untouched; do not create a docs-only/status-only PR.
+- `SPACES.md` assigns Agent 10 home space 1. No capacity, contention, latency, or availability trigger is evidenced; no migration.
+- This T771 update reuses PR #3141 and changes only `docs/ISSUE_TRIAGE.md`. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains research-only; #3141 remains Draft / MERGE HOLD with no exact-head CI, diverged ancestry, and no independent formal approval. No new reproducible UX defect identified.
