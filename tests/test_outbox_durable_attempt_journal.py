@@ -329,3 +329,30 @@ def test_later_retry_blocks_negative_finality_until_its_own_age_bound(
     )
     assert final.state == "proven_not_applied"
     assert final.may_replay_same_key
+
+
+def _append_from_process(arguments: tuple[str, int]) -> None:
+    database, timestamp = arguments
+    with _open(Path(database)) as journal:
+        _append(journal, index_time=timestamp)
+
+
+def test_independent_processes_serialize_attempt_indexes(tmp_path: Path) -> None:
+    """Separate OS processes must not allocate the same durable attempt index."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    database = tmp_path / "multiprocess.sqlite"
+    with _open(database) as journal:
+        journal.create_operation("operation-1", "same-key", "scope-a")
+
+    arguments = [(str(database), 100 + index) for index in range(8)]
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        list(pool.map(_append_from_process, arguments))
+
+    with _open(database) as journal:
+        history = journal.load_history("operation-1")
+
+    assert history.valid
+    assert history.attempt_count == len(arguments)
+    assert [record.attempt_index for record in history.records] == list(range(8))
+    assert len({record.previous_digest for record in history.records[1:]}) == 7
