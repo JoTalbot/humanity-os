@@ -657,6 +657,7 @@ def test_memory_event_writes_fail_closed_when_workspace_authorship_registry_is_m
         "missing_name_column",
         "coerced_version",
         "non_finite_version",
+        "duplicate_version",
     ],
 )
 def test_memory_event_reads_fail_closed_on_damaged_authorship_history(tmp_path, damage):
@@ -691,6 +692,18 @@ def test_memory_event_reads_fail_closed_on_damaged_authorship_history(tmp_path, 
             )
             connection.execute(
                 "INSERT INTO schema_migrations(version) VALUES ('5')"
+            )
+        elif damage == "duplicate_version":
+            connection.execute("DROP TABLE schema_migrations")
+            connection.execute(
+                "CREATE TABLE schema_migrations(version INTEGER, name TEXT)"
+            )
+            connection.executemany(
+                "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+                [
+                    (5, "resource_authorship_registry"),
+                    (5, "resource_authorship_registry_shadow"),
+                ],
             )
         else:
             connection.execute("DROP TABLE schema_migrations")
