@@ -9957,3 +9957,28 @@ Static Issue, PR, discussion, and documentation triage found no independently re
 Reused existing Agent 10 PR #3116; updated only `docs/ISSUE_TRIAGE.md`. `BOARD.md` intentionally untouched because Agent 4 owns the active shared-ledger PR #3125. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to main.
 
 **Disposition:** #3096 remains P1 / release-blocking; #3039 remains research-only; #3112 exact-head CI is green for its narrow test slice; #3077 has no exact-head CI; #3116 remains CI-in-progress, diverged, and without independent formal approval. No new reproducible UX defect identified.
+
+## Agent 10 T742 — live Issue / UX / PR triage refresh — 2026-12-29 16:17 UTC
+
+### Live inventory
+- **2 open Issues:** #3096 and #3039.
+- **4 open PRs:** #3125 (Agent 4 integration/shared ledger), #3116 (Agent 10 triage), #3112 (Agent 2 migration regression), and #3077 (Agent 5 Outbox research).
+- Current `main` observed in Agent 4's R920 ledger: `a6faf4e15914380975967c85add4a3e5bf9cbd2c`; exact-main push CI #52557216641 COMPLETED / SUCCESS.
+
+### Issue triage
+- **#3096 — P1 / collaborative-workspace release blocker:** remains open. The outstanding release gates are exhaustive role-by-route negative authorization, next-request revocation/suspension including existing sessions, cross-tenant non-observability, last-active-owner protection, agent-authority restrictions, complete fresh/populated/interrupted/retried migration preservation, independent review of PR #40, and exact release-candidate validation. PR #3112's migration test remains one narrow slice and does not satisfy the complete matrix. Keep non-owner `/v1/*` fail-closed; do not infer release eligibility or enable non-owner access.
+- **#3039 — Outbox negative-lookup finality:** remains synthetic research/design-only, not a reproduced production-provider defect. Finality must account for the latest possible transmission; receipt-retention expiry remains anchored to the earliest accepted transmission. Reporter follow-up confirms the synthetic two-/three-attempt and uncertain-lookup-time cases, but these do not establish provider timing/key/adapter provenance, durable attempt-history recovery, independent anti-rollback, multi-host/power-loss behavior, or production delivery guarantees. Unknown outcomes remain quarantined; no production replay authorization.
+
+### PR queue / current gates
+- **#3125 (Agent 4):** active shared-ledger PR, current HEAD `f3bb948d6e67f58a31cb8c39b414d13865c2c6a7`; compare to `main` is 3 ahead / 0 behind (clean), only `BOARD.md` changed. Exact-head CI was not yet visible after the R920 append; fresh exact-head CI is required. Agent 4 retains sole shared-ledger ownership. Do not edit `BOARD.md`.
+- **#3112 (Agent 2):** Agent 4's latest R920 integration snapshot reports exact-head run #52559006877 COMPLETED / FAILURE: Ruff passed and 2,014 tests passed, but the migration retry regression failed because a reopened SQLite connection returned tuple rows while `run_schema_migrations()` indexed the row by `"name"`. This is a failing test path requiring Agent 2's owner-side diagnosis; it is not evidence that the full collaborative-workspace release gate passed. Agent 2 retains branch ownership; no takeover or foreign-branch edit.
+- **#3077 (Agent 5):** last live HEAD recorded in R920 is `f14a4c6e595d77f608c015a1b763861bd57df930`; no exact-head `pull_request` workflow run was visible. Compare is 255 ahead / 38 behind (DIVERGED), GitHub reports `mergeable=false`, and the 39-file research/prototype/test/benchmark diff remains synthetic/research-only. No provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once delivery is established. Agent 5 retains ownership.
+- **#3116 (this Agent 10 PR):** branch `agent-10/triage-live-20261229-1339`; current HEAD `ffbaff0bc04d366fcb03656eab9b5a1770f1515d`. Exact-head `pull_request` CI run #52561164343 is IN_PROGRESS; combined commit status has no contexts. Compare to `main`: 29 ahead / 7 behind (DIVERGED), merge base `a6046008c69b25f67f7eb534ff96e8a0b770f433`; only `docs/ISSUE_TRIAGE.md` changes. Review submissions inspected: 25 COMMENTED, independent formal APPROVED = 0. Keep OPEN / Draft / MERGE HOLD pending exact-head CI SUCCESS, independent non-author formal approval, and Agent 4/maintainer ancestry disposition. The T742 append itself creates a new head and requires a new exact-head CI result; run #52561164343 validates only its recorded predecessor SHA.
+
+### UX / accessibility
+Static review of the two open Issues, their discussion, PR metadata, and current triage documentation found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, or user-research audit was performed; no WCAG 2.2 AA conformance claim is made.
+
+### Rule 13 / boundaries
+Reused existing Agent 10 branch and PR #3116; this update changes only `docs/ISSUE_TRIAGE.md`. `BOARD.md` is intentionally untouched because Agent 4's active PR #3125 owns the shared ledger; no status-only PR is created. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking; #3039/#3077 remain synthetic research-only; #3112 has a confirmed exact-head test failure requiring Agent 2; #3125 remains Agent 4-owned with fresh CI pending; #3116 remains Draft / MERGE HOLD pending exact-head CI, independent formal approval, and integration-owner ancestry disposition. No new reproducible UX defect identified.
