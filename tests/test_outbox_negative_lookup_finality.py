@@ -76,6 +76,94 @@ def test_receipt_must_still_be_inside_minimum_retention(
     assert decision.state == "negative_after_retention"
     assert not decision.may_replay_same_key
 
+
+def test_later_retry_keeps_negative_lookup_non_final_until_its_horizon(
+    evidence: LookupEvidence,
+) -> None:
+    # Attempt 1 at t=0; same-key retry at t=11; lookup at t=12.
+    # The first attempt is 12s old, but the retry may still commit at t=16.
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "age_lower_bound_seconds": 12,
+                "age_upper_bound_seconds": 12,
+                "latest_attempt_age_lower_bound_seconds": 1,
+                "transmission_attempt_count": 2,
+                "max_inflight_commit_delay_seconds": 5,
+                "max_replication_lag_seconds": 3,
+                "clock_uncertainty_seconds": 1,
+                "safety_margin_seconds": 1,
+                "minimum_receipt_retention_seconds": 60,
+            }
+        )
+    )
+    assert decision.state == "negative_not_final"
+    assert decision.finality_horizon_seconds == 10
+    assert not decision.may_replay_same_key
+
+
+def test_missing_latest_attempt_age_fails_closed_for_retries(
+    evidence: LookupEvidence,
+) -> None:
+    decision = classify_lookup(
+        LookupEvidence(**{**evidence.__dict__, "transmission_attempt_count": 2})
+    )
+    assert decision.state == "negative_not_final"
+    assert not decision.may_replay_same_key
+
+
+def test_retry_finality_and_first_attempt_retention_use_separate_origins(
+    evidence: LookupEvidence,
+) -> None:
+    # At t=21, attempt 2 (sent at t=11) has aged 10s and clears H_final=10.
+    # The first attempt is still only 21s old, safely inside 60s retention.
+    final = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "age_lower_bound_seconds": 21,
+                "age_upper_bound_seconds": 21,
+                "latest_attempt_age_lower_bound_seconds": 10,
+                "transmission_attempt_count": 2,
+                "max_inflight_commit_delay_seconds": 5,
+                "max_replication_lag_seconds": 3,
+                "clock_uncertainty_seconds": 1,
+                "safety_margin_seconds": 1,
+                "minimum_receipt_retention_seconds": 60,
+            }
+        )
+    )
+    assert final.state == "proven_not_applied"
+    assert final.may_replay_same_key
+
+    # At the original first-attempt retention cutoff, finality is not enough.
+    expired = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "age_lower_bound_seconds": 60,
+                "age_upper_bound_seconds": 60,
+                "latest_attempt_age_lower_bound_seconds": 49,
+                "transmission_attempt_count": 2,
+                "max_inflight_commit_delay_seconds": 5,
+                "max_replication_lag_seconds": 3,
+                "clock_uncertainty_seconds": 1,
+                "safety_margin_seconds": 1,
+                "minimum_receipt_retention_seconds": 60,
+            }
+        )
+    )
+    assert expired.state == "negative_after_retention"
+    assert not expired.may_replay_same_key
+
+
+def test_retry_attempt_count_must_be_positive(evidence: LookupEvidence) -> None:
+    with pytest.raises(ValueError, match="attempt count must be positive"):
+        classify_lookup(
+            LookupEvidence(**{**evidence.__dict__, "transmission_attempt_count": 0})
+        )
+
 def test_unknown_consistency_never_authorizes_replay(evidence: LookupEvidence) -> None:
     decision = classify_lookup(
         LookupEvidence(**{**evidence.__dict__, "consistency": Consistency.UNKNOWN})

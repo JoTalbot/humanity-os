@@ -642,3 +642,39 @@ A focused export regression inserts a non-finite REAL migration version and
 asserts that export is denied while the knowledge, revision, and authorship
 snapshots remain unchanged. This is a narrow malformed-ledger regression; it
 does not accept other export/import paths or complete T4.
+
+
+## T4 acceptance boundary refresh — 2026-12-28
+
+This is a documentation-only boundary refresh, not a new runtime acceptance result.
+The integrated, narrowly scoped write protections already recorded above remain
+accepted only for their named operations: authentication-audit writes, Memory
+lifecycle event writes, DocumentStore `source_detached` deletion events,
+derived reasoning-run writes, Claim/Evidence assessment writes, and derived
+decision writes. Their individual merge/CI evidence remains attached to the
+corresponding PR/commit records; this summary does not transfer validation to
+other code paths.
+
+The following areas remain outside the accepted T4 matrix unless separately
+implemented, reviewed, and validated on the exact final commit: resource read
+and list paths; cross-resource relationships and graph traversal; all
+DocumentStore and KnowledgeStore operations beyond the specific accepted
+slices; portable import and authorship reconstruction; legacy knowledge
+export; encrypted full-database backup/restore; and complete route/store
+acceptance across owner, non-owner, anonymous, and damaged-schema cases.
+
+The Agent 3 board entries for malformed-authorship-ledger handling (T80) and
+portable-export overflow handling (T81) describe focused follow-up changes, not
+broad adapter acceptance. Their recorded validation state is still pending
+exact-final-head CI and independent review. Do not infer that a green run on a
+predecessor SHA, a docs-only refresh, or a successful narrow regression proves
+the complete T4 matrix. Reconcile each candidate with current `main` before
+considering integration; preserve its owner branch until that owner/integrator
+workflow is complete.
+
+Security invariants remain unchanged: non-owner `/v1/*` access is denied by
+default, networking remains loopback-only, and collaborator access remains
+disabled. This batch did not run local tests, runtime probes, CI dispatch/reruns,
+or manual WCAG/keyboard/screen-reader/device checks. WCAG 2.2 AA remains the
+adopted design target; neither this note nor automated CI constitutes a manual
+conformance certification. T4 remains in progress.
