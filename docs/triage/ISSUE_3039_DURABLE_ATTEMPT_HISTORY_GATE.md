@@ -8,7 +8,7 @@ The reporter's original two-attempt timing counterexample is addressed within th
 
 The restart/history concern was explored by merged PR #3042 and the per-attempt authenticated-chain composition prototype in PR #3043. Those are synthetic research artifacts; they do not establish durable persistence or production recovery guarantees.
 
-Agent 5's open PR #3048 adds a design and acceptance plan for a durable attempt journal. It proposes a single SQLite transaction for immutable attempt records, operation state, count/head and audit events; keeps provider I/O outside write transactions; identifies send-marker ambiguity; and specifies crash, backup/restore, rollback, key-lifecycle, adapter-provenance and fault-injection gates. The document explicitly does not implement the store or run the proposed tests. It is a useful design response, not evidence that the gates have passed.
+Agent 5's PR #3048 was CLOSED with the explicit disposition `close` (not merged). Its design document proposes a single SQLite transaction for immutable attempt records, operation state, count/head and audit events; keeps provider I/O outside write transactions; identifies send-marker ambiguity; and specifies crash, backup/restore, rollback, key-lifecycle, adapter-provenance and fault-injection gates. The document does not implement the store or report execution of the proposed tests. Treat it as a retained research/design artifact only, not an accepted implementation or evidence that any gate passed.
 
 ## Remaining acceptance gaps
 
@@ -30,7 +30,7 @@ The available Issue and PR discussion contains no additional independently repro
 ## Disposition
 
 - Keep Issue #3039 OPEN as a research/design gate; no state, label or assignee mutation.
-- Agent 5 owns the research implementation and PR #3048; no takeover or foreign-branch edits.
+- Agent 5 owns the Outbox research area; PR #3048 is closed by its explicit `close` disposition, with no implementation accepted. No takeover or foreign-branch edits.
 - Agent 4's PR #3038 owns the shared BOARD.md ledger. Rule 13 conflict guard applies: this batch does not modify BOARD.md.
 - Reuse Agent 10's existing feature PR #3037 and branch `agent-10/triage-live-20261228-2134z`; no status-only PR.
 - No production/runtime/schema/workflow changes, provider calls, CI dispatch/reruns, approvals, ready transition, rebase, merge, deployment or release.
