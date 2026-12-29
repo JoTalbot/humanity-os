@@ -1,0 +1,105 @@
+from concurrent.futures import ThreadPoolExecutor
+import sqlite3
+from threading import Barrier
+
+import pytest
+
+from humanity_os.app import create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def _add_owner(database, principal_id, membership_id):
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'human', ?, 'active', '2026-12-29T00:00:00+00:00')""",
+            (principal_id, principal_id),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-29T00:00:00+00:00')""",
+            (membership_id, OWNER_WORKSPACE_ID, principal_id),
+        )
+
+
+@pytest.mark.parametrize(
+    "statement",
+    (
+        "DELETE FROM workspace_memberships WHERE id = ?",
+        "UPDATE workspace_memberships SET role = 'admin' WHERE id = ?",
+        "UPDATE workspace_memberships SET status = 'suspended' WHERE id = ?",
+    ),
+)
+def test_last_active_owner_cannot_be_removed_demoted_or_suspended(
+    tmp_path, statement
+):
+    database = tmp_path / "last-active-owner.sqlite3"
+    create_app(str(database))
+
+    with pytest.raises(sqlite3.IntegrityError, match="workspace must retain an active owner"):
+        with sqlite3.connect(database) as connection:
+            connection.execute(statement, ("membership:local-owner",))
+
+    with sqlite3.connect(database) as connection:
+        owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:local-owner'"""
+        ).fetchone()
+    assert owner == ("owner", "active")
+
+
+def test_concurrent_owner_removal_and_suspension_cannot_leave_workspace_ownerless(
+    tmp_path,
+):
+    database = tmp_path / "concurrent-last-active-owner.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-owner", "membership:second-owner")
+
+    barrier = Barrier(2)
+
+    def mutate_membership(statement, membership_id):
+        barrier.wait()
+        with sqlite3.connect(database, timeout=10) as connection:
+            connection.execute("PRAGMA busy_timeout = 10000")
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(statement, (membership_id,))
+                connection.commit()
+                return "updated"
+            except sqlite3.IntegrityError:
+                connection.rollback()
+                return "rejected"
+
+    mutations = (
+        ("DELETE FROM workspace_memberships WHERE id = ?", "membership:local-owner"),
+        (
+            "UPDATE workspace_memberships SET status = 'suspended' WHERE id = ?",
+            "membership:second-owner",
+        ),
+    )
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(
+            executor.map(
+                lambda mutation: mutate_membership(*mutation),
+                mutations,
+            )
+        )
+
+    assert sorted(outcomes) == ["rejected", "updated"]
+    with sqlite3.connect(database) as connection:
+        active_owners = connection.execute(
+            """SELECT COUNT(*) FROM workspace_memberships
+               WHERE workspace_id = ? AND role = 'owner' AND status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+        remaining_owner = connection.execute(
+            """SELECT principal_id FROM workspace_memberships
+               WHERE workspace_id = ? AND role = 'owner' AND status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()
+
+    assert active_owners == 1
+    assert remaining_owner is not None
+    assert remaining_owner[0] in {OWNER_PRINCIPAL_ID, "principal:second-owner"}
