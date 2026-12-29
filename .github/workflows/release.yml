@@ -228,7 +228,25 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$RELEASE_TAG"
-          test -f dist/SHA256SUMS
+          python - <<'PY'
+          from pathlib import Path
+
+          directory = Path("dist")
+          entries = list(directory.iterdir())
+          wheels = [path for path in entries if path.name.endswith(".whl")]
+          sdists = [path for path in entries if path.name.endswith(".tar.gz")]
+          if len(wheels) != 1 or len(sdists) != 1:
+              raise SystemExit("Release must contain exactly one wheel and one sdist.")
+          expected = {wheels[0].name, sdists[0].name, "SHA256SUMS"}
+          actual = {path.name for path in entries}
+          if len(entries) != 3 or actual != expected:
+              raise SystemExit(f"Unexpected release asset inventory: {sorted(actual)}")
+          if any(path.is_symlink() or not path.is_file() for path in entries):
+              raise SystemExit("Release assets must be regular files, not symlinks or directories.")
+          PY
           (cd dist && sha256sum --check SHA256SUMS)
-          gh release create "$RELEASE_TAG" dist/* --generate-notes --target "$GITHUB_SHA" \
+          shopt -s nullglob
+          assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)
+          test "${#assets[@]}" -eq 3
+          gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
             --repo "$GITHUB_REPOSITORY" --verify-tag
