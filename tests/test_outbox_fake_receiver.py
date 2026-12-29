@@ -185,7 +185,6 @@ def test_independent_processes_converge_on_one_receiver_effect(
     tmp_path: Path,
 ) -> None:
     import subprocess
-    import subprocess
     import sys
 
     database = tmp_path / "receiver-process-race.sqlite"
