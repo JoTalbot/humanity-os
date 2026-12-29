@@ -121,7 +121,7 @@ def test_release_artifact_is_verified_before_publication() -> None:
     publish = _job_block(workflow, "publish")
 
     download = publish.index("actions/download-artifact@")
-    checksum = publish.index("sha256sum --check SHA256SUMS")
+    checksum = publish.index("set(checksums) != release_files")
     release = publish.index("gh release create")
 
     assert download < checksum < release
