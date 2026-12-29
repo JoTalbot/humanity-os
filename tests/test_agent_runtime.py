@@ -1327,3 +1327,57 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
             "a" * 64,
             workspace_id=None,
         )
+
+
+@pytest.mark.parametrize("agent_id", ["researcher", "curator"])
+@pytest.mark.parametrize(
+    "tool_name",
+    [
+        "workspace.invite",
+        "workspace.membership.grant",
+        "workspace.role.change",
+        "workspace.capability.grant",
+        "workspace.switch",
+        "memory.approve",
+    ],
+)
+def test_agents_cannot_invoke_workspace_administration_or_approval_tools(
+    tmp_path, agent_id, tool_name
+):
+    app, client = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    runtime = app.state.agent_runtime
+
+    exposed_tools = {
+        item["name"]
+        for item in client.get(
+            "/v1/agents/tools", params={"agent_id": agent_id}
+        ).json()["items"]
+    }
+    assert tool_name not in exposed_tools
+
+    with sqlite3.connect(database) as connection:
+        memberships_before = connection.execute(
+            """
+            SELECT id, workspace_id, principal_id, role, status, created_at
+            FROM workspace_memberships
+            ORDER BY id
+            """
+        ).fetchall()
+    runs_before = runtime.store.list_runs()
+    events_before = runtime.store.list_events()
+
+    with pytest.raises(PermissionError, match="not granted"):
+        runtime.invoke(agent_id, tool_name, {})
+
+    assert runtime.store.list_runs() == runs_before
+    assert runtime.store.list_events() == events_before
+    with sqlite3.connect(database) as connection:
+        memberships_after = connection.execute(
+            """
+            SELECT id, workspace_id, principal_id, role, status, created_at
+            FROM workspace_memberships
+            ORDER BY id
+            """
+        ).fetchall()
+    assert memberships_after == memberships_before
