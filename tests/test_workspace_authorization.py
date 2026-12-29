@@ -2084,5 +2084,5 @@ def test_existing_session_is_rejected_after_principal_suspension(tmp_path):
         )
 
     denied = client.get("/test/suspension-context")
-    assert denied.status_code == 403
-    assert denied.json()["detail"] == "Principal is missing or inactive"
+    assert denied.status_code == 401
+    assert denied.json()["detail"] == "Authentication required"
