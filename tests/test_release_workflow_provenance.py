@@ -201,7 +201,7 @@ def test_release_checksum_manifest_is_created_and_verified_before_publication() 
     assert publish_index >= 0
     publish_run = publish_steps[publish_index].get("run")
     assert isinstance(publish_run, str)
-    checksum_index = publish_run.find("sha256sum --check SHA256SUMS")
+    checksum_index = publish_run.find("set(checksums) != release_files")
     release_index = publish_run.find('gh release create "$RELEASE_TAG"')
     assert 0 <= checksum_index < release_index, (
         "release assets must not be published before their checksum manifest verifies"
