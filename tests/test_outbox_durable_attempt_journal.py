@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-import os
+import json
 import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
 
 from research_prototypes.outbox_bound_evidence_finality import (
-    classify_negative_lookup,
     _digest,
+    classify_negative_lookup,
 )
-
 from research_prototypes.outbox_durable_attempt_journal import SQLiteAttemptJournal
 
 KEY = b"durable-attempt-journal-test-key"
@@ -116,12 +116,12 @@ def test_tampered_record_fails_authentication_even_if_row_digest_is_rewritten(
     _seed(database, count=1)
     with _open(database) as journal:
         history = journal.load_history("operation-1")
-    altered = history.records[0]
-    from dataclasses import replace
-    altered = replace(altered, transmitted_at_upper_epoch_seconds=altered.transmitted_at_upper_epoch_seconds + 1)
-
-    import json
-    from dataclasses import asdict
+    altered = replace(
+        history.records[0],
+        transmitted_at_upper_epoch_seconds=(
+            history.records[0].transmitted_at_upper_epoch_seconds + 1
+        ),
+    )
 
     with sqlite3.connect(database) as connection:
         connection.execute(
