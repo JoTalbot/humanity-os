@@ -1,10 +1,12 @@
+import importlib
 import sqlite3
 
 import pytest
 
-import humanity_os.app as app_module
-import humanity_os.schema as schema_module
+from humanity_os.app import create_app
 
+
+schema_module = importlib.import_module("humanity_os.schema")
 
 _INDEXES = (
     "idx_memory_proposals_workspace_status_created",
@@ -43,7 +45,7 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
     tmp_path, monkeypatch
 ):
     database = tmp_path / "workspace-index-migration-retry.sqlite3"
-    app_module.create_app(str(database))
+    create_app(str(database))
 
     # Recreate the exact pending-migration state without changing domain tables.
     with sqlite3.connect(database) as connection:
