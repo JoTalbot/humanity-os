@@ -13,6 +13,10 @@ independent failure domain, distributed receiver, or production adapter.
 
 - The deduplication identity is the pair (scope, idempotency key).
 - A canonical JSON request digest is stored with the synthetic effect.
+- Canonicalization accepts only JSON-compatible values, requires string object
+  keys at every nesting level, rejects non-finite numbers, and sorts keys.
+  This prevents Python JSON's permissive coercions (for example, integer keys
+  becoming strings) from collapsing distinct in-memory requests to one digest.
 - The effect row and deduplication result are one SQLite transaction.
 - An identical retry returns the original effect ID.
 - Reusing a key with a changed request fails closed.
