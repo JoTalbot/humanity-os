@@ -322,6 +322,121 @@ async function verifyNotesSearchShortcut() {
 }
 
 
+
+async function verifyDocumentsSearchShortcut() {
+  const overview = page.locator("#tab-overview");
+  const documents = page.locator("#tab-documents");
+  const search = page.locator("#document-query");
+  const form = page.locator("#document-search-form");
+  const shortcuts = [["Control+Shift+k", "Ctrl+Shift+K"], ["Meta+Shift+k", "⌘+Shift+K"]];
+  await form.evaluate(element => {
+    element.addEventListener("submit", () => {
+      window.__documentsShortcutSubmitCount = (window.__documentsShortcutSubmitCount ?? 0) + 1;
+    });
+  });
+  await page.evaluate(() => { window.__documentsShortcutSubmitCount = 0; });
+
+  for (const [shortcut, label] of shortcuts) {
+    if (!(await overview.isVisible())) {
+      throw new Error(`${label} navigation must start from the Overview tab.`);
+    }
+    await page.locator('[data-tab="overview"]').focus();
+    await search.evaluate(element => { element.value = "select this document query"; });
+    await page.keyboard.press(shortcut);
+    const selection = await search.evaluate(element => ({
+      focused: document.activeElement === element,
+      start: element.selectionStart,
+      end: element.selectionEnd,
+      length: element.value.length,
+      value: element.value
+    }));
+    if (!(await documents.isVisible()) || !selection.focused ||
+        selection.start !== 0 || selection.end !== selection.length ||
+        selection.value !== "select this document query") {
+      throw new Error(`${label} did not navigate to Documents and select the unchanged query: ${JSON.stringify(selection)}.`);
+    }
+    if (await page.evaluate(() => window.__documentsShortcutSubmitCount) !== 0) {
+      throw new Error(`${label} submitted the document search instead of only focusing it.`);
+    }
+    await page.locator('[data-tab="overview"]').click();
+  }
+
+  const fixtures = [
+    ["input", "documents-shortcut-input", "keep input"],
+    ["textarea", "documents-shortcut-textarea", "keep textarea"],
+    ["select", "documents-shortcut-select", "keep select"],
+    ["contenteditable", "documents-shortcut-editable", "keep editable"]
+  ];
+  await page.evaluate(() => {
+    const root = document.createElement("div");
+    root.id = "documents-shortcut-editable-fixtures";
+    root.innerHTML = '<input id="documents-shortcut-input" value="keep input"><textarea id="documents-shortcut-textarea">keep textarea</textarea><select id="documents-shortcut-select"><option selected>keep select</option></select><div id="documents-shortcut-editable" contenteditable="true" tabindex="0">keep editable</div>';
+    document.body.append(root);
+  });
+  for (const [kind, id, expected] of fixtures) {
+    const field = page.locator(`#${id}`);
+    await field.focus();
+    for (const [shortcut, label] of shortcuts) {
+      await page.keyboard.press(shortcut);
+      const actual = await field.evaluate(element =>
+        element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement
+          ? element.value
+          : element.textContent
+      );
+      if (actual !== expected || !(await field.evaluate(element => document.activeElement === element))) {
+        throw new Error(`${label} interrupted input in editable ${kind}.`);
+      }
+    }
+  }
+  await page.locator("#documents-shortcut-editable-fixtures").evaluate(element => element.remove());
+
+  await page.locator('[data-tab="overview"]').focus();
+  await page.keyboard.press("Control+k");
+  if (!(await page.locator("#tab-notes").isVisible()) || await documents.isVisible()) {
+    throw new Error("Ctrl+K without Shift must retain the existing Notes shortcut and must not open Documents.");
+  }
+
+  await page.locator('[data-tab="overview"]').click();
+  await page.locator('[data-tab="overview"]').focus();
+  await page.keyboard.press("Control+Alt+Shift+k");
+  if (!(await overview.isVisible())) {
+    throw new Error("Alt-modified Ctrl+Shift+K must not navigate away from Overview.");
+  }
+
+  for (const [label, init] of [
+    ["repeated", { repeat: true }],
+    ["IME composition", { isComposing: true }],
+    ["already handled", { defaultPrevented: true }]
+  ]) {
+    await page.evaluate(({ init }) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "k", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true, ...init
+      });
+      if (init.defaultPrevented) {
+        KeyboardEvent.prototype.preventDefault.call(event);
+      }
+      let preventedDuringDispatch = false;
+      Object.defineProperty(event, "preventDefault", {
+        configurable: true,
+        value: () => {
+          preventedDuringDispatch = true;
+          KeyboardEvent.prototype.preventDefault.call(event);
+        }
+      });
+      document.dispatchEvent(event);
+      window.__documentsShortcutGuardPrevented = preventedDuringDispatch;
+    }, { init });
+    if (!(await overview.isVisible())) {
+      throw new Error(`Ctrl+Shift+K during ${label} must not navigate away from Overview.`);
+    }
+    if (await page.evaluate(() => window.__documentsShortcutGuardPrevented)) {
+      throw new Error(`The Documents shortcut must not call preventDefault() for ${label} events.`);
+    }
+  }
+  console.log("Browser Documents shortcut regression passed: Ctrl+Shift+K and ⌘+Shift+K focus/select without submitting; editable, wrong-modifier, repeated, IME-composition and already-handled events are ignored.");
+}
+
+
 async function verifyNotesSearchClear() {
   await page.route("**/v1/knowledge?*", async route => {
     const url = new URL(route.request().url());
@@ -1798,6 +1913,7 @@ try {
   await audit("overview");
   await verifyWorkspaceTabArrowNavigation();
   await verifyNotesSearchShortcut();
+  await verifyDocumentsSearchShortcut();
   await verifyNotesSearchClear();
   await verifyNotesSearchRace();
   await verifyNotesLocalSorting();
