@@ -543,11 +543,16 @@ exception occurs inside the same `BEGIN IMMEDIATE` transaction as the
 `reasoning_runs` insert, so SQLite rolls back the report rather than
 committing an unattributed derived resource.
 
-A focused regression replaces the helper with a false-returning implementation,
-attempts a reasoning run, and compares the complete reasoning-run and
-resource-authorship rows before and after denial. This covers failed insert
-confirmation in addition to the missing-registry and damaged-marker preflight
-cases; it does not broaden the accepted T4 matrix. Keep non-owner `/v1/*`
+Focused regressions cover both ways an authorship insert can fail without
+raising from SQLite: a helper that returns `False`, and a
+`BEFORE INSERT ... RAISE(IGNORE)` trigger that silently suppresses the row.
+The latter verifies the exact persisted authorship tuple (resource type and ID,
+workspace, actor kind and ID, visibility, and timestamp) before the transaction
+can commit. If that row is absent, `ReasoningEngine.run()` raises
+`PermissionError` inside the same `BEGIN IMMEDIATE` transaction, so the
+derived report is rolled back. The regression compares both reasoning-run
+and authorship rows before and after denial. This is a narrow derived-write
+guard; it does not broaden the accepted T4 matrix. Keep non-owner `/v1/*`
 access fail-closed, networking loopback-only, and collaborator access disabled.
 
 ## Authentication audit reads require an intact workspace scope

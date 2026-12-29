@@ -526,6 +526,25 @@ class ReasoningEngine:
                 raise PermissionError(
                     "Reasoning runs require a persisted resource authorship record"
                 )
+            persisted_authorship = connection.execute(
+                """SELECT 1 FROM resource_authorship
+                   WHERE resource_type = ? AND resource_id = ?
+                     AND workspace_id = ? AND actor_kind = ? AND actor_id IS ?
+                     AND visibility = ? AND created_at = ?""",
+                (
+                    "reasoning_runs",
+                    result.id,
+                    workspace_id,
+                    "human" if principal_id is not None else "system",
+                    principal_id,
+                    "personal_private" if private_source_present else "workspace",
+                    result.created_at.isoformat(),
+                ),
+            ).fetchone()
+            if persisted_authorship is None:
+                raise PermissionError(
+                    "Reasoning runs require a confirmed persisted resource authorship record"
+                )
         return result
 
 
