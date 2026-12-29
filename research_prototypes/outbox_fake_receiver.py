@@ -124,7 +124,7 @@ class SQLiteFakeReceiver:
                 return ReceiverResult(effect_id, True)
 
             effect_id = hashlib.sha256(
-                f"{scope}\\0{idempotency_key}\\0{digest}".encode("utf-8")
+                f"{scope}\0{idempotency_key}\0{digest}".encode("utf-8")
             ).hexdigest()
             self._connection.execute(
                 """
