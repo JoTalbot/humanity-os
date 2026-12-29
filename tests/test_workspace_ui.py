@@ -727,6 +727,10 @@ def test_grounded_answer_can_be_copied_with_source_references(tmp_path):
     ).read_text(encoding="utf-8")
 
     assert 'actionButton("Copy answer with citations",()=>copyGroundedAnswer(result,query))' in script
+    assert 'actionButton("Download answer Markdown",()=>downloadGroundedAnswer(result,query))' in script
+    assert "function groundedAnswerMarkdown(result,query)" in script
+    assert "function downloadGroundedAnswer(result,query)" in script
+    assert 'type:"text/markdown;charset=utf-8"' in script
     assert "async function copyGroundedAnswer(result,query)" in script
     assert '"# HUMANITY OS grounded answer"' in script
     assert '"Query: "+singleLine(query)' in script
