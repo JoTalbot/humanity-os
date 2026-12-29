@@ -83,3 +83,52 @@ def test_failed_atomic_publish_preserves_previous_ready_file_and_cleans_temp(
 
     assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
     assert not temporary.exists()
+
+
+def test_existing_ready_file_remains_visible_until_atomic_replacement(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    previous_payload = {"pid": 1, "snapshot": "generation-1"}
+    next_payload = {"pid": 2, "snapshot": "generation-2"}
+    ready.write_text(json.dumps(previous_payload), encoding="utf-8")
+    real_write_text = Path.write_text
+
+    def inspect_staged_write(path, data, *args, **kwargs):
+        if path != ready:
+            assert path.parent == ready.parent
+            real_write_text(path, data, *args, **kwargs)
+            assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
+            assert json.loads(path.read_text(encoding="utf-8")) == next_payload
+            return len(data)
+        return real_write_text(path, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", inspect_staged_write)
+    probe._publish_ready_file(ready, next_payload)
+
+    assert json.loads(ready.read_text(encoding="utf-8")) == next_payload
+    assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
+
+
+def test_staging_write_failure_preserves_existing_ready_file_and_cleans_temp(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    previous_payload = {"pid": 1, "snapshot": "generation-1"}
+    ready.write_text(json.dumps(previous_payload), encoding="utf-8")
+    real_write_text = Path.write_text
+
+    def fail_staging_write(path, data, *args, **kwargs):
+        if path != ready:
+            raise OSError("simulated staging write failure")
+        return real_write_text(path, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_staging_write)
+
+    with pytest.raises(OSError, match="simulated staging write failure"):
+        probe._publish_ready_file(
+            ready, {"pid": 2, "snapshot": "generation-2"},
+        )
+
+    assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
+    assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
