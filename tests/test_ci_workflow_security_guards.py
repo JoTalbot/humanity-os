@@ -200,6 +200,28 @@ def _permissions_are_read_only(workflow: str) -> bool:
     )
 
 
+
+def test_ci_workflow_uses_only_minimal_read_only_repository_permissions() -> None:
+    """Keep CI's repository token read-only and reject job-level permission expansion."""
+    workflow = WORKFLOWS["ci"].read_text(encoding="utf-8")
+    expected = [(None, {"contents": "read"})]
+    assert _permission_maps(workflow) == expected
+
+    workflow_write = workflow.replace(
+        "permissions:\\n  contents: read",
+        "permissions:\\n  contents: write",
+        1,
+    )
+    job_write = workflow.replace(
+        "jobs:\\n  quality:",
+        "jobs:\\n  quality:\\n    permissions:\\n      contents: write",
+        1,
+    )
+    assert _permission_maps(workflow_write) != expected
+    assert _permission_maps(job_write) != expected
+    assert _permission_maps(workflow.replace("permissions:\\n  contents: read\\n", "", 1)) is None
+
+
 def test_branch_audit_permission_guard_rejects_write_scope_mutations() -> None:
     """Reject write grants at workflow and job level, including unknown future scopes."""
     safe = (
