@@ -85,7 +85,42 @@ class ExpectedReceiptBinding:
     signing_key_id: str
 
 
+def _validate_text(value: object, field: str) -> None:
+    if not isinstance(value, str) or not value or not value.isascii():
+        raise ReceiptVerificationError(f"expected_{field}_invalid")
+
+
+def _validate_digest(value: object, field: str) -> None:
+    if not isinstance(value, str) or not _HEX_256.fullmatch(value):
+        raise ReceiptVerificationError(f"expected_{field}_invalid")
+
+
+def _validate_tuple(value: object, field: str) -> None:
+    if (
+        not isinstance(value, tuple) or len(value) != 3
+        or type(value[0]) is not int or type(value[1]) is not int
+        or value[0] < 0 or value[1] < 0
+        or not isinstance(value[2], str) or not _HEX_256.fullmatch(value[2])
+    ):
+        raise ReceiptVerificationError(f"expected_{field}_invalid")
+
+
+def _validate_expected(expected: ExpectedReceiptBinding) -> None:
+    for name in ("root_id", "authority_id", "request_id", "signing_key_id"):
+        _validate_text(getattr(expected, name), name)
+    for name in ("scope_digest", "request_digest"):
+        _validate_digest(getattr(expected, name), name)
+    for name in ("minimum_root_epoch", "authority_epoch"):
+        value = getattr(expected, name)
+        if type(value) is not int or value < 0:
+            raise ReceiptVerificationError(f"expected_{name}_invalid")
+    for name in ("previous_tuple", "next_tuple"):
+        _validate_tuple(getattr(expected, name), name)
+
+
 def _validate_receipt(receipt: FreshnessReceipt) -> None:
+    if not isinstance(receipt, FreshnessReceipt):
+        raise ReceiptVerificationError("receipt_type_invalid")
     if type(receipt.protocol_version) is not int or receipt.protocol_version != 1:
         raise ReceiptVerificationError("receipt_protocol_version_unsupported")
     for name in _REQUIRED_TEXT:
@@ -108,6 +143,8 @@ def _validate_receipt(receipt: FreshnessReceipt) -> None:
             or not isinstance(value[2], str) or not _HEX_256.fullmatch(value[2])
         ):
             raise ReceiptVerificationError(f"receipt_{name}_invalid")
+    if not isinstance(receipt.signature, str):
+        raise ReceiptVerificationError("receipt_signature_encoding_invalid")
     try:
         decoded = base64.b64decode(receipt.signature, validate=True)
     except (ValueError, binascii.Error) as exc:
@@ -128,7 +165,10 @@ def verify_freshness_receipt(
     obtain the minimum root epoch outside the candidate restore domain. This
     verifier cannot detect rollback of either trust anchor.
     """
+    _validate_expected(expected)
     _validate_receipt(receipt)
+    if not callable(getattr(public_key, "verify", None)):
+        raise ReceiptVerificationError("receipt_public_key_invalid")
     try:
         public_key.verify(
             base64.b64decode(receipt.signature, validate=True), receipt.signing_bytes()
