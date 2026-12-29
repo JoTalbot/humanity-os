@@ -36,10 +36,6 @@ class LookupEvidence:
     clock_uncertainty_seconds: int
     safety_margin_seconds: int
     minimum_receipt_retention_seconds: int | None
-    # Age bounds are anchored to the earliest possible first transmission.
-    # Retries must additionally provide the youngest possible age of the latest attempt.
-    latest_attempt_age_lower_bound_seconds: int | None = None
-    transmission_attempt_count: int = 1
     expected_envelope_sha256: str | None = None
     observed_receipt_sha256: str | None = None
 
@@ -65,27 +61,12 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         "max_replication_lag_seconds": evidence.max_replication_lag_seconds,
         "clock_uncertainty_seconds": evidence.clock_uncertainty_seconds,
         "safety_margin_seconds": evidence.safety_margin_seconds,
-        "transmission_attempt_count": evidence.transmission_attempt_count,
     }
-    if evidence.latest_attempt_age_lower_bound_seconds is not None:
-        durations["latest_attempt_age_lower_bound_seconds"] = (
-            evidence.latest_attempt_age_lower_bound_seconds
-        )
     for name, value in durations.items():
         _require_duration(name, value)
 
     if evidence.age_upper_bound_seconds < evidence.age_lower_bound_seconds:
         raise ValueError("age interval must satisfy 0 <= lower <= upper")
-    if evidence.transmission_attempt_count < 1:
-        raise ValueError("transmission attempt count must be positive")
-    if (
-        evidence.latest_attempt_age_lower_bound_seconds is not None
-        and evidence.latest_attempt_age_lower_bound_seconds
-        > evidence.age_lower_bound_seconds
-    ):
-        raise ValueError(
-            "latest attempt cannot be older than the earliest attempt"
-        )
 
     if evidence.minimum_receipt_retention_seconds is not None:
         _require_duration(
@@ -161,20 +142,7 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         + evidence.clock_uncertainty_seconds
         + evidence.safety_margin_seconds
     )
-    # A multi-attempt operation is final only when the youngest possible age
-    # of its latest transmission clears the commit + visibility horizon. The
-    # legacy age_lower_bound remains the first-attempt bound for retention and
-    # single-attempt callers; it is not sufficient evidence for retries.
-    if evidence.transmission_attempt_count > 1 and (
-        evidence.latest_attempt_age_lower_bound_seconds is None
-    ):
-        return Decision("negative_not_final", False, True, finality_horizon)
-    finality_age_lower_bound = (
-        evidence.latest_attempt_age_lower_bound_seconds
-        if evidence.latest_attempt_age_lower_bound_seconds is not None
-        else evidence.age_lower_bound_seconds
-    )
-    if finality_age_lower_bound < finality_horizon:
+    if evidence.age_lower_bound_seconds < finality_horizon:
         return Decision("negative_not_final", False, True, finality_horizon)
 
     if (
@@ -251,24 +219,6 @@ def run_scenarios() -> None:
             "result": "unavailable",
         })
     ).may_replay_same_key
-
-    # First attempt is old enough, but the same-key retry is still in flight.
-    retry_in_flight = LookupEvidence(
-        **{
-            **base.__dict__,
-            "age_lower_bound_seconds": 12,
-            "age_upper_bound_seconds": 12,
-            "latest_attempt_age_lower_bound_seconds": 1,
-            "transmission_attempt_count": 2,
-            "max_inflight_commit_delay_seconds": 5,
-            "max_replication_lag_seconds": 3,
-            "clock_uncertainty_seconds": 1,
-            "safety_margin_seconds": 1,
-            "minimum_receipt_retention_seconds": 60,
-        }
-    )
-    assert classify_lookup(retry_in_flight).state == "negative_not_final"
-    assert not classify_lookup(retry_in_flight).may_replay_same_key
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
