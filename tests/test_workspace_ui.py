@@ -675,3 +675,22 @@ def test_document_search_and_context_ignore_stale_workspace_responses(tmp_path):
     assert "no alternate workspace membership available" in browser_audit
     assert "workspace-switch race NOT EXERCISED" in browser_audit
     assert "an actual workspace switch" in browser_audit
+
+
+
+def test_documents_search_shortcut_opens_documents_and_respects_editable_context(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+
+    assert "function handleDocumentsSearchShortcut(event)" in script
+    assert 'if(!csrfToken||workspaceView.classList.contains("hidden"))return;' in script
+    assert "event.defaultPrevented||event.isComposing||event.repeat" in script
+    assert 'event.shiftKey||event.altKey||event.key.toLowerCase()!=="k"' in script
+    assert 'const search=$("#document-query");' in script
+    assert 'document.querySelector(\'[data-tab="documents"]\').click();' in script
+    assert "search.focus();" in script
+    assert "search.select();" in script
+    assert 'document.addEventListener("keydown",handleDocumentsSearchShortcut);' in script
