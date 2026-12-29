@@ -641,7 +641,7 @@ function exportAgentRunsJson(){
  if(!items.length){notify("There are no loaded agent runs matching the current filters.",true);return;}
  const columns=["id","agent_id","tool_name","status","started_at","error_code"];
  const records=items.map(run=>Object.fromEntries(columns.map(key=>[key,run[key]??null])));
- const json=JSON.stringify(records,null,2)+"\\n";
+ const json=JSON.stringify(records,null,2)+"\n";
  const blob=new Blob([json],{type:"application/json;charset=utf-8"});
  const url=URL.createObjectURL(blob);
  const link=document.createElement("a");
