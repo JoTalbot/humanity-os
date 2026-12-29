@@ -391,14 +391,16 @@ async function verifyDocumentsSearchShortcut() {
   await page.locator("#documents-shortcut-editable-fixtures").evaluate(element => element.remove());
 
   await page.locator('[data-tab="overview"]').focus();
-  for (const [shortcut, label] of [
-    ["Control+k", "Ctrl+K without Shift"],
-    ["Control+Alt+Shift+k", "Alt-modified Ctrl+Shift+K"]
-  ]) {
-    await page.keyboard.press(shortcut);
-    if (!(await overview.isVisible())) {
-      throw new Error(`${label} must not navigate away from Overview.`);
-    }
+  await page.keyboard.press("Control+k");
+  if (!(await page.locator("#tab-notes").isVisible()) || await documents.isVisible()) {
+    throw new Error("Ctrl+K without Shift must retain the existing Notes shortcut and must not open Documents.");
+  }
+
+  await page.locator('[data-tab="overview"]').click();
+  await page.locator('[data-tab="overview"]').focus();
+  await page.keyboard.press("Control+Alt+Shift+k");
+  if (!(await overview.isVisible())) {
+    throw new Error("Alt-modified Ctrl+Shift+K must not navigate away from Overview.");
   }
 
   for (const [label, init] of [
