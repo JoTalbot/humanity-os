@@ -1,6 +1,10 @@
 """Regression tests for signed Release artifact provenance."""
 
+import hashlib
+import subprocess
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import yaml
 
@@ -197,7 +201,7 @@ def test_release_checksum_manifest_is_created_and_verified_before_publication() 
     assert publish_index >= 0
     publish_run = publish_steps[publish_index].get("run")
     assert isinstance(publish_run, str)
-    checksum_index = publish_run.find("sha256sum --check SHA256SUMS")
+    checksum_index = publish_run.find("set(checksums) != release_files")
     release_index = publish_run.find('gh release create "$RELEASE_TAG"')
     assert 0 <= checksum_index < release_index, (
         "release assets must not be published before their checksum manifest verifies"
@@ -251,3 +255,86 @@ def test_manual_release_input_is_not_interpolated_into_shell_scripts() -> None:
                     f"{job_name} shell source must use the validated RELEASE_TAG"
                 )
 
+
+
+def test_publish_releases_only_the_exact_verified_asset_inventory() -> None:
+    """Do not upload arbitrary files that happen to be present in the artifact."""
+    steps = _steps("publish")
+    publish_index = _step_index(steps, "Publish GitHub release")
+    assert publish_index >= 0
+    run = steps[publish_index].get("run")
+    assert isinstance(run, str)
+    assert "len(wheels) != 1 or len(sdists) != 1" in run
+    assert "len(entries) != 3 or actual != expected" in run
+    assert "path.is_symlink() or not path.is_file()" in run
+    assert "assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)" in run
+    assert 'gh release create "$RELEASE_TAG" "${assets[@]}"' in run
+    assert 'gh release create "$RELEASE_TAG" dist/*' not in run
+
+
+def test_publish_checksum_manifest_covers_exact_assets_and_verifies_digests() -> None:
+    """Reject manifests that omit, substitute, duplicate, or mis-hash release files."""
+    steps = _steps("publish")
+    publish_index = _step_index(steps, "Publish GitHub release")
+    assert publish_index >= 0
+    run = steps[publish_index].get("run")
+    assert isinstance(run, str)
+    assert "import hashlib" in run
+    assert 'line.partition("  ")' in run
+    assert 'len(digest) != 64' in run
+    assert 'Path(filename).name != filename' in run
+    assert '"/" in filename' in run
+    assert "filename in checksums" in run
+    assert "set(checksums) != release_files" in run
+    assert "hashlib.sha256(artifact.read_bytes()).hexdigest()" in run
+    assert "checksums[artifact.name] != actual_digest" in run
+    assert "sha256sum --check SHA256SUMS" not in run
+
+
+
+def test_publish_rejects_invalid_checksum_manifests_at_runtime() -> None:
+    """Execute the embedded publish gate against valid and hostile manifests."""
+    steps = _steps("publish")
+    publish_index = _step_index(steps, "Publish GitHub release")
+    assert publish_index >= 0
+    run = steps[publish_index].get("run")
+    assert isinstance(run, str)
+    marker = "python - <<'PY'\n"
+    assert marker in run
+    script = run.split(marker, 1)[1].split("\nPY", 1)[0]
+
+    with TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        directory = root / "dist"
+        directory.mkdir()
+        wheel = directory / "humanity_os-0.2.0-py3-none-any.whl"
+        sdist = directory / "humanity_os-0.2.0.tar.gz"
+        wheel.write_bytes(b"wheel payload")
+        sdist.write_bytes(b"source payload")
+        wheel_hash = hashlib.sha256(wheel.read_bytes()).hexdigest()
+        sdist_hash = hashlib.sha256(sdist.read_bytes()).hexdigest()
+        valid = f"{wheel_hash}  {wheel.name}\n{sdist_hash}  {sdist.name}\n"
+        manifest = directory / "SHA256SUMS"
+
+        def execute() -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [sys.executable, "-c", script],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        manifest.write_text(valid, encoding="utf-8")
+        assert execute().returncode == 0
+
+        invalid_manifests = (
+            f"{wheel_hash}  {wheel.name}\n",
+            f"{wheel_hash}  {wheel.name}\n{sdist_hash}  substituted.tar.gz\n",
+            valid + f"{wheel_hash}  {wheel.name}\n",
+            f"{wheel_hash}  ../{wheel.name}\n{sdist_hash}  {sdist.name}\n",
+            f"{'0' * 64}  {wheel.name}\n{sdist_hash}  {sdist.name}\n",
+        )
+        for invalid in invalid_manifests:
+            manifest.write_text(invalid, encoding="utf-8")
+            assert execute().returncode != 0, invalid

@@ -121,7 +121,7 @@ def test_release_artifact_is_verified_before_publication() -> None:
     publish = _job_block(workflow, "publish")
 
     download = publish.index("actions/download-artifact@")
-    checksum = publish.index("sha256sum --check SHA256SUMS")
+    checksum = publish.index("set(checksums) != release_files")
     release = publish.index("gh release create")
 
     assert download < checksum < release
@@ -134,12 +134,13 @@ def test_release_publish_job_passes_github_token() -> None:
 
     assert "GH_TOKEN: ${{ github.token }}" in publish
 
+
 def test_release_validation_binds_dispatch_to_exact_main_head() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     validate = _job_block(workflow, "validate")
 
-    assert 'RELEASE_EVENT: ${{ github.event_name }}' in validate
-    assert 'RELEASE_REF: ${{ github.ref }}' in validate
+    assert "RELEASE_EVENT: ${{ github.event_name }}" in validate
+    assert "RELEASE_REF: ${{ github.ref }}" in validate
     assert 'if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then' in validate
     assert 'test "$RELEASE_REF" = "refs/heads/main"' in validate
     assert 'test "$GITHUB_SHA" = "$(git rev-parse origin/main)"' in validate
@@ -158,12 +159,11 @@ def test_published_release_targets_the_validated_source_commit() -> None:
     publish = _job_block(workflow, "publish")
 
     release_command = (
-        'gh release create "$RELEASE_TAG" dist/* '
+        'gh release create "$RELEASE_TAG" "${assets[@]}" '
         '--generate-notes --target "$GITHUB_SHA"'
     )
     assert release_command in publish
-
-
+    assert '--repo "$GITHUB_REPOSITORY" --verify-tag' in publish
 
 
 def test_release_triggers_match_the_source_identity_validation_contract() -> None:
