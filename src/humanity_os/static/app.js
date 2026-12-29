@@ -416,7 +416,7 @@ async function copyGroundedAnswer(result,query){
  }catch(error){notify(error.message||"Could not copy grounded answer.",true);}
 }
 async function copyGroundedCitation(source){
- const singleLine=value=>String(value??"").replace(/[\\r\\n]+/g," ").trim()||"Not recorded";
+ const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
  if(!source||!source.citation_id){notify("No source citation is available to copy.",true);return;}
  const citation="["+singleLine(source.citation_id)+"] "+singleLine(source.filename)+
   " (document "+singleLine(source.document_id)+", chunk "+singleLine(source.chunk_id)+
