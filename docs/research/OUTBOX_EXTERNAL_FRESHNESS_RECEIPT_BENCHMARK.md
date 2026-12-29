@@ -1,5 +1,11 @@
 # Outbox external freshness receipt verifier benchmark
 
+## Decision
+
+Decision: close
+
+Close this benchmark as a bounded research probe, not as a production implementation request. Its only acceptable follow-up is to collect reproducible host-specific measurements when a named, controlled runner is available; no production dispatch integration or performance SLO follows from this artifact.
+
 ## Purpose
 
 This probe separates three costs in the research-only Python receipt verifier:
