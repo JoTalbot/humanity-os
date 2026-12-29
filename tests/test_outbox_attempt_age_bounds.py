@@ -1,6 +1,7 @@
 """Tests for conservative age-bound derivation from durable attempt windows."""
 from __future__ import annotations
 import importlib.util
+import sys
 from pathlib import Path
 import pytest
 
@@ -8,6 +9,7 @@ _PATH = Path(__file__).resolve().parents[1] / "benchmarks" / "derive_outbox_atte
 _SPEC = importlib.util.spec_from_file_location("attempt_age_bounds_probe", _PATH)
 assert _SPEC is not None and _SPEC.loader is not None
 probe = importlib.util.module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = probe
 _SPEC.loader.exec_module(probe)
 TransmissionWindow = probe.TransmissionWindow
 derive_attempt_age_bounds = probe.derive_attempt_age_bounds
