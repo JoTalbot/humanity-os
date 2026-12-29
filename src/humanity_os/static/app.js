@@ -872,7 +872,7 @@ $("#answer-form").addEventListener("submit",async event=>{
   const result=await api("/v1/documents/answer",{method:"POST",body:JSON.stringify({query:query,allow_provider_processing:true,passage_limit:5,max_context_chars:8000,max_output_tokens:768})});
   if(!isCurrent())return;
   const card=itemCard("Grounded answer",result.answer,"Provider "+result.provider+" · model "+result.model+" · semantic entailment independently verified: "+result.processing.semantic_entailment_verified);
-  for(const source of result.citations){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));row.append(sourceAction(source.document_id,source.chunk_id));card.append(row);}
+  for(const source of result.citations){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));row.append(sourceAction(source.document_id,source.chunk_id));row.append(actionButton("Copy citation",()=>copyGroundedCitation(source)));card.append(row);}
   const answerActions=element("div","item-actions");
   answerActions.append(actionButton("Copy answer with citations",()=>copyGroundedAnswer(result,query)));
   answerActions.append(actionButton("Download answer Markdown",()=>downloadGroundedAnswer(result,query)));
