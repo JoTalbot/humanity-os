@@ -264,5 +264,12 @@ def test_all_ascii_code_points_have_expected_json_escapes() -> None:
         else:
             encoded.append(chr(codepoint))
     expected = ('"authority_id":"authority-' + "".join(encoded) + '"').encode("ascii")
-    assert expected in receipt.signing_bytes()
-    assert all(byte < 128 for byte in receipt.signing_bytes())
+    signing_bytes = receipt.signing_bytes()
+    assert expected in signing_bytes
+    assert all(byte < 128 for byte in signing_bytes)
+    signature = base64.b64encode(PRIVATE.sign(signing_bytes)).decode("ascii")
+    verify_freshness_receipt(
+        replace(receipt, signature=signature),
+        public_key=PUBLIC,
+        expected=replace(_expected(), authority_id="authority-" + value),
+    )
