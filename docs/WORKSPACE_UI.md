@@ -159,4 +159,4 @@ Document chunk search and local context preparation are bound to the submitted q
 
 ## Documents search keyboard shortcut
 
-Press `Ctrl+Shift+K` (or `⌘+Shift+K` on macOS) outside an editable field to open the Documents tab and focus/select the document search query. The shortcut is ignored while an input, textarea, select, or content-editable element has focus, during IME composition, for repeated keydown events, when another handler has already prevented the event, or while the workspace is signed out. It uses no browser storage and does not change search results or submit a search by itself.
+Press `Ctrl+Shift+K` (or `⌘+Shift+K` on macOS) outside an editable field to open the Documents tab and focus/select the document search query. The shortcut is ignored while an input, textarea, select, or content-editable element has focus, during IME composition, for repeated keydown events, when another handler has already prevented the event, or while the workspace is signed out. It does not save a shortcut-specific preference, change the query, or submit a search. The normal workspace-tab navigation still updates the existing session-scoped active-tab state.
