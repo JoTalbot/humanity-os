@@ -22,6 +22,7 @@ class ReceiptVerificationError(ValueError):
 
 
 _HEX_256 = re.compile(r"^[0-9a-f]{64}$")
+_MAX_SAFE_INTEGER = 2**53 - 1
 _REQUIRED_TEXT = (
     "root_id", "authority_id", "scope_digest", "request_id",
     "request_digest", "signing_key_id", "result_code",
@@ -101,6 +102,7 @@ def _validate_tuple(value: object, field: str) -> None:
         not isinstance(value, tuple) or len(value) != 3
         or type(value[0]) is not int or type(value[1]) is not int
         or value[0] < 0 or value[1] < 0
+        or value[0] > _MAX_SAFE_INTEGER or value[1] > _MAX_SAFE_INTEGER
         or not isinstance(value[2], str) or not _HEX_256.fullmatch(value[2])
     ):
         raise ReceiptVerificationError(f"expected_{field}_invalid")
@@ -115,7 +117,7 @@ def _validate_expected(expected: ExpectedReceiptBinding) -> None:
         _validate_digest(getattr(expected, name), name)
     for name in ("minimum_root_epoch", "minimum_root_commit_sequence", "authority_epoch"):
         value = getattr(expected, name)
-        if type(value) is not int or value < 0:
+        if type(value) is not int or value < 0 or value > _MAX_SAFE_INTEGER:
             raise ReceiptVerificationError(f"expected_{name}_invalid")
     for name in ("previous_tuple", "next_tuple"):
         _validate_tuple(getattr(expected, name), name)
@@ -135,7 +137,11 @@ def _validate_receipt(receipt: FreshnessReceipt) -> None:
             raise ReceiptVerificationError(f"receipt_{name}_invalid")
     for name in ("root_epoch", "authority_epoch", "root_commit_sequence"):
         value = getattr(receipt, name)
-        if type(value) is not int or value < (1 if name == "root_commit_sequence" else 0):
+        if (
+            type(value) is not int
+            or value < (1 if name == "root_commit_sequence" else 0)
+            or value > _MAX_SAFE_INTEGER
+        ):
             raise ReceiptVerificationError(f"receipt_{name}_invalid")
     for name in ("previous_tuple", "next_tuple"):
         value = getattr(receipt, name)
@@ -143,17 +149,25 @@ def _validate_receipt(receipt: FreshnessReceipt) -> None:
             not isinstance(value, tuple) or len(value) != 3
             or type(value[0]) is not int or type(value[1]) is not int
             or value[0] < 0 or value[1] < 0
+            or value[0] > _MAX_SAFE_INTEGER or value[1] > _MAX_SAFE_INTEGER
             or not isinstance(value[2], str) or not _HEX_256.fullmatch(value[2])
         ):
             raise ReceiptVerificationError(f"receipt_{name}_invalid")
     if not isinstance(receipt.signature, str):
         raise ReceiptVerificationError("receipt_signature_encoding_invalid")
+    # An Ed25519 signature is exactly 64 bytes, whose padded Base64 form
+    # is exactly 88 ASCII characters. Bound before decoding to avoid needless
+    # allocation on attacker-controlled oversized input.
+    if len(receipt.signature) != 88:
+        raise ReceiptVerificationError("receipt_signature_length_invalid")
     try:
         decoded = base64.b64decode(receipt.signature, validate=True)
     except (ValueError, binascii.Error) as exc:
         raise ReceiptVerificationError("receipt_signature_encoding_invalid") from exc
     if len(decoded) != 64:
         raise ReceiptVerificationError("receipt_signature_length_invalid")
+    if base64.b64encode(decoded).decode("ascii") != receipt.signature:
+        raise ReceiptVerificationError("receipt_signature_encoding_noncanonical")
 
 
 def verify_freshness_receipt(
