@@ -158,3 +158,56 @@ def test_staging_write_failure_preserves_existing_ready_file_and_cleans_temp(
 
     assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
     assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
+
+
+def test_failed_first_atomic_publish_does_not_expose_ready_file_or_leave_temp(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    temporary_paths: list[Path] = []
+
+    def fail_replace(source, destination) -> None:
+        temporary_paths.append(Path(source))
+        assert Path(destination) == ready
+        assert Path(source).parent == ready.parent
+        assert json.loads(Path(source).read_text(encoding="utf-8")) == {
+            "pid": 2,
+            "snapshot": "generation-2",
+        }
+        raise OSError("simulated first atomic replace failure")
+
+    monkeypatch.setattr(probe.os, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="simulated first atomic replace failure"):
+        probe._publish_ready_file(
+            ready, {"pid": 2, "snapshot": "generation-2"},
+        )
+
+    assert not ready.exists()
+    assert len(temporary_paths) == 1
+    assert not temporary_paths[0].exists()
+    assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
+
+def test_failed_first_staging_write_does_not_create_ready_file_or_leave_temp(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    staged_paths: list[Path] = []
+
+    def fail_staging_write(path, data, *args, **kwargs):
+        if path != ready:
+            staged_paths.append(path)
+            raise OSError("simulated first staging write failure")
+        raise AssertionError("readiness path must never be written directly")
+
+    monkeypatch.setattr(Path, "write_text", fail_staging_write)
+
+    with pytest.raises(OSError, match="simulated first staging write failure"):
+        probe._publish_ready_file(
+            ready, {"pid": 2, "snapshot": "generation-2"},
+        )
+
+    assert not ready.exists()
+    assert len(staged_paths) == 1
+    assert not staged_paths[0].exists()
+    assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
