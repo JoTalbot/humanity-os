@@ -155,3 +155,8 @@ The Notes list can be sorted locally by title (A–Z or Z–A) or knowledge kind
 ## Preventing stale document search and context results
 
 Document chunk search and local context preparation are bound to the submitted query, selected workspace ID and selection epoch, and authentication-session generation. A response or error is ignored when a newer request starts, the query changes, the workspace changes (including sign-out/reselection), or the authentication session is replaced. Starting a new query clears prior results immediately; changing workspaces and signing out clear both search and prepared-context content. Local context preparation remains local and does not invoke a model. The browser audit releases delayed search and context responses after sign-out and query changes and verifies that stale private results cannot repopulate either panel. It attempts the distinct workspace-selection race only when the account has an alternate workspace membership; on a single-workspace account that path is explicitly reported as NOT EXERCISED, not as passed.
+
+
+## Documents search keyboard shortcut
+
+Press `Ctrl+Shift+K` (or `⌘+Shift+K` on macOS) outside an editable field to open the Documents tab and focus/select the document search query. The shortcut is ignored while an input, textarea, select, or content-editable element has focus, during IME composition, for repeated keydown events, when another handler has already prevented the event, or while the workspace is signed out. It uses no browser storage and does not change search results or submit a search by itself.
