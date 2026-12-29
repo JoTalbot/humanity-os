@@ -229,6 +229,7 @@ jobs:
           set -euo pipefail
           test -n "$RELEASE_TAG"
           python - <<'PY'
+          import hashlib
           from pathlib import Path
 
           directory = Path("dist")
@@ -243,8 +244,32 @@ jobs:
               raise SystemExit(f"Unexpected release asset inventory: {sorted(actual)}")
           if any(path.is_symlink() or not path.is_file() for path in entries):
               raise SystemExit("Release assets must be regular files, not symlinks or directories.")
+
+          manifest = directory / "SHA256SUMS"
+          checksums = {}
+          for line in manifest.read_text(encoding="utf-8").splitlines():
+              digest, separator, filename = line.partition("  ")
+              if (
+                  not separator
+                  or len(digest) != 64
+                  or any(character not in "0123456789abcdefABCDEF" for character in digest)
+                  or not filename
+                  or Path(filename).name != filename
+                  or "/" in filename
+                  or "\\" in filename
+                  or filename in checksums
+              ):
+                  raise SystemExit("Release checksum manifest contains an invalid or duplicate entry.")
+              checksums[filename] = digest.lower()
+
+          release_files = {wheels[0].name, sdists[0].name}
+          if set(checksums) != release_files:
+              raise SystemExit("Release checksum manifest must cover exactly the wheel and sdist.")
+          for artifact in (wheels[0], sdists[0]):
+              actual_digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              if checksums[artifact.name] != actual_digest:
+                  raise SystemExit(f"Release checksum mismatch: {artifact.name}")
           PY
-          (cd dist && sha256sum --check SHA256SUMS)
           shopt -s nullglob
           assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)
           test "${#assets[@]}" -eq 3
