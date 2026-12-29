@@ -245,6 +245,8 @@ def test_concurrent_readiness_publications_use_distinct_staging_files(
     tmp_path: Path, monkeypatch,
 ) -> None:
     ready = tmp_path / "reader-two-ready.json"
+    previous_payload = {"pid": 0, "snapshot": "generation-0"}
+    ready.write_text(json.dumps(previous_payload), encoding="utf-8")
     payloads = [
         {"pid": 1, "snapshot": "generation-1"},
         {"pid": 2, "snapshot": "generation-2"},
@@ -259,9 +261,9 @@ def test_concurrent_readiness_publications_use_distinct_staging_files(
         assert Path(destination) == ready
         assert source_path.parent == ready.parent
         assert source_path.exists()
-        # Neither publisher may expose a readiness marker before both complete
-        # payloads have been staged and are ready for atomic replacement.
-        assert not ready.exists()
+        # The previously published marker must remain complete and visible
+        # until both new payloads have been staged for atomic replacement.
+        assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
         staged_payload = json.loads(source_path.read_text(encoding="utf-8"))
         assert staged_payload in payloads
         staged_payloads.append(staged_payload)
