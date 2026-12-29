@@ -2217,3 +2217,47 @@ def test_existing_session_rechecks_role_downgrade_before_document_write(tmp_path
     )
     assert denied_write.status_code == 403
     assert app.state.document_store.list() == before
+
+def test_existing_editor_session_cannot_delete_document_after_role_downgrade(tmp_path):
+    database = tmp_path / "workspace-role-downgrade-delete.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:role-downgrade-delete-session"
+    _add_member(database, principal_id, "editor")
+    client, csrf = _session_client(app, principal_id)
+
+    created = client.post(
+        "/v1/documents",
+        json={
+            "filename": "protected-after-downgrade.txt",
+            "content": "A downgraded editor must not delete this document.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships
+               SET role = 'viewer'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    # Existing sessions are re-authorized on each request: the viewer keeps
+    # read access, but the old editor session cannot delete the resource.
+    readable = client.get(f"/v1/documents/{document_id}")
+    assert readable.status_code == 200, readable.text
+    before = app.state.document_store.list()
+
+    denied_delete = client.delete(
+        f"/v1/documents/{document_id}",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_delete.status_code == 403
+    assert app.state.document_store.list() == before
+    assert app.state.document_store.get(
+        document_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=principal_id,
+    ) is not None
