@@ -1,6 +1,7 @@
 # Receipt signing bytes: restricted-domain JCS comparison
 
 Status: research-only interoperability analysis; no production protocol change.
+Decision: close — the bounded equivalence question is answered; do not broaden the serializer or change production behavior on this evidence.
 
 ## Question
 
