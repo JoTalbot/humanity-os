@@ -118,9 +118,18 @@ class MemoryStore:
                         "Memory events require a valid resource authorship migration marker"
                     )
                 migration_rows = connection.execute(
-                    "SELECT version, name FROM schema_migrations"
+                    "SELECT version, name, typeof(version) AS version_storage_class "
+                    "FROM schema_migrations"
                 ).fetchall()
-                migration_versions = [int(row["version"]) for row in migration_rows]
+                if any(
+                    row["version_storage_class"] != "integer"
+                    or not isinstance(row["version"], int)
+                    for row in migration_rows
+                ):
+                    raise PermissionError(
+                        "Memory events require a valid integer resource authorship migration marker"
+                    )
+                migration_versions = [row["version"] for row in migration_rows]
             except (sqlite3.Error, ValueError, TypeError, KeyError, OverflowError) as exc:
                 raise PermissionError(
                     "Memory events require a valid resource authorship migration marker"
@@ -131,7 +140,7 @@ class MemoryStore:
         marker = next(
             (
                 row for row in migration_rows
-                if int(row["version"]) == 5
+                if row["version"] == 5
             ),
             None,
         )
