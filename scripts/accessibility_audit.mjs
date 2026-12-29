@@ -2140,7 +2140,7 @@ async function verifyAgentRunFilters() {
   const jsonDownloadPromise = page.waitForEvent("download");
   await page.locator("#export-agent-runs-json").click();
   const jsonDownload = await jsonDownloadPromise;
-  if (jsonDownload.suggestedFilename() !== "humanity-os-agent-runs-2026-12-29.json") throw new Error("Agent-run JSON export used an unexpected filename.");
+  if (jsonDownload.suggestedFilename() !== "humanity-os-agent-runs-" + new Date().toISOString().slice(0, 10) + ".json") throw new Error("Agent-run JSON export used an unexpected filename.");
   const jsonStream = await jsonDownload.createReadStream();
   const jsonChunks = [];
   for await (const chunk of jsonStream) jsonChunks.push(chunk);
