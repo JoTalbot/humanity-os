@@ -538,3 +538,29 @@ def test_job_timeout_guard_fails_closed_on_unbounded_or_invalid_values(
     workflow += "    steps: []\n"
 
     assert _workflow_job_timeouts_are_bounded(workflow) is expected
+
+
+def test_workflow_jobs_respect_role_specific_timeout_budgets() -> None:
+    """Keep short-lived audit/publication jobs from inheriting the broad CI ceiling."""
+    budgets = {
+        ("ci", "quality"): 30,
+        ("release", "validate"): 60,
+        ("release", "publish"): 15,
+        ("branch-audit", "audit"): 10,
+    }
+    for (workflow_name, job_name), maximum in budgets.items():
+        workflow = WORKFLOWS[workflow_name].read_text(encoding="utf-8")
+        jobs = _jobs(_load_workflow(workflow))
+        job = jobs.get(job_name)
+        assert isinstance(job, dict), (
+            f"{workflow_name} workflow must declare the {job_name!r} job"
+        )
+        timeout = job.get("timeout-minutes")
+        assert (
+            isinstance(timeout, int)
+            and not isinstance(timeout, bool)
+            and 1 <= timeout <= maximum
+        ), (
+            f"{workflow_name}/{job_name} timeout-minutes must be an integer "
+            f"between 1 and {maximum}, got {timeout!r}"
+        )
