@@ -194,3 +194,8 @@ The Agents history panel offers **Download filtered CSV** for the records curren
 ## Exporting filtered agent run history as JSON
 
 The Agents history panel also offers **Download filtered JSON**. It exports only the latest 30 run records already loaded for the selected workspace and applies the same search, status, and profile filters as the visible list and CSV export. Each record is projected onto an explicit six-field allowlist: run ID, agent profile ID, tool name, status, start timestamp, and error code. Runtime arguments, results, traces, worker/session identifiers, and other unlisted fields are excluded even if present in an API object. The action is local and read-only: it makes no API request, uses a pretty-printed UTF-8 JSON file, and revokes its temporary object URL after download. The control is disabled when no loaded records match. This is not a full-history export; older runs are not fetched.
+
+
+## Filtering agent run history by date
+
+The Agents history panel supports inclusive **Started from** and **Started through** date filters in addition to search, status, and profile. Dates are evaluated in the browser's local time zone against the start timestamp of each of the latest 30 already-loaded runs. A run with an invalid timestamp is excluded while either date bound is active. Changing dates only re-filters the loaded records; it does not issue another API request or fetch older history. Clear filters resets both date bounds along with the other filters. CSV and JSON downloads use the same combined filtered result.
