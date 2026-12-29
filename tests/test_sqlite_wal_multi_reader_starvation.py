@@ -159,6 +159,7 @@ def test_staging_write_failure_preserves_existing_ready_file_and_cleans_temp(
     assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
     assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
 
+
 def test_failed_first_atomic_publish_does_not_expose_ready_file_or_leave_temp(
     tmp_path: Path, monkeypatch,
 ) -> None:
