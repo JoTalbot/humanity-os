@@ -653,6 +653,7 @@ def test_memory_event_writes_fail_closed_when_workspace_authorship_registry_is_m
     [
         "missing_v5_marker",
         "renamed_v5_marker",
+        "missing_schema_migrations",
         "missing_name_column",
         "coerced_version",
         "non_finite_version",
@@ -681,24 +682,26 @@ def test_memory_event_reads_fail_closed_on_damaged_authorship_history(tmp_path, 
                 ("damaged_resource_authorship_registry",),
             )
             assert cursor.rowcount == 1
+        elif damage == "missing_schema_migrations":
+            connection.execute("DROP TABLE schema_migrations")
+        elif damage == "missing_name_column":
+            connection.execute("DROP TABLE schema_migrations")
+            connection.execute(
+                "CREATE TABLE schema_migrations(version TEXT PRIMARY KEY)"
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version) VALUES ('5')"
+            )
         else:
             connection.execute("DROP TABLE schema_migrations")
-            if damage == "missing_name_column":
-                connection.execute(
-                    "CREATE TABLE schema_migrations(version TEXT PRIMARY KEY)"
-                )
-                connection.execute(
-                    "INSERT INTO schema_migrations(version) VALUES ('5')"
-                )
-            else:
-                connection.execute(
-                    "CREATE TABLE schema_migrations(version REAL, name TEXT)"
-                )
-                value = float("inf") if damage == "non_finite_version" else 5.5
-                connection.execute(
-                    "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
-                    (value, "resource_authorship_registry"),
-                )
+            connection.execute(
+                "CREATE TABLE schema_migrations(version REAL, name TEXT)"
+            )
+            value = float("inf") if damage == "non_finite_version" else 5.5
+            connection.execute(
+                "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+                (value, "resource_authorship_registry"),
+            )
 
     with pytest.raises(PermissionError, match="Memory events require"):
         store.list_events(proposal_id=proposal["id"])
