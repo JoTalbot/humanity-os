@@ -1968,8 +1968,8 @@ async function verifyGroundedAnswerClipboard() {
   }
   if (downloaded.type !== "text/markdown;charset=utf-8" ||
       !downloaded.text.includes("Grounded clipboard answer fixture.") ||
-      !downloaded.text.includes("cite\\\\|\\\\[1\\\\]") ||
-      !downloaded.text.includes("doc\\\\|private")) {
+      !downloaded.text.includes("cite\\|\\[1\\]") ||
+      !downloaded.text.includes("doc\\|private")) {
     throw new Error("Downloaded grounded answer omitted its answer or escaped source citations.");
   }
   await page.evaluate(() => {
