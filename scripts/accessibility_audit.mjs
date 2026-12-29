@@ -1527,7 +1527,77 @@ async function verifyDocumentSearchWorkspaceInvalidation() {
   }
   await page.locator("#workspace-view").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
-  console.log("Browser document-search/context race regression passed: delayed private results cannot repopulate after sign-out.");
+  await page.locator('[data-tab="documents"]').click();
+  await query.fill("older search query");
+  let releaseChangedSearch;
+  let signalChangedSearch;
+  const pendingChangedSearch = new Promise(resolve => { releaseChangedSearch = resolve; });
+  const changedSearchStarted = new Promise(resolve => { signalChangedSearch = resolve; });
+  await page.route("**/v1/documents/search", async route => {
+    signalChangedSearch();
+    await pendingChangedSearch;
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ items: [{
+        filename: "STALE QUERY SEARCH RESULT",
+        excerpt: "STALE QUERY SEARCH EXCERPT",
+        document_id: "stale-query-doc", chunk_id: "stale-query-chunk",
+        start_offset: 0, end_offset: 25
+      }] })
+    });
+  });
+  const changedSearchResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/search"
+  );
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await changedSearchStarted;
+  await query.fill("newer search query");
+  if ((await page.locator("#document-results").innerText()).includes("STALE QUERY")) {
+    throw new Error("Changing the document-search query did not immediately clear prior results.");
+  }
+  releaseChangedSearch();
+  const changedSearchResponse = await changedSearchResponsePromise;
+  await changedSearchResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if ((await page.locator("#document-results").innerText()).includes("STALE QUERY")) {
+    throw new Error("A delayed document-search response restored results for an older query.");
+  }
+  await page.unroute("**/v1/documents/search");
+
+  let releaseChangedContext;
+  let signalChangedContext;
+  const pendingChangedContext = new Promise(resolve => { releaseChangedContext = resolve; });
+  const changedContextStarted = new Promise(resolve => { signalChangedContext = resolve; });
+  await page.route("**/v1/documents/context", async route => {
+    signalChangedContext();
+    await pendingChangedContext;
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({
+        context: "STALE QUERY CONTEXT",
+        processing: { model_called: false, external_processing: false },
+        passages: []
+      })
+    });
+  });
+  const changedContextResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/context"
+  );
+  await page.locator("#prepare-context").click();
+  await changedContextStarted;
+  await query.fill("newest context query");
+  if ((await page.locator("#context-results").innerText()).includes("STALE QUERY")) {
+    throw new Error("Changing the context query did not immediately clear prior prepared context.");
+  }
+  releaseChangedContext();
+  const changedContextResponse = await changedContextResponsePromise;
+  await changedContextResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if ((await page.locator("#context-results").innerText()).includes("STALE QUERY")) {
+    throw new Error("A delayed context response restored content for an older query.");
+  }
+  await page.unroute("**/v1/documents/context");
+  console.log("Browser document-search/context race regression passed: delayed private results cannot repopulate after sign-out and query changes.");
 }
 
 async function verifyDocumentSourceWorkspaceInvalidation() {
