@@ -169,3 +169,8 @@ A generated grounded answer belongs to the exact query, selected workspace, and 
 ## Copying grounded answers with citations
 
 Each generated grounded answer includes an explicit **Copy answer with citations** action. The copied Markdown contains the submitted query, provider and model labels, the answer text, and every returned source citation with its document ID, chunk ID, and character range. The action does not make another provider request, change stored workspace data, or imply that citation provenance proves semantic entailment. Clipboard failures are announced without removing the on-screen answer. Citation metadata is escaped for Markdown delimiters, and the browser audit exercises successful click and keyboard activation plus clipboard denial.
+
+
+## Downloading grounded answers
+
+Each generated grounded answer offers **Download answer Markdown** alongside the copy action. The downloaded UTF-8 Markdown uses the same artifact builder as the clipboard action, preserving the submitted query, provider/model labels, answer text, and escaped source citation metadata. The filename is derived from a sanitized query slug. This is a client-side export: it makes no additional provider request and does not write answer content into workspace storage. The browser audit verifies the downloaded Blob's MIME type, filename, answer text, and escaped citation references.

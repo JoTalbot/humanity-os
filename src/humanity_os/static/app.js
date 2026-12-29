@@ -388,8 +388,7 @@ async function copySourcePassage(chunk,doc,locators){
   notify("Source passage and citation copied.");
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
 }
-async function copyGroundedAnswer(result,query){
- if(typeof result?.answer!=="string"||!result.answer.trim()){notify("No grounded answer is available to copy.",true);return;}
+function groundedAnswerMarkdown(result,query){
  const singleLine=value=>String(value??"Not recorded").replace(/[\r\n]+/g," ").trim()||"Not recorded";
  const markdownCell=value=>singleLine(value).replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/\[/g,"\\[").replace(/\]/g,"\\]");
  const citations=Array.isArray(result.citations)?result.citations:[];
@@ -405,11 +404,33 @@ async function copyGroundedAnswer(result,query){
   "## Sources",
   ...(citations.length?citations.map(source=>"- ["+markdownCell(source.citation_id)+"] "+markdownCell(source.filename)+" | document "+markdownCell(source.document_id)+" | chunk "+markdownCell(source.chunk_id)+" | characters "+markdownCell(source.start_offset)+"-"+markdownCell(source.end_offset)):["No source citations were returned."])
  ];
+ return lines.join("\n");
+}
+async function copyGroundedAnswer(result,query){
+ if(typeof result?.answer!=="string"||!result.answer.trim()){notify("No grounded answer is available to copy.",true);return;}
  try{
   if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");
-  await navigator.clipboard.writeText(lines.join("\n"));
+  await navigator.clipboard.writeText(groundedAnswerMarkdown(result,query));
   notify("Grounded answer and source references copied.");
  }catch(error){notify(error.message||"Could not copy grounded answer.",true);}
+}
+function downloadGroundedAnswer(result,query){
+ if(typeof result?.answer!=="string"||!result.answer.trim()){notify("No grounded answer is available to download.",true);return;}
+ try{
+  const markdown=groundedAnswerMarkdown(result,query);
+  const slug=String(query||"grounded-answer").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)||"grounded-answer";
+  const blob=new Blob([markdown],{type:"text/markdown;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="humanity-os-grounded-answer-"+slug+".md";
+  link.hidden=true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notify("Grounded answer Markdown downloaded.");
+ }catch(error){notify(error.message||"Could not download grounded answer.",true);}
 }
 async function copyDocumentReference(doc){
  const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
@@ -812,6 +833,7 @@ $("#answer-form").addEventListener("submit",async event=>{
   for(const source of result.citations){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));row.append(sourceAction(source.document_id,source.chunk_id));card.append(row);}
   const answerActions=element("div","item-actions");
   answerActions.append(actionButton("Copy answer with citations",()=>copyGroundedAnswer(result,query)));
+  answerActions.append(actionButton("Download answer Markdown",()=>downloadGroundedAnswer(result,query)));
   card.append(answerActions);
   renderList($("#answer-results"),[card],"No grounded answer returned.",item=>item);
   $("#provider-consent").checked=false;

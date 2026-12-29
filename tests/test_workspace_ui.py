@@ -727,6 +727,10 @@ def test_grounded_answer_can_be_copied_with_source_references(tmp_path):
     ).read_text(encoding="utf-8")
 
     assert 'actionButton("Copy answer with citations",()=>copyGroundedAnswer(result,query))' in script
+    assert 'actionButton("Download answer Markdown",()=>downloadGroundedAnswer(result,query))' in script
+    assert "function groundedAnswerMarkdown(result,query)" in script
+    assert "function downloadGroundedAnswer(result,query)" in script
+    assert 'type:"text/markdown;charset=utf-8"' in script
     assert "async function copyGroundedAnswer(result,query)" in script
     assert '"# HUMANITY OS grounded answer"' in script
     assert '"Query: "+singleLine(query)' in script
@@ -737,8 +741,10 @@ def test_grounded_answer_can_be_copied_with_source_references(tmp_path):
     assert "markdownCell(source.filename)" in script
     assert "markdownCell(source.document_id)" in script
     assert "markdownCell(source.chunk_id)" in script
-    assert 'navigator.clipboard.writeText(lines.join("\\n"))' in script
+    assert "navigator.clipboard.writeText(groundedAnswerMarkdown(result,query))" in script
     assert "Grounded answer and source references copied." in script
     assert "Clipboard access is unavailable in this browser context." in script
     assert "async function verifyGroundedAnswerClipboard()" in browser_audit
     assert "await verifyGroundedAnswerClipboard();" in browser_audit
+    assert "Grounded answer download did not use a safe Markdown filename." in browser_audit
+    assert "Downloaded grounded answer omitted its answer or escaped source citations." in browser_audit
