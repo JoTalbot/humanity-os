@@ -174,3 +174,8 @@ Each generated grounded answer includes an explicit **Copy answer with citations
 ## Downloading grounded answers
 
 Each generated grounded answer offers **Download answer Markdown** alongside the copy action. The downloaded UTF-8 Markdown uses the same artifact builder as the clipboard action, preserving the submitted query, provider/model labels, answer text, and escaped source citation metadata. The filename is derived from a sanitized query slug. This is a client-side export: it makes no additional provider request and does not write answer content into workspace storage. The browser audit verifies the downloaded Blob's MIME type, filename, answer text, and escaped citation references.
+
+
+## Agent run history filters
+
+The Agents workspace can filter the latest 30 loaded run records by status and agent profile, and search the loaded metadata case-insensitively across profile, tool, status, start timestamp, run ID, and error code. Filters are client-side over the bounded response already fetched by the existing authenticated `GET /v1/agents/runs?limit=30` endpoint; changing a filter does not issue another API request or imply that older runs were searched. The count explicitly says how many loaded records match. Changing workspaces clears the in-memory run list and resets all filters before new workspace data is loaded. No raw tool arguments or results are exposed by the filter UI.
