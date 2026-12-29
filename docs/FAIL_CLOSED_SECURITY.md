@@ -846,3 +846,16 @@ This follow-up is anchored to current `main` HEAD `b58ac5a540f94655ef5889ee5bdf2
 The accepted scope remains unchanged: PR #3081's mixed session/bearer CSRF regression and the narrowly documented T4 controls are integrated, but broad resource read/list authorization, cross-resource traversal, portable import/authorship reconstruction, legacy knowledge export, encrypted backup/restore, and full owner/non-owner/anonymous/damaged-schema coverage remain outside accepted evidence. Preserve non-owner `/v1/*` denial, loopback-only networking, and disabled collaborator access.
 
 This post-merge documentation update did not run local tests, runtime probes, CI dispatch/reruns, or manual WCAG/keyboard/screen-reader/device checks. WCAG 2.2 AA remains the adopted target, not a manual conformance certification. T4 remains in progress; exact-main CI success is not a substitute for the remaining implementation, focused regressions, and independent review.
+
+
+## T4 security evidence snapshot — post-merge current main, 2026-12-29 07:25 UTC
+
+This snapshot is anchored to current `main` HEAD `42120c5159de5448da1b7b2e92bf7c7d2f017997`. The exact-SHA `quality` check run `162324012051` completed successfully on this exact commit at 07:21:54 UTC. This confirms the repository quality workflow for this tree; it does not establish acceptance of security paths that remain outside the narrow evidence below.
+
+The prior T268 documentation refresh was integrated by PR #3088 in merge commit `b58ac5a540f94655ef5889ee5bdf24e893f87d7f`. The current main advances beyond that merge through PR #3090, which is a SQLite WAL readiness serialization-failure test-only change. No new security control or expanded T4 acceptance is inferred from that unrelated change.
+
+The accepted security scope remains limited to the named controls already recorded above: mixed session/bearer CSRF protection, persisted reasoning-run authorship confirmation, and SQLite migration-marker storage-class validation, alongside the previously documented narrow write-path protections. Do not generalize these results to other Store adapters or operations.
+
+The T4 resource/operation matrix remains incomplete. Read/list authorization, cross-resource relationship traversal, portable import and authorship reconstruction, legacy knowledge export, encrypted backup/restore, and the full owner/non-owner/anonymous/damaged-schema combinations remain outside accepted evidence until separately implemented and validated on their exact final commits. Preserve non-owner `/v1/*` denial, loopback-only networking, and disabled collaborator access.
+
+This documentation-only refresh ran no local tests, runtime probes, CI dispatch/reruns, or manual WCAG/keyboard/screen-reader/device checks. The cited quality run belongs only to the exact main SHA above. WCAG 2.2 AA remains the adopted target, not a manual conformance certification. T4 remains in progress.
