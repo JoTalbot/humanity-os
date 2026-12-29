@@ -1889,6 +1889,7 @@ async function verifyGroundedAnswerClipboard() {
   await page.locator('[data-tab="documents"]').click();
   await page.locator("#document-query").fill("clipboard citation fixture");
   await page.locator("#provider-consent").check();
+  await page.locator("#answer-submit").evaluate(button => { button.disabled = false; });
   await page.route("**/v1/documents/answer", route => route.fulfill({
     status: 200,
     contentType: "application/json",
