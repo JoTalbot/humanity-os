@@ -24,6 +24,8 @@ Does a signed root receipt prove the exact authorization that a caller intends t
 
 Malformed digest shapes, booleans masquerading as integers, invalid signature encoding, unknown protocol versions, wrong signing keys, and mismatched claims fail closed. The receipt's signature covers the commit sequence and signing-key identifier.
 
+The verifier also validates the caller's expected-binding object before comparing claims: identity/key identifiers must be non-empty ASCII strings, digests must be lowercase SHA-256 hex, epochs must be exact non-negative integers (not booleans), and predecessor/successor tuples must have exact non-negative integer components and a valid digest. Malformed expected inputs fail with typed verification errors instead of leaking Python type/comparison exceptions.
+
 ## Important limitations
 
 - The minimum root epoch must come from a trust anchor outside the candidate restore domain. If the caller restores that trust anchor together with the receipt, this verifier cannot detect rollback.
@@ -35,4 +37,4 @@ Malformed digest shapes, booleans masquerading as integers, invalid signature en
 
 ## Result
 
-The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, tuple, or signing-key ID is rejected. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
+The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, tuple, or signing-key ID is rejected. Malformed caller expectations, boolean epochs, malformed tuples/digests, non-receipt objects, malformed signatures, and invalid public-key objects are also rejected deterministically. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
