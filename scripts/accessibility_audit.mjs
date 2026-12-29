@@ -1901,7 +1901,7 @@ async function verifyGroundedAnswerClipboard() {
       citations: [{
         citation_id: "cite|[1]",
         filename: "report|[final].pdf",
-        document_id: "doc\\nprivate",
+        document_id: "doc\nprivate",
         chunk_id: "chunk[2]",
         truncated: true,
         start_offset: 4,
