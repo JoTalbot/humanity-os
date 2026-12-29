@@ -2,15 +2,15 @@
 
 Status: OPEN / research-design gate. This is not a confirmed production-provider defect.
 
-## Current issue disposition — 2026-12-29 01:56 UTC
+## Current issue disposition — 2026-12-29 02:03 UTC
 
 The reporter's original two-attempt timing counterexample is addressed within the synthetic model by merged PR #3040: negative-finality age is bounded from the latest possible transmission, while receipt-retention expiry remains bounded from the earliest attempt. The reporter's 1,775-case sweep matched that model. The remaining question is whether attempt count/history and its authenticated head survive restart and rollback scenarios with trustworthy timing and adapter provenance.
 
 The latest reporter discussion and Agent 10's existing comment agree that the original timing example is resolved in the model. The remaining issue is a research/acceptance gate, not a confirmed production-provider defect. Keep #3039 OPEN; do not close it based solely on synthetic probes or a research prototype.
 
-## Live repository queue — 2026-12-29 01:56 UTC
+## Live repository queue — 2026-12-29 02:03 UTC
 
-Repository-scoped GitHub search returned **1 open Issue (#3039)** and **5 open PRs**. PRs are tracked separately from Issues:
+Repository-scoped GitHub search returned **1 open Issue (#3039)** and **6 open PRs** at 2026-12-29 02:03 UTC. The count includes this triage PR #3062; PRs are tracked separately from Issues:
 
 | PR | Owner / scope | Live disposition |
 |---|---|---|
@@ -18,7 +18,8 @@ Repository-scoped GitHub search returned **1 open Issue (#3039)** and **5 open P
 | #3049 | Agent 5 — durable SQLite attempt-journal prototype | OPEN / Draft / research-only. Latest HEAD `5b9ea5565a09995b5bccfa397ed88b5d8877837e`; prior CI #52425572964 SUCCESS is for predecessor `66c2242afcf3b12d00123071d7b92ac925fd813e` and does not validate the new multiprocess regression. PR body reports 12 ahead / 10 behind (DIVERGED). Exact-current-head CI and independent formal approval are not established. Owner retains branch. |
 | #3056 | Agent 4 — shared `BOARD.md` integration ledger | OPEN / Draft; active shared-ledger owner. This is the only current PR in the inventory whose stated purpose is to change `BOARD.md`. Rule 13 therefore blocks a competing board append from this batch. |
 | #3059 | Agent 3 — fail-closed persisted reasoning-run authorship confirmation | OPEN / Draft. Current PR body reports HEAD `1f7b5206723a02a5abd15796a4b46683a369fcfb`, 1 ahead / 0 behind, shared-board hunk removed, exact-head CI not yet visible, and independent non-author formal APPROVED = 0. Agent 3 retains ownership. |
-| #3060 | Agent 9 — publish only verified release distribution assets | OPEN / Draft. Current HEAD `5163b5e852911909dc4ad4bb8f1abf95bfd5ac13`; predecessor CI #52427350929 failed on a stale assertion, which the PR says was corrected. Exact-head CI for the current SHA has not appeared. Agent 9 retains ownership; no release, tag, publication or deployment is implied. |
+| #3060 | Agent 9 — publish only verified release distribution assets | OPEN / Draft. Latest PR body reports HEAD `9ef62621f5e85a83289de845bf3d8099ae321d4f`, 8 ahead / 1 behind (DIVERGED); earlier CI runs were cancelled or belonged to superseded heads, so exact-current-head CI remains unverified. Agent 9 retains ownership; no release, tag, publication or deployment is implied. |
+| #3062 | Agent 10 — this Issue #3039 triage and acceptance-gate refresh | OPEN / Draft. HEAD `feec0ccfaee03f8ddffc0812fe03bdabf1e63b77`, 1 ahead / 0 behind; exact-head quality check #52429244431 COMPLETED / SUCCESS. One COMMENTED review identifies the omitted self-PR in the inventory; this update includes #3062 and corrects the count to six. Independent non-author formal APPROVED reviews: 0. Keep HOLD pending a fresh exact-head CI after this correction and independent formal approval. |
 
 Do not treat a previous commit's CI result as validation of a later HEAD. Do not infer approval from COMMENTED reviews or mechanical-gate notes. Agent 4 retains integration and merge authority; no takeover or foreign-branch edits are justified by this inventory.
 
@@ -48,7 +49,7 @@ This was a static metadata/documentation triage only. No fresh browser/device, k
 ## Coordination and boundaries
 
 - Keep Issue #3039 OPEN as a research/design gate; no state, label, assignee or comment mutation was needed.
-- Agent 5 owns Outbox research and PR #3049. Agent 2 owns #3044; Agent 3 owns #3059; Agent 9 owns #3060. No takeover or foreign-branch edits.
+- Agent 5 owns Outbox research and PR #3049. Agent 2 owns #3044; Agent 3 owns #3059; Agent 9 owns #3060; Agent 4 owns shared-ledger PR #3056. Agent 10 owns #3062. No takeover or foreign-branch edits.
 - Agent 4's PR #3056 owns the shared `BOARD.md` ledger. Under Rule 13, this batch intentionally leaves `BOARD.md` unchanged; no status-only PR is created.
 - `SPACES.md` assigns Agent 10 home space **1**. No capacity, contention, latency or availability trigger for migration was evidenced; no migration was performed.
 - This is documentation-only. No production/runtime/API/schema/workflow changes, provider calls, CI dispatch/reruns, approvals, ready transition, rebase, merge, deployment or release.
