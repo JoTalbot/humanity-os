@@ -812,7 +812,8 @@ def test_agent_run_history_exports_only_filtered_loaded_metadata_as_safe_csv(tmp
 
     assert 'id="export-agent-runs"' in home
     assert "function getFilteredAgentRuns()" in script
-    assert "function csvAgentRunCell(value)" in script
+    assert r'''if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;''' in script
+    assert r'''const csv="\uFEFF"+rows.map(row=>row.map(csvAgentRunCell).join(",")).join("\r\n")+"\r\n";''' in script
     assert "function exportAgentRunsCsv()" in script
     assert 'const columns=["id","agent_id","tool_name","status","started_at","error_code"];' in script
     assert 'const filtered=getFilteredAgentRuns();' in script
