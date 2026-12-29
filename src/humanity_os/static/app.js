@@ -390,7 +390,7 @@ async function copySourcePassage(chunk,doc,locators){
 }
 async function copyGroundedAnswer(result,query){
  if(typeof result?.answer!=="string"||!result.answer.trim()){notify("No grounded answer is available to copy.",true);return;}
- const singleLine=value=>String(value??"Not recorded").replace(/[\\r\\n]+/g," ").trim()||"Not recorded";
+ const singleLine=value=>String(value??"Not recorded").replace(/[\r\n]+/g," ").trim()||"Not recorded";
  const citations=Array.isArray(result.citations)?result.citations:[];
  const lines=[
   "# HUMANITY OS grounded answer",
