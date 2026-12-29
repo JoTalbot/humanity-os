@@ -251,3 +251,18 @@ def test_manual_release_input_is_not_interpolated_into_shell_scripts() -> None:
                     f"{job_name} shell source must use the validated RELEASE_TAG"
                 )
 
+
+
+def test_publish_releases_only_the_exact_verified_asset_inventory() -> None:
+    """Do not upload arbitrary files that happen to be present in the artifact."""
+    steps = _steps("publish")
+    publish_index = _step_index(steps, "Publish GitHub release")
+    assert publish_index >= 0
+    run = steps[publish_index].get("run")
+    assert isinstance(run, str)
+    assert "len(wheels) != 1 or len(sdists) != 1" in run
+    assert "len(entries) != 3 or actual != expected" in run
+    assert "path.is_symlink() or not path.is_file()" in run
+    assert "assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)" in run
+    assert 'gh release create "$RELEASE_TAG" "${assets[@]}"' in run
+    assert 'gh release create "$RELEASE_TAG" dist/*' not in run
