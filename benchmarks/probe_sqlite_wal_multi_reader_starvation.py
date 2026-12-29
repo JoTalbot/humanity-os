@@ -80,16 +80,14 @@ def _publish_ready_file(ready: Path, payload: dict[str, Any]) -> None:
     """
     temporary: Path | None = None
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
+        descriptor, temporary_name = tempfile.mkstemp(
             dir=ready.parent,
             prefix=f".{ready.name}.",
             suffix=".tmp",
-            delete=False,
-        ) as staged:
-            temporary = Path(staged.name)
-            staged.write(json.dumps(payload))
+        )
+        temporary = Path(temporary_name)
+        os.close(descriptor)
+        temporary.write_text(json.dumps(payload), encoding="utf-8")
         os.replace(temporary, ready)
     finally:
         if temporary is not None:
