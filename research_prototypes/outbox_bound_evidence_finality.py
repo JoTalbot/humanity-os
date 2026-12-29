@@ -132,7 +132,11 @@ def verify_chain(records: tuple[TimedAttempt, ...], *, signing_key: bytes,
     for index, record in enumerate(records):
         if not isinstance(record, TimedAttempt):
             return Verification(False, "attempt_record_invalid")
-        if record.attempt_index != index or isinstance(record.attempt_index, bool):
+        try:
+            _duration("attempt_index", record.attempt_index)
+        except (TypeError, ValueError):
+            return Verification(False, "attempt_sequence_invalid")
+        if record.attempt_index != index:
             return Verification(False, "attempt_sequence_invalid")
         if (record.operation_id != expected_operation_id
                 or record.idempotency_key != expected_idempotency_key
