@@ -1930,9 +1930,27 @@ async function verifyGroundedAnswerClipboard() {
   ]) {
     if (!copied.includes(expected)) throw new Error("Copied grounded answer omitted or failed to escape citation metadata: " + expected);
   }
+  const copyCitationButton = page.getByRole("button", { name: "Copy citation" });
+  await copyCitationButton.waitFor({ state: "visible" });
+  await copyCitationButton.click();
+  await page.waitForFunction(() => window.__groundedClipboardWrites.length === 2);
+  const copiedCitation = await page.evaluate(() => window.__groundedClipboardWrites[1]);
+  for (const expected of [
+    "[cite|[1]] report [final].pdf",
+    "(document doc private, chunk chunk[2]",
+    "characters 4-42",
+    "excerpt truncated"
+  ]) {
+    if (!copiedCitation.includes(expected)) {
+      throw new Error("Copied individual citation omitted normalized source provenance: " + expected);
+    }
+  }
+  if (/[\\r\\n]/.test(copiedCitation)) {
+    throw new Error("Copied individual citation contains metadata-injected line breaks.");
+  }
   await copyButton.focus();
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__groundedClipboardWrites.length === 2);
+  await page.waitForFunction(() => window.__groundedClipboardWrites.length === 3);
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
