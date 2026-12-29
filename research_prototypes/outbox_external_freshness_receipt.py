@@ -68,8 +68,8 @@ class FreshnessReceipt:
         """Canonical bytes for the explicitly constrained receipt data model."""
         return json.dumps(
             self.signed_payload(), sort_keys=True, separators=(",", ":"),
-            ensure_ascii=True, allow_nan=False,
-        ).encode("ascii")
+            ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8")
 
 
 @dataclass(frozen=True)

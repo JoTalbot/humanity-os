@@ -236,3 +236,40 @@ def test_callable_but_invalid_public_key_is_rejected() -> None:
         verify_freshness_receipt(
             _signed_receipt(), public_key=BrokenVerifier(), expected=_expected()  # type: ignore[arg-type]
         )
+
+
+
+def test_ascii_string_escaping_is_stable_for_jcs_subset() -> None:
+    """Freeze JSON escaping for the verifier's restricted ASCII string domain."""
+    receipt = replace(_signed_receipt(), authority_id='authority-"\\\n\t\x00\x01')
+    assert (
+        b'"authority_id":"authority-\\"\\\\\\n\\t\\u0000\\u0001"'
+        in receipt.signing_bytes()
+    )
+
+def test_all_ascii_code_points_have_expected_json_escapes() -> None:
+    """Exercise every ASCII code point in the signed text domain."""
+    value = "".join(chr(codepoint) for codepoint in range(128))
+    receipt = replace(_signed_receipt(), authority_id="authority-" + value)
+    escapes = {
+        8: r"\b", 9: r"\t", 10: r"\n", 12: r"\f", 13: r"\r",
+        34: r'\"', 92: r"\\",
+    }
+    encoded = []
+    for codepoint in range(128):
+        if codepoint in escapes:
+            encoded.append(escapes[codepoint])
+        elif codepoint < 32:
+            encoded.append(f"\\u{codepoint:04x}")
+        else:
+            encoded.append(chr(codepoint))
+    expected = ('"authority_id":"authority-' + "".join(encoded) + '"').encode("ascii")
+    signing_bytes = receipt.signing_bytes()
+    assert expected in signing_bytes
+    assert all(byte < 128 for byte in signing_bytes)
+    signature = base64.b64encode(PRIVATE.sign(signing_bytes)).decode("ascii")
+    verify_freshness_receipt(
+        replace(receipt, signature=signature),
+        public_key=PUBLIC,
+        expected=replace(_expected(), authority_id="authority-" + value),
+    )
