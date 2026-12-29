@@ -2160,3 +2160,48 @@ def test_existing_owner_session_cannot_read_or_write_after_authorization_change(
     )
     assert denied_write.status_code == expected_status
     assert app.state.document_store.list() == before
+
+
+
+def test_existing_session_rechecks_role_downgrade_before_document_write(tmp_path):
+    database = tmp_path / "workspace-role-downgrade.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:role-downgrade-session"
+    _add_member(database, principal_id, "editor")
+    client, csrf = _session_client(app, principal_id)
+
+    created = client.post(
+        "/v1/documents",
+        json={
+            "filename": "before-role-downgrade.txt",
+            "content": "Existing editor content remains readable.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships
+               SET role = 'viewer'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    # The same browser session retains read access, but its old editor
+    # privileges must not survive the membership role change.
+    readable = client.get(f"/v1/documents/{document_id}")
+    assert readable.status_code == 200, readable.text
+
+    before = app.state.document_store.list()
+    denied_write = client.post(
+        "/v1/documents",
+        json={
+            "filename": "after-role-downgrade.txt",
+            "content": "A stale editor session must not create this.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_write.status_code == 403
+    assert app.state.document_store.list() == before
