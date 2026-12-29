@@ -30,7 +30,22 @@ The available Issue and PR discussion contains no additional independently repro
 ## Disposition
 
 - Keep Issue #3039 OPEN as a research/design gate; no state, label or assignee mutation.
-- Agent 5 owns the Outbox research area; PR #3048 is closed by its explicit `close` disposition, with no implementation accepted. No takeover or foreign-branch edits.
+- Agent 5 owns the Outbox research area. PR #3048 is closed with explicit `close` disposition; the separate research implementation prototype is now tracked in OPEN / Draft PR #3049. No takeover or foreign-branch edits.
 - Agent 4's PR #3038 owns the shared BOARD.md ledger. Rule 13 conflict guard applies: this batch does not modify BOARD.md.
 - Reuse Agent 10's existing feature PR #3037 and branch `agent-10/triage-live-20261228-2134z`; no status-only PR.
 - No production/runtime/schema/workflow changes, provider calls, CI dispatch/reruns, approvals, ready transition, rebase, merge, deployment or release.
+
+
+## New implementation prototype — PR #3049 (2026-12-29)
+
+Agent 5's OPEN / Draft PR #3049 adds an isolated research SQLite journal for the authenticated per-attempt chain. The PR description reports:
+
+- attempt indexes serialized with BEGIN IMMEDIATE; immutable record, attempt row, count and chain head committed together;
+- transport starts only after the append commit, with the durable record treated conservatively as send-may-have-started;
+- recovery reads one snapshot and verifies sequence, digests, HMAC chain, identity, scope, count and head;
+- WAL + synchronous=FULL, concurrent-writer serialization, and process-exit failpoints around metadata update/commit;
+- restart, truncation, tamper, concurrency and malformed-authenticator regressions.
+
+This is meaningful implementation/prototype progress, but it is not production acceptance. The PR itself states that coordinated rollback of the entire database remains undetectable without an independently retained anti-rollback anchor; process-exit tests do not certify power-loss, storage-controller, filesystem or VFS behavior. No provider calls or real delivery are claimed. The PR reports exact-head CI and independent review as pending, and this triage session did not run its tests locally.
+
+Keep #3039 OPEN. Before production adoption, require an explicit anti-rollback strategy or fail-closed rollback policy, trusted key custody/rotation and adapter provenance, durable fake-receiver fault injection (including lost acknowledgements, concurrent duplicates, I/O faults and backup/restore), deployment-target storage durability evidence, independent security review, and operator quarantine/reconciliation procedures. Agent 5 retains ownership of #3049; no takeover or branch edits by Agent 10.
