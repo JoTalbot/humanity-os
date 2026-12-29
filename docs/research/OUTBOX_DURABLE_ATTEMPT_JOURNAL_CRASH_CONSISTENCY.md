@@ -2,6 +2,10 @@
 
 Status: research-only architecture and acceptance plan. This document does not enable an Outbox, dispatcher, provider adapter, automatic replay, or exactly-once claim.
 
+Decision: close
+
+Rationale: the current product has no approved durable Outbox/provider side-effect contract to adopt, and this research explicitly recommends no production runtime or provider-dispatch change. The durable-store and crash-consistency work remains a future candidate only after an owner-approved side-effect contract and implementation scope exist. This note records the safety boundary; it does not authorize an implementation or merge as an adopted product change.
+
 ## Question and finding
 
 The synthetic attempt-evidence prototypes establish logical properties: immutable per-attempt timing bounds, authenticated ordered evidence, rejection of truncated history against an expected count/head, and fail-closed handling of ambiguous post-send recovery. They do not establish survival across process termination, OS crash, power loss, storage reordering, backup/restore, or key rotation.
