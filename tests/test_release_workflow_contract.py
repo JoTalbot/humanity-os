@@ -1,8 +1,6 @@
 """Protect the release workflow's validation and publication boundary."""
 
 from pathlib import Path
-import re
-
 import yaml
 
 ROOT = Path(__file__).parents[1]
