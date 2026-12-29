@@ -2,6 +2,8 @@
 
 Status: design recommendation / not implemented
 
+Decision: implement
+
 ## Problem
 
 The SQLite attempt journal atomically stores signed attempt rows, the attempt
