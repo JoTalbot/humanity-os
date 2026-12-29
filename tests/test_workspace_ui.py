@@ -855,3 +855,26 @@ def test_agent_run_history_exports_filtered_metadata_as_safe_json(tmp_path):
     assert "api(" not in export
     assert '$("#export-agent-runs-json").addEventListener("click",exportAgentRunsJson);' in script
     assert '$("#export-agent-runs-json").disabled=filtered.length===0;' in script
+
+
+
+def test_agent_run_date_filters_are_local_inclusive_and_resettable(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="agent-run-date-from" type="date"' in html
+    assert 'id="agent-run-date-to" type="date"' in html
+    filter_function = script.split("function getFilteredAgentRuns()", 1)[1].split("function csvAgentRunCell", 1)[0]
+    assert 'const dateFrom=$("#agent-run-date-from").value' in filter_function
+    assert 'const dateTo=$("#agent-run-date-to").value' in filter_function
+    assert 'if(dateFrom&&runDate<dateFrom)return false' in filter_function
+    assert 'if(dateTo&&runDate>dateTo)return false' in filter_function
+    assert 'if(!Number.isFinite(startedAt.getTime()))return false' in filter_function
+    assert '$("#agent-run-date-from").addEventListener("change",renderAgentRuns)' in script
+    assert '$("#agent-run-date-to").addEventListener("change",renderAgentRuns)' in script
+    assert '$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";' in script
+    assert 'api("/v1/agents/runs?limit=30")' in script
