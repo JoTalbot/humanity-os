@@ -220,6 +220,7 @@ jobs:
             test -f "$artifact"
             gh attestation verify "$artifact" \
               --repo "$GITHUB_REPOSITORY" \
+              --predicate-type "https://slsa.dev/provenance/v1" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
           done
       - name: Publish GitHub release
