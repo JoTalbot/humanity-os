@@ -164,3 +164,8 @@ Press `Ctrl+Shift+K` (or `⌘+Shift+K` on macOS) outside an editable field to op
 ## Grounded answer lifecycle
 
 A generated grounded answer belongs to the exact query, selected workspace, and authentication session that initiated it. Changing the document query, switching workspaces, or signing out clears the displayed answer and resets the provider-consent checkbox. A delayed answer response is discarded if any of those boundaries changed while the provider request was in flight. Provider consent is therefore per request and does not carry over to a different query or session.
+
+
+## Copying grounded answers with citations
+
+Each generated grounded answer includes an explicit **Copy answer with citations** action. The copied Markdown contains the submitted query, provider and model labels, the answer text, and every returned source citation with its document ID, chunk ID, and character range. The action does not make another provider request, change stored workspace data, or imply that citation provenance proves semantic entailment. Clipboard failures are announced without removing the on-screen answer.
