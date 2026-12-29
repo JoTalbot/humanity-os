@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from dataclasses import dataclass
 
 
@@ -45,6 +46,9 @@ class InMemoryMonotonicAnchor:
     def __init__(self) -> None:
         self._states: dict[str, AnchorState] = {}
         self._requests: dict[str, tuple[str, AnchorState]] = {}
+        # CAS includes request deduplication, tuple comparison, state update,
+        # and request-result persistence as one indivisible transition.
+        self._lock = threading.RLock()
 
     @staticmethod
     def _nonempty(name: str, value: str) -> None:
@@ -67,20 +71,22 @@ class InMemoryMonotonicAnchor:
             ("scope_fingerprint", scope_fingerprint),
         ):
             self._nonempty(name, value)
-        if operation_id in self._states:
-            raise AnchorConflict("operation_already_exists")
-        state = AnchorState(
-            operation_id, idempotency_key_fingerprint, scope_fingerprint,
-            0, 0, "",
-        )
-        self._states[operation_id] = state
-        return state
+        with self._lock:
+            if operation_id in self._states:
+                raise AnchorConflict("operation_already_exists")
+            state = AnchorState(
+                operation_id, idempotency_key_fingerprint, scope_fingerprint,
+                0, 0, "",
+            )
+            self._states[operation_id] = state
+            return state
 
     def read(self, operation_id: str) -> AnchorState:
-        try:
-            return self._states[operation_id]
-        except KeyError as exc:
-            raise AnchorConflict("operation_not_found") from exc
+        with self._lock:
+            try:
+                return self._states[operation_id]
+            except KeyError as exc:
+                raise AnchorConflict("operation_not_found") from exc
 
     def advance(
         self, *, operation_id: str, expected_generation: int,
@@ -113,30 +119,34 @@ class InMemoryMonotonicAnchor:
         fingerprint = hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("ascii")
         ).hexdigest()
-        prior_request = self._requests.get(request_id)
-        if prior_request is not None:
-            prior_fingerprint, prior_state = prior_request
-            if prior_fingerprint != fingerprint:
-                raise RequestIdConflict("request_id_payload_mismatch")
-            return AdvanceResult(prior_state, True)
 
-        current = self.read(operation_id)
-        if new_count != expected_count + 1:
-            raise AnchorConflict("attempt_count_must_advance_by_one")
-        if (
-            current.generation != expected_generation
-            or current.attempt_count != expected_count
-            or current.chain_head != expected_head
-        ):
-            raise AnchorConflict("compare_and_advance_conflict")
-        advanced = AnchorState(
-            current.operation_id,
-            current.idempotency_key_fingerprint,
-            current.scope_fingerprint,
-            current.generation + 1,
-            new_count,
-            new_head,
-        )
-        self._states[operation_id] = advanced
-        self._requests[request_id] = (fingerprint, advanced)
-        return AdvanceResult(advanced, False)
+        # The request lookup must be inside the same critical section as CAS:
+        # otherwise distinct request IDs can both commit from one stale tuple.
+        with self._lock:
+            prior_request = self._requests.get(request_id)
+            if prior_request is not None:
+                prior_fingerprint, prior_state = prior_request
+                if prior_fingerprint != fingerprint:
+                    raise RequestIdConflict("request_id_payload_mismatch")
+                return AdvanceResult(prior_state, True)
+
+            current = self.read(operation_id)
+            if new_count != expected_count + 1:
+                raise AnchorConflict("attempt_count_must_advance_by_one")
+            if (
+                current.generation != expected_generation
+                or current.attempt_count != expected_count
+                or current.chain_head != expected_head
+            ):
+                raise AnchorConflict("compare_and_advance_conflict")
+            advanced = AnchorState(
+                current.operation_id,
+                current.idempotency_key_fingerprint,
+                current.scope_fingerprint,
+                current.generation + 1,
+                new_count,
+                new_head,
+            )
+            self._states[operation_id] = advanced
+            self._requests[request_id] = (fingerprint, advanced)
+            return AdvanceResult(advanced, False)
