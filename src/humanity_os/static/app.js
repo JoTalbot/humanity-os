@@ -941,6 +941,7 @@ $("#agent-form").addEventListener("submit",async event=>{
  }catch(error){notify(error.message,true);}
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
+$("#export-agent-runs").addEventListener("click",exportAgentRunsCsv);
 $("#agent-run-query").addEventListener("input",renderAgentRuns);
 $("#agent-run-status-filter").addEventListener("change",renderAgentRuns);
 $("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);
