@@ -33,8 +33,6 @@ _EXPECTED_ROUTES = {
     ("/v1/memory/proposals/{proposal_id}", "GET"): "resources:read",
     ("/v1/memory/proposals/{proposal_id}/approve", "POST"): "memory:approve",
     ("/v1/memory/proposals/{proposal_id}/reject", "POST"): "memory:approve",
-    ("/v1/memory/proposals/{proposal_id}/archive", "POST"): "resources:update",
-    ("/v1/memory/proposals/{proposal_id}/restore", "POST"): "resources:update",
     ("/v1/memories", "GET"): "resources:read",
     ("/v1/memories/{memory_id}", "GET"): "resources:read",
     ("/v1/memories/{memory_id}/archive", "POST"): "resources:update",
