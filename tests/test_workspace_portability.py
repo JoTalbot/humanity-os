@@ -1322,9 +1322,11 @@ def test_workspace_export_rejects_coerced_migration_versions(
             (version_value, "resource_authorship_registry"),
         )
 
-    before = store.export_workspace
-    with pytest.raises(PermissionError, match="integer resource authorship migration versions"):
-        before()
+    with pytest.raises(
+        PermissionError,
+        match="integer resource authorship migration marker",
+    ):
+        store.export_workspace()
 
 
 def test_workspace_export_fails_closed_on_non_finite_migration_version(tmp_path):
