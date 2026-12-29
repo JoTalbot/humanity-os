@@ -211,3 +211,28 @@ def test_failed_first_staging_write_does_not_create_ready_file_or_leave_temp(
     assert len(staged_paths) == 1
     assert not staged_paths[0].exists()
     assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
+
+
+def test_serialization_failure_preserves_previous_ready_file_and_cleans_temp(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    previous_payload = {"pid": 1, "snapshot": "generation-1"}
+    ready.write_text(json.dumps(previous_payload), encoding="utf-8")
+    temporary_paths: list[Path] = []
+    real_mkstemp = probe.tempfile.mkstemp
+
+    def record_staging_file(*args, **kwargs):
+        descriptor, name = real_mkstemp(*args, **kwargs)
+        temporary_paths.append(Path(name))
+        return descriptor, name
+
+    monkeypatch.setattr(probe.tempfile, "mkstemp", record_staging_file)
+
+    with pytest.raises(TypeError, match="not JSON serializable"):
+        probe._publish_ready_file(ready, {"pid": 2, "snapshot": object()})
+
+    assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
+    assert len(temporary_paths) == 1
+    assert not temporary_paths[0].exists()
+    assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
