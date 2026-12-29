@@ -93,8 +93,17 @@ class SQLiteFakeReceiver:
         self, *, scope: str, idempotency_key: str, request: dict[str, object]
     ) -> ReceiverResult:
         """Apply once, or return the original result for an identical retry."""
-        if not scope or not idempotency_key:
-            raise ValueError("scope and idempotency_key must be non-empty")
+        for name, value in (
+            ("scope", scope),
+            ("idempotency_key", idempotency_key),
+        ):
+            if (
+                not isinstance(value, str)
+                or not value
+                or not value.strip()
+                or not value.isascii()
+            ):
+                raise ValueError(f"{name}_must_be_non_empty_ascii")
         canonical = _canonical_request(request)
         digest = hashlib.sha256(canonical.encode("ascii")).hexdigest()
         self._connection.execute("BEGIN IMMEDIATE")
@@ -115,7 +124,7 @@ class SQLiteFakeReceiver:
                 return ReceiverResult(effect_id, True)
 
             effect_id = hashlib.sha256(
-                f"{scope}\0{idempotency_key}\0{digest}".encode("utf-8")
+                f"{scope}\\0{idempotency_key}\\0{digest}".encode("utf-8")
             ).hexdigest()
             self._connection.execute(
                 """
