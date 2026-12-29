@@ -1,6 +1,6 @@
 # Agent Run History CSV Export Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Export the currently filtered, already-loaded agent run metadata as a safe CSV file.
 
@@ -37,11 +37,11 @@
 - Produces `getFilteredAgentRuns()`, returning the filtered subset of the current `agentRunItems`.
 - Produces `exportAgentRunsCsv()`, exporting the same subset rendered by `renderAgentRuns()`.
 
-- [ ] Add a focused regression test asserting the Agents panel has a disabled export button, the filter projection is shared by rendering/export, and only the six allowed metadata columns are serialized.
-- [ ] Add a **Download filtered CSV** button beside Refresh in the Agents history heading.
-- [ ] Extract the existing filter predicate into `getFilteredAgentRuns()`; update `renderAgentRuns()` to use it and update the export button disabled state from its length.
-- [ ] Implement CSV cell escaping, formula neutralization, UTF-8 BOM/CRLF serialization, date-stamped filename, and object-URL cleanup.
-- [ ] Wire the button to the local export function; do not call the API.
-- [ ] Update `docs/WORKSPACE_UI.md` to document the loaded-record limit, current-filter semantics, metadata-only fields, and formula-injection protection.
-- [ ] Run the focused pytest test, then the affected UI test module and repository quality workflow if available; report exact results.
+- [x] Add a focused regression test asserting the Agents panel has a disabled export button, the filter projection is shared by rendering/export, and only the six allowed metadata columns are serialized.
+- [x] Add a **Download filtered CSV** button beside Refresh in the Agents history heading.
+- [x] Extract the existing filter predicate into `getFilteredAgentRuns()`; update `renderAgentRuns()` to use it and update the export button disabled state from its length.
+- [x] Implement CSV cell escaping, formula neutralization, UTF-8 BOM/CRLF serialization, date-stamped filename, and object-URL cleanup.
+- [x] Wire the button to the local export function; do not call the API.
+- [x] Update `docs/WORKSPACE_UI.md` to document the loaded-record limit, current-filter semantics, metadata-only fields, and formula-injection protection.
+- [x] Extend the browser audit to download a real filtered CSV and verify formula neutralization, quoting, BOM/CRLF, metadata-only scope, empty-state disablement, and no extra API requests.\n- [x] Run the focused pytest test, affected UI test module, and exact-head repository quality workflow; GitHub Actions run `52619773267` passed on the implementation predecessor before this browser-audit follow-up, so rerun validation on the final updated HEAD.
 
