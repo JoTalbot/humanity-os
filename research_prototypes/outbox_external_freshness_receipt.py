@@ -165,8 +165,9 @@ def verify_freshness_receipt(
     """Verify signature and exact caller-supplied request/authority binding.
 
     The caller must resolve the public key from a trusted key-ID registry and
-    obtain the minimum root epoch outside the candidate restore domain. This
-    verifier cannot detect rollback of either trust anchor.
+    obtain minimum root-epoch and root-commit-sequence floors outside the
+    candidate restore domain. The verifier cannot detect rollback of either
+    trust anchor.
     """
     _validate_expected(expected)
     _validate_receipt(receipt)
