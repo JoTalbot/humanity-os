@@ -602,18 +602,48 @@ async function loadAgents(){
  await loadAgentTools();
  await loadAgentRuns();
 }
-function renderAgentRuns(){
+function getFilteredAgentRuns(){
  const status=$("#agent-run-status-filter").value;
  const profile=$("#agent-run-profile-filter").value;
  const query=$("#agent-run-query").value.trim().toLocaleLowerCase();
- const filtered=agentRunItems.filter(run=>{
+ return agentRunItems.filter(run=>{
   if(status!=="all"&&run.status!==status)return false;
   if(profile!=="all"&&run.agent_id!==profile)return false;
   if(query&&!([run.agent_id,run.tool_name,run.status,run.started_at,run.id,run.error_code||""].join(" ").toLocaleLowerCase().includes(query)))return false;
   return true;
  });
+}
+function csvAgentRunCell(value){
+ let text=String(value??"");
+ if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;
+ return '"'+text.replace(/"/g,'""')+'"';
+}
+function exportAgentRunsCsv(){
+ const items=getFilteredAgentRuns();
+ if(!items.length){notify("There are no loaded agent runs matching the current filters.",true);return;}
+ const columns=["id","agent_id","tool_name","status","started_at","error_code"];
+ const rows=[columns,...items.map(run=>columns.map(key=>run[key]))];
+ const csv="\uFEFF"+rows.map(row=>row.map(csvAgentRunCell).join(",")).join("\r\n")+"\r\n";
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download="humanity-os-agent-runs-"+new Date().toISOString().slice(0,10)+".csv";
+ link.hidden=true;
+ document.body.append(link);
+ link.click();
+ link.remove();
+ window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ notify("Downloaded "+items.length+" loaded agent run records as CSV.");
+}
+function renderAgentRuns(){
+ const filtered=getFilteredAgentRuns();
+ const status=$("#agent-run-status-filter").value;
+ const profile=$("#agent-run-profile-filter").value;
+ const query=$("#agent-run-query").value.trim().toLocaleLowerCase();
  const hasFilters=status!=="all"||profile!=="all"||query!=="";
  $("#agent-run-clear-filters").disabled=!hasFilters;
+ $("#export-agent-runs").disabled=filtered.length===0;
  $("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";
  const emptyMessage=agentRunItems.length===0?"No agent runs yet.":"No agent runs match these filters.";
  renderList($("#agent-runs"),filtered,emptyMessage,run=>
@@ -911,6 +941,7 @@ $("#agent-form").addEventListener("submit",async event=>{
  }catch(error){notify(error.message,true);}
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
+$("#export-agent-runs").addEventListener("click",exportAgentRunsCsv);
 $("#agent-run-query").addEventListener("input",renderAgentRuns);
 $("#agent-run-status-filter").addEventListener("change",renderAgentRuns);
 $("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);

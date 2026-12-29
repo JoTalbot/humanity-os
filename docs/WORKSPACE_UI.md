@@ -184,3 +184,8 @@ The Agents workspace can filter the latest 30 loaded run records by status and a
 ## Copying an individual grounded-answer citation
 
 Each source row in a generated grounded answer offers **Copy citation** alongside **Open source passage**. The copied plain-text reference includes the citation ID, filename, document ID, chunk ID, and character offsets, plus an excerpt-truncated marker when applicable. ASCII control characters and Unicode line separators in metadata are normalized to spaces so a filename or identifier cannot inject additional lines or control characters into the copied reference. Copying is local and read-only: it does not call an API or change source documents. Clipboard failures are announced without removing the answer or its source rows.
+
+
+## Exporting filtered agent run history
+
+The Agents history panel offers **Download filtered CSV** for the records currently shown after the search, status, and profile filters. Export is limited to the latest 30 run records already loaded for the selected workspace; it does not fetch older history or make another API request. The CSV contains only run ID, agent profile ID, tool name, status, start timestamp, and error code. Tool arguments, tool results, traces, session identifiers, and secrets are never included. The UTF-8 CSV includes a BOM, quotes every cell, escapes embedded quotes, uses CRLF rows, and prefixes spreadsheet-formula-leading values with an apostrophe. The action is disabled when no loaded records match the current filters. Changing workspaces or signing out clears the in-memory history, so cleared records cannot be exported.

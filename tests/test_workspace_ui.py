@@ -800,3 +800,31 @@ def test_grounded_answer_citations_can_be_copied_individually(tmp_path):
     assert "Source citation copied." in script
     assert "No source citation is available to copy." in script
     assert "Clipboard access is unavailable in this browser context." in script
+
+
+def test_agent_run_history_exports_only_filtered_loaded_metadata_as_safe_csv(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="export-agent-runs"' in home
+    assert 'id="export-agent-runs" class="button button-secondary" type="button" disabled' in home
+    assert "function getFilteredAgentRuns()" in script
+    assert r'''if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;''' in script
+    assert r'''const csv="\uFEFF"+rows.map(row=>row.map(csvAgentRunCell).join(",")).join("\r\n")+"\r\n";''' in script
+    assert "function csvAgentRunCell(value)" in script
+    assert "function exportAgentRunsCsv()" in script
+    assert 'const columns=["id","agent_id","tool_name","status","started_at","error_code"];' in script
+    assert 'const filtered=getFilteredAgentRuns();' in script
+    assert 'const filtered=getFilteredAgentRuns();' in script[script.index("function renderAgentRuns()") : script.index("async function loadAgentRuns()")]
+    assert 'rows.map(row=>row.map(csvAgentRunCell).join(","))' in script
+    assert 'new Blob([csv],{type:"text/csv;charset=utf-8"})' in script
+    assert 'link.download="humanity-os-agent-runs-"+new Date().toISOString().slice(0,10)+".csv";' in script
+    assert '$("#export-agent-runs").addEventListener("click",exportAgentRunsCsv);' in script
+    assert "arguments" not in script[script.index("function exportAgentRunsCsv()") : script.index("async function loadAgentRuns()")]
+    assert "result" not in script[script.index("function exportAgentRunsCsv()") : script.index("function renderAgentRuns()")]
+    assert "api(" not in script[script.index("function exportAgentRunsCsv()") : script.index("function renderAgentRuns()")]
+    assert '$("#export-agent-runs").disabled=filtered.length===0;' in script
