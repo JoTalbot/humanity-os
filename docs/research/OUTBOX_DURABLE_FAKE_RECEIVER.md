@@ -24,7 +24,7 @@ independent failure domain, distributed receiver, or production adapter.
 - Multiple independent SQLite connections racing on one key converge on one row.
 - Independent processes racing on one key converge on one row.
 - An abrupt receiver-process exit immediately after transaction commit, before the caller can observe the acknowledgement, is recovered by reopening and replaying the same key.
-- Scope and idempotency-key inputs must be non-empty ASCII text; invalid identities fail before a transaction/write.
+- Scope and idempotency-key inputs must be non-empty ASCII text without embedded NUL; invalid identities fail before a transaction/write.
 - The fixture uses WAL and synchronous=FULL; this is a test profile, not a
   certification of power-loss durability or any deployment filesystem.
 
