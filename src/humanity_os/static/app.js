@@ -390,7 +390,7 @@ async function copySourcePassage(chunk,doc,locators){
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
 }
 function groundedAnswerMarkdown(result,query){
- const singleLine=value=>String(value??"Not recorded").replace(/[\r\n]+/g," ").trim()||"Not recorded";
+ const singleLine=value=>String(value??"Not recorded").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g," ").trim()||"Not recorded";
  const markdownCell=value=>singleLine(value).replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/\[/g,"\\[").replace(/\]/g,"\\]");
  const citations=Array.isArray(result.citations)?result.citations:[];
  const lines=[
