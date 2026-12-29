@@ -772,3 +772,16 @@ This snapshot is anchored to current `main` HEAD `1b2eee9181bf44598fc86a5afab6ef
 - **Remaining boundary.** The full T4 resource/operation matrix remains incomplete. Do not infer complete adapter acceptance for reads/lists, cross-resource relationships, portable import/authorship reconstruction, legacy knowledge export, encrypted backup/restore, or all owner/non-owner/anonymous/damaged-schema combinations from these narrow write-path guards.
 
 This snapshot does not run tests, runtime probes, CI dispatch/reruns, or manual accessibility checks. The exact-main CI status above is not evidence for this documentation branch's eventual HEAD; its own pull-request run must complete on the exact final SHA. WCAG 2.2 AA remains the adopted design target, not a manual conformance certification. Preserve the non-owner `/v1/*` deny gate, loopback-only networking, and disabled collaborator access until every resource/operation family has current-main implementation, focused regressions, exact-head CI, and independent review.
+
+
+## T4 security evidence refresh — current-main handoff, 2026-12-29 05:23 UTC
+
+The latest board-level live integration snapshot available to this documentation batch records current `main` at `d0d9a2999b082acb5524e8bb2f4460ed925a8cbe` (R841). Its exact-main push quality workflow was still **IN_PROGRESS** at the time of that snapshot. This section records that SHA and status as a handoff reference only; it does not claim that this is still the live tip at review time or that CI subsequently passed. Re-fetch the branch tip and exact-SHA workflow before changing the status.
+
+The already-integrated narrow evidence remains:
+
+- **Persisted reasoning-run authorship — PR #3059:** integrated in `1b0f2450c87fe28cfa51ccb8b822c2306b1e387c`; only the derived reasoning-run write transaction is covered.
+- **SQLite migration-ledger storage class — PR #3063:** integrated in `a45a706a3dd6894524c548a97f1cbb5312dd1ae4`; the v5 marker requires SQLite INTEGER storage and the exact marker name. Exact-main quality run `52432830646` passed on that merge commit.
+- **Documentation evidence refresh — PR #3069:** the later 03:58 UTC security snapshot records this documentation refresh as integrated. PR #3066 was closed without merge, so its branch-only assertions are excluded.
+
+No predecessor-SHA CI result is transferable to the recorded `d0d9...` tip or to this documentation branch. The full T4 matrix remains incomplete: read/list operations, relationship traversal, import/authorship reconstruction, legacy export, encrypted backup/restore, and full owner/non-owner/anonymous/damaged-schema combinations remain outside accepted evidence unless independently implemented and validated. Preserve the non-owner `/v1/*` deny gate, loopback-only networking, and disabled collaborator access. This docs-only batch did not run tests, runtime probes, CI dispatch/reruns, or manual WCAG/keyboard/screen-reader/device checks. WCAG 2.2 AA remains the target, not a manual conformance certification.
