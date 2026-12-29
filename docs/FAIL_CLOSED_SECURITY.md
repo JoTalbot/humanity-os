@@ -796,3 +796,42 @@ This refresh is anchored to current `main` HEAD `5e62ec8f2c01e7c197e156fd4a335f7
 The accepted security boundary remains narrow: non-owner `/v1/*` access is denied before route execution, networking remains loopback-only, and collaborator access remains disabled. The full T4 matrix is still incomplete; the narrow write-path guards and CSRF regression do not establish acceptance for all reads/lists, relationship traversal, portable import/authorship reconstruction, legacy export, encrypted backup/restore, or every owner/non-owner/anonymous/damaged-schema combination. No evidence is transferred between SHAs.
 
 This documentation update did not run local tests, runtime probes, CI dispatch/reruns, or manual WCAG/keyboard/screen-reader/device checks. WCAG 2.2 AA remains the adopted target, not a manual conformance certification. Keep these fail-closed boundaries until the remaining resource/operation families have current-main implementation, focused regressions, exact-head CI, and independent review.
+
+
+## T4 security evidence snapshot — current main 2026-12-29 06:12 UTC
+
+This snapshot is anchored to current `main` HEAD
+`58677e0141e9ce783b438d08f22db67dc1c726cf`. The exact-main quality
+check run `52460810499` completed successfully on this exact SHA at
+06:04:43 UTC. This validates the integrated tree at this commit only; it
+does not complete the T4 resource/operation acceptance matrix or establish
+manual accessibility conformance.
+
+- **Mixed session + bearer CSRF — PR #3081:** the implementation was
+  integrated before this snapshot. State-changing requests with a valid
+  session cookie require a valid `X-CSRF-Token`, including when a valid
+  bearer token is also supplied. The session principal remains selected
+  for mixed-credential requests; bearer-only requests remain exempt from
+  cookie-session CSRF validation. The merged regression covers mixed
+  credentials without CSRF (403), mixed credentials with CSRF (200), and
+  bearer-only (200).
+- **Current-main T4 handoff — PR #3082 / T267:** merged in commit
+  `00a3196920fa0691ce194d6148762ab2ba9ba0ea`. Its stale R841 snapshot
+  was superseded by the subsequent current-main refresh.
+- **Mixed-credential evidence refresh — PR #3085:** merged as the current
+  main commit `58677e0141e9ce783b438d08f22db67dc1c726cf`. The PR added
+  documentation only. The exact-main quality run above validates this
+  integrated commit; no separate PR-head CI result is asserted.
+
+The full T4 matrix remains incomplete. In particular, broad resource
+read/list authorization, cross-resource relationship traversal, portable
+import and authorship reconstruction, legacy knowledge export, encrypted
+backup/restore, and complete owner/non-owner/anonymous/damaged-schema
+coverage remain outside accepted evidence unless separately implemented,
+reviewed, and validated on the exact final commit.
+
+Preserve the non-owner `/v1/*` deny gate, loopback-only networking, and
+disabled collaborator access. This documentation refresh did not run local
+tests, runtime probes, CI dispatch/reruns, or manual WCAG/keyboard/
+screen-reader/device checks. WCAG 2.2 AA remains the adopted target, not a
+manual conformance certification. T4 remains in progress.
