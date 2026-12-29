@@ -2033,3 +2033,108 @@ def test_private_knowledge_fails_closed_when_authorship_registry_is_missing(tmp_
         ).fetchone()
     assert row is not None
     assert KnowledgeRecord.model_validate_json(row[0]).content == private_record.content
+
+
+def test_existing_session_loses_workspace_access_after_membership_revocation(tmp_path):
+    database = tmp_path / "workspace-membership-revocation.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:revoked-session", "viewer")
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route("/test/revocation-context", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, "principal:revoked-session")
+
+    first = client.get("/test/revocation-context")
+    assert first.status_code == 200
+    assert first.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = 'revoked' "
+            "WHERE principal_id = ? AND workspace_id = ?",
+            ("principal:revoked-session", OWNER_WORKSPACE_ID),
+        )
+
+    denied = client.get("/test/revocation-context")
+    assert denied.status_code == 403
+    assert denied.json()["detail"] == "Principal has no active workspace membership"
+
+
+def test_existing_session_is_rejected_after_principal_suspension(tmp_path):
+    database = tmp_path / "workspace-principal-suspension.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:suspended-session", "viewer")
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route("/test/suspension-context", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, "principal:suspended-session")
+
+    first = client.get("/test/suspension-context")
+    assert first.status_code == 200
+    assert first.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            ("principal:suspended-session",),
+        )
+
+    denied = client.get("/test/suspension-context")
+    assert denied.status_code == 401
+    assert denied.json()["detail"] == "Authentication required"
+
+
+@pytest.mark.parametrize(
+    ("authorization_change", "expected_status"),
+    [("membership_revoked", 403), ("principal_suspended", 401)],
+)
+def test_existing_owner_session_cannot_read_or_write_after_authorization_change(
+    tmp_path, authorization_change, expected_status
+):
+    database = tmp_path / f"workspace-{authorization_change}.sqlite3"
+    app = create_app(str(database))
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    created = client.post(
+        "/v1/documents",
+        json={
+            "filename": "protected-before-revocation.txt",
+            "content": "Existing content must survive denied requests.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+    assert client.get(f"/v1/documents/{document_id}").status_code == 200
+    before = app.state.document_store.list()
+
+    with sqlite3.connect(database) as connection:
+        if authorization_change == "membership_revoked":
+            connection.execute(
+                "UPDATE workspace_memberships SET status = 'revoked' "
+                "WHERE principal_id = ? AND workspace_id = ?",
+                (OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID),
+            )
+        else:
+            connection.execute(
+                "UPDATE principals SET status = 'suspended' WHERE id = ?",
+                (OWNER_PRINCIPAL_ID,),
+            )
+
+    denied_read = client.get(f"/v1/documents/{document_id}")
+    assert denied_read.status_code == expected_status
+
+    denied_write = client.post(
+        "/v1/documents",
+        json={
+            "filename": "must-not-be-created.txt",
+            "content": "Denied writes must not reach the document store.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_write.status_code == expected_status
+    assert app.state.document_store.list() == before
