@@ -2086,3 +2086,55 @@ def test_existing_session_is_rejected_after_principal_suspension(tmp_path):
     denied = client.get("/test/suspension-context")
     assert denied.status_code == 401
     assert denied.json()["detail"] == "Authentication required"
+
+
+@pytest.mark.parametrize(
+    ("authorization_change", "expected_status"),
+    [("membership_revoked", 403), ("principal_suspended", 401)],
+)
+def test_existing_owner_session_cannot_read_or_write_after_authorization_change(
+    tmp_path, authorization_change, expected_status
+):
+    database = tmp_path / f"workspace-{authorization_change}.sqlite3"
+    app = create_app(str(database))
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    created = client.post(
+        "/v1/documents",
+        json={
+            "filename": "protected-before-revocation.txt",
+            "content": "Existing content must survive denied requests.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+    assert client.get(f"/v1/documents/{document_id}").status_code == 200
+    before = app.state.document_store.list()
+
+    with sqlite3.connect(database) as connection:
+        if authorization_change == "membership_revoked":
+            connection.execute(
+                "UPDATE workspace_memberships SET status = 'revoked' "
+                "WHERE principal_id = ? AND workspace_id = ?",
+                (OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID),
+            )
+        else:
+            connection.execute(
+                "UPDATE principals SET status = 'suspended' WHERE id = ?",
+                (OWNER_PRINCIPAL_ID,),
+            )
+
+    denied_read = client.get(f"/v1/documents/{document_id}")
+    assert denied_read.status_code == expected_status
+
+    denied_write = client.post(
+        "/v1/documents",
+        json={
+            "filename": "must-not-be-created.txt",
+            "content": "Denied writes must not reach the document store.",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_write.status_code == expected_status
+    assert app.state.document_store.list() == before
