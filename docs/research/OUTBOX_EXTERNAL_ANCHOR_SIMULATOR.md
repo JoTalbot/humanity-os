@@ -3,6 +3,7 @@
 Decision: implement
 
 ## Scope
+
 This module is a deterministic, in-memory state-machine model for the CAS and
 idempotent-request rules in
 `OUTBOX_EXTERNAL_ANTI_ROLLBACK_ANCHOR.md`. It is not a durable anchor, trust
