@@ -190,6 +190,7 @@ def test_failed_first_atomic_publish_does_not_expose_ready_file_or_leave_temp(
     assert not temporary_paths[0].exists()
     assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
 
+
 def test_failed_first_staging_write_does_not_create_ready_file_or_leave_temp(
     tmp_path: Path, monkeypatch,
 ) -> None:
