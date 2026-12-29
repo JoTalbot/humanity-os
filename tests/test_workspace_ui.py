@@ -492,10 +492,11 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert "overviewDocumentsLoadGeneration" in script
     assert "overviewAgentRunsLoadGeneration" in script
     assert 'renderList($("#overview-documents"),items.slice(0,4),"No documents yet."' in script
-    assert 'renderList($("#overview-agent-runs"),items.slice(0,4),"No agent runs yet."' in script
+    assert 'renderList($("#overview-agent-runs"),agentRunItems.slice(0,4),"No agent runs yet."' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
     assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
-    assert 'workspaceSelectionEpoch+=1;invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
+    assert "workspaceSelectionEpoch+=1;agentRunItems=[];" in script
+    assert 'invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
 
 
@@ -748,3 +749,27 @@ def test_grounded_answer_can_be_copied_with_source_references(tmp_path):
     assert "await verifyGroundedAnswerClipboard();" in browser_audit
     assert "Grounded answer download did not use a safe Markdown filename." in browser_audit
     assert "Downloaded grounded answer omitted its answer or escaped source citations." in browser_audit
+
+
+
+def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/")
+    script = client.get("/static/app.js").text
+
+    assert 'id="agent-run-query"' in home.text
+    assert 'id="agent-run-status-filter"' in home.text
+    assert 'id="agent-run-profile-filter"' in home.text
+    assert 'id="agent-run-count"' in home.text
+    assert "let agentRunItems=[];" in script
+    assert "function renderAgentRuns()" in script
+    assert "agentRunItems.filter" in script
+    assert 'params.set("cursor"' not in script[script.index("async function loadAgentRuns") : script.index("let proposalCursorStack")]
+    assert '$("#agent-run-query").addEventListener("input",renderAgentRuns);' in script
+    assert '$("#agent-run-status-filter").addEventListener("change",renderAgentRuns);' in script
+    assert '$("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);' in script
+    assert '$("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";' in script
+    assert 'workspaceSelectionEpoch+=1;agentRunItems=[];' in script

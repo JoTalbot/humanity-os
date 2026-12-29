@@ -2092,6 +2092,37 @@ async function verifyBinaryDocumentUpload() {
   console.log("Browser PDF/DOCX upload regression passed: exact bytes, MIME type, filename, PDF-only OCR consent, and refresh failure.");
 }
 
+
+async function verifyAgentRunFilters() {
+  let requests = 0;
+  const fixtures = [
+    { id: "run-filter-101", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T10:00:00Z", error_code: null },
+    { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-29T10:01:00Z", error_code: "provider_timeout" },
+    { id: "run-filter-103", agent_id: "researcher", tool_name: "documents.search", status: "interrupted", started_at: "2026-12-29T10:02:00Z", error_code: "interrupted" }
+  ];
+  await page.route("**/v1/agents/runs?limit=30", async route => {
+    requests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
+  });
+  await page.locator('[data-tab="agents"]').click();
+  await page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true }).waitFor();
+  const status = page.locator("#agent-run-status-filter");
+  const profile = page.locator("#agent-run-profile-filter");
+  const query = page.locator("#agent-run-query");
+  await status.selectOption("failed");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("curator · memory.propose", { exact: true }).count() !== 1) throw new Error("Status filter did not isolate failed run.");
+  await status.selectOption("all");
+  await profile.selectOption("researcher");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 2 of 3 loaded runs (latest 30).");
+  await profile.selectOption("all");
+  await query.fill("PROVIDER_TIMEOUT");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  if (requests !== 1) throw new Error("Changing agent-run filters triggered additional API requests.");
+  await page.unroute("**/v1/agents/runs?limit=30");
+  console.log("Browser agent-run filter regression passed: status, profile, case-insensitive metadata search, bounded loaded-record count, and no extra API requests.");
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
@@ -2116,6 +2147,7 @@ try {
   await verifyDocumentAnswerInvalidation();
   await verifyGroundedAnswerClipboard();
   await verifyDocumentSourceWorkspaceInvalidation();
+  await verifyAgentRunFilters();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
   await audit("notes");
