@@ -2117,7 +2117,19 @@ async function verifyAgentRunFilters() {
   const fixtures = [
     { id: "run-filter-101", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T10:00:00Z", error_code: null },
     { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-29T10:01:00Z", error_code: "provider_timeout" },
-    { id: "run-filter-103", agent_id: "researcher", tool_name: "documents.search", status: "interrupted", started_at: "2026-12-29T10:02:00Z", error_code: "interrupted" }
+    { id: "run-filter-103", agent_id: "researcher", tool_name: "documents.search", status: "interrupted", started_at: "2026-12-29T10:02:00Z", error_code: "interrupted" },
+    {
+      id: '=HYPERLINK("https://example.invalid","open")',
+      agent_id: "researcher",
+      tool_name: 'tools,"export"\nprobe',
+      status: "completed",
+      started_at: "2026-12-29T10:03:00Z",
+      error_code: "+SUM(1,1)",
+      arguments: "private-arguments-must-not-export",
+      result: "private-result-must-not-export",
+      trace: "private-trace-must-not-export",
+      session_id: "private-session-must-not-export"
+    }
   ];
   await page.route("**/v1/agents/runs?limit=30", async route => {
     requests += 1;
@@ -2128,22 +2140,43 @@ async function verifyAgentRunFilters() {
   const status = page.locator("#agent-run-status-filter");
   const profile = page.locator("#agent-run-profile-filter");
   const query = page.locator("#agent-run-query");
+  const exportButton = page.locator("#export-agent-runs");
   await status.selectOption("failed");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 4 loaded runs (latest 30).");
   if (await page.locator("#agent-runs").getByText("curator · memory.propose", { exact: true }).count() !== 1) throw new Error("Status filter did not isolate failed run.");
   await status.selectOption("all");
   await profile.selectOption("researcher");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 2 of 3 loaded runs (latest 30).");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 3 of 4 loaded runs (latest 30).");
   await profile.selectOption("all");
   await query.fill("PROVIDER_TIMEOUT");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 4 loaded runs (latest 30).");
   await page.locator("#agent-run-clear-filters").click();
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 3 of 3 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 4 of 4 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all");
   if (await page.locator("#agent-run-clear-filters").isEnabled()) throw new Error("Clear filters stayed enabled after reset.");
-  if (requests !== 1) throw new Error("Changing or clearing agent-run filters triggered additional API requests.");
+
+  await profile.selectOption("researcher");
+  const downloadPromise = page.waitForEvent("download");
+  await exportButton.click();
+  const download = await downloadPromise;
+  const csv = await readFile(await download.path(), "utf8");
+  if (!csv.startsWith("\uFEFF\"id\",\"agent_id\",\"tool_name\",\"status\",\"started_at\",\"error_code\"\r\n")) throw new Error("Agent-run CSV omitted its UTF-8 BOM or fixed metadata header.");
+  if (!csv.includes("\"'=HYPERLINK(\"\"https://example.invalid\"\",\"\"open\"\")\"")) throw new Error("Agent-run CSV did not neutralize a spreadsheet formula in the run ID.");
+  if (!csv.includes("\"tools,\"\"export\"\"\nprobe\"")) throw new Error("Agent-run CSV did not quote a field containing a comma, quote, and newline.");
+  if (!csv.includes("\"'+SUM(1,1)\"")) throw new Error("Agent-run CSV did not neutralize a spreadsheet formula in the error code.");
+  for (const secret of ["private-arguments-must-not-export", "private-result-must-not-export", "private-trace-must-not-export", "private-session-must-not-export", "run-filter-102", "run-filter-103"]) {
+    if (csv.includes(secret)) throw new Error("Agent-run CSV included data outside the current filtered metadata projection.");
+  }
+  if (!csv.endsWith("\r\n")) throw new Error("Agent-run CSV did not terminate rows with CRLF.");
+  if (requests !== 1) throw new Error("Exporting or changing agent-run filters triggered additional API requests.");
+
+  await query.fill("no-matching-agent-run");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 0 of 4 loaded runs (latest 30).");
+  if (await exportButton.isEnabled()) throw new Error("Agent-run CSV export stayed enabled when no loaded records matched.");
+  if (requests !== 1) throw new Error("Empty-result export state triggered an additional API request.");
   await page.unroute("**/v1/agents/runs?limit=30");
-  console.log("Browser agent-run filter regression passed: status, profile, case-insensitive metadata search, bounded loaded-record count, and no extra API requests.");
+  console.log("Browser agent-run CSV regression passed: visible-filter projection, formula neutralization, CSV quoting/BOM/CRLF, metadata-only scope, disabled empty state, and no extra API requests.");
 }
+
 
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
