@@ -221,6 +221,42 @@ def _session_client(app, principal_id):
     return client, csrf
 
 
+def test_mixed_session_and_bearer_credentials_still_require_csrf(tmp_path):
+    database = tmp_path / "mixed-auth-csrf.sqlite3"
+    bearer_token = "b" * 32
+    app = create_app(str(database), api_token=bearer_token)
+
+    async def csrf_probe():
+        return {"ok": True}
+
+    app.add_api_route("/test/csrf-probe", csrf_probe, methods=["POST"])
+    session_client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    denied = session_client.post(
+        "/test/csrf-probe",
+        headers={"Authorization": f"Bearer {bearer_token}"},
+    )
+    assert denied.status_code == 403
+    assert denied.json()["detail"] == "Valid X-CSRF-Token header required"
+
+    allowed = session_client.post(
+        "/test/csrf-probe",
+        headers={
+            "Authorization": f"Bearer {bearer_token}",
+            "X-CSRF-Token": csrf,
+        },
+    )
+    assert allowed.status_code == 200
+    assert allowed.json() == {"ok": True}
+
+    bearer_only = TestClient(app, client=("127.0.0.1", 50001))
+    bearer_allowed = bearer_only.post(
+        "/test/csrf-probe",
+        headers={"Authorization": f"Bearer {bearer_token}"},
+    )
+    assert bearer_allowed.status_code == 200
+
+
 def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete(tmp_path):
     database = tmp_path / "api-capabilities.sqlite3"
     app = create_app(str(database))
