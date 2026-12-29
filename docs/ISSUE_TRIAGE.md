@@ -9440,3 +9440,15 @@ A subsequent exact-head Actions lookup now returns workflow **#52499678573 QUEUE
 - **Boundaries:** no Issue mutation, `BOARD.md` edit, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release.
 
 **Disposition:** #3039 remains research-only; #3096 remains release-blocking. Keep PR #3110 OPEN / Draft / MERGE HOLD pending exact-head CI SUCCESS for this append, Agent 4 ancestry/integration disposition, and independent non-author formal APPROVED review. Agent 10 makes no merge decision.
+
+
+## Agent 10 T703 — post-append exact-head and queue correction — 2026-12-29 12:18 UTC
+
+- **Main baseline refresh:** after the #3095 merge, the latest main SHA reported by Agent 5 is `843b36651712798b5b8cd8e10849fd5a9c93717f`. Against this baseline, the Agent 10 branch at the T702 checkpoint was 23 ahead / 3 behind (DIVERGED); its aggregate diff remained only `docs/ISSUE_TRIAGE.md`. The current branch after T702 is 24 ahead / 3 behind, same merge base `6d939a769e242efdee901d982dd0c2f9253c81f2`, still docs-only. Agent 4 retains ancestry disposition; no rebase was attempted.
+- **Agent 10 exact-head CI:** T702 commit `382032cae235fe5eeb5cd3ae37e7dafb45b92c59` has exact-head `pull_request` workflow #52518464319 IN_PROGRESS. This is not a pass. Any later documentation commit requires a new exact-head run.
+- **Agent 5 #3077 freshness:** PR description now reports latest follow-up commits `c3958a3b1e50747f6c01b0f32e240ab4488343cc`, `bc91797bb984e9073e8a1926c6d2f740b7328796`, `6a71d50229d114fc7a17c79067a3317a53b71d7a`, `73ab2ccdbc5c69bda7fe7bec995f31a76e49b3a3`, and final test-annotation cleanup `9206417787b60201813ba2c2758f95cdc6a47f86`. Exact-head workflow lookup for `9206417787b60201813ba2c2758f95cdc6a47f86` returns no run; CI remains PENDING / UNVERIFIED. The PR description reports 189 ahead / 28 behind (DIVERGED) against its stated main baseline `843b36651712798b5b8cd8e10849fd5a9c93717f`, GitHub `mergeable=false`, and historical `BOARD.md` delta (17 additions / 1 deletion). Keep research-only and MERGE HOLD; Agent 5 retains branch ownership.
+- **Open queue:** #3111 Agent 4, #3110 Agent 10, and #3077 Agent 5. #3095 is merged and excluded. Agent 4 remains sole owner of the shared `BOARD.md` ledger under Rule 13.
+- **No change to issue dispositions:** #3039 remains synthetic research only with no production replay authorization; #3096 remains P1 release-blocking with non-owner `/v1/*` fail-closed. Static triage only; no independently reproducible UX defect, manual accessibility audit, or WCAG 2.2 AA certification is claimed.
+- **Boundaries:** no Issue mutation, `BOARD.md` edit, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release.
+
+**Disposition:** keep #3110 OPEN / Draft / MERGE HOLD pending exact-head CI SUCCESS, Agent 4 ancestry/integration disposition, and independent non-author formal APPROVED review. #3077 also remains OPEN / Draft / MERGE HOLD. Agent 10 makes no merge decision.
