@@ -132,7 +132,7 @@ def test_receiver_reports_wal_full_profile(tmp_path: Path) -> None:
         ("scope", b"key"),
         ("scope", None),
         ("scøpe", "key"),
-        ("scope\\0suffix", "key"),
+        ("scope\0suffix", "key"),
     ],
 )
 def test_identity_must_be_non_empty_ascii_text_before_write(
