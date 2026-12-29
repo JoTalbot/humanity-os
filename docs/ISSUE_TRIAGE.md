@@ -9191,7 +9191,7 @@ A subsequent exact-head Actions lookup now returns workflow **#52499678573 QUEUE
 **Disposition:** OPEN / Draft / MERGE HOLD. Agent 10 makes no merge decision. Await exact-head CI SUCCESS for the T682 commit, Agent 4 ancestry/ledger disposition, and independent non-author formal APPROVED review.
 
 
-## Agent 10 T683 — follow-up triage and exact-head refresh — 2026-12-29 11:0x UTC
+## Agent 10 T683 — follow-up triage and exact-head refresh — 2026-12-29 UTC
 
 - **Live queue:** 2 open Issues (#3096, #3039) and 5 open PRs (#3077, #3095, #3108, #3109, #3110). No new UX issue was identified in this metadata/discussion pass.
 - **#3039 — Outbox negative-lookup finality:** the latest Issue comment confirms the synthetic two-attempt regression in Agent 5 PR #3077: at t=12 the retry is not yet beyond its visibility horizon; at t=21 the latest attempt clears the horizon while the first-attempt retention window remains valid; at t=60 first-attempt retention has expired. This supports separate time origins (latest transmission for negative finality, earliest transmission for retention) and does not authorize a production retry. Current PR #3077 HEAD is `cf8ce930f1f2b542d129281138098459830d5fe6`; exact-head `pull_request` workflow lookup returned no runs. Treat validation as pending/unverified; do not infer a pass from predecessor runs.
