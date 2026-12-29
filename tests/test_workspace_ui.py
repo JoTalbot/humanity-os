@@ -679,6 +679,8 @@ def test_document_search_and_context_ignore_stale_workspace_responses(tmp_path):
 
 
 def test_documents_search_shortcut_opens_documents_and_respects_editable_context(tmp_path):
+    from pathlib import Path
+
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
