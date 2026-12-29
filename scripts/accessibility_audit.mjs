@@ -2116,7 +2116,7 @@ async function verifyAgentRunFilters() {
   let requests = 0;
   const fixtures = [
     { id: "run-filter-101", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T10:00:00Z", error_code: null },
-    { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-29T10:01:00Z", error_code: "provider_timeout" },
+    { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-29T10:01:00Z", error_code: "provider_timeout", arguments: { secret: "PRIVATE_ARGUMENT_SENTINEL" }, result: "PRIVATE_RESULT_SENTINEL", trace: "PRIVATE_TRACE_SENTINEL", session_id: "PRIVATE_SESSION_SENTINEL" },
     { id: "run-filter-103", agent_id: "researcher", tool_name: "documents.search", status: "interrupted", started_at: "2026-12-29T10:02:00Z", error_code: "interrupted" }
   ];
   await page.route("**/v1/agents/runs?limit=30", async route => {
@@ -2137,12 +2137,27 @@ async function verifyAgentRunFilters() {
   await profile.selectOption("all");
   await query.fill("PROVIDER_TIMEOUT");
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  const jsonDownloadPromise = page.waitForEvent("download");
+  await page.locator("#export-agent-runs-json").click();
+  const jsonDownload = await jsonDownloadPromise;
+  if (jsonDownload.suggestedFilename() !== "humanity-os-agent-runs-2026-12-29.json") throw new Error("Agent-run JSON export used an unexpected filename.");
+  const jsonStream = await jsonDownload.createReadStream();
+  const jsonChunks = [];
+  for await (const chunk of jsonStream) jsonChunks.push(chunk);
+  const exportedRuns = JSON.parse(Buffer.concat(jsonChunks).toString("utf8"));
+  if (exportedRuns.length !== 1 || exportedRuns[0].id !== "run-filter-102") throw new Error("Agent-run JSON export did not apply the active metadata filters.");
+  const expectedKeys = ["id", "agent_id", "tool_name", "status", "started_at", "error_code"];
+  if (JSON.stringify(Object.keys(exportedRuns[0])) !== JSON.stringify(expectedKeys)) throw new Error("Agent-run JSON export included unexpected fields or changed the metadata allowlist.");
+  const exportedText = JSON.stringify(exportedRuns);
+  for (const secret of ["PRIVATE_ARGUMENT_SENTINEL", "PRIVATE_RESULT_SENTINEL", "PRIVATE_TRACE_SENTINEL", "PRIVATE_SESSION_SENTINEL"]) {
+    if (exportedText.includes(secret)) throw new Error("Agent-run JSON export leaked private runtime payload metadata: " + secret);
+  }
   await page.locator("#agent-run-clear-filters").click();
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 3 of 3 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all");
   if (await page.locator("#agent-run-clear-filters").isEnabled()) throw new Error("Clear filters stayed enabled after reset.");
   if (requests !== 1) throw new Error("Changing or clearing agent-run filters triggered additional API requests.");
   await page.unroute("**/v1/agents/runs?limit=30");
-  console.log("Browser agent-run filter regression passed: status, profile, case-insensitive metadata search, bounded loaded-record count, and no extra API requests.");
+  console.log("Browser agent-run regression passed: filters, bounded CSV/JSON export, metadata allowlist, private-payload exclusion, and no extra API requests.");
 }
 
 try {
