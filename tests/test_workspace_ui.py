@@ -828,3 +828,30 @@ def test_agent_run_history_exports_only_filtered_loaded_metadata_as_safe_csv(tmp
     assert "result" not in script[script.index("function exportAgentRunsCsv()") : script.index("function renderAgentRuns()")]
     assert "api(" not in script[script.index("function exportAgentRunsCsv()") : script.index("function renderAgentRuns()")]
     assert '$("#export-agent-runs").disabled=filtered.length===0;' in script
+
+
+def test_agent_run_history_exports_filtered_metadata_as_safe_json(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="export-agent-runs-json"' in home
+    assert 'id="export-agent-runs-json" class="button button-secondary" type="button" disabled' in home
+    assert "function exportAgentRunsJson()" in script
+    export = script[script.index("function exportAgentRunsJson()") : script.index("function renderAgentRuns()")]
+    assert 'const columns=["id","agent_id","tool_name","status","started_at","error_code"];' in export
+    assert "getFilteredAgentRuns()" in export
+    assert "Object.fromEntries(columns.map(key=>[key,run[key]??null]))" in export
+    assert 'JSON.stringify(records,null,2)' in export
+    assert 'new Blob([json],{type:"application/json;charset=utf-8"})' in export
+    assert 'link.download="humanity-os-agent-runs-"+new Date().toISOString().slice(0,10)+".json";' in export
+    assert "arguments" not in export
+    assert "result" not in export
+    assert "trace" not in export
+    assert "session" not in export
+    assert "api(" not in export
+    assert '$("#export-agent-runs-json").addEventListener("click",exportAgentRunsJson);' in script
+    assert '$("#export-agent-runs-json").disabled=filtered.length===0;' in script
