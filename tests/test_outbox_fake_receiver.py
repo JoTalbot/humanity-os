@@ -89,7 +89,7 @@ def test_concurrent_duplicate_requests_commit_one_effect(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize(
-    "request",
+    "request_value",
     [
         {1: "numeric key"},
         {"nested": {False: "boolean key"}},
@@ -99,14 +99,14 @@ def test_concurrent_duplicate_requests_commit_one_effect(tmp_path: Path) -> None
     ],
 )
 def test_noncanonical_json_requests_are_rejected_before_write(
-    tmp_path: Path, request: dict[object, object]
+    tmp_path: Path, request_value: dict[object, object]
 ) -> None:
     with SQLiteFakeReceiver(tmp_path / "invalid.sqlite") as receiver:
         with pytest.raises((TypeError, ValueError)):
             receiver.apply(
                 scope="payments:create",
                 idempotency_key="invalid-request",
-                request=request,  # type: ignore[arg-type]
+                request=request_value,  # type: ignore[arg-type]
             )
         assert receiver.effect_count() == 0
 
