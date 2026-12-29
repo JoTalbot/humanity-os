@@ -340,6 +340,7 @@ async function verifyDocumentsSearchShortcut() {
     if (!(await overview.isVisible())) {
       throw new Error(`${label} navigation must start from the Overview tab.`);
     }
+    await page.locator('[data-tab="overview"]').focus();
     await search.evaluate(element => { element.value = "select this document query"; });
     await page.keyboard.press(shortcut);
     const selection = await search.evaluate(element => ({
