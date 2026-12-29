@@ -246,3 +246,23 @@ def test_ascii_string_escaping_is_stable_for_jcs_subset() -> None:
         b'"authority_id":"authority-\\"\\\\\\n\\t\\u0000\\u0001"'
         in receipt.signing_bytes()
     )
+
+def test_all_ascii_code_points_have_expected_json_escapes() -> None:
+    """Exercise every ASCII code point in the signed text domain."""
+    value = "".join(chr(codepoint) for codepoint in range(128))
+    receipt = replace(_signed_receipt(), authority_id="authority-" + value)
+    escapes = {
+        8: r"\\b", 9: r"\\t", 10: r"\\n", 12: r"\\f", 13: r"\\r",
+        34: r'\\"', 92: r"\\\\",
+    }
+    encoded = []
+    for codepoint in range(128):
+        if codepoint in escapes:
+            encoded.append(escapes[codepoint])
+        elif codepoint < 32:
+            encoded.append(f"\\\\u{codepoint:04x}")
+        else:
+            encoded.append(chr(codepoint))
+    expected = ('"authority_id":"authority-' + "".join(encoded) + '"').encode("ascii")
+    assert expected in receipt.signing_bytes()
+    assert all(byte < 128 for byte in receipt.signing_bytes())
