@@ -789,6 +789,9 @@ def test_grounded_answer_citations_can_be_copied_individually(tmp_path):
     )
     script = client.get("/static/app.js").text
 
+    answer_handler = script[script.index('$("#answer-form").addEventListener("submit"') : script.index('$("#close-source-view").addEventListener("click"')]
+    assert 'row.append(actionButton("Copy citation",()=>copyGroundedCitation(source)))' in answer_handler
+
     assert 'actionButton("Copy citation",()=>copyGroundedCitation(source))' in script
     assert "async function copyGroundedCitation(source)" in script
     assert 'const citation="["+singleLine(source.citation_id)+"] "+singleLine(source.filename)+' in script
