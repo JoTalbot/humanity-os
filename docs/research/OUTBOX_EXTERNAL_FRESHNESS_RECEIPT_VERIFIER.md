@@ -1,0 +1,33 @@
+# External freshness receipt verifier — research prototype
+
+Status: isolated research prototype; not wired into Outbox dispatch or a provider adapter.
+
+## Question
+
+Does a signed root receipt prove the exact authorization that a caller intends to use, rather than merely proving that some key signed some bytes?
+
+## Prototype boundary
+
+`research_prototypes/outbox_external_freshness_receipt.py` verifies an Ed25519 signature over a fixed, versioned receipt field set and then compares the signed claims with caller-supplied expectations:
+
+- root identity and a minimum independently supplied root epoch;
+- authority identity and epoch;
+- complete scope digest;
+- stable request ID and request digest;
+- exact predecessor and successor tuples;
+- committed result code and positive root commit sequence.
+
+Malformed digest shapes, booleans masquerading as integers, invalid signature encoding, unknown protocol versions, wrong signing keys, and mismatched claims fail closed. The receipt's signature covers the commit sequence and signing-key identifier.
+
+## Important limitations
+
+- The minimum root epoch must come from a trust anchor outside the candidate restore domain. If the caller restores that trust anchor together with the receipt, this verifier cannot detect rollback.
+- This prototype does not authenticate key distribution or key rotation; the caller must pin the correct Ed25519 public key and key ID.
+- It does not implement RFC 8785 JSON Canonicalization Scheme. The signed payload is a constrained Python JSON representation with fixed string/integer/list fields. A cross-language wire contract still needs published canonical byte vectors.
+- It does not prove the root is linearizable, independently administered, or durably backed up.
+- It does not validate the receiver's idempotency behavior and does not prove provider delivery or exactly-once effects.
+- The test signer is local fixture code; no private key management or production authority exists.
+
+## Result
+
+The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, or tuple is rejected. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
