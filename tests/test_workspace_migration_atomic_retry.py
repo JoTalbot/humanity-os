@@ -1,12 +1,9 @@
-import importlib
 import sqlite3
 
 import pytest
 
+import humanity_os.schema as schema_module
 from humanity_os.app import create_app
-
-
-schema_module = importlib.import_module("humanity_os.schema")
 
 _INDEXES = (
     "idx_memory_proposals_workspace_status_created",
