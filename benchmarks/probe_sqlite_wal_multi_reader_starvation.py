@@ -72,15 +72,26 @@ def _finish_reader(process: subprocess.Popen[str]) -> None:
         raise RuntimeError(f"reader exited unsuccessfully: {error}")
 
 
+def _publish_ready_file(ready: Path, payload: dict[str, Any]) -> None:
+    """Publish a complete readiness payload with one atomic filesystem step.
+
+    The parent treats path existence as the readiness signal, so the final
+    path must never be visible while its JSON contents are still being written.
+    """
+    temporary = ready.with_name(f".{ready.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(temporary, ready)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def hold_reader(database: Path, ready: Path, release: Path) -> int:
     connection = sqlite3.connect(database, timeout=1)
     try:
         connection.execute("BEGIN")
         snapshot = str(connection.execute("SELECT value FROM marker").fetchone()[0])
-        ready.write_text(
-            json.dumps({"pid": os.getpid(), "snapshot": snapshot}),
-            encoding="utf-8",
-        )
+        _publish_ready_file(ready, {"pid": os.getpid(), "snapshot": snapshot})
         deadline = time.monotonic() + 15
         while not release.exists() and time.monotonic() < deadline:
             time.sleep(0.01)
