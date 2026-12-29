@@ -712,3 +712,22 @@ def test_documents_search_shortcut_opens_documents_and_respects_editable_context
     assert "async function verifyDocumentsSearchShortcut()" in browser_audit
     assert "await verifyDocumentsSearchShortcut();" in browser_audit
     assert "without submitting" in browser_audit
+
+
+def test_grounded_answer_can_be_copied_with_source_references(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+
+    assert 'actionButton("Copy answer with citations",()=>copyGroundedAnswer(result,query))' in script
+    assert "async function copyGroundedAnswer(result,query)" in script
+    assert '"# HUMANITY OS grounded answer"' in script
+    assert '"Query: "+singleLine(query)' in script
+    assert '"Provider: "+singleLine(result.provider)' in script
+    assert '"Model: "+singleLine(result.model)' in script
+    assert 'citations.map(source=>"- ["+singleLine(source.citation_id)+"] "' in script
+    assert 'navigator.clipboard.writeText(lines.join("\\n"))' in script
+    assert "Grounded answer and source references copied." in script
+    assert "Clipboard access is unavailable in this browser context." in script
