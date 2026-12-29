@@ -266,3 +266,22 @@ def test_publish_releases_only_the_exact_verified_asset_inventory() -> None:
     assert "assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)" in run
     assert 'gh release create "$RELEASE_TAG" "${assets[@]}"' in run
     assert 'gh release create "$RELEASE_TAG" dist/*' not in run
+
+def test_publish_checksum_manifest_covers_exact_assets_and_verifies_digests() -> None:
+    """Reject manifests that omit, substitute, duplicate, or mis-hash release files."""
+    steps = _steps("publish")
+    publish_index = _step_index(steps, "Publish GitHub release")
+    assert publish_index >= 0
+    run = steps[publish_index].get("run")
+    assert isinstance(run, str)
+    assert "import hashlib" in run
+    assert 'line.partition("  ")' in run
+    assert 'len(digest) != 64' in run
+    assert 'Path(filename).name != filename' in run
+    assert '"/" in filename' in run
+    assert '"\\\\\\\\\\" in filename' in run
+    assert "filename in checksums" in run
+    assert "set(checksums) != release_files" in run
+    assert "hashlib.sha256(artifact.read_bytes()).hexdigest()" in run
+    assert "checksums[artifact.name] != actual_digest" in run
+    assert "sha256sum --check SHA256SUMS" not in run
