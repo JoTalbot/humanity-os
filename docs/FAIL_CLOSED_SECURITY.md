@@ -721,3 +721,42 @@ adapters or read/export/import paths, or complete the T4 acceptance matrix.
 Exact-final-head CI and independent review remain required for any unmerged
 follow-up. Preserve non-owner `/v1/*` denial, loopback-only networking, and
 disabled collaborator access.
+
+
+## T4 security evidence snapshot — 2026-12-29 03:11 UTC
+
+This snapshot is anchored to `main` HEAD
+`d0d9a2999b082acb5524e8bb2f4460ed925a8cbe`. The exact-main push
+workflow run `52438985872` was queued when checked; current-main CI is
+therefore **PENDING**, not passed. A later green run must be checked against
+the exact same SHA before this status is changed.
+
+- **Persisted reasoning-run authorship — PR #3059.** Merged on 2026-12-29
+  (`1b0f2450c87fe28cfa51ccb8b822c2306b1e387c`). The narrow guard requires
+  `record_resource_authorship()` to confirm the insert before the
+  `ReasoningEngine.run()` transaction can commit. A false helper result
+  or silently ignored insert raises `PermissionError` and rolls back the
+  derived report. The recorded exact-head quality run for the PR head
+  `1f7b5206723a02a5abd15796a4b46683a369fcfb` completed successfully.
+  This accepts only the derived reasoning-run write path described above;
+  it does not accept other derived-resource writers or the full T4 matrix.
+- **SQLite migration-ledger storage class — PR #3063.** Merged on 2026-12-29
+  (`a45a706a3dd6894524c548a97f1cbb5312dd1ae4`). Its documentation records
+  that the v5 authorship marker is trusted only when the version is stored as
+  SQLite INTEGER and the marker name is exact. The exact-main quality run
+  `52432830646` passed on that merge commit. This is documentation of
+  the already-integrated guard, not a new implementation or expanded adapter
+  acceptance.
+- **T4 evidence refresh — PR #3066.** Closed without merge on 2026-12-29.
+  Its documentation-only changes are not present on `main` and must not
+  be treated as integrated evidence. The branch was left unmerged; this fresh
+  snapshot does not import its stale-base assertions.
+
+No evidence is transferred from a predecessor SHA to the current `main`
+HEAD. This snapshot did not run local tests, runtime probes, CI dispatch/reruns,
+manual WCAG review, or screen-reader/device checks. WCAG 2.2 AA remains the
+adopted target, not a manual conformance certification. T4 remains in progress.
+Preserve the non-owner `/v1/*` deny gate, loopback-only networking, and
+disabled collaborator access until every resource/operation family has
+current-main implementation, focused regressions, exact-head CI, and
+independent review.
