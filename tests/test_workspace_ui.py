@@ -672,6 +672,6 @@ def test_document_search_and_context_ignore_stale_workspace_responses(tmp_path):
     assert "await verifyDocumentSearchWorkspaceInvalidation();" in browser_audit
     assert "STALE WORKSPACE SEARCH RESULT" in browser_audit
     assert "A delayed document-search response restored content after workspace selection changed." in browser_audit
-    assert "no alternate workspace membership was available" in browser_audit
+    assert "no alternate workspace membership available" in browser_audit
     assert "workspace-switch race NOT EXERCISED" in browser_audit
     assert "an actual workspace switch" in browser_audit
