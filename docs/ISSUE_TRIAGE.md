@@ -8799,7 +8799,7 @@ Keep PR #2989 OPEN / Draft / HOLD pending Agent 4 ancestry disposition, exact-fi
 
 ---
 
-## Agent 10 T650 — live Issue / PR / UX triage — 2026-12-29 04:53 UTC
+## Agent 10 T651 — live Issue / PR / UX triage — 2026-12-29 04:53 UTC
 
 - Fresh repository-scoped inventory: **1 open Issue (#3039)** and **2 open PRs (#3074, #3077)**. Issues and pull requests are counted separately; no other open Issue or PR was returned by the repository-scoped searches in this pass.
 - Issue #3039 remains OPEN as a research/design acceptance gate, not a confirmed production-provider defect. The reporter's original two-attempt timing counterexample is addressed in merged synthetic #3040, and merged #3042 plus the authenticated per-attempt chain work explored in #3043 narrow the restart/history model. The latest Issue discussion still does not establish production behavior: durable attempt-count/head recovery, an independently retained anti-rollback authority, trusted timing/signing-key/adapter provenance, and production-boundary fault-injection evidence remain acceptance gates. No provider calls, production delivery, or exactly-once guarantee are evidenced; keep ambiguous/unverifiable outcomes quarantined.
