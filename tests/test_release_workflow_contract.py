@@ -1,7 +1,8 @@
 """Protect the release workflow's validation and publication boundary."""
 
-from pathlib import Path
 import yaml
+
+from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
