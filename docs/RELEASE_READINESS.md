@@ -30,7 +30,25 @@ The `.github/workflows/ci.yml` quality job runs on pull requests targeting the c
 8. Install the sdist into a separate clean virtual environment and run the equivalent packaged-app smoke checks.
 9. Run the automated axe-core browser audit against login and primary workspace views, including theme, keyboard, responsive-layout, Notes shortcut, and clipboard regressions.
 
-The current workflow's full quality job has 15 steps: checkout; npm install and audit; bubblewrap/runtime installation; Python setup; project install; Ruff; research-decision guard; JavaScript syntax; pytest; dependency audit; wheel/sdist build; distribution verification; clean-wheel smoke test; clean-sdist smoke test; and WCAG browser audit. Treat evidence as exact-HEAD evidence: a successful run on an earlier commit does not validate a later branch HEAD. A cancelled or queued run is not a pass.
+The current workflow's full quality job has 15 steps. This inventory mirrors the workflow's step names and order; update it together with the workflow whenever a step is added, removed, renamed, or reordered:
+
+1. `Checkout`
+2. `Install and audit browser-audit dependencies`
+3. `Install bubblewrap sandbox runtime`
+4. `Set up Python`
+5. `Install`
+6. `Lint`
+7. `Require a recorded decision for new research artifacts`
+8. `Check workspace JavaScript syntax`
+9. `Test`
+10. `Dependency vulnerability audit`
+11. `Build wheel and source distribution`
+12. `Verify distribution contents`
+13. `Install wheel in a clean virtual environment and smoke-test packaged app`
+14. `Install source distribution in a clean virtual environment and smoke-test packaged app`
+15. `WCAG 2.2 A/AA browser audit`
+
+Treat evidence as exact-HEAD evidence: a successful run on an earlier commit does not validate a later branch HEAD. A cancelled or queued run is not a pass.
 
 The browser audit pins Playwright `1.66.1` and axe-core `4.14.1` in the committed `package.json` and npm v3 `package-lock.json`. Both CI and Release use `npm ci`, so the transitive `playwright-core` dependency and package integrity hashes are installed from the committed lockfile. Update the manifest and lockfile together when intentionally changing browser-audit tooling.
 
