@@ -226,3 +226,28 @@ def test_publish_names_the_repository_and_the_pushed_tag_explicitly() -> None:
         "the release must be bound to the tag that was pushed, not to a tag "
         "gh creates from the default branch"
     )
+
+def test_manual_release_input_is_not_interpolated_into_shell_scripts() -> None:
+    """Keep user-controlled dispatch input out of inline shell source."""
+    jobs = _jobs()
+    expected_tag_expression = (
+        "${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
+    )
+
+    for job_name in ("validate", "publish"):
+        job = jobs.get(job_name)
+        assert isinstance(job, dict)
+        environment = job.get("env")
+        assert isinstance(environment, dict)
+        assert environment.get("RELEASE_TAG") == expected_tag_expression
+
+        for step in _steps(job_name):
+            run = step.get("run")
+            if isinstance(run, str):
+                assert "${{ inputs.version }}" not in run, (
+                    f"{job_name} shell source must not interpolate the dispatch input"
+                )
+                assert "${{ github.ref_name }}" not in run, (
+                    f"{job_name} shell source must use the validated RELEASE_TAG"
+                )
+
