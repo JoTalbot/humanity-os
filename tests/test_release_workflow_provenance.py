@@ -338,3 +338,63 @@ def test_publish_rejects_invalid_checksum_manifests_at_runtime() -> None:
         for invalid in invalid_manifests:
             manifest.write_text(invalid, encoding="utf-8")
             assert execute().returncode != 0, invalid
+
+
+
+def test_release_publish_job_never_checks_out_repository_source() -> None:
+    """Publication must consume only the validated run artifact, not source code."""
+    steps = _steps("publish")
+    checkouts = [
+        step for step in steps
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    ]
+    assert not checkouts, (
+        "the publish job must not check out repository source; it should publish "
+        "only the artifact produced by the validation job"
+    )
+    downloads = [
+        step for step in steps
+        if str(step.get("uses", "")).startswith("actions/download-artifact@")
+    ]
+    assert len(downloads) == 1, (
+        "the publish job must consume exactly one artifact from the current run"
+    )
+    assert downloads[0].get("with", {}).get("name") == (
+        "release-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+
+
+def test_all_github_actions_in_ci_and_release_workflows_are_sha_pinned() -> None:
+    """Prevent mutable action tags from silently changing CI or release behavior."""
+    workflows = Path(__file__).parents[1] / ".github" / "workflows"
+    for workflow_path in (workflows / "ci.yml", workflows / "release.yml"):
+        workflow = yaml.load(
+            workflow_path.read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )
+        assert isinstance(workflow, dict), f"{workflow_path.name} must be a YAML mapping"
+        jobs = workflow.get("jobs")
+        assert isinstance(jobs, dict), f"{workflow_path.name} must declare jobs"
+
+        for job_name, job in jobs.items():
+            assert isinstance(job, dict), f"{workflow_path.name}:{job_name} must be a mapping"
+            steps = job.get("steps", [])
+            assert isinstance(steps, list), (
+                f"{workflow_path.name}:{job_name} steps must be a list"
+            )
+            for index, step in enumerate(steps):
+                assert isinstance(step, dict), (
+                    f"{workflow_path.name}:{job_name} step {index + 1} must be a mapping"
+                )
+                action = step.get("uses")
+                if action is None:
+                    continue
+                reference = str(action).rsplit("@", 1)
+                assert len(reference) == 2 and len(reference[1]) == 40, (
+                    f"{workflow_path.name}:{job_name} step {index + 1} "
+                    f"must pin its action to a full commit SHA: {action}"
+                )
+                assert all(character in "0123456789abcdef" for character in reference[1]), (
+                    f"{workflow_path.name}:{job_name} step {index + 1} "
+                    f"has a non-hex action SHA: {action}"
+                )
