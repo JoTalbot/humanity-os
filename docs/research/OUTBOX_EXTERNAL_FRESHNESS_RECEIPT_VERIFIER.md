@@ -14,7 +14,7 @@ Does a signed root receipt prove the exact authorization that a caller intends t
 
 `research_prototypes/outbox_external_freshness_receipt.py` verifies an Ed25519 signature over a fixed, versioned receipt field set and then compares the signed claims with caller-supplied expectations:
 
-- root identity and a minimum independently supplied root epoch;
+- root identity, a minimum independently supplied root epoch, and a minimum independently supplied root commit sequence;
 - authority identity and epoch;
 - complete scope digest;
 - stable request ID and request digest;
@@ -22,13 +22,13 @@ Does a signed root receipt prove the exact authorization that a caller intends t
 - committed result code and positive root commit sequence;
 - signing-key ID against the caller's trusted key selection.
 
-Malformed digest shapes, booleans masquerading as integers, invalid signature encoding, unknown protocol versions, wrong signing keys, and mismatched claims fail closed. The receipt's signature covers the commit sequence and signing-key identifier.
+Malformed digest shapes, booleans masquerading as integers, invalid signature encoding, unknown protocol versions, wrong signing keys, and mismatched claims fail closed. The receipt's signature covers the commit sequence and signing-key identifier. The caller must supply an independently sourced minimum commit sequence when it needs to reject an older signed transition within the same root epoch; the verifier does not infer “latest” from a positive sequence alone.
 
-The verifier also validates the caller's expected-binding object before comparing claims: identity/key identifiers must be non-empty ASCII strings, digests must be lowercase SHA-256 hex, epochs must be exact non-negative integers (not booleans), and predecessor/successor tuples must have exact non-negative integer components and a valid digest. Malformed expected inputs fail with typed verification errors instead of leaking Python type/comparison exceptions.
+The verifier also validates the caller's expected-binding object before comparing claims: identity/key identifiers must be non-empty ASCII strings, digests must be lowercase SHA-256 hex, epochs and the minimum commit sequence must be exact non-negative integers (not booleans), and predecessor/successor tuples must have exact non-negative integer components and a valid digest. Malformed expected inputs fail with typed verification errors instead of leaking Python type/comparison exceptions.
 
 ## Important limitations
 
-- The minimum root epoch must come from a trust anchor outside the candidate restore domain. If the caller restores that trust anchor together with the receipt, this verifier cannot detect rollback.
+- The minimum root epoch and minimum commit sequence must come from trust anchors outside the candidate restore domain. They are caller-supplied freshness floors, not values inferred from the candidate receipt. If either trust anchor is restored together with the receipt, this verifier cannot detect rollback.
 - This prototype does not authenticate key distribution or key rotation; the caller must resolve the expected signing-key ID to the correct Ed25519 public key from a trusted registry.
 - It does not implement RFC 8785 JSON Canonicalization Scheme. The signed payload is a constrained Python JSON representation with fixed string/integer/list fields. A cross-language wire contract still needs published canonical byte vectors.
 - It does not prove the root is linearizable, independently administered, or durably backed up.
@@ -37,4 +37,4 @@ The verifier also validates the caller's expected-binding object before comparin
 
 ## Result
 
-The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, tuple, or signing-key ID is rejected. Malformed caller expectations, boolean epochs, malformed tuples/digests, non-receipt objects, malformed signatures, and invalid public-key objects are also rejected deterministically. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
+The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, tuple, or signing-key ID is rejected. Malformed caller expectations, boolean epochs/sequences, stale commit sequences, malformed tuples/digests, non-receipt objects, malformed signatures, and non-Ed25519 public-key objects are also rejected deterministically. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
