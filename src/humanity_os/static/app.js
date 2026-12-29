@@ -2,7 +2,7 @@
 "use strict";
 let csrfToken = null;
 let authSessionGeneration = 0;
-let documentSearchLoadGeneration=0;let documentContextLoadGeneration=0;
+let documentSearchLoadGeneration=0;let documentContextLoadGeneration=0;let documentAnswerLoadGeneration=0;
 function invalidateAuthSession(){authSessionGeneration+=1;invalidateDocumentSearches();const downloadButton=$("#download-original-source");if(downloadButton)downloadButton.disabled=false;}
 let selectedWorkspaceId = null;
 let workspaceSelectionEpoch = 0;
@@ -77,7 +77,7 @@ function installPasswordVisibilityControls(){
 }
 installPasswordVisibilityControls();
 function renderList(target,items,emptyText,renderer){target.replaceChildren();if(!items.length){target.classList.add("empty-state");target.textContent=emptyText;return;}target.classList.remove("empty-state");for(const item of items)target.append(renderer(item));}
-function invalidateDocumentSearches(){documentSearchLoadGeneration+=1;documentContextLoadGeneration+=1;const searchResults=$("#document-results");if(searchResults){searchResults.replaceChildren();searchResults.classList.add("empty-state");searchResults.textContent="Search results include exact document and chunk references.";}const contextResults=$("#context-results");if(contextResults){contextResults.replaceChildren();contextResults.classList.add("empty-state");contextResults.textContent="Prepared context stays local and includes source citations.";}}
+function invalidateDocumentSearches(){documentSearchLoadGeneration+=1;documentContextLoadGeneration+=1;documentAnswerLoadGeneration+=1;const searchResults=$("#document-results");if(searchResults){searchResults.replaceChildren();searchResults.classList.add("empty-state");searchResults.textContent="Search results include exact document and chunk references.";}const contextResults=$("#context-results");if(contextResults){contextResults.replaceChildren();contextResults.classList.add("empty-state");contextResults.textContent="Prepared context stays local and includes source citations.";}const answerResults=$("#answer-results");if(answerResults){answerResults.replaceChildren();answerResults.classList.add("empty-state");answerResults.textContent="No answer generated. Local context preparation never calls a model.";}const consent=$("#provider-consent");if(consent)consent.checked=false;}
 async function copyNoteContent(note){try{if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");await navigator.clipboard.writeText((note.title||"Untitled")+"\n\n"+note.content);notify("Note copied.");}catch(error){notify(error.message||"Could not copy note.",true);}}
 async function downloadWorkspaceExport(){
  try{
@@ -776,14 +776,21 @@ $("#answer-form").addEventListener("submit",async event=>{
  if(!$("#provider-consent").checked){notify("Explicit provider consent is required.",true);return;}
  const query=$("#document-query").value.trim();
  if(!query){notify("Enter a source search query first.",true);return;}
+ const workspaceId=selectedWorkspaceId;
+ const workspaceEpoch=workspaceSelectionEpoch;
+ const sessionGeneration=authSessionGeneration;
+ const requestId=++documentAnswerLoadGeneration;
+ const isCurrent=()=>requestId===documentAnswerLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration&&$("#document-query").value.trim()===query;
+ renderList($("#answer-results"),[],"Generating grounded answer...",()=>null);
  try{
   const result=await api("/v1/documents/answer",{method:"POST",body:JSON.stringify({query:query,allow_provider_processing:true,passage_limit:5,max_context_chars:8000,max_output_tokens:768})});
+  if(!isCurrent())return;
   const card=itemCard("Grounded answer",result.answer,"Provider "+result.provider+" · model "+result.model+" · semantic entailment independently verified: "+result.processing.semantic_entailment_verified);
   for(const source of result.citations){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));row.append(sourceAction(source.document_id,source.chunk_id));card.append(row);}
   renderList($("#answer-results"),[card],"No grounded answer returned.",item=>item);
   $("#provider-consent").checked=false;
   notify("Answer generated. Review its source citations.");
- }catch(error){notify(error.message,true);}
+ }catch(error){if(isCurrent())notify(error.message,true);}
 });
 $("#close-source-view").addEventListener("click",()=>{$("#document-source-view").classList.add("hidden");$("#refresh-documents").focus();});
 $("#document-library-query").addEventListener("input",renderDocumentLibrary);
