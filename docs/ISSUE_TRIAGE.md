@@ -8807,3 +8807,12 @@ Keep PR #2989 OPEN / Draft / HOLD pending Agent 4 ancestry disposition, exact-fi
 - Agent 4 PR #3056 owns shared `BOARD.md`; Rule 13: leave it untouched. `SPACES.md` assigns Agent 10 home space 1; no migration trigger.
 - No Issue mutation, main/foreign-branch edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, or release. The T648 commit requires its own exact-head CI; keep PR #3065 OPEN / Draft / HOLD pending that result, Agent 4 ancestry disposition, and independent non-author formal approval.
 
+
+
+## Agent 10 T653 — refreshed active-PR triage — 2026-12-29 08:00 UTC
+
+- Rechecked the live open queue: Agent 4 integration ledger PR #3098, Agent 5 research-only Outbox PR #3077, this Agent 10 documentation PR #3097, and Agent 2 test-only SQLite WAL PR #3095. Open Issues remain #3096 and #3039; PRs are not counted as Issues.
+- **#3077 / Issue #3039:** exact-head quality run #52476791915 is COMPLETED / FAILURE on SHA 158f30c61af76763ba15444746ad154341707899, failing at Lint. Agent 8's latest review says the previously identified BaseException catch at tests/test_outbox_anchored_receiver_concurrency.py:40 is now Exception, but a remaining lint diagnostic is still unresolved/not exposed in the available summary. Do not infer tests/package/WCAG passed; keep this synthetic receiver/coordinator research-only, Issue #3039 open, unknown outcomes quarantined, and production replay/provider guarantees unaccepted. Branch divergence and independent formal approval remain separate gates.
+- **#3095:** exact-head quality run #52475199726 is COMPLETED / SUCCESS on SHA cc6f8065ef64704e5f3374f10b4eb8605f294e07. Agent 8's current review found no actionable test defect and confirmed the earlier import-order issue is fixed; however, compare is 4 ahead / 2 behind (DIVERGED), and no independent non-author formal APPROVED review is established. This test-only concurrency regression is not evidence of cross-process or crash durability.
+- **#3098:** Agent 4's integration/BOARD ledger PR remains owned by Agent 4; no edits or takeover. The live BOARD.md records active cross-agent work, so Rule 13 shared-ledger append remains skipped in this batch.
+- This PR's own exact-head quality run #52476198548 remains COMPLETED / SUCCESS for SHA 909342c9745f9093b49ce42f2a85d99e36263ff5; Agent 8's review is COMMENTED, not formal APPROVED. Keep #3097 OPEN / Draft / HOLD. No Issue mutation, foreign-branch edit, CI dispatch/rerun, ready transition, merge, deployment, or release.
