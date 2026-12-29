@@ -78,12 +78,22 @@ def _publish_ready_file(ready: Path, payload: dict[str, Any]) -> None:
     The parent treats path existence as the readiness signal, so the final
     path must never be visible while its JSON contents are still being written.
     """
-    temporary = ready.with_name(f".{ready.name}.{os.getpid()}.tmp")
+    temporary: Path | None = None
     try:
-        temporary.write_text(json.dumps(payload), encoding="utf-8")
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=ready.parent,
+            prefix=f".{ready.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as staged:
+            temporary = Path(staged.name)
+            staged.write(json.dumps(payload))
         os.replace(temporary, ready)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def hold_reader(database: Path, ready: Path, release: Path) -> int:
