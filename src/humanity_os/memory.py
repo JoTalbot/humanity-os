@@ -833,6 +833,8 @@ class MemoryStore:
             else " ORDER BY occurred_at DESC, id DESC LIMIT 100"
         )
         with self._connect() as connection:
+            # Event reads must reject the same damaged identity history as writes.
+            self._require_event_authorship_registry(connection)
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="memory_events",
                 resource_type="memory_events", principal_id=principal_id,
