@@ -39,6 +39,10 @@ The verifier also validates the caller's expected-binding object before comparin
 
 The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, tuple, or signing-key ID is rejected. Malformed caller expectations, boolean epochs/sequences, stale commit sequences, malformed tuples/digests, non-receipt objects, malformed signatures, and non-Ed25519 public-key objects are also rejected deterministically. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
 
+## Signature wire-encoding boundary
+
+The verifier requires the Ed25519 signature's padded Base64 representation to be exactly 88 characters before decoding, avoiding unbounded allocation for oversized attacker-controlled strings. After decoding, it re-encodes the 64-byte value and requires byte-for-byte equality with the supplied text. This rejects noncanonical Base64 pad-bit variants that decode to the same signature bytes, keeping the wire representation unique. Focused regressions cover both oversized input and a noncanonical final sextet.
+
 ## Cross-runtime integer boundary
 
 The verifier now rejects integer claims and caller-supplied freshness floors above JavaScript's maximum safe integer (2^53 - 1), including root/authority epochs, root commit sequence, and both counters in predecessor/successor tuples. The same bound applies to expected bindings before comparison. Python's arbitrary-precision integers would otherwise accept values that a JavaScript JSON consumer cannot represent exactly; a rounded value could change the signed meaning across runtimes. Booleans remain rejected as integers.
