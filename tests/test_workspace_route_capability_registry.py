@@ -73,7 +73,8 @@ def _registered_workspace_routes(app):
     }
 
 
-def _table_counts(database):
+def _database_snapshot(database):
+    """Capture complete domain-table contents, not just row counts."""
     with sqlite3.connect(database) as connection:
         names = [
             row[0]
@@ -83,7 +84,10 @@ def _table_counts(database):
             )
         ]
         return {
-            name: connection.execute(f' SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+            name: sorted(
+                connection.execute(f'SELECT * FROM "{name}"').fetchall(),
+                key=repr,
+            )
             for name in names
         }
 
@@ -129,7 +133,7 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
     client = TestClient(app, client=("127.0.0.1", 50000))
     token, csrf = app.state.auth_store.create_session(principal_id)
     client.cookies.set("humanity_session", token)
-    before = _table_counts(database)
+    before = _database_snapshot(database)
 
     for route_path, method in sorted(_registered_workspace_routes(app)):
         request_path = "/".join(
@@ -145,7 +149,7 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
         )
         assert response.status_code == 403, (method, route_path, response.text)
 
-    assert _table_counts(database) == before
+    assert _database_snapshot(database) == before
 
 
 def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
@@ -203,7 +207,7 @@ def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
     owner_token, _ = app.state.auth_store.create_session(
         schema_module.OWNER_PRINCIPAL_ID
     )
-    before = _table_counts(database)
+    before = _database_snapshot(database)
     registered_routes = sorted(_registered_workspace_routes(app))
 
     for role, status, token, csrf in sessions:
@@ -229,4 +233,4 @@ def test_every_workspace_route_fails_closed_for_each_role_and_membership_status(
     assert client.get("/v1/knowledge").status_code == 200
 
     # Rejected requests must not create, mutate, or delete domain rows.
-    assert _table_counts(database) == before
+    assert _database_snapshot(database) == before
