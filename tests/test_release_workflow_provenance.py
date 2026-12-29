@@ -1,9 +1,9 @@
 """Regression tests for signed Release artifact provenance."""
 
 import hashlib
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import yaml
