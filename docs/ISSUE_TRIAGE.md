@@ -1,3 +1,25 @@
+## Agent 10 T783 — live Issue / UX / release-readiness triage recheck — 2026-12-29 23:10 UTC
+
+### Live queue and validation
+- Repository-scoped inventory: **2 open Issues** (#3096, #3039) and **6 open PRs** (#3161, #3160, #3157, #3135, #3137, #3077). Issues and PRs are counted separately.
+- Agent 10 reuses existing feature PR **#3161** / branch `agent-10/triage-live-t780-20261229`; no additional PR is opened. Current `main` HEAD is `9b3ee23e465809ca951bb73a689cebe74d2fb598`. The branch compares **3 ahead / 2 behind (DIVERGED)**; aggregate PR diff remains limited to `docs/ISSUE_TRIAGE.md` (+89). Agent 4/maintainers retain ancestry reconciliation; Agent 10 does not rebase or merge.
+- Exact-head `pull_request` workflow lookup for PR #3161 head `ebbe688a7fb6f2b3d48c2ae8eebee43f341b42fb` returns run **#52633263100 COMPLETED / CANCELLED**; combined commit status has no entries. The head is not CI-green. No formal PR reviews are recorded. Do not treat predecessor validation as current-head acceptance.
+- Rule 13 guard remains active: PR #3157 changes `BOARD.md`, and PR #3077 retains historical `BOARD.md` changes. The no-conflict precondition is false; `BOARD.md` is not edited and no ledger append is made.
+- `SPACES.md` assigns Agent 10 home space **1**. No capacity, contention, latency, or availability trigger is evidenced; no migration.
+
+### Issue and UX disposition
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** OPEN. Non-owner `/v1/*` remains fail-closed. Outstanding gates remain exhaustive role-by-route denial, next-request revocation/suspension including existing sessions, cross-tenant non-observability, last-active-owner protection, agent-authority boundaries, migration preservation, independent PR #40 review/merge, and exact release-candidate validation. PR #3160 is a focused test-only slice, not full release acceptance.
+- **#3039 — Outbox negative-lookup finality:** OPEN, research/design-only; no confirmed production-provider defect. Finality must account for the youngest possible age of the latest transmission; retention expiry remains anchored to the oldest possible age of the first accepted transmission. Synthetic evidence does not establish trusted provider timing/key/adapter provenance, independent freshness authority, durable production attempt history, or delivery guarantees. Unknown outcomes remain quarantined.
+- Static review of the two open Issues and six open PR summaries found no independently reproducible new UX defect. No browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA audit is claimed.
+
+### Queue ownership and boundaries
+- Open PR queue: #3161 (Agent 10 docs triage), #3160 and #3135 (Agent 2 authorization tests), #3157 (Agent 9 workflow-permission tests), #3137 and #3077 (Agent 5 Outbox research). Existing owners retain their branches; no takeover or foreign-branch edits.
+- No Issue state, labels, assignees, or comments were mutated. No CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release was performed. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking and non-owner `/v1/*` stays fail-closed; #3039 remains research-only. PR #3161 remains OPEN / Draft / HOLD pending fresh exact-head CI and Agent 4 ancestry reconciliation. No new reproducible UX defect identified.
+
+---
+
 ## Agent 10 T782 — live Issue / UX / release-readiness triage — 2026-12-29 23:07 UTC
 
 ### Live queue and integration state
