@@ -1,5 +1,5 @@
-from concurrent.futures import ThreadPoolExecutor
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import pytest
@@ -38,9 +38,14 @@ def test_last_active_owner_cannot_be_removed_demoted_or_suspended(
     database = tmp_path / "last-active-owner.sqlite3"
     create_app(str(database))
 
-    with pytest.raises(sqlite3.IntegrityError, match="workspace must retain an active owner"):
-        with sqlite3.connect(database) as connection:
-            connection.execute(statement, ("membership:local-owner",))
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(statement, ("membership:local-owner",))
 
     with sqlite3.connect(database) as connection:
         owner = connection.execute(
