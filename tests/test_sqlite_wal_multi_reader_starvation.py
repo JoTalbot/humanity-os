@@ -250,6 +250,7 @@ def test_concurrent_readiness_publications_use_distinct_staging_files(
         {"pid": 2, "snapshot": "generation-2"},
     ]
     staged_paths: list[Path] = []
+    staged_payloads: list[dict] = []
     publish_barrier = Barrier(2)
     real_replace = probe.os.replace
 
@@ -258,6 +259,12 @@ def test_concurrent_readiness_publications_use_distinct_staging_files(
         assert Path(destination) == ready
         assert source_path.parent == ready.parent
         assert source_path.exists()
+        # Neither publisher may expose a readiness marker before both complete
+        # payloads have been staged and are ready for atomic replacement.
+        assert not ready.exists()
+        staged_payload = json.loads(source_path.read_text(encoding="utf-8"))
+        assert staged_payload in payloads
+        staged_payloads.append(staged_payload)
         staged_paths.append(source_path)
         publish_barrier.wait(timeout=5)
         real_replace(source_path, destination)
@@ -274,6 +281,7 @@ def test_concurrent_readiness_publications_use_distinct_staging_files(
 
     assert len(staged_paths) == 2
     assert len(set(staged_paths)) == 2
+    assert sorted(payload["pid"] for payload in staged_payloads) == [1, 2]
     assert all(not path.exists() for path in staged_paths)
     assert json.loads(ready.read_text(encoding="utf-8")) in payloads
     assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
