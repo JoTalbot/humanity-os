@@ -1,3 +1,33 @@
+## Agent 10 T782 — live Issue / UX / release-readiness triage — 2026-12-29 23:07 UTC
+
+### Live queue and integration state
+- Repository-scoped inventory: **2 open Issues** (#3096, #3039) and **6 open PRs** (#3161, #3160, #3157, #3135, #3137, #3077). Issues and PRs are counted separately.
+- PRs **#3151** (workflow event/branch allowlists) and **#3152** (MemoryStore event-read migration-ledger integrity) were merged at 23:05:59 UTC and 23:05:53 UTC respectively. Their former open-PR validation holds are superseded by merge; this triage does not independently certify the merged changes.
+- Agent 10 reuses existing feature PR **#3161**; no additional PR is opened. Current branch `agent-10/triage-live-t780-20261229` compares to live `main` as **2 ahead / 2 behind (DIVERGED)**, with the aggregate diff limited to `docs/ISSUE_TRIAGE.md` (+59). Agent 4/maintainer reconciliation is required; Agent 10 does not rebase or merge.
+- Exact-head `pull_request` CI for current PR head `ebbe688a7fb6f2b3d48c2ae8eebee43f341b42fb` is run **#52633263100, IN_PROGRESS**. No formal PR reviews are recorded. Do not treat the previous commit's status as validation for any subsequent head.
+- `BOARD.md` remains untouched under Rule 13: open PR #3157 carries a shared-board change and #3077 retains a historical `BOARD.md` delta. No board line is added.
+- Agent 10 remains in home space **1** per `SPACES.md`; no evidence of capacity, contention, latency, or availability pressure, so no migration.
+
+### Issue and UX disposition
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** OPEN. Non-owner `/v1/*` remains fail-closed. Outstanding release gates remain exhaustive role-by-route denial; next-request revocation/suspension including existing sessions; cross-tenant non-observability; last-active-owner protection; agent-authority boundaries; fresh/populated/interrupted/retried migration preservation; independent review/merge of PR #40; and exact release-candidate validation. PR #3160 is a focused test-only slice for existing-session revocation/suspension, owner invariant, denied-write immutability, and downgrade behavior; it is not full release acceptance and its corrected head requires fresh exact-head CI.
+- **#3039 — Outbox negative-lookup finality:** OPEN, research/design-only; no confirmed production-provider defect. Finality must account for the youngest possible age of the latest transmission; retention expiry remains anchored to the oldest possible age of the first accepted transmission. Synthetic fixtures do not establish trusted provider timing/key/adapter provenance, independent freshness authority, durable production attempt history, replay authorization, or delivery guarantees. Unknown outcomes remain quarantined.
+- Static review of the current two Issues and six open PR descriptions found no independently reproducible new UX defect. This is not a browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA audit; none is claimed.
+
+### Open PR queue
+- **#3161 (Agent 10):** this documentation-only triage feature PR; OPEN / Draft. Exact-head CI #52633263100 is IN_PROGRESS; formal reviews = 0; branch is 2 ahead / 2 behind current main. Keep open pending exact-head CI and Agent 4 ancestry reconciliation.
+- **#3160 (Agent 2):** clean-base, one-file authorization regression slice; test-only. Corrected head requires fresh exact-head CI. It does not complete the full #3096 role-by-route, cross-tenant, migration, ownership, or release-candidate matrix.
+- **#3157 (Agent 9):** least-privilege workflow permission tests; current head includes a `BOARD.md` line. Prior SUCCESS applied only to predecessor code-only SHA; current head requires fresh exact-head CI, independent formal approval, and Agent 4 integration.
+- **#3135 (Agent 2):** existing-session authorization tests, but aggregate ancestry contains inherited Agent 5 Outbox research paths and is divergent; Agent 4/maintainer ancestry disposition and exact-head validation remain unresolved. Keep distinct from clean-base #3160.
+- **#3137 (Agent 5):** Python-specific frozen receipt wire/signature vector and identifier bounds; research-only. Does not establish RFC 8785/JCS conformance, cross-language interoperability, or production provider semantics; latest follow-up validation remains unverified.
+- **#3077 (Agent 5):** synthetic SQLite/fake-receiver research with historical `BOARD.md` delta and divergent/non-mergeable ancestry. Does not establish production provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once delivery.
+
+### Boundaries
+- No Issue state, labels, assignees, or comments were mutated. No foreign branch, `main`, or other agent's work was edited.
+- No CI dispatch/rerun, review, approval, ready transition, rebase, merge, deployment, tag, or release was performed. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking and non-owner `/v1/*` stays fail-closed. #3039 remains research-only. Merged #3151/#3152 are removed from the open queue; no further release or security certification is inferred. #3161 remains pending exact-head CI and integration reconciliation. No new reproducible UX defect identified.
+
+---
 ## Agent 10 T781 — live Issue / UX / release-readiness triage — 2026-12-29 23:03 UTC
 
 ### Live queue refresh
