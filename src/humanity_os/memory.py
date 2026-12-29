@@ -130,6 +130,10 @@ class MemoryStore:
                         "Memory events require a valid integer resource authorship migration marker"
                     )
                 migration_versions = [row["version"] for row in migration_rows]
+                if len(migration_versions) != len(set(migration_versions)):
+                    raise PermissionError(
+                        "Memory events require a unique resource authorship migration history"
+                    )
             except (sqlite3.Error, ValueError, TypeError, KeyError, OverflowError) as exc:
                 raise PermissionError(
                     "Memory events require a valid resource authorship migration marker"
@@ -833,6 +837,8 @@ class MemoryStore:
             else " ORDER BY occurred_at DESC, id DESC LIMIT 100"
         )
         with self._connect() as connection:
+            # Event reads must reject the same damaged identity history as writes.
+            self._require_event_authorship_registry(connection)
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="memory_events",
                 resource_type="memory_events", principal_id=principal_id,

@@ -646,3 +646,75 @@ def test_memory_event_writes_fail_closed_when_workspace_authorship_registry_is_m
         with pytest.raises(PermissionError, match="Memory events require"):
             operation()
         assert snapshot() == before
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "missing_v5_marker",
+        "renamed_v5_marker",
+        "missing_schema_migrations",
+        "missing_name_column",
+        "coerced_version",
+        "non_finite_version",
+        "duplicate_version",
+    ],
+)
+def test_memory_event_reads_fail_closed_on_damaged_authorship_history(tmp_path, damage):
+    database = tmp_path / f"damaged-memory-read-{damage}.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    proposal = store.create_proposal(
+        title="Private event history",
+        content="A damaged migration ledger must not authorize event reads.",
+        rationale="Fail-closed event-read regression.",
+    )
+    assert store.list_events(proposal_id=proposal["id"])
+
+    with sqlite3.connect(database) as connection:
+        if damage == "missing_v5_marker":
+            cursor = connection.execute(
+                "DELETE FROM schema_migrations WHERE version = 5"
+            )
+            assert cursor.rowcount == 1
+        elif damage == "renamed_v5_marker":
+            cursor = connection.execute(
+                "UPDATE schema_migrations SET name = ? WHERE version = 5",
+                ("damaged_resource_authorship_registry",),
+            )
+            assert cursor.rowcount == 1
+        elif damage == "missing_schema_migrations":
+            connection.execute("DROP TABLE schema_migrations")
+        elif damage == "missing_name_column":
+            connection.execute("DROP TABLE schema_migrations")
+            connection.execute(
+                "CREATE TABLE schema_migrations(version TEXT PRIMARY KEY)"
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version) VALUES ('5')"
+            )
+        elif damage == "duplicate_version":
+            connection.execute("DROP TABLE schema_migrations")
+            connection.execute(
+                "CREATE TABLE schema_migrations(version INTEGER, name TEXT)"
+            )
+            connection.executemany(
+                "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+                [
+                    (5, "resource_authorship_registry"),
+                    (5, "resource_authorship_registry_shadow"),
+                ],
+            )
+        else:
+            connection.execute("DROP TABLE schema_migrations")
+            connection.execute(
+                "CREATE TABLE schema_migrations(version REAL, name TEXT)"
+            )
+            value = float("inf") if damage == "non_finite_version" else 5.5
+            connection.execute(
+                "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+                (value, "resource_authorship_registry"),
+            )
+
+    with pytest.raises(PermissionError, match="Memory events require"):
+        store.list_events(proposal_id=proposal["id"])
