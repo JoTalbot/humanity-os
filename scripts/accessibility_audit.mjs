@@ -1792,6 +1792,98 @@ async function verifyDocumentSearchWorkspaceInvalidation() {
   }
 }
 
+async function verifyDocumentAnswerInvalidation() {
+  await page.locator('[data-tab="documents"]').click();
+  const query = page.locator("#document-query");
+  const consent = page.locator("#provider-consent");
+  const results = page.locator("#answer-results");
+  await query.fill("older grounded answer query");
+  await consent.check();
+  await page.locator("#answer-submit").evaluate(button => { button.disabled = false; });
+
+  let releaseChangedAnswer;
+  let signalChangedAnswer;
+  const pendingChangedAnswer = new Promise(resolve => { releaseChangedAnswer = resolve; });
+  const changedAnswerStarted = new Promise(resolve => { signalChangedAnswer = resolve; });
+  await page.route("**/v1/documents/answer", async route => {
+    signalChangedAnswer();
+    await pendingChangedAnswer;
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({
+        answer: "STALE GROUNDED ANSWER",
+        provider: "fixture", model: "fixture",
+        processing: { semantic_entailment_verified: true },
+        citations: []
+      })
+    });
+  });
+  const changedAnswerResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/answer"
+  );
+  await page.locator("#answer-form").evaluate(form => form.requestSubmit());
+  await changedAnswerStarted;
+  await query.fill("new grounded answer query");
+  if ((await results.innerText()).includes("STALE GROUNDED ANSWER") || await consent.isChecked()) {
+    throw new Error("Changing the document query did not clear the prior answer and provider consent.");
+  }
+  releaseChangedAnswer();
+  const changedAnswerResponse = await changedAnswerResponsePromise;
+  await changedAnswerResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if ((await results.innerText()).includes("STALE GROUNDED ANSWER")) {
+    throw new Error("A delayed grounded-answer response restored content for an older query.");
+  }
+  await page.unroute("**/v1/documents/answer");
+
+  await query.fill("answer pending during sign-out");
+  await consent.check();
+  let releaseSignedOutAnswer;
+  let signalSignedOutAnswer;
+  const pendingSignedOutAnswer = new Promise(resolve => { releaseSignedOutAnswer = resolve; });
+  const signedOutAnswerStarted = new Promise(resolve => { signalSignedOutAnswer = resolve; });
+  await page.route("**/v1/documents/answer", async route => {
+    signalSignedOutAnswer();
+    await pendingSignedOutAnswer;
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({
+        answer: "STALE GROUNDED ANSWER AFTER SIGN-OUT",
+        provider: "fixture", model: "fixture",
+        processing: { semantic_entailment_verified: true },
+        citations: []
+      })
+    });
+  });
+  const signedOutAnswerResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/v1/documents/answer"
+  );
+  await page.locator("#answer-form").evaluate(form => form.requestSubmit());
+  await signedOutAnswerStarted;
+  await page.locator("#logout-button").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  if (await consent.isChecked() || (await results.innerText()).includes("STALE GROUNDED ANSWER")) {
+    throw new Error("Signing out did not clear grounded-answer content and provider consent.");
+  }
+  releaseSignedOutAnswer();
+  const signedOutAnswerResponse = await signedOutAnswerResponsePromise;
+  await signedOutAnswerResponse.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if ((await results.innerText()).includes("STALE GROUNDED ANSWER")) {
+    throw new Error("A delayed grounded-answer response restored private content after sign-out.");
+  }
+  await page.unroute("**/v1/documents/answer");
+
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  if (await page.locator("#workspace-select-view").isVisible()) {
+    await page.locator("#workspace-select-form button[type='submit']").click();
+  }
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  console.log("Browser grounded-answer invalidation regressions passed: query changes and sign-out clear old answers/consent and discard delayed provider responses.");
+}
+
 async function verifyDocumentSourceWorkspaceInvalidation() {
   const fixture = {
     items: [{
@@ -1921,6 +2013,7 @@ try {
   await verifyNotesHistoryFilter();
   await verifyDocumentLibraryFilters();
   await verifyDocumentSearchWorkspaceInvalidation();
+  await verifyDocumentAnswerInvalidation();
   await verifyDocumentSourceWorkspaceInvalidation();
   await verifyRememberedWorkspaceTab();
   await audit("overview");
