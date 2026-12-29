@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,40 @@ class ReceiverConflict(RuntimeError):
 class ReceiverResult:
     effect_id: str
     replayed: bool
+
+
+def _canonical_request(request: dict[str, object]) -> str:
+    """Encode a strict JSON object with deterministic, unambiguous keys."""
+    if not isinstance(request, dict):
+        raise TypeError("request_must_be_json_object")
+
+    def validate(value: object) -> None:
+        if value is None or isinstance(value, (str, bool, int)):
+            return
+        if isinstance(value, float):
+            if not math.isfinite(value):
+                raise ValueError("request_numbers_must_be_finite")
+            return
+        if isinstance(value, list):
+            for item in value:
+                validate(item)
+            return
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if not isinstance(key, str):
+                    raise TypeError("request_object_keys_must_be_strings")
+                validate(item)
+            return
+        raise TypeError("request_contains_non_json_value")
+
+    validate(request)
+    return json.dumps(
+        request,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,
+    )
 
 
 class SQLiteFakeReceiver:
@@ -60,9 +95,7 @@ class SQLiteFakeReceiver:
         """Apply once, or return the original result for an identical retry."""
         if not scope or not idempotency_key:
             raise ValueError("scope and idempotency_key must be non-empty")
-        canonical = json.dumps(
-            request, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-        )
+        canonical = _canonical_request(request)
         digest = hashlib.sha256(canonical.encode("ascii")).hexdigest()
         self._connection.execute("BEGIN IMMEDIATE")
         try:
