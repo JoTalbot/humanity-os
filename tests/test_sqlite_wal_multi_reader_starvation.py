@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from pathlib import Path
 
 import pytest
@@ -235,4 +237,43 @@ def test_serialization_failure_preserves_previous_ready_file_and_cleans_temp(
     assert json.loads(ready.read_text(encoding="utf-8")) == previous_payload
     assert len(temporary_paths) == 1
     assert not temporary_paths[0].exists()
+    assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
+
+
+
+def test_concurrent_readiness_publications_use_distinct_staging_files(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    ready = tmp_path / "reader-two-ready.json"
+    payloads = [
+        {"pid": 1, "snapshot": "generation-1"},
+        {"pid": 2, "snapshot": "generation-2"},
+    ]
+    staged_paths: list[Path] = []
+    publish_barrier = Barrier(2)
+    real_replace = probe.os.replace
+
+    def wait_until_both_payloads_are_staged(source, destination) -> None:
+        source_path = Path(source)
+        assert Path(destination) == ready
+        assert source_path.parent == ready.parent
+        assert source_path.exists()
+        staged_paths.append(source_path)
+        publish_barrier.wait(timeout=5)
+        real_replace(source_path, destination)
+
+    monkeypatch.setattr(probe.os, "replace", wait_until_both_payloads_are_staged)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [
+            executor.submit(probe._publish_ready_file, ready, payload)
+            for payload in payloads
+        ]
+        for future in futures:
+            future.result(timeout=10)
+
+    assert len(staged_paths) == 2
+    assert len(set(staged_paths)) == 2
+    assert all(not path.exists() for path in staged_paths)
+    assert json.loads(ready.read_text(encoding="utf-8")) in payloads
     assert list(tmp_path.glob(f".{ready.name}.*.tmp")) == []
