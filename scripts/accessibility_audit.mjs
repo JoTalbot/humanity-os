@@ -1944,8 +1944,44 @@ async function verifyGroundedAnswerClipboard() {
   if (!(await page.locator("#answer-results").innerText()).includes("Grounded clipboard answer fixture.")) {
     throw new Error("Clipboard denial removed the rendered grounded answer.");
   }
+  const downloadButton = page.getByRole("button", { name: "Download answer Markdown" });
+  await page.evaluate(() => {
+    window.__groundedDownloadOriginals = {
+      createObjectURL: URL.createObjectURL,
+      revokeObjectURL: URL.revokeObjectURL,
+      anchorClick: HTMLAnchorElement.prototype.click
+    };
+    window.__groundedDownloadBlob = null;
+    window.__groundedDownloadName = null;
+    URL.createObjectURL = blob => { window.__groundedDownloadBlob = blob; return "blob:grounded-answer-fixture"; };
+    URL.revokeObjectURL = () => {};
+    HTMLAnchorElement.prototype.click = function () { window.__groundedDownloadName = this.download; };
+  });
+  await downloadButton.click();
+  const downloaded = await page.evaluate(async () => ({
+    name: window.__groundedDownloadName,
+    type: window.__groundedDownloadBlob?.type,
+    text: window.__groundedDownloadBlob ? await window.__groundedDownloadBlob.text() : ""
+  }));
+  if (!downloaded.name?.startsWith("humanity-os-grounded-answer-") || !downloaded.name.endsWith(".md")) {
+    throw new Error("Grounded answer download did not use a safe Markdown filename.");
+  }
+  if (downloaded.type !== "text/markdown;charset=utf-8" ||
+      !downloaded.text.includes("Grounded clipboard answer fixture.") ||
+      !downloaded.text.includes("cite\\\\|\\\\[1\\\\]") ||
+      !downloaded.text.includes("doc\\\\|private")) {
+    throw new Error("Downloaded grounded answer omitted its answer or escaped source citations.");
+  }
+  await page.evaluate(() => {
+    URL.createObjectURL = window.__groundedDownloadOriginals.createObjectURL;
+    URL.revokeObjectURL = window.__groundedDownloadOriginals.revokeObjectURL;
+    HTMLAnchorElement.prototype.click = window.__groundedDownloadOriginals.anchorClick;
+    delete window.__groundedDownloadOriginals;
+    delete window.__groundedDownloadBlob;
+    delete window.__groundedDownloadName;
+  });
   await page.unroute("**/v1/documents/answer");
-  console.log("Browser grounded-answer clipboard regression passed: escaped citation metadata, click + keyboard activation, and denied clipboard preserve the answer.");
+  console.log("Browser grounded-answer export regression passed: clipboard and Markdown download preserve escaped citation provenance and handle clipboard denial.");
 }
 
 async function verifyDocumentSourceWorkspaceInvalidation() {
