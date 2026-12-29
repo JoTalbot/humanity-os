@@ -837,3 +837,12 @@ This documentation-only refresh did not run local tests, runtime probes,
 CI dispatch/reruns, or manual WCAG/keyboard/screen-reader/device checks.
 WCAG 2.2 AA remains the adopted target, not a manual conformance certification.
 T4 remains in progress.
+
+
+## T4 security evidence snapshot — post-merge current main, 2026-12-29 06:43 UTC
+
+This follow-up is anchored to current `main` HEAD `b58ac5a540f94655ef5889ee5bdf24e893f87d7f`. The exact-SHA `quality` check run `52465014645` completed successfully on this exact commit at 06:34:45 UTC. PR #3088 merged the T268 documentation refresh in commit `b58ac5a540f94655ef5889ee5bdf24e893f87d7f`; the integrated snapshot records the evidence available at its pre-merge base and does not transfer CI results across SHAs.
+
+The accepted scope remains unchanged: PR #3081's mixed session/bearer CSRF regression and the narrowly documented T4 controls are integrated, but broad resource read/list authorization, cross-resource traversal, portable import/authorship reconstruction, legacy knowledge export, encrypted backup/restore, and full owner/non-owner/anonymous/damaged-schema coverage remain outside accepted evidence. Preserve non-owner `/v1/*` denial, loopback-only networking, and disabled collaborator access.
+
+This post-merge documentation update did not run local tests, runtime probes, CI dispatch/reruns, or manual WCAG/keyboard/screen-reader/device checks. WCAG 2.2 AA remains the adopted target, not a manual conformance certification. T4 remains in progress; exact-main CI success is not a substitute for the remaining implementation, focused regressions, and independent review.
