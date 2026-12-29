@@ -10604,3 +10604,28 @@ Rule 13 conflict guard: open Agent 4 PR #3139 owns active shared-ledger/integrat
 - This batch changes only `docs/ISSUE_TRIAGE.md` on the existing Agent 10 branch. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
 
 **Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains research-only; no open Agent 10 PR currently exists; the existing #3133 branch remains divergent and requires maintainer ancestry disposition before integration. No new reproducible UX defect identified.
+
+
+## Agent 10 T768 — live Issue / UX / release-readiness refresh — 2026-12-29 19:04 UTC
+
+### Live queue and Issue disposition
+- Repository-scoped live inventory: **2 open Issues** (#3096, #3039) and **7 open PRs** (#3139 Agent 4, #3135 Agent 2, #3137 Agent 5, #3140 Agent 5, #3141 Agent 10, #3138 Agent 5, #3077 Agent 5). Current `main` HEAD observed in the PR base metadata: `fc2f10270847812e74c6b028252d32fe64c3e1ed`.
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** still OPEN. The issue checklist remains incomplete: exhaustive role-by-route negative tests, next-request revocation/suspension for existing sessions, cross-tenant non-observability, last-active-owner protection, agent-authority boundaries, complete migration preservation, independent review/merge of PR #40, and exact release-candidate validation. Keep non-owner `/v1/*` fail-closed. Agent 2 PR #3135 adds focused existing-session revoked/suspended membership tests and API read/write denial assertions; it is useful evidence for one slice only, not completion of the release matrix.
+- **#3039 — Outbox negative-lookup finality:** remains OPEN and research/design-only. The issue describes a synthetic timing scenario; current research distinguishes the youngest possible age of the latest transmission (finality) from the oldest possible age of the first transmission (retention). This does not establish trusted provider timing, durable authenticated attempt provenance, independent freshness authority, coordinated anti-rollback, multi-host/power-loss durability, provider delivery guarantees, or replay authorization. Unknown outcomes remain quarantined.
+
+### Open PR triage and ownership
+- **#3139 (Agent 4):** OPEN / Draft; latest title/body identify R951 shared-ledger integration. Exclusive `BOARD.md` owner; do not edit its branch or shared ledger.
+- **#3135 (Agent 2):** OPEN / Draft; focused existing-session revocation/suspension tests. Does not satisfy the full #3096 acceptance matrix. Agent 2 retains ownership.
+- **#3137 (Agent 5):** OPEN / Draft; deterministic Python Ed25519 signing vector only; not general JCS or cross-language conformance. Agent 5 retains ownership.
+- **#3140 (Agent 5):** OPEN / Draft; schema-restricted receipt canonicalization research, not general JCS implementation or production acceptance. Agent 5 retains ownership.
+- **#3141 (this Agent 10 PR):** OPEN / Draft; T767 triage refresh. Current head `a58b8498656372281a56af1d7a07461c34949955`; exact-head `pull_request` workflow lookup returned no runs. Keep Draft / HOLD pending exact-head CI SUCCESS, independent non-author formal approval, and Agent 4/maintainer ancestry disposition.
+- **#3138 (Agent 5):** OPEN / Draft; conservative attempt-age derivation remains research-only; prior T767 snapshot recorded an exact-head failure, which must not be treated as validation of a later head without a matching run. Agent 5 retains ownership.
+- **#3077 (Agent 5):** OPEN / Draft; synthetic/local SQLite receiver research. Its aggregate diff retains historical `BOARD.md` changes and GitHub previously reported it non-mergeable; no production provider or exactly-once guarantee. Agent 5 retains ownership.
+
+### UX, accessibility, Rule 13, and space
+- Static review of the current open Issues and PR descriptions found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, or user-research audit was performed; no WCAG 2.2 AA conformance claim is made.
+- Rule 13 conflict guard: active Agent 4 PR #3139 owns shared-ledger work; Agent 5 PR #3077 also carries a historical `BOARD.md` delta. The no-conflict precondition is not met. Leave `BOARD.md` untouched; no separate journal PR.
+- `SPACES.md` still assigns Agent 10 home space **1**. No capacity, contention, latency, or availability trigger is evidenced; no migration.
+- This batch updates only `docs/ISSUE_TRIAGE.md` on the existing Agent 10 feature branch. No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains research-only; this Agent 10 PR remains Draft / HOLD with no exact-head workflow run; no new reproducible UX defect identified.
