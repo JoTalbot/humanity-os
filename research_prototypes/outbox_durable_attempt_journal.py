@@ -97,7 +97,7 @@ class SQLiteAttemptJournal:
     def create_operation(
         self, operation_id: str, idempotency_key: str, scope_fingerprint: str
     ) -> None:
-        """Create the immutable identity and empty trusted count/head tuple."""
+        """Create the immutable identity and its empty count/head tuple."""
         for name, value in (
             ("operation_id", operation_id),
             ("idempotency_key", idempotency_key),
