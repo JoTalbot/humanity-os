@@ -2,8 +2,7 @@ import sqlite3
 
 import pytest
 
-import humanity_os.schema as schema_module
-from humanity_os.app import create_app
+from humanity_os import app as app_module, schema as schema_module
 
 
 _INDEXES = (
@@ -43,7 +42,7 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
     tmp_path, monkeypatch
 ):
     database = tmp_path / "workspace-index-migration-retry.sqlite3"
-    create_app(str(database))
+    app_module.create_app(str(database))
 
     # Recreate the exact pending-migration state without changing domain tables.
     with sqlite3.connect(database) as connection:
