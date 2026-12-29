@@ -2,6 +2,10 @@
 
 Status: isolated research prototype; not wired into Outbox dispatch or a provider adapter.
 
+Decision: close
+
+The narrow research question is closed at the unit-model level: signature verification must be followed by exact semantic binding to caller intent, including the trusted signing-key ID. This does not close the broader external-authority or delivery questions listed below.
+
 ## Question
 
 Does a signed root receipt prove the exact authorization that a caller intends to use, rather than merely proving that some key signed some bytes?
@@ -15,14 +19,15 @@ Does a signed root receipt prove the exact authorization that a caller intends t
 - complete scope digest;
 - stable request ID and request digest;
 - exact predecessor and successor tuples;
-- committed result code and positive root commit sequence.
+- committed result code and positive root commit sequence;
+- signing-key ID against the caller's trusted key selection.
 
 Malformed digest shapes, booleans masquerading as integers, invalid signature encoding, unknown protocol versions, wrong signing keys, and mismatched claims fail closed. The receipt's signature covers the commit sequence and signing-key identifier.
 
 ## Important limitations
 
 - The minimum root epoch must come from a trust anchor outside the candidate restore domain. If the caller restores that trust anchor together with the receipt, this verifier cannot detect rollback.
-- This prototype does not authenticate key distribution or key rotation; the caller must pin the correct Ed25519 public key and key ID.
+- This prototype does not authenticate key distribution or key rotation; the caller must resolve the expected signing-key ID to the correct Ed25519 public key from a trusted registry.
 - It does not implement RFC 8785 JSON Canonicalization Scheme. The signed payload is a constrained Python JSON representation with fixed string/integer/list fields. A cross-language wire contract still needs published canonical byte vectors.
 - It does not prove the root is linearizable, independently administered, or durably backed up.
 - It does not validate the receiver's idempotency behavior and does not prove provider delivery or exactly-once effects.
@@ -30,4 +35,4 @@ Malformed digest shapes, booleans masquerading as integers, invalid signature en
 
 ## Result
 
-The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, or tuple is rejected. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
+The tests distinguish signature validity from semantic binding: a correctly signed receipt for the wrong root, scope, request, authority epoch, tuple, or signing-key ID is rejected. Signature validity alone is insufficient. This is a unit-level property only, not a distributed-system guarantee.
