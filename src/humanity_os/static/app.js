@@ -109,7 +109,7 @@ function downloadNoteRevisionAsMarkdown(revision){
  const snapshot=revision.snapshot||{};
  const title=snapshot.title||"Untitled";
  const filenameBase=title.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,80)||"knowledge-note";
- const singleLine=value=>String(value??"").replace(/[\r\n]+/g," ").trim()||"Not recorded";
+ const singleLine=value=>String(value??"").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g," ").trim()||"Not recorded";
  const revisionNumber=Number(revision.revision);
  const safeRevision=Number.isSafeInteger(revisionNumber)&&revisionNumber>0?String(revisionNumber):"unknown";
  const markdown="# "+title+"\n\n"+
@@ -390,7 +390,7 @@ async function copySourcePassage(chunk,doc,locators){
  }catch(error){notify(error.message||"Could not copy source passage.",true);}
 }
 function groundedAnswerMarkdown(result,query){
- const singleLine=value=>String(value??"Not recorded").replace(/[\r\n]+/g," ").trim()||"Not recorded";
+ const singleLine=value=>String(value??"Not recorded").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g," ").trim()||"Not recorded";
  const markdownCell=value=>singleLine(value).replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/\[/g,"\\[").replace(/\]/g,"\\]");
  const citations=Array.isArray(result.citations)?result.citations:[];
  const lines=[
@@ -414,6 +414,19 @@ async function copyGroundedAnswer(result,query){
   await navigator.clipboard.writeText(groundedAnswerMarkdown(result,query));
   notify("Grounded answer and source references copied.");
  }catch(error){notify(error.message||"Could not copy grounded answer.",true);}
+}
+async function copyGroundedCitation(source){
+ const singleLine=value=>String(value??"").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g," ").trim()||"Not recorded";
+ if(!source||!source.citation_id){notify("No source citation is available to copy.",true);return;}
+ const citation="["+singleLine(source.citation_id)+"] "+singleLine(source.filename)+
+  " (document "+singleLine(source.document_id)+", chunk "+singleLine(source.chunk_id)+
+  ", characters "+singleLine(source.start_offset)+"-"+singleLine(source.end_offset)+
+  (source.truncated?", excerpt truncated":"")+")";
+ try{
+  if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");
+  await navigator.clipboard.writeText(citation);
+  notify("Source citation copied.");
+ }catch(error){notify(error.message||"Could not copy source citation.",true);}
 }
 function downloadGroundedAnswer(result,query){
  if(typeof result?.answer!=="string"||!result.answer.trim()){notify("No grounded answer is available to download.",true);return;}
@@ -843,7 +856,7 @@ $("#upload-binary-document").addEventListener("click",async()=>{const input=$("#
 $("#document-query").addEventListener("input",invalidateDocumentSearches);
 $("#document-search-form").addEventListener("submit",async event=>{event.preventDefault();const query=$("#document-query").value.trim();const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const sessionGeneration=authSessionGeneration;const requestId=++documentSearchLoadGeneration;const isCurrent=()=>requestId===documentSearchLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration&&$("#document-query").value.trim()===query;renderList($("#document-results"),[],"Searching source chunks...",()=>null);try{const result=await api("/v1/documents/search",{method:"POST",body:JSON.stringify({query:query,limit:20})});if(!isCurrent())return;renderList($("#document-results"),result.items||[],"No matching source chunks.",match=>{const card=itemCard(match.filename,match.excerpt,"Document "+match.document_id+" · chunk "+match.chunk_id+" · chars "+match.start_offset+"-"+match.end_offset);const actions=element("div","item-actions");actions.append(sourceAction(match.document_id,match.chunk_id));card.append(actions);return card;});}catch(error){if(isCurrent())notify(error.message,true);}});
 $("#memory-proposal-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/memory/proposals",{method:"POST",body:JSON.stringify({title:$("#memory-title").value,content:$("#memory-content").value,rationale:$("#memory-rationale").value})});$("#memory-proposal-form").reset();notify("Proposal submitted. Approval is still required.");await loadMemory();}catch(error){notify(error.message,true);}});
-$("#prepare-context").addEventListener("click",async()=>{const query=$("#document-query").value.trim();if(!query){notify("Enter a search query first.",true);return;}const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const sessionGeneration=authSessionGeneration;const requestId=++documentContextLoadGeneration;const isCurrent=()=>requestId===documentContextLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration&&$("#document-query").value.trim()===query;renderList($("#context-results"),[],"Preparing local source context...",()=>null);try{const result=await api("/v1/documents/context",{method:"POST",body:JSON.stringify({query:query,passage_limit:5,max_context_chars:8000})});if(!isCurrent())return;const card=itemCard("Prepared source context",result.context,"Local lexical retrieval · model called: "+result.processing.model_called+" · external processing: "+result.processing.external_processing);for(const source of result.passages){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset+(source.truncated?" · excerpt truncated":"")));row.append(sourceAction(source.document_id,source.chunk_id));card.append(row);}renderList($("#context-results"),[card],"No matching source context.",item=>item);notify("Source context prepared locally.");}catch(error){if(isCurrent())notify(error.message,true);}});
+$("#prepare-context").addEventListener("click",async()=>{const query=$("#document-query").value.trim();if(!query){notify("Enter a search query first.",true);return;}const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const sessionGeneration=authSessionGeneration;const requestId=++documentContextLoadGeneration;const isCurrent=()=>requestId===documentContextLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch&&authSessionGeneration===sessionGeneration&&$("#document-query").value.trim()===query;renderList($("#context-results"),[],"Preparing local source context...",()=>null);try{const result=await api("/v1/documents/context",{method:"POST",body:JSON.stringify({query:query,passage_limit:5,max_context_chars:8000})});if(!isCurrent())return;const card=itemCard("Prepared source context",result.context,"Local lexical retrieval · model called: "+result.processing.model_called+" · external processing: "+result.processing.external_processing);for(const source of result.passages){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset+(source.truncated?" · excerpt truncated":"")));row.append(sourceAction(source.document_id,source.chunk_id));row.append(actionButton("Copy citation",()=>copyGroundedCitation(source)));card.append(row);}renderList($("#context-results"),[card],"No matching source context.",item=>item);notify("Source context prepared locally.");}catch(error){if(isCurrent())notify(error.message,true);}});
 $("#answer-form").addEventListener("submit",async event=>{
  event.preventDefault();
  if(!$("#provider-consent").checked){notify("Explicit provider consent is required.",true);return;}
@@ -859,7 +872,7 @@ $("#answer-form").addEventListener("submit",async event=>{
   const result=await api("/v1/documents/answer",{method:"POST",body:JSON.stringify({query:query,allow_provider_processing:true,passage_limit:5,max_context_chars:8000,max_output_tokens:768})});
   if(!isCurrent())return;
   const card=itemCard("Grounded answer",result.answer,"Provider "+result.provider+" · model "+result.model+" · semantic entailment independently verified: "+result.processing.semantic_entailment_verified);
-  for(const source of result.citations){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));row.append(sourceAction(source.document_id,source.chunk_id));card.append(row);}
+  for(const source of result.citations){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));row.append(sourceAction(source.document_id,source.chunk_id));row.append(actionButton("Copy citation",()=>copyGroundedCitation(source)));card.append(row);}
   const answerActions=element("div","item-actions");
   answerActions.append(actionButton("Copy answer with citations",()=>copyGroundedAnswer(result,query)));
   answerActions.append(actionButton("Download answer Markdown",()=>downloadGroundedAnswer(result,query)));

@@ -1901,8 +1901,9 @@ async function verifyGroundedAnswerClipboard() {
       citations: [{
         citation_id: "cite|[1]",
         filename: "report|[final].pdf",
-        document_id: "doc|private",
+        document_id: "doc\u2028private",
         chunk_id: "chunk[2]",
+        truncated: true,
         start_offset: 4,
         end_offset: 42
       }]
@@ -1925,14 +1926,32 @@ async function verifyGroundedAnswerClipboard() {
     "Grounded clipboard answer fixture.",
     "cite\\|\\[1\\]",
     "report\\|\\[final\\].pdf",
-    "doc\\|private",
+    "doc private",
     "chunk\\[2\\]"
   ]) {
     if (!copied.includes(expected)) throw new Error("Copied grounded answer omitted or failed to escape citation metadata: " + expected);
   }
+  const copyCitationButton = page.getByRole("button", { name: "Copy citation" });
+  await copyCitationButton.waitFor({ state: "visible" });
+  await copyCitationButton.click();
+  await page.waitForFunction(() => window.__groundedClipboardWrites.length === 2);
+  const copiedCitation = await page.evaluate(() => window.__groundedClipboardWrites[1]);
+  for (const expected of [
+    "[cite|[1]] report|[final].pdf",
+    "(document doc private, chunk chunk[2]",
+    "characters 4-42",
+    "excerpt truncated"
+  ]) {
+    if (!copiedCitation.includes(expected)) {
+      throw new Error("Copied individual citation omitted normalized source provenance: " + expected);
+    }
+  }
+  if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(copiedCitation)) {
+    throw new Error("Copied individual citation contains metadata-injected line breaks.");
+  }
   await copyButton.focus();
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__groundedClipboardWrites.length === 2);
+  await page.waitForFunction(() => window.__groundedClipboardWrites.length === 3);
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -1969,7 +1988,7 @@ async function verifyGroundedAnswerClipboard() {
   if (downloaded.type !== "text/markdown;charset=utf-8" ||
       !downloaded.text.includes("Grounded clipboard answer fixture.") ||
       !downloaded.text.includes("cite\\|\\[1\\]") ||
-      !downloaded.text.includes("doc\\|private")) {
+      !downloaded.text.includes("doc private")) {
     throw new Error("Downloaded grounded answer omitted its answer or escaped source citations.");
   }
   await page.evaluate(() => {
