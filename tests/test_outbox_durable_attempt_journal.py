@@ -142,7 +142,7 @@ def test_tampered_record_fails_authentication_even_if_row_digest_is_rewritten(
     assert checked.reason == "attempt_authentication_failed"
 
 
-@pytest.mark.parametrize("authenticator", [None, "not-ascii-\u00e9"])
+@pytest.mark.parametrize("authenticator", [None, "not-ascii-é"])
 def test_malformed_authenticator_fails_closed_without_raising(
     tmp_path: Path, authenticator: str | None
 ) -> None:
@@ -345,7 +345,11 @@ def test_independent_processes_serialize_attempt_indexes(tmp_path: Path) -> None
     with _open(database) as journal:
         journal.create_operation("operation-1", "same-key", "scope-a")
 
-    arguments = [(str(database), 100 + index) for index in range(8)]
+    # Process scheduling determines append order, so these concurrent writers
+    # deliberately use the same time interval. This isolates the property under
+    # test (unique, contiguous durable indexes) from an unrelated clock-order
+    # assumption. Chronological timestamp ordering is covered separately.
+    arguments = [(str(database), 100) for _ in range(8)]
     with ProcessPoolExecutor(max_workers=4) as pool:
         list(pool.map(_append_from_process, arguments))
 
