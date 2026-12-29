@@ -599,8 +599,11 @@ function renderAgentRuns(){
   if(query&&!([run.agent_id,run.tool_name,run.status,run.started_at,run.id,run.error_code||""].join(" ").toLocaleLowerCase().includes(query)))return false;
   return true;
  });
+ const hasFilters=status!=="all"||profile!=="all"||query!=="";
+ $("#agent-run-clear-filters").disabled=!hasFilters;
  $("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";
- renderList($("#agent-runs"),filtered,"No agent runs match these filters.",run=>
+ const emptyMessage=agentRunItems.length===0?"No agent runs yet.":"No agent runs match these filters.";
+ renderList($("#agent-runs"),filtered,emptyMessage,run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
 }
 async function loadAgentRuns(){
@@ -898,6 +901,12 @@ $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>n
 $("#agent-run-query").addEventListener("input",renderAgentRuns);
 $("#agent-run-status-filter").addEventListener("change",renderAgentRuns);
 $("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);
+$("#agent-run-clear-filters").addEventListener("click",()=>{
+ $("#agent-run-query").value="";
+ $("#agent-run-status-filter").value="all";
+ $("#agent-run-profile-filter").value="all";
+ renderAgentRuns();
+});
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
 $("#proposal-status-filter").addEventListener("change",()=>{proposalCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
 $("#memory-status-filter").addEventListener("change",()=>{memoryCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});

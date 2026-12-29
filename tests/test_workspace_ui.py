@@ -764,6 +764,12 @@ def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tm
     assert 'id="agent-run-status-filter"' in home.text
     assert 'id="agent-run-profile-filter"' in home.text
     assert 'id="agent-run-count"' in home.text
+    assert 'id="agent-run-clear-filters"' in home.text
+    assert 'const hasFilters=status!=="all"||profile!=="all"||query!=="";' in script
+    assert "const emptyMessage=agentRunItems.length===0?\"No agent runs yet.\":\"No agent runs match these filters.\";" in script
+    assert '$("#agent-run-clear-filters").addEventListener("click"' in script
+    assert '$("#agent-run-query").value="";' in script
+
     assert "let agentRunItems=[];" in script
     assert "function renderAgentRuns()" in script
     assert "agentRunItems.filter" in script

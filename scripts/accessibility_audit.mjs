@@ -2118,7 +2118,10 @@ async function verifyAgentRunFilters() {
   await profile.selectOption("all");
   await query.fill("PROVIDER_TIMEOUT");
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
-  if (requests !== 1) throw new Error("Changing agent-run filters triggered additional API requests.");
+  await page.locator("#agent-run-clear-filters").click();
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 3 of 3 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all");
+  if (await page.locator("#agent-run-clear-filters").isEnabled()) throw new Error("Clear filters stayed enabled after reset.");
+  if (requests !== 1) throw new Error("Changing or clearing agent-run filters triggered additional API requests.");
   await page.unroute("**/v1/agents/runs?limit=30");
   console.log("Browser agent-run filter regression passed: status, profile, case-insensitive metadata search, bounded loaded-record count, and no extra API requests.");
 }
