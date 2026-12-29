@@ -760,3 +760,15 @@ Preserve the non-owner `/v1/*` deny gate, loopback-only networking, and
 disabled collaborator access until every resource/operation family has
 current-main implementation, focused regressions, exact-head CI, and
 independent review.
+
+
+## T4 security evidence snapshot — 2026-12-29 03:58 UTC
+
+This snapshot is anchored to current `main` HEAD `1b2eee9181bf44598fc86a5afab6ef3fd48f1ecb`. The repository's current-main exact-head quality CI was reported green at this SHA in the live Agent 2 batch record. This is main-commit evidence only; it does not transfer CI or review evidence to any new branch created from this snapshot.
+
+- **Persisted reasoning-run authorship — PR #3059.** Integrated in commit `1b0f2450c87fe28cfa51ccb8b822c2306b1e387c`. The guard requires the authorship insert to be confirmed before the reasoning-run transaction can commit. This remains limited to the derived reasoning-run write path.
+- **SQLite migration-ledger storage class — PR #3063.** Integrated in commit `a45a706a3dd6894524c548a97f1cbb5312dd1ae4`. The v5 authorship marker is trusted only with SQLite INTEGER storage and the exact marker name. This is a narrow migration-history integrity guard, not acceptance of other stores.
+- **T4 evidence refresh — PR #3069.** Integrated documentation records the above narrow evidence and explicitly excludes the unmerged PR #3066 snapshot. PR #3066 was closed without merge; none of its branch-only documentation is treated as current-main evidence.
+- **Remaining boundary.** The full T4 resource/operation matrix remains incomplete. Do not infer complete adapter acceptance for reads/lists, cross-resource relationships, portable import/authorship reconstruction, legacy knowledge export, encrypted backup/restore, or all owner/non-owner/anonymous/damaged-schema combinations from these narrow write-path guards.
+
+This snapshot does not run tests, runtime probes, CI dispatch/reruns, or manual accessibility checks. The exact-main CI status above is not evidence for this documentation branch's eventual HEAD; its own pull-request run must complete on the exact final SHA. WCAG 2.2 AA remains the adopted design target, not a manual conformance certification. Preserve the non-owner `/v1/*` deny gate, loopback-only networking, and disabled collaborator access until every resource/operation family has current-main implementation, focused regressions, exact-head CI, and independent review.
