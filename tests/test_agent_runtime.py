@@ -1358,8 +1358,12 @@ def test_agents_cannot_invoke_workspace_administration_or_approval_tools(
 
     with sqlite3.connect(database) as connection:
         memberships_before = connection.execute(
-            "SELECT COUNT(*) FROM workspace_memberships"
-        ).fetchone()[0]
+            """
+            SELECT id, workspace_id, principal_id, role, status, created_at
+            FROM workspace_memberships
+            ORDER BY id
+            """
+        ).fetchall()
     runs_before = runtime.store.list_runs()
     events_before = runtime.store.list_events()
 
@@ -1370,6 +1374,10 @@ def test_agents_cannot_invoke_workspace_administration_or_approval_tools(
     assert runtime.store.list_events() == events_before
     with sqlite3.connect(database) as connection:
         memberships_after = connection.execute(
-            "SELECT COUNT(*) FROM workspace_memberships"
-        ).fetchone()[0]
+            """
+            SELECT id, workspace_id, principal_id, role, status, created_at
+            FROM workspace_memberships
+            ORDER BY id
+            """
+        ).fetchall()
     assert memberships_after == memberships_before
