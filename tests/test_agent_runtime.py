@@ -1411,14 +1411,15 @@ def test_agent_history_fails_closed_when_authorship_migration_marker_is_damaged(
 
     with sqlite3.connect(database) as connection:
         if marker_damage == "missing":
-            connection.execute(
+            cursor = connection.execute(
                 "DELETE FROM schema_migrations WHERE version = 5"
             )
         else:
-            connection.execute(
+            cursor = connection.execute(
                 "UPDATE schema_migrations SET name = ? WHERE version = 5",
                 ("unexpected_migration_name",),
             )
+        assert cursor.rowcount == 1
         assert connection.execute(
             "SELECT 1 FROM sqlite_master "
             "WHERE type = 'table' AND name = 'resource_authorship'"
@@ -1433,3 +1434,4 @@ def test_agent_history_fails_closed_when_authorship_migration_marker_is_damaged(
             store.list_events(
                 workspace_id="workspace:local-owner", principal_id=principal_id,
             )
+
