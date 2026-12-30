@@ -672,12 +672,17 @@ acceptance across owner, non-owner, anonymous, and damaged-schema cases.
 
 The Agent 3 board entries for malformed-authorship-ledger handling (T80) and
 portable-export overflow handling (T81) describe focused follow-up changes, not
-broad adapter acceptance. Their recorded validation state is still pending
-exact-final-head CI and independent review. Do not infer that a green run on a
-predecessor SHA, a docs-only refresh, or a successful narrow regression proves
-the complete T4 matrix. Reconcile each candidate with current `main` before
-considering integration; preserve its owner branch until that owner/integrator
-workflow is complete.
+broad adapter acceptance. T80 was integrated through PR #2727 on 2026-12-28;
+its merge commit `1112ca1a191e9be64d9486f202c58b3f3c62413f` has exact-commit
+push CI run #52222673441 completed SUCCESS. This closes only the focused
+normalization slice: malformed SQLite/schema/version metadata is rejected as
+`PermissionError`, including non-finite REAL values. It does not accept
+additional adapters, establish general migration preservation, or complete
+the T4 matrix. T81 remains subject to its own exact-final-head CI and review.
+Do not infer that a green run on a predecessor SHA, a docs-only refresh, or a
+successful narrow regression proves the complete T4 matrix. Reconcile each
+candidate with current `main` before considering integration; preserve its
+owner branch until that owner/integrator workflow is complete.
 
 Security invariants remain unchanged: non-owner `/v1/*` access is denied by
 default, networking remains loopback-only, and collaborator access remains
