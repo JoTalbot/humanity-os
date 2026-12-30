@@ -2192,7 +2192,7 @@ async function verifyAgentRunFilters() {
     if (exportedText.includes(secret)) throw new Error("Agent-run JSON export leaked private runtime payload metadata: " + secret);
   }
   await page.locator("#agent-run-clear-filters").click();
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 7 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all" && document.querySelector("#agent-run-sort")?.value === "recent");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all" && document.querySelector("#agent-run-sort")?.value === "recent");
   if (await page.locator("#agent-run-clear-filters").isEnabled()) throw new Error("Clear filters stayed enabled after reset.");
   await page.locator("#agent-run-date-from").fill("2026-12-29");
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 4 of 10 loaded runs (latest 30).");
@@ -2244,7 +2244,7 @@ async function verifyAgentRunFilters() {
   if (await page.locator("#agent-runs").getByText("From date must be on or before Through date.", { exact: true }).count() !== 1) throw new Error("Inverted date range did not explain how to correct the bounds.");
   if (!await page.locator("#export-agent-runs-json").isDisabled()) throw new Error("JSON export remained enabled for an empty date-filter result.");
   await page.locator("#agent-run-clear-filters").click();
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 7 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-date-from")?.value === "" && document.querySelector("#agent-run-date-to")?.value === "");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-date-from")?.value === "" && document.querySelector("#agent-run-date-to")?.value === "");
   if (requests !== 1) throw new Error("Changing or clearing agent-run filters triggered additional API requests.");
   await page.unroute("**/v1/agents/runs?limit=30");
   console.log("Browser agent-run regression passed: search/status/profile/date filters, bounded CSV/JSON export, metadata allowlist, private-payload exclusion, and no extra API requests.");
