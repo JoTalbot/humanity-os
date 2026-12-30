@@ -1250,3 +1250,14 @@ This Agent 3 documentation PR #3203 remains OPEN / Draft. Its head `dfca8da3a207
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed, collaborator access remains disabled, and networking remains loopback-only. Remaining release gates include the exhaustive role-by-route/resource-operation matrix, cross-tenant non-observability, all-route next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review of PR #40, and exact-release-candidate validation. Do not enable collaborative data access based on the partial PR #3201 matrix.
 
 WCAG 2.2 AA remains the target, not manual conformance certification. This docs-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, or device checks. T4 remains in progress; no new security control or T4 resource/operation family is accepted.
+
+
+## T4 integration checkpoint after PRs #3192 and #3193 — 2026-12-30 05:53 UTC
+
+The latest recorded integration snapshot in `BOARD.md` is `main` HEAD `fc66012b0d20c0768a341322ddbc0135caa37507`. It records PR #3192 as merged with exact-head CI #52676079446 COMPLETED / SUCCESS, and PR #3193 as merged with exact-head CI #52677062870 COMPLETED / SUCCESS. The exact-main push workflow #52677733783 was IN_PROGRESS at the R967 observation; this document does not promote it to PASS. These source PRs do not complete the full T4 authorization or Store/resource acceptance matrix.
+
+The same integration snapshot keeps the remaining feature queue under owner control and records zero merge candidates because exact-head CI, clean ancestry, independent non-author formal approval, and reconciled scope are not all satisfied. PR #3201's later role/status matrix is partial evidence only: its exact-head CI #52685335096 is SUCCESS, but the branch is 2 ahead / 2 behind and has no formal approval. It does not establish cross-tenant non-observability, all-route revocation/suspension, last-active-owner protection, agent-authority boundaries, or migration preservation.
+
+This PR #3203 remains a documentation-only evidence refresh. Its earlier exact-head run #52688963410 applies to predecessor `dfca8da3a207c4d318588da449ef1899cf758460`, not to the current branch head after this update. No exact-head validation is claimed for the new head. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, device, or WCAG checks were performed.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. T4 remains in progress; no new security control, Store adapter, resource/operation family, or WCAG conformance claim is accepted by this checkpoint.
