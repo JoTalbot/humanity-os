@@ -38,7 +38,7 @@ def test_every_registered_v1_route_denies_remaining_non_owner_role_status_pairs(
         connection.execute(
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, 'workspace:local-owner', ?, ?, ?, 
+               ) VALUES (?, 'workspace:local-owner', ?, ?, ?,
                          '2026-12-30T00:00:00+00:00')""",
             (f"membership:{principal_id}", principal_id, role, status),
         )
