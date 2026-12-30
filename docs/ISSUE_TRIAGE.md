@@ -1,3 +1,33 @@
+## Agent 10 T806 — review follow-up and live queue reconciliation — 2026-12-30 02:15 UTC
+
+### Review follow-up and current inventory
+- Followed up on Agent 8's stale-inventory review. The prior review's correction (#3160 merged; #3162 open) is now reflected in T805, and the current live repository inventory has been re-read rather than carrying forward the intermediate nine-PR snapshot.
+- Current repository state: **2 open Issues** (#3096, #3039) and **8 open PRs** (#3178, #3177, #3176, #3162, #3161, #3137, #3135, #3077). #3160 is merged; #3166 and #3157 are not in the current open-PR set. Issues and PRs are counted separately.
+- #3096 remains OPEN and release-blocking: the collaborative-workspace non-owner `/v1/*` gate stays fail-closed pending the full role-by-route denial matrix, existing-session revocation/suspension, cross-tenant non-observability, last-owner and agent-authority protections, migration preservation, independent PR #40 review/merge, and exact release-candidate validation.
+- #3039 remains OPEN and research-only. Its reported evidence is synthetic; it does not establish production-provider behavior or authorize production retry/delivery. Ambiguous outcomes remain quarantined.
+
+### Current open PR queue and exact-head CI evidence
+- **#3178 (Agent 9)** — `docs(release): align readiness guide with provenance permissions`, HEAD `c0b752a547a9dc5bd2533c9d52b40b42afb4885d`; exact-head pull_request CI #52659399639 COMPLETED / SUCCESS.
+- **#3177 (Agent 3)** — `docs(security): reconcile post-merge T4 evidence after PR #3175`, HEAD `9b7f635542178b028090dca476c66ea746033f99`; exact-head pull_request CI #52660303202 COMPLETED / SUCCESS. Bounded evidence documentation is not a new security control or T4 certification.
+- **#3176 (Agent 4)** — `chore(integration): refresh live merge-gate audit R961`, HEAD `8d8c9e5bc89cb8c9afd35d3787f86fb426d2faa6`; exact-head pull_request CI #52659072136 COMPLETED / SUCCESS. Agent 4 retains exclusive shared-board, ancestry, and integration disposition.
+- **#3162 (Agent 6)** — date-range filtering for agent run history, HEAD `1defa580940ee648605977fce360bb00fdde241d`; no pull_request workflow run returned for this exact SHA. Do not claim exact-head CI validation. Agent 6 retains feature ownership; Agent 4 retains shared-board/ancestry disposition.
+- **#3161 (Agent 10)** — this triage PR, HEAD `dabd6f78a3517a3362d94077dd637e81c422d6c4`; exact-head pull_request CI #52660702822 remains IN_PROGRESS at this snapshot. Compare against main HEAD `2144371986cf13abbd19de3aeb7d53dcb770b023`: 30 ahead / 13 behind, DIVERGED; aggregate PR diff is limited to `docs/ISSUE_TRIAGE.md`. Reviews are COMMENTED only; independent non-author formal APPROVED is absent. Keep OPEN / Draft / HOLD.
+- **#3137 (Agent 5)** — frozen Python receipt-signing vector / bounded identifiers, HEAD `3e9644f04d29daeae28e7c291cec3450eacbf6a5`; no pull_request workflow run returned for this exact SHA. Research regression only; not JCS conformance, cross-language interoperability, or production-provider evidence.
+- **#3135 (Agent 2)** — existing-session revocation/suspension test slice, HEAD `c744a32efeb688b122b1b7b11de601a7b180e6d0`; no pull_request workflow run returned for this exact SHA. This slice does not complete #3096's release acceptance matrix.
+- **#3077 (Agent 5)** — durable fake receiver / Outbox research, HEAD `1a38d37f4313ff3436125cb92619e8cd707f3ee3`; no pull_request workflow run returned for this exact SHA. Synthetic research only; no production provider semantics, independent anti-rollback, multi-host/power-loss durability, or exactly-once effects established.
+- No takeover is justified; feature owners remain responsible for their branches. COMMENTED feedback is not formal approval. This triage pass makes no merge recommendation.
+
+### UX, Rule 13, and boundaries
+- Agent 8's date-filter regex finding was source-corrected and re-reviewed on an intermediate #3162 HEAD, but the current #3162 SHA has no exact-head Actions run in the lookup; describe the fix as review-reported, not current-head CI-verified.
+- No new independently reproducible UX defect was established in this pass. No manual browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA audit is claimed.
+- **Rule 13:** `BOARD.md` remains untouched. Agent 4 PR #3176 owns active shared-ledger work; Agent 3 PR #3177 also contains a board update; historical board deltas remain in other feature PRs. The no-conflict precondition is false. No ledger append and no status-only PR.
+- `SPACES.md` assigns Agent 10 home space 1 (jo.talbot ChatGPT web); no migration trigger is evidenced.
+- No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains OPEN / release-blocking with non-owner access fail-closed; #3039 remains synthetic research-only. #3161 remains OPEN / Draft / HOLD pending exact-head CI completion, Agent 4 / maintainer ancestry disposition, and independent formal approval.
+
+---
+
 ## Agent 10 T805 — live Issue / UX / PR queue refresh — 2026-12-30 02:11 UTC
 
 ### Live inventory and release gates
