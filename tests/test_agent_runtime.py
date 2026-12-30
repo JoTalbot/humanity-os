@@ -1416,11 +1416,27 @@ def test_agent_history_fails_closed_on_non_integer_migration_version_storage_cla
     store.finish_run(run_id, result_digest="f" * 64)
 
     with sqlite3.connect(database) as connection:
-        cursor = connection.execute(
-            "UPDATE schema_migrations SET version = ? WHERE version = 5",
-            (version_value,),
+        # Rebuild the migration ledger without its INTEGER PRIMARY KEY
+        # constraint to model a structurally damaged/corrupt ledger. The
+        # production schema's rowid alias correctly rejects these values.
+        rows = connection.execute(
+            "SELECT version, name, applied_at FROM schema_migrations"
+        ).fetchall()
+        connection.execute("DROP TABLE schema_migrations")
+        connection.execute(
+            "CREATE TABLE schema_migrations(version, name, applied_at)"
         )
-        assert cursor.rowcount == 1
+        connection.executemany(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            [
+                (
+                    version_value if version == 5 else version,
+                    name,
+                    applied_at,
+                )
+                for version, name, applied_at in rows
+            ],
+        )
         storage_class = connection.execute(
             "SELECT typeof(version) FROM schema_migrations WHERE name = ?",
             ("resource_authorship_registry",),
