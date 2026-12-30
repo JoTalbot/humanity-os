@@ -1264,3 +1264,51 @@ Earlier evidence remains separately scoped: PR #3225 covers next-request denial 
 Issue #3096 remains OPEN / P1 and release-blocking. Keep non-owner /v1/* fail-closed, collaborator access disabled, and networking loopback-only. Remaining gates include exhaustive role-by-route/resource-operation coverage, cross-tenant non-observability (including identifiers, search, cursors, exports, source URLs, citations and histories), all revocation/suspension variants, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation. WCAG 2.2 AA remains the design target; no manual conformance certification is claimed.
 
 This documentation-only batch ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. The successful CI result above belongs only to exact main SHA 2986bef10e13ebf53a8c7539278336d94342fb42; this documentation branch requires its own exact-head CI. No source, test, workflow, runtime authorization, or accessibility behavior changed.
+
+
+## Cross-tenant non-observability acceptance matrix — T288
+
+Cross-tenant isolation is not established by a route returning HTTP 403 alone. Until the
+matrix below is implemented, exercised against every relevant adapter, and independently
+reviewed, keep non-owner `/v1/*` access fail-closed, collaborator access disabled, and
+networking loopback-only.
+
+For each private resource family (documents, chunks, source files, knowledge/claim graphs,
+claims, evidence assessments, memory events, agent runs/events, revisions, exports, and
+relationship/child records), test two distinct tenants with deliberately distinguishable
+sentinel values and identifiers. For each family, cover:
+
+- **Direct identifiers:** get/read/update/delete by another tenant's known ID; denial or
+  indistinguishable not-found behavior must not reveal existence, metadata, or mutation.
+- **Collection and search:** list, pagination, filters, full-text search, counts, sort order,
+  and empty/non-empty result behavior must not expose foreign rows or their existence.
+- **Derived references:** parent/child IDs, revisions, source URLs, citations, graph edges,
+  relationship endpoints, and history cursors must not resolve to foreign material.
+- **Exports and bulk paths:** export, import, batch operations, and generated archives must
+  apply the same tenant and private-author scope as direct reads.
+- **Mutation preservation:** denied update/delete/create/link operations must leave all
+  persisted rows, payloads, relationships, event histories, and audit state unchanged.
+- **Identity boundaries:** repeat negative cases for owner, active non-owner, inactive or
+  revoked membership, suspended principal, unknown principal, and missing authorship
+  metadata where those states are meaningful. A missing principal or authorship record
+  is never evidence of ownership.
+- **Side effects:** assert that denial happens before parsers, probes, provider calls, or
+  other side-effecting handlers execute; record exact status and response-shape expectations.
+
+The test fixture must prove that each sentinel belongs to tenant A and is absent from
+tenant B before the request. Include positive same-tenant controls so an isolation fix
+cannot pass by disabling all access. Run the matrix against both the HTTP route and the
+underlying store/adapter API: route middleware and store-level authorization are separate
+boundaries. For search and pagination, assert that foreign sentinels do not affect result
+contents, counts, ordering, cursors, or continuation behavior.
+
+Acceptance evidence must identify the exact commit, route/resource-operation pairs,
+principal and membership state, expected/observed response, side-effect assertions,
+persisted-state comparison, CI run, and independent reviewer. A source-string assertion,
+a route-wide 403 test, or a single adapter regression is only a bounded slice and must not
+be described as full cross-tenant acceptance.
+
+Current status: this is an acceptance specification, not proof that the matrix has passed.
+Issue #3096 remains OPEN/P1 and release-blocking. No collaborator access or remote bind is
+authorized by this document. WCAG 2.2 AA remains a target; manual conformance certification
+is not claimed.
