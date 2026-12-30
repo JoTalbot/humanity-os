@@ -1477,3 +1477,16 @@ PR #3288 (T300), the separate WCAG 2.2 A/AA criterion inventory, remains OPEN / 
 Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL: agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation coverage remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This checkpoint is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, merge, deployment, tag, or release were performed. CI status must be verified against the exact commit being evaluated; no result is inferred from a predecessor SHA.
+
+
+## Post-PR #3289 exact-main security evidence checkpoint — 2026-12-30 16:51 UTC (T302)
+
+The current default-branch HEAD is `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1`, produced by PR #3289 (documentation/evidence reconciliation). Exact-SHA push CI run #52791554060 completed **SUCCESS** on this exact commit. The run validates the repository CI workflow for this main tree only; it is not a pull-request run for a feature branch and does not establish runtime authorization acceptance.
+
+PR #3289 changes only `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md`, and `docs/ISSUE_3096_ACCEPTANCE_GATES.md`. It adds no application behavior, authorization implementation, or new runtime security evidence. Its documentation merge must not be promoted into passing evidence for Store adapters, export/import, migration preservation/retry, cross-tenant isolation, agent authority, complete existing-session revocation/suspension/downgrade, or the full role/status/resource-operation matrix.
+
+PR #3288 / T300 remains a separate owner-held WCAG inventory branch. The last recorded PR state was OPEN / Draft. A fresh compare against current `main` reports the branch as DIVERGED (3 commits ahead / 3 behind); the previously recorded branch-head SHA `0822132e92f3e7b38f2f5ffa5d27976975f71c4d` has no pull_request or push workflow run returned by the exact-SHA lookup. This does not authorize edits to that branch and its proposed inventory remains unintegrated evidence. Manual WCAG checks remain deferred by owner decision; WCAG 2.2 AA is still the target, not a certification claim.
+
+Issue #3096 remains OPEN/P1 and release-blocking; T4 remains OPEN/PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. Agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL.
+
+This is a static evidence reconciliation based on GitHub commit, compare, and Actions metadata. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed. The successful CI result applies only to exact main SHA `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1`.
