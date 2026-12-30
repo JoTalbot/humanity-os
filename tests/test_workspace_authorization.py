@@ -2175,6 +2175,56 @@ def test_existing_owner_session_cannot_read_or_write_after_authorization_change(
 
 
 
+
+def test_revoked_membership_denies_existing_session_on_every_v1_route_before_handler(
+    tmp_path,
+):
+    database = tmp_path / "workspace-revocation-route-matrix.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:revoked-route-matrix"
+    _add_member(database, principal_id, "viewer")
+    client, csrf = _session_client(app, principal_id)
+    handler_calls = []
+
+    async def probe_handler():
+        handler_calls.append("called")
+        return {"unexpected": "handler executed"}
+
+    app.add_api_route("/v1/__revocation_probe", probe_handler, methods=["GET", "POST"])
+
+    # Keep the principal and cookie-backed session active; revoke only this
+    # workspace membership so authorization must be resolved on every request.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = 'revoked' "
+            "WHERE principal_id = ? AND workspace_id = ?",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    route_methods = {
+        (route.path, method)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+    assert route_methods, "the route matrix must cover the registered /v1 API"
+
+    for path, method in sorted(route_methods):
+        headers = (
+            {"X-CSRF-Token": csrf}
+            if method not in {"GET", "HEAD", "OPTIONS"}
+            else {}
+        )
+        response = client.request(method, path, headers=headers)
+        assert response.status_code == 403, (
+            f"{method} {path} escaped the revoked-membership gate: "
+            f"{response.status_code} {response.text}"
+        )
+
+    assert handler_calls == [], (
+        "revoked-membership denial must happen before every route handler"
+    )
+
 def test_existing_session_cannot_write_after_role_downgrade(tmp_path):
     database = tmp_path / "workspace-role-downgrade.sqlite3"
     app = create_app(str(database))
