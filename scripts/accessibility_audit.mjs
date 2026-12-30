@@ -2127,6 +2127,7 @@ async function verifyBinaryDocumentUpload() {
 
 async function verifyAgentRunFilters() {
   let requests = 0;
+  const requestedLimits = [];
   const fixtures = [
     { id: "run-filter-101", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T10:00:00Z", error_code: null },
     { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-29T10:01:00Z", error_code: "provider_timeout", arguments: { secret: "PRIVATE_ARGUMENT_SENTINEL" }, result: "PRIVATE_RESULT_SENTINEL", trace: "PRIVATE_TRACE_SENTINEL", session_id: "PRIVATE_SESSION_SENTINEL" },
@@ -2139,8 +2140,9 @@ async function verifyAgentRunFilters() {
     { id: "run-filter-109", agent_id: "auditor", tool_name: "calendar.check", status: "completed", started_at: "2026-11-30T10:00:00Z", error_code: null },
     { id: "run-filter-110", agent_id: "auditor", tool_name: "calendar.check", status: "completed", started_at: "2026-12-01T10:00:00Z", error_code: null }
   ];
-  await page.route("**/v1/agents/runs?limit=30", async route => {
+  await page.route("**/v1/agents/runs**", async route => {
     requests += 1;
+    requestedLimits.push(new URL(route.request().url()).searchParams.get("limit"));
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
   });
   await page.locator('[data-tab="agents"]').click();
@@ -2151,6 +2153,17 @@ async function verifyAgentRunFilters() {
   await page.locator("#agent-run-date-to").fill("");
   await page.locator("#agent-run-sort").selectOption("recent");
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30).");
+  if (requests !== 1) throw new Error("Default agent-run limit did not issue exactly one request.");
+  const loadLimit = page.locator("#agent-run-limit");
+  await loadLimit.selectOption("50");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 50).");
+  if (requests !== 2) throw new Error("Selecting 50 runs did not issue exactly one additional request.");
+  await loadLimit.selectOption("100");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 100).");
+  if (requests !== 3) throw new Error("Selecting 100 runs did not issue exactly one additional request.");
+  await loadLimit.selectOption("30");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30).");
+  if (requests !== 4) throw new Error("Restoring 30 runs did not issue exactly one additional request.");
   const repeatedRunLabel = page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true });
   await repeatedRunLabel.first().waitFor();
   if (await repeatedRunLabel.count() !== 5) {
@@ -2245,8 +2258,8 @@ async function verifyAgentRunFilters() {
   if (!await page.locator("#export-agent-runs-json").isDisabled()) throw new Error("JSON export remained enabled for an empty date-filter result.");
   await page.locator("#agent-run-clear-filters").click();
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-date-from")?.value === "" && document.querySelector("#agent-run-date-to")?.value === "");
-  if (requests !== 1) throw new Error("Changing or clearing agent-run filters triggered additional API requests.");
-  await page.unroute("**/v1/agents/runs?limit=30");
+  if (requests !== 4 || JSON.stringify(requestedLimits) !== JSON.stringify(["30", "50", "100", "30"])) throw new Error("Agent-run load-size changes did not request the selected bounded limits exactly once each.");
+  await page.unroute("**/v1/agents/runs**");
   console.log("Browser agent-run regression passed: search/status/profile/date filters, bounded CSV/JSON export, metadata allowlist, private-payload exclusion, and no extra API requests.");
 }
 

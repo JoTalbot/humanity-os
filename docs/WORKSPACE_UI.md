@@ -204,3 +204,8 @@ The Agents history panel includes inclusive **From date** and **Through date** f
 ## Sorting agent run history
 
 The Agents history panel can sort the latest 30 loaded runs by newest first (default), oldest first, profile A–Z, or status A–Z. Sorting is local and does not request older history. The same sorted, filtered records are used by CSV and JSON downloads. **Clear filters**, workspace changes, and sign-out restore the default newest-first order. The sort selector is keyboard-operable and has an explanatory hint.
+
+
+## Choosing the agent run history load size
+
+The Agents history panel can load the latest 30, 50, or 100 run records for the selected workspace. The default remains 30; changing the selector makes one authenticated request to the existing `GET /v1/agents/runs` endpoint with the selected `limit` (the API maximum is 100). Search, status/profile/date filters, sorting, and CSV/JSON exports operate only on the records returned by that request. Changing a filter remains local and does not make another request. This is a bounded recent-history view, not pagination or a claim that older runs were searched. Signing out and switching workspaces restore the default 30-record setting.
