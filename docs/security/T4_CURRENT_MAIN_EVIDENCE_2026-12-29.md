@@ -220,3 +220,14 @@ device, or conformance certification is not claimed. No local tests, runtime
 probes, penetration tests, CI dispatch/reruns, or manual accessibility checks
 were performed for this documentation-only update. The successful CI run
 applies only to the exact main SHA above, not this branch's eventual HEAD.
+
+
+## Workflow-permission regression follow-up after PR #3174 merge — 2026-12-30 01:43 UTC
+
+`main` now points to `786c7f30807ebd3280bb2407ef5ad197f37e18b7`, the merge commit for PR #3174. That PR refreshed this evidence file and `docs/FAIL_CLOSED_SECURITY.md` against the `d2c4fef995ba316d9c2311c550f55a23ac69ce23` snapshot and documented the bounded workflow-permission regression evidence from PR #3165. The exact-SHA push workflow run `52656718387` for the new merge commit was **IN_PROGRESS** at 01:42 UTC. The prior SUCCESS on `d2c4fef...` is not transferable to this merge commit.
+
+No new application control, effective token-permission guarantee, organization/repository setting, branch-protection enforcement, secrets policy, third-party action permission, runtime authorization behavior, or additional T4 resource/operation family is accepted by this follow-up. The evidence remains a repository-file regression boundary only.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` access remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The full T4 matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, or device checks were performed. T4 remains in progress.
