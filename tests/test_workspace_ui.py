@@ -858,7 +858,7 @@ def test_agent_run_history_exports_filtered_metadata_as_safe_json(tmp_path):
 
 
 
-def test_agent_run_date_filters_are_local_inclusive_and_resettable(tmp_path):
+def test_agent_run_date_filters_use_validated_iso_prefix_and_resettable(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
@@ -873,7 +873,10 @@ def test_agent_run_date_filters_are_local_inclusive_and_resettable(tmp_path):
     assert 'const dateTo=$("#agent-run-date-to").value' in filter_function
     assert 'if(dateFrom&&runDate<dateFrom)return false' in filter_function
     assert 'if(dateTo&&runDate>dateTo)return false' in filter_function
-    assert 'if(!Number.isFinite(startedAt.getTime()))return false' in filter_function
+    assert 'const dateMatch=typeof run.started_at==="string"?/^(\\d{4})-(\\d{2})-(\\d{2})(?:T|$)/.exec(run.started_at):null' in filter_function
+    assert 'const validRunDate=Number.isFinite(parsedRunDate)&&new Date(parsedRunDate).toISOString().slice(0,10)===runDate' in filter_function
+    assert 'if(!validRunDate||(dateFrom&&runDate<dateFrom)||(dateTo&&runDate>dateTo))return false' in filter_function
+    assert 'new Date(run.started_at)' not in filter_function
     assert '$("#agent-run-date-from").addEventListener("change",renderAgentRuns)' in script
     assert '$("#agent-run-date-to").addEventListener("change",renderAgentRuns)' in script
     assert '$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";' in script
