@@ -8,7 +8,7 @@ let selectedWorkspaceId = null;
 let agentRunItems=[];
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";$("#agent-run-sort").value="recent";renderAgentRuns();invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();invalidateDocumentSearches();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];documentPageCursorStack=[null];documentNextCursor=null;$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";$("#agent-run-sort").value="recent";$("#agent-run-limit").value="30";renderAgentRuns();invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();invalidateDocumentSearches();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];documentPageCursorStack=[null];documentNextCursor=null;$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -26,7 +26,7 @@ async function api(path,options={}){
  if(!response.ok){const detail=data&&typeof data==="object"?data.detail:null;throw new Error(detail||"Request failed ("+response.status+")");}
  return data;
 }
-function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";$("#agent-run-sort").value="recent";renderAgentRuns();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
+function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";$("#agent-run-sort").value="recent";$("#agent-run-limit").value="30";renderAgentRuns();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
 function handleNotesSearchShortcut(event){
  if(!csrfToken||workspaceView.classList.contains("hidden"))return;
  if(event.defaultPrevented||event.isComposing||event.repeat)return;
@@ -684,14 +684,14 @@ function renderAgentRuns(){
  $("#agent-run-clear-filters").disabled=!hasFilters;
  $("#export-agent-runs").disabled=filtered.length===0;
  $("#export-agent-runs-json").disabled=filtered.length===0;
- $("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";
+ $("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest "+$("#agent-run-limit").value+").";
  const emptyMessage=from&&to&&from>to?"From date must be on or before Through date.":agentRunItems.length===0?"No agent runs yet.":"No agent runs match these filters.";
  renderList($("#agent-runs"),filtered,emptyMessage,run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
 }
 async function loadAgentRuns(){
  const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewAgentRunsLoadGeneration;
- let result;try{result=await api("/v1/agents/runs?limit=30");}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
+ const limit=$("#agent-run-limit").value;let result;try{result=await api("/v1/agents/runs?limit="+encodeURIComponent(limit));}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
  if(requestId!==overviewAgentRunsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
  agentRunItems=result.items||[];
  const profile=$("#agent-run-profile-filter");const previousProfile=profile.value;
@@ -981,6 +981,7 @@ $("#agent-form").addEventListener("submit",async event=>{
  }catch(error){notify(error.message,true);}
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
+$("#agent-run-limit").addEventListener("change",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
 $("#export-agent-runs").addEventListener("click",exportAgentRunsCsv);
 $("#export-agent-runs-json").addEventListener("click",exportAgentRunsJson);
 $("#agent-run-query").addEventListener("input",renderAgentRuns);
