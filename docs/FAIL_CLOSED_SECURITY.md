@@ -1423,3 +1423,14 @@ Agent 3 documentation PRs #3257 (`agent-3/t4-revocation-cross-tenant-evidence-20
 Issue #3096 remains OPEN/P1 and release-blocking. The Agent-authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation gates remain OPEN or PARTIAL as specified above. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This is a documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The successful CI run belongs only to exact main SHA `0cf2fc1b6001b378d2077c38aba9a8c5d5725eac`; this documentation branch requires its own exact-head CI. No access expansion, merge, deployment, tag, or release is authorized.
+
+
+## Post-PR #3273 current-main evidence checkpoint — 2026-12-30 14:23 UTC
+
+The current default-branch checkpoint is `d6e96f3df80e35ea1cac746d272f390f7967587b`. PR #3273 merged at this exact commit and changes only `BOARD.md` (one insertion); it is an integration-ledger update, not new application, test, or security evidence. Exact-SHA push CI run #52769156159 completed **SUCCESS** for this commit. This validates the repository quality workflow on this exact main SHA only; it does not close any T4 acceptance gate.
+
+The previous security evidence checkpoint at `0cf2fc1b6001b378d2077c38aba9a8c5d5725eac` remains the commit containing PR #3272 and its narrow T80 migration-ledger/authorship-history denial evidence. PR #3273 adds no runtime control and does not expand that evidence. PRs #3257 and #3258 remain closed unmerged; their proposed documentation is not integrated evidence.
+
+Issue #3096 remains OPEN/P1 and release-blocking. Agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation acceptance remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
+
+This is a static documentation/evidence reconciliation. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The successful CI run belongs only to exact main SHA `d6e96f3df80e35ea1cac746d272f390f7967587b`; this documentation branch requires its own exact-head CI. No access expansion, merge, deployment, tag, or release is authorized.
