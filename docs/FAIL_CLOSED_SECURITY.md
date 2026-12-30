@@ -1222,3 +1222,16 @@ PR #3193 adds parameterized Agent Runtime history-read regressions for a missing
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the target, not manual conformance certification. This documentation-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
+
+
+## Current-main non-member route-denial evidence — 2026-12-30 06:46 UTC
+
+Current `main` checkpoint: merge commit `3a7c60da2447c3164a80ceff0e559c3109ab4364` for PR #3210. The push workflow for this exact commit, run #52696241483, completed SUCCESS. This is repository CI evidence for that exact commit, not a security certification or validation of any later branch head.
+
+PR #3210 adds `tests/test_workspace_nonmember_route_matrix.py`. It creates an active authenticated principal with no workspace membership, enumerates registered `/v1/*` route/method pairs, and requires HTTP 403 for each. A dedicated probe route additionally verifies that denial occurs before its handler executes. The PR is merged. This closes only the authenticated-nonmember route-denial regression slice; it does not establish cross-tenant non-observability, complete role/resource-operation coverage, all-route revocation or suspension, last-active-owner lifecycle, agent-authority boundaries, or migration preservation/retry.
+
+PR #3201 remains separate partial evidence for member role/status combinations. Its prior exact-head CI result and branch divergence/review limitations are not upgraded by PR #3210. Do not combine the two focused regressions into a claim that the full Issue #3096 matrix is complete.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. Outstanding gates include cross-tenant non-observability, complete role-by-route/resource-operation coverage, next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification. This documentation-only update ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, device, or accessibility checks. T4 remains in progress.
