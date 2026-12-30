@@ -924,3 +924,20 @@ def test_agent_run_history_sort_is_local_and_applies_to_exports_and_reset(tmp_pa
     assert '$("#agent-run-sort").value="recent";' in script
     assert 'const items=getFilteredAgentRuns();' in script
     assert 'const hasFilters=status!=="all"||profile!=="all"||query!==""||from!==""||to!==""||$("#agent-run-sort").value!=="recent";' in script
+
+
+def test_agent_run_history_exposes_loading_success_and_retryable_failure_status(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="agent-run-load-status" class="hint" role="status" aria-live="polite"' in home
+    load = script[script.index("async function loadAgentRuns()") : script.index("let proposalCursorStack")]
+    assert 'loadStatus.textContent="Loading recent agent runs…";' in load
+    assert 'loadStatus.textContent="Could not load agent run history. Previously loaded records are unchanged. Use Refresh to try again.";' in load
+    assert 'loadStatus.textContent="Loaded "+agentRunItems.length+" recent agent run(s).";' in load
+    assert 'if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)' in load
+    assert '$("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));' in script
