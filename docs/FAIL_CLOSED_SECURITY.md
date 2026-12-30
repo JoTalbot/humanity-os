@@ -1222,3 +1222,14 @@ PR #3193 adds parameterized Agent Runtime history-read regressions for a missing
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the target, not manual conformance certification. This documentation-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
+
+
+## Current-main reconciliation after Agent 6 history UI merge — 2026-12-30 06:21 UTC
+
+Current `main` HEAD: `d46df63f4b32040009715c11a1219ecae0fc7d83`, the merge commit for PR #3162 (merged 2026-12-30 05:35:22 UTC). Exact-SHA main push workflow #52687893091 completed with conclusion **SUCCESS** for this exact commit. PR #3162 source head `4ebdb254632d19a12db5a2feaa1006541d1ad34e` passed exact-head pull_request workflow #52683807375 (**SUCCESS**) before merge.
+
+PR #3162 adds client-side date filtering and sorting to the Agents history panel for the latest 30 already-loaded records, composes these controls with existing search/status/profile filters, applies the same filtered/sorted set to CSV and JSON exports, and resets controls on clear, workspace switch, and sign-out. Its source and browser-audit regressions cover date boundaries, invalid dates, filtering, exports, sorting, reset behavior, and avoiding extra history requests. This is UI behavior and bounded browser-regression evidence only. It does not change API authorization, workspace isolation, server-side access policy, or any T4 security control; no additional T4 resource/operation family is accepted.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The full role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification. This documentation-only reconciliation ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, device, or accessibility checks. The successful CI results above apply only to the stated exact source/main SHAs. T4 remains in progress.
