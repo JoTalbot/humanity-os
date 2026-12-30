@@ -613,11 +613,11 @@ function getFilteredAgentRuns(){
   if(profile!=="all"&&run.agent_id!==profile)return false;
   if(query&&!([run.agent_id,run.tool_name,run.status,run.started_at,run.id,run.error_code||""].join(" ").toLocaleLowerCase().includes(query)))return false;
   if(dateFrom||dateTo){
-   const startedAt=new Date(run.started_at);
-   if(!Number.isFinite(startedAt.getTime()))return false;
-   const runDate=[startedAt.getFullYear(),String(startedAt.getMonth()+1).padStart(2,"0"),String(startedAt.getDate()).padStart(2,"0")].join("-");
-   if(dateFrom&&runDate<dateFrom)return false;
-   if(dateTo&&runDate>dateTo)return false;
+   const dateMatch=typeof run.started_at==="string"?/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(run.started_at):null;
+   const runDate=dateMatch?dateMatch[1]+"-"+dateMatch[2]+"-"+dateMatch[3]:"";
+   const parsedRunDate=runDate?Date.parse(runDate+"T00:00:00.000Z"):NaN;
+   const validRunDate=Number.isFinite(parsedRunDate)&&new Date(parsedRunDate).toISOString().slice(0,10)===runDate;
+   if(!validRunDate||(dateFrom&&runDate<dateFrom)||(dateTo&&runDate>dateTo))return false;
   }
   return true;
  });
