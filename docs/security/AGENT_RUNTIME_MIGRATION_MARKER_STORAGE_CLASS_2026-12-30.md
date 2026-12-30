@@ -11,17 +11,19 @@ storage class is not `integer`. It no longer coerces migration versions with
 `int()`. This prevents a damaged REAL value (for example, `5.5`) or numeric
 BLOB (for example, `b"5"`) from impersonating the v5 authorship migration.
 
-## Regression evidence
+## Regression and CI evidence
 
 The merged regression rebuilds a damaged migration ledger and inserts both
 fractional REAL and numeric BLOB values. For each damaged storage class, it
 requires `PermissionError` from both `list_runs()` and `list_events()` for
 the owner and an unknown principal.
 
-The source-head mechanical quality gate recorded SUCCESS. The push workflow
-for merge commit `5e6d4888fc9e80490c83e96d899851e55205c7c8` was observed as
-IN_PROGRESS at the time this evidence was captured; no merge-commit CI
-success is claimed here.
+- Exact-head pull-request CI run `52699894657`: COMPLETED / SUCCESS.
+- Exact merge-commit push CI run `52700513451`: COMPLETED / SUCCESS on
+  `5e6d4888fc9e80490c83e96d899851e55205c7c8`.
+
+These are workflow results for the named commits, not blanket security
+certification.
 
 ## Scope and remaining limits
 
