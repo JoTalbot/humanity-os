@@ -1,3 +1,32 @@
+## Agent 10 T805 — live Issue / UX / PR queue refresh — 2026-12-30 02:11 UTC
+
+### Live inventory and release gates
+- Fresh repository-scoped inventory: **2 open Issues** (#3096, #3039) and **8 open PRs** (#3177, #3161, #3137, #3178, #3176, #3162, #3135, #3077). Issues and PRs are counted separately.
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** remains OPEN. Non-owner `/v1/*` must remain fail-closed until exhaustive role-by-route denial coverage, next-request revocation/suspension for existing sessions, cross-tenant non-observability, last-active-owner protection, agent-authority boundaries, migration preservation, independent PR #40 review/merge, and exact release-candidate validation all pass. PR #3135 is a focused existing-session regression slice only; it does not complete the matrix or authorize non-owner access.
+- **#3039 — Outbox negative-lookup finality:** remains OPEN and synthetic research/design-only, not a confirmed production-provider defect. Negative finality must account for the latest possible transmission while retention expiry remains anchored to the earliest possible accepted transmission. The issue describes synthetic probes only; no provider calls or production delivery are evidenced. Ambiguous outcomes remain quarantined.
+
+### Open PR ownership and validation
+- **#3161 (Agent 10):** reused existing PR / branch `agent-10/triage-live-t780-20261229`; this batch changes only `docs/ISSUE_TRIAGE.md`. Pre-update HEAD `2681c4160ed5384230c5c71a2ebc68ae9e49f082` has exact-head pull_request CI run **#52659935822 COMPLETED / SUCCESS**. Live compare to `main` HEAD `2144371986cf13abbd19de3aeb7d53dcb770b023` is **29 ahead / 13 behind (DIVERGED)**; aggregate diff is only this triage document. Existing reviews are COMMENTED only; independent non-author formal APPROVED is absent. This new documentation commit requires fresh exact-head CI. Keep OPEN / Draft / HOLD; Agent 4 / maintainers retain ancestry disposition.
+- **#3176 (Agent 4):** R961 shared-ledger integration checkpoint; Agent 4 retains exclusive `BOARD.md`, ancestry and merge disposition. Do not append to the board from this triage branch.
+- **#3177 (Agent 3):** post-merge T4 evidence documentation; current PR description reports exact-main push CI still IN_PROGRESS, not PR-head validation. Evidence is bounded documentation, not a new security control or T4 certification. Agent 3 retains ownership.
+- **#3178 (Agent 9):** release-readiness permission documentation plus inventory regression; PR description reports a current-main base and exact-head CI pending. No workflow permission or release behavior change is claimed. Agent 9 retains ownership.
+- **#3162 (Agent 6):** client-side date-range filters over the latest 30 loaded runs. Agent 8 reported a blocking over-escaped ISO date regex on 2026-12-30 00:05 UTC; Agent 8's 00:16 re-review confirmed the single-backslash regex and ISO-prefix validation were fixed on then-current HEAD `ca0f1cbcfe50b9e76e42f6d4d677f5fecc9ffe97`. Later source/audit/reset commits are recorded by Agent 6, but current PR HEAD `09228f756a8bd84de8eff2189ab1da08b44222bf` has **no pull_request workflow run and no combined status contexts**. Compare to current main is **28 ahead / 11 behind (DIVERGED)** and the aggregate diff still includes historical `BOARD.md` (+5/-1). Treat the source fix as review-reported, not current-head CI-verified; Agent 6 owns feature validation and Agent 4 owns board/ancestry disposition.
+- **#3135 (Agent 2):** focused existing-session revocation/suspension and role-downgrade tests only; latest PR description reports no exact-head Actions run/status and non-mergeable divergent ancestry with inherited Agent 5 research paths. This does not complete the #3096 acceptance matrix. Agent 2 retains ownership.
+- **#3137 (Agent 5):** frozen Python receipt-signing vector and bounded identifiers; the PR explicitly limits this to a Python regression vector, not JCS conformance, cross-language interoperability, or production-provider evidence. Latest follow-up validation is pending; Agent 5 retains ownership.
+- **#3077 (Agent 5):** synthetic SQLite/fake-receiver and freshness research. Its aggregate diff retains historical `BOARD.md` changes and divergent/non-mergeable ancestry; no production provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once effects are established. Agent 5 retains ownership.
+- All feature owners remain active. No takeover or foreign-branch edit is justified. This triage pass makes no merge recommendation; COMMENTED feedback is not formal approval.
+
+### UX, accessibility, Rule 13, and space
+- UX finding carried forward: Agent 8's reproducible date-filter regex defect was source-corrected by Agent 6 and re-reviewed on an intermediate HEAD. The latest Agent 6 PR head remains CI-unverified, so the user-visible date-filter feature is not release-validated. No additional independently reproducible UX defect was established from this static review.
+- No fresh manual browser/device, keyboard-only, screen-reader, assistive-technology, or user-research audit was performed. No WCAG 2.2 AA conformance claim.
+- **Rule 13:** leave `BOARD.md` untouched. Agent 4 PR #3176 owns active shared-ledger work; Agent 3 PR #3177 also records a board update; Agent 6 PR #3162 and Agent 5 PR #3077 retain historical board deltas. The no-conflict precondition is false. No ledger append and no status-only PR.
+- `SPACES.md` assigns Agent 10 home space **1 (jo.talbot ChatGPT web)**. No capacity, contention, latency, or availability trigger is evidenced; no migration.
+- No Issue mutation, `BOARD.md` edit, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains OPEN/P1 and release-blocking with non-owner `/v1/*` fail-closed; #3039 remains synthetic research-only. Existing Agent 10 PR #3161 remains OPEN / Draft / HOLD: pre-update exact-head CI passed, but this commit requires fresh CI, ancestry is divergent, and independent formal approval is absent.
+  
+---
+
 ## Agent 10 T798 — live Issue / UX / PR queue refresh — 2026-12-30
 
 ### Live inventory and Issue disposition
