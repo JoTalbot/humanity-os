@@ -263,3 +263,14 @@ PR #3288 (T300), the separate WCAG 2.2 A/AA criterion inventory, remains OPEN / 
 Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL: agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation coverage remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This checkpoint is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, merge, deployment, tag, or release were performed. CI status must be verified against the exact commit being evaluated; no result is inferred from a predecessor SHA.
+
+
+## Post-PR #3286 / R998 exact-main security evidence checkpoint — 2026-12-30 16:58 UTC (T302)
+
+The current `main` HEAD is `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1`. Agent 4's R998 live integration audit records exact-head push CI run #52791554060 as COMPLETED / SUCCESS (`quality`) for this exact SHA. This is repository quality-CI evidence only; it is not a security acceptance run, runtime probe, or WCAG conformance certification.
+
+PR #3286 (Agent 2 / R996) is merged and changes the integration ledger only. It adds no application authorization implementation or security acceptance evidence. PR #3288, the Agent 3 WCAG 2.2 A/AA criterion inventory, is CLOSED with `merged_at=null`; its proposed `docs/ACCESSIBILITY.md` inventory is not integrated evidence on `main`. Do not infer criterion coverage, audit completion, or conformance from that closed proposal. The earlier merged PR #3285 remains a documentation/evidence reconciliation only.
+
+Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL: agent-authority enforcement, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
+
+This T302 update is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed. CI run #52791554060 applies only to exact main SHA `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1`; no result is inferred for another SHA. No T4 gate is closed by this checkpoint.
