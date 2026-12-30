@@ -288,3 +288,16 @@ The current `main` HEAD is `a55e85b8d49ff26d9f2d7b27b96de06422f0e544`. PR #3294 
 The preceding T302 checkpoint is superseded for current-main identity and CI status. Its evidence boundaries remain valid: Issue #3096 is OPEN/P1 and release-blocking; T4 remains OPEN/PARTIAL; non-owner `/v1/*` remains fail-closed, collaborators remain disabled, and networking remains loopback-only. Agent-authority enforcement, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 PR #3294's merge and exact-main CI do not close any T4 gate or establish evidence for a different commit. This checkpoint is static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed.
+
+
+## Superseding T304 current-main checkpoint — 2026-12-30 17:50 UTC
+
+PR #3299 merged at commit `a021ba0bb809b87d7f892701a6e7cedcce8200e2`, which is the current `main` HEAD for this checkpoint. Exact-SHA push workflow run #52805676835 completed **SUCCESS** for that exact commit. This validates repository CI for this exact tree only; it is not runtime security acceptance, penetration-test evidence, or WCAG conformance.
+
+T304's earlier correction remains in force: `4b9c42ec6f324d9b5cf9be296dc8ba61c7fe97ac` was a `BOARD.md` blob SHA, not a commit SHA. The authoritative prior-main checkpoint was `a55e85b8d49ff26d9f2d7b27b96de06422f0e544` with exact-main CI #52800008688 SUCCESS. This new checkpoint supersedes that prior-main identity with `a021ba0bb809b87d7f892701a6e7cedcce8200e2` and run #52805676835; CI results are not transferable between SHAs.
+
+PR #3298's previous head `769ca2f34539e4796de2f02c04810611d9e23bca` was 6 commits ahead / 1 behind the then-current main after PR #3299 merged. This T304 branch update incorporates the current main as first parent and preserves the corrected evidence checkpoint. The updated PR head requires its own exact-head CI. The earlier mechanical review applies only to the old head and is not an independent human approval. Codex review could not complete because the configured usage limit was reached; no independent review is claimed.
+
+Issue #3096 remains OPEN/P1 and release-blocking; T4 remains OPEN/PARTIAL. Agent-authority enforcement, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
+
+Documentation and task-ledger reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, merge, deployment, tag, or release were performed. This checkpoint closes no security or accessibility acceptance gate.
