@@ -1395,3 +1395,41 @@ def test_agents_cannot_invoke_workspace_administration_or_approval_tools(
             """
         ).fetchall()
     assert memberships_after == memberships_before
+
+@pytest.mark.parametrize("marker_damage", ["missing", "renamed"])
+def test_agent_history_fails_closed_when_authorship_migration_marker_is_damaged(
+    tmp_path, marker_damage
+):
+    database = tmp_path / f"damaged-agent-authorship-marker-{marker_damage}.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher", "documents.search", "c" * 64,
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.finish_run(run_id, result_digest="d" * 64)
+
+    with sqlite3.connect(database) as connection:
+        if marker_damage == "missing":
+            connection.execute(
+                "DELETE FROM schema_migrations WHERE version = 5"
+            )
+        else:
+            connection.execute(
+                "UPDATE schema_migrations SET name = ? WHERE version = 5",
+                ("unexpected_migration_name",),
+            )
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone() is not None
+
+    for principal_id in ("principal:other", OWNER_PRINCIPAL_ID):
+        with pytest.raises(PermissionError, match="migration marker"):
+            store.list_runs(
+                workspace_id="workspace:local-owner", principal_id=principal_id,
+            )
+        with pytest.raises(PermissionError, match="migration marker"):
+            store.list_events(
+                workspace_id="workspace:local-owner", principal_id=principal_id,
+            )
