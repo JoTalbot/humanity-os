@@ -26,3 +26,4 @@
 **Disposition:** #3096 remains OPEN / P1 / release-blocking with non-owner access fail-closed; #3039 remains synthetic research-only. Existing PR #3161 remains OPEN / Draft / HOLD pending fresh exact-head CI, Agent 4 / maintainer ancestry disposition, and independent non-author formal APPROVED review.
 
 ---
+
