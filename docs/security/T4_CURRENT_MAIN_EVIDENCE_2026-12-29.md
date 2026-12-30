@@ -254,3 +254,15 @@ WCAG 2.2 AA remains the design target. Manual keyboard, screen-reader, device, o
 Issue #3096 remains OPEN / P1. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the design target; manual keyboard, screen-reader, device, or conformance certification is not claimed. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed. T4 remains in progress.
+
+
+## Agent Runtime history-read guard merged — 2026-12-30 04:03 UTC
+
+- Current `main` HEAD observed: `d6162ff3e93dd05ed084cd59ebe8d72e19222943`.
+- PR #3184 merged at 03:47:12 UTC as merge commit `3f5d02058c0e033bbda7368698d77561f3a7c7f2`; source head `734ab8644db96fabf1b724976d8aac513e378e1a` passed exact-head quality workflow #52671408395.
+- Exact-main push workflow #52675658321 is **IN_PROGRESS** on the observed `main` SHA. No main-CI SUCCESS is claimed yet.
+- Accepted evidence is limited to Agent Runtime `list_runs()` and `list_events()` validating authorship migration history before private-scope filtering. Missing post-v5 registry denies owner and non-owner reads; a genuine pre-workspace database retains the narrow owner-local legacy path. Other event families, exports/imports, and the full T4 matrix remain unaccepted.
+
+Issue #3096 remains OPEN / P1. Non-owner `/v1/*` stays fail-closed; collaborators remain disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
+
+WCAG 2.2 AA remains a target, not manual conformance certification. This docs-only evidence refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
