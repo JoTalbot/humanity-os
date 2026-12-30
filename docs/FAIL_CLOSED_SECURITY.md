@@ -1144,3 +1144,14 @@ The added evidence remains limited to repository YAML regression assertions: exa
 Issue #3096 remains OPEN / P1 and release-blocking. The complete T4 role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only.
 
 WCAG 2.2 AA remains the design target. No manual keyboard, screen-reader, device, or conformance certification is claimed. This documentation-only reconciliation ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
+
+
+## T4 post-merge evidence checkpoint — PR #3175 integrated, 2026-12-30 01:58 UTC
+
+The latest observed `main` commit is `2144371986cf13abbd19de3aeb7d53dcb770b023`, which records the documentation reconciliation after PR #3174. Exact-SHA push workflow run `52658843775` for this commit is **IN_PROGRESS** at this checkpoint. Do not describe this main revision as CI-green until that exact run completes successfully; earlier successful runs belong to earlier SHAs and do not transfer.
+
+The intervening PR #3175 change is limited to `BOARD.md` and the two T4 evidence documents. It adds no application source or test changes and therefore provides no new security control or expanded T4 acceptance. The workflow-permission regression evidence remains limited to repository YAML assertions and does not establish effective GitHub token permissions, organization/repository settings, branch protection, secrets access, third-party action permissions, or runtime authorization.
+
+Issue #3096 remains OPEN / P1 and release-blocking. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle coverage, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding. Non-owner `/v1/*` access remains fail-closed; collaborator access remains disabled; networking remains loopback-only.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification. This documentation-only checkpoint ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, or device checks. T4 remains in progress.
