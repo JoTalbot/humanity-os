@@ -30,7 +30,11 @@ def test_every_registered_v1_route_fails_closed_for_authenticated_nonmember(tmp_
         handler_calls.append("called")
         return {"unexpected": "handler executed"}
 
-    app.add_api_route("/v1/__nonmember_matrix_probe", probe_handler, methods=["GET", "POST"])
+    app.add_api_route(
+        "/v1/__nonmember_matrix_probe",
+        probe_handler,
+        methods=["GET", "POST"],
+    )
 
     route_methods = {
         (route.path, method)
@@ -53,5 +57,6 @@ def test_every_registered_v1_route_fails_closed_for_authenticated_nonmember(tmp_
         )
 
     assert handler_calls == [], (
-        "an authenticated principal without workspace membership reached a /v1 handler"
+        "an authenticated principal without workspace membership "
+        "reached a /v1 handler"
     )
