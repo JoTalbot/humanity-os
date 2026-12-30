@@ -220,3 +220,12 @@ The previous security evidence checkpoint at `0cf2fc1b6001b378d2077c38aba9a8c5d5
 Issue #3096 remains OPEN/P1 and release-blocking. Agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation acceptance remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This is a static documentation/evidence reconciliation. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The successful CI run belongs only to exact main SHA `d6e96f3df80e35ea1cac746d272f390f7967587b`; this documentation branch requires its own exact-head CI. No access expansion, merge, deployment, tag, or release is authorized.
+
+
+## Current-main evidence checkpoint — 2026-12-30 15:27 UTC (T297)
+
+Observed current `main` HEAD: `32afdfc5c16226626f78d8e166bae11fed3c6a23`, following merge of PR #3277 / R993. PR #3277 changes `BOARD.md` only and records Agent 2 CI/ownership status; it contributes no new Issue #3096 authorization, cross-tenant, migration, agent-authority, or accessibility acceptance evidence. Exact-SHA main push CI #52777505472 completed SUCCESS on this commit. That run validates the exact main tree only; it does not validate this documentation branch or a release tag.
+
+The release matrix above remains unchanged and OPEN where previously marked. In particular, complete role-by-route/resource-operation coverage, cross-tenant non-observability, full existing-session revocation/suspension, all last-active-owner lifecycle paths, agent-authority boundaries, migration preservation/interrupted-retry, and exact-release-candidate validation remain outstanding. Non-owner `/v1/*` stays fail-closed, collaborator access stays disabled, and networking stays loopback-only. Issue #3096 remains OPEN/P1. WCAG 2.2 AA remains a target; no manual conformance certification is claimed.
+
+Static documentation reconciliation only. No local tests, runtime probes, penetration tests, CI dispatch/reruns, manual WCAG checks, Issue mutation, access expansion, merge, deployment, tag, or release actions were performed.
