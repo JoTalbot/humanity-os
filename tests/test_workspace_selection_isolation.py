@@ -124,7 +124,8 @@ def test_existing_session_cannot_select_workspace_after_membership_revocation(tm
         )
         connection.execute(
             """INSERT INTO workspaces(
-                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
                ) VALUES (?, 'revoked-selection-second', 'Second workspace', 'shared',
                          'workspace', ?, '2026-12-30T00:00:00+00:00')""",
             (second_workspace, OWNER_PRINCIPAL_ID),
@@ -134,7 +135,11 @@ def test_existing_session_cannot_select_workspace_after_membership_revocation(tm
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-30T00:00:00+00:00')""",
             (
-                ("membership:revoked-selection-owner", OWNER_WORKSPACE_ID, principal_id),
+                (
+                    "membership:revoked-selection-owner",
+                    OWNER_WORKSPACE_ID,
+                    principal_id,
+                ),
                 ("membership:revoked-selection-second", second_workspace, principal_id),
             ),
         )
