@@ -1456,3 +1456,13 @@ PR #3279 is a documentation/evidence refresh following PR #3277. Its scope is li
 Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. WCAG 2.2 AA remains the approved target; no manual conformance certification is claimed.
 
 This is a static documentation/evidence reconciliation. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The cited CI run belongs only to exact main SHA `76e289fedc57e9fbaca196d76b6e200ee0ecd29b`. No access expansion, merge, deployment, tag, or release is authorized.
+
+## Post-PR #3283 current-main T4 evidence checkpoint — 2026-12-30 15:44 UTC (T299)
+
+The current `main` checkpoint is `d749b0ea7698d92bda37053ea02de9175c20f3dd`, produced by PR #3283. Exact-SHA push CI run #52783155282 completed **SUCCESS** on this exact commit. This confirms repository CI for this main tree only; it does not add security-control evidence, establish exact-head CI for PR #3285, or close any T4 gate.
+
+PR #3283 is a documentation/evidence reconciliation and contributes no new runtime security evidence. The integrated evidence remains limited to the narrow malformed authorship migration-history denial slice and previously documented bounded route-middleware regressions. No passing evidence is inferred for untested store adapters, cross-tenant non-observability, complete existing-session revocation/suspension/downgrade, migration preservation/retry, agent-authority enforcement, or the full role/status/resource-operation matrix.
+
+Issue #3096 remains OPEN/P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. Agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation acceptance remain OPEN or PARTIAL. WCAG 2.2 AA remains the target; no manual conformance certification is claimed.
+
+This is a static documentation/evidence reconciliation. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed. The cited CI run belongs only to exact main SHA `d749b0ea7698d92bda37053ea02de9175c20f3dd`; PR #3285 requires its own exact-head validation and independent review. No access expansion, merge, deployment, tag, or release is authorized.
