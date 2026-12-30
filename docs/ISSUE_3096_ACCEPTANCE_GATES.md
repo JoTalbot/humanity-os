@@ -1,6 +1,6 @@
 # Issue #3096 — collaborative workspace 0.3 release-eligibility gates
 
-**Triage snapshot:** 2026-12-30 11:35 UTC  
+**Triage snapshot:** 2026-12-30 12:24 UTC  
 **Issue:** [#3096 — 0.3 collaborative workspace: remaining release-eligibility work](https://github.com/JoTalbot/humanity-os/issues/3096)  
 **Disposition:** OPEN — release-eligibility tracker; foundations are not equivalent to release authorization.
 
@@ -41,6 +41,14 @@ The remaining complete API role-by-route/resource-operation matrix is **OPEN**. 
 Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. Issue #3096 remains OPEN/P1; no partial route matrix or green CI run authorizes collaborative access.
 
 This is a static evidence reconciliation. No local tests, runtime probes, penetration tests, CI dispatch/reruns, merges, deployments, tags, release actions, or manual accessibility checks were performed in this batch. WCAG 2.2 AA remains the design target, not manual conformance certification.
+
+## Integration follow-up — 2026-12-30 12:24 UTC
+
+The documentation reconciliation in PR #3254 was merged into `main` at merge commit `17a7d5e70b70713f91f19bb75abe9787183f3cd5`. Exact-commit push quality CI #52743438916 completed **SUCCESS** for that merge commit.
+
+Current `main` HEAD is `835d7fe7a800daace7dea27f5ff4a38e91b49e41`; exact-HEAD push quality CI #52748397610 completed **SUCCESS** for that exact commit. This confirms repository quality checks on the current main tree, not completion of the Issue #3096 security acceptance matrix.
+
+PR #3254 changed documentation and the shared board only. It adds no new authorization, isolation, migration, or accessibility control. All previously listed T4 acceptance gaps remain OPEN; non-owner `/v1/*` remains fail-closed, collaborator access remains disabled, and networking remains loopback-only. WCAG 2.2 AA remains a target, not manual conformance certification.
 
 ## Binding product and scope constraints
 
