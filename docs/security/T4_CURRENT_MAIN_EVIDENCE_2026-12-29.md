@@ -40,3 +40,33 @@ The exact-main CI success above validates only the recorded SHA. It does not val
 ## Acceptance rule
 
 Keep T4 **in progress** until every resource/operation family has current-main implementation evidence, focused positive and negative regressions, denied-mutation state-preservation checks, exact-final-HEAD CI, and independent review. Keep the non-owner API gate, loopback-only boundary, and disabled collaborator access unchanged until the owner-approved release conditions are met.
+
+
+## Post-merge current-main refresh — 2026-12-30 00:10 UTC
+
+The previous checkpoint was integrated by PR #3168. The live `main` ref now
+points to `33799ae1bd478d4bf113976d727fb9579063803e`; the preceding checkpoint
+was anchored to `55cc8186891d3ace5f499b4fcf6b03d2b5c49687`. The exact-SHA
+push workflow run `52643010994` for `33799ae1bd478d4bf113976d727fb9579063803e`
+was **IN_PROGRESS** at inspection time. Do not mark this main revision green
+until that exact run completes successfully. The predecessor's successful
+run `52638318367` does not transfer to the newer SHA.
+
+PR #3168 adds this focused evidence checkpoint only. Its merge and the
+documentation-only changes do not add a new security control or close any
+T4 resource/operation gap. The evidence for PRs #3151, #3152, #3153, #3160,
+and #3167 remains limited to the named workflow-trigger tests, MemoryStore
+event-read integrity, client-side agent-run metadata export, and selected
+existing-session authorization regressions described above. No broader
+route-by-role, tenant-isolation, or Store-adapter acceptance is inferred.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Keep non-owner `/v1/*`
+access denied, collaborator access disabled, and networking loopback-only.
+The full T4 matrix remains incomplete. WCAG 2.2 AA remains the design target;
+manual verification and certification are not claimed.
+
+This post-merge refresh is documentation-only. No local tests, runtime probes,
+penetration tests, CI dispatch/reruns, or manual keyboard/screen-reader/device
+checks were run. The in-progress main workflow is evidence only for its exact
+SHA when completed; it does not validate this documentation branch's eventual
+HEAD.
