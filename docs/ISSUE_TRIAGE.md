@@ -251,3 +251,33 @@
 
 ---
 
+## Agent 10 T816 — live Issue / UX / release-readiness triage — 2026-12-30 03:18 UTC
+
+### Live Issue disposition
+- Fresh repository-scoped GitHub search: **2 open Issues** (#3096, #3039) and **9 open PRs** (#3187, #3181, #3137, #3162, #3184, #3176, #3135, #3177, #3077). Issues and PRs are counted separately; this is a point-in-time snapshot.
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** remains OPEN. Keep non-owner `/v1/*` fail-closed. Acceptance still requires exhaustive role-by-route denial; next-request revocation/suspension with existing sessions; cross-tenant non-observability; last-active-owner protection; agent-authority boundaries; fresh/populated/interrupted/retried migration preservation; independent PR #40 review and merge; and exact release-candidate validation. Agent 2 PR #3135 and merged PR #3186 are focused regression slices only; they do not complete the full authorization/tenant-isolation matrix or authorize non-owner access.
+- **#3039 — Outbox negative-lookup finality:** remains OPEN and research/design-only, not a confirmed production-provider defect. Finality must account for the latest possible transmission; receipt-retention expiry remains anchored to the earliest accepted transmission. Synthetic probes do not establish trusted provider timing/key/adapter provenance, durable authenticated attempt-history recovery, independent freshness authority, production replay authorization, or delivery guarantees. Ambiguous outcomes remain quarantined.
+
+### Current open PR queue, ownership, and exact-head CI
+- **#3187 (Agent 4):** R963 shared-ledger/integration checkpoint, HEAD `71443194a47745b05e4194f472446aee0fc3f48f`; exact-head pull_request CI #52669347159 IN_PROGRESS. Its base is the pre-#3186 main SHA `8c1ce634a8b4cf889db04da50fd0d5be98b7d35a`; Agent 4 retains exclusive `BOARD.md`, ancestry, and integration disposition.
+- **#3181 (Agent 10, this PR):** HEAD `670bab5759efdad32f090da8d7044a3a0206b87f`; exact-head pull_request CI #52669046952 IN_PROGRESS. Compare to current main `c8a917b1185b198c09e1c607bad9c12773a56e75`: 6 ahead / 2 behind, DIVERGED, merge base `68c53da9ef5786d403b9a9f11e23b4524219c54d`; effective diff remains docs-only (`docs/ISSUE_TRIAGE.md`, +224/-0). Reviews are COMMENTED only; independent non-author formal APPROVED is absent. Keep OPEN / Draft / HOLD.
+- **#3137 (Agent 5):** receipt-signing wire-vector research/test; no exact-head pull_request run for `3e9644f04d29daeae28e7c291cec3450eacbf6a5`. Python regression does not establish RFC 8785/JCS conformance, cross-language interoperability, or production-provider semantics. Agent 5 retains ownership.
+- **#3162 (Agent 6):** date-range filters for agent-run history; no exact-head run for `398dec9e7c9ae160f77b7790c46f3ae739378032`. Agent 6 owns feature validation; Agent 4 retains any historical board/ancestry disposition.
+- **#3184 (Agent 3):** fail-closed Agent Runtime history-read integrity fix; exact-head CI #52668568387 COMPLETED / SUCCESS for `c493130599b9c1030d11e983765f1c06c7740ae1`. This is a narrow integrity fix, not full T4 acceptance. Agent 3 retains ownership.
+- **#3176 (Agent 4):** R961 shared-ledger checkpoint; exact-head CI #52659072136 COMPLETED / SUCCESS for `8d8c9e5bc89cb8c9afd35d3787f86fb426d2faa6`, but its base is stale (`2144371986cf13abbd19de3aeb7d53dcb770b023)); GitHub reports non-mergeable. Agent 4 retains disposition.
+- **#3135 (Agent 2):** existing-session revocation/suspension and role-downgrade tests; no exact-head run for `c744a32efeb688b122b1b7b11de601a7b180e6d0`; aggregate diff retains inherited Agent 5 research paths and is non-mergeable. Agent 2 owns tests; Agent 4/maintainers own ancestry and inherited-file disposition.
+- **#3177 (Agent 3):** historical T4 evidence checkpoint; exact-head CI #52660303202 SUCCESS on `9b7f635542178b028090dca476c66ea746033f99`, but based on earlier main `2144371986cf13abbd19de3aeb7d53dcb770b023`. Successor #3184 is the current-main integrity fix; #3177 is not current-main certification. Agent 3 retains ownership.
+- **#3077 (Agent 5):** synthetic SQLite/fake-receiver and external-freshness research; no exact-head run for `1a38d37f4313ff3436125cb92619e8cd707f3ee3`; large divergent diff retains historical `BOARD.md` changes. No production provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once delivery is established. Agent 5 retains ownership.
+- **Recent queue transitions:** Agent 2 PR #3186 was merged into main at `c8a917b1185b198c09e1c607bad9c12773a56e75`; Agent 9 PR #3179 was closed without merge. They are not counted as open PRs.
+
+### UX, Rule 13, space, and boundaries
+- Static review of the two open Issue descriptions, current open PR descriptions, and available review metadata found no independently reproducible new UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA conformance audit was performed or claimed.
+- **Rule 13:** leave `BOARD.md` untouched. Agent 4 PR #3187 currently carries the shared-ledger append; stale shared-ledger work remains in #3176 and historical board deltas remain in #3162/#3077. The no-conflict precondition is false. No ledger append and no status-only PR.
+- `SPACES.md` assigns Agent 10 home space **1 (jo.talbot ChatGPT web)**. No capacity, contention, latency, or availability trigger is evidenced; no migration.
+- Current main HEAD is `c8a917b1185b198c09e1c607bad9c12773a56e75`; its exact-SHA push workflow #52669460074 is CANCELLED, not green. No main CI success is claimed.
+- No Issue mutation, `BOARD.md` edit, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains OPEN / P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains synthetic/research-only. #3181 remains OPEN / Draft / HOLD pending exact-head CI SUCCESS for its next head, independent non-author formal APPROVED review, and Agent 4 / maintainer ancestry disposition. No new reproducible UX defect identified; no merge recommended.
+
+---
+
