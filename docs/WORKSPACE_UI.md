@@ -194,3 +194,13 @@ The Agents history panel offers **Download filtered CSV** for the records curren
 ## Exporting filtered agent run history as JSON
 
 The Agents history panel also offers **Download filtered JSON**. It exports only the latest 30 run records already loaded for the selected workspace and applies the same search, status, and profile filters as the visible list and CSV export. Each record is projected onto an explicit six-field allowlist: run ID, agent profile ID, tool name, status, start timestamp, and error code. Runtime arguments, results, traces, worker/session identifiers, and other unlisted fields are excluded even if present in an API object. The action is local and read-only: it makes no API request, uses a pretty-printed UTF-8 JSON file, and revokes its temporary object URL after download. The control is disabled when no loaded records match. This is not a full-history export; older runs are not fetched.
+
+
+## Filtering agent run history by date
+
+The Agents history panel includes inclusive **From date** and **Through date** filters. They compare the calendar-date prefix of each run's ISO start timestamp and combine with the existing search, status, and profile filters. A record with a missing or malformed start-date prefix is excluded whenever either date bound is active. Date filtering applies only to the latest 30 records already loaded for the selected workspace; it does not fetch older runs or issue another request. **Clear filters** resets both date bounds along with the other filters, and CSV/JSON exports use the same resulting filtered set. If both bounds are set and **From date** is later than **Through date**, the empty state explains that the range must be corrected.
+
+
+## Sorting agent run history
+
+The Agents history panel can sort the latest 30 loaded runs by newest first (default), oldest first, profile A–Z, or status A–Z. Sorting is local and does not request older history. The same sorted, filtered records are used by CSV and JSON downloads. **Clear filters**, workspace changes, and sign-out restore the default newest-first order. The sort selector is keyboard-operable and has an explanatory hint.
