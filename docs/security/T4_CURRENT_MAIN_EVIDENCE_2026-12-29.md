@@ -254,3 +254,45 @@ WCAG 2.2 AA remains the design target. Manual keyboard, screen-reader, device, o
 Issue #3096 remains OPEN / P1. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the design target; manual keyboard, screen-reader, device, or conformance certification is not claimed. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed. T4 remains in progress.
+
+
+## Agent Runtime history-read guard — post-merge current-main snapshot, 2026-12-30 03:47 UTC
+
+Observed `main` HEAD:
+`3f5d02058c0e033bbda7368698d77561f3a7c7f2`. Exact-SHA push CI run
+`52673752107` completed **SUCCESS** on this exact merge commit. This is
+repository quality-workflow evidence for this SHA only; it is not blanket
+security acceptance. PR #3184's exact-head pull_request run
+`52671408395` was QUEUED when inspected before merge. Do not relabel that
+PR run as successful; the later successful result is the push workflow on
+the merged main SHA.
+
+PR #3184 integrates a narrowly scoped guard in
+`src/humanity_os/agent_runtime.py`: both `AgentRuntimeStore.list_runs()`
+and `list_events()` call the shared authorship migration-history validator
+before private-scope filtering or history queries. When the v5 workspace
+migration identity remains but `resource_authorship` is missing, owner and
+non-owner reads both raise `PermissionError`; the owner no longer receives
+an unfiltered history fallback. A true pre-workspace database with no
+surviving workspace identity markers retains the owner-local compatibility
+path. `tests/test_agent_runtime.py` covers the damaged-registry denial for
+both principals and the true-legacy owner/non-owner behavior.
+
+The accepted evidence boundary is only Agent Runtime run/event history reads
+for the missing-registry-after-v5 failure mode. It does not accept exports,
+other event families, authentication-audit writes, other Store adapters,
+the complete role-by-route/resource-operation matrix, or cross-tenant
+non-observability. No additional T4 resource/operation family is inferred.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*`
+remains fail-closed, collaborator access remains disabled, and networking
+remains loopback-only. Exhaustive role-by-route behavior, cross-tenant
+non-observability, all-route revocation/suspension, last-active-owner
+lifecycle, agent-authority boundaries, migration preservation/retry,
+independent PR #40 review/integration, and exact-release-candidate validation
+remain outstanding.
+
+WCAG 2.2 AA remains the design target; manual keyboard, screen-reader,
+device, or conformance certification is not claimed. This documentation-only
+snapshot ran no local tests, runtime probes, penetration tests, CI
+dispatch/reruns, or manual accessibility checks. T4 remains in progress.
