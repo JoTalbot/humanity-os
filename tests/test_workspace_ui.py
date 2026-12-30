@@ -494,7 +494,8 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert 'renderList($("#overview-documents"),items.slice(0,4),"No documents yet."' in script
     assert 'renderList($("#overview-agent-runs"),agentRunItems.slice(0,4),"No agent runs yet."' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
-    assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
+    assert 'catch(error){if(requestId===overviewDocumentsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch){renderDocumentLibrary();throw error;}return;}' in script
+    assert 'catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch){$("#agent-run-limit").value=String(agentRunLoadedLimit);renderAgentRuns();throw error;}return;}' in script
     assert "workspaceSelectionEpoch+=1;agentRunItems=[];" in script
     assert 'invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
