@@ -1059,3 +1059,30 @@ the preceding snapshot are unchanged by R957. Do not describe current main
 as CI-green until run `52647679337` completes successfully. The PR's own
 exact-head CI is a separate gate and remains pending until observed on its
 final HEAD.
+
+
+## Exact-main CI reconciliation after integration ledger R958 — 2026-12-30 00:52 UTC
+
+The live `main` HEAD remains `02b1b8a92d540b5e522216975caeaf1c50785d03`.
+Its exact-SHA push workflow run `52647679337` has now completed with
+conclusion **SUCCESS**. This is repository workflow evidence for that exact
+main tree only. The intervening R958 commit relative to the prior evidence
+snapshot is ledger-only; no new application security control or expanded T4
+acceptance is inferred.
+
+The narrow T53, T66, and T81 controls and their focused regressions remain
+the only additional current-main evidence reconciled in this checkpoint.
+Issue #3096 remains OPEN / P1 and release-blocking. The complete T4
+role-by-route and resource/operation matrix, cross-tenant non-observability,
+all-route revocation/suspension, last-active-owner lifecycle coverage,
+agent-authority boundaries, migration preservation/retry, independent PR
+#40 review/integration, and exact-release-candidate validation remain
+outstanding. Non-owner `/v1/*` access remains fail-closed; collaborator
+access remains disabled and networking remains loopback-only.
+
+WCAG 2.2 AA remains the design target. No manual keyboard, screen-reader,
+device, or WCAG conformance certification is claimed. No local tests,
+runtime probes, penetration tests, CI dispatch/reruns, or deployment checks
+were performed in this documentation-only reconciliation. The exact-main
+SUCCESS does not validate this PR's new head; the PR requires fresh exact-head
+CI after this commit.
