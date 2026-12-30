@@ -278,3 +278,16 @@ WCAG 2.2 AA remains a target, not manual conformance certification. This docs-on
 Issue #3096 remains OPEN / P1. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. The full role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains a target, not manual conformance certification. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed for this documentation-only refresh. T4 remains in progress.
+
+
+## Current-main evidence after Agent 6 history UI merge — 2026-12-30 06:21 UTC
+
+- Current `main` HEAD: `d46df63f4b32040009715c11a1219ecae0fc7d83`, merge commit for PR #3162 (merged 05:35:22 UTC).
+- Exact-SHA main push CI #52687893091 completed **SUCCESS** for this exact main SHA.
+- PR #3162 source head `4ebdb254632d19a12db5a2feaa1006541d1ad34e` passed exact-head pull_request CI #52683807375 (**SUCCESS**) before merge.
+- The merged UI slice adds inclusive date filters and local sort modes for the latest 30 loaded Agent Runtime history records, composes them with search/status/profile filters, applies the resulting view to CSV/JSON exports, and resets state on clear/workspace switch/sign-out. Focused browser/source regressions cover date boundaries, malformed dates, exports, sort/reset behavior, and no extra history requests.
+- This is UI and bounded browser-regression evidence only. It adds no API authorization, workspace-isolation, or server-side security control and accepts no additional T4 resource/operation family.
+
+Issue #3096 remains OPEN / P1. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
+
+WCAG 2.2 AA remains the design target; manual conformance certification is not claimed. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed for this documentation-only update. T4 remains in progress.
