@@ -1200,3 +1200,41 @@ other event families, or the complete T4 resource/operation matrix.
 Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborator
 access disabled. Exact-head CI and independent review are required before
 integration; T4 remains in progress.
+
+
+## Agent Runtime history-read guard integrated — current main, 2026-12-30 03:47 UTC
+
+PR #3184 is merged. Current `main` HEAD is
+`3f5d02058c0e033bbda7368698d77561f3a7c7f2`; exact-SHA push CI run
+`52673752107` completed **SUCCESS** for this exact merge commit. The
+source PR's exact-head pull_request run `52671408395` was QUEUED at the
+merge-time inspection; the successful main push run is a separate result
+and is not represented as a PR-head run.
+
+The merged change is limited to Agent Runtime run/event history reads:
+`AgentRuntimeStore.list_runs()` and `list_events()` validate the shared
+workspace-authorship migration marker and registry before querying. If the
+registry is missing after the v5 workspace migration, both operations raise
+`PermissionError` for owner and non-owner principals rather than falling
+back to unfiltered owner history. A genuine pre-workspace database with no
+surviving workspace identity markers retains the owner-local legacy path.
+Focused regressions cover both history-read operations and both compatibility
+and damaged-registry cases.
+
+This accepts only the missing-registry integrity failure mode for Agent
+Runtime run/event history reads. It does not accept Agent Runtime exports,
+other event families, authentication audit writes, any other Store adapter,
+or the full T4 role-by-route, resource/operation, and tenant-isolation matrix.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Keep non-owner `/v1/*`
+access fail-closed, collaborator access disabled, and networking loopback-only.
+The outstanding T4 gates still include exhaustive role-by-route behavior,
+cross-tenant non-observability, all-route revocation/suspension, last-active-owner
+lifecycle, agent-authority boundaries, migration preservation/retry, independent
+PR #40 review/integration, and exact-release-candidate validation.
+
+WCAG 2.2 AA remains the design target; manual keyboard, screen-reader, device,
+or conformance certification is not claimed. This post-merge documentation
+refresh performs no local tests, runtime probes, penetration tests, CI
+dispatch/reruns, or manual accessibility checks. The successful CI run applies
+only to the exact main SHA above. T4 remains in progress.
