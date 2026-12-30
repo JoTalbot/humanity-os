@@ -2231,12 +2231,12 @@ def test_existing_session_cannot_write_after_role_downgrade(tmp_path):
     assert denied_write.status_code == 403
     assert app.state.document_store.list() == before
 
-def test_suspended_existing_session_is_denied_on_every_v1_route_before_handler(
+def test_revoked_membership_denies_existing_session_on_every_v1_route_before_handler(
     tmp_path,
 ):
-    database = tmp_path / "workspace-suspension-route-matrix.sqlite3"
+    database = tmp_path / "workspace-revocation-route-matrix.sqlite3"
     app = create_app(str(database))
-    principal_id = "principal:suspended-route-matrix"
+    principal_id = "principal:revoked-route-matrix"
     _add_member(database, principal_id, "viewer")
     client, csrf = _session_client(app, principal_id)
     handler_calls = []
@@ -2245,14 +2245,15 @@ def test_suspended_existing_session_is_denied_on_every_v1_route_before_handler(
         handler_calls.append("called")
         return {"unexpected": "handler executed"}
 
-    app.add_api_route("/v1/__suspension_probe", probe_handler, methods=["GET", "POST"])
+    app.add_api_route("/v1/__revocation_probe", probe_handler, methods=["GET", "POST"])
 
-    # The cookie-backed session is established while the principal is active.
-    # Suspension must be re-evaluated for each request, not only at login.
+    # Preserve the valid session and active principal; only this workspace
+    # membership is revoked. Every request must resolve current membership.
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "UPDATE principals SET status = 'suspended' WHERE id = ?",
-            (principal_id,),
+            "UPDATE workspace_memberships SET status = 'revoked' "
+            "WHERE principal_id = ? AND workspace_id = ?",
+            (principal_id, OWNER_WORKSPACE_ID),
         )
 
     route_methods = {
@@ -2270,11 +2271,11 @@ def test_suspended_existing_session_is_denied_on_every_v1_route_before_handler(
             else {}
         )
         response = client.request(method, path, headers=headers)
-        assert response.status_code == 401, (
-            f"{method} {path} escaped the suspended-principal gate: "
+        assert response.status_code == 403, (
+            f"{method} {path} escaped the revoked-membership gate: "
             f"{response.status_code} {response.text}"
         )
 
     assert handler_calls == [], (
-        "suspended-principal denial must happen before every route handler"
+        "revoked-membership denial must happen before every route handler"
     )
