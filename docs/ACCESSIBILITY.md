@@ -68,3 +68,28 @@ For each automated or manually observed issue, record:
 - owner, fix commit, and exact-head retest result.
 
 Prioritize blockers that prevent task completion, keyboard access, authentication, or understanding of errors. Re-test the changed state and nearby responsive/keyboard states after a fix. Do not suppress an axe rule globally to make CI green; use a narrowly scoped documented exception only when the content is genuinely outside the criterion and the exception is justified.
+
+
+## WCAG 2.2 A/AA criterion coverage inventory
+
+The checklist above is a **review aid**, not a complete list of WCAG 2.2 A/AA success criteria. Use this inventory to prevent unlisted criteria from silently disappearing from design reviews. Applicability is determined per first-party content and workflow; an item marked not applicable must include a short, screen-specific reason. This table records the scope to assess, not pass/fail results.
+
+| Principle | Level A criteria to assess | Additional Level AA criteria to assess |
+|---|---|---|
+| 1. Perceivable | 1.1.1 Non-text Content; 1.2.1 Audio-only and Video-only (Prerecorded); 1.2.2 Captions (Prerecorded); 1.2.3 Audio Description or Media Alternative (Prerecorded); 1.3.1 Info and Relationships; 1.3.2 Meaningful Sequence; 1.3.3 Sensory Characteristics; 1.4.1 Use of Color; 1.4.2 Audio Control | 1.2.4 Captions (Live); 1.2.5 Audio Description (Prerecorded); 1.3.4 Orientation; 1.3.5 Identify Input Purpose; 1.4.3 Contrast (Minimum); 1.4.4 Resize Text; 1.4.5 Images of Text; 1.4.10 Reflow; 1.4.11 Non-text Contrast; 1.4.12 Text Spacing; 1.4.13 Content on Hover or Focus |
+| 2. Operable | 2.1.1 Keyboard; 2.1.2 No Keyboard Trap; 2.1.4 Character Key Shortcuts; 2.2.1 Timing Adjustable; 2.2.2 Pause, Stop, Hide; 2.3.1 Three Flashes or Below Threshold; 2.4.1 Bypass Blocks; 2.4.2 Page Titled; 2.4.3 Focus Order; 2.4.4 Link Purpose (In Context); 2.5.1 Pointer Gestures; 2.5.2 Pointer Cancellation; 2.5.3 Label in Name; 2.5.4 Motion Actuation | 2.4.5 Multiple Ways; 2.4.6 Headings and Labels; 2.4.7 Focus Visible; 2.4.11 Focus Not Obscured (Minimum); 2.5.7 Dragging Movements; 2.5.8 Target Size (Minimum) |
+| 3. Understandable | 3.1.1 Language of Page; 3.2.1 On Focus; 3.2.2 On Input; 3.3.1 Error Identification; 3.3.2 Labels or Instructions | 3.1.2 Language of Parts; 3.2.3 Consistent Navigation; 3.2.4 Consistent Identification; 3.2.6 Consistent Help; 3.3.3 Error Suggestion; 3.3.4 Error Prevention (Legal, Financial, Data); 3.3.7 Redundant Entry; 3.3.8 Accessible Authentication (Minimum) |
+| 4. Robust | 4.1.2 Name, Role, Value | 4.1.3 Status Messages |
+
+### Applying the inventory
+
+- Assess each criterion against actual product surfaces, including authentication, navigation, dialogs, forms, async status/error states, notes, document upload/search/source navigation, memory review, agent controls, and session/security management.
+- For audio/video criteria, record whether first-party prerecorded/live media exists. If none exists in the reviewed release, record a scoped not-applicable rationale rather than treating an unexamined criterion as passed.
+- For 3.3.4, identify destructive or consequential data operations and verify that users can reverse, check, or confirm submissions as the criterion requires. Do not assume every ordinary note edit is a legal/financial/data transaction.
+- For 1.4.13, test hover/focus-triggered content for dismissibility, hoverability, and persistence where such content exists.
+- For 2.2.1 and 2.2.2, inventory session expiry, timed notices, auto-refresh, and moving/auto-updating content; document applicable exceptions and user controls.
+- For 3.2.6, check whether repeated help mechanisms appear in a consistent relative order across pages where they are repeated.
+- For every criterion, retain route/state, viewport, browser, input modality, expected and observed behavior, evidence reference, and status: pass, fail, not applicable (with rationale), or not tested. A criterion without evidence remains not tested.
+- Automated axe-core output covers only rules implemented by that tool and the exercised DOM states. It cannot be used as a blanket result for criteria requiring timing, media alternatives, meaningful sequence, pointer cancellation, consistent behavior, or real assistive-technology interaction.
+
+The current owner decision removes manual WCAG verification from release gating; it does not remove these criteria from the design target or permit an untested criterion to be reported as passed. This inventory improves traceability without reinstating a manual certification gate.
