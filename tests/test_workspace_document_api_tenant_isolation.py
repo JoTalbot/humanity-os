@@ -1,8 +1,8 @@
 """HTTP-level cross-tenant document ID and search isolation regressions."""
 
-import sqlite3
-
 from fastapi.testclient import TestClient
+
+import sqlite3
 
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
