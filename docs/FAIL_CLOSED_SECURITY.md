@@ -1235,3 +1235,32 @@ PR #3201 remains separate partial evidence for member role/status combinations. 
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. Outstanding gates include cross-tenant non-observability, complete role-by-route/resource-operation coverage, next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
 
 WCAG 2.2 AA remains the design target, not manual conformance certification. This documentation-only update ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, device, or accessibility checks. T4 remains in progress.
+
+
+## Current-main suspended-principal route-denial evidence — 2026-12-30
+
+PR #3225 integrates a focused regression for an already-authenticated member
+whose principal is suspended. The test enumerates every registered
+`/v1/*` route/method pair and requires HTTP 401 after suspension; a probe
+handler assertion verifies that the request is denied before protected
+handler execution. This specifically records the existing-session
+suspension slice and complements the authenticated-nonmember denial
+regression from PR #3210.
+
+PR #3225 was merged at commit
+`2c98b9ffd0941587c89dd911ce4a5f46a7957634`. Exact merge-commit push CI
+run `52709355356` completed **SUCCESS**. That result is evidence for the
+exact merge commit only; it is not CI evidence for this documentation
+branch's eventual HEAD and is not a security certification.
+
+This regression does not establish the complete role-by-route/resource-
+operation matrix, cross-tenant non-observability, membership-revocation
+coverage, last-active-owner lifecycle, agent-authority boundaries, or
+migration preservation/retry. Issue #3096 remains OPEN / P1 and
+release-blocking. Keep non-owner `/v1/*` fail-closed, collaborator access
+disabled, and networking loopback-only until all release gates pass.
+
+WCAG 2.2 AA remains the design target; manual keyboard, screen-reader,
+device, or conformance certification is not claimed. This documentation
+update ran no local tests, runtime probes, penetration tests, CI
+dispatch/reruns, or manual accessibility checks. T4 remains in progress.
