@@ -5,6 +5,7 @@ from threading import Barrier
 import pytest
 
 from humanity_os.app import create_app
+from humanity_os.enrollment import EnrollmentError, EnrollmentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
