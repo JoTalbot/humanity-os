@@ -2230,3 +2230,52 @@ def test_existing_session_cannot_write_after_role_downgrade(tmp_path):
     )
     assert denied_write.status_code == 403
     assert app.state.document_store.list() == before
+
+
+def test_suspended_existing_session_is_denied_on_every_v1_route_before_handler(
+    tmp_path,
+):
+    database = tmp_path / "workspace-suspension-route-matrix.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:suspended-route-matrix"
+    _add_member(database, principal_id, "viewer")
+    client, csrf = _session_client(app, principal_id)
+    handler_calls = []
+
+    async def probe_handler():
+        handler_calls.append("called")
+        return {"unexpected": "handler executed"}
+
+    app.add_api_route("/v1/__suspension_probe", probe_handler, methods=["GET", "POST"])
+
+    # The cookie-backed session is established while the principal is active.
+    # Suspension must be re-evaluated for each request, not only at login.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+
+    route_methods = {
+        (route.path, method)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+    assert route_methods, "the route matrix must cover the registered /v1 API"
+
+    for path, method in sorted(route_methods):
+        headers = (
+            {"X-CSRF-Token": csrf}
+            if method not in {"GET", "HEAD", "OPTIONS"}
+            else {}
+        )
+        response = client.request(method, path, headers=headers)
+        assert response.status_code == 401, (
+            f"{method} {path} escaped the suspended-principal gate: "
+            f"{response.status_code} {response.text}"
+        )
+
+    assert handler_calls == [], (
+        "suspended-principal denial must happen before every route handler"
+    )
