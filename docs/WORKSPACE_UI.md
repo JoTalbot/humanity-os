@@ -209,3 +209,8 @@ The Agents history panel can sort the latest 30 loaded runs by newest first (def
 ## Choosing the agent run history load size
 
 The Agents history panel can load the latest 30, 50, or 100 run records for the selected workspace. The default remains 30; changing the selector makes one authenticated request to the existing `GET /v1/agents/runs` endpoint with the selected `limit` (the API maximum is 100). Search, status/profile/date filters, sorting, and CSV/JSON exports operate only on the records returned by that request. Changing a filter remains local and does not make another request. This is a bounded recent-history view, not pagination or a claim that older runs were searched. Signing out and switching workspaces restore the default 30-record setting.
+
+
+## Agent run history loading feedback
+
+The Agents history panel announces loading, successful completion (including an empty result), and refresh failures in a polite live status region. If a refresh fails, the previously loaded records remain visible and unchanged; the status explains that the user can retry with **Refresh**. A stale response from a previous workspace or superseded request cannot overwrite the current status or records. The existing request-generation and workspace-epoch guards remain in force.
