@@ -147,3 +147,33 @@ the preceding snapshot are unchanged by R957. Do not describe current main
 as CI-green until run `52647679337` completes successfully. The PR's own
 exact-head CI is a separate gate and remains pending until observed on its
 final HEAD.
+
+
+## Exact-main CI reconciliation after integration ledger R958 — 2026-12-30 00:52 UTC
+
+The live `main` HEAD remains
+`02b1b8a92d540b5e522216975caeaf1c50785d03`. Its exact-SHA push workflow
+run `52647679337` completed with conclusion **SUCCESS**. This is repository
+workflow evidence for that exact main tree only; it is not blanket security
+acceptance and does not validate this documentation branch's eventual HEAD.
+
+The intervening R958 change is ledger-only. No application source or test
+path changed, so no new security control or expanded T4 acceptance is
+inferred. The narrow T53 authentication-audit read guard, T66
+reasoning-run authorship check, and T81 portable-export migration-history
+overflow regression remain bounded to the operations and failure modes
+described in the preceding checkpoint.
+
+Issue #3096 remains OPEN / P1 and release-blocking. The complete
+role-by-route and resource/operation matrix, cross-tenant non-observability,
+all-route revocation and suspension, last-active-owner lifecycle coverage,
+agent-authority boundaries, migration preservation/retry, independent
+review and integration of PR #40, and exact-release-candidate validation
+remain outstanding. Non-owner `/v1/*` access remains fail-closed;
+collaborator access remains disabled and networking remains loopback-only.
+
+WCAG 2.2 AA remains the design target. Manual keyboard, screen-reader,
+device, or WCAG conformance certification is not claimed. This
+documentation-only checkpoint ran no local tests, runtime probes,
+penetration tests, CI dispatch/reruns, or manual accessibility checks.
+T4 remains in progress.
