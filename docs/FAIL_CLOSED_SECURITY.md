@@ -1235,3 +1235,18 @@ The previously recorded Agent Runtime history-read evidence remains narrow: PR #
 Issue #3096 remains OPEN / P1 and release-blocking. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only.
 
 WCAG 2.2 AA remains the design target, not manual conformance certification. This docs-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, or device checks. T4 remains in progress.
+
+
+## T4 current-main evidence reconciliation after PR #3162 — 2026-12-30 05:42 UTC
+
+The current `main` HEAD is `d46df63f4b32040009715c11a1219ecae0fc7d83`. Exact-main push workflow #52687893091 completed SUCCESS for this exact SHA. This is repository CI evidence only; it is not a security certification or proof of T4 acceptance.
+
+PR #3162 (Agent 6 workspace date-range UI) is recorded as merged into this main. Its exact-head CI #52683807375 completed SUCCESS before merge. That result applies to its tested source head and does not validate unrelated security/resource-operation families or the complete WCAG 2.2 AA target.
+
+PR #3201 (Agent 2 role/status regression matrix) adds coverage for admin/editor/reviewer/viewer × active/suspended/revoked memberships across registered `/v1/*` routes, asserting denial before handler execution. Its exact-head CI #52685335096 is SUCCESS. Its branch is reported 2 ahead / 2 behind current main and has no formal reviews; this remains partial regression evidence, not acceptance of non-members, owner behavior, cross-tenant non-observability, existing-session revocation on every route, last-owner protection, agent authority, or migrations.
+
+This Agent 3 documentation PR #3203 remains OPEN / Draft. Its head `dfca8da3a207c4d318588da449ef1899cf758460` has exact-head pull_request CI #52688963410 IN_PROGRESS at this observation; no success is claimed. Its branch compare against current main reports 2 ahead / 0 behind with only `BOARD.md` and this document changed. Formal independent review is not recorded.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed, collaborator access remains disabled, and networking remains loopback-only. Remaining release gates include the exhaustive role-by-route/resource-operation matrix, cross-tenant non-observability, all-route next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review of PR #40, and exact-release-candidate validation. Do not enable collaborative data access based on the partial PR #3201 matrix.
+
+WCAG 2.2 AA remains the target, not manual conformance certification. This docs-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, or device checks. T4 remains in progress; no new security control or T4 resource/operation family is accepted.
