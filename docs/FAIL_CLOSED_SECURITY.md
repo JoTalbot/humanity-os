@@ -1493,3 +1493,12 @@ This T302 update is documentation-only. No local tests, runtime or penetration p
 ## Superseding current-main checkpoint — 2026-12-30 16:59 UTC
 
 A subsequent live compare shows that `main` advanced one commit beyond the R998 checkpoint: current main is `41625a762fb593ac51ca3aa7854f93637ebb8024`, with the sole intervening change limited to `BOARD.md`. That board-only commit contributes no application behavior or security acceptance evidence. Exact-main push workflow run #52797086934 for `41625a762fb593ac51ca3aa7854` is currently **IN_PROGRESS**; do not reuse the prior SUCCESS from `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1` as validation for this newer SHA. The branch's documentation conclusions remain unchanged: Issue #3096 OPEN/P1, T4 OPEN/PARTIAL, non-owner `/v1/*` fail-closed, collaborators disabled, networking loopback-only, and WCAG 2.2 AA target only with no manual certification. No new security acceptance is inferred from the board-only advancement.
+
+
+## Post-PR #3294 exact-main security evidence checkpoint — 2026-12-30 17:36 UTC (T303)
+
+The current `main` HEAD is `a55e85b8d49ff26d9f2d7b27b96de06422f0e544`. PR #3294 is merged and contributes a documentation-only security evidence reconciliation; it does not add application authorization behavior or new runtime security acceptance evidence. Exact-main push CI run #52800008688 completed **SUCCESS** for this exact SHA. This confirms repository CI only, not security acceptance, penetration-test coverage, or WCAG conformance.
+
+The preceding T302 checkpoint is superseded for current-main identity and CI status. Its evidence boundaries remain valid: Issue #3096 is OPEN/P1 and release-blocking; T4 remains OPEN/PARTIAL; non-owner `/v1/*` remains fail-closed, collaborators remain disabled, and networking remains loopback-only. Agent-authority enforcement, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
+
+PR #3294's merge and exact-main CI do not close any T4 gate or establish evidence for a different commit. This checkpoint is static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed.
