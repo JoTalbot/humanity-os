@@ -1466,3 +1466,14 @@ PR #3283 is a documentation/evidence reconciliation and contributes no new runti
 Issue #3096 remains OPEN/P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. Agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation acceptance remain OPEN or PARTIAL. WCAG 2.2 AA remains the target; no manual conformance certification is claimed.
 
 This is a static documentation/evidence reconciliation. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed. The cited CI run belongs only to exact main SHA `d749b0ea7698d92bda37053ea02de9175c20f3dd`; PR #3285 requires its own exact-head validation and independent review. No access expansion, merge, deployment, tag, or release is authorized.
+
+
+## Post-PR #3285 merged-main security evidence checkpoint — 2026-12-30 16:09 UTC (T301)
+
+The live default-branch HEAD is merge commit `aaec598ccf64db6c68e8e8bb316b37fbe2c10fa7`, which confirms PR #3285 is merged. This corrects the prior T299 checkpoint's stale statement that PR #3285 still required exact-head validation and independent review. The merge confirms integration of the documentation/evidence reconciliation only; it does not create new runtime authorization evidence, close a T4 gate, or establish a CI result for this new main SHA. Exact-main CI for `aaec598ccf64db6c68e8e8bb316b37fbe2c10fa7` was not independently verified in this checkpoint.
+
+PR #3288 (T300), the separate WCAG 2.2 A/AA criterion inventory, remains OPEN / Draft on `agent-3/wcag-aa-coverage-map-20261230` at HEAD `0822132e92f3e7b38f2f5ffa5d27976975f71c4d` as last observed. It is 3 commits ahead / 2 behind the then-current main, GitHub reports `mergeable=false`, and no exact-head pull_request CI or formal review was present. Its proposed inventory is not yet integrated into main and must not be treated as accepted evidence. No changes were made to that owner-held branch.
+
+Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL: agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation coverage remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
+
+This checkpoint is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, merge, deployment, tag, or release were performed. CI status must be verified against the exact commit being evaluated; no result is inferred from a predecessor SHA.
