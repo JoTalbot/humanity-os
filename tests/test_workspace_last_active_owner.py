@@ -108,3 +108,49 @@ def test_concurrent_owner_removal_and_suspension_cannot_leave_workspace_ownerles
     assert active_owners == 1
     assert remaining_owner is not None
     assert remaining_owner[0] in {OWNER_PRINCIPAL_ID, "principal:second-owner"}
+
+def test_concurrent_enrollment_owner_self_suspension_preserves_one_active_owner(tmp_path):
+    database = tmp_path / "concurrent-enrollment-owner-suspension.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-owner", "membership:second-owner")
+    enrollment = EnrollmentStore(database)
+    barrier = Barrier(2)
+
+    def suspend_self(principal_id):
+        barrier.wait()
+        try:
+            return (
+                "updated"
+                if enrollment.update_membership(
+                    OWNER_WORKSPACE_ID,
+                    principal_id,
+                    principal_id,
+                    role="owner",
+                    status="suspended",
+                )
+                else "missing"
+            )
+        except (EnrollmentError, PermissionError):
+            return "rejected"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(
+            executor.map(
+                suspend_self,
+                (OWNER_PRINCIPAL_ID, "principal:second-owner"),
+            )
+        )
+
+    assert sorted(outcomes) == ["rejected", "updated"]
+    with sqlite3.connect(database) as connection:
+        active_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+    assert active_owners == 1
