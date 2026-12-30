@@ -7,7 +7,6 @@ Status: **internal validation record**. This checklist is used by the project ma
 - Maintainer / operator:
 - Review date:
 - Reviewed integration commit:
-- Reviewed Agent Runtime PR #28 head:
 - Environment and operating system:
 - Toolchain / resolved dependency versions:
 - Overall result: Not assessed / Pass / Pass with conditions / Fail
@@ -49,7 +48,7 @@ For each applicable item record **Pass**, **Fail**, **Not assessed**, or **Not a
 
 **Evidence required:** adversarial tests for allowlist bypass, oversized payloads, repeated calls, unauthorized memory promotion, and audit mutation.
 
-## 4. Agent Runtime leases and SQLite concurrency (PR #28)
+## 4. Agent Runtime leases and SQLite concurrency
 
 - [ ] Verify worker identity is unique per store/process and forked children rotate inherited identity before performing work.
 - [ ] Verify heartbeat renewal continues during long-running tool calls and stops when the invocation exits.
@@ -120,10 +119,13 @@ For each applicable item record **Pass**, **Fail**, **Not assessed**, or **Not a
 
 ## 10. Release decision
 
+This checklist is a reusable control inventory, not a snapshot of a particular pull request queue. Replace all commit, branch, environment, and run references for each review; do not carry forward evidence from a predecessor SHA or a superseded PR. A control is accepted only for the exact candidate and scope recorded in the review record. If a control is not in the candidate, mark it Not applicable with a reason rather than treating historical PR status as current evidence.
+
+
 - [ ] Internal security checklist items are assessed; critical/high findings are fixed and retested or explicitly accepted by the owner.
 - [ ] All critical/high findings are fixed and retested; medium/low findings have owners and due dates.
-- [ ] PR #26 complete stacked history and originating feature contracts have been reconciled.
-- [ ] PR #28 base/head divergence has been safely reconciled and its final diff checked against the integration plan.
+- [ ] All release-candidate feature branches have been reconciled against the current integration base; inherited changes and changed-file scope have been reviewed.
+- [ ] Agent Runtime lease/concurrency changes, if included in the candidate, have a reviewed final diff and exact-head validation evidence.
 - [ ] Full CI and acceptance checks pass on the final candidate commit.
 - [ ] Clean-machine install, password setup, backup, restore, and supported-platform checks pass.
 - [ ] Privacy, accessibility, governance, versioning, and release artifact decisions are approved.
