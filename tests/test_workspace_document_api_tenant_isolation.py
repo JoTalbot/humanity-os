@@ -95,3 +95,31 @@ def test_document_ids_and_search_cannot_cross_workspace_api_boundary(tmp_path):
     )
     assert owner_read.status_code == 200, owner_read.text
     assert SECRET in owner_read.text
+
+    # A pagination cursor is scoped to both the workspace and principal that
+    # issued it. Replaying an owner cursor in the foreign workspace must fail
+    # closed instead of exposing any owner document metadata.
+    app.state.document_store.create(
+        "owner-pagination-extra.txt",
+        "Second owner-only document for cursor coverage",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    owner_page = client.get(
+        "/v1/documents?limit=1",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_page.status_code == 200, owner_page.text
+    owner_cursor = owner_page.json()["next_cursor"]
+    assert owner_cursor
+
+    client.cookies.set("humanity_session", token)
+    replayed_cursor = client.get(
+        "/v1/documents",
+        params={"limit": 1, "cursor": owner_cursor},
+        headers=workspace_headers,
+    )
+    assert replayed_cursor.status_code == 422, replayed_cursor.text
+    assert document["id"] not in replayed_cursor.text
+    assert SECRET not in replayed_cursor.text
+
