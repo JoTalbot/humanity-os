@@ -107,3 +107,57 @@ For allowed human operations, audit records must attribute the action to the aut
 Record the exact commit and CI run; entry point and downstream service; operation; workspace and target ownership; authenticated actor type; role and capability/delegation state; expected and observed response; before/after protected-state hashes; side-effect probe counts; audit attribution; same-workspace human/least-privilege controls; and independent reviewer. A missing field leaves the cell pending. A source-string assertion, route-only 403, documentation checklist, or green CI on a predecessor SHA is not acceptance.
 
 **Status:** this section is an execution specification only. No agent-authority implementation tests or runtime probes are claimed by T290. The Agent authority boundary gate in Issue #3096 remains OPEN. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. Issue #3096 remains OPEN/P1; this protocol does not authorize agent-granted membership, role elevation, approval authority, or cross-workspace access.
+
+
+## Migration preservation and interrupted-retry acceptance protocol — T291
+
+The migration gate is not closed by a successful fresh-database migration or by checking only the schema version. Acceptance must establish that an existing installation survives every supported upgrade path without silent loss, reassignment, duplication, or privilege expansion. This section specifies evidence to collect; it does not claim that migration tests have passed.
+
+### Fixture classes
+
+Build independent fixtures for each supported source state:
+
+1. Empty database created by the current release.
+2. Populated database from every supported prior schema version, including records owned by multiple principals/workspaces where applicable.
+3. Database with optional tables/columns absent exactly as permitted by that historical schema.
+4. Database with malformed or unsupported migration metadata, including non-integer SQLite storage classes, gaps, duplicate versions, and unknown future versions.
+5. A verified pre-migration backup and a separate restore target.
+
+Record the source schema/version and fixture digest before migration. Unsupported or ambiguous source states must fail closed with a stable diagnostic; they must not be guessed into a newer schema.
+
+### Preservation oracle
+
+Before migration, snapshot stable identifiers and canonical content/provenance for every supported resource family. At minimum include:
+
+- primary IDs, foreign-key relationships, tenant/workspace ownership, author/principal attribution, and creation/update timestamps;
+- content and metadata bytes, source/provenance fields, privacy classification, and attachment/blob references;
+- revisions, event/history chains, audit records, idempotency keys, and deduplication identities;
+- membership, role, owner, invitation, approval/delegation, and revocation state;
+- schema objects, indexes, constraints, and migration ledger rows.
+
+After migration, compare semantic records and binary payload digests, not only row counts. Every intentional transformation must have an explicit mapping and a bounded, reviewable exception list. No migration may infer a new owner, widen visibility, manufacture approval, or drop provenance to make a record fit.
+
+### Interruption and retry matrix
+
+Inject process termination or transaction failure at each durable boundary: before migration start, after each schema/data step, immediately before and after each commit, while updating the migration ledger, and during post-migration validation. For every interruption point:
+
+- reopen the database in a fresh process/connection and inspect the actual persisted version and transaction state;
+- retry the same migration without manually repairing rows;
+- require either a fully committed target state or a recoverable prior/intermediate state with an unambiguous next action;
+- prove repeated retries are idempotent and do not duplicate rows, events, revisions, notifications, or external effects;
+- reject a ledger marker that claims completion when the corresponding schema/data postconditions do not hold.
+
+Where migration uses multiple transactions, document the recovery state machine and prove every persisted intermediate state is recognized. A partially written or malformed marker must stop the upgrade before application reads/writes proceed.
+
+### Backup and restore controls
+
+Verify the pre-migration backup independently before mutation, including integrity check and expected source identity. Restore it into a clean target and compare the same preservation oracle. Do not treat the existence of a backup file or a successful copy operation as proof of restorability. Keep backup/restore evidence separate from migration retry evidence; neither substitutes for the other.
+
+### Positive, negative, and evidence requirements
+
+- Positive controls: current-schema startup and each supported prior-version upgrade preserve the expected data and allow the documented owner-scoped reads.
+- Negative controls: corrupt/truncated backup, wrong source identity, unsupported/future version, malformed migration marker, interrupted transaction, duplicate retry, and foreign-workspace references must fail closed without partial authorization or destructive cleanup.
+- For each cell, retain exact source and resulting commit SHAs, fixture/schema version, fault-injection point, command, CI run, before/after semantic and binary digests, migration ledger state, retry count, restore result, and independent reviewer.
+- A source-string assertion, row-count-only comparison, green CI on a predecessor SHA, or successful fresh-database setup is not acceptance.
+
+**Status:** T291 is an acceptance protocol only. No migration implementation, fault-injection test, restore exercise, or runtime validation is claimed. The Migration compatibility gate in Issue #3096 remains OPEN. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only.
