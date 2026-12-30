@@ -1183,3 +1183,20 @@ WCAG 2.2 AA remains the design target, not manual conformance
 certification. No local tests, runtime probes, penetration tests, CI
 dispatch/reruns, or manual accessibility checks were performed for this
 documentation-only evidence refresh. T4 remains in progress.
+
+## Agent Runtime history reads require intact authorship migration state — 2026-12-30
+
+`AgentRuntimeStore.list_runs()` and `list_events()` must validate the same
+workspace-authorship migration history as lifecycle writes before querying
+history. A missing `resource_authorship` registry after the v5 workspace
+migration is an integrity failure for every principal, including the owner;
+it must raise `PermissionError` rather than fall back to unfiltered owner
+history. A genuine pre-workspace runtime database with no surviving workspace
+identity markers retains its owner-local compatibility path. The focused
+regressions distinguish these cases and verify both run and event reads.
+This is a narrow Agent Runtime history-read guard, not acceptance of export,
+other event families, or the complete T4 resource/operation matrix.
+
+Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborator
+access disabled. Exact-head CI and independent review are required before
+integration; T4 remains in progress.
