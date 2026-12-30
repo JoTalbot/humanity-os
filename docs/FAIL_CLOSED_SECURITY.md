@@ -1222,3 +1222,16 @@ PR #3193 adds parameterized Agent Runtime history-read regressions for a missing
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the target, not manual conformance certification. This documentation-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
+
+
+## T4 current-main evidence reconciliation after R970 — 2026-12-30 06:25 UTC
+
+This checkpoint is based directly on current `main` HEAD `d46df63f4b32040009715c11a1219ecae0fc7d83`. Integration ledger R970 records exact-main push workflow #52687893091 as COMPLETED / SUCCESS for that exact SHA. PR #3162 is merged with exact-head CI #52683807375 SUCCESS; PRs #3192 and #3193 are merged with exact-head CI #52676079446 and #52677062870 SUCCESS. These are bounded repository and source-PR CI facts, not a security certification or complete T4 acceptance.
+
+PR #3201 contributes a partial route-wide role/status regression matrix for admin/editor/reviewer/viewer across active/suspended/revoked memberships. Its exact-head CI #52685335096 is SUCCESS, but the branch is reported 2 commits ahead / 2 behind current main and has no formal review. The test slice does not establish the exhaustive role-by-route/resource-operation matrix, cross-tenant non-observability, all-route next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, or migration preservation/retry. Collaborative access must remain disabled.
+
+The previous Agent 3 documentation PR #3203 was closed unmerged because its branch was DIRTY under the shared-ledger integration workflow. Its branch was preserved; this replacement batch starts from the exact current-main SHA above and does not reuse its stale BOARD.md delta. No claims from the closed PR's unvalidated head are treated as current-head CI evidence.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. Outstanding gates remain the exhaustive role-by-route/resource-operation matrix, cross-tenant non-observability, all-route next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification. This documentation-only checkpoint performs no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, device, or accessibility checks. No new security control, Store adapter, resource/operation family, or WCAG conformance claim is accepted. T4 remains in progress.
