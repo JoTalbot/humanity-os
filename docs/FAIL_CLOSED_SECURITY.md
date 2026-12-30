@@ -982,3 +982,60 @@ eventual HEAD. WCAG 2.2 AA remains the adopted target, not a manual conformance
 certification. Preserve the non-owner `/v1/*` denial, loopback-only
 networking, and disabled collaborator access until the complete release matrix
 is implemented and validated on exact final commits.
+
+
+## T4 security evidence snapshot — current main, 2026-12-30 00:37 UTC
+
+This snapshot is anchored to live `main` HEAD
+`f49623bc37cd300f26d132ed2325b5e91b7c9600`. The exact-SHA push CI
+workflow run `52645417137` completed with conclusion **SUCCESS** on this
+commit. This validates the repository quality workflow for this exact tree;
+it is not blanket security acceptance.
+
+Compared with the previous security snapshot at
+`daab0976dfe2537abd121734cfb51c5f7387b31e`, `main` is 3 commits ahead
+and 0 behind. The intervening diff is limited to `BOARD.md`,
+`docs/FAIL_CLOSED_SECURITY.md`, and
+`docs/security/T4_CURRENT_MAIN_EVIDENCE_2026-12-29.md`. No application
+source or test path changed in that interval, so no new security control or
+expanded T4 acceptance is inferred from those documentation/ledger commits.
+
+### Narrow current-main evidence reconciliation
+
+- **Authentication audit reads:** the current-main `AuthStore.list_audit_events()`
+  rejects a missing `auth_audit_events.workspace_id` column with
+  `PermissionError` rather than dropping the workspace predicate. The
+  damaged-scope regression is present on `main`. This is the narrow read
+  guard tracked by T57 / merged PR #2135; it does not accept audit writes or
+  other audit consumers.
+- **Derived reasoning-run authorship:** commit
+  `1b0f2450c87fe28cfa51ccb8b822c2306b1e387c` is present in the current-main
+  history. `ReasoningEngine.run()` verifies the exact persisted authorship
+  tuple before commit. Regressions cover a false-returning helper and a
+  SQLite `RAISE(IGNORE)` trigger; the denied operation leaves neither the
+  derived run nor its authorship row persisted. This remains one narrow
+  derived-write boundary, not general Store acceptance.
+- **Portable workspace export migration history:** the current-main shared
+  authorship-history guard normalizes `OverflowError` from non-finite SQLite
+  migration-version values to `PermissionError`. The export regression
+  inserts positive infinity into a REAL migration-version column, expects
+  denial, and compares complete knowledge, revision, and authorship snapshots
+  before and after. This accepts only that tested export-preflight failure
+  mode, not portable import, legacy knowledge export, or encrypted backup /
+  restore.
+
+The full T4 route/resource/operation matrix remains incomplete. In
+particular, exhaustive role-by-route behavior, cross-tenant non-observability
+for direct IDs/search/cursors/exports/sources/citations/history,
+last-active-owner lifecycle protection, agent-authority boundaries,
+migration preservation/retry coverage, independent review and integration
+of PR #40, and exact-release-candidate validation remain outstanding.
+Issue #3096 remains OPEN / P1. Keep non-owner `/v1/*` access fail-closed,
+collaborator access disabled, and networking loopback-only.
+
+WCAG 2.2 AA remains the design target. Manual WCAG verification was
+explicitly deferred; no manual conformance or certification is claimed.
+This documentation-only refresh ran no local tests, runtime probes,
+penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader,
+or device checks. The successful CI run belongs only to the exact `main`
+SHA above, not this branch's eventual HEAD. T4 remains in progress.
