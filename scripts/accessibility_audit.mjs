@@ -2128,6 +2128,7 @@ async function verifyBinaryDocumentUpload() {
 async function verifyAgentRunFilters() {
   let requests = 0;
   const requestedLimits = [];
+  let failNext50 = true;
   const fixtures = [
     { id: "run-filter-101", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T10:00:00Z", error_code: null },
     { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-29T10:01:00Z", error_code: "provider_timeout", arguments: { secret: "PRIVATE_ARGUMENT_SENTINEL" }, result: "PRIVATE_RESULT_SENTINEL", trace: "PRIVATE_TRACE_SENTINEL", session_id: "PRIVATE_SESSION_SENTINEL" },
@@ -2142,7 +2143,13 @@ async function verifyAgentRunFilters() {
   ];
   await page.route("**/v1/agents/runs**", async route => {
     requests += 1;
-    requestedLimits.push(new URL(route.request().url()).searchParams.get("limit"));
+    const limit = new URL(route.request().url()).searchParams.get("limit");
+    requestedLimits.push(limit);
+    if (limit === "50" && failNext50) {
+      failNext50 = false;
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Synthetic run-history outage" }) });
+      return;
+    }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
   });
   await page.locator('[data-tab="agents"]').click();
@@ -2156,14 +2163,19 @@ async function verifyAgentRunFilters() {
   if (requests !== 1) throw new Error("Default agent-run limit did not issue exactly one request.");
   const loadLimit = page.locator("#agent-run-limit");
   await loadLimit.selectOption("50");
+  await page.waitForFunction(() => document.querySelector("#agent-run-limit")?.value === "30" && document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30).");
+  if (requests !== 2) throw new Error("Failed 50-run request did not restore the last successful limit.");
+  await page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true }).first().waitFor();
+  if (await page.locator("#export-agent-runs").isDisabled()) throw new Error("Failed limit change discarded the last successful run history.");
+  await loadLimit.selectOption("50");
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 50).");
-  if (requests !== 2) throw new Error("Selecting 50 runs did not issue exactly one additional request.");
+  if (requests !== 3) throw new Error("Retrying 50 runs did not issue exactly one additional request.");
   await loadLimit.selectOption("100");
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 100).");
-  if (requests !== 3) throw new Error("Selecting 100 runs did not issue exactly one additional request.");
+  if (requests !== 4) throw new Error("Selecting 100 runs did not issue exactly one additional request.");
   await loadLimit.selectOption("30");
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30).");
-  if (requests !== 4) throw new Error("Restoring 30 runs did not issue exactly one additional request.");
+  if (requests !== 5) throw new Error("Restoring 30 runs did not issue exactly one additional request.");
   const repeatedRunLabel = page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true });
   await repeatedRunLabel.first().waitFor();
   if (await repeatedRunLabel.count() !== 5) {
@@ -2258,7 +2270,7 @@ async function verifyAgentRunFilters() {
   if (!await page.locator("#export-agent-runs-json").isDisabled()) throw new Error("JSON export remained enabled for an empty date-filter result.");
   await page.locator("#agent-run-clear-filters").click();
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-date-from")?.value === "" && document.querySelector("#agent-run-date-to")?.value === "");
-  if (requests !== 4 || JSON.stringify(requestedLimits) !== JSON.stringify(["30", "50", "100", "30"])) throw new Error("Agent-run load-size changes did not request the selected bounded limits exactly once each.");
+  if (requests !== 5 || JSON.stringify(requestedLimits) !== JSON.stringify(["30", "50", "50", "100", "30"])) throw new Error("Agent-run load-size changes or failed-request recovery did not preserve the expected bounded request sequence.");
   await page.unroute("**/v1/agents/runs**");
   console.log("Browser agent-run regression passed: search/status/profile/date filters, bounded CSV/JSON export, metadata allowlist, private-payload exclusion, and no extra API requests.");
 }

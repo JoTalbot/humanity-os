@@ -779,6 +779,7 @@ def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tm
     assert '$("#agent-run-query").value="";' in script
 
     assert "let agentRunItems=[];" in script
+    assert "let agentRunLoadedLimit=30;" in script
     assert "function renderAgentRuns()" in script
     assert "agentRunItems.filter" in script
     assert 'params.set("cursor"' not in script[script.index("async function loadAgentRuns") : script.index("let proposalCursorStack")]
@@ -789,10 +790,14 @@ def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tm
     assert 'workspaceSelectionEpoch+=1;agentRunItems=[];' in script
     workspace_reset = script[script.index('workspaceSelectionEpoch+=1;agentRunItems=[];'):script.index('workspaceSelectionEpoch+=1;agentRunItems=[];')+500]
     assert '$("#agent-run-limit").value="30";' in workspace_reset
+    assert "agentRunLoadedLimit=30;" in workspace_reset
     assert 'const limit=$("#agent-run-limit").value;let result;try{result=await api("/v1/agents/runs?limit="+encodeURIComponent(limit));}' in script
+    assert '$("#agent-run-limit").value=String(agentRunLoadedLimit);renderAgentRuns();throw error;' in script
+    assert "agentRunLoadedLimit=Number(limit);" in script
     assert '$("#agent-run-limit").addEventListener("change",()=>loadAgentRuns().catch(error=>notify(error.message,true)));' in script
     signout = script.split("function setSignedIn", 1)[1].split("function handleNotesSearchShortcut", 1)[0]
     assert '$("#agent-run-limit").value="30";' in signout
+    assert "agentRunLoadedLimit=30;" in signout
 
 
 
