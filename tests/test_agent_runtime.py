@@ -1084,7 +1084,7 @@ def test_agent_run_and_event_lists_enforce_personal_private_authorship(tmp_path)
     ) == []
 
 
-def test_agent_history_fails_closed_without_authorship_registry(tmp_path):
+def test_agent_history_fails_closed_for_all_principals_without_authorship_registry(tmp_path):
     database = tmp_path / "missing-agent-authorship.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
     store = app.state.agent_runtime.store
@@ -1097,19 +1097,33 @@ def test_agent_history_fails_closed_without_authorship_registry(tmp_path):
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    assert store.list_runs(
-        workspace_id="workspace:local-owner", principal_id="principal:other",
-    ) == []
-    assert store.list_events(
-        workspace_id="workspace:local-owner", principal_id="principal:other",
-    ) == []
-    # Owner-local legacy records remain readable by their owner.
-    assert len(store.list_runs(
+    for principal_id in ("principal:other", OWNER_PRINCIPAL_ID):
+        with pytest.raises(PermissionError, match="resource authorship registry"):
+            store.list_runs(
+                workspace_id="workspace:local-owner", principal_id=principal_id,
+            )
+        with pytest.raises(PermissionError, match="resource authorship registry"):
+            store.list_events(
+                workspace_id="workspace:local-owner", principal_id=principal_id,
+            )
+
+
+def test_agent_history_preserves_true_pre_workspace_legacy_owner_reads(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "legacy-agent-history.sqlite3")
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
         workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
-    )) == 1
+    )
+    store.finish_run(run_id, result_digest="b" * 64)
+
+    assert len(store.list_runs(principal_id=OWNER_PRINCIPAL_ID)) == 1
     assert len(store.list_events(
-        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+        run_id=run_id, principal_id=OWNER_PRINCIPAL_ID,
     )) == 2
+    assert store.list_runs(principal_id="principal:other") == []
+    assert store.list_events(
+        run_id=run_id, principal_id="principal:other",
+    ) == []
 
 def test_expired_agent_run_recovery_is_scoped_to_selected_workspace(tmp_path):
     database = tmp_path / "workspace-scoped-agent-recovery.sqlite3"
