@@ -691,9 +691,10 @@ function renderAgentRuns(){
 }
 async function loadAgentRuns(){
  const workspaceId=selectedWorkspaceId;const workspaceEpoch=workspaceSelectionEpoch;const requestId=++overviewAgentRunsLoadGeneration;
- const limit=$("#agent-run-limit").value;let result;try{result=await api("/v1/agents/runs?limit="+encodeURIComponent(limit));}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)throw error;return;}
+ const limit=$("#agent-run-limit").value;const loadStatus=$("#agent-run-load-status");loadStatus.textContent="Loading recent agent runs…";let result;try{result=await api("/v1/agents/runs?limit="+encodeURIComponent(limit));}catch(error){if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch){loadStatus.textContent="Could not load agent run history. Previously loaded records are unchanged. Use Refresh to try again.";throw error;}return;}
  if(requestId!==overviewAgentRunsLoadGeneration||selectedWorkspaceId!==workspaceId||workspaceSelectionEpoch!==workspaceEpoch)return;
  agentRunItems=result.items||[];
+ loadStatus.textContent="Loaded "+agentRunItems.length+" recent agent run(s).";
  const profile=$("#agent-run-profile-filter");const previousProfile=profile.value;
  profile.replaceChildren(element("option","","All profiles"));profile.lastElementChild.value="all";
  for(const id of [...new Set(agentRunItems.map(run=>run.agent_id))].sort()){
