@@ -494,7 +494,7 @@ def test_overview_shows_recent_documents_and_agent_runs_with_workspace_race_guar
     assert 'renderList($("#overview-documents"),items.slice(0,4),"No documents yet."' in script
     assert 'renderList($("#overview-agent-runs"),agentRunItems.slice(0,4),"No agent runs yet."' in script
     assert "workspaceSelectionEpoch!==workspaceEpoch)return;" in script
-    assert "workspaceSelectionEpoch===workspaceEpoch)throw error;return;" in script
+    assert "if(requestId===overviewAgentRunsLoadGeneration&&selectedWorkspaceId===workspaceId&&workspaceSelectionEpoch===workspaceEpoch)" in script
     assert "workspaceSelectionEpoch+=1;agentRunItems=[];" in script
     assert 'invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();' in script
     assert 'setActiveWorkspaceTab("documents");openDocumentSource(doc.id);' in script
@@ -789,7 +789,7 @@ def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tm
     assert 'workspaceSelectionEpoch+=1;agentRunItems=[];' in script
     workspace_reset = script[script.index('workspaceSelectionEpoch+=1;agentRunItems=[];'):script.index('workspaceSelectionEpoch+=1;agentRunItems=[];')+500]
     assert '$("#agent-run-limit").value="30";' in workspace_reset
-    assert 'const limit=$("#agent-run-limit").value;let result;try{result=await api("/v1/agents/runs?limit="+encodeURIComponent(limit));}' in script
+    assert 'const limit=$("#agent-run-limit").value;const loadStatus=$("#agent-run-load-status");loadStatus.textContent="Loading recent agent runs…";let result;try{result=await api("/v1/agents/runs?limit="+encodeURIComponent(limit));}' in script
     assert '$("#agent-run-limit").addEventListener("change",()=>loadAgentRuns().catch(error=>notify(error.message,true)));' in script
     signout = script.split("function setSignedIn", 1)[1].split("function handleNotesSearchShortcut", 1)[0]
     assert '$("#agent-run-limit").value="30";' in signout
