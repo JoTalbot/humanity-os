@@ -1445,3 +1445,14 @@ PR #3277 changes the integration ledger only and contributes no new application 
 Issue #3096 remains OPEN/P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. Agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation acceptance remain OPEN or PARTIAL. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This is a static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed. The successful CI run cited above belongs only to exact parent SHA `f0a0af38ad164e7e8e909e46c1bc227b698568c4`; this documentation branch and current main HEAD require their own exact-head validation. No access expansion, merge, deployment, tag, or release is authorized.
+
+
+## Post-PR #3279 exact-main evidence checkpoint — 2026-12-30 15:25 UTC (T298)
+
+The current `main` checkpoint is merge commit `76e289fedc57e9fbaca196d76b6e200ee0ecd29b` for PR #3279. Exact-SHA push CI run #52780373771 completed **SUCCESS** on this commit. This is repository CI evidence for this exact main tree; it is not security acceptance, a manual WCAG certification, or evidence for any other SHA.
+
+PR #3279 is a documentation/evidence refresh following PR #3277. Its scope is limited to `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md`, and `docs/ISSUE_3096_ACCEPTANCE_GATES.md`; it adds no application authorization implementation or new runtime/test security evidence. The successful exact-main CI result must not be promoted into passing evidence for Store adapters, export/import, migration preservation/retry, cross-tenant isolation, agent authority, or complete existing-session revocation/suspension/downgrade.
+
+Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. WCAG 2.2 AA remains the approved target; no manual conformance certification is claimed.
+
+This is a static documentation/evidence reconciliation. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The cited CI run belongs only to exact main SHA `76e289fedc57e9fbaca196d76b6e200ee0ecd29b`. No access expansion, merge, deployment, tag, or release is authorized.
