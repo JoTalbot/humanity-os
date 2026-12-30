@@ -2145,8 +2145,8 @@ async function verifyAgentRunFilters() {
   });
   await page.locator('[data-tab="agents"]').click();
   const repeatedRunLabel = page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true });
-  if (await repeatedRunLabel.count() !== 5) throw new Error("Agent-run fixture did not render the five expected matching labels.");
   await repeatedRunLabel.first().waitFor();
+  if (await repeatedRunLabel.count() !== 5) throw new Error("Agent-run fixture did not render the five expected matching labels.");
   const sort = page.locator("#agent-run-sort");
   await sort.selectOption("profile");
   if (await page.locator("#agent-runs .item-title").first().textContent() !== "auditor · calendar.check") throw new Error("Agent-run profile sort did not order profiles A–Z.");
