@@ -1384,3 +1384,26 @@ The cited CI result belongs only to the exact source commit above. This document
 ## T292 — existing-session revocation and suspension evidence boundary
 
 The companion acceptance tracker defines the required pre-transition credential, state-transition, route/service, cache, race, and no-side-effect matrix for revocation, suspension, and role downgrade. This is a specification, not a claim that the full matrix has passed. Existing-session evidence must use credentials issued before the mutation and must cover the first protected request after the mutation; newly issued credentials alone are insufficient. Keep the non-owner `/v1/*` gate fail-closed, collaborators disabled, and networking loopback-only until every applicable route and service/store boundary has exact-commit evidence. Issue #3096 remains OPEN/P1. WCAG 2.2 AA remains the target without manual conformance certification.
+
+
+## T4 acceptance-gate status crosswalk — 2026-12-30
+
+The acceptance protocols are deliberately separated from implementation evidence. Use `docs/ISSUE_3096_ACCEPTANCE_GATES.md` as the execution specification and this section as the security-documentation index. A protocol being written or marked complete as a documentation task does not mean its gate has passed.
+
+| Gate | Specification / bounded evidence | Acceptance status |
+| --- | --- | --- |
+| Agent authority | T290 defines HTTP, service, job, tool, event, import/restore entry points, delegation limits, attribution and no-side-effect oracles. | OPEN. No complete implementation matrix or runtime acceptance is claimed. |
+| Migration preservation and retry | T291 defines legacy/populated fixtures, semantic and binary preservation, durable-boundary fault injection, idempotent retry, backup integrity and restore controls. | OPEN. No migration fault-injection suite or restore exercise is claimed. |
+| Existing-session revocation / suspension / downgrade | T292 defines pre-transition credentials, next-request behavior, route/service inventory, cache refresh, race linearization and denied-write side-effect checks. | OPEN. Bounded route regressions elsewhere in this document do not satisfy the complete route-and-store matrix. |
+| Cross-tenant non-observability | T288 defines resource/operation coverage, direct and derived identifiers, search/cursors/exports, dual HTTP/store boundaries and persistence oracles. | OPEN. Specification is not passing cross-tenant evidence. |
+| Role/status and non-member route denial | Merged PRs #3210, #3225 and #3237 provide bounded route-middleware regressions on their named commits. | PARTIAL. They do not establish direct store authorization, all resource operations, or cross-tenant non-observability. |
+| WCAG 2.2 AA | Automated browser audits run in qualifying CI workflows. | TARGET ONLY. No manual conformance certification is claimed; manual checks remain deferred. |
+
+### Evidence discipline
+
+- Every accepted matrix cell must identify the exact tested commit and exact-head CI result, its route and service/store boundary, principal and membership state, positive control, expected/observed result, and no-side-effect/persistence oracle where applicable.
+- A documentation protocol, source inspection, route-only denial, green CI from a predecessor SHA, or a neighboring test does not close another gate.
+- Preserve each gate as OPEN or PARTIAL until its own applicable cells pass and receive independent review. Do not roll bounded regressions into blanket T4 acceptance.
+- Issue #3096 remains OPEN/P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. This crosswalk authorizes no access expansion, deployment, or release.
+
+This is a documentation-only status index. It adds no implementation or test evidence and does not change the acceptance criteria in the companion tracker.
