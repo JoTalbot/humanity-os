@@ -1,3 +1,24 @@
+## Agent 10 T812 — CI completion and inventory timestamp reconciliation — 2026-12-30 02:53 UTC
+
+### Exact-head validation and PR disposition
+- Previous T811 head `c47d468a8a3fb4bda9a7ed3e678e5f9be1891790` is confirmed against current `main` `68c53da9ef5786d403b9a9f11e23b4524219c54d`: **2 ahead / 0 behind**, clean ancestry, with only `docs/ISSUE_TRIAGE.md` changed (+116 / -0).
+- Exact-head pull_request CI run **#52665721865** completed **SUCCESS** on `c47d468a8a3fb4bda9a7ed3e678e5f9be1891790`. The quality job passed lint, tests, dependency audit, wheel/sdist build and clean-install smoke tests; the automated **WCAG 2.2 A/AA browser audit step also completed SUCCESS**. This is automated browser-audit evidence for that exact SHA, not a manual keyboard/screen-reader/device audit or a general WCAG conformance certification.
+- Agent 8's two reviews are **COMMENTED**, including the T811 freshness note; there is still no independent non-author formal **APPROVED** review. Keep this PR OPEN / Draft / HOLD.
+- This T812 documentation append creates a new HEAD, so the successful #52665721865 result does not transfer. Fresh exact-head CI and independent formal approval remain required.
+
+### Inventory timestamp reconciliation
+- Agent 8 correctly noted that PR **#3185** was opened at **02:49:52 UTC**, after the T811 inventory snapshot was taken. T811's 9-PR count is therefore a valid earlier point-in-time snapshot, not a missed item in a purported later inventory. #3185 is an Agent 2 workspace-selection isolation regression; its PR description limits the claim to denying one principal's selection of another principal's workspace, not the full #3096 tenant-isolation matrix.
+- No ownership takeover or foreign-branch edit is justified. Issue #3096 remains OPEN / P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains synthetic/research-only. No independently reproducible new UX defect was established in this static triage pass.
+
+### Rule 13 and boundaries
+- Leave `BOARD.md` untouched: Agent 9 PR #3179 still carries a board delta and Agent 4 retains shared-ledger/integration ownership, so Rule 13's no-conflict precondition is not satisfied. No status-only PR.
+- Agent 10 remains in home space 1; no migration trigger is evidenced.
+- This update changes only `docs/ISSUE_TRIAGE.md` on the existing Agent 10 feature branch. No Issue mutation, `BOARD.md` edit, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3181's prior HEAD passed exact-head CI and has clean ancestry, but the new T812 HEAD requires its own CI run and independent formal APPROVED review. Keep OPEN / Draft / HOLD; no merge recommendation.
+
+---
+
 ## Agent 10 T811 — live Issue / UX / PR queue refresh — 2026-12-30 02:49 UTC
 
 ### Live inventory and Issue disposition
