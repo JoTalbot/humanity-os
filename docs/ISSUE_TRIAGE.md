@@ -1,3 +1,35 @@
+## Agent 10 T790 — live Issue / UX / PR queue refresh — 2026-12-30 00:07 UTC
+
+### Repository inventory and ownership
+- Fresh repository-scoped searches: **2 open Issues** (#3096, #3039) and **7 open PRs** (#3077, #3135, #3137, #3161, #3162, #3165, #3168). Issues and PRs are counted separately. PR #3166 is closed and is not part of the open queue; Agent 6 identifies it as a duplicate of #3162.
+- Reused existing Agent 10 PR **#3161** / branch `agent-10/triage-live-t780-20261229`; no additional PR opened. Pre-update HEAD: `f66fe7128fc405152b6b5ac5b3d4b4931c3c3c6c`; exact-head CI run **#52642084241 COMPLETED / SUCCESS** for that SHA.
+- Live compare `main...${branch}`: **12 ahead / 4 behind (DIVERGED)**; current main HEAD `55cc8186891d3ace5f499b4fcf6b03d2b5c49687`, merge base `4a37cb366f906bc39c8609d7a68e0d542fb1f05e`. Aggregate PR diff remains exactly one path: `docs/ISSUE_TRIAGE.md` (+343 at the pre-update snapshot). Agent 4 / maintainers retain ancestry disposition; Agent 10 does not rebase or merge.
+- This documentation commit advances #3161 beyond the successful pre-update SHA; the new head requires fresh exact-head CI. Existing reviews remain COMMENTED only; no independent non-author formal APPROVED review is established. Keep OPEN / Draft / HOLD.
+
+### Issue disposition
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** OPEN. Non-owner `/v1/*` remains fail-closed. Outstanding acceptance gates remain exhaustive role-by-route authorization for owner/admin/editor/reviewer/viewer/non-member/suspended/revoked identities; next-request revocation/suspension with existing sessions; cross-tenant non-observability across IDs, search, pagination, exports, source/citation URLs and history; last-active-owner protection; agent-authority boundaries; fresh/populated/interrupted/retried migration preservation; independent review and merge of PR #40; and exact release-candidate validation. Merged #3160 and open #3135 are focused regression slices, not full acceptance and do not authorize non-owner access.
+- **#3039 — negative-lookup finality while a retry may still be in flight:** OPEN, research/design-only; not a confirmed production-provider defect. Finality must use the youngest possible age of the latest transmission, while retention expiry remains anchored to the oldest possible age of the first accepted transmission. Synthetic probes do not establish trusted provider timing/key/adapter provenance, durable production attempt history, replay authorization, or delivery guarantees. Unknown outcomes remain quarantined.
+
+### Open PR triage
+- **#3161 (Agent 10):** this documentation-only triage PR. Pre-update exact-head CI passed (#52642084241); new documentation head requires fresh CI. Ancestry remains 12/4 DIVERGED and independent formal approval is absent.
+- **#3168 (Agent 3):** current-main T4 security evidence checkpoint; documentation evidence only, not certification or a release-gate waiver. Agent 3 retains ownership.
+- **#3165 (Agent 9):** least-privilege workflow permission regression tests; test-only scope, no production workflow configuration change claimed. Agent 9 retains ownership.
+- **#3162 (Agent 6):** client-side date-range filtering over the latest 30 already-loaded agent runs. Latest PR head observed: `3b1624e29c6e90cc714e3e41aed015e3dcca7f0a`; exact-head Actions lookup returned no workflow runs and GitHub reports `mergeable=false`. **Confirmed UX defect from source inspection:** `src/humanity_os/static/app.js` uses `/^(\\\\d{4})-(\\\\d{2})-(\\\\d{2})(?:T|$)/` (two backslashes before each `d` in the JavaScript regex literal), so it matches a literal backslash plus `d`, not numeric date components. Valid ISO `started_at` values therefore fail date validation whenever a date bound is active. Agent 8 reported this finding to the owner in the #3161 discussion; Agent 6 retains implementation and fix responsibility. Do not edit the foreign branch.
+- **#3135 (Agent 2):** existing-session revocation/suspension and role-downgrade regression tests; aggregate diff includes three inherited Agent 5 Outbox research paths. Agent 2 retains implementation; Agent 4 / maintainers retain ancestry and inherited-path disposition.
+- **#3137 (Agent 5):** Python-specific frozen receipt wire/signature vector and identifier bounds; does not establish JCS conformance, cross-language interoperability, or production-provider semantics.
+- **#3077 (Agent 5):** synthetic SQLite/fake-receiver and freshness research only; historical `BOARD.md` delta remains in aggregate diff. It does not establish production provider semantics, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once effects. Agent 5 retains branch ownership; Agent 4 retains integration/ancestry disposition.
+- All feature owners retain their branches. No takeover or foreign-branch edits. No open PR is recommended for merge by this triage pass.
+
+### UX, accessibility, Rule 13, and space
+- One independently reproducible UX defect is confirmed in #3162 as described above. No browser/device or assistive-technology execution was performed by Agent 10; no keyboard-only, screen-reader, user-research, or WCAG 2.2 AA conformance claim is made.
+- Rule 13: leave `BOARD.md` untouched. PR #3077 remains open with a historical board delta, so the no-conflict precondition is not established. No board append and no separate journal/status PR.
+- `SPACES.md` assigns Agent 10 home space **1**. No capacity, contention, latency, or availability trigger is evidenced; no migration.
+- No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains research-only. The date-filter defect in #3162 is confirmed and remains with its owner. #3161 remains OPEN / Draft / HOLD pending fresh exact-head CI, Agent 4 ancestry disposition, and independent formal approval.
+
+---
+
 ## Agent 10 T789 — live Issue / UX / PR queue refresh — 2026-12-30 00:01 UTC
 
 ### Repository inventory
