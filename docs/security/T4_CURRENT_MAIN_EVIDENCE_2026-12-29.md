@@ -177,3 +177,46 @@ device, or WCAG conformance certification is not claimed. This
 documentation-only checkpoint ran no local tests, runtime probes,
 penetration tests, CI dispatch/reruns, or manual accessibility checks.
 T4 remains in progress.
+
+
+## Workflow-permission regression integrated — 2026-12-30 01:32 UTC
+
+Observed `main` HEAD: `d2c4fef995ba316d9c2311c550f55a23ac69ce23`  
+Exact-SHA push CI: run `52654510235`, **SUCCESS**.
+
+Since the previous checkpoint, PR #3165 added
+`tests/test_workflow_permission_security.py` and was merged at the observed
+main HEAD. Its exact-head pull_request CI run `52648222764` completed
+**SUCCESS** on source SHA
+`fdea2e21033a504026d804e3603a4d43c7bc44cc`.
+
+The regression suite asserts exact permission maps for the CI workflow
+(`contents: read`), branch inventory workflow
+(`contents: read`, `pull-requests: read`), and release workflow
+(`contents: read`). It separately pins the release validation job's
+`contents: read`, `id-token: write`, and `attestations: write` scopes
+and the publication job's `actions: read`, `attestations: read`, and
+`contents: write` scopes. It rejects malformed/non-mapping YAML, duplicate
+explicit keys, and the tested permission widening; it preserves valid YAML
+merge-key override semantics.
+
+Evidence boundary: these are repository-file regression tests, not a live
+inspection of effective GitHub token permissions, organization/repository
+settings, branch protection, secret access, or third-party action behavior.
+PR #3165 did not change production workflow configuration and does not add
+route authorization, tenant isolation, Store-adapter coverage, or acceptance
+of any additional T4 resource/operation family.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*`
+access remains fail-closed; collaborator access remains disabled and
+networking remains loopback-only. The full T4 matrix, cross-tenant
+non-observability, all-route revocation/suspension, last-active-owner
+lifecycle coverage, agent-authority boundaries, migration preservation and
+retry, independent PR #40 review/integration, and exact-release-candidate
+validation remain outstanding.
+
+WCAG 2.2 AA remains the design target; manual keyboard, screen-reader,
+device, or conformance certification is not claimed. No local tests, runtime
+probes, penetration tests, CI dispatch/reruns, or manual accessibility checks
+were performed for this documentation-only update. The successful CI run
+applies only to the exact main SHA above, not this branch's eventual HEAD.
