@@ -1379,3 +1379,8 @@ PR #3237 is integrated on `main` at source/merge checkpoint `2986bef10e13ebf53a8
 This is bounded route-middleware evidence only. It does not prove direct store/adapter authorization, cross-tenant non-observability, the complete owner/member/resource-operation matrix, or T4 acceptance. Keep the route-wide non-owner gate enabled; collaborators remain disabled and networking remains loopback-only. Issue #3096 remains OPEN/P1 and release-blocking.
 
 The cited CI result belongs only to the exact source commit above. This documentation branch has not yet received exact-head CI or independent review. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual WCAG checks were performed for this docs-only checkpoint. WCAG 2.2 AA remains the target, not manual conformance certification.
+
+
+## T292 — existing-session revocation and suspension evidence boundary
+
+The companion acceptance tracker defines the required pre-transition credential, state-transition, route/service, cache, race, and no-side-effect matrix for revocation, suspension, and role downgrade. This is a specification, not a claim that the full matrix has passed. Existing-session evidence must use credentials issued before the mutation and must cover the first protected request after the mutation; newly issued credentials alone are insufficient. Keep the non-owner `/v1/*` gate fail-closed, collaborators disabled, and networking loopback-only until every applicable route and service/store boundary has exact-commit evidence. Issue #3096 remains OPEN/P1. WCAG 2.2 AA remains the target without manual conformance certification.
