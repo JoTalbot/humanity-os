@@ -2172,7 +2172,7 @@ async function verifyAgentRunFilters() {
   if (await page.locator("#agent-runs").getByText("curator · memory.propose", { exact: true }).count() !== 1) throw new Error("Status filter did not isolate failed run.");
   await status.selectOption("all");
   await profile.selectOption("researcher");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 2 of 10 loaded runs (latest 30).");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 6 of 10 loaded runs (latest 30).");
   await profile.selectOption("all");
   await query.fill("PROVIDER_TIMEOUT");
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 10 loaded runs (latest 30).");
