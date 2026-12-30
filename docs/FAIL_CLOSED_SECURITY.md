@@ -1264,3 +1264,11 @@ Earlier evidence remains separately scoped: PR #3225 covers next-request denial 
 Issue #3096 remains OPEN / P1 and release-blocking. Keep non-owner /v1/* fail-closed, collaborator access disabled, and networking loopback-only. Remaining gates include exhaustive role-by-route/resource-operation coverage, cross-tenant non-observability (including identifiers, search, cursors, exports, source URLs, citations and histories), all revocation/suspension variants, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation. WCAG 2.2 AA remains the design target; no manual conformance certification is claimed.
 
 This documentation-only batch ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. The successful CI result above belongs only to exact main SHA 2986bef10e13ebf53a8c7539278336d94342fb42; this documentation branch requires its own exact-head CI. No source, test, workflow, runtime authorization, or accessibility behavior changed.
+
+## T286 evidence integration — 2026-12-30
+
+The documentation-only role/status evidence checkpoint was integrated by PR #3239 at merge commit `616fc4b3015f91f53ffaef90e5b082f5a78e370c`. It records the seven additional non-owner role/status combinations covered by merged PR #3237 and preserves the exact source-commit CI reference `#52721333150` for `2986bef10e13ebf53a8c7539278336d94342fb42`.
+
+The push workflow for the PR #3239 merge commit, run `#52726221030`, is **IN_PROGRESS** at this checkpoint. The earlier source-commit CI result does not validate the merge commit; no merge-commit CI success is claimed until that exact run completes successfully.
+
+T286 is complete as a documentation/evidence task. This remains bounded test evidence only: it does not add a runtime authorization control, close Issue #3096, complete the T4 matrix, or authorize collaborator access. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; no manual conformance certification is claimed. No local tests, runtime probes, penetration tests, or manual accessibility checks were performed for this checkpoint.
