@@ -1086,3 +1086,50 @@ runtime probes, penetration tests, CI dispatch/reruns, or deployment checks
 were performed in this documentation-only reconciliation. The exact-main
 SUCCESS does not validate this PR's new head; the PR requires fresh exact-head
 CI after this commit.
+
+
+## T4 security evidence snapshot — workflow-permission regression integrated, 2026-12-30 01:32 UTC
+
+This checkpoint is anchored to live `main` HEAD
+`d2c4fef995ba316d9c2311c550f55a23ac69ce23`. Exact-SHA push CI run
+`52654510235` completed with conclusion **SUCCESS** on that commit. This
+validates the repository quality workflow for this exact tree only; it is not
+blanket security acceptance and does not validate this documentation branch's
+eventual HEAD.
+
+Since the previous checkpoint at
+`02b1b8a92d540b5e522216975caeaf1c50785d03`, main includes the merged
+workflow-permission regression from PR #3165. The added
+`tests/test_workflow_permission_security.py` pins exact YAML permission maps
+for the CI workflow, branch-inventory workflow, and release workflow, plus
+the release validation and publication jobs. It rejects malformed and
+non-mapping YAML, duplicate explicit mapping keys, and widened permission
+maps in the tested CI/branch-audit jobs. It also verifies that an explicit
+YAML key can override an inherited merge-key value without being mistaken
+for a duplicate. The exact-head PR CI run
+`52648222764` completed **SUCCESS** on source head
+`fdea2e21033a504026d804e3603a4d43c7bc44cc`; PR #3165 was subsequently
+merged at main commit `d2c4fef995ba316d9c2311c550f55a23ac69ce23`.
+
+This is configuration-regression evidence only. The tests inspect repository
+workflow YAML; they do not prove GitHub organization/repository settings,
+branch-protection enforcement, secrets policy, permissions granted to every
+third-party action, or runtime authorization behavior. No production
+workflow permission configuration changed in this PR, and no new Store,
+tenant-isolation, route-authorization, or T4 resource/operation control is
+accepted by this evidence.
+
+Issue #3096 remains OPEN / P1 and release-blocking. The complete
+role-by-route and resource/operation matrix, cross-tenant non-observability,
+all-route revocation and suspension, last-active-owner lifecycle coverage,
+agent-authority boundaries, migration preservation/retry, independent
+review and integration of PR #40, and exact-release-candidate validation
+remain outstanding. Non-owner `/v1/*` access remains fail-closed;
+collaborator access remains disabled and networking remains loopback-only.
+
+WCAG 2.2 AA remains the design target. Manual keyboard, screen-reader,
+device, or WCAG conformance certification is not claimed. This documentation
+refresh ran no local tests, runtime probes, penetration tests, CI
+dispatch/reruns, or manual accessibility checks. The successful CI run
+belongs only to the exact `main` SHA above, not this branch's eventual HEAD.
+T4 remains in progress.
