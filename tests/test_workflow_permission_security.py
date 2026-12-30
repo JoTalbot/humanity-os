@@ -14,24 +14,51 @@ class _UniqueKeyLoader(yaml.SafeLoader):
     """Base YAML loader that rejects duplicate mapping keys instead of overwriting them."""
 
 
-def _construct_unique_mapping(
+def _validate_explicit_mapping_keys(
     loader: _UniqueKeyLoader,
     node: yaml.MappingNode,
     deep: bool = False,
-) -> dict[object, object]:
-    loader.flatten_mapping(node)
-    mapping: dict[object, object] = {}
+) -> None:
+    """Reject duplicate explicit keys without mistaking YAML merge overrides for duplicates."""
+    explicit_keys: set[object] = set()
     for key_node, value_node in node.value:
+        if key_node.tag == "tag:yaml.org,2002:merge":
+            if isinstance(value_node, yaml.MappingNode):
+                _validate_explicit_mapping_keys(loader, value_node, deep)
+            elif isinstance(value_node, yaml.SequenceNode):
+                for merged_node in value_node.value:
+                    if isinstance(merged_node, yaml.MappingNode):
+                        _validate_explicit_mapping_keys(loader, merged_node, deep)
+            continue
+
         key = loader.construct_object(key_node, deep=deep)
-        if key in mapping:
+        try:
+            duplicate = key in explicit_keys
+            explicit_keys.add(key)
+        except TypeError as error:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping",
+                node.start_mark,
+                "unhashable mapping key",
+                key_node.start_mark,
+            ) from error
+        if duplicate:
             raise yaml.constructor.ConstructorError(
                 "while constructing a mapping",
                 node.start_mark,
                 f"duplicate key {key!r}",
                 key_node.start_mark,
             )
-        mapping[key] = loader.construct_object(value_node, deep=deep)
-    return mapping
+
+
+def _construct_unique_mapping(
+    loader: _UniqueKeyLoader,
+    node: yaml.MappingNode,
+    deep: bool = False,
+) -> dict[object, object]:
+    _validate_explicit_mapping_keys(loader, node, deep)
+    # SafeLoader applies YAML merge precedence: explicit keys override inherited keys.
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
 
 
 _UniqueKeyLoader.add_constructor(
@@ -232,3 +259,14 @@ def test_job_level_permission_widening_is_rejected() -> None:
             {"contents": "read", "pull-requests": "read"},
             scope="prune-branches.yml:audit",
         )
+
+
+def test_workflow_parser_allows_explicit_override_of_yaml_merge_key() -> None:
+    merged = """defaults: &defaults
+  contents: read
+permissions:
+  <<: *defaults
+  contents: write
+"""
+    document = _parse_workflow(merged, "merge-override.yml")
+    assert document["permissions"] == {"contents": "write"}
