@@ -20,9 +20,22 @@ Issue #3096 is consistent with the current architecture contract in `docs/COLLAB
 | Last active owner invariant | Attempt removal and demotion of the last active owner, including concurrent membership mutations; prove atomic rejection or atomic ownership transfer. | OPEN. Must preserve at least one active owner under transaction races. |
 | Agent authority boundary | Verify agents cannot grant membership, elevate roles, grant approval authority, or cross workspace boundaries, including indirect tool/service paths. | OPEN. Human authority and attributable approval remain mandatory. |
 | Migration compatibility | Test fresh DB, populated 0.1 DB, interrupted migration, retry, and preservation of IDs, content, provenance, revisions, and history. | OPEN. Failed migration must leave the installation recoverable; migration must be idempotent and backed by a verified pre-migration copy. |
-| PR #40 integration | Confirm PR #40 is merged only after exact-head CI and independent review; re-check its current status rather than relying on historical CI snapshots. | OPEN per Issue #3096. Implementation presence is not integration or release authorization. |
+| PR #40 integration | Confirm PR #40 is merged only after exact-head CI and independent review; re-check its current status rather than relying on historical CI snapshots. | **IMPLEMENTATION INTEGRATED**: PR #40 is merged. The implementation gate is satisfied; authorization, isolation, migration, and exact-release-candidate gates remain independently OPEN. |
 | Release-candidate validation | Run the release workflow against the exact candidate tag commit and verify all validation and publication steps required by `docs/RELEASE_PROCESS.md`. | OPEN. A prior main/PR CI pass does not validate a later tag SHA. |
 | Non-owner access enablement | Explicit, reviewed decision only after every preceding authorization and isolation gate passes. | BLOCKED by design. Keep the non-owner `/v1/*` gate fail-closed until complete acceptance. |
+
+## Current-main evidence refresh — 2026-12-30 07:55 UTC
+
+Observed current `main` HEAD: `27e50b7057adcdfd0b9af59d53cbc32687bd5614`. Exact-SHA push quality workflow `52704935706` completed **SUCCESS** for that commit. This is repository CI evidence for the exact main SHA only; it is not a security certification and does not validate any feature-branch HEAD.
+
+- **Authenticated non-member route denial (PR #3210):** integrated on `main`. Its HTTP regression enumerates registered `/v1/*` route/method pairs for an authenticated principal with no workspace membership, requires HTTP 403, and verifies a probe handler is not executed. The later PR #3220 is a BOARD-only closeout, not additional authorization coverage. This closes only the authenticated-nonmember route-denial slice.
+- **Suspension/status role matrix (Agent 2 PR #3221):** remains branch-local at the latest observation. Exact-head CI `52704061393` completed SUCCESS, but the only recorded review is COMMENTED by the PR author; this is not independent approval and is not evidence integrated into `main`. Do not count it as release acceptance.
+- **Document API tenant isolation (Agent 2 PR #3216):** remains OPEN and owner-held. The latest recorded exact-head CI failed, and its branch is diverged from current `main`; no acceptance credit is assigned.
+- **Agent Runtime migration-marker evidence (Agent 3 PR #3222):** documentation-only evidence on a diverged branch. Exact-head CI `52704175158` completed SUCCESS for its recorded HEAD, but the PR has no independent formal approval and is not integrated. It does not establish a new runtime control or broader T4 acceptance.
+
+The complete role-by-route/resource-operation matrix remains **OPEN**. Cross-tenant non-observability, existing-session suspension/revocation across every route, last-active-owner race safety, agent-authority boundaries, migration preservation/retry, and exact-release-candidate validation remain outstanding. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only.
+
+This is a static evidence reconciliation. No local tests, runtime probes, penetration tests, CI dispatch/reruns, merges, deployments, tags, release actions, or manual accessibility checks were performed. WCAG 2.2 AA remains the design target, not manual conformance certification.
 
 ## Binding product and scope constraints
 
