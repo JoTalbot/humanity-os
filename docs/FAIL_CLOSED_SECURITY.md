@@ -1552,3 +1552,25 @@ PR #3306 integrated only the Agent 3 documentation/evidence reconciliation and t
 **Release status is unchanged:** Issue #3096 remains OPEN/P1 and T4 remains OPEN/PARTIAL. Exhaustive role/status/resource-operation coverage, cross-tenant non-observability, existing-session revocation/suspension/downgrade, last-owner protection, agent-authority enforcement, and migration preservation/retry remain open or partial. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. WCAG 2.2 AA remains the target, manual verification is deferred, and no conformance certification is claimed.
 
 This is static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The cited CI run applies only to exact main SHA `f42ed1ecab3d17e7b1d8f46ed12963306179fa65`. No access expansion, foreign-branch edits, merge, deployment, tag, or release is authorized.
+
+
+## Superseding current-main security evidence checkpoint — 2026-12-30 20:33 UTC (T309)
+
+The current default-branch HEAD is `b27ba87bea9a335ca2fed2df6e01c06e1783b587`. Relative to the T308 checkpoint at `f42ed1ecab3d17e7b1d8f46ed12963306179fa65`, the two intervening commits modify only `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md`, and `docs/ISSUE_3096_ACCEPTANCE_GATES.md`; no application/runtime paths changed in that comparison. Exact-SHA push CI run #52832614117 completed **SUCCESS** for `b27ba87bea9a335ca2fed2df6e01c06e1783b587`. This is repository CI evidence for that exact tree only. It is not runtime security acceptance, penetration-test evidence, or WCAG conformance, and must not be transferred to another SHA.
+
+This checkpoint supersedes T308's current-main identity and CI reference. The intervening commits are documentation/task-ledger changes and add no runtime authorization control or new security acceptance evidence. No security gate is closed by this refresh.
+
+**Release status is unchanged:** Issue #3096 remains OPEN/P1 and T4 remains OPEN/PARTIAL. Exhaustive role/status/resource-operation coverage, cross-tenant non-observability, existing-session revocation/suspension/downgrade, last-owner protection, agent-authority enforcement, and migration preservation/retry remain open or partial. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. WCAG 2.2 AA remains the target, manual verification is deferred, and no conformance certification is claimed.
+
+This is static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed. The cited CI run applies only to exact main SHA `b27ba87bea9a335ca2fed2df6e01c06e1783b587`; this new branch requires its own exact-head CI and independent review. No access expansion, foreign-branch edits, merge, deployment, tag, or release is authorized.
+
+
+## Superseding latest-main security evidence checkpoint — 2026-12-30 20:54 UTC (T309)
+
+The current default-branch HEAD is `82e19fc6156dc1f61eb1e15db26aebb418bb0191`. Its only commit since the T309 checkpoint at `b27ba87bea9a335ca2fed2df6e01c06e1783b587` is R1007 / PR #3311, which changes `BOARD.md` only; it adds no application/runtime behavior or security acceptance evidence. Exact-SHA push CI run #52837803550 was observed **IN_PROGRESS** for `82e19fc6156dc1f61eb1e15db26aebb418bb0191` at this checkpoint. Do not infer success until that exact run completes, and do not transfer its result to any other SHA.
+
+This supersedes the prior T309 current-main identity and exact-main CI reference. The documentation branch remains documentation/task-ledger only and adds no runtime authorization control. No security gate is closed by this refresh.
+
+**Release status is unchanged:** Issue #3096 remains OPEN/P1 and T4 remains OPEN/PARTIAL. Exhaustive role/status/resource-operation coverage, cross-tenant non-observability, existing-session revocation/suspension/downgrade, last-owner protection, agent-authority enforcement, and migration preservation/retry remain open or partial. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. WCAG 2.2 AA remains the target, manual verification is deferred, and no conformance certification is claimed.
+
+This is static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed. The cited CI run applies only to exact main SHA `82e19fc6156dc1f61eb1e15db26aebb418bb0191` and was still running when observed. The updated PR head requires its own exact-head CI and independent review. No access expansion, foreign-branch edits, merge, deployment, tag, or release is authorized.
