@@ -1502,3 +1502,12 @@ The current `main` HEAD is `a55e85b8d49ff26d9f2d7b27b96de06422f0e544`. PR #3294 
 The preceding T302 checkpoint is superseded for current-main identity and CI status. Its evidence boundaries remain valid: Issue #3096 is OPEN/P1 and release-blocking; T4 remains OPEN/PARTIAL; non-owner `/v1/*` remains fail-closed, collaborators remain disabled, and networking remains loopback-only. Agent-authority enforcement, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 PR #3294's merge and exact-main CI do not close any T4 gate or establish evidence for a different commit. This checkpoint is static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed.
+
+
+## Post-PR #3299 merged-main checkpoint — 2026-12-30 17:56 UTC (T303 closeout)
+
+The live default-branch HEAD is `a021ba0bb809b87d7f892701a6e7cedcce8200e2`. PR #3299, which carries the T303 security-evidence reconciliation, merged at 2026-12-30 17:45:44 UTC. Exact-main push CI run #52805676835 completed **SUCCESS** for this exact SHA. This is repository quality-CI evidence only; it is not runtime security acceptance, a penetration test, or WCAG conformance evidence.
+
+PR #3299 changes documentation and the integration ledger only. It adds no application authorization behavior and closes no T4 acceptance gate. Issue #3096 remains OPEN/P1 and release-blocking; T4 remains OPEN/PARTIAL. Agent-authority enforcement, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
+
+This is a static documentation/evidence closeout. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed in this batch. The cited CI result applies only to exact main SHA `a021ba0bb809b87d7f892701a6e7cedcce8200e2`.
