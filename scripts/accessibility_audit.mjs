@@ -2144,9 +2144,19 @@ async function verifyAgentRunFilters() {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
   });
   await page.locator('[data-tab="agents"]').click();
+  await page.locator("#agent-run-query").fill("");
+  await page.locator("#agent-run-status-filter").selectOption("all");
+  await page.locator("#agent-run-profile-filter").selectOption("all");
+  await page.locator("#agent-run-date-from").fill("");
+  await page.locator("#agent-run-date-to").fill("");
+  await page.locator("#agent-run-sort").selectOption("recent");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30).");
   const repeatedRunLabel = page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true });
   await repeatedRunLabel.first().waitFor();
-  if (await repeatedRunLabel.count() !== 5) throw new Error("Agent-run fixture did not render the five expected matching labels.");
+  if (await repeatedRunLabel.count() !== 5) {
+    const rendered = await page.locator("#agent-runs .item-title").allTextContents();
+    throw new Error("Agent-run fixture expected five researcher knowledge.search rows; found " + await repeatedRunLabel.count() + " among: " + JSON.stringify(rendered));
+  }
   const sort = page.locator("#agent-run-sort");
   await sort.selectOption("profile");
   if (await page.locator("#agent-runs .item-title").first().textContent() !== "auditor · calendar.check") throw new Error("Agent-run profile sort did not order profiles A–Z.");
