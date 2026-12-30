@@ -231,3 +231,14 @@ No new application control, effective token-permission guarantee, organization/r
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` access remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The full T4 matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the design target, not manual conformance certification. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, or device checks were performed. T4 remains in progress.
+
+
+## Current-main refresh after PR #3178 — 2026-12-30 02:20 UTC
+
+Observed `main` HEAD: `99116f8a71c363689b591a64c3f0416200ec1709`. Exact-SHA push CI run `52661024799` completed with conclusion **SUCCESS** on this exact commit. This is repository quality-workflow evidence for this SHA only; it is not blanket security acceptance and does not transfer to other commits.
+
+PR #3178 changes `docs/RELEASE_READINESS.md` and `tests/test_ci_release_readiness_inventory.py`. Its scope aligns the release-readiness guide with the provenance validation and publication job permission scopes and adds focused assertions for those documented scopes. No application source path changed in this commit. The test assertions and documentation do not prove effective permissions granted by GitHub at runtime, repository/organization settings, branch protection, secret access, or third-party action behavior. No new runtime security control or T4 resource/operation family is accepted by this change.
+
+Issue #3096 remains OPEN / P1 and release-blocking. The complete role-by-route and resource/operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle coverage, agent-authority boundaries, migration preservation/retry, independent review and integration of PR #40, and exact-release-candidate validation remain outstanding. Non-owner `/v1/*` access remains fail-closed; collaborator access remains disabled; networking remains loopback-only.
+
+WCAG 2.2 AA remains the design target. Manual keyboard, screen-reader, device, or conformance certification is not claimed. This documentation-only refresh performed no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
