@@ -266,3 +266,15 @@ WCAG 2.2 AA remains the design target; manual keyboard, screen-reader, device, o
 Issue #3096 remains OPEN / P1. Non-owner `/v1/*` stays fail-closed; collaborators remain disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains a target, not manual conformance certification. This docs-only evidence refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
+
+
+## Agent Runtime migration-marker regression evidence — 2026-12-30 04:18 UTC
+
+- Current `main` HEAD observed: `fc66012b0d20c0768a341322ddbc0135caa37507`; exact-main push workflow `52677733783` was IN_PROGRESS at observation. Do not claim it as SUCCESS.
+- PR #3193 merged at 04:17:25 UTC as `dfbc569bffae4cc751b0bf9ddb52c012795a158d`. Source head `191c7671664bdab1d8f29c61ab88fc6c81a6a2fc` passed exact-head pull_request CI `52677062870` (SUCCESS).
+- The focused test adds missing-marker and renamed-marker cases while retaining the `resource_authorship` table. Both owner and non-owner history reads (`list_runs()`, `list_events()`) must fail with `PermissionError` for damaged v5 migration metadata.
+- PR #3193 changes only `tests/test_agent_runtime.py` and `BOARD.md`; no production source changed. This is regression evidence, not a new runtime control or acceptance of the full T4 matrix. PR #3184's distinct missing-registry guard and true pre-workspace compatibility case remain separately bounded evidence.
+
+Issue #3096 remains OPEN / P1. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. The full role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
+
+WCAG 2.2 AA remains a target, not manual conformance certification. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed for this documentation-only refresh. T4 remains in progress.
