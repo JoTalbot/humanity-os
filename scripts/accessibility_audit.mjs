@@ -8,10 +8,12 @@ if (!password) throw new Error("HUMANITY_OS_A11Y_PASSWORD is required");
 
 const axeSource = await readFile("node_modules/axe-core/axe.min.js", "utf8");
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({
+const context = await browser.newContext({
   viewport: { width: 1280, height: 900 },
-  colorScheme: "dark"
+  colorScheme: "dark",
+  timezoneId: "America/Los_Angeles"
 });
+const page = await context.newPage();
 const failures = [];
 
 async function audit(label) {
@@ -1541,8 +1543,19 @@ async function verifyOriginalSourceDownloadSignOut() {
   page.on("download", onDownload);
   await page.locator("#download-original-source").click();
   await requestStarted;
+  await page.evaluate(() => {
+    document.querySelector("#agent-run-date-from").value = "2026-12-29";
+    document.querySelector("#agent-run-date-to").value = "2026-12-30";
+  });
   await page.locator("#logout-button").click();
   await page.locator("#login-view").waitFor({ state: "visible" });
+  const clearedAgentRunDates = await page.evaluate(() => ({
+    from: document.querySelector("#agent-run-date-from")?.value,
+    through: document.querySelector("#agent-run-date-to")?.value
+  }));
+  if (clearedAgentRunDates.from !== "" || clearedAgentRunDates.through !== "") {
+    throw new Error("Sign-out retained agent-run date filters for the next session.");
+  }
   const sourceResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/v1/documents/original-download-fixture/source");
   releaseSource();
   await sourceResponse;
@@ -2117,26 +2130,42 @@ async function verifyAgentRunFilters() {
   const fixtures = [
     { id: "run-filter-101", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T10:00:00Z", error_code: null },
     { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-29T10:01:00Z", error_code: "provider_timeout", arguments: { secret: "PRIVATE_ARGUMENT_SENTINEL" }, result: "PRIVATE_RESULT_SENTINEL", trace: "PRIVATE_TRACE_SENTINEL", session_id: "PRIVATE_SESSION_SENTINEL" },
-    { id: "run-filter-103", agent_id: "researcher", tool_name: "documents.search", status: "interrupted", started_at: "2026-12-29T10:02:00Z", error_code: "interrupted" }
+    { id: "run-filter-103", agent_id: "researcher", tool_name: "documents.search", status: "interrupted", started_at: "2026-12-29T10:02:00Z", error_code: "interrupted" },
+    { id: "run-filter-104", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-28T10:00:00Z", error_code: null },
+    { id: "run-filter-105", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-99-99T10:00:00Z", error_code: null },
+    { id: "run-filter-106", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29xT10:00:00Z", error_code: null },
+    { id: "run-filter-107", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T00:30:00Z", error_code: null },
+    { id: "run-filter-108", agent_id: "auditor", tool_name: "calendar.check", status: "completed", started_at: "2026-11-31T10:00:00Z", error_code: null },
+    { id: "run-filter-109", agent_id: "auditor", tool_name: "calendar.check", status: "completed", started_at: "2026-11-30T10:00:00Z", error_code: null },
+    { id: "run-filter-110", agent_id: "auditor", tool_name: "calendar.check", status: "completed", started_at: "2026-12-01T10:00:00Z", error_code: null }
   ];
   await page.route("**/v1/agents/runs?limit=30", async route => {
     requests += 1;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
   });
   await page.locator('[data-tab="agents"]').click();
-  await page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true }).waitFor();
+  const repeatedRunLabel = page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true });
+  if (await repeatedRunLabel.count() !== 5) throw new Error("Agent-run fixture did not render the five expected matching labels.");
+  await repeatedRunLabel.first().waitFor();
+  const sort = page.locator("#agent-run-sort");
+  await sort.selectOption("profile");
+  if (await page.locator("#agent-runs .item-title").first().textContent() !== "auditor · calendar.check") throw new Error("Agent-run profile sort did not order profiles A–Z.");
+  await sort.selectOption("status");
+  if (await page.locator("#agent-runs .item-copy").first().textContent() !== "completed") throw new Error("Agent-run status sort did not place completed runs first.");
+  await sort.selectOption("recent");
+  if (await page.locator("#agent-runs .item-title").first().textContent() !== "researcher · documents.search") throw new Error("Agent-run newest-first sort did not restore chronological order.");
   const status = page.locator("#agent-run-status-filter");
   const profile = page.locator("#agent-run-profile-filter");
   const query = page.locator("#agent-run-query");
   await status.selectOption("failed");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 10 loaded runs (latest 30).");
   if (await page.locator("#agent-runs").getByText("curator · memory.propose", { exact: true }).count() !== 1) throw new Error("Status filter did not isolate failed run.");
   await status.selectOption("all");
   await profile.selectOption("researcher");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 2 of 3 loaded runs (latest 30).");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 2 of 10 loaded runs (latest 30).");
   await profile.selectOption("all");
   await query.fill("PROVIDER_TIMEOUT");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 10 loaded runs (latest 30).");
   const jsonDownloadPromise = page.waitForEvent("download");
   await page.locator("#export-agent-runs-json").click();
   const jsonDownload = await jsonDownloadPromise;
@@ -2153,11 +2182,62 @@ async function verifyAgentRunFilters() {
     if (exportedText.includes(secret)) throw new Error("Agent-run JSON export leaked private runtime payload metadata: " + secret);
   }
   await page.locator("#agent-run-clear-filters").click();
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 3 of 3 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 7 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all" && document.querySelector("#agent-run-sort")?.value === "recent");
   if (await page.locator("#agent-run-clear-filters").isEnabled()) throw new Error("Clear filters stayed enabled after reset.");
+  await page.locator("#agent-run-date-from").fill("2026-12-29");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 4 of 10 loaded runs (latest 30).");
+  const dateJsonDownloadPromise = page.waitForEvent("download");
+  await page.locator("#export-agent-runs-json").click();
+  const dateJsonDownload = await dateJsonDownloadPromise;
+  const dateJsonStream = await dateJsonDownload.createReadStream();
+  const dateJsonChunks = [];
+  for await (const chunk of dateJsonStream) dateJsonChunks.push(chunk);
+  const dateExportedRuns = JSON.parse(Buffer.concat(dateJsonChunks).toString("utf8"));
+  const dateExportedIds = dateExportedRuns.map(run => run.id).sort();
+  if (JSON.stringify(dateExportedIds) !== JSON.stringify(["run-filter-101", "run-filter-102", "run-filter-103", "run-filter-107"])) {
+    throw new Error("Date-filtered JSON export did not contain exactly the inclusive From-date records.");
+  }
+  await page.locator("#agent-run-date-from").fill("");
+  await page.locator("#agent-run-date-to").fill("2026-11-30");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 10 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("auditor · calendar.check", { exact: true }).count() !== 1) throw new Error("Inclusive Through date did not retain the November 30 boundary record.");
+  const dateCsvDownloadPromise = page.waitForEvent("download");
+  await page.locator("#export-agent-runs").click();
+  const dateCsvDownload = await dateCsvDownloadPromise;
+  const dateCsvStream = await dateCsvDownload.createReadStream();
+  const dateCsvChunks = [];
+  for await (const chunk of dateCsvStream) dateCsvChunks.push(chunk);
+  const dateCsvText = Buffer.concat(dateCsvChunks).toString("utf8").replace(/^\uFEFF/, "");
+  const dateCsvLines = dateCsvText.trim().split(/\r?\n/);
+  if (dateCsvLines.length !== 2 || !dateCsvLines[1].startsWith('"run-filter-109",')) {
+    throw new Error("Date-filtered CSV export did not contain exactly the inclusive Through-date record.");
+  }
+  await page.locator("#agent-run-date-from").fill("2026-11-30");
+  await page.locator("#agent-run-date-to").fill("2026-12-01");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 2 of 10 loaded runs (latest 30).");
+  const rolloverJsonPromise = page.waitForEvent("download");
+  await page.locator("#export-agent-runs-json").click();
+  const rolloverJsonDownload = await rolloverJsonPromise;
+  const rolloverJsonStream = await rolloverJsonDownload.createReadStream();
+  const rolloverJsonChunks = [];
+  for await (const chunk of rolloverJsonStream) rolloverJsonChunks.push(chunk);
+  const rolloverIds = JSON.parse(Buffer.concat(rolloverJsonChunks).toString("utf8")).map(run => run.id).sort();
+  if (JSON.stringify(rolloverIds) !== JSON.stringify(["run-filter-109", "run-filter-110"])) {
+    throw new Error("Calendar rollover date was not rejected from the inclusive date range.");
+  }
+  await page.locator("#agent-run-date-from").fill("2026-12-28");
+  await page.locator("#agent-run-date-to").fill("2026-12-29");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 5 of 10 loaded runs (latest 30).");
+  await page.locator("#agent-run-date-from").fill("2026-12-29");
+  await page.locator("#agent-run-date-to").fill("2026-12-28");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 0 of 10 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("From date must be on or before Through date.", { exact: true }).count() !== 1) throw new Error("Inverted date range did not explain how to correct the bounds.");
+  if (!await page.locator("#export-agent-runs-json").isDisabled()) throw new Error("JSON export remained enabled for an empty date-filter result.");
+  await page.locator("#agent-run-clear-filters").click();
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 7 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-date-from")?.value === "" && document.querySelector("#agent-run-date-to")?.value === "");
   if (requests !== 1) throw new Error("Changing or clearing agent-run filters triggered additional API requests.");
   await page.unroute("**/v1/agents/runs?limit=30");
-  console.log("Browser agent-run regression passed: filters, bounded CSV/JSON export, metadata allowlist, private-payload exclusion, and no extra API requests.");
+  console.log("Browser agent-run regression passed: search/status/profile/date filters, bounded CSV/JSON export, metadata allowlist, private-payload exclusion, and no extra API requests.");
 }
 
 try {

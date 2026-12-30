@@ -763,10 +763,16 @@ def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tm
     assert 'id="agent-run-query"' in home.text
     assert 'id="agent-run-status-filter"' in home.text
     assert 'id="agent-run-profile-filter"' in home.text
+    assert 'id="agent-run-date-from"' in home.text
+    assert 'id="agent-run-date-to"' in home.text
     assert 'id="agent-run-count"' in home.text
     assert 'id="agent-run-clear-filters"' in home.text
-    assert 'const hasFilters=status!=="all"||profile!=="all"||query!=="";' in script
-    assert "const emptyMessage=agentRunItems.length===0?\"No agent runs yet.\":\"No agent runs match these filters.\";" in script
+    assert 'const hasFilters=status!=="all"||profile!=="all"||query!==""||from!==""||to!=="";' in script
+    assert 'const dateMatch=typeof run.started_at==="string"?/^(\\d{4})-(\\d{2})-(\\d{2})(?:T|$)/.exec(run.started_at):null;' in script
+    assert 'const runDate=dateMatch?dateMatch[1]+"-"+dateMatch[2]+"-"+dateMatch[3]:"";' in script
+    assert 'validRunDate=Number.isFinite(parsedRunDate)&&new Date(parsedRunDate).toISOString().slice(0,10)===runDate' in script
+    assert "From date must be on or before Through date." in script
+    assert """const emptyMessage=from&&to&&from>to?"From date must be on or before Through date.":agentRunItems.length===0?"No agent runs yet.":"No agent runs match these filters.";""" in script
     assert '$("#agent-run-clear-filters").addEventListener("click"' in script
     assert '$("#agent-run-query").value="";' in script
 
@@ -779,6 +785,8 @@ def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tm
     assert '$("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);' in script
     assert '$("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";' in script
     assert 'workspaceSelectionEpoch+=1;agentRunItems=[];' in script
+    signout = script.split("function setSignedIn", 1)[1].split("function handleNotesSearchShortcut", 1)[0]
+    assert '$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";' in signout
 
 
 
@@ -855,3 +863,58 @@ def test_agent_run_history_exports_filtered_metadata_as_safe_json(tmp_path):
     assert "api(" not in export
     assert '$("#export-agent-runs-json").addEventListener("click",exportAgentRunsJson);' in script
     assert '$("#export-agent-runs-json").disabled=filtered.length===0;' in script
+
+
+def test_agent_run_history_date_filters_are_bounded_to_loaded_records(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    home = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="agent-run-date-from" type="date"' in home
+    assert 'id="agent-run-date-to" type="date"' in home
+    filtered = script[script.index("function getFilteredAgentRuns()") : script.index("function csvAgentRunCell")]
+    assert 'const from=$("#agent-run-date-from").value;' in filtered
+    assert 'const to=$("#agent-run-date-to").value;' in filtered
+    assert 'runDate<from' in filtered
+    assert 'runDate>to' in filtered
+    assert 'if((from||to)&&(!validRunDate' in filtered
+    assert 'const runDate=dateMatch?dateMatch[1]+"-"+dateMatch[2]+"-"+dateMatch[3]:"";' in filtered
+    assert 'validRunDate=Number.isFinite(parsedRunDate)&&new Date(parsedRunDate).toISOString().slice(0,10)===runDate' in filtered
+    render = script[script.index("function renderAgentRuns()") : script.index("async function loadAgentRuns()")]
+    assert 'from!==""||to!==""' in render
+    assert '$( "#agent-run-date-from" ).addEventListener' not in script
+    assert '$("#agent-run-date-from").addEventListener("change",renderAgentRuns);' in script
+    assert '$("#agent-run-date-to").addEventListener("change",renderAgentRuns);' in script
+
+    workspace_reset = script[script.index("function setSelectedWorkspaceId") : script.index("let statusTimeout")]
+    assert '$("#agent-run-date-from").value="";' in workspace_reset
+    assert '$("#agent-run-date-to").value="";' in workspace_reset
+
+
+
+def test_agent_run_history_sort_is_local_and_applies_to_exports_and_reset(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+
+    assert 'id="agent-run-sort"' in html
+    assert 'option value="recent">Newest first' in html
+    assert 'option value="oldest">Oldest first' in html
+    assert 'option value="profile">Profile A–Z' in html
+    assert 'option value="status">Status A–Z' in html
+    filter_function = script.split("function getFilteredAgentRuns()", 1)[1].split("function csvAgentRunCell", 1)[0]
+    assert 'const sort=$("#agent-run-sort").value' in filter_function
+    assert 'filtered.sort(byNewest)' in filter_function
+    assert 'filtered.sort((left,right)=>byNewest(right,left))' in filter_function
+    assert 'filtered.sort((left,right)=>byText(left.agent_id,right.agent_id)||byNewest(left,right))' in filter_function
+    assert 'filtered.sort((left,right)=>byText(left.status,right.status)||byNewest(left,right))' in filter_function
+    assert '$("#agent-run-sort").addEventListener("change",renderAgentRuns)' in script
+    assert '$("#agent-run-sort").value="recent";' in script
+    assert 'const items=getFilteredAgentRuns();' in script
+    assert 'const hasFilters=status!=="all"||profile!=="all"||query!==""||from!==""||to!==""||$("#agent-run-sort").value!=="recent";' in script

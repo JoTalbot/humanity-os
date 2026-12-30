@@ -8,7 +8,7 @@ let selectedWorkspaceId = null;
 let agentRunItems=[];
 let workspaceSelectionEpoch = 0;
 let notesHistoryLoadGeneration=0;let overviewDocumentsLoadGeneration=0;let overviewAgentRunsLoadGeneration=0;let documentSourceLoadGeneration=0;
-function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";renderAgentRuns();invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();invalidateDocumentSearches();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];documentPageCursorStack=[null];documentNextCursor=null;$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
+function setSelectedWorkspaceId(workspaceId){selectedWorkspaceId=workspaceId;workspaceSelectionEpoch+=1;agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";$("#agent-run-sort").value="recent";renderAgentRuns();invalidateNoteHistory();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;documentSourceLoadGeneration+=1;clearDocumentSourceViewer();invalidateDocumentSearches();notesPageItems=[];$("#note-sort").value="recent";renderNotesPage();documentLibraryItems=[];documentPageCursorStack=[null];documentNextCursor=null;$("#document-library-query").value="";$("#document-library-type").value="all";$("#document-library-sort").value="recent";renderDocumentLibrary();renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -26,7 +26,7 @@ async function api(path,options={}){
  if(!response.ok){const detail=data&&typeof data==="object"?data.detail:null;throw new Error(detail||"Request failed ("+response.status+")");}
  return data;
 }
-function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";renderAgentRuns();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
+function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";if(!signedIn){invalidateAuthSession();agentRunItems=[];$("#agent-run-query").value="";$("#agent-run-status-filter").value="all";$("#agent-run-profile-filter").value="all";$("#agent-run-date-from").value="";$("#agent-run-date-to").value="";$("#agent-run-sort").value="recent";renderAgentRuns();overviewDocumentsLoadGeneration+=1;overviewAgentRunsLoadGeneration+=1;renderList($("#overview-documents"),[],"No documents yet.",()=>null);renderList($("#overview-agent-runs"),[],"No agent runs yet.",()=>null);}}
 function handleNotesSearchShortcut(event){
  if(!csrfToken||workspaceView.classList.contains("hidden"))return;
  if(event.defaultPrevented||event.isComposing||event.repeat)return;
@@ -606,12 +606,31 @@ function getFilteredAgentRuns(){
  const status=$("#agent-run-status-filter").value;
  const profile=$("#agent-run-profile-filter").value;
  const query=$("#agent-run-query").value.trim().toLocaleLowerCase();
- return agentRunItems.filter(run=>{
+ const from=$("#agent-run-date-from").value;
+ const to=$("#agent-run-date-to").value;
+ const filtered=agentRunItems.filter(run=>{
   if(status!=="all"&&run.status!==status)return false;
   if(profile!=="all"&&run.agent_id!==profile)return false;
+  const dateMatch=typeof run.started_at==="string"?/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(run.started_at):null;
+  const runDate=dateMatch?dateMatch[1]+"-"+dateMatch[2]+"-"+dateMatch[3]:"";
+  const parsedRunDate=runDate?Date.parse(runDate+"T00:00:00.000Z"):NaN;
+  const validRunDate=Number.isFinite(parsedRunDate)&&new Date(parsedRunDate).toISOString().slice(0,10)===runDate;
+  if((from||to)&&(!validRunDate||(from&&runDate<from)||(to&&runDate>to)))return false;
   if(query&&!([run.agent_id,run.tool_name,run.status,run.started_at,run.id,run.error_code||""].join(" ").toLocaleLowerCase().includes(query)))return false;
   return true;
  });
+ const sort=$("#agent-run-sort").value;
+ const byText=(left,right)=>String(left??"").localeCompare(String(right??""),undefined,{numeric:true,sensitivity:"base"});
+ const byNewest=(left,right)=>{
+  const leftTime=Date.parse(left.started_at)||0;
+  const rightTime=Date.parse(right.started_at)||0;
+  return rightTime-leftTime||byText(right.id,left.id);
+ };
+ if(sort==="oldest")filtered.sort((left,right)=>byNewest(right,left));
+ else if(sort==="profile")filtered.sort((left,right)=>byText(left.agent_id,right.agent_id)||byNewest(left,right));
+ else if(sort==="status")filtered.sort((left,right)=>byText(left.status,right.status)||byNewest(left,right));
+ else filtered.sort(byNewest);
+ return filtered;
 }
 function csvAgentRunCell(value){
  let text=String(value??"");
@@ -659,12 +678,14 @@ function renderAgentRuns(){
  const status=$("#agent-run-status-filter").value;
  const profile=$("#agent-run-profile-filter").value;
  const query=$("#agent-run-query").value.trim().toLocaleLowerCase();
- const hasFilters=status!=="all"||profile!=="all"||query!=="";
+ const from=$("#agent-run-date-from").value;
+ const to=$("#agent-run-date-to").value;
+ const hasFilters=status!=="all"||profile!=="all"||query!==""||from!==""||to!==""||$("#agent-run-sort").value!=="recent";
  $("#agent-run-clear-filters").disabled=!hasFilters;
  $("#export-agent-runs").disabled=filtered.length===0;
  $("#export-agent-runs-json").disabled=filtered.length===0;
  $("#agent-run-count").textContent="Showing "+filtered.length+" of "+agentRunItems.length+" loaded runs (latest 30).";
- const emptyMessage=agentRunItems.length===0?"No agent runs yet.":"No agent runs match these filters.";
+ const emptyMessage=from&&to&&from>to?"From date must be on or before Through date.":agentRunItems.length===0?"No agent runs yet.":"No agent runs match these filters.";
  renderList($("#agent-runs"),filtered,emptyMessage,run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
 }
@@ -965,10 +986,16 @@ $("#export-agent-runs-json").addEventListener("click",exportAgentRunsJson);
 $("#agent-run-query").addEventListener("input",renderAgentRuns);
 $("#agent-run-status-filter").addEventListener("change",renderAgentRuns);
 $("#agent-run-profile-filter").addEventListener("change",renderAgentRuns);
+$("#agent-run-date-from").addEventListener("change",renderAgentRuns);
+$("#agent-run-date-to").addEventListener("change",renderAgentRuns);
+$("#agent-run-sort").addEventListener("change",renderAgentRuns);
 $("#agent-run-clear-filters").addEventListener("click",()=>{
  $("#agent-run-query").value="";
  $("#agent-run-status-filter").value="all";
  $("#agent-run-profile-filter").value="all";
+ $("#agent-run-date-from").value="";
+ $("#agent-run-date-to").value="";
+ $("#agent-run-sort").value="recent";
  renderAgentRuns();
 });
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
