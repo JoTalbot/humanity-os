@@ -161,3 +161,40 @@ Verify the pre-migration backup independently before mutation, including integri
 - A source-string assertion, row-count-only comparison, green CI on a predecessor SHA, or successful fresh-database setup is not acceptance.
 
 **Status:** T291 is an acceptance protocol only. No migration implementation, fault-injection test, restore exercise, or runtime validation is claimed. The Migration compatibility gate in Issue #3096 remains OPEN. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only.
+
+
+## Existing-session revocation and suspension acceptance protocol — T292
+
+A membership or principal-state change must take effect on the next protected request made with a session that was issued before the change. Testing only a newly authenticated session misses the stale-session boundary. This protocol defines the evidence required; it does not claim that the complete matrix has passed.
+
+### State-transition fixtures
+
+For each supported principal/role combination, create a real authenticated session and retain its cookie or bearer credential before applying each transition:
+
+- active membership to revoked/inactive membership;
+- active principal to suspended principal;
+- privileged role to a less-privileged role (including editor-to-viewer);
+- membership removal followed by re-invitation or reactivation, using a distinct state/version where supported;
+- principal disablement while memberships and sessions remain persisted.
+
+Include owner, admin, editor, reviewer, and viewer controls where those roles exist. Preserve an active replacement owner in fixtures that mutate an owner's membership; last-active-owner invariants are tested separately and must not be weakened to make revocation tests pass.
+
+### Request and execution matrix
+
+Enumerate every registered protected `/v1/*` route/method and its downstream service/store operation from the live route registry. Reuse the pre-transition credential after the state change for reads, lists/searches, direct-ID access, create/update/delete, relationship/history/export operations, and any implemented bulk or asynchronous entry point. Call the corresponding service/store boundary directly where it has a principal-aware contract. Record unsupported operations explicitly as not applicable with a reason.
+
+For each cell, prove the fixture was authorized before the transition, apply the transition through the real mutation path, then issue the first protected request with the unchanged credential. Assert the documented status distinction (for example, revoked membership versus suspended principal) and verify the handler/adapter is not entered when denial must occur at middleware. Do not silently normalize distinct denial semantics into one status code.
+
+### Cache, token, race, and side-effect controls
+
+- Repeat the request on the same connection and on a fresh connection; test any session, principal, membership, permission, or workspace cache invalidation path.
+- Verify that refreshing or rotating a credential cannot restore access while the underlying principal/membership state remains denied.
+- Exercise concurrent protected requests racing the state transition. Define the linearization point: requests authorized before the committed transition may complete under the documented contract; requests beginning after commit must observe denial. Capture transaction/commit ordering rather than relying on sleeps.
+- For denied writes, snapshot protected rows, payload digests, relationships, revisions, events, audit records, and generated artifacts before and after. Probe handlers, stores, queues, notifications, and providers; require zero downstream effects after the denial boundary.
+- Verify audit attribution records the actual human actor and state transition without exposing private data or allowing a stale session to forge an active principal.
+
+### Positive controls and evidence
+
+Retain same-workspace active-member controls for each applicable role and operation, plus a non-member/unknown-principal negative control. Each matrix cell must record exact tested commit, exact CI run, route/method, service/store boundary, principal and membership state before/after, credential issuance point, mutation commit point, expected/observed status, handler and side-effect probe counts, before/after state digests, cache/refresh/race conditions, and independent reviewer. Missing evidence leaves the cell pending. A route-only 401/403, source-string assertion, newly issued post-transition token, or green CI from a predecessor SHA is not acceptance.
+
+**Status:** T292 is an execution specification only. Existing-session revocation/suspension coverage remains partial until every applicable route and service/store boundary is exercised on the same exact commit with positive controls and no-side-effect assertions. Issue #3096 remains OPEN/P1. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains a target; this protocol is not an accessibility certification.
