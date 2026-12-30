@@ -1396,6 +1396,52 @@ def test_agents_cannot_invoke_workspace_administration_or_approval_tools(
         ).fetchall()
     assert memberships_after == memberships_before
 
+@pytest.mark.parametrize(
+    ("version_value", "expected_storage_class"),
+    [
+        pytest.param(5.5, "real", id="fractional-real"),
+        pytest.param(sqlite3.Binary(b"5"), "blob", id="numeric-blob"),
+    ],
+)
+def test_agent_history_fails_closed_on_non_integer_migration_version_storage_class(
+    tmp_path, version_value, expected_storage_class
+):
+    database = tmp_path / "non-integer-agent-authorship-marker.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher", "documents.search", "e" * 64,
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.finish_run(run_id, result_digest="f" * 64)
+
+    with sqlite3.connect(database) as connection:
+        cursor = connection.execute(
+            "UPDATE schema_migrations SET version = ? WHERE version = 5",
+            (version_value,),
+        )
+        assert cursor.rowcount == 1
+        storage_class = connection.execute(
+            "SELECT typeof(version) FROM schema_migrations WHERE name = ?",
+            ("resource_authorship_registry",),
+        ).fetchone()[0]
+        assert storage_class == expected_storage_class
+
+    for principal_id in ("principal:other", OWNER_PRINCIPAL_ID):
+        with pytest.raises(
+            PermissionError, match="integer resource authorship migration versions"
+        ):
+            store.list_runs(
+                workspace_id="workspace:local-owner", principal_id=principal_id,
+            )
+        with pytest.raises(
+            PermissionError, match="integer resource authorship migration versions"
+        ):
+            store.list_events(
+                workspace_id="workspace:local-owner", principal_id=principal_id,
+            )
+
+
 @pytest.mark.parametrize("marker_damage", ["missing", "renamed"])
 def test_agent_history_fails_closed_when_authorship_migration_marker_is_damaged(
     tmp_path, marker_damage
