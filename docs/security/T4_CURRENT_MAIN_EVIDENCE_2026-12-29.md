@@ -127,3 +127,23 @@ This documentation-only refresh ran no local tests, runtime probes,
 penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader,
 or device checks. The successful CI run belongs only to the exact `main`
 SHA above, not this branch's eventual HEAD. T4 remains in progress.
+
+
+## Live-main reconciliation after integration ledger R957 — 2026-12-30 00:43 UTC
+
+After the 00:37 evidence snapshot above, integration ledger PR #3171 advanced
+`main` from `f49623bc37cd300f26d132ed2325b5e91b7c9600` to
+`02b1b8a92d540b5e522216975caeaf1c50785d03`. The intervening commit changes
+`BOARD.md` only; no application or test path changed. Exact-main push CI
+run `52647679337` for `02b1b8a92d540b5e522216975caeaf1c50785d03` was
+**IN_PROGRESS** at this recheck. The earlier SUCCESS run `52645417137`
+belongs to predecessor `f49623bc37cd300f26d132ed2325b5e91b7c9600` and
+must not be transferred to the newer main SHA.
+
+This branch is based on the current `main` ancestry: 3 commits ahead / 0
+behind, with the delta limited to `BOARD.md` and the two security evidence
+documents. The current-main security controls and regressions described in
+the preceding snapshot are unchanged by R957. Do not describe current main
+as CI-green until run `52647679337` completes successfully. The PR's own
+exact-head CI is a separate gate and remains pending until observed on its
+final HEAD.
