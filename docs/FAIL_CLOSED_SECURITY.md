@@ -1434,3 +1434,12 @@ The previous security evidence checkpoint at `0cf2fc1b6001b378d2077c38aba9a8c5d5
 Issue #3096 remains OPEN/P1 and release-blocking. Agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation acceptance remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This is a static documentation/evidence reconciliation. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The successful CI run belongs only to exact main SHA `d6e96f3df80e35ea1cac746d272f390f7967587b`; this documentation branch requires its own exact-head CI. No access expansion, merge, deployment, tag, or release is authorized.
+
+
+## Current-main evidence checkpoint — 2026-12-30 15:27 UTC (T297)
+
+Observed current `main` HEAD: `32afdfc5c16226626f78d8e166bae11fed3c6a23` (R993 / PR #3277). The merged change is a `BOARD.md`-only Agent 2 CI/ownership ledger update. It adds no authorization implementation, store-adapter regression, migration evidence, or WCAG verification. Exact-main push CI #52777505472 completed SUCCESS for that exact main commit; this is repository CI evidence, not a security certification and not validation of this documentation branch.
+
+T4 remains OPEN/PARTIAL. The route-level non-owner `/v1/*` deny gate, loopback-only network boundary, and disabled collaborator access remain mandatory. The existing store/resource acceptance inventory remains incomplete; do not promote branch-local or predecessor-HEAD evidence to current-main acceptance. Issue #3096 remains OPEN/P1. WCAG 2.2 AA remains the approved target, not a manual conformance certification.
+
+This checkpoint is static evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, merge, deployment, tag, or release were performed.
