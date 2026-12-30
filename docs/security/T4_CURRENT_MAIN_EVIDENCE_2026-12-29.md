@@ -278,7 +278,7 @@ additions are:
   omits the revoked workspace identifier; the remaining active membership
   continues to work. Its exact-SHA push run `52669460074` was **CANCELLED**
   when the subsequent main commit superseded it. Do not treat that cancelled
-  run as a pass. The current-main run `52669489643` remains in progress.
+  run as a pass. The current-main exact-SHA push run `52669489643` later completed **SUCCESS** for `f34d54771b460d7cf8aae435b7c94fb1e87ca482`.
 - PR #3179 removes superseded CI timeout-parser tests; it adds no security
   control and is not included as T4 acceptance evidence.
 
@@ -305,3 +305,8 @@ manual keyboard, screen-reader, device, or accessibility checks were performed
 for this documentation-only refresh. The successful #3185 run applies only
 to its exact SHA; the current-main run and this branch's eventual HEAD require
 their own completed exact-head CI evidence.
+
+
+## Exact-head validation follow-up — 2026-12-30
+
+The current-main push workflow run `52669489643` completed **SUCCESS** for exact `main` SHA `f34d54771b460d7cf8aae435b7c94fb1e87ca482`. The documentation PR's previous HEAD `85bd38ed3a0f6bbbd1c0dffff6a3d8876478e529` completed exact-head pull_request CI run `52671260360` with **SUCCESS**. This follow-up is documentation-only and does not add security controls or broaden T4 acceptance. The new documentation branch HEAD created by this update requires fresh exact-head CI; independent non-author formal approval remains outstanding. Issue #3096 remains OPEN/P1. Non-owner `/v1/*` stays fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains a target, not manual certification.
