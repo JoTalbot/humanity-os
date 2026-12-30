@@ -263,3 +263,14 @@ PR #3288 (T300), the separate WCAG 2.2 A/AA criterion inventory, remains OPEN / 
 Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL: agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation coverage remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This checkpoint is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, merge, deployment, tag, or release were performed. CI status must be verified against the exact commit being evaluated; no result is inferred from a predecessor SHA.
+
+
+## Post-PR #3289 exact-main acceptance checkpoint — 2026-12-30 16:51 UTC (T302)
+
+Current `main` is `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1` (PR #3289). Exact-SHA push CI #52791554060 completed **SUCCESS** on this commit. PR #3289 is documentation-only; this CI result is not a security acceptance run and does not close any Issue #3096 gate.
+
+Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL. The following remain OPEN or PARTIAL until exact-commit route/service/store evidence, positive controls, and no-side-effect assertions are recorded: agent-authority enforcement; migration preservation and interrupted/retry behavior; next-request revocation/suspension/downgrade for existing sessions; cross-tenant non-observability; and complete role/status/resource-operation coverage. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only.
+
+PR #3288 / T300 remains separate and owner-held; its last recorded state was OPEN / Draft. The branch now compares DIVERGED against current `main` (3 ahead / 3 behind). The exact-SHA lookup for its previously recorded head `0822132e92f3e7b38f2f5ffa5d27976975f71c4d` returned no push or pull_request workflow runs. Do not infer acceptance or edit the branch. WCAG 2.2 AA remains the product target; manual verification is deferred and no conformance certification is claimed.
+
+This checkpoint is documentation-only. No local tests, runtime probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed. The successful CI result belongs only to exact main SHA `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1`.
