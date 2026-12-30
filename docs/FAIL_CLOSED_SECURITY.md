@@ -1312,3 +1312,23 @@ Current status: this is an acceptance specification, not proof that the matrix h
 Issue #3096 remains OPEN/P1 and release-blocking. No collaborator access or remote bind is
 authorized by this document. WCAG 2.2 AA remains a target; manual conformance certification
 is not claimed.
+
+
+### T288 response-observability acceptance details
+
+The matrix must compare the externally observable response, not merely whether a request is rejected. For paired requests using a valid tenant-A sentinel versus a nonexistent identifier, and a tenant-B sentinel versus the same nonexistent identifier, capture and compare:
+
+- HTTP status and redirect behavior;
+- response media type, schema, error code, and stable message fields;
+- presence and values of resource identifiers, names, timestamps, ownership labels, and pagination metadata;
+- ETag, Last-Modified, cache directives, content length, and other resource-derived headers;
+- list totals, facets, sort position, cursor contents, and whether a next-page token is emitted;
+- generated download names, archive entries, citation/source locators, and revision/history metadata.
+
+A cross-tenant denial must not distinguish a foreign resource from a nonexistent resource through resource-specific metadata. Where the API intentionally exposes a uniform authorization response rather than not-found behavior, document that contract and assert it consistently. Do not normalize away meaningful differences in the test client before comparison.
+
+For cursor-based and search endpoints, seed enough records on both tenants to exercise empty, first-page, continuation, filtered, and reordered results. Decode opaque cursors only in test code when their format is under test; otherwise compare whether they are present and whether replaying them can reveal or skip foreign records. Verify cache validators cannot be used to retrieve or confirm a foreign representation.
+
+Timing is a secondary side-channel observation, not a brittle exact-equality assertion. If timing analysis is included, use repeated paired samples, report distributions and environment, and treat a noisy or underpowered result as inconclusive rather than passing. The required deterministic gate remains response/metadata parity plus persisted-state and side-effect assertions.
+
+Record each comparison as a paired case with tenant-A positive control, tenant-B foreign-resource case, and nonexistent-resource control. Acceptance requires no tenant-B sentinel or derived metadata in tenant-A output and no externally distinguishable foreign-resource signal beyond the explicitly documented uniform authorization contract. This remains a specification only until implementation, focused tests, exact-head CI, and independent review exist.
