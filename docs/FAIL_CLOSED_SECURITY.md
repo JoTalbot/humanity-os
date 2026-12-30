@@ -1235,3 +1235,15 @@ PR #3201 remains separate partial evidence for member role/status combinations. 
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. Outstanding gates include cross-tenant non-observability, complete role-by-route/resource-operation coverage, next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
 
 WCAG 2.2 AA remains the design target, not manual conformance certification. This documentation-only update ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, device, or accessibility checks. T4 remains in progress.
+
+
+## Current-main suspension and last-owner race evidence — 2026-12-30 08:30 UTC
+
+Current `main` HEAD: `e6a0929925fa01d678f35c4b5488f01881684e37`. This checkpoint records two narrowly scoped, merged regressions and their exact-commit CI evidence:
+
+- PR #3225 is integrated at `2c98b9ffd0941587c89dd911ce4a5f46a7957634`. Exact merge-commit push CI run #52709355356 completed **SUCCESS**. Its existing-session regression suspends a previously authenticated member, then requires every registered `/v1/*` route/method to return HTTP 401 before the route handler executes. This covers next-request principal suspension for the exercised route registry; it is not proof of every revocation path or every resource/operation authorization rule.
+- PR #3230 is integrated at the current `main` HEAD `e6a0929925fa01d678f35c4b5488f01881684e37`. Exact-head pull-request CI run #52710252009 completed **SUCCESS** for source head `fb4adcb2deb5c6e63a2c9f5e19fa06ffbb299384`; exact merge-commit push CI run #52711668233 completed **SUCCESS** for the merge commit. Its service-level race regression drives two active owners concurrently through `EnrollmentStore.update_membership` attempting to suspend their own memberships. It requires exactly one update and one rejection, with one active owner remaining. The existing raw-SQL trigger race regression remains a separate lower-level check.
+
+These are bounded regression results, not a general security certification. They do not establish the complete role-by-route/resource-operation matrix, cross-tenant non-observability, all revocation and suspension variants, agent-authority boundaries, migration preservation/retry, or exact-release-candidate acceptance.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only until every outstanding release gate is independently satisfied. WCAG 2.2 AA remains the target; no manual conformance certification is claimed. This documentation-only checkpoint ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. The CI results above belong only to the exact source/merge commits named; the documentation branch requires its own exact-head CI.
