@@ -1222,3 +1222,16 @@ PR #3193 adds parameterized Agent Runtime history-read regressions for a missing
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the target, not manual conformance certification. This documentation-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
+
+
+## T4 current-main evidence reconciliation after PR #3199 — 2026-12-30 05:42 UTC
+
+The current `main` HEAD is `a3a0b27d8dcd9fd57ab3800e2d84222d2d0ed35b`. Agent 4's R969 ledger records exact-main push workflow #52683701453 as COMPLETED / SUCCESS for this exact SHA. PR #3199, which carried the preceding integration ledger update, is merged. This repository workflow result validates only the exact main commit; it is not a security certification and does not validate this documentation branch.
+
+The latest integration inventory records Agent 3 PR #3198 at HEAD `6ca20545455b4f6fd3fce5d737986f34f931c6aa`, exact-head workflow #52681273733 SUCCESS, but 2 commits ahead / 3 behind current main (DIVERGED), with changes to `BOARD.md` and this security document and no formal review. Its source evidence is therefore not an integration acceptance signal. Agent 6 PR #3162 remains owner-active with exact-head workflow #52683807375 IN_PROGRESS and 6/5 DIVERGED ancestry; no CI result is promoted before completion. Other open research and workspace-authorization PRs remain subject to their owners' scope, exact-head CI, ancestry, and independent-review gates.
+
+The previously recorded Agent Runtime history-read evidence remains narrow: PR #3184 covers the missing authorship registry and genuine pre-workspace compatibility path; PR #3193 adds missing/renamed v5 migration-marker regressions. These slices do not accept other event families, portable import/export, backup/restore, the full Store/resource matrix, or the complete T4 authorization matrix. No new runtime security control or T4 resource/operation family is accepted by this documentation refresh.
+
+Issue #3096 remains OPEN / P1 and release-blocking. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification. This docs-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, or device checks. T4 remains in progress.
