@@ -1472,8 +1472,19 @@ This is a static documentation/evidence reconciliation. No local tests, runtime 
 
 The live default-branch HEAD is merge commit `aaec598ccf64db6c68e8e8bb316b37fbe2c10fa7`, which confirms PR #3285 is merged. This corrects the prior T299 checkpoint's stale statement that PR #3285 still required exact-head validation and independent review. The merge confirms integration of the documentation/evidence reconciliation only; it does not create new runtime authorization evidence, close a T4 gate, or establish a CI result for this new main SHA. Exact-main CI for `aaec598ccf64db6c68e8e8bb316b37fbe2c10fa7` was not independently verified in this checkpoint.
 
-PR #3288 (T300), the separate WCAG 2.2 A/AA criterion inventory, remains OPEN / Draft on `agent-3/wcag-aa-coverage-map-20261230` at HEAD `0822132e92f3e7b38f2f5ffa5d27976975f71c4d` as last observed. It is 3 commits ahead / 2 behind the then-current main, GitHub reports `mergeable=false`, and no exact-head pull_request CI or formal review was present. Its proposed inventory is not yet integrated into main and must not be treated as accepted evidence. No changes were made to that owner-held branch.
+At the 16:09 UTC observation, PR #3288 (T300), the separate WCAG 2.2 A/AA criterion inventory, was OPEN / Draft on `agent-3/wcag-aa-coverage-map-20261230` at HEAD `0822132e92f3e7b38f2f5ffa5d27976975f71c4d`. That status was superseded: GitHub now reports PR #3288 **CLOSED without merge** at 16:20:26 UTC. Its proposed inventory is not integrated into `main` and must not be treated as accepted evidence. The owner-held branch was not modified.
 
 Issue #3096 remains OPEN/P1 and release-blocking. T4 remains OPEN/PARTIAL: agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation coverage remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This checkpoint is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, merge, deployment, tag, or release were performed. CI status must be verified against the exact commit being evaluated; no result is inferred from a predecessor SHA.
+
+
+## Post-PR #3289 merged-main security/WCAG status checkpoint — 2026-12-30 16:26 UTC (T302)
+
+PR #3289 merged into `main` at merge commit `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1`. Its scope is documentation/evidence reconciliation only; it does not add runtime authorization evidence, close a T4 gate, or certify WCAG conformance. This commit is the current `main` HEAD at the time of this checkpoint. Exact-main CI for this merge commit was not independently verified here.
+
+PR #3288 (T300), the WCAG 2.2 A/AA criterion inventory, was closed **without merge** at 2026-12-30 16:20:26 UTC. Its branch `agent-3/wcag-aa-coverage-map-20261230` and proposed inventory are not part of `main`; do not treat its contents as integrated or accepted evidence. This checkpoint only records the observed PR disposition and does not infer why it was closed or claim manual accessibility testing.
+
+Issue #3096 remains OPEN/P1 and release-blocking; T4 remains OPEN/PARTIAL. Agent-authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
+
+Documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed by this batch. No CI result is inferred from a predecessor SHA.
