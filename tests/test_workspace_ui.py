@@ -767,7 +767,7 @@ def test_agent_run_history_filters_only_loaded_records_without_extra_requests(tm
     assert 'id="agent-run-date-to"' in home.text
     assert 'id="agent-run-count"' in home.text
     assert 'id="agent-run-clear-filters"' in home.text
-    assert 'const hasFilters=status!=="all"||profile!=="all"||query!==""||from!==""||to!=="";' in script
+    assert 'const hasFilters=status!=="all"||profile!=="all"||query!==""||from!==""||to!==""||$("#agent-run-sort").value!=="recent";' in script
     assert 'const dateMatch=typeof run.started_at==="string"?/^(\\d{4})-(\\d{2})-(\\d{2})(?:T|$)/.exec(run.started_at):null;' in script
     assert 'const runDate=dateMatch?dateMatch[1]+"-"+dateMatch[2]+"-"+dateMatch[3]:"";' in script
     assert 'validRunDate=Number.isFinite(parsedRunDate)&&new Date(parsedRunDate).toISOString().slice(0,10)===runDate' in script
