@@ -234,15 +234,24 @@ class AgentRuntimeStore:
             )
         }
         migration_rows = (
-            connection.execute("SELECT version, name FROM schema_migrations").fetchall()
+            connection.execute(
+                "SELECT version, name, typeof(version) AS version_storage_class "
+                "FROM schema_migrations"
+            ).fetchall()
             if "schema_migrations" in tables else []
         )
-        marker = next(
-            (row for row in migration_rows if int(row["version"]) == 5),
-            None,
-        )
+        # SQLite's dynamic typing means INTEGER-affinity columns can still
+        # contain REAL or BLOB values. Do not coerce a damaged migration
+        # version with int(): e.g. 5.5 or b"5" must not impersonate v5.
+        if any(row["version_storage_class"] != "integer" for row in migration_rows):
+            raise PermissionError(
+                "Agent Runtime events require integer resource authorship "
+                "migration versions"
+            )
+        marker_rows = [row for row in migration_rows if row["version"] == 5]
+        marker = marker_rows[0] if len(marker_rows) == 1 else None
         workspace_migration_reached = any(
-            int(row["version"]) >= 5 for row in migration_rows
+            row["version"] >= 5 for row in migration_rows
         )
 
         # A surviving workspace identity primitive proves this is not a
