@@ -1200,3 +1200,14 @@ other event families, or the complete T4 resource/operation matrix.
 Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborator
 access disabled. Exact-head CI and independent review are required before
 integration; T4 remains in progress.
+
+
+## Agent Runtime history-read guard integrated — 2026-12-30 04:03 UTC
+
+Current `main` HEAD observed for this checkpoint: `d6162ff3e93dd05ed084cd59ebe8d72e19222943`. It includes merge commit `3f5d02058c0e033bbda7368698d77561f3a7c7f2` for PR #3184, merged at 03:47:12 UTC. The source PR head was `734ab8644db96fabf1b724976d8aac513e378e1a`; its exact-head pull_request quality workflow #52671408395 completed SUCCESS. The current-main push workflow #52675658321 is **IN_PROGRESS** on the exact observed main SHA at 04:03 UTC; do not treat it as a pass until it completes.
+
+The merged slice is limited to Agent Runtime history reads: `list_runs()` and `list_events()` validate the authorship migration/registry before private-scope filtering. A missing post-v5 `resource_authorship` registry fails closed for owner and non-owner; a genuine pre-workspace legacy database retains the narrow owner-local compatibility path. The focused regression and documentation are part of PR #3184. This does not accept other event families, exports/imports, or the complete T4 resource/operation matrix.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. Outstanding gates still include the complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
+
+WCAG 2.2 AA remains the target, not manual conformance certification. This evidence-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. The in-progress main workflow is not a successful result. T4 remains in progress.
