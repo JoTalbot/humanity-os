@@ -1,6 +1,6 @@
 # Issue #3096 — collaborative workspace 0.3 release-eligibility gates
 
-**Triage snapshot:** 2026-12-29 07:43 UTC  
+**Triage snapshot:** 2026-12-30 11:35 UTC  
 **Issue:** [#3096 — 0.3 collaborative workspace: remaining release-eligibility work](https://github.com/JoTalbot/humanity-os/issues/3096)  
 **Disposition:** OPEN — release-eligibility tracker; foundations are not equivalent to release authorization.
 
@@ -20,9 +20,27 @@ Issue #3096 is consistent with the current architecture contract in `docs/COLLAB
 | Last active owner invariant | Attempt removal and demotion of the last active owner, including concurrent membership mutations; prove atomic rejection or atomic ownership transfer. | OPEN. Must preserve at least one active owner under transaction races. |
 | Agent authority boundary | Verify agents cannot grant membership, elevate roles, grant approval authority, or cross workspace boundaries, including indirect tool/service paths. | OPEN. Human authority and attributable approval remain mandatory. |
 | Migration compatibility | Test fresh DB, populated 0.1 DB, interrupted migration, retry, and preservation of IDs, content, provenance, revisions, and history. | OPEN. Failed migration must leave the installation recoverable; migration must be idempotent and backed by a verified pre-migration copy. |
-| PR #40 integration | Confirm PR #40 is merged only after exact-head CI and independent review; re-check its current status rather than relying on historical CI snapshots. | OPEN per Issue #3096. Implementation presence is not integration or release authorization. |
+| PR #40 integration | Confirm PR #40 is merged only after exact-head CI and independent review; re-check its current status rather than relying on historical CI snapshots. | **IMPLEMENTATION INTEGRATED**: PR #40 is merged. The implementation gate is satisfied; authorization, isolation, migration, and exact-release-candidate gates remain independently OPEN. |
 | Release-candidate validation | Run the release workflow against the exact candidate tag commit and verify all validation and publication steps required by `docs/RELEASE_PROCESS.md`. | OPEN. A prior main/PR CI pass does not validate a later tag SHA. |
 | Non-owner access enablement | Explicit, reviewed decision only after every preceding authorization and isolation gate passes. | BLOCKED by design. Keep the non-owner `/v1/*` gate fail-closed until complete acceptance. |
+
+## Current-main evidence checkpoint — 2026-12-30 11:35 UTC
+
+Observed current `main` HEAD: `92135e80a5986b4469e7848b10ec4277ffd97109`. Exact-SHA push quality workflow `52741063837` completed **SUCCESS** for that commit. This validates repository CI on that exact tree only; it is not a security certification and does not validate a different branch or release tag.
+
+Integrated, bounded evidence relevant to Issue #3096:
+
+- **Authenticated non-member route denial (PR #3210):** every registered `/v1/*` route/method is exercised for an authenticated principal without workspace membership; requests must return 403 before a probe handler executes. This closes the authenticated-nonmember route-denial slice only.
+- **Next-request principal suspension (PR #3225):** the merged regression exercises a previously issued session after principal suspension across registered `/v1/*` routes and requires denial before handler execution. Exact merge-commit push CI #52709355356 completed SUCCESS for `2c98b9ffd0941587c89dd911ce4a5f46a7957634`.
+- **Last-active-owner concurrency (PR #3230):** the enrollment-store regression races two active owners attempting to suspend their own memberships and requires exactly one transition to succeed while one active owner remains. Exact source-head CI #52710252009 and exact merge-commit push CI #52711668233 completed SUCCESS; merge commit `e6a0929925fa01d678f35c4b5488f01881684e37`.
+- **Non-owner role/status route matrix (PR #3237):** adds the seven missing combinations (Admin/Editor/Reviewer suspended or revoked, plus Viewer active) across registered `/v1/*` routes, with 403 before probe execution. The integrated exact-SHA evidence is push CI #52721333150 SUCCESS on `2986bef10e13ebf53a8c7539278336d94342fb42`.
+- **Agent Runtime migration-marker storage class (PR #3215):** the merged guard rejects non-integer SQLite migration-version storage classes before history reads; focused REAL/BLOB regressions cover owner and unknown principals. Exact source-head CI #52699894657 and exact merge-commit push CI #52700513451 completed SUCCESS. This is one Agent Runtime history-read integrity slice, not acceptance of other stores or migration workflows.
+
+The remaining complete API role-by-route/resource-operation matrix is **OPEN**. Cross-tenant non-observability across direct IDs, search, cursors, exports, source URLs, citations, and history remains outstanding. Revocation coverage for every existing-session route, all last-owner lifecycle paths/races, agent-authority boundaries, fresh/populated/interrupted/retried migration preservation, and exact-release-candidate validation also remain outstanding. Cross-tenant acceptance documents and protocol proposals are specifications only unless their implementation tests are separately integrated and validated.
+
+Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. Issue #3096 remains OPEN/P1; no partial route matrix or green CI run authorizes collaborative access.
+
+This is a static evidence reconciliation. No local tests, runtime probes, penetration tests, CI dispatch/reruns, merges, deployments, tags, release actions, or manual accessibility checks were performed in this batch. WCAG 2.2 AA remains the design target, not manual conformance certification.
 
 ## Binding product and scope constraints
 
