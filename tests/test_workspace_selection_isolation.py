@@ -98,3 +98,12 @@ def test_workspace_selection_cannot_cross_another_membership_boundary(tmp_path):
         "principal_id": "principal:workspace-beta",
         "workspace_id": "workspace:beta",
     }
+
+    reached_before_reverse_denial = list(reached_handlers)
+    reverse_cross_workspace = client.get(
+        "/test/workspace-selection-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert reverse_cross_workspace.status_code == 403
+    assert reached_handlers == reached_before_reverse_denial
+    assert OWNER_WORKSPACE_ID not in reverse_cross_workspace.text
