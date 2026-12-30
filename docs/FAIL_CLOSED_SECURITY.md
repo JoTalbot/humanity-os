@@ -1264,3 +1264,14 @@ Earlier evidence remains separately scoped: PR #3225 covers next-request denial 
 Issue #3096 remains OPEN / P1 and release-blocking. Keep non-owner /v1/* fail-closed, collaborator access disabled, and networking loopback-only. Remaining gates include exhaustive role-by-route/resource-operation coverage, cross-tenant non-observability (including identifiers, search, cursors, exports, source URLs, citations and histories), all revocation/suspension variants, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation. WCAG 2.2 AA remains the design target; no manual conformance certification is claimed.
 
 This documentation-only batch ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. The successful CI result above belongs only to exact main SHA 2986bef10e13ebf53a8c7539278336d94342fb42; this documentation branch requires its own exact-head CI. No source, test, workflow, runtime authorization, or accessibility behavior changed.
+
+
+## Current-main non-owner role/status route-denial evidence — 2026-12-30 (T286 refresh)
+
+Current-main checkpoint: PR #3237 is integrated at commit `2986bef10e13ebf53a8c7539278336d94342fb42`. Exact-SHA push CI run #52721333150 completed **SUCCESS** for that commit. The workflow included lint, JavaScript syntax validation, pytest, dependency audit, wheel/source-distribution verification, clean-install smoke tests, and the automated WCAG 2.2 A/AA browser audit. These results apply only to the named main commit, not to this documentation branch.
+
+The merged route-wide regression adds seven non-owner role/status combinations: admin, editor, and reviewer in suspended and revoked states, plus active viewer. Every registered `/v1/*` route/method is expected to return HTTP 403 before a probe handler executes. This is test evidence, not a new runtime authorization control. It does not establish every role/resource/operation combination, cross-tenant non-observability, or full T4 acceptance.
+
+Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. Issue #3096 remains OPEN / P1 and release-blocking. Remaining gates include exhaustive role-by-route/resource-operation coverage, cross-tenant non-observability (including identifiers, search, cursors, exports, source URLs, citations, and histories), all revocation/suspension variants, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
+
+WCAG 2.2 AA remains the design target; manual conformance certification is not claimed. This documentation-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. No source, test, workflow, runtime authorization, or accessibility behavior changed.
