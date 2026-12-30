@@ -10,12 +10,10 @@ from humanity_os.app import create_app
 
 @pytest.mark.parametrize(
     ("role", "status"),
-    (
-        ("admin", "active"),
-        ("editor", "active"),
-        ("reviewer", "active"),
-        ("viewer", "suspended"),
-        ("viewer", "revoked"),
+    tuple(
+        (role, status)
+        for role in ("admin", "editor", "reviewer", "viewer")
+        for status in ("active", "suspended", "revoked")
     ),
 )
 def test_every_registered_v1_route_fails_closed_for_non_owner_roles_and_inactive_memberships(
