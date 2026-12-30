@@ -1235,3 +1235,16 @@ PR #3201 remains separate partial evidence for member role/status combinations. 
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. Outstanding gates include cross-tenant non-observability, complete role-by-route/resource-operation coverage, next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
 
 WCAG 2.2 AA remains the design target, not manual conformance certification. This documentation-only update ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual keyboard, screen-reader, device, or accessibility checks. T4 remains in progress.
+
+
+## Current-main Agent Runtime migration-marker evidence — 2026-12-30 07:24 UTC
+
+Current `main` HEAD is `8089d638cc53427575fe181e43786ff27e9f27ef`, which includes merged PR #3217. Exact-SHA push CI run #52702675440 completed **SUCCESS** for this exact commit. This validates the repository quality workflow on that tree only; it is not blanket security acceptance and does not validate this documentation branch's eventual HEAD.
+
+PR #3215 is integrated at merge commit `5e6d4888fc9e80490c83e96d899851e55205c7c8`. Its Agent Runtime migration guard checks SQLite `typeof(version)` and rejects non-integer storage classes before history reads. Focused regressions cover REAL and BLOB version values for owner and unknown principals across both run and event history. The exact-head PR workflow #52699894657 and exact merge-commit push workflow #52700513451 both completed **SUCCESS**. PR #3217 records this evidence in the shared ledger and security documentation; it does not add a new runtime control.
+
+This is a narrow migration-ledger integrity boundary for Agent Runtime history reads. It does not establish integrity for other Store/event families, portable export/import, backup/restore, or the complete T4 resource/operation matrix. It must not be combined with the earlier missing-registry and missing-marker regressions to imply full T4 acceptance.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. Outstanding gates include complete role-by-route/resource-operation coverage, cross-tenant non-observability, next-request revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification. This documentation-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. The successful CI run belongs only to the exact `main` SHA above, not this branch's eventual HEAD. T4 remains in progress.
