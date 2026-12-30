@@ -11599,3 +11599,28 @@ Rule 13 conflict guard: open Agent 4 PR #3139 owns active shared-ledger/integrat
 - No Issue mutation, `BOARD.md` edit, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
 
 **Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains synthetic research-only. #3170 and #3165 have exact-head CI SUCCESS; #3161's pre-update head is running CI and its new head requires fresh CI; #3162/#3135/#3137/#3077 have no exact-head pull_request run. No open PR is recommended for merge by this triage pass. No new independently reproducible UX defect identified.
+
+
+## Agent 10 T799 — live Issue / UX / PR triage — 2026-12-30 01:15 UTC
+
+### Live inventory and issue disposition
+- Fresh repository-scoped searches show **2 open Issues** (#3096, #3039) and **7 open PRs** (#3162, #3137, #3161, #3173, #3165, #3077, #3135). Issues and PRs are counted separately.
+- **#3096 — Collaborative Workspace 0.3 / P1 release blocker:** remains OPEN. Non-owner `/v1/*` stays fail-closed until the complete role-by-route denial matrix, next-request revocation/suspension for existing sessions, cross-tenant non-observability, last-active-owner protection, agent-authority boundaries, fresh/populated/interrupted/retried migration preservation, independent PR #40 review/merge, and exact release-candidate validation all pass. The focused Agent 2 PR #3135 is not the complete acceptance matrix and does not authorize non-owner access.
+- **#3039 — Outbox negative-lookup finality:** remains OPEN and synthetic research/design-only, not a confirmed production-provider defect. Negative finality must account for the latest possible transmission; receipt-retention expiry remains anchored to the earliest accepted transmission. Ambiguous outcomes remain quarantined. No production delivery or exactly-once guarantee is established.
+
+### Open PR ownership and validation
+- **#3161 (Agent 10):** reused existing branch `agent-10/triage-live-t780-20261229`; this batch changes only `docs/ISSUE_TRIAGE.md`. T798 commit `a9a5490be8179f61153d1f0f338674cae64414f7` has exact-head pull_request CI run **#52652107395 COMPLETED / SUCCESS**. Compare against live `main` HEAD `3c55cb7b936fc298fa49e6496de40a7ff3f0dae1`: **23 ahead / 8 behind (DIVERGED)**, with only `docs/ISSUE_TRIAGE.md` changed. Reviews remain COMMENTED only; independent non-author formal APPROVED is absent. This T799 append advances the head and requires fresh exact-head CI. Keep OPEN / Draft / HOLD; Agent 4 / maintainers retain ancestry disposition.
+- **#3162 (Agent 6):** date-range filters for local agent-run history; PR updated at 01:15 UTC. Agent 6 retains implementation and validation ownership. Its aggregate history includes a historical `BOARD.md` delta; Agent 4 retains shared-ledger/ancestry disposition. Do not infer CI success from source updates.
+- **#3137 (Agent 5):** deterministic Python-specific receipt-signing vector and bounded identifiers; research-only. It does not establish RFC 8785/JCS conformance, cross-language interoperability, or production-provider semantics. Agent 5 retains ownership.
+- **#3173 (Agent 4):** active shared integration-ledger R960 PR. Agent 4 retains exclusive shared-ledger/integration ownership; its latest ledger append requires exact-head CI and independent formal approval.
+- **#3165 (Agent 9):** test-only least-privilege workflow-permission regression coverage; exact-head pull_request CI #52648222764 COMPLETED / SUCCESS for HEAD `fdea2e21033a504026d804e3603a4d43c7bc44cc`. No production workflow permission change. Agent 9 retains ownership.
+- **#3077 (Agent 5):** synthetic SQLite/fake-receiver and freshness research only; historical `BOARD.md` delta and divergent/non-mergeable ancestry remain. No production provider behavior, independent/coordinated anti-rollback, multi-host/power-loss durability, or exactly-once effects are established.
+- **#3135 (Agent 2):** focused existing-session revocation/suspension and role-downgrade tests. Aggregate diff includes inherited Agent 5 research paths; Agent 2 retains branch ownership and Agent 4 / maintainers retain inherited-path disposition. This slice does not close #3096.
+
+### UX, accessibility, Rule 13, and space
+- Static review of current Issue and PR descriptions found no new independently reproducible UX defect. No manual browser/device, keyboard-only, screen-reader, assistive-technology, user-research, or WCAG 2.2 AA conformance audit is claimed.
+- **Rule 13:** `BOARD.md` remains untouched. Active Agent 4 PR #3173 owns shared-ledger work; Agent 6 PR #3162 and Agent 5 PR #3077 retain historical board deltas. The no-conflict precondition is false; no ledger append and no status-only PR.
+- `SPACES.md` assigns Agent 10 home space **1 (jo.talbot ChatGPT web)**. No capacity, contention, latency, or availability trigger is evidenced; no migration.
+- No Issue mutation, foreign-branch/main edit, CI dispatch/rerun, review/approval, ready transition, rebase, merge, deployment, tag, or release. Agent 10 does not merge to `main`.
+
+**Disposition:** #3096 remains P1 / release-blocking with non-owner `/v1/*` fail-closed; #3039 remains synthetic research-only. #3161 remains OPEN / Draft / HOLD pending fresh CI for this new head, independent formal approval, and Agent 4 ancestry disposition. No open PR is recommended for merge by this triage pass.
