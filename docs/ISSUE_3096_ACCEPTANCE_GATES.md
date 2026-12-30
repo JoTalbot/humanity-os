@@ -301,3 +301,12 @@ PR #3298's previous head `769ca2f34539e4796de2f02c04810611d9e23bca` was 6 commit
 Issue #3096 remains OPEN/P1 and release-blocking; T4 remains OPEN/PARTIAL. Agent-authority enforcement, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 Documentation and task-ledger reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, merge, deployment, tag, or release were performed. This checkpoint closes no security or accessibility acceptance gate.
+
+
+## Superseding post-PR #3298 / R999 release-gate checkpoint — 2026-12-30 18:15 UTC (T305)
+
+The security evidence documents were integrated by PR #3298 at `93499a9377f274a275aca095ce2757690cb075b9`. Current `main` has since advanced to `db671893b953ae505cb111859199b1797df3ff94) through PR #3297 / R999, whose only changed path is `BOARD.md`; this update adds no runtime security behavior or acceptance evidence. Exact-SHA push CI #52808445249 completed **SUCCESS** on that exact main SHA. The CI result establishes repository workflow success only for that commit.
+
+**Release status is unchanged:** Issue #3096 remains OPEN/P1; T4 remains OPEN/PARTIAL. The remaining gates include exhaustive role/status/resource-operation coverage, cross-tenant non-observability, next-request revocation and suspension with existing sessions, last-owner protection, agent-authority enforcement, and migration preservation/retry. Non-owner `/v1/*` access remains disabled and fail-closed; collaborators remain disabled; networking remains loopback-only. WCAG 2.2 AA remains the approved target, but manual verification is deferred and no conformance certification is claimed.
+
+This checkpoint is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed. It closes no acceptance gate. The exact-main CI result must not be attributed to this documentation branch or any other SHA; this branch requires exact-head CI and independent review.
