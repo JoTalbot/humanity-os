@@ -231,3 +231,14 @@ PR #3277 changes the integration ledger only and contributes no new application 
 Issue #3096 remains OPEN/P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. Agent authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation acceptance remain OPEN or PARTIAL. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
 
 This is a static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed. The successful CI run cited above belongs only to exact parent SHA `f0a0af38ad164e7e8e909e46c1bc227b698568c4`; this documentation branch and current main HEAD require their own exact-head validation. No access expansion, merge, deployment, tag, or release is authorized.
+
+
+## Post-R993 current-main evidence checkpoint — 2026-12-30 15:39 UTC
+
+The current-main ledger checkpoint is `32afdfc5c16226626f78d8e166bae11fed3c6a23`; R993 records exact-main push CI #52777505472 as COMPLETED / SUCCESS for that exact SHA. This is repository-level CI evidence only and does not close any security acceptance gate.
+
+The integrated security evidence remains limited to the narrow controls explicitly identified in the companion `docs/FAIL_CLOSED_SECURITY.md`: malformed authorship migration-history denial and bounded route-middleware denial regressions. The exact-main CI result does not establish direct store/adapter authorization, cross-tenant non-observability, complete existing-session revocation/suspension/downgrade, migration preservation/retry, agent-authority enforcement, or complete role/status/resource-operation coverage.
+
+**Status remains:** Issue #3096 OPEN/P1 and release-blocking. Agent authority, migration preservation/retry, full existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation gates remain OPEN or PARTIAL. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. WCAG 2.2 AA is a target only; no manual conformance certification is claimed.
+
+This is a static documentation reconciliation, not a passing acceptance run. No local tests, runtime probes, CI dispatch/reruns, or manual WCAG checks were performed. The cited CI result applies only to exact main SHA `32afdfc5c16226626f78d8e166bae11fed3c6a23`; the documentation branch needs its own exact-head validation and independent review. No access expansion, merge, deployment, tag, or release is authorized.
