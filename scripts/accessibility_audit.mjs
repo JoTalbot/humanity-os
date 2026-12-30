@@ -2115,9 +2115,9 @@ async function verifyBinaryDocumentUpload() {
 async function verifyAgentRunFilters() {
   let requests = 0;
   const fixtures = [
-    { id: "run-filter-101", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T10:00:00Z", error_code: null },
-    { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-29T10:01:00Z", error_code: "provider_timeout", arguments: { secret: "PRIVATE_ARGUMENT_SENTINEL" }, result: "PRIVATE_RESULT_SENTINEL", trace: "PRIVATE_TRACE_SENTINEL", session_id: "PRIVATE_SESSION_SENTINEL" },
-    { id: "run-filter-103", agent_id: "researcher", tool_name: "documents.search", status: "interrupted", started_at: "2026-12-29T10:02:00Z", error_code: "interrupted" }
+    { id: "run-filter-101", agent_id: "researcher", tool_name: "knowledge.search", status: "completed", started_at: "2026-12-29T00:30:00+14:00", error_code: null },
+    { id: "run-filter-102", agent_id: "curator", tool_name: "memory.propose", status: "failed", started_at: "2026-12-30T00:30:00-12:00", error_code: "provider_timeout", arguments: { secret: "PRIVATE_ARGUMENT_SENTINEL" }, result: "PRIVATE_RESULT_SENTINEL", trace: "PRIVATE_TRACE_SENTINEL", session_id: "PRIVATE_SESSION_SENTINEL" },
+    { id: "run-filter-103", agent_id: "researcher", tool_name: "documents.search", status: "interrupted", started_at: "not-an-iso-date", error_code: "interrupted" }
   ];
   await page.route("**/v1/agents/runs?limit=30", async route => {
     requests += 1;
@@ -2154,6 +2154,20 @@ async function verifyAgentRunFilters() {
   }
   await page.locator("#agent-run-clear-filters").click();
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 3 of 3 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all");
+  await page.locator("#agent-run-date-from").fill("2026-12-29");
+  await page.locator("#agent-run-date-to").fill("2026-12-29");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true }).count() !== 1) throw new Error("ISO date-prefix filter incorrectly applied the browser timezone to a UTC-offset timestamp.");
+  await page.locator("#agent-run-date-from").fill("2026-12-30");
+  await page.locator("#agent-run-date-to").fill("");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 1 of 3 loaded runs (latest 30).");
+  if (await page.locator("#agent-runs").getByText("curator · memory.propose", { exact: true }).count() !== 1) throw new Error("Through-only date filtering failed to include its calendar-date boundary.");
+  await page.locator("#agent-run-date-from").fill("2026-12-31");
+  await page.locator("#agent-run-date-to").fill("2026-12-29");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 0 of 3 loaded runs (latest 30).");
+  if (await page.locator("#export-agent-runs-json").isEnabled()) throw new Error("JSON export stayed enabled for an empty inverted date range.");
+  await page.locator("#agent-run-clear-filters").click();
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 3 of 3 loaded runs (latest 30)." && document.querySelector("#agent-run-query")?.value === "" && document.querySelector("#agent-run-status-filter")?.value === "all" && document.querySelector("#agent-run-profile-filter")?.value === "all" && document.querySelector("#agent-run-date-from")?.value === "" && document.querySelector("#agent-run-date-to")?.value === "");
   if (await page.locator("#agent-run-clear-filters").isEnabled()) throw new Error("Clear filters stayed enabled after reset.");
   if (requests !== 1) throw new Error("Changing or clearing agent-run filters triggered additional API requests.");
   await page.unroute("**/v1/agents/runs?limit=30");
