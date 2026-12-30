@@ -254,3 +254,54 @@ WCAG 2.2 AA remains the design target. Manual keyboard, screen-reader, device, o
 Issue #3096 remains OPEN / P1. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the design target; manual keyboard, screen-reader, device, or conformance certification is not claimed. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed. T4 remains in progress.
+
+## T4 current-main evidence refresh — workspace-selection isolation regressions, 2026-12-30 03:17 UTC
+
+Observed current `main` HEAD: `f34d54771b460d7cf8aae435b7c94fb1e87ca482`.
+The exact-SHA push workflow run `52669489643` was **IN_PROGRESS** when
+checked at 03:16 UTC. No SUCCESS is claimed for this main SHA or for this
+documentation branch.
+
+Since the prior evidence anchor `e040a63056ea643e08d361ccddf9c81b3fd5126f`,
+main advanced six commits (zero behind). The relevant security-regression
+additions are:
+
+- PR #3185, merged at `8c1ce634a8b4cf889db04da50fd0d5be98b7d35a`,
+  adds a two-principal/disjoint-membership regression. Each principal can
+  select its own workspace; both cross-workspace selection directions return
+  HTTP 403 before the endpoint handler runs and do not disclose the foreign
+  workspace identifier. Exact-SHA push CI run `52667338957` completed
+  **SUCCESS** for that commit.
+- PR #3186, merged at `c8a917b1185b198c09e1c607bad9c12773a56e75`,
+  adds an existing-session revocation regression. After membership revocation,
+  the same session receives HTTP 403 before handler execution and the response
+  omits the revoked workspace identifier; the remaining active membership
+  continues to work. Its exact-SHA push run `52669460074` was **CANCELLED**
+  when the subsequent main commit superseded it. Do not treat that cancelled
+  run as a pass. The current-main run `52669489643` remains in progress.
+- PR #3179 removes superseded CI timeout-parser tests; it adds no security
+  control and is not included as T4 acceptance evidence.
+
+These are workspace-selection boundary regressions only. They do not establish
+cross-tenant resource-ID/search/pagination/export/source/citation/history
+non-observability, full route-by-role authorization, all-route revocation or
+suspension, last-active-owner lifecycle coverage, agent-authority boundaries,
+or migration preservation/retry. They do not enable non-owner `/v1/*`.
+
+PR #3184 (Agent Runtime history-read integrity) remains OPEN / Draft on
+`agent-3/agent-runtime-history-read-fail-closed-20261230`; it is branch-local
+and is not counted as integrated current-main evidence in this snapshot.
+Its owner retains that work; this documentation batch does not modify it.
+PR #3177 remains a superseded historical checkpoint; use the newer evidence
+snapshot rather than merging that stale branch.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*`
+remains fail-closed; collaborator access remains disabled; networking remains
+loopback-only. T4 remains in progress.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification.
+No local tests, runtime probes, penetration tests, CI dispatch/reruns, or
+manual keyboard, screen-reader, device, or accessibility checks were performed
+for this documentation-only refresh. The successful #3185 run applies only
+to its exact SHA; the current-main run and this branch's eventual HEAD require
+their own completed exact-head CI evidence.
