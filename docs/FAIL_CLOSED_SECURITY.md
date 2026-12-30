@@ -1379,3 +1379,14 @@ PR #3237 is integrated on `main` at source/merge checkpoint `2986bef10e13ebf53a8
 This is bounded route-middleware evidence only. It does not prove direct store/adapter authorization, cross-tenant non-observability, the complete owner/member/resource-operation matrix, or T4 acceptance. Keep the route-wide non-owner gate enabled; collaborators remain disabled and networking remains loopback-only. Issue #3096 remains OPEN/P1 and release-blocking.
 
 The cited CI result belongs only to the exact source commit above. This documentation branch has not yet received exact-head CI or independent review. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual WCAG checks were performed for this docs-only checkpoint. WCAG 2.2 AA remains the target, not manual conformance certification.
+
+
+## Current-main Issue #3096 evidence refresh — 2026-12-30 12:17 UTC
+
+PR #3254 is integrated on `main`. The resulting current `main` HEAD is `17a7d5e70b70713f91f19bb75abe9787183f3cd5`; exact-SHA push CI run #52743438916 completed **SUCCESS** for that commit. PR #3254 is a documentation reconciliation only: it updates the Issue #3096 acceptance tracker and records bounded evidence already integrated by earlier source PRs. It does not add or expand a runtime security control.
+
+The evidence recorded by PR #3254 remains limited to the named integrated slices: authenticated non-member route denial (PR #3210), next-request principal suspension (PR #3225), concurrent last-active-owner self-suspension protection (PR #3230), seven additional non-owner role/status route-denial combinations (PR #3237), and Agent Runtime migration-marker SQLite storage-class validation (PR #3215). Each slice retains its own exact-commit/CI boundary; none establishes the complete T4 acceptance matrix.
+
+Issue #3096 remains OPEN/P1 and release-blocking. The complete API role-by-route/resource-operation matrix, cross-tenant non-observability, full existing-session revocation/suspension coverage, remaining last-owner lifecycle paths, agent-authority boundaries, migration preservation/retry, and exact-release-candidate validation remain OPEN. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. WCAG 2.2 AA remains the target; no manual conformance certification is claimed.
+
+This is a static documentation checkpoint. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual accessibility checks were performed. The cited CI validates only exact `main` SHA `17a7d5e70b70713f91f19bb75abe9787183f3cd5`; it is not a security certification or release-candidate validation. No application source, tests, workflows, authorization behavior, collaborator settings, deployment, tag, or release were changed.
