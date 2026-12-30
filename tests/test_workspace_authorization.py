@@ -2171,7 +2171,18 @@ def test_existing_owner_session_cannot_read_or_write_after_authorization_change(
         headers={"X-CSRF-Token": csrf},
     )
     assert denied_write.status_code == expected_status
+
+    denied_delete = client.delete(
+        f"/v1/documents/{document_id}",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_delete.status_code == expected_status
     assert app.state.document_store.list() == before
+    assert app.state.document_store.get(
+        document_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
 
 
 
