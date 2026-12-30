@@ -1222,3 +1222,44 @@ PR #3193 adds parameterized Agent Runtime history-read regressions for a missing
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains the target, not manual conformance certification. This documentation-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
+
+
+## T4 current-main evidence reconciliation after Agent Runtime history-guard merges — 2026-12-30 04:43 UTC
+
+This checkpoint is based on live `main` HEAD
+`fc66012b0d20c0768a341322ddbc0135caa37507`. Integration ledger R967
+confirms that PR #3192 (Agent Runtime history-read guard) and PR #3193
+(missing/renamed v5 migration-marker regressions) are merged. The exact-head
+pull_request quality workflows for the source PRs completed SUCCESS:
+#52676079446 for PR #3192 and #52677062870 for PR #3193. The exact-main push
+workflow #52677733783 was still IN_PROGRESS at the latest recorded check;
+no exact-main SUCCESS is claimed, and no result is transferred from earlier
+main commits.
+
+The integrated evidence remains deliberately narrow:
+- PR #3192 validates the authorship migration/registry before
+  `AgentRuntimeStore.list_runs()` and `list_events()` perform
+  private-scope filtering. Missing post-v5 registry state fails closed for
+  owner and non-owner, while a genuine pre-workspace database retains the
+  tested owner-local compatibility path.
+- PR #3193 adds owner/non-owner regressions for a missing or renamed v5
+  migration marker while `resource_authorship` remains present. Both
+  history-read methods must raise `PermissionError`. This is test coverage
+  for marker integrity, not an additional production control.
+- Neither PR accepts other event families, portable import/export,
+  backup/restore, the full Store/resource matrix, or complete T4.
+
+Issue #3096 remains OPEN / P1 and release-blocking. The complete
+role-by-route/resource-operation matrix, cross-tenant non-observability,
+all-route revocation/suspension, last-active-owner lifecycle,
+agent-authority boundaries, migration preservation/retry, independent
+review/integration of PR #40, and exact-release-candidate validation remain
+outstanding. Non-owner `/v1/*` remains fail-closed; collaborator access
+remains disabled; networking remains loopback-only.
+
+WCAG 2.2 AA remains the design target, not manual conformance certification.
+This documentation-only checkpoint ran no local tests, runtime probes,
+penetration tests, CI dispatch/reruns, or manual accessibility checks.
+The successful PR-head workflows validate only their respective source
+heads; the current-main push workflow remains pending. T4 remains in
+progress.
