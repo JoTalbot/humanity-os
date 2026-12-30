@@ -1312,3 +1312,61 @@ Current status: this is an acceptance specification, not proof that the matrix h
 Issue #3096 remains OPEN/P1 and release-blocking. No collaborator access or remote bind is
 authorized by this document. WCAG 2.2 AA remains a target; manual conformance certification
 is not claimed.
+
+
+## T288 execution protocol — deterministic cross-tenant oracle checks
+
+The acceptance matrix above is a specification only. When implementation tests are added, use
+this execution protocol so a passing assertion cannot accidentally measure only the outer
+HTTP gate:
+
+1. **Fixture proof:** create tenant A and tenant B with separate principals. Seed at least
+   two tenant-A records and one tenant-B control in each applicable resource family. Give
+   every record a unique sentinel in its title, body, metadata, relationship target, and
+   binary payload where supported. Before each negative case, prove the sentinel and ID
+   exist in A and are absent from B using a privileged fixture assertion that is not part
+   of the request under test.
+2. **Operation inventory:** enumerate the actual public route/method pairs and the
+   corresponding store/adapter methods. Record unsupported operations as not applicable
+   with a reason; do not silently omit them. Exercise direct get, list, search, pagination,
+   update, delete, relationship traversal, revision/history, export, import, and bulk
+   operations wherever implemented.
+3. **Principal inventory:** execute each applicable case as tenant-B owner, active
+   non-owner, suspended principal, revoked/inactive membership, unknown principal, and
+   missing/invalid authorship metadata. Keep tenant-A owner and same-tenant positive
+   controls. Do not treat a role label or membership lookup as a substitute for a real
+   principal-state fixture.
+4. **Non-observability assertions:** for a foreign identifier, assert the documented
+   denial contract consistently (prefer indistinguishable not-found where the API
+   contract requires it). Compare status, response schema, error class/message, and
+   exposed metadata against a nonexistent-ID control. For list/search, assert that adding
+   or removing tenant-A sentinels does not change tenant-B rows, totals, ordering,
+   facets, cursor contents, or continuation results. Do not require byte-identical
+   timing; instead avoid timing claims unless a separately designed statistical test
+   has adequate repetitions and controls.
+5. **No-side-effect assertions:** snapshot all relevant rows and relationship edges before
+   denied writes. After each denied create/update/delete/link/import operation, compare
+   persisted rows, payload hashes, revision/event history, audit rows, and generated
+   artifacts. Install parser/handler/provider probes and require zero calls when denial
+   is specified to precede those effects.
+6. **Dual-boundary execution:** call the HTTP route and the store/adapter method directly
+   with equivalent principal and workspace context. A route-level denial does not count
+   as store-level coverage. Where the store API has no principal-aware contract, record
+   that gap explicitly rather than manufacturing an authorization assertion.
+7. **Evidence record:** retain the exact commit SHA, test command, CI run URL and conclusion,
+   route and adapter identifiers, resource family, operation, principal state, foreign
+   sentinel/ID, nonexistent-ID control, expected and observed response, before/after
+   state hashes, probe counts, and reviewer identity. Any missing field makes that cell
+   pending, not passed.
+
+A matrix cell is accepted only when its negative case, same-tenant positive control,
+non-observability comparison, and side-effect/persistence assertions all pass on the same
+tested commit. A later commit requires fresh exact-head CI. A documentation checklist,
+source inspection, route-wide denial test, or green run from an earlier SHA cannot close a
+cell. Record partial results per cell; never roll them up into a blanket T4 acceptance
+claim.
+
+This protocol does not authorize enabling collaborative access. Issue #3096 remains
+OPEN/P1; non-owner /v1/* remains fail-closed, collaborators remain disabled, and networking
+remains loopback-only. WCAG 2.2 AA remains the target without manual conformance
+certification.
