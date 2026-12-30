@@ -1412,3 +1412,14 @@ The acceptance protocols are deliberately separated from implementation evidence
 - Issue #3096 remains OPEN/P1 and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. This crosswalk authorizes no access expansion, deployment, or release.
 
 This is a documentation-only status index. It adds no implementation or test evidence and does not change the acceptance criteria in the companion tracker.
+
+
+## Post-PR #3272 current-main evidence checkpoint — 2026-12-30 14:07 UTC
+
+The current default-branch checkpoint for this refresh is `0cf2fc1b6001b378d2077c38aba9a8c5d5725eac`. It includes PR #3272, which reconciles the narrow T80 migration-ledger/authorship-history denial evidence. The exact-SHA push workflow run #52766367926 completed **SUCCESS** for this commit. This establishes repository CI for that exact main commit and the named narrow regression only; it does not establish complete Store-adapter coverage, migration preservation/retry acceptance, cross-tenant isolation, or T4 completion.
+
+Agent 3 documentation PRs #3257 (`agent-3/t4-revocation-cross-tenant-evidence-20261230-1211`) and #3258 (`agent-3/issue-3096-post-3254-evidence-20261230`) were subsequently **closed without merge**. Their proposed documentation changes are not part of `main` and must not be cited as integrated evidence. This checkpoint supersedes their open/pending disposition in earlier integration snapshots; it does not imply that their content was accepted or that any underlying gate passed.
+
+Issue #3096 remains OPEN/P1 and release-blocking. The Agent-authority, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and full role/status/resource-operation gates remain OPEN or PARTIAL as specified above. Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed.
+
+This is a documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The successful CI run belongs only to exact main SHA `0cf2fc1b6001b378d2077c38aba9a8c5d5725eac`; this documentation branch requires its own exact-head CI. No access expansion, merge, deployment, tag, or release is authorized.
