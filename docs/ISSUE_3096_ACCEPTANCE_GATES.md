@@ -68,3 +68,14 @@ The 0.3 workspace acceptance matrix in this Issue is separate from the generic r
 ## Scope and limitations
 
 This is a static documentation triage based on the live Issue body and the current `COLLABORATIVE_WORKSPACES.md`, `RELEASE_READINESS.md`, and `RELEASE_PROCESS.md` documents. It is not a code audit or execution of the acceptance suite. No endpoint tests, migration tests, browser/device tests, Issue mutation, workflow dispatch, merge, deployment, or release were performed.
+
+
+## Current-main evidence checkpoint — 2026-12-30 12:17 UTC
+
+Observed current `main` HEAD: `17a7d5e70b70713f91f19bb75abe9787183f3cd5`. Exact-SHA push CI run `52743438916` completed **SUCCESS** for this commit. The commit is the integration of PR #3254, a documentation-only reconciliation of this tracker against the previously integrated security regressions. The commit is one commit ahead of the prior checkpoint `92135e80a5986b4469e7848b10ec4277ffd97109`; the compare contains only `BOARD.md` and this acceptance tracker.
+
+PR #3254 does not introduce new runtime security evidence. The bounded evidence remains: authenticated non-member route denial (PR #3210); next-request principal suspension (PR #3225); concurrent last-active-owner self-suspension protection (PR #3230); seven additional non-owner role/status route-denial combinations (PR #3237); and Agent Runtime migration-marker SQLite storage-class validation (PR #3215). These slices do not close the complete role-by-route/resource-operation matrix or the cross-tenant acceptance gates.
+
+Issue #3096 remains OPEN/P1. Cross-tenant non-observability, exhaustive role and resource-operation coverage, all existing-session revocation/suspension variants, remaining last-owner paths, agent-authority boundaries, migration preservation/retry, and exact-release-candidate validation remain OPEN. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. No partial route matrix or green CI run authorizes collaborative access. WCAG 2.2 AA remains the design target; manual conformance certification is not claimed.
+
+This is a static documentation reconciliation, not an execution of the acceptance suite. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed. The CI result applies only to the exact `main` SHA above and does not validate a later branch head or release tag.
