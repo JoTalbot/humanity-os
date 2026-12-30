@@ -245,7 +245,8 @@ class AgentRuntimeStore:
         # version with int(): e.g. 5.5 or b"5" must not impersonate v5.
         if any(row["version_storage_class"] != "integer" for row in migration_rows):
             raise PermissionError(
-                "Agent Runtime events require integer resource authorship migration versions"
+                "Agent Runtime events require integer resource authorship "
+                "migration versions"
             )
         marker_rows = [row for row in migration_rows if row["version"] == 5]
         marker = marker_rows[0] if len(marker_rows) == 1 else None
