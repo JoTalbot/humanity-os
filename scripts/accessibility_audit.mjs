@@ -2139,7 +2139,7 @@ async function verifyAgentRunFilters() {
     { id: "run-filter-109", agent_id: "auditor", tool_name: "calendar.check", status: "completed", started_at: "2026-11-30T10:00:00Z", error_code: null },
     { id: "run-filter-110", agent_id: "auditor", tool_name: "calendar.check", status: "completed", started_at: "2026-12-01T10:00:00Z", error_code: null }
   ];
-  await page.route("**/v1/agents/runs?limit=30", async route => {
+  await page.route("**/v1/agents/runs**", async route => {
     requests += 1;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: fixtures }) });
   });
@@ -2150,7 +2150,14 @@ async function verifyAgentRunFilters() {
   await page.locator("#agent-run-date-from").fill("");
   await page.locator("#agent-run-date-to").fill("");
   await page.locator("#agent-run-sort").selectOption("recent");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30).");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && requests === 1);
+  const loadLimit = page.locator("#agent-run-limit");
+  await loadLimit.selectOption("50");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 50)." && requests === 2);
+  await loadLimit.selectOption("100");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 100)." && requests === 3);
+  await loadLimit.selectOption("30");
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && requests === 4);
   const repeatedRunLabel = page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true });
   await repeatedRunLabel.first().waitFor();
   if (await repeatedRunLabel.count() !== 5) {
@@ -2245,8 +2252,8 @@ async function verifyAgentRunFilters() {
   if (!await page.locator("#export-agent-runs-json").isDisabled()) throw new Error("JSON export remained enabled for an empty date-filter result.");
   await page.locator("#agent-run-clear-filters").click();
   await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && document.querySelector("#agent-run-date-from")?.value === "" && document.querySelector("#agent-run-date-to")?.value === "");
-  if (requests !== 1) throw new Error("Changing or clearing agent-run filters triggered additional API requests.");
-  await page.unroute("**/v1/agents/runs?limit=30");
+  if (requests !== 4) throw new Error("Agent-run filter changes triggered requests or load-size changes failed to issue exactly one request each.");
+  await page.unroute("**/v1/agents/runs**");
   console.log("Browser agent-run regression passed: search/status/profile/date filters, bounded CSV/JSON export, metadata allowlist, private-payload exclusion, and no extra API requests.");
 }
 
