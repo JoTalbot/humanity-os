@@ -310,3 +310,12 @@ The security evidence documents were integrated by PR #3298 at `93499a9377f274a2
 **Release status is unchanged:** Issue #3096 remains OPEN/P1; T4 remains OPEN/PARTIAL. The remaining gates include exhaustive role/status/resource-operation coverage, cross-tenant non-observability, next-request revocation and suspension with existing sessions, last-owner protection, agent-authority enforcement, and migration preservation/retry. Non-owner `/v1/*` access remains disabled and fail-closed; collaborators remain disabled; networking remains loopback-only. WCAG 2.2 AA remains the approved target, but manual verification is deferred and no conformance certification is claimed.
 
 This checkpoint is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed. It closes no acceptance gate. The exact-main CI result must not be attributed to this documentation branch or any other SHA; this branch requires exact-head CI and independent review.
+
+
+## Superseding post-PR #3302 release-gate checkpoint — 2026-12-30 19:20 UTC (T306)
+
+Current `main` is `9190416ce852e28c00c812b086270b86342569cd` after PR #3302, which refreshed the security evidence documents and recorded T305. Exact-SHA push CI #52813936219 completed **SUCCESS** for this exact commit. This is repository CI evidence only; it does not establish runtime security acceptance or accessibility conformance, and it is not evidence for any other SHA.
+
+**Release status is unchanged:** Issue #3096 remains OPEN/P1; T4 remains OPEN/PARTIAL. Exhaustive role/status/resource-operation coverage, cross-tenant non-observability, existing-session revocation/suspension/downgrade, last-owner protection, agent-authority enforcement, and migration preservation/retry remain open or partial. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. WCAG 2.2 AA remains the target, while manual verification is deferred and no conformance certification is claimed.
+
+This checkpoint is documentation-only. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed. It closes no acceptance gate. Exact-main CI does not validate this documentation branch; exact-head CI and independent review remain pending.
