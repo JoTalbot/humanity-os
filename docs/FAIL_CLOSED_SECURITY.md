@@ -1153,3 +1153,33 @@ The current `main` HEAD is `99116f8a71c363689b591a64c3f0416200ec1709`. Exact-SHA
 PR #3178 changed `docs/RELEASE_READINESS.md` and `tests/test_ci_release_readiness_inventory.py` to align release-readiness documentation with the SLSA provenance validation/publication permission scopes and test those documented scopes. No application source path changed. These repository-file assertions do not prove effective GitHub token permissions, organization/repository settings, branch protection, secrets access, or third-party action behavior. No new runtime security control or T4 resource/operation acceptance is inferred.
 
 Issue #3096 remains OPEN / P1. Keep non-owner `/v1/*` access fail-closed, collaborator access disabled, and networking loopback-only. The complete T4 matrix and exact-release-candidate gates remain outstanding. WCAG 2.2 AA remains the design target; manual conformance certification is not claimed. T4 remains in progress.
+
+
+## Current-main reconciliation after documentation-only PR #3180 — 2026-12-30 02:35 UTC
+
+Observed current `main` HEAD: `e040a63056ea643e08d361ccddf9c81b3fd5126f`.
+Compared with the prior checkpoint `99116f8a71c363689b591a64c3f0416200ec1709`,
+this is one commit ahead / zero behind and changes only
+`docs/FAIL_CLOSED_SECURITY.md` and
+`docs/security/T4_CURRENT_MAIN_EVIDENCE_2026-12-29.md` (+20 lines total).
+The update is documentation-only; no application source, tests, workflow
+configuration, runtime authorization, or Store behavior changed.
+
+The combined commit-status lookup for this exact SHA returned no status
+contexts. An exact-SHA Actions conclusion was not confirmed in this check;
+do not claim CI success or transfer the prior `52661024799` result from
+`99116f8a...` to this commit. No new security control or T4
+resource/operation family is accepted by this reconciliation.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*`
+remains fail-closed, collaborator access remains disabled, and networking
+remains loopback-only. The complete T4 role-by-route/resource-operation
+matrix, cross-tenant non-observability, all-route revocation/suspension,
+last-active-owner lifecycle, agent-authority boundaries, migration
+preservation/retry, independent PR #40 review/integration, and
+exact-release-candidate validation remain outstanding.
+
+WCAG 2.2 AA remains the design target, not manual conformance
+certification. No local tests, runtime probes, penetration tests, CI
+dispatch/reruns, or manual accessibility checks were performed for this
+documentation-only evidence refresh. T4 remains in progress.

@@ -242,3 +242,15 @@ PR #3178 changes `docs/RELEASE_READINESS.md` and `tests/test_ci_release_readines
 Issue #3096 remains OPEN / P1 and release-blocking. The complete role-by-route and resource/operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle coverage, agent-authority boundaries, migration preservation/retry, independent review and integration of PR #40, and exact-release-candidate validation remain outstanding. Non-owner `/v1/*` access remains fail-closed; collaborator access remains disabled; networking remains loopback-only.
 
 WCAG 2.2 AA remains the design target. Manual keyboard, screen-reader, device, or conformance certification is not claimed. This documentation-only refresh performed no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
+
+
+## Current-main reconciliation after PR #3180 — 2026-12-30 02:35 UTC
+
+- Observed current `main` HEAD: `e040a63056ea643e08d361ccddf9c81b3fd5126f`.
+- Compare to the previous evidence anchor `99116f8a71c363689b591a64c3f0416200ec1709`: 1 ahead / 0 behind; the sole commit changes only the two T4 security evidence documents (+20 lines total).
+- The combined commit-status lookup for `e040a63056ea643e08d361ccddf9c81b3fd5126f` returned no contexts. Exact-SHA Actions success is therefore unverified; the prior `52661024799` SUCCESS belongs only to `99116f8...`.
+- No application code, tests, workflows, authorization behavior, or Store controls changed. This checkpoint accepts no additional T4 control or resource/operation family.
+
+Issue #3096 remains OPEN / P1. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
+
+WCAG 2.2 AA remains the design target; manual keyboard, screen-reader, device, or conformance certification is not claimed. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed. T4 remains in progress.
