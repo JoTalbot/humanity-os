@@ -1133,3 +1133,14 @@ refresh ran no local tests, runtime probes, penetration tests, CI
 dispatch/reruns, or manual accessibility checks. The successful CI run
 belongs only to the exact `main` SHA above, not this branch's eventual HEAD.
 T4 remains in progress.
+
+
+## T4 evidence reconciliation after PR #3174 merge — 2026-12-30 01:43 UTC
+
+The current `main` HEAD is `786c7f30807ebd3280bb2407ef5ad197f37e18b7`, created by merge of PR #3174. That PR refreshed the two security evidence documents for the workflow-permission regression already integrated through PR #3165. Exact-SHA push CI run `52656718387` was **IN_PROGRESS** when observed at 01:42 UTC; no SUCCESS is claimed until that exact run completes successfully.
+
+The added evidence remains limited to repository YAML regression assertions: exact permission maps for selected workflows/jobs, malformed/non-mapping YAML rejection, duplicate explicit-key rejection, and valid merge-key override behavior. It does not establish effective GitHub token permissions, organization/repository settings, branch protection, secrets access, third-party action permissions, or runtime authorization.
+
+Issue #3096 remains OPEN / P1 and release-blocking. The complete T4 role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only.
+
+WCAG 2.2 AA remains the design target. No manual keyboard, screen-reader, device, or conformance certification is claimed. This documentation-only reconciliation ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
