@@ -1493,3 +1493,14 @@ This T302 update is documentation-only. No local tests, runtime or penetration p
 ## Superseding current-main checkpoint — 2026-12-30 16:59 UTC
 
 A subsequent live compare shows that `main` advanced one commit beyond the R998 checkpoint: current main is `41625a762fb593ac51ca3aa7854f93637ebb8024`, with the sole intervening change limited to `BOARD.md`. That board-only commit contributes no application behavior or security acceptance evidence. Exact-main push workflow run #52797086934 for `41625a762fb593ac51ca3aa7854` is currently **IN_PROGRESS**; do not reuse the prior SUCCESS from `4d7fbfaa6e56e3f552dd4fd734153604b59cd0a1` as validation for this newer SHA. The branch's documentation conclusions remain unchanged: Issue #3096 OPEN/P1, T4 OPEN/PARTIAL, non-owner `/v1/*` fail-closed, collaborators disabled, networking loopback-only, and WCAG 2.2 AA target only with no manual certification. No new security acceptance is inferred from the board-only advancement.
+
+
+## Post-T302 exact-main CI and WCAG proposal closure checkpoint — 2026-12-30 17:25 UTC (T303)
+
+The current `main` HEAD is `41625a762fb593ac51ca3aa7854f93637ebb8024`. Exact-SHA push workflow run #52797086934 completed **SUCCESS** for this exact commit. This confirms the repository quality workflow for this SHA only; it does not constitute a security acceptance run, runtime probe, or WCAG conformance certification.
+
+PR #3288 (T300), proposing the WCAG 2.2 A/AA criterion inventory in `docs/ACCESSIBILITY.md`, is **CLOSED / unmerged** (`merged_at=null`). Its proposed inventory is not integrated into `main` and must not be cited as accepted coverage or conformance evidence. Do not edit or revive its owner-held branch as part of this reconciliation. The successful CI run above is independent of that closed proposal.
+
+PR #3286 and the intervening main update contribute integration-ledger changes only; no new application authorization behavior or security acceptance evidence is inferred. The merged PR #3285 remains a documentation/evidence reconciliation only. T4 remains OPEN/PARTIAL: agent-authority enforcement, migration preservation/retry, complete existing-session revocation/suspension/downgrade, cross-tenant non-observability, and complete role/status/resource-operation acceptance remain OPEN or PARTIAL. Issue #3096 remains OPEN/P1 and release-blocking.
+
+Keep non-owner `/v1/*` fail-closed, collaborators disabled, and networking loopback-only. WCAG 2.2 AA remains the target; manual verification is deferred and no conformance certification is claimed. This is a documentation-only evidence reconciliation. No local tests, runtime or penetration probes, CI dispatch/reruns, manual WCAG checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed. The CI result applies only to exact main SHA `41625a762fb593ac51ca3aa7854f93637ebb8024`.
