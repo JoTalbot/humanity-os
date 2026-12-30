@@ -2152,14 +2152,18 @@ async function verifyAgentRunFilters() {
   await page.locator("#agent-run-date-from").fill("");
   await page.locator("#agent-run-date-to").fill("");
   await page.locator("#agent-run-sort").selectOption("recent");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && requests === 1);
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30).");
+  if (requests !== 1) throw new Error("Default agent-run limit did not issue exactly one request.");
   const loadLimit = page.locator("#agent-run-limit");
   await loadLimit.selectOption("50");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 50)." && requests === 2);
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 50).");
+  if (requests !== 2) throw new Error("Selecting 50 runs did not issue exactly one additional request.");
   await loadLimit.selectOption("100");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 100)." && requests === 3);
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 100).");
+  if (requests !== 3) throw new Error("Selecting 100 runs did not issue exactly one additional request.");
   await loadLimit.selectOption("30");
-  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30)." && requests === 4);
+  await page.waitForFunction(() => document.querySelector("#agent-run-count")?.textContent === "Showing 10 of 10 loaded runs (latest 30).");
+  if (requests !== 4) throw new Error("Restoring 30 runs did not issue exactly one additional request.");
   const repeatedRunLabel = page.locator("#agent-runs").getByText("researcher · knowledge.search", { exact: true });
   await repeatedRunLabel.first().waitFor();
   if (await repeatedRunLabel.count() !== 5) {
