@@ -1211,3 +1211,14 @@ The merged slice is limited to Agent Runtime history reads: `list_runs()` and `l
 Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. Outstanding gates still include the complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation.
 
 WCAG 2.2 AA remains the target, not manual conformance certification. This evidence-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. The in-progress main workflow is not a successful result. T4 remains in progress.
+
+
+## Agent Runtime migration-marker regressions integrated — 2026-12-30 04:18 UTC
+
+Current `main` HEAD observed: `fc66012b0d20c0768a341322ddbc0135caa37507`. PR #3193 merged at 04:17:25 UTC as commit `dfbc569bffae4cc751b0bf9ddb52c012795a158d`. Its source head `191c7671664bdab1d8f29c61ab88fc6c81a6a2fc` passed exact-head pull_request CI run `52677062870` (COMPLETED / SUCCESS). The exact-main push workflow `52677733783` is IN_PROGRESS for the observed `fc66012...` SHA; no current-main CI success is claimed.
+
+PR #3193 adds parameterized Agent Runtime history-read regressions for a missing v5 migration marker and a renamed v5 migration marker while confirming that `resource_authorship` still exists. For both owner and non-owner principals, `list_runs()` and `list_events()` must raise `PermissionError` matching the migration-marker failure. This complements, but does not replace, PR #3184's missing-authorship-registry guard and genuine pre-workspace legacy-compatibility regression. PR #3193 changes tests and the shared task ledger only; it adds no production source control. The accepted evidence is therefore a focused regression boundary for migration-marker integrity, not broader T4 acceptance.
+
+Issue #3096 remains OPEN / P1 and release-blocking. Non-owner `/v1/*` remains fail-closed; collaborator access remains disabled; networking remains loopback-only. The complete role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent review/integration of PR #40, and exact-release-candidate validation remain outstanding.
+
+WCAG 2.2 AA remains the target, not manual conformance certification. This documentation-only refresh ran no local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks. T4 remains in progress.
