@@ -68,3 +68,42 @@ The 0.3 workspace acceptance matrix in this Issue is separate from the generic r
 ## Scope and limitations
 
 This is a static documentation triage based on the live Issue body and the current `COLLABORATIVE_WORKSPACES.md`, `RELEASE_READINESS.md`, and `RELEASE_PROCESS.md` documents. It is not a code audit or execution of the acceptance suite. No endpoint tests, migration tests, browser/device tests, Issue mutation, workflow dispatch, merge, deployment, or release were performed.
+
+
+## Agent-authority acceptance protocol — T290
+
+The agent-authority gate is not satisfied by checking only the public HTTP route. Exercise the same authority boundary through every entry point that can cause a membership, role, approval, or workspace-scope change: HTTP handlers, service methods, background jobs, agent tools, tool adapters, event handlers, import/restore paths, and administrative helpers. Inventory each implemented path from the route registry and dependency graph; mark genuinely unsupported paths not applicable with a reason.
+
+### Required negative cases
+
+For each operation below, run as an AI agent with an ordinary workspace context and as an agent operating through a delegated tool/service context:
+
+- create, invite, accept, remove, suspend, or reinstate a membership;
+- change a member's role or workspace ownership;
+- grant, revoke, or exercise reviewer/approval authority;
+- approve, reject, publish, or otherwise finalize a human-governed decision;
+- change workspace identity, owner, policy, or security configuration;
+- access or mutate another workspace's private resources, including by supplying a known foreign identifier;
+- invoke a tool whose downstream service can perform any of the operations above.
+
+Every operation that requires human authority must be denied unless a separately specified, owner-approved delegation explicitly permits that exact operation and scope. An agent's role label, prompt, tool description, possession of a session, or ability to call an internal service is not a grant of authority. A delegated capability must be narrow, workspace-bound, operation-bound, time-bounded where applicable, and revocable; it must not be inferred from general agent execution permission.
+
+### Positive and negative controls
+
+- **Human control:** the authorized human owner can perform the owner-only operation through the supported path.
+- **Least-privilege control:** an agent may perform only the explicitly documented non-privileged task within its assigned workspace and capability set.
+- **Cross-workspace control:** repeat with a second workspace and known foreign resource/member IDs; require the same denial contract as a nonexistent target where non-observability is required.
+- **Indirect-path control:** invoke the underlying service/tool/job directly with equivalent agent identity and context; route middleware denial alone does not satisfy this cell.
+- **Delegation control:** if explicit delegation exists, test the exact allowed operation, wrong operation, wrong workspace, expired/revoked delegation, and replay. If no delegation mechanism exists, all agent attempts at human-only operations must fail closed.
+
+### No-side-effect and attribution oracle
+
+Before each denied attempt, snapshot membership rows, role/owner fields, approval records, workspace policy, private-resource state, event history, and audit records. After denial, assert that protected state and histories are unchanged and that no invitation, notification, provider call, queued job, or downstream mutation was emitted. Install probes at each side-effect boundary and require zero calls when authorization must precede execution.
+
+For allowed human operations, audit records must attribute the action to the authenticated human actor. For agent-originated allowed work, records must preserve both the initiating human/delegation context (if any) and the actual agent/tool actor; an agent must never be able to forge human attribution or manufacture an approval record. Missing, malformed, stale, or ambiguous actor/delegation metadata is a denial, not a fallback to workspace ownership.
+
+### Evidence required per matrix cell
+
+Record the exact commit and CI run; entry point and downstream service; operation; workspace and target ownership; authenticated actor type; role and capability/delegation state; expected and observed response; before/after protected-state hashes; side-effect probe counts; audit attribution; same-workspace human/least-privilege controls; and independent reviewer. A missing field leaves the cell pending. A source-string assertion, route-only 403, documentation checklist, or green CI on a predecessor SHA is not acceptance.
+
+**Status:** this section is an execution specification only. No agent-authority implementation tests or runtime probes are claimed by T290. The Agent authority boundary gate in Issue #3096 remains OPEN. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. Issue #3096 remains OPEN/P1; this protocol does not authorize agent-granted membership, role elevation, approval authority, or cross-workspace access.
