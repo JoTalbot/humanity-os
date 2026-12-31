@@ -303,5 +303,10 @@ def test_http_citation_validation_does_not_resolve_foreign_workspace_manifest(
     payload = foreign_replay.json()
     assert payload["status"] == "unverified"
     assert payload["checks"][0]["reason"] == "source_mismatch"
+    assert payload["checks"][0]["citation_id"] == source.citation_id
+    assert set(payload["checks"][0]) == {"citation_id", "status", "reason"}
     assert document["id"] not in str(payload)
+    assert "foreign-http-citation.txt" not in str(payload)
     assert "Vermilion citation marker" not in str(payload)
+    assert source.document_hash not in str(payload)
+    assert source.chunk_id not in str(payload)
