@@ -86,8 +86,14 @@ def test_document_detail_and_delete_routes_hide_foreign_workspace_resources(tmp_
     denied_delete = client.delete(
         f"/v1/documents/{foreign_document['id']}", headers=owner_headers
     )
+    missing_delete = client.delete(
+        "/v1/documents/document:known-missing-delete", headers=owner_headers
+    )
     assert denied_delete.status_code == 404
-    assert denied_delete.text == ""
+    assert denied_delete.json() == missing_delete.json()
+    assert foreign_document["id"] not in denied_delete.text
+    assert "foreign-private-detail.txt" not in denied_delete.text
+    assert "FOREIGN-DOCUMENT-DETAIL-PRIVATE-MARKER" not in denied_delete.text
 
     # A denied cross-workspace mutation must leave the target intact and readable
     # only after explicitly selecting its owning workspace.
