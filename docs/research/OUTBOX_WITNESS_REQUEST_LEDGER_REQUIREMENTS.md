@@ -1,5 +1,8 @@
 # Outbox witness request-result ledger — idempotency requirements
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
+
 Status: research-only refinement to the witness epoch/promotion proposal. No provider or production adapter is selected.
 
 ## Finding
