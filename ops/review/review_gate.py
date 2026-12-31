@@ -570,14 +570,17 @@ def main():
     ap.add_argument('--max-behind', type=int, default=DEFAULT_MAX_BEHIND)
     ap.add_argument('--no-review', action='store_true',
                     help='only report the verdict, do not submit a review')
+    # Owner decision 2026-12-31: the formal review record no longer gates the
+    # merge. CI on the exact head, mergeability, ancestry and lint still do.
+    # Pass --require-review to restore the record requirement.
     ap.add_argument('--require-review', dest='require_review',
-                    action='store_true', default=True,
+                    action='store_true', default=False,
                     help='require a formal review record bound to the head '
-                         '(default)')
+                         '(off by default since 2026-12-31)')
     ap.add_argument('--no-require-review', dest='require_review',
                     action='store_false',
                     help='report the verdict without requiring an existing '
-                         'formal review record')
+                         'formal review record (default)')
     ap.add_argument('--merge', action='store_true',
                     help='squash-merge the PR when the verdict is PASS')
     ap.add_argument('--cap', type=int, default=0,
