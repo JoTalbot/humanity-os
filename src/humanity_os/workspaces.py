@@ -139,6 +139,27 @@ class WorkspaceAuthorizer:
     ) -> str:
         if capability not in REVIEW_CAPABILITIES:
             raise ValueError("Only declared review capabilities can be granted")
+        # Service/agent principals may have workspace execution context, but
+        # reviewer authority is a human governance decision. Enforce this at
+        # the service boundary as well as at the HTTP route.
+        with self._connect() as connection:
+            grantor = connection.execute(
+                """SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal
+                     ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = ?
+                     AND membership.principal_id = ?
+                     AND membership.role IN ('owner', 'admin')
+                     AND membership.status = 'active'
+                     AND principal.kind = 'human'
+                     AND principal.status = 'active'""",
+                (workspace_id, granted_by_principal_id),
+            ).fetchone()
+        if grantor is None:
+            raise WorkspaceAccessDenied(
+                "An active human workspace owner or admin is required"
+            )
         grant_id = f"grant:{uuid4()}"
         now = datetime.now(UTC).isoformat()
         with self._connect() as connection:
