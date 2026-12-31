@@ -1,5 +1,7 @@
 # SQLite authority-promotion witness prototype
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 Status: research-only local fixture. This is not an independent anti-rollback
 authority, production authorization service, or proof of exactly-once delivery.
 
