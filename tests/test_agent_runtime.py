@@ -1515,16 +1515,28 @@ def test_agent_history_fails_closed_when_authorship_migration_marker_is_damaged(
 
 
 @pytest.mark.parametrize(
-    ("workspace_id", "principal_id", "membership_status", "principal_status"),
+    (
+        "workspace_id",
+        "principal_id",
+        "membership_status",
+        "principal_status",
+        "principal_kind",
+    ),
     [
-        ("workspace:foreign-agent", OWNER_PRINCIPAL_ID, "active", "active"),
-        ("workspace:foreign-agent", "principal:foreign-agent", "suspended", "active"),
-        ("workspace:foreign-agent", "principal:foreign-agent", "active", "suspended"),
-        ("workspace:missing-agent", "principal:foreign-agent", "active", "active"),
+        ("workspace:foreign-agent", OWNER_PRINCIPAL_ID, "active", "active", "human"),
+        ("workspace:foreign-agent", "principal:foreign-agent", "suspended", "active", "human"),
+        ("workspace:foreign-agent", "principal:foreign-agent", "active", "suspended", "human"),
+        ("workspace:missing-agent", "principal:foreign-agent", "active", "active", "human"),
+        ("workspace:foreign-agent", "principal:foreign-agent", "active", "active", "agent"),
     ],
 )
 def test_agent_runtime_direct_service_requires_active_membership_before_side_effects(
-    tmp_path, workspace_id, principal_id, membership_status, principal_status
+    tmp_path,
+    workspace_id,
+    principal_id,
+    membership_status,
+    principal_status,
+    principal_kind,
 ):
     database = tmp_path / "agent-service-membership-boundary.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
@@ -1537,7 +1549,7 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
         connection.execute(
             """INSERT INTO principals(id, kind, display_name, status, created_at)
                VALUES (?, 'human', 'Foreign Owner', ?, ?)""",
-            (foreign_principal, principal_status, now),
+            (foreign_principal, principal_kind, principal_status, now),
         )
         connection.execute(
             """INSERT INTO workspaces(
@@ -1558,12 +1570,13 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
     events_before = runtime.store.list_events(
         workspace_id=foreign_workspace, principal_id=foreign_principal
     )
+    protected_tables = (
+        "workspace_memberships",
+        "workspace_invitations",
+        "workspace_capability_grants",
+    )
     protected_before = {
-        table: connection_rows
-        for table in ("workspace_memberships", "workspace_invitations", "workspace_capability_grants")
-        for connection_rows in [
-            _table_rows(database, table)
-        ]
+        table: _table_rows(database, table) for table in protected_tables
     }
 
     with pytest.raises(PermissionError, match="active workspace membership"):
@@ -1582,8 +1595,7 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
         workspace_id=foreign_workspace, principal_id=foreign_principal
     ) == events_before
     assert {
-        table: _table_rows(database, table)
-        for table in ("workspace_memberships", "workspace_invitations", "workspace_capability_grants")
+        table: _table_rows(database, table) for table in protected_tables
     } == protected_before
 
 
