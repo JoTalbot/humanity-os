@@ -633,7 +633,7 @@ def test_a_dry_run_does_not_report_an_unsigned_record_as_passing(monkeypatch,
     monkeypatch.setattr(review_gate, 'submit_review',
                         lambda *a, **k: ('dry-run', ''))
     monkeypatch.setattr(sys, 'argv',
-                        ['review_gate.py', '2792', '--dry-run'])
+                        ['review_gate.py', '2792', '--dry-run', '--require-review'])
 
     review_gate.main()
     out = capsys.readouterr().out
@@ -667,7 +667,7 @@ def test_a_dry_run_reports_a_signed_record_as_passing(monkeypatch, tmp_path,
     monkeypatch.setattr(review_gate, 'submit_review',
                         lambda *a, **k: ('dry-run', ''))
     monkeypatch.setattr(sys, 'argv',
-                        ['review_gate.py', '2792', '--dry-run'])
+                        ['review_gate.py', '2792', '--dry-run', '--require-review'])
 
     review_gate.main()
     out = capsys.readouterr().out
