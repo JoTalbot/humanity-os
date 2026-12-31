@@ -279,7 +279,7 @@ def test_http_citation_validation_does_not_resolve_foreign_workspace_manifest(
         sources=[source],
     )
     client = TestClient(app, client=("127.0.0.1", 50931))
-    session_token, _csrf_token = app.state.auth_store.create_session(
+    session_token, csrf_token = app.state.auth_store.create_session(
         OWNER_PRINCIPAL_ID
     )
     client.cookies.set("humanity_session", session_token)
@@ -287,7 +287,10 @@ def test_http_citation_validation_does_not_resolve_foreign_workspace_manifest(
     valid_workspace = client.post(
         "/v1/answers/validate",
         json=request.model_dump(mode="json"),
-        headers={"X-Humanity-Workspace": foreign_workspace},
+        headers={
+            "X-Humanity-Workspace": foreign_workspace,
+            "X-CSRF-Token": csrf_token,
+        },
     )
     assert valid_workspace.status_code == 200, valid_workspace.text
     assert valid_workspace.json()["status"] == "verified"
@@ -297,7 +300,10 @@ def test_http_citation_validation_does_not_resolve_foreign_workspace_manifest(
     foreign_replay = client.post(
         "/v1/answers/validate",
         json=request.model_dump(mode="json"),
-        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+        headers={
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            "X-CSRF-Token": csrf_token,
+        },
     )
     assert foreign_replay.status_code == 200, foreign_replay.text
     payload = foreign_replay.json()
@@ -315,7 +321,10 @@ def test_http_citation_validation_does_not_resolve_foreign_workspace_manifest(
     unknown_workspace = client.post(
         "/v1/answers/validate",
         json=request.model_dump(mode="json"),
-        headers={"X-Humanity-Workspace": "workspace:citation-http-unknown"},
+        headers={
+            "X-Humanity-Workspace": "workspace:citation-http-unknown",
+            "X-CSRF-Token": csrf_token,
+        },
     )
     assert unknown_workspace.status_code == 403, unknown_workspace.text
     assert document["id"] not in unknown_workspace.text
