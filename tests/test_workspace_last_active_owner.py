@@ -407,3 +407,72 @@ def test_concurrent_human_owner_membership_removal_and_suspension_ignore_service
 
     assert active_human_owners == 1
     assert service_owner == ("owner", "active")
+
+
+@pytest.mark.parametrize(
+    ("role", "status"),
+    (
+        ("admin", "active"),
+        ("owner", "suspended"),
+    ),
+)
+def test_http_service_owner_cannot_mask_last_human_owner_membership(
+    tmp_path, role, status
+):
+    from fastapi.testclient import TestClient
+
+    database = tmp_path / "http-last-human-owner-service-membership.sqlite3"
+    app = create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:service-owner', ?, 'principal:service-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    app.state.auth_store.set_owner_password("owner password long enough")
+    client = TestClient(app, client=("127.0.0.1", 50601))
+    login = client.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert login.status_code == 200
+
+    response = client.patch(
+        f"/auth/members/{OWNER_PRINCIPAL_ID}",
+        json={"role": role, "status": status},
+        headers={"X-CSRF-Token": login.json()["csrf_token"]},
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "Workspace must retain at least one active owner"
+    }
+    with sqlite3.connect(database) as connection:
+        human_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:local-owner'"""
+        ).fetchone()
+        service_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:service-owner'"""
+        ).fetchone()
+        audit_events = connection.execute(
+            """SELECT COUNT(*) FROM auth_audit_events
+               WHERE event_type = 'workspace_membership_updated'"""
+        ).fetchone()
+
+    assert human_owner == ("owner", "active")
+    assert service_owner == ("owner", "active")
+    assert audit_events == (0,)
