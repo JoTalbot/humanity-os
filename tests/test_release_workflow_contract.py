@@ -101,3 +101,58 @@ def test_manual_release_is_restricted_to_current_main_and_tagged_source_is_ances
     assert 'test "$GITHUB_SHA" = "$(git rev-parse origin/main)"' in validation_script
     assert 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main' in validation_script
     assert 'RELEASE_TAG"] != f"v{version}"' in validation_script
+
+def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_publish() -> None:
+    workflow = load_release_workflow()
+    jobs = workflow.get("jobs")
+    assert isinstance(jobs, dict), "release workflow must declare jobs"
+
+    validate = jobs.get("validate")
+    publish = jobs.get("publish")
+    assert isinstance(validate, dict), "release workflow must declare validation job"
+    assert isinstance(publish, dict), "release workflow must declare publication job"
+    assert validate.get("permissions", {}).get("issues") == "read", (
+        "the validation job needs read-only Issue #3096 access"
+    )
+
+    steps = validate.get("steps")
+    assert isinstance(steps, list), "validation job must declare steps"
+    acceptance_steps = [
+        (index, step)
+        for index, step in enumerate(steps)
+        if isinstance(step, dict)
+        and step.get("name") == "Require collaborative workspace acceptance before a 0.3 release"
+    ]
+    assert len(acceptance_steps) == 1, (
+        "the validation job must contain exactly one collaborative workspace acceptance gate"
+    )
+    acceptance_index, acceptance_step = acceptance_steps[0]
+    assert acceptance_step.get("run") == (
+        'python ops/release/require_workspace_acceptance.py "$RELEASE_TAG"'
+    ), "the release workflow must execute the tested fail-closed Issue #3096 gate"
+
+    names = [
+        step.get("name", "")
+        for step in steps
+        if isinstance(step, dict)
+    ]
+    for downstream_step in (
+        "Install and audit browser-audit dependencies",
+        "Install build and validation dependencies",
+        "Build and verify distributions",
+        "Generate signed provenance for release distributions",
+        "Upload validated release distributions",
+    ):
+        assert downstream_step in names, f"missing release step: {downstream_step}"
+        assert acceptance_index < names.index(downstream_step), (
+            f"Issue #3096 acceptance must run before {downstream_step}"
+        )
+
+    publish_steps = publish.get("steps")
+    assert isinstance(publish_steps, list), "publication job must declare steps"
+    assert not any(
+        isinstance(step, dict)
+        and "require_workspace_acceptance.py" in str(step.get("run", ""))
+        for step in publish_steps
+    ), "the eligibility decision must complete in validation before publication can start"
+
