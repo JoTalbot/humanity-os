@@ -69,6 +69,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
         (4, "workspace_capability_grants"),
         (6, "workspace_enrollment"),
         (7, "workspace_query_indexes"),
+        (8, "active_human_owner_guard"),
     ]
 
     token, _ = auth.create_session()
