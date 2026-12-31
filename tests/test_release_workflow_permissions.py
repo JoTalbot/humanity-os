@@ -103,13 +103,18 @@ def test_release_validation_job_has_only_build_and_attestation_permissions() -> 
     }
 
 
-
-def test_03_release_requires_completed_workspace_acceptance_issue() -> None:
+def test_03_release_requires_testable_completed_workspace_acceptance_gate() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
-    assert 'if [[ "$RELEASE_TAG" == v0.3.* ]]' in workflow
-    assert 'gh api "repos/$GITHUB_REPOSITORY/issues/3096" --jq .state' in workflow
-    assert 'gh api "repos/$GITHUB_REPOSITORY/issues/3096" --jq .state_reason' in workflow
-    assert '[[ "$state" != "closed" || "$reason" != "completed" ]]' in workflow
+    validate = _job_block(workflow, "validate")
+
+    assert "Require collaborative workspace acceptance before a 0.3 release" in validate
+    assert "GH_TOKEN: ${{ github.token }}" in validate
+    assert (
+        'run: python ops/release/require_workspace_acceptance.py "$RELEASE_TAG"'
+        in validate
+    )
+    publish = _job_block(workflow, "publish")
+    assert re.search(r"(?m)^    needs: validate$", publish)
 
 
 def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
