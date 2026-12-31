@@ -1370,14 +1370,26 @@ def test_agents_cannot_invoke_workspace_administration_or_approval_tools(
     }
     assert tool_name not in exposed_tools
 
-    with sqlite3.connect(database) as connection:
-        memberships_before = connection.execute(
-            """
-            SELECT id, workspace_id, principal_id, role, status, created_at
-            FROM workspace_memberships
-            ORDER BY id
-            """
-        ).fetchall()
+    protected_tables = (
+        "workspace_memberships",
+        "workspace_invitations",
+        "workspace_capability_grants",
+        "auth_audit_events",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+    )
+
+    def protected_state():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(
+                    f"SELECT * FROM {table} ORDER BY rowid"
+                ).fetchall()
+                for table in protected_tables
+            }
+
+    protected_before = protected_state()
     runs_before = runtime.store.list_runs()
     events_before = runtime.store.list_events()
 
@@ -1386,15 +1398,7 @@ def test_agents_cannot_invoke_workspace_administration_or_approval_tools(
 
     assert runtime.store.list_runs() == runs_before
     assert runtime.store.list_events() == events_before
-    with sqlite3.connect(database) as connection:
-        memberships_after = connection.execute(
-            """
-            SELECT id, workspace_id, principal_id, role, status, created_at
-            FROM workspace_memberships
-            ORDER BY id
-            """
-        ).fetchall()
-    assert memberships_after == memberships_before
+    assert protected_state() == protected_before
 
 @pytest.mark.parametrize(
     ("version_value", "expected_storage_class"),
