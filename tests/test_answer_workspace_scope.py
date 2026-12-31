@@ -234,6 +234,9 @@ def test_citation_validation_rejects_a_valid_manifest_from_another_workspace(tmp
 def test_http_citation_validation_does_not_resolve_foreign_workspace_manifest(
     tmp_path,
 ):
+    from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
+    from humanity_os.citation_verification import CitationValidationRequest
+
     database = tmp_path / "citation-http-tenant-oracle.sqlite3"
     app = create_app(str(database))
     documents = app.state.document_store
