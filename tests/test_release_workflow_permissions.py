@@ -103,7 +103,6 @@ def test_release_validation_job_has_only_build_and_attestation_permissions() -> 
     }
 
 
-
 def test_03_release_requires_testable_completed_workspace_acceptance_gate() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     validate = _job_block(workflow, "validate")
@@ -116,7 +115,6 @@ def test_03_release_requires_testable_completed_workspace_acceptance_gate() -> N
     )
     publish = _job_block(workflow, "publish")
     assert re.search(r"(?m)^    needs: validate$", publish)
-
 
 
 def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
@@ -206,4 +204,10 @@ def test_03_acceptance_gate_runs_before_release_build_and_audit() -> None:
     package_build = validate.index("Build and verify distributions")
 
     assert gate < browser_audit < build_dependencies < quality < package_build
-    assert "set -euo pipefail" in validate[gate:browser_audit]
+    # The extracted Python command is a standalone Actions run step. GitHub's
+    # default bash invocation uses -e -o pipefail, so a non-zero gate exit blocks
+    # the validate job before browser audit, dependency installation, or builds.
+    assert (
+        'run: python ops/release/require_workspace_acceptance.py "$RELEASE_TAG"'
+        in validate[gate:browser_audit]
+    )
