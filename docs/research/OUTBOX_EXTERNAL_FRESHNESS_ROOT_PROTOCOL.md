@@ -1,5 +1,7 @@
 # Outbox external freshness root — promotion and recovery protocol
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 Status: research design; no provider, hardware root, or production adapter selected.
 
 ## Decision
