@@ -129,6 +129,9 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
             (record.id,),
         ).fetchall()
         assert [row["revision"] for row in legacy_revision_rows] == [1, 2, 3]
+        # Persist the reconstructed legacy state before the migration runner opens
+        # its own BEGIN IMMEDIATE transaction.
+        connection.commit()
 
         assert run_schema_migrations(connection) == 8
 
