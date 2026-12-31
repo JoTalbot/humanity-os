@@ -624,6 +624,46 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> No
         )
 
 
+def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> None:
+    """Make database owner-retention triggers count only active human principals."""
+    connection.execute("DROP TRIGGER IF EXISTS workspace_memberships_keep_owner_on_delete")
+    connection.execute("DROP TRIGGER IF EXISTS workspace_memberships_keep_owner_on_update")
+    connection.execute(
+        """CREATE TRIGGER workspace_memberships_keep_owner_on_delete
+           BEFORE DELETE ON workspace_memberships
+           WHEN OLD.role = 'owner' AND OLD.status = 'active'
+             AND NOT EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = OLD.workspace_id
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND membership.id != OLD.id
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER workspace_memberships_keep_owner_on_update
+           BEFORE UPDATE OF role, status, workspace_id ON workspace_memberships
+           WHEN OLD.role = 'owner' AND OLD.status = 'active'
+             AND NOT EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = OLD.workspace_id
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND membership.id != OLD.id
+             )
+             AND (NEW.role != 'owner' OR NEW.status != 'active'
+                  OR NEW.workspace_id != OLD.workspace_id)
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -632,6 +672,7 @@ _MIGRATIONS = (
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
     (6, "workspace_enrollment", _migration_006_workspace_enrollment),
     (7, "workspace_query_indexes", _migration_007_workspace_query_indexes),
+    (8, "active_human_owner_guard", _migration_008_active_human_owner_guard),
 )
 
 
