@@ -99,6 +99,7 @@ def test_release_validation_job_has_only_build_and_attestation_permissions() -> 
         "contents": "read",
         "id-token": "write",
         "attestations": "write",
+        "issues": "read",
     }
 
 
