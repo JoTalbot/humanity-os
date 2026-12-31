@@ -296,8 +296,17 @@ WCAG 2.2 AA remains a target, not manual conformance certification. No local tes
 - Exact-SHA push CI run #52988766601 completed **SUCCESS** on this exact main SHA. This is repository CI evidence only; it is not a penetration test, independent security audit, or blanket T4 acceptance.
 - PR #3339's source head `c1394b31229ecc6ea8aa8282103f9f743ea9f91c` passed exact-head pull_request CI #52987184003 (**SUCCESS**) before merge.
 - The merged R1030 change enforces an active human principal and active membership in the selected workspace at the `AgentRuntime.invoke` service boundary before run/event creation or tool side effects. Its tests cover spoofed principal/workspace selection, suspended principal or membership, missing workspace/identity data, and non-human service identities. This is bounded evidence for the direct AgentRuntime invocation boundary only; it does not prove every indirect job, adapter, tool, or service path, nor complete Issue #3096 acceptance.
-- This Agent 3 branch is synchronized with current `main`: 3 commits ahead / 0 behind. Its only branch-specific path is this security evidence document; no DIRTY Agent 3 PR was found in the open queue.
+- At this observation, the Agent 3 branch was synchronized with current `main` at `3c50cfab9ac89e21f25cf974cb636b8304f7a4cf`: 3 commits ahead / 0 behind. This was a point-in-time ancestry statement and is superseded by the later reconciliation below.
 
 Issue #3096 remains **OPEN/P1** and release-blocking. The complete role/status/resource-operation matrix, cross-tenant non-observability, all relevant existing-session revocation/suspension paths, last-active-owner lifecycle, indirect agent-authority paths, migration preservation/retry, and exact release-candidate validation remain open or partial. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; manual verification is deferred and no conformance certification is claimed.
 
 This checkpoint is a static source/PR/CI metadata reconciliation. No local tests, runtime probes, penetration tests, or manual accessibility checks were performed. CI results apply only to the exact SHAs named above. No access expansion, deployment, tag, or release is authorized.
+
+
+## Current-main ancestry reconciliation after PR #3338 — 2026-12-31 15:35 UTC (Agent 3 R1029)
+
+- Current `main` HEAD observed: `a2171e681ead5b81e057a34850600e48195b16cb` (PR #3338 merge).
+- PR #3340's prior head `5ac8ed7f7963ea62cf3a420fd06348e369fd7d56` was 5 commits ahead / 1 behind current `main`; its review gate reported DIRTY. No foreign branch or `main` ref was modified.
+- The Agent 3 branch was reconciled with a two-parent merge commit `f850ab7f9e10b1b17679bbf17d8fb3df4054fd43`, with current `main` as first parent and the prior Agent 3 head preserved as second parent. Compare now reports 6 commits ahead / 0 behind, clean ancestry, and only `BOARD.md` plus this security evidence document differ from current `main`.
+- PR #3340 base SHA was refreshed to `a2171e681ead5b81e057a34850600e48195b16cb`; GitHub reports mergeable. The prior exact-head CI #52990806596 SUCCESS applies only to the old head `5ac8ed7f7963ea62cf3a420fd06348e369fd7d56`. CI run #52991660752 is IN_PROGRESS on the synchronized merge head `f850ab7f9e10b1b17679bbf17d8fb3df4054fd43`; no result is claimed until it completes.
+- This was a history/metadata and documentation reconciliation only. No application code, tests, access policy, foreign branch, release, or deployment was changed. Issue #3096 remains OPEN/P1; non-owner `/v1/*` remains fail-closed, collaborators disabled, networking loopback-only. WCAG 2.2 AA remains a target without manual conformance certification.
