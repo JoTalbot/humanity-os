@@ -145,6 +145,59 @@ def test_curator_can_create_pending_memory_but_never_approve_it(tmp_path):
     }
 
 
+def test_curator_rechecks_membership_inside_proposal_commit_transaction(
+    tmp_path, monkeypatch
+):
+    """A suspension after preflight cannot authorize an in-flight proposal write."""
+    database = tmp_path / "workspace.sqlite3"
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    original_check = runtime.store.require_active_membership
+
+    def suspend_after_preflight(workspace_id, principal_id):
+        original_check(workspace_id, principal_id)
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                """UPDATE workspace_memberships SET status = 'suspended'
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (workspace_id, principal_id),
+            )
+
+    monkeypatch.setattr(
+        runtime.store, "require_active_membership", suspend_after_preflight
+    )
+    with sqlite3.connect(database) as connection:
+        proposals_before = connection.execute(
+            "SELECT * FROM memory_proposals ORDER BY rowid"
+        ).fetchall()
+
+    with pytest.raises(PermissionError, match="active workspace membership"):
+        runtime.invoke(
+            "curator",
+            "memory.propose",
+            {
+                "title": "Must not commit",
+                "content": "Membership was suspended after preflight.",
+                "rationale": "The commit boundary must revalidate authorization.",
+            },
+        )
+
+    with sqlite3.connect(database) as connection:
+        proposals_after = connection.execute(
+            "SELECT * FROM memory_proposals ORDER BY rowid"
+        ).fetchall()
+        membership = connection.execute(
+            """SELECT status FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ?""",
+            ("workspace:local-owner", OWNER_PRINCIPAL_ID),
+        ).fetchone()
+    assert membership == ("suspended",)
+    assert proposals_after == proposals_before
+    run = runtime.store.list_runs()[0]
+    assert run["status"] == "failed"
+    assert run["error_code"] == "PermissionError"
+
+
 def test_invalid_agent_tool_arguments_are_bounded_and_audited(tmp_path):
     app, client = _client(tmp_path)
     response = client.post(
