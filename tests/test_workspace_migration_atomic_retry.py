@@ -35,7 +35,7 @@ def _domain_table_snapshot(connection):
     for (table_name,) in tables:
         quoted_name = '"' + table_name.replace('"', '""') + '"'
         rows = connection.execute(f"SELECT * FROM {quoted_name}").fetchall()
-        snapshot[table_name] = tuple(sorted(rows, key=repr))
+        snapshot[table_name] = tuple(sorted((tuple(row) for row in rows), key=repr))
     return snapshot
 
 
