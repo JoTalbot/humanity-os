@@ -664,6 +664,30 @@ def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> N
                   OR NEW.workspace_id != OLD.workspace_id)
            BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
     )
+    connection.execute(
+        """CREATE TRIGGER principals_keep_active_workspace_owner
+           BEFORE UPDATE OF status ON principals
+           WHEN OLD.kind = 'human' AND OLD.status = 'active' AND NEW.status = 'suspended'
+             AND EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS target
+               WHERE target.principal_id = OLD.id
+                 AND target.role = 'owner'
+                 AND target.status = 'active'
+                 AND NOT EXISTS (
+                   SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = target.workspace_id
+                     AND membership.role = 'owner'
+                     AND membership.status = 'active'
+                     AND principal.status = 'active'
+                     AND principal.kind = 'human'
+                     AND membership.principal_id != OLD.id
+                 )
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
 
 
 _MIGRATIONS = (
