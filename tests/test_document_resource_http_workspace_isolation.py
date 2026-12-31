@@ -111,3 +111,95 @@ def test_document_detail_and_delete_routes_hide_foreign_workspace_resources(tmp_
         f"/v1/documents/{foreign_document['id']}", headers=foreign_headers
     )
     assert deleted_detail.status_code == 404
+
+
+def test_document_list_and_pagination_cursor_are_workspace_scoped(tmp_path):
+    database = tmp_path / "document-list-http-workspace-isolation.sqlite3"
+    app = create_app(str(database))
+    foreign_workspace_id = "workspace:document-list-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'document-list-foreign', 'Document List Foreign',
+                         'shared', 'workspace', ?, '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:document-list-foreign-owner', ?, ?, 'owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+
+    documents = app.state.document_store
+    owner_documents = [
+        documents.create(
+            f"owner-list-{index}.txt",
+            f"OWNER-LIST-PRIVATE-MARKER-{index}",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+        for index in range(2)
+    ]
+    foreign_documents = [
+        documents.create(
+            f"foreign-list-{index}.txt",
+            f"FOREIGN-LIST-PRIVATE-MARKER-{index}",
+            workspace_id=foreign_workspace_id,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+        for index in range(2)
+    ]
+
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client = TestClient(app, client=("127.0.0.1", 50945))
+    client.cookies.set("humanity_session", session_token)
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    }
+    foreign_headers = {
+        "X-Humanity-Workspace": foreign_workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
+
+    owner_page = client.get("/v1/documents?limit=100", headers=owner_headers)
+    assert owner_page.status_code == 200, owner_page.text
+    owner_items = owner_page.json()["items"]
+    assert {item["id"] for item in owner_items} == {
+        document["id"] for document in owner_documents
+    }
+    assert all("owner-list-" in item["filename"] for item in owner_items)
+    assert all("foreign-list-" not in item["filename"] for item in owner_items)
+    assert all(document["id"] not in owner_page.text for document in foreign_documents)
+    assert "FOREIGN-LIST-PRIVATE-MARKER" not in owner_page.text
+
+    foreign_page = client.get("/v1/documents?limit=100", headers=foreign_headers)
+    assert foreign_page.status_code == 200, foreign_page.text
+    foreign_items = foreign_page.json()["items"]
+    assert {item["id"] for item in foreign_items} == {
+        document["id"] for document in foreign_documents
+    }
+    assert all("foreign-list-" in item["filename"] for item in foreign_items)
+    assert all("owner-list-" not in item["filename"] for item in foreign_items)
+    assert all(document["id"] not in foreign_page.text for document in owner_documents)
+
+    paginated_owner_page = client.get("/v1/documents?limit=1", headers=owner_headers)
+    assert paginated_owner_page.status_code == 200, paginated_owner_page.text
+    owner_cursor = paginated_owner_page.json()["next_cursor"]
+    assert owner_cursor
+
+    cursor_replay = client.get(
+        "/v1/documents",
+        params={"limit": 1, "cursor": owner_cursor},
+        headers=foreign_headers,
+    )
+    assert cursor_replay.status_code == 422
+    assert "Invalid document pagination cursor" in cursor_replay.text
+    assert all(document["id"] not in cursor_replay.text for document in owner_documents)
+    assert all(document["id"] not in cursor_replay.text for document in foreign_documents)
