@@ -1142,10 +1142,7 @@ def test_binary_document_source_api_is_scoped_to_selected_workspace(tmp_path, mo
         f"/v1/documents/{document_id}/source", headers=local_headers
     ).status_code == 404
 
-    foreign_headers = {
-        "X-Humanity-Workspace": foreign_workspace,
-        "X-CSRF-Token": _csrf_token,
-    }
+    foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
     visible = client.get(
         f"/v1/documents/{document_id}", headers=foreign_headers
     )
