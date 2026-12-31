@@ -1,10 +1,10 @@
 """Restart and concurrency tests for the durable fake receiver fixture."""
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -14,6 +14,7 @@ from research_prototypes.outbox_fake_receiver import (
     ReceiverIntegrityError,
     SQLiteFakeReceiver,
 )
+
 
 def test_failed_receiver_insert_rolls_back_and_allows_safe_retry(
     tmp_path: Path,
