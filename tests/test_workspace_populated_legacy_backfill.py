@@ -48,7 +48,7 @@ def _snapshot_without_workspace_id(connection):
         rows = connection.execute(
             f'SELECT {selected} FROM "{table}"'
         ).fetchall()
-        snapshot[table] = tuple(sorted(rows, key=repr))
+        snapshot[table] = tuple(sorted((tuple(row) for row in rows), key=repr))
     return snapshot
 
 
