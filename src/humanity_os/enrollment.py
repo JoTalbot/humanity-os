@@ -432,9 +432,18 @@ class EnrollmentStore:
                 and target["status"] == "active"
                 and (role != "owner" or status != "active")
             ):
+                # Count only owners whose principal is active as well as whose
+                # membership is active. A suspended principal must not satisfy
+                # the last-active-owner invariant.
                 owners = connection.execute(
-                    """SELECT COUNT(*) FROM workspace_memberships
-                       WHERE workspace_id = ? AND role = 'owner' AND status = 'active'""",
+                    """SELECT COUNT(*)
+                       FROM workspace_memberships AS membership
+                       JOIN principals AS principal
+                         ON principal.id = membership.principal_id
+                       WHERE membership.workspace_id = ?
+                         AND membership.role = 'owner'
+                         AND membership.status = 'active'
+                         AND principal.status = 'active'""",
                     (workspace_id,),
                 ).fetchone()[0]
                 if owners <= 1:
