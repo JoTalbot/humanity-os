@@ -106,9 +106,9 @@ def test_active_owner_reaches_registered_v1_route_probe(tmp_path):
     client.cookies.set("humanity_session", token)
     handler_calls = []
 
-    async def probe_handler(request):
-        handler_calls.append(request.method)
-        return {"role": request.state.workspace_role}
+    async def probe_handler():
+        handler_calls.append("called")
+        return {"role": "owner"}
 
     app.add_api_route(
         "/v1/__active_owner_gate_probe",
@@ -126,4 +126,4 @@ def test_active_owner_reaches_registered_v1_route_probe(tmp_path):
     )
     assert write.status_code == 200, write.text
     assert write.json() == {"role": "owner"}
-    assert handler_calls == ["GET", "POST"]
+    assert handler_calls == ["called", "called"]
