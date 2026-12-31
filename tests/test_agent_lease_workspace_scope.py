@@ -60,7 +60,9 @@ def test_agent_lease_renewal_and_side_effect_transaction_are_workspace_scoped(tm
     store.renew_run_lease(
         run_id, workspace_id=foreign_workspace, now=now + timedelta(seconds=10)
     )
-    with store.owned_lease_transaction(run_id, workspace_id=foreign_workspace):
+    with store.owned_lease_transaction(
+        run_id, workspace_id=foreign_workspace, principal_id=foreign_principal
+    ):
         pass
 
 def test_finish_run_rejects_foreign_workspace_without_mutating_run_or_events(tmp_path):
