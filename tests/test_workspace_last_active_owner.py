@@ -330,3 +330,80 @@ def test_service_owner_does_not_allow_removing_last_human_owner_membership(
 
     assert human_owner == ("owner", "active")
     assert service_owner == ("owner", "active")
+
+
+def test_concurrent_human_owner_membership_removal_and_suspension_ignore_service_owner(
+    tmp_path,
+):
+    database = tmp_path / "concurrent-last-human-owner.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
+
+    # A service owner must not count as a replacement human owner.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:service-owner', ?, 'principal:service-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    barrier = Barrier(2)
+
+    def mutate(statement, value):
+        barrier.wait()
+        with sqlite3.connect(database, timeout=10) as connection:
+            connection.execute("PRAGMA busy_timeout = 10000")
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(statement, (value,))
+                connection.commit()
+                return "updated"
+            except sqlite3.IntegrityError:
+                connection.rollback()
+                return "rejected"
+
+    mutations = (
+        (
+            "DELETE FROM workspace_memberships WHERE id = ?",
+            "membership:local-owner",
+        ),
+        (
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            "principal:second-human-owner",
+        ),
+    )
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(lambda item: mutate(*item), mutations))
+
+    assert sorted(outcomes) == ["rejected", "updated"]
+    with sqlite3.connect(database) as connection:
+        active_human_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+        service_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:service-owner'"""
+        ).fetchone()
+
+    assert active_human_owners == 1
+    assert service_owner == ("owner", "active")
