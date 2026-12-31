@@ -1433,3 +1433,102 @@ def test_document_store_cannot_create_binary_without_authorship_registry(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
+
+def test_http_original_source_url_is_scoped_to_selected_workspace(tmp_path):
+    import base64
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "source-url-workspace-oracle.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    foreign_workspace = "workspace:source-url-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'source-url-foreign', 'Source URL Foreign',
+                         'shared', 'workspace', ?, '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:source-url-foreign', ?, ?, 'owner',
+                         'active', '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    def add_source(workspace_id: str, marker: bytes):
+        document = store.create(
+            f"{workspace_id.rsplit(':', 1)[-1]}.txt",
+            f"Parsed text for {marker.decode('ascii')}",
+            workspace_id=workspace_id,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                """INSERT INTO document_sources(
+                       document_id, source_sha256, media_type, parser, parser_version,
+                       page_count, source_bytes_base64, source_locators_json, workspace_id
+                   ) VALUES (?, ?, 'application/pdf', 'test-fixture', '1', 1, ?, '[]', ?)""",
+                (
+                    document["id"],
+                    hashlib.sha256(marker).hexdigest(),
+                    base64.b64encode(marker).decode("ascii"),
+                    workspace_id,
+                ),
+            )
+            connection.execute(
+                """INSERT INTO resource_authorship(
+                       resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                       visibility, created_at
+                   ) VALUES (
+                       'document_sources', ?, ?, 'human', ?, 'shared',
+                       '2026-12-31T00:00:00+00:00'
+                   )""",
+                (document["id"], workspace_id, OWNER_PRINCIPAL_ID),
+            )
+        return document["id"]
+
+    owner_bytes = b"%PDF-owner-workspace-source"
+    foreign_bytes = b"%PDF-foreign-workspace-source"
+    owner_document_id = add_source(OWNER_WORKSPACE_ID, owner_bytes)
+    foreign_document_id = add_source(foreign_workspace, foreign_bytes)
+
+    client = TestClient(app, client=("127.0.0.1", 50941))
+    session_token, _csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    owner_source = client.get(
+        f"/v1/documents/{owner_document_id}/source",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_source.status_code == 200, owner_source.text
+    assert owner_source.content == owner_bytes
+    assert owner_source.headers["cache-control"] == "no-store"
+
+    # The same principal is an active owner in both workspaces. A known foreign
+    # document ID must not turn the source-download URL into a cross-tenant oracle.
+    foreign_replay = client.get(
+        f"/v1/documents/{foreign_document_id}/source",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert foreign_replay.status_code == 404
+    assert foreign_bytes.decode("ascii") not in foreign_replay.text
+    assert foreign_document_id not in foreign_replay.text
+
+    foreign_source = client.get(
+        f"/v1/documents/{foreign_document_id}/source",
+        headers={"X-Humanity-Workspace": foreign_workspace},
+    )
+    assert foreign_source.status_code == 200, foreign_source.text
+    assert foreign_source.content == foreign_bytes
+
+    unknown_workspace = client.get(
+        f"/v1/documents/{owner_document_id}/source",
+        headers={"X-Humanity-Workspace": "workspace:source-url-unknown"},
+    )
+    assert unknown_workspace.status_code == 403
+    assert owner_bytes.decode("ascii") not in unknown_workspace.text
