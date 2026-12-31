@@ -8,7 +8,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-_VERSION = re.compile(r"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+_VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 
 
 def parse_version(value: str) -> tuple[int, int, int]:
