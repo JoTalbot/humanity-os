@@ -1,4 +1,4 @@
-"""Fail-closed release gate for collaborative workspace 0.3."""
+""""Fail-closed release gate for collaborative workspace 0.3."""
 
 from __future__ import annotations
 
@@ -7,6 +7,9 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
+
+
+_ISSUE_LOOKUP_TIMEOUT_SECONDS = 30
 
 
 def require_workspace_acceptance(
@@ -44,14 +47,15 @@ def require_workspace_acceptance(
             check=True,
             capture_output=True,
             text=True,
+            timeout=_ISSUE_LOOKUP_TIMEOUT_SECONDS,
         )
-    except (OSError, subprocess.CalledProcessError) as error:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         raise SystemExit(
             "Release blocked: unable to verify Issue #3096 acceptance."
         ) from error
 
     lines = response.stdout.splitlines()
-    if len(lines) != 1 or lines[0].split("\t") != ["closed", "completed"]:
+    if len(lines) != 1 or lines[0].split("\\t") != ["closed", "completed"]:
         observed = response.stdout.strip() or "<empty response>"
         raise SystemExit(
             "Release blocked: 0.3 requires Issue #3096 to be closed as "
