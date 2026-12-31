@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from humanity_os.app import create_app
-from humanity_os.enrollment import EnrollmentStore
+from humanity_os.enrollment import EnrollmentError, EnrollmentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import WorkspaceAccessDenied, WorkspaceAuthorizer
 
@@ -33,6 +33,18 @@ def _database_with_service_owner(tmp_path):
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES ('membership:human-reviewer', ?, 'principal:human-reviewer',
+                         'reviewer', 'active', '2026-12-31T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:service-reviewer', 'service', 'Service Reviewer', 'active',
+                       '2026-12-31T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:service-reviewer', ?, 'principal:service-reviewer',
                          'reviewer', 'active', '2026-12-31T00:00:00+00:00')""",
             (OWNER_WORKSPACE_ID,),
         )
@@ -72,6 +84,36 @@ def test_service_principal_cannot_create_invitation_or_grant_reviewer_authority(
             "principal:human-reviewer",
             "memory:approve",
             "principal:service-agent",
+        )
+    with pytest.raises(EnrollmentError, match="active membership"):
+        enrollment.grant_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            OWNER_PRINCIPAL_ID,
+            "principal:service-reviewer",
+            "memory:approve",
+        )
+    with pytest.raises(WorkspaceAccessDenied, match="active human reviewer"):
+        authorizer.grant_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            "principal:service-reviewer",
+            "memory:approve",
+            OWNER_PRINCIPAL_ID,
+        )
+
+    # Even a stale/forged persisted grant must not let a service principal
+    # exercise a human-only approval capability.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspace_capability_grants(
+                   id, workspace_id, principal_id, capability,
+                   granted_by_principal_id, granted_at, revoked_at
+               ) VALUES ('grant:service-reviewer', ?, 'principal:service-reviewer',
+                         'memory:approve', ?, '2026-12-31T00:00:00+00:00', NULL)""",
+            (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        )
+    with pytest.raises(WorkspaceAccessDenied, match="Human principal"):
+        authorizer.require_capability(
+            "principal:service-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
         )
 
     with sqlite3.connect(database) as connection:
