@@ -1,4 +1,4 @@
-""""Route-wide regression coverage for the temporary non-owner API deny gate."""
+"""Route-wide regression coverage for the temporary non-owner API deny gate."""
 
 import sqlite3
 
