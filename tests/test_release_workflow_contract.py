@@ -86,7 +86,7 @@ def test_publication_verifies_provenance_and_checksums_before_release_creation()
     assert "hashlib.sha256" in publication_script
     assert "gh release create" in publication_script
     assert '--target "$GITHUB_SHA"' in publication_script
-    assert 'RELEASE_EVENT: ${{ github.event_name }}' in workflow["jobs"]["publish"].get("env", {}).__str__() or "RELEASE_EVENT" in publication_script
+    assert workflow["jobs"]["publish"].get("env", {}).get("RELEASE_EVENT") == "${{ github.event_name }}"
     assert 'if [ "$RELEASE_EVENT" = "push" ]; then' in publication_script
     assert '--repo "$GITHUB_REPOSITORY" --verify-tag' in publication_script
     assert publication_script.count('gh release create "$RELEASE_TAG"') == 2
