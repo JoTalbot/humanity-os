@@ -201,3 +201,75 @@ def test_http_owner_cannot_demote_suspend_or_revoke_last_active_owner(
 
     assert owner == ("owner", "active")
     assert audit_events == 0
+
+
+def test_last_human_owner_cannot_be_suspended_even_if_service_owner_exists(tmp_path):
+    database = tmp_path / "last-human-owner-suspension.sqlite3"
+    create_app(str(database))
+
+    # Service principals are not eligible to satisfy the human-owner invariant.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:service-owner', ?, 'principal:service-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM principals WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0]
+    assert status == "active"
+
+
+def test_human_owner_can_be_suspended_when_another_active_human_owner_exists(
+    tmp_path,
+):
+    database = tmp_path / "alternate-human-owner-suspension.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        remaining = connection.execute(
+            """SELECT principal.id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+
+    assert [row[0] for row in remaining] == ["principal:second-human-owner"]
+
