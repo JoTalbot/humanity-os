@@ -214,3 +214,8 @@ The Agents history panel can load the latest 30, 50, or 100 run records for the 
 ## Agent run history loading status
 
 The Agents workspace announces when recent run history is loading, when the selected workspace has loaded its recent runs, and when a current request fails. A failed refresh leaves the previously loaded records and filters intact and explains that the owner can retry with Refresh. Responses and errors from stale requests or a workspace that has changed are ignored, so an old request cannot overwrite the current workspace status. This status describes only the selected workspace and configured record limit; it does not imply that older history beyond the loaded limit has been fetched.
+
+
+## Recovering from agent run history load failures
+
+When changing the requested history size fails, the Agents panel restores the last successfully loaded size and keeps the previously loaded records and exports available. The selected size and visible count therefore continue to describe the records actually displayed rather than a failed request. A later retry can request the new size again. Stale failures from superseded requests or a changed workspace remain ignored.
