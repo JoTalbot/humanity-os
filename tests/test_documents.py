@@ -1653,7 +1653,10 @@ def test_http_document_search_does_not_cross_workspace_boundary(tmp_path):
         "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
         "X-CSRF-Token": _csrf_token,
     }
-    foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
+    foreign_headers = {
+        "X-Humanity-Workspace": foreign_workspace,
+        "X-CSRF-Token": _csrf_token,
+    }
 
     owner_search = client.post(
         "/v1/documents/search",
