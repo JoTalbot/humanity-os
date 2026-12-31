@@ -720,3 +720,91 @@ def test_knowledge_and_claim_graph_stores_fail_closed_on_explicit_null_workspace
         claim.id, workspace_id=OWNER_WORKSPACE_ID,
     ) is not None
 
+
+
+
+def test_http_workspace_export_isolated_between_workspaces_for_same_owner(tmp_path):
+    database = tmp_path / "workspace-export-http-tenant-oracle.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    foreign_workspace = "workspace:export-http-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'export-http-foreign', 'Export HTTP Foreign',
+                         'shared', 'workspace', ?, '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:export-http-foreign', ?, ?, 'owner',
+                         'active', '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    owner_record = KnowledgeRecord(
+        kind="observation",
+        title="Owner workspace export marker",
+        content="OWNER-WORKSPACE-EXPORT-MUST-NOT-LEAK",
+        visibility="shared",
+    )
+    foreign_record = KnowledgeRecord(
+        kind="observation",
+        title="Foreign workspace export marker",
+        content="FOREIGN-WORKSPACE-EXPORT-IS-EXPECTED",
+        visibility="shared",
+    )
+    store.create(
+        owner_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    store.create(
+        foreign_record,
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    client = TestClient(app, client=("127.0.0.1", 50932))
+    session_token, _csrf_token = app.state.auth_store.create_session(
+        OWNER_PRINCIPAL_ID
+    )
+    client.cookies.set("humanity_session", session_token)
+
+    owner_export = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_export.status_code == 200, owner_export.text
+    owner_payload = owner_export.json()
+    owner_serialized = json.dumps(owner_payload, ensure_ascii=False)
+    assert owner_record.id in {row["id"] for row in owner_payload["tables"]["knowledge"]}
+    assert foreign_record.id not in owner_serialized
+    assert "FOREIGN-WORKSPACE-EXPORT-IS-EXPECTED" not in owner_serialized
+    assert owner_export.headers["cache-control"] == "no-store"
+
+    foreign_export = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": foreign_workspace},
+    )
+    assert foreign_export.status_code == 200, foreign_export.text
+    foreign_payload = foreign_export.json()
+    foreign_serialized = json.dumps(foreign_payload, ensure_ascii=False)
+    assert foreign_record.id in {
+        row["id"] for row in foreign_payload["tables"]["knowledge"]
+    }
+    assert owner_record.id not in foreign_serialized
+    assert "OWNER-WORKSPACE-EXPORT-MUST-NOT-LEAK" not in foreign_serialized
+
+    unknown_workspace = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": "workspace:export-http-unknown"},
+    )
+    assert unknown_workspace.status_code == 403
+    assert owner_record.id not in unknown_workspace.text
+    assert foreign_record.id not in unknown_workspace.text
+    assert "OWNER-WORKSPACE-EXPORT-MUST-NOT-LEAK" not in unknown_workspace.text
+    assert "FOREIGN-WORKSPACE-EXPORT-IS-EXPECTED" not in unknown_workspace.text
