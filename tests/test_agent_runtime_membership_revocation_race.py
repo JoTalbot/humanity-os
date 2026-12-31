@@ -6,7 +6,7 @@ from contextlib import contextmanager
 import pytest
 
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 @pytest.mark.parametrize("revocation_target", ["membership", "principal"])
@@ -102,6 +102,14 @@ def test_agent_runtime_authority_revocation_inside_write_transaction_blocks_prop
         principal_status = connection.execute(
             "SELECT status FROM principals WHERE id = ?", (race_principal_id,)
         ).fetchone()[0]
+        owner_membership_status = connection.execute(
+            """
+            SELECT status FROM workspace_memberships
+             WHERE workspace_id = ? AND principal_id = ?
+            """,
+            (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        ).fetchone()[0]
+    assert owner_membership_status == "active"
     assert membership_status == (
         "suspended" if revocation_target == "membership" else "active"
     )
