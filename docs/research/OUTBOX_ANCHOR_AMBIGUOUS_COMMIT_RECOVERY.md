@@ -1,5 +1,7 @@
 # Outbox anchor ambiguous-commit recovery
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 Status: research protocol decision; no provider adapter or production dispatcher is implemented.
 
 ## Problem statement
