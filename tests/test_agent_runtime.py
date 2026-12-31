@@ -1527,7 +1527,7 @@ def test_agent_history_fails_closed_when_authorship_migration_marker_is_damaged(
         ("workspace:foreign-agent", "principal:foreign-agent", "suspended", "active", "human"),
         ("workspace:foreign-agent", "principal:foreign-agent", "active", "suspended", "human"),
         ("workspace:missing-agent", "principal:foreign-agent", "active", "active", "human"),
-        ("workspace:foreign-agent", "principal:foreign-agent", "active", "active", "agent"),
+        ("workspace:foreign-agent", "principal:foreign-agent", "active", "active", "service"),
     ],
 )
 def test_agent_runtime_direct_service_requires_active_membership_before_side_effects(
