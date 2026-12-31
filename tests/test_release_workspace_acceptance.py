@@ -110,6 +110,13 @@ def test_03_release_fails_closed_when_github_api_fails(
         " owner/repo",
         "owner/repo ",
         "owner name/repo",
+        "../repo",
+        "owner/..",
+        "owner/./repo",
+        "owner/repo?query",
+        "owner/repo#fragment",
+        "owner/repo\\path",
+        "owner/répo",
     ],
 )
 def test_03_release_fails_closed_for_invalid_repository_identity(
