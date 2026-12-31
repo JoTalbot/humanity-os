@@ -7,6 +7,8 @@ Outbox storage and does not provide an external anti-rollback anchor.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import sqlite3
 from collections.abc import Callable
@@ -20,6 +22,10 @@ from research_prototypes.outbox_bound_evidence_finality import (
     sign_attempt,
     verify_chain,
 )
+
+
+class AttemptConflict(RuntimeError):
+    """An attempt append lost its expected-count compare-and-swap."""
 
 
 @dataclass(frozen=True)
@@ -68,6 +74,14 @@ class SQLiteAttemptJournal:
                 scope_fingerprint TEXT NOT NULL,
                 attempt_count INTEGER NOT NULL CHECK (attempt_count >= 0),
                 chain_head TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS outbox_attempt_request_bindings (
+                operation_id TEXT PRIMARY KEY,
+                request_digest TEXT NOT NULL,
+                authenticator TEXT NOT NULL,
+                FOREIGN KEY (operation_id)
+                    REFERENCES outbox_attempt_operations(operation_id)
+                    ON DELETE RESTRICT
             );
             CREATE TABLE IF NOT EXISTS outbox_attempt_records (
                 operation_id TEXT NOT NULL,
@@ -123,6 +137,58 @@ class SQLiteAttemptJournal:
                 self._connection.rollback()
             raise
 
+    def bind_request_digest(self, operation_id: str, request_digest: str) -> None:
+        """Persist one HMAC-authenticated request identity before attempt prepare."""
+        if (
+            not isinstance(request_digest, str)
+            or len(request_digest) != 64
+            or any(char not in "0123456789abcdef" for char in request_digest)
+        ):
+            raise ValueError("request_digest_must_be_lowercase_sha256")
+        payload = f"outbox-request-v1\\0{operation_id}\\0{request_digest}".encode("ascii")
+        authenticator = hmac.new(self._signing_key, payload, hashlib.sha256).hexdigest()
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            self._connection.execute(
+                """
+                INSERT INTO outbox_attempt_request_bindings
+                    (operation_id, request_digest, authenticator)
+                VALUES (?, ?, ?)
+                ON CONFLICT(operation_id) DO NOTHING
+                """,
+                (operation_id, request_digest, authenticator),
+            )
+            row = self._connection.execute(
+                """
+                SELECT request_digest, authenticator
+                FROM outbox_attempt_request_bindings WHERE operation_id = ?
+                """,
+                (operation_id,),
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("request_binding_missing_after_insert")
+            stored_digest, stored_authenticator = row
+            if (
+                not isinstance(stored_digest, str)
+                or not isinstance(stored_authenticator, str)
+                or not stored_digest.isascii()
+                or not stored_authenticator.isascii()
+            ):
+                raise ValueError("request_binding_record_invalid")
+            stored_payload = f"outbox-request-v1\\0{operation_id}\\0{stored_digest}".encode("ascii")
+            expected_authenticator = hmac.new(
+                self._signing_key, stored_payload, hashlib.sha256
+            ).hexdigest()
+            if not hmac.compare_digest(stored_authenticator, expected_authenticator):
+                raise ValueError("request_binding_authentication_failed")
+            if stored_digest != request_digest:
+                raise ValueError("request_payload_mismatch")
+            self._connection.commit()
+        except BaseException:
+            if self._connection.in_transaction:
+                self._connection.rollback()
+            raise
+
     def append_attempt(
         self,
         *,
@@ -134,6 +200,8 @@ class SQLiteAttemptJournal:
         max_replication_lag_seconds: int,
         clock_uncertainty_seconds: int,
         safety_margin_seconds: int,
+        request_digest: str = "",
+        expected_attempt_count: int | None = None,
     ) -> TimedAttempt:
         """Commit one signed send-may-have-started record before transport."""
         self._connection.execute("BEGIN IMMEDIATE")
@@ -149,6 +217,8 @@ class SQLiteAttemptJournal:
             if operation is None:
                 raise KeyError("operation_not_found")
             idempotency_key, scope_fingerprint, count, previous_head = operation
+            if expected_attempt_count is not None and count != expected_attempt_count:
+                raise AttemptConflict("attempt_count_compare_and_swap_failed")
             record = sign_attempt(
                 signing_key=self._signing_key,
                 attempt_index=count,
@@ -163,6 +233,7 @@ class SQLiteAttemptJournal:
                 clock_uncertainty_seconds=clock_uncertainty_seconds,
                 safety_margin_seconds=safety_margin_seconds,
                 previous_digest=previous_head,
+                request_digest=request_digest,
             )
             record_json = json.dumps(
                 asdict(record), sort_keys=True, separators=(",", ":")
@@ -258,7 +329,7 @@ class SQLiteAttemptJournal:
                 # escape as implementation exceptions.
                 string_fields = (
                     "operation_id", "idempotency_key", "scope_fingerprint",
-                    "capability_revision", "previous_digest", "authenticator",
+                    "capability_revision", "previous_digest", "authenticator", "request_digest",
                 )
                 if any(
                     not isinstance(getattr(record, name), str)
