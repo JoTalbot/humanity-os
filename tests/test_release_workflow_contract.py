@@ -37,12 +37,12 @@ def test_release_workflow_requires_tag_or_explicit_manual_version() -> None:
 def test_publish_job_isolated_behind_validation_and_has_minimal_permissions() -> None:
     workflow = load_release_workflow()
     jobs = workflow.get("jobs")
-    assert isinstance(jobs, dict), "release workflow must declare jobs"
+    assert isinstance(jobs, dict), "workflow must declare jobs"
 
     validate = jobs.get("validate")
     publish = jobs.get("publish")
-    assert isinstance(validate, dict), "release workflow must declare validation"
-    assert isinstance(publish, dict), "release workflow must declare publication"
+    assert isinstance(validate, dict), "workflow must declare validation"
+    assert isinstance(publish, dict), "workflow must declare publication"
     assert publish.get("needs") == "validate", "publication must wait for validation"
 
     validate_permissions = validate.get("permissions", {})
@@ -110,12 +110,12 @@ def test_manual_release_is_restricted_to_current_main_and_tagged_source_is_ances
 def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_publish() -> None:
     workflow = load_release_workflow()
     jobs = workflow.get("jobs")
-    assert isinstance(jobs, dict), "release workflow must declare jobs"
+    assert isinstance(jobs, dict), "workflow must declare jobs"
 
     validate = jobs.get("validate")
     publish = jobs.get("publish")
-    assert isinstance(validate, dict), "release workflow must declare validation job"
-    assert isinstance(publish, dict), "release workflow must declare publication job"
+    assert isinstance(validate, dict), "workflow must declare validation job"
+    assert isinstance(publish, dict), "workflow must declare publication job"
     assert validate.get("permissions", {}).get("issues") == "read", (
         "the validation job needs read-only Issue #3096 access"
     )
@@ -136,11 +136,7 @@ def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_
         'python ops/release/require_workspace_acceptance.py "$RELEASE_TAG"'
     ), "the release workflow must execute the tested fail-closed Issue #3096 gate"
 
-    names = [
-        step.get("name", "")
-        for step in steps
-        if isinstance(step, dict)
-    ]
+    names = [step.get("name", "") for step in steps if isinstance(step, dict)]
     for downstream_step in (
         "Install and audit browser-audit dependencies",
         "Install build and validation dependencies",
@@ -159,7 +155,8 @@ def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_
         isinstance(step, dict)
         and "require_workspace_acceptance.py" in str(step.get("run", ""))
         for step in publish_steps
-    ), "the eligibility decision must complete in validation before publication can start"
+    ), "eligibility must be decided in validation before publication starts"
+
 
 def test_workspace_acceptance_gate_receives_github_token_and_release_tag() -> None:
     workflow = load_release_workflow()
@@ -175,4 +172,29 @@ def test_workspace_acceptance_gate_receives_github_token_and_release_tag() -> No
     assert acceptance[0].get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
     assert validate.get("env", {}).get("RELEASE_TAG") == (
         "${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
+    )
+
+
+def test_release_validation_checks_out_the_triggering_commit_without_persisting_credentials() -> None:
+    workflow = load_release_workflow()
+    validate = workflow["jobs"]["validate"]
+    steps = validate.get("steps")
+    assert isinstance(steps, list) and steps, "validation job must declare checkout steps"
+
+    checkout = steps[0]
+    assert checkout.get("name") == "Check out tagged source", (
+        "release validation must begin from the event's source revision"
+    )
+    assert checkout.get("uses", "").startswith("actions/checkout@"), (
+        "release validation must use the pinned checkout action"
+    )
+    options = checkout.get("with", {})
+    assert options.get("fetch-depth") == "0", (
+        "tag validation needs full history to verify ancestry against main"
+    )
+    assert options.get("persist-credentials") == "false", (
+        "release validation must not leave checkout credentials in the workspace"
+    )
+    assert "ref" not in options, (
+        "release validation must use the triggering tag/main ref, not an override"
     )
