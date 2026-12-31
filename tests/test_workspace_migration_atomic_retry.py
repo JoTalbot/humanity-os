@@ -416,27 +416,27 @@ def test_owner_bootstrap_migration_rolls_back_identity_rows_and_retries(
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 2"
         ).fetchone()[0] == "principal_scoped_credentials"
-        assert connection.execute(
+        assert tuple(connection.execute(
             "SELECT id, kind, status FROM principals WHERE id = ?",
             (schema_module.OWNER_PRINCIPAL_ID,),
-        ).fetchone() == (
+        ).fetchone()) == (
             schema_module.OWNER_PRINCIPAL_ID,
             "human",
             "active",
         )
-        assert connection.execute(
+        assert tuple(connection.execute(
             "SELECT id, kind, privacy_mode FROM workspaces WHERE id = ?",
             (schema_module.OWNER_WORKSPACE_ID,),
-        ).fetchone() == (
+        ).fetchone()) == (
             schema_module.OWNER_WORKSPACE_ID,
             "personal",
             "private",
         )
-        assert connection.execute(
+        assert tuple(connection.execute(
             """SELECT role, status FROM workspace_memberships
                WHERE workspace_id = ? AND principal_id = ?""",
             (schema_module.OWNER_WORKSPACE_ID, schema_module.OWNER_PRINCIPAL_ID),
-        ).fetchone() == ("owner", "active")
+        ).fetchone()) == ("owner", "active")
         assert connection.execute(
             """SELECT credential_hash FROM principal_credentials
                WHERE principal_id = ? AND credential_type = 'password'""",
