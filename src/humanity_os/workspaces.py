@@ -113,6 +113,17 @@ class WorkspaceAuthorizer:
     ) -> WorkspaceContext:
         if capability not in ALL_CAPABILITIES:
             raise WorkspaceAccessDenied("Unknown workspace capability")
+        if capability in REVIEW_CAPABILITIES:
+            with self._connect() as connection:
+                principal = connection.execute(
+                    """SELECT 1 FROM principals
+                       WHERE id = ? AND kind = 'human' AND status = 'active'""",
+                    (principal_id,),
+                ).fetchone()
+            if principal is None:
+                raise WorkspaceAccessDenied(
+                    "Human principal is required for reviewer authority"
+                )
         context = self.resolve_workspace(principal_id, workspace_id)
         if capability in ROLE_CAPABILITIES[context.role]:
             return context
@@ -159,6 +170,24 @@ class WorkspaceAuthorizer:
         if grantor is None:
             raise WorkspaceAccessDenied(
                 "An active human workspace owner or admin is required"
+            )
+        with self._connect() as connection:
+            target = connection.execute(
+                """SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal
+                     ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = ?
+                     AND membership.principal_id = ?
+                     AND membership.role = 'reviewer'
+                     AND membership.status = 'active'
+                     AND principal.kind = 'human'
+                     AND principal.status = 'active'""",
+                (workspace_id, principal_id),
+            ).fetchone()
+        if target is None:
+            raise WorkspaceAccessDenied(
+                "An active human reviewer membership is required"
             )
         grant_id = f"grant:{uuid4()}"
         now = datetime.now(UTC).isoformat()
