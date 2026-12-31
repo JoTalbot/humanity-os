@@ -320,3 +320,128 @@ def test_fresh_workspace_migration_bootstraps_owner_and_is_idempotent(tmp_path):
                WHERE principal_id = ? AND role = 'owner' AND status = 'active'""",
             (schema_module.OWNER_PRINCIPAL_ID,),
         ).fetchone()[0] == 1
+
+
+
+def test_owner_bootstrap_migration_rolls_back_identity_rows_and_retries(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "owner-bootstrap-interruption.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE owner_identity (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                password_hash TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO owner_identity(id, password_hash, updated_at)
+               VALUES (1, 'legacy-owner-hash', '2026-01-01T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """CREATE TABLE auth_sessions (
+                token_hash TEXT PRIMARY KEY,
+                csrf_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO auth_sessions(
+                   token_hash, csrf_hash, created_at, expires_at
+               ) VALUES (
+                   'legacy-session', 'legacy-csrf',
+                   '2026-01-01T00:00:00+00:00', '2099-01-01T00:00:00+00:00'
+               )"""
+        )
+
+    original_migrations = schema_module._MIGRATIONS
+    original_migration = next(
+        migration
+        for version, _, migration in original_migrations
+        if version == 1
+    )
+
+    def interrupted_bootstrap(connection):
+        original_migration(connection)
+        raise RuntimeError("injected interruption after owner bootstrap")
+
+    monkeypatch.setattr(
+        schema_module,
+        "_MIGRATIONS",
+        tuple(
+            (version, name, interrupted_bootstrap if version == 1 else migration)
+            for version, name, migration in original_migrations
+        ),
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(RuntimeError, match="injected interruption"):
+            schema_module.run_schema_migrations(connection)
+
+    # Identity rows, membership guards, and the migration marker are one unit:
+    # a failed bootstrap must leave the pre-migration database usable.
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM schema_migrations"
+        ).fetchone()[0] == 0
+        for table in (
+            "principals",
+            "workspaces",
+            "workspace_memberships",
+            "service_identities",
+        ):
+            assert connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (table,),
+            ).fetchone() is None
+        assert connection.execute(
+            """SELECT token_hash, csrf_hash FROM auth_sessions"""
+        ).fetchall() == [("legacy-session", "legacy-csrf")]
+        assert connection.execute(
+            "SELECT password_hash FROM owner_identity WHERE id = 1"
+        ).fetchone()[0] == "legacy-owner-hash"
+
+    monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        # Migration 3 correctly waits for all domain stores to be initialized;
+        # migrations 1 and 2 can still be retried without losing owner credentials.
+        assert schema_module.run_schema_migrations(connection) == 2
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 1"
+        ).fetchone()[0] == "identity_and_workspace_primitives"
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 2"
+        ).fetchone()[0] == "principal_scoped_credentials"
+        assert connection.execute(
+            "SELECT id, kind, status FROM principals WHERE id = ?",
+            (schema_module.OWNER_PRINCIPAL_ID,),
+        ).fetchone() == (
+            schema_module.OWNER_PRINCIPAL_ID,
+            "human",
+            "active",
+        )
+        assert connection.execute(
+            "SELECT id, kind, privacy_mode FROM workspaces WHERE id = ?",
+            (schema_module.OWNER_WORKSPACE_ID,),
+        ).fetchone() == (
+            schema_module.OWNER_WORKSPACE_ID,
+            "personal",
+            "private",
+        )
+        assert connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (schema_module.OWNER_WORKSPACE_ID, schema_module.OWNER_PRINCIPAL_ID),
+        ).fetchone() == ("owner", "active")
+        assert connection.execute(
+            """SELECT credential_hash FROM principal_credentials
+               WHERE principal_id = ? AND credential_type = 'password'""",
+            (schema_module.OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0] == "legacy-owner-hash"
+        assert connection.execute(
+            "SELECT COUNT(*) FROM auth_sessions"
+        ).fetchone()[0] == 0
