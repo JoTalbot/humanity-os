@@ -1564,21 +1564,20 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
             (foreign_workspace, foreign_principal, membership_status, now),
         )
 
-    runs_before = runtime.store.list_runs(
-        workspace_id=foreign_workspace, principal_id=foreign_principal
-    )
-    events_before = runtime.store.list_events(
-        workspace_id=foreign_workspace, principal_id=foreign_principal
-    )
     protected_tables = (
+        "agent_runs",
+        "agent_events",
         "workspace_memberships",
         "workspace_invitations",
         "workspace_capability_grants",
+        "auth_audit_events",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
     )
     protected_before = {
         table: _table_rows(database, table) for table in protected_tables
     }
-
     with pytest.raises(PermissionError, match="active workspace membership"):
         runtime.invoke(
             "researcher",
@@ -1588,12 +1587,6 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
             principal_id=principal_id,
         )
 
-    assert runtime.store.list_runs(
-        workspace_id=foreign_workspace, principal_id=foreign_principal
-    ) == runs_before
-    assert runtime.store.list_events(
-        workspace_id=foreign_workspace, principal_id=foreign_principal
-    ) == events_before
     assert {
         table: _table_rows(database, table) for table in protected_tables
     } == protected_before
