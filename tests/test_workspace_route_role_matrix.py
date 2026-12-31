@@ -27,12 +27,14 @@ from humanity_os.app import create_app
         # An inactive Owner membership must also lose access immediately.
         ("owner", "suspended"),
         ("owner", "revoked"),
+        # A valid principal with no membership must not reach any API handler.
+        ("non_member", "none"),
     ),
 )
 def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_matrix(
     tmp_path, role, status
 ):
-    """No non-owner or inactive membership may reach any /v1 handler."""
+    """No non-owner, non-member, or inactive membership may reach any /v1 handler."""
     database = tmp_path / f"route-role-matrix-{role}-{status}.sqlite3"
     app = create_app(str(database))
     principal_id = f"principal:route-matrix-{role}-{status}"
@@ -44,13 +46,14 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
                ) VALUES (?, 'human', ?, 'active', '2026-12-29T00:00:00+00:00')""",
             (principal_id, principal_id),
         )
-        connection.execute(
-            """INSERT INTO workspace_memberships(
-                   id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, 'workspace:local-owner', ?, ?, ?,
-                         '2026-12-29T00:00:00+00:00')""",
-            (f"membership:{principal_id}", principal_id, role, status),
-        )
+        if role != "non_member":
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, 'workspace:local-owner', ?, ?, ?,
+                             '2026-12-29T00:00:00+00:00')""",
+                (f"membership:{principal_id}", principal_id, role, status),
+            )
         # Keep the authorization dimension explicit: membership is varied,
         # but the principal remains active in every case.
         principal_status = connection.execute(
