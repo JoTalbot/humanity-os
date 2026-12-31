@@ -45,7 +45,12 @@ def test_03_release_accepts_only_completed_issue(monkeypatch: pytest.MonkeyPatch
         command: list[str], **kwargs: object
     ) -> subprocess.CompletedProcess[str]:
         calls.append(command)
-        assert kwargs == {"check": True, "capture_output": True, "text": True}
+        assert kwargs == {
+            "check": True,
+            "capture_output": True,
+            "text": True,
+            "timeout": 30,
+        }
         return _result("closed\tcompleted\n")
 
     require_workspace_acceptance("v0.3.0", run=completed_issue)
@@ -58,6 +63,21 @@ def test_03_release_accepts_only_completed_issue(monkeypatch: pytest.MonkeyPatch
             "[.state, .state_reason] | @tsv",
         ]
     ]
+
+
+def test_03_release_fails_closed_when_issue_lookup_times_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GITHUB_REPOSITORY", "JoTalbot/humanity-os")
+
+    def timed_out_lookup(
+        *args: object, **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        assert kwargs.get("timeout") == 30
+        raise subprocess.TimeoutExpired(["gh", "api"], timeout=kwargs["timeout"])
+
+    with pytest.raises(SystemExit, match="unable to verify Issue #3096"):
+        require_workspace_acceptance("v0.3.0", run=timed_out_lookup)
 
 
 @pytest.mark.parametrize(
