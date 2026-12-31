@@ -1,5 +1,7 @@
 # External monotonic anchor — restore and control-plane threat model
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 Status: research decision record; no cloud provider or production adapter selected.
 
 ## Finding
