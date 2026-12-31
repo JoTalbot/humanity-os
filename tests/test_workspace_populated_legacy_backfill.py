@@ -2,10 +2,9 @@
 
 import sqlite3
 
-import humanity_os.schema as schema_module
 from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_WORKSPACE_ID, run_schema_migrations
 
 
 _DOMAIN_TABLES = (
@@ -131,7 +130,7 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         ).fetchall()
         assert [row["revision"] for row in legacy_revision_rows] == [1, 2, 3]
 
-        assert schema_module.run_schema_migrations(connection) == 7
+        assert run_schema_migrations(connection) == 7
 
         # Every legacy row is assigned to the local owner's private workspace.
         for table in _DOMAIN_TABLES:
