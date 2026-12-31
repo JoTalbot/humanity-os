@@ -1695,3 +1695,30 @@ def test_agent_dispatcher_rejects_admin_tools_even_if_profile_allowlist_is_misco
     assert len(runs) == 1
     assert runs[0]["status"] == "failed"
     assert runs[0]["error_code"] == "PermissionError"
+
+@pytest.mark.parametrize(
+    ("agent_id", "tool_name"),
+    [
+        (agent_id, tool_name)
+        for agent_id in ("researcher", "curator")
+        for tool_name in (
+            "workspace.invite",
+            "workspace.membership.update",
+            "workspace.membership.role",
+            "memory.approve",
+        )
+    ],
+)
+def test_agents_cannot_grant_membership_roles_or_approval_authority(
+    tmp_path, agent_id, tool_name
+):
+    app, client = _client(tmp_path)
+
+    response = client.post(
+        f"/v1/agents/{agent_id}/invoke",
+        json={"tool_name": tool_name, "arguments": {}},
+    )
+
+    assert response.status_code == 403
+    assert app.state.agent_runtime.store.list_runs() == []
+    assert app.state.agent_runtime.store.list_events() == []
