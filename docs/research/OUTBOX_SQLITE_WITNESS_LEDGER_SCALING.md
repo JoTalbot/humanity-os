@@ -1,5 +1,7 @@
 # SQLite fake-witness retained-ledger scaling
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 ## Finding
 
 The research fixture intentionally verifies the complete retained request ledger before every public read and, inside `BEGIN IMMEDIATE`, before every append/replay decision. This closes the already-open-handle tampering gap: startup-only verification is insufficient when a privileged local writer can alter an earlier row after the witness instance is constructed.
