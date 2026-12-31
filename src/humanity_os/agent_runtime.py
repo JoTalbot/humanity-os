@@ -8,7 +8,7 @@ import math
 import os
 import sqlite3
 import threading
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -226,13 +226,17 @@ class AgentRuntimeStore:
         return result.astimezone(UTC)
 
     def require_active_membership(
-        self, workspace_id: str | None, principal_id: str | None
+        self,
+        workspace_id: str | None,
+        principal_id: str | None,
+        *,
+        connection: sqlite3.Connection | None = None,
     ) -> None:
-        """Require a real active human membership before an agent run starts.
+        """Require a real active human membership, optionally in a write transaction.
 
-        This check belongs at the service boundary as well as in HTTP
-        middleware: internal callers must not be able to spoof a principal ID
-        or select a workspace in which that principal is not an active member.
+        Reusing the caller's transaction closes the authorization/write race:
+        revocation committed before the transaction begins must be observed
+        before a durable agent side effect is accepted.
         """
         if not isinstance(workspace_id, str) or not workspace_id:
             raise PermissionError(
@@ -242,15 +246,16 @@ class AgentRuntimeStore:
             raise PermissionError(
                 "Agent invocation requires an authenticated human principal"
             )
-        with self._connect() as connection:
+        active_connection = self._connect() if connection is None else nullcontext(connection)
+        with active_connection as current:
             tables = {
-                row["name"] for row in connection.execute(
+                row["name"] for row in current.execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 )
             }
             if not {"principals", "workspace_memberships"} <= tables:
                 raise PermissionError("Agent invocation requires workspace identity records")
-            membership = connection.execute(
+            membership = current.execute(
                 """SELECT 1
                    FROM principals AS principal
                    JOIN workspace_memberships AS membership
@@ -856,6 +861,9 @@ class AgentRuntime:
                 with self.store.owned_lease_transaction(
                     run_id, workspace_id=workspace_id
                 ) as connection:
+                    self.store.require_active_membership(
+                        workspace_id, principal_id, connection=connection
+                    )
                     proposal = self.memory.create_proposal(
                         **payload.model_dump(),
                         actor=agent_id,
