@@ -1646,7 +1646,10 @@ def test_http_document_search_does_not_cross_workspace_boundary(tmp_path):
     session_token, _csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
 
-    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": _csrf_token,
+    }
     foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
 
     owner_search = client.post(
