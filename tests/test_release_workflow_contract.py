@@ -161,3 +161,18 @@ def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_
         for step in publish_steps
     ), "the eligibility decision must complete in validation before publication can start"
 
+def test_workspace_acceptance_gate_receives_github_token_and_release_tag() -> None:
+    workflow = load_release_workflow()
+    validate = workflow["jobs"]["validate"]
+    steps = validate["steps"]
+    acceptance = [
+        step
+        for step in steps
+        if step.get("name")
+        == "Require collaborative workspace acceptance before a 0.3 release"
+    ]
+    assert len(acceptance) == 1
+    assert acceptance[0].get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
+    assert validate.get("env", {}).get("RELEASE_TAG") == (
+        "${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
+    )
