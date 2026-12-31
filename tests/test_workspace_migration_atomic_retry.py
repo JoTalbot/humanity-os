@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pytest
@@ -103,7 +104,7 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
 def test_populated_workspace_backfill_migration_rolls_back_and_retries(
     tmp_path, monkeypatch
 ):
-    from humanity_os.models import KnowledgeRecord
+    from humanity_os.models import EvidenceLink, KnowledgeRecord, KnowledgeSource
     from humanity_os.store import KnowledgeStore
 
     database = tmp_path / "populated-workspace-backfill-retry.sqlite3"
@@ -113,18 +114,43 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
         title="Pre-workspace record",
         content="Preserve this legacy content and its revision across retry.",
         visibility="private",
+        source_uri="https://example.test/legacy-primary",
+        sources=[
+            KnowledgeSource(
+                id="source:legacy-primary",
+                uri="https://example.test/legacy-primary",
+                title="Legacy primary source",
+                publisher="Example Archive",
+                source_type="primary",
+                content_hash="a" * 64,
+                independence_group_id="archive:legacy",
+                canonical_uri="https://example.test/legacy-primary",
+            )
+        ],
+        evidence=[
+            EvidenceLink(
+                id="evidence:legacy-primary",
+                source_id="source:legacy-primary",
+                relation="supports",
+                excerpt="A preserved provenance excerpt.",
+                locator="page 17",
+            )
+        ],
     )
     legacy_store.create(legacy_record)
+    historical_records = [legacy_record]
     second_revision = legacy_store.update(
         legacy_record.model_copy(update={"content": "Second historical snapshot."}),
         change_reason="second migration-preservation revision",
     )
     assert second_revision is not None
+    historical_records.append(second_revision)
     legacy_record = legacy_store.update(
         second_revision.model_copy(update={"content": "Third current snapshot."}),
         change_reason="third migration-preservation revision",
     )
     assert legacy_record is not None
+    historical_records.append(legacy_record)
     create_app(str(database))
 
     original_migrations = schema_module._MIGRATIONS
@@ -187,10 +213,19 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
             (legacy_record.id, 2, "second migration-preservation revision"),
             (legacy_record.id, 3, "third migration-preservation revision"),
         ]
-        assert "Pre-workspace record" in history_during_failure[0][3]
-        assert "Second historical snapshot." in history_during_failure[1][3]
-        assert "Third current snapshot." in history_during_failure[2][3]
-
+        failed_revision_payloads = [json.loads(row[3]) for row in history_during_failure]
+        assert [payload["snapshot"] for payload in failed_revision_payloads] == [
+            json.loads(record.model_dump_json()) for record in historical_records
+        ]
+        assert [
+            (payload["record_id"], payload["revision"])
+            for payload in failed_revision_payloads
+        ] == [(legacy_record.id, 1), (legacy_record.id, 2), (legacy_record.id, 3)]
+        assert [payload["change_reason"] for payload in failed_revision_payloads] == [
+            "record created",
+            "second migration-preservation revision",
+            "third migration-preservation revision",
+        ]
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
@@ -198,6 +233,27 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
         assert schema_module.run_schema_migrations(connection) == 7
         connection.row_factory = None
         assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute(
+            "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
+        ).fetchone()[0] == historical_records[-1].model_dump_json()
+        retried_history = connection.execute(
+            """SELECT payload FROM knowledge_revisions
+               WHERE record_id = ? ORDER BY revision""",
+            (legacy_record.id,),
+        ).fetchall()
+        revision_payloads = [json.loads(row[0]) for row in retried_history]
+        assert [payload["snapshot"] for payload in revision_payloads] == [
+            json.loads(record.model_dump_json()) for record in historical_records
+        ]
+        assert [
+            (payload["record_id"], payload["revision"])
+            for payload in revision_payloads
+        ] == [(legacy_record.id, 1), (legacy_record.id, 2), (legacy_record.id, 3)]
+        assert [payload["change_reason"] for payload in revision_payloads] == [
+            "record created",
+            "second migration-preservation revision",
+            "third migration-preservation revision",
+        ]
         assert connection.execute(
             "SELECT workspace_id FROM knowledge WHERE id = ?", (legacy_record.id,)
         ).fetchone()[0] == schema_module.OWNER_WORKSPACE_ID
