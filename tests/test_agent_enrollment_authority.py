@@ -14,7 +14,7 @@ def _create_agent_owner(database):
             """INSERT INTO principals(
                    id, kind, display_name, status, created_at
                ) VALUES (
-                   'principal:agent-owner', 'agent', 'Agent principal', 'active',
+                   'principal:agent-owner', 'service', 'Agent service principal', 'active',
                    '2026-12-31T00:00:00+00:00'
                )"""
         )
