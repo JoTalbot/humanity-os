@@ -95,3 +95,59 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
     assert handler_calls == [], (
         f"{role}/{status} reached the probe handler despite the fail-closed gate"
     )
+
+
+def test_active_owner_remains_blocked_while_collaborative_data_gate_is_closed(tmp_path):
+    """An active owner must not bypass the global collaborative-data release gate."""
+    database = tmp_path / "route-role-matrix-owner-active.sqlite3"
+    app = create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES ('principal:owner', 'human', 'Owner', 'active',
+                         '2026-12-31T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:principal:owner',
+                   'workspace:local-owner',
+                   'principal:owner',
+                   'owner',
+                   'active',
+                   '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session("principal:owner")
+    client.cookies.set("humanity_session", token)
+    handler_calls = []
+
+    async def probe_handler():
+        handler_calls.append("called")
+        return {"role": "owner"}
+
+    app.add_api_route(
+        "/v1/__active_owner_gate_probe",
+        probe_handler,
+        methods=["GET", "POST"],
+    )
+
+    expected_detail = (
+        "Collaborative data access is not enabled until all resource "
+        "stores enforce workspace and personal-private author scope"
+    )
+    read = client.get("/v1/__active_owner_gate_probe")
+    assert read.status_code == 403, read.text
+    assert read.json() == {"detail": expected_detail}
+
+    write = client.post(
+        "/v1/__active_owner_gate_probe",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert write.status_code == 403, write.text
+    assert write.json() == {"detail": expected_detail}
+    assert handler_calls == []
