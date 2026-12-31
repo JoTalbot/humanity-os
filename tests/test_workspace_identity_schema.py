@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pytest
@@ -18,8 +19,10 @@ from humanity_os.models import (
     ClaimRelation,
     DecisionRecord,
     EvidenceAssessment,
+    EvidenceLink,
     KnowledgeConflict,
     KnowledgeRecord,
+    KnowledgeSource,
 )
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
@@ -280,8 +283,40 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         title="Legacy record",
         content="This record predates workspace ownership.",
         visibility="private",
+        source_uri="https://example.test/legacy-source",
+        sources=[
+            KnowledgeSource(
+                id="source:workspace-migration",
+                uri="https://example.test/legacy-source",
+                title="Legacy migration source",
+                publisher="Example Archive",
+                source_type="primary",
+                content_hash="b" * 64,
+                independence_group_id="archive:workspace-migration",
+                canonical_uri="https://example.test/legacy-source",
+            )
+        ],
+        evidence=[
+            EvidenceLink(
+                id="evidence:workspace-migration",
+                source_id="source:workspace-migration",
+                relation="supports",
+                excerpt="Preserve this provenance excerpt.",
+                locator="page 23",
+            )
+        ],
     )
     legacy_store.create(legacy_record)
+    second_revision = legacy_store.update(
+        legacy_record.model_copy(update={"content": "Second legacy snapshot."}),
+        change_reason="legacy migration second revision",
+    )
+    assert second_revision is not None
+    current_record = legacy_store.update(
+        second_revision.model_copy(update={"content": "Current legacy snapshot."}),
+        change_reason="legacy migration third revision",
+    )
+    assert current_record is not None
 
     app = create_app(str(database))
     assert app.state.auth_store is not None
@@ -330,10 +365,31 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
 
     assert migrated == (
         legacy_record.id,
-        legacy_record.model_dump_json(),
+        current_record.model_dump_json(),
         OWNER_WORKSPACE_ID,
     )
-    assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
+    assert revision == (legacy_record.id, 3, OWNER_WORKSPACE_ID)
+    with sqlite3.connect(database) as connection:
+        history = connection.execute(
+            """SELECT record_id, revision, change_reason, payload, workspace_id
+               FROM knowledge_revisions WHERE record_id = ? ORDER BY revision""",
+            (legacy_record.id,),
+        ).fetchall()
+    assert [(row[0], row[1], row[2], row[4]) for row in history] == [
+        (legacy_record.id, 1, "record created", OWNER_WORKSPACE_ID),
+        (legacy_record.id, 2, "legacy migration second revision", OWNER_WORKSPACE_ID),
+        (legacy_record.id, 3, "legacy migration third revision", OWNER_WORKSPACE_ID),
+    ]
+    snapshots = [json.loads(row[3])["snapshot"] for row in history]
+    assert snapshots == [
+        json.loads(record.model_dump_json())
+        for record in (legacy_record, second_revision, current_record)
+    ]
+    assert all(
+        snapshot["sources"][0]["id"] == "source:workspace-migration"
+        and snapshot["evidence"][0]["id"] == "evidence:workspace-migration"
+        for snapshot in snapshots
+    )
     # Migration 7 adds workspace-leading memory query indexes.
     assert versions == 7
 
