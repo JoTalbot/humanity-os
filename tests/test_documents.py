@@ -1605,3 +1605,79 @@ def test_http_document_cursor_cannot_be_replayed_across_workspaces(tmp_path):
     assert replay.status_code == 422
     assert "Invalid document pagination cursor" in replay.text
     assert not any(document_id in replay.text for document_id in owner_document_ids + foreign_document_ids)
+
+
+def test_http_document_search_does_not_cross_workspace_boundary(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "document-search-workspace-oracle.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    foreign_workspace = "workspace:search-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'search-foreign', 'Search Foreign', 'shared', 'workspace', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, "2026-12-31T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:search-foreign', ?, ?, 'owner', 'active', ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, "2026-12-31T00:00:00+00:00"),
+        )
+
+    owner_marker = "owner-only-cedar-evidence"
+    foreign_marker = "foreign-only-cobalt-evidence"
+    owner_document = store.create(
+        "owner-evidence.txt", owner_marker, workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_document = store.create(
+        "foreign-evidence.txt", foreign_marker, workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    client = TestClient(app, client=("127.0.0.1", 50943))
+    session_token, _csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
+
+    owner_search = client.post(
+        "/v1/documents/search",
+        json={"query": "cedar evidence"},
+        headers=owner_headers,
+    )
+    assert owner_search.status_code == 200, owner_search.text
+    owner_items = owner_search.json()["items"]
+    assert [item["document_id"] for item in owner_items] == [owner_document["id"]]
+    assert owner_marker in json.dumps(owner_items)
+    assert foreign_document["id"] not in json.dumps(owner_items)
+    assert foreign_marker not in json.dumps(owner_items)
+
+    # A unique term that exists only in the other workspace must not become
+    # a search oracle through the same principal's second workspace membership.
+    foreign_term_from_owner = client.post(
+        "/v1/documents/search",
+        json={"query": "cobalt evidence"},
+        headers=owner_headers,
+    )
+    assert foreign_term_from_owner.status_code == 200, foreign_term_from_owner.text
+    assert foreign_term_from_owner.json()["items"] == []
+    assert foreign_document["id"] not in foreign_term_from_owner.text
+    assert foreign_marker not in foreign_term_from_owner.text
+
+    foreign_search = client.post(
+        "/v1/documents/search",
+        json={"query": "cobalt evidence"},
+        headers=foreign_headers,
+    )
+    assert foreign_search.status_code == 200, foreign_search.text
+    foreign_items = foreign_search.json()["items"]
+    assert [item["document_id"] for item in foreign_items] == [foreign_document["id"]]
+    assert foreign_marker in json.dumps(foreign_items)
+    assert owner_document["id"] not in json.dumps(foreign_items)
+    assert owner_marker not in json.dumps(foreign_items)
