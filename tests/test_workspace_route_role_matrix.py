@@ -29,12 +29,14 @@ from humanity_os.app import create_app
         ("owner", "revoked"),
         # A valid principal with no membership must not reach any API handler.
         ("non_member", "none"),
+        # A pre-existing session must stop working after principal suspension.
+        ("suspended_principal", "active"),
     ),
 )
 def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_matrix(
     tmp_path, role, status
 ):
-    """No non-owner, non-member, or inactive membership may reach any /v1 handler."""
+    """No non-owner, non-member, or inactive identity may reach any /v1 handler."""
     database = tmp_path / f"route-role-matrix-{role}-{status}.sqlite3"
     app = create_app(str(database))
     principal_id = f"principal:route-matrix-{role}-{status}"
@@ -47,15 +49,22 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
             (principal_id, principal_id),
         )
         if role != "non_member":
+            membership_role = "editor" if role == "suspended_principal" else role
+            membership_status = "active" if role == "suspended_principal" else status
             connection.execute(
                 """INSERT INTO workspace_memberships(
                        id, workspace_id, principal_id, role, status, created_at
                    ) VALUES (?, 'workspace:local-owner', ?, ?, ?,
                              '2026-12-29T00:00:00+00:00')""",
-                (f"membership:{principal_id}", principal_id, role, status),
+                (
+                    f"membership:{principal_id}",
+                    principal_id,
+                    membership_role,
+                    membership_status,
+                ),
             )
         # Keep the authorization dimension explicit: membership is varied,
-        # but the principal remains active in every case.
+        # while the principal remains active until the session is established.
         principal_status = connection.execute(
             "SELECT status FROM principals WHERE id = ?", (principal_id,)
         ).fetchone()[0]
@@ -64,6 +73,13 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
     client = TestClient(app, client=("127.0.0.1", 50000))
     token, csrf = app.state.auth_store.create_session(principal_id)
     client.cookies.set("humanity_session", token)
+    if role == "suspended_principal":
+        # Revoke identity after session creation to exercise next-request checks.
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                "UPDATE principals SET status = 'suspended' WHERE id = ?",
+                (principal_id,),
+            )
     handler_calls = []
 
     async def probe_handler():
@@ -80,6 +96,7 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
     }
     assert route_methods, "the route matrix must cover the registered /v1 API"
 
+    expected_status = 401 if role == "suspended_principal" else 403
     for path, method in sorted(route_methods):
         headers = (
             {"X-CSRF-Token": csrf}
@@ -87,8 +104,8 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
             else {}
         )
         response = client.request(method, path, headers=headers)
-        assert response.status_code == 403, (
-            f"{role}/{status} escaped the non-owner gate at "
+        assert response.status_code == expected_status, (
+            f"{role}/{status} escaped the fail-closed gate at "
             f"{method} {path}: {response.status_code} {response.text}"
         )
 
