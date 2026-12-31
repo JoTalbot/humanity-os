@@ -9,7 +9,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
     database = tmp_path / "workspace-export-tenant-isolation.sqlite3"
-    app = create_app(str(database), allow_unauthenticated_local=True)
+    app = create_app(str(database))
     client = TestClient(app, client=("127.0.0.1", 50722))
 
     foreign_workspace_id = "workspace:workspace-export-foreign"
@@ -30,6 +30,13 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
                )""",
             (foreign_workspace_id, OWNER_PRINCIPAL_ID),
         )
+
+    # Use a real authenticated session: the test-only unauthenticated-local
+    # mode intentionally pins requests to the owner workspace and ignores
+    # workspace selection, which would make the reverse-direction assertion
+    # exercise the wrong scope.
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
 
     owner_record = KnowledgeRecord(
         kind="observation",
