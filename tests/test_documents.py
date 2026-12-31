@@ -1604,4 +1604,4 @@ def test_http_document_cursor_cannot_be_replayed_across_workspaces(tmp_path):
     )
     assert replay.status_code == 422
     assert "Invalid document pagination cursor" in replay.text
-    assert not set(owner_document_ids + foreign_document_ids) & set(replay.json().get("items", []))
+    assert not any(document_id in replay.text for document_id in owner_document_ids + foreign_document_ids)
