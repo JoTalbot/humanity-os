@@ -1,0 +1,171 @@
+"""Exercise the populated pre-workspace schema backfill without data loss."""
+
+import sqlite3
+
+from humanity_os.app import create_app
+from humanity_os.models import KnowledgeRecord
+from humanity_os.schema import OWNER_WORKSPACE_ID, run_schema_migrations
+
+
+_DOMAIN_TABLES = (
+    "knowledge",
+    "knowledge_revisions",
+    "decisions",
+    "knowledge_conflicts",
+    "evidence_assessments",
+    "documents",
+    "document_chunks",
+    "document_sources",
+    "memory_proposals",
+    "memory_items",
+    "memory_events",
+    "agent_runs",
+    "agent_events",
+    "claims",
+    "claim_relations",
+    "claim_assessments",
+    "reasoning_runs",
+    "auth_audit_events",
+)
+
+
+def _snapshot_without_workspace_id(connection):
+    """Capture row values while ignoring the column added by migration 3."""
+    snapshot = {}
+    for table in _DOMAIN_TABLES:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (table,),
+        ).fetchone()
+        if exists is None:
+            continue
+        columns = [
+            row[1]
+            for row in connection.execute(f'PRAGMA table_info("{table}")')
+            if row[1] != "workspace_id"
+        ]
+        if not columns:
+            continue
+        selected = ", ".join(f'"{column}"' for column in columns)
+        rows = connection.execute(
+            f'SELECT {selected} FROM "{table}"'
+        ).fetchall()
+        snapshot[table] = tuple(sorted(rows, key=repr))
+    return snapshot
+
+
+def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
+    tmp_path,
+):
+    database = tmp_path / "populated-pre-workspace.sqlite3"
+    app = create_app(str(database))
+
+    # Populate several legacy domain families, including immutable revision history.
+    knowledge = app.state.knowledge_store
+    record = knowledge.create(
+        KnowledgeRecord(
+            kind="claim",
+            title="Legacy record",
+            content="Original legacy content must survive the workspace backfill.",
+            visibility="private",
+        )
+    )
+    second = knowledge.update(
+        record.model_copy(update={"content": "Second legacy revision."}),
+        change_reason="legacy revision two",
+    )
+    assert second is not None
+    third = knowledge.update(
+        second.model_copy(update={"content": "Current legacy content."}),
+        change_reason="legacy revision three",
+    )
+    assert third is not None
+
+    document = app.state.document_store.create(
+        "legacy-source.txt",
+        "Legacy document body must remain byte-for-byte stable.",
+    )
+    proposal = app.state.memory_store.create_proposal(
+        title="Legacy proposal",
+        content="Legacy proposal content.",
+        rationale="Preserve memory history.",
+    )
+    approved = app.state.memory_store.approve(proposal["id"])
+    assert approved is not None
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        # Model a populated pre-workspace database: remove only the tenant-scope
+        # DDL and its migration marker, retaining all legacy row identities/data.
+        connection.execute("DELETE FROM schema_migrations WHERE version = 3")
+        for name, table_name, sql in connection.execute(
+            "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index'"
+        ).fetchall():
+            if table_name in _DOMAIN_TABLES and sql and "workspace_id" in sql.lower():
+                quoted = '"' + name.replace('"', '""') + '"'
+                connection.execute(f"DROP INDEX IF EXISTS {quoted}")
+
+        for name, table_name, sql in connection.execute(
+            "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger'"
+        ).fetchall():
+            if table_name in _DOMAIN_TABLES and sql and "workspace_id" in sql.lower():
+                quoted = '"' + name.replace('"', '""') + '"'
+                connection.execute(f"DROP TRIGGER IF EXISTS {quoted}")
+
+        for table in _DOMAIN_TABLES:
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            if "workspace_id" in columns:
+                connection.execute(
+                    f'ALTER TABLE "{table}" DROP COLUMN workspace_id'
+                )
+
+        legacy_snapshot = _snapshot_without_workspace_id(connection)
+        legacy_revision_rows = connection.execute(
+            """SELECT record_id, revision, change_reason, payload
+               FROM knowledge_revisions WHERE record_id = ? ORDER BY revision""",
+            (record.id,),
+        ).fetchall()
+        assert [row["revision"] for row in legacy_revision_rows] == [1, 2, 3]
+
+        assert run_schema_migrations(connection) == 8
+
+        # Every legacy row is assigned to the local owner's private workspace.
+        for table in _DOMAIN_TABLES:
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            if "workspace_id" not in columns:
+                continue
+            assert connection.execute(
+                f'SELECT COUNT(*) FROM "{table}" WHERE workspace_id != ?',
+                (OWNER_WORKSPACE_ID,),
+            ).fetchone()[0] == 0
+
+        assert _snapshot_without_workspace_id(connection) == legacy_snapshot
+        migrated_revisions = connection.execute(
+            """SELECT record_id, revision, change_reason, payload
+               FROM knowledge_revisions WHERE record_id = ? ORDER BY revision""",
+            (record.id,),
+        ).fetchall()
+        assert [tuple(row) for row in migrated_revisions] == [
+            tuple(row) for row in legacy_revision_rows
+        ]
+        assert connection.execute(
+            "SELECT id FROM documents WHERE id = ?", (document["id"],)
+        ).fetchone()[0] == document["id"]
+        assert connection.execute(
+            "SELECT id FROM memory_proposals WHERE id = ?", (proposal["id"],)
+        ).fetchone()[0] == proposal["id"]
+        assert connection.execute(
+            "SELECT id FROM memory_items WHERE id = ?", (approved["id"],)
+        ).fetchone()[0] == approved["id"]
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+        # Reapplying the complete migration runner must be idempotent.
+        assert run_schema_migrations(connection) == 8
+        assert _snapshot_without_workspace_id(connection) == legacy_snapshot
