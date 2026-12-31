@@ -108,6 +108,18 @@ def test_active_owner_reaches_registered_v1_route_probe(tmp_path):
                ) VALUES ('principal:owner', 'human', 'Owner', 'active',
                          '2026-12-31T00:00:00+00:00')"""
         )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:principal:owner',
+                   'workspace:local-owner',
+                   'principal:owner',
+                   'owner',
+                   'active',
+                   '2026-12-31T00:00:00+00:00'
+               )"""
+        )
 
     client = TestClient(app, client=("127.0.0.1", 50000))
     token, csrf = app.state.auth_store.create_session("principal:owner")
