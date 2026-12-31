@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pytest
@@ -230,8 +231,18 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
                WHERE record_id = ? ORDER BY revision""",
             (legacy_record.id,),
         ).fetchall()
-        assert [row[0] for row in retried_history] == [
-            record.model_dump_json() for record in historical_records
+        revision_payloads = [json.loads(row[0]) for row in retried_history]
+        assert [payload["snapshot"] for payload in revision_payloads] == [
+            json.loads(record.model_dump_json()) for record in historical_records
+        ]
+        assert [
+            (payload["record_id"], payload["revision"])
+            for payload in revision_payloads
+        ] == [(legacy_record.id, 1), (legacy_record.id, 2), (legacy_record.id, 3)]
+        assert [payload["change_reason"] for payload in revision_payloads] == [
+            "record created",
+            "second migration-preservation revision",
+            "third migration-preservation revision",
         ]
         assert connection.execute(
             "SELECT workspace_id FROM knowledge WHERE id = ?", (legacy_record.id,)
