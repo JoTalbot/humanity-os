@@ -1,4 +1,4 @@
-"""Behavioral tests for the 0.3 release-eligibility gate."""
+""""Behavioral tests for the 0.3 release-eligibility gate."""
 
 import importlib.util
 import subprocess
@@ -45,8 +45,13 @@ def test_03_release_accepts_only_completed_issue(monkeypatch: pytest.MonkeyPatch
         command: list[str], **kwargs: object
     ) -> subprocess.CompletedProcess[str]:
         calls.append(command)
-        assert kwargs == {"check": True, "capture_output": True, "text": True}
-        return _result("closed\tcompleted\n")
+        assert kwargs == {
+            "check": True,
+            "capture_output": True,
+            "text": True,
+            "timeout": 30,
+        }
+        return _result("closed\\tcompleted\\n")
 
     require_workspace_acceptance("v0.3.0", run=completed_issue)
     assert calls == [
@@ -60,13 +65,28 @@ def test_03_release_accepts_only_completed_issue(monkeypatch: pytest.MonkeyPatch
     ]
 
 
+def test_03_release_fails_closed_when_issue_lookup_times_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GITHUB_REPOSITORY", "JoTalbot/humanity-os")
+
+    def timed_out_lookup(
+        *args: object, **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        assert kwargs.get("timeout") == 30
+        raise subprocess.TimeoutExpired(["gh", "api"], timeout=kwargs["timeout"])
+
+    with pytest.raises(SystemExit, match="unable to verify Issue #3096"):
+        require_workspace_acceptance("v0.3.0", run=timed_out_lookup)
+
+
 @pytest.mark.parametrize(
     "issue_response",
     [
-        "open\t\n",
-        "closed\tnot_planned\n",
-        "closed\t\n",
-        "closed\tcompleted\nextra\n",
+        "open\\t\\n",
+        "closed\\tnot_planned\\n",
+        "closed\\t\\n",
+        "closed\\tcompleted\\nextra\\n",
         "",
     ],
 )
@@ -115,7 +135,7 @@ def test_03_release_fails_closed_when_github_api_fails(
         "owner/./repo",
         "owner/repo?query",
         "owner/repo#fragment",
-        "owner/repo\\path",
+        "owner/repo\\\\path",
         "owner/répo",
     ],
 )
