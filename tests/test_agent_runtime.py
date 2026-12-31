@@ -1393,6 +1393,17 @@ def test_agents_cannot_invoke_workspace_administration_or_approval_tools(
     runs_before = runtime.store.list_runs()
     events_before = runtime.store.list_events()
 
+    # Exercise the public HTTP entry point as well as the runtime service
+    # directly: route authorization alone must not be the only barrier.
+    response = client.post(
+        f"/v1/agents/{agent_id}/invoke",
+        json={"tool_name": tool_name, "arguments": {}},
+    )
+    assert response.status_code == 403
+    assert runtime.store.list_runs() == runs_before
+    assert runtime.store.list_events() == events_before
+    assert protected_state() == protected_before
+
     with pytest.raises(PermissionError, match="not granted"):
         runtime.invoke(agent_id, tool_name, {})
 
