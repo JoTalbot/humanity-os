@@ -1,5 +1,7 @@
 # Outbox witness protocol — monotonic epoch and authority promotion
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 Status: research-only protocol proposal. No provider, cloud account, cryptographic key hierarchy, or production integration is selected.
 
 ## Why a second durable store is not automatically a witness
