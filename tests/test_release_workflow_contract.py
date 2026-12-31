@@ -176,3 +176,27 @@ def test_workspace_acceptance_gate_receives_github_token_and_release_tag() -> No
     assert validate.get("env", {}).get("RELEASE_TAG") == (
         "${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
     )
+
+def test_release_validation_checks_out_the_triggering_commit_without_persisting_credentials() -> None:
+    workflow = load_release_workflow()
+    validate = workflow["jobs"]["validate"]
+    steps = validate.get("steps")
+    assert isinstance(steps, list) and steps, "validation job must declare checkout steps"
+
+    checkout = steps[0]
+    assert checkout.get("name") == "Check out tagged source", (
+        "release validation must begin from the event's source revision"
+    )
+    assert checkout.get("uses", "").startswith("actions/checkout@"), (
+        "release validation must use the pinned checkout action"
+    )
+    options = checkout.get("with", {})
+    assert options.get("fetch-depth") == "0", (
+        "tag validation needs full history to verify ancestry against main"
+    )
+    assert options.get("persist-credentials") == "false", (
+        "release validation must not leave checkout credentials in the workspace"
+    )
+    assert "ref" not in options, (
+        "release validation must use the triggering tag/main ref, not an override"
+    )
