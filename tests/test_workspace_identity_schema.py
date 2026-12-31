@@ -69,6 +69,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
         (4, "workspace_capability_grants"),
         (6, "workspace_enrollment"),
         (7, "workspace_query_indexes"),
+        (8, "active_human_owner_guard"),
     ]
 
     token, _ = auth.create_session()
@@ -78,7 +79,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
     with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM schema_migrations"
-        ).fetchone()[0] == 5
+        ).fetchone()[0] == 6
 
 
 def test_migration_preserves_owner_credential_and_revokes_unbound_legacy_sessions(tmp_path):
@@ -149,6 +150,22 @@ def test_browser_session_is_bound_to_an_active_principal(tmp_path):
     assert auth.validate_session(token) is True
 
     with sqlite3.connect(database) as connection:
+        # Suspending this principal is valid only because another active human
+        # owner remains; the database guard must not block legitimate rotation.
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:backup-owner', 'human', 'Backup owner',
+                       'active', '2026-12-31T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:backup-owner', ?, 'principal:backup-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
         connection.execute(
             "UPDATE principals SET status = 'suspended' WHERE id = ?",
             (OWNER_PRINCIPAL_ID,),
@@ -391,7 +408,7 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         for snapshot in snapshots
     )
     # Migration 7 adds workspace-leading memory query indexes.
-    assert versions == 7
+    assert versions == 8
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):

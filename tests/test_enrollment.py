@@ -248,7 +248,7 @@ def test_full_application_applies_versioned_enrollment_migration(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-    assert version == (7, "workspace_query_indexes")
+    assert version == (8, "active_human_owner_guard")
     assert {"principal_handles", "workspace_invitations"} <= tables
 
 
@@ -803,7 +803,7 @@ def test_enrollment_store_bootstraps_schema_migrations_on_empty_database(tmp_pat
             "SELECT COUNT(*) FROM workspace_capability_grants"
         ).fetchone()[0] == 0
 
-    assert [row[0] for row in versions] == [1, 2, 4, 6, 7]
+    assert [row[0] for row in versions] == [1, 2, 4, 6, 7, 8]
 
 
 @pytest.mark.parametrize(
