@@ -1,10 +1,11 @@
 """Restart and concurrency tests for the durable fake receiver fixture."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import hashlib
 import json
 import sqlite3
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -14,8 +15,6 @@ from research_prototypes.outbox_fake_receiver import (
     ReceiverIntegrityError,
     SQLiteFakeReceiver,
 )
-
-
 
 def test_failed_receiver_insert_rolls_back_and_allows_safe_retry(
     tmp_path: Path,
@@ -56,8 +55,6 @@ def test_failed_receiver_insert_rolls_back_and_allows_safe_retry(
         assert not retry.replayed
         assert receiver.effect_count() == 1
 
-
-
 def test_lost_ack_restart_and_same_key_retry_produce_one_effect(
     tmp_path: Path,
 ) -> None:
@@ -81,8 +78,6 @@ def test_lost_ack_restart_and_same_key_retry_produce_one_effect(
         assert retry.effect_id == first.effect_id
         assert restarted.effect_count() == 1
 
-
-
 def test_same_key_with_changed_request_is_rejected_after_restart(
     tmp_path: Path,
 ) -> None:
@@ -102,8 +97,6 @@ def test_same_key_with_changed_request_is_rejected_after_restart(
                 request={"amount": 18, "currency": "USD"},
             )
         assert restarted.effect_count() == 1
-
-
 
 @pytest.mark.parametrize(
     ("column", "corrupt_value"),
@@ -143,7 +136,6 @@ def test_same_key_retry_rejects_corrupted_persisted_result(
         assert not receiver._connection.in_transaction
         assert receiver.effect_count() == 1
 
-
 def test_same_key_in_different_scopes_isolated(tmp_path: Path) -> None:
     with SQLiteFakeReceiver(tmp_path / "scopes.sqlite") as receiver:
         first = receiver.apply(
@@ -154,7 +146,6 @@ def test_same_key_in_different_scopes_isolated(tmp_path: Path) -> None:
         )
         assert first.effect_id != second.effect_id
         assert receiver.effect_count() == 2
-
 
 def test_effect_id_encoding_is_unambiguous_for_backslash_zero_sequences(
     tmp_path: Path,
@@ -170,8 +161,6 @@ def test_effect_id_encoding_is_unambiguous_for_backslash_zero_sequences(
         )
 
     assert first.effect_id != second.effect_id
-
-
 
 def test_concurrent_duplicate_requests_commit_one_effect(tmp_path: Path) -> None:
     database = tmp_path / "receiver-race.sqlite"
@@ -191,7 +180,6 @@ def test_concurrent_duplicate_requests_commit_one_effect(tmp_path: Path) -> None
     with SQLiteFakeReceiver(database) as receiver:
         assert receiver.effect_count() == 1
 
-
 @pytest.mark.parametrize(
     "request_value",
     [
@@ -202,7 +190,6 @@ def test_concurrent_duplicate_requests_commit_one_effect(tmp_path: Path) -> None
         {"unsupported": object()},
     ],
 )
-
 
 def test_noncanonical_json_requests_are_rejected_before_write(
     tmp_path: Path, request_value: dict[object, object]
@@ -216,10 +203,7 @@ def test_noncanonical_json_requests_are_rejected_before_write(
             )
         assert receiver.effect_count() == 0
 
-
-
 @pytest.mark.parametrize("container_kind", ["list", "dict"])
-
 
 def test_circular_json_containers_are_rejected_before_write(
     tmp_path: Path, container_kind: str
@@ -243,13 +227,10 @@ def test_circular_json_containers_are_rejected_before_write(
             )
         assert receiver.effect_count() == 0
 
-
-
 def test_receiver_reports_wal_full_profile(tmp_path: Path) -> None:
     with SQLiteFakeReceiver(tmp_path / "profile.sqlite") as receiver:
         assert receiver._connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         assert receiver._connection.execute("PRAGMA synchronous").fetchone()[0] == 2
-
 
 @pytest.mark.parametrize(
     ("scope", "idempotency_key"),
@@ -270,7 +251,6 @@ def test_receiver_reports_wal_full_profile(tmp_path: Path) -> None:
     ],
 )
 
-
 def test_identity_must_be_non_empty_ascii_text_before_write(
     tmp_path: Path, scope: object, idempotency_key: object
 ) -> None:
@@ -282,8 +262,6 @@ def test_identity_must_be_non_empty_ascii_text_before_write(
                 request={"amount": 1},
             )
         assert receiver.effect_count() == 0
-
-
 
 def test_process_exit_after_receiver_commit_replays_original_effect(
     tmp_path: Path,
@@ -322,8 +300,6 @@ with SQLiteFakeReceiver(sys.argv[1]) as receiver:
         )
         assert replay.replayed
         assert restarted.effect_count() == 1
-
-
 
 def test_independent_processes_converge_on_one_receiver_effect(
     tmp_path: Path,
@@ -364,8 +340,6 @@ print(result.effect_id)
     assert len(effect_ids) == 1
     with SQLiteFakeReceiver(database) as receiver:
         assert receiver.effect_count() == 1
-
-
 
 def test_wal_backup_during_concurrent_receiver_writes_is_restorable(
     tmp_path: Path,
@@ -442,8 +416,6 @@ def test_wal_backup_during_concurrent_receiver_writes_is_restorable(
     with SQLiteFakeReceiver(source) as live:
         assert live.effect_count() == total
 
-
-
 def test_expired_receiver_deduplication_retention_allows_duplicate_effect(
     tmp_path: Path,
 ) -> None:
@@ -508,7 +480,6 @@ def test_expired_receiver_deduplication_retention_allows_duplicate_effect(
             "SELECT COUNT(*) FROM business_effects"
         ).fetchone()[0] == 2
 
-
 def test_concurrent_same_key_with_different_requests_fails_closed(
     tmp_path: Path,
 ) -> None:
@@ -535,7 +506,6 @@ def test_concurrent_same_key_with_different_requests_fails_closed(
     conflicts = [state for state, _ in outcomes if state == "conflict"]
     assert len(accepted) == 1
     assert len(conflicts) == attempts - 1
-
 
 def test_process_exit_before_receiver_commit_discards_uncommitted_effect(
     tmp_path: Path,
