@@ -215,7 +215,9 @@ def test_curator_rechecks_membership_inside_proposal_commit_transaction(
         ).fetchone()
     assert membership == ("suspended",)
     assert proposals_after == proposals_before
-    run = runtime.store.list_runs()[0]
+    run = runtime.store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=editor_principal_id
+    )[0]
     assert run["status"] == "failed"
     assert run["error_code"] == "PermissionError"
 
