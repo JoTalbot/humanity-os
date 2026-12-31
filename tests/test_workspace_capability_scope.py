@@ -4,7 +4,7 @@ import pytest
 
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
-from humanity_os.workspaces import WorkspaceAuthorizer
+from humanity_os.workspaces import WorkspaceAccessDenied, WorkspaceAuthorizer
 
 
 def test_reviewer_capability_grants_cannot_cross_workspace_boundaries(tmp_path):
@@ -53,7 +53,7 @@ def test_reviewer_capability_grants_cannot_cross_workspace_boundaries(tmp_path):
         )
 
     authorizer = WorkspaceAuthorizer(database)
-    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+    with pytest.raises(WorkspaceAccessDenied, match="active human workspace owner or admin"):
         authorizer.grant_reviewer_capability(
             OWNER_WORKSPACE_ID,
             "principal:isolated-reviewer",
