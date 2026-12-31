@@ -124,6 +124,7 @@ def test_release_jobs_use_least_privilege_for_attestation_and_publication() -> N
         "contents": "read",
         "id-token": "write",
         "attestations": "write",
+        "issues": "read",
     }
     assert publish.get("permissions") == {
         "actions": "read",

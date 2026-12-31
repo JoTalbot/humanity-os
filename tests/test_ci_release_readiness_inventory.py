@@ -67,6 +67,7 @@ def test_release_readiness_documents_exact_release_job_permissions() -> None:
         "contents": "read",
         "id-token": "write",
         "attestations": "write",
+        "issues": "read",
     }
     assert publish.get("permissions") == {
         "actions": "read",
@@ -76,7 +77,7 @@ def test_release_readiness_documents_exact_release_job_permissions() -> None:
 
     documentation = RELEASE_READINESS.read_text(encoding="utf-8")
     assert (
-        "`contents: read`, `id-token: write`, and `attestations: write`"
+        "`contents: read`, `id-token: write`, `attestations: write`, and `issues: read`"
         in documentation
     )
     assert (

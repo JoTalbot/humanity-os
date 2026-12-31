@@ -156,6 +156,7 @@ def test_release_permissions_are_scoped_to_the_required_jobs() -> None:
             "contents": "read",
             "id-token": "write",
             "attestations": "write",
+            "issues": "read",
         },
         scope="release validation job",
     )
@@ -199,6 +200,7 @@ def test_permission_guards_reject_unneeded_write_scopes() -> None:
                 "contents": "read",
                 "id-token": "write",
                 "attestations": "write",
+                "issues": "read",
             },
             scope="release validation job",
         )
