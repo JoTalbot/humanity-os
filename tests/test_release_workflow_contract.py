@@ -86,10 +86,10 @@ def test_publication_verifies_provenance_and_checksums_before_release_creation()
     assert "hashlib.sha256" in publication_script
     assert "gh release create" in publication_script
     assert '--target "$GITHUB_SHA"' in publication_script
-    assert "--verify-tag" not in publication_script, (
-        "manual dispatch validates the current main commit and must be able to create "
-        "its version tag during publication"
-    )
+    assert 'RELEASE_EVENT: ${{ github.event_name }}' in workflow["jobs"]["publish"].get("env", {}).__str__() or "RELEASE_EVENT" in publication_script
+    assert 'if [ "$RELEASE_EVENT" = "push" ]; then' in publication_script
+    assert '--repo "$GITHUB_REPOSITORY" --verify-tag' in publication_script
+    assert publication_script.count('gh release create "$RELEASE_TAG"') == 2
 
 
 def test_manual_release_is_restricted_to_current_main_and_tagged_source_is_ancestral() -> None:
