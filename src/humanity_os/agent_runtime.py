@@ -225,6 +225,45 @@ class AgentRuntimeStore:
             raise ValueError("Agent run timestamps must include a timezone")
         return result.astimezone(UTC)
 
+    def require_active_membership(
+        self, workspace_id: str | None, principal_id: str | None
+    ) -> None:
+        """Require a real active human membership before an agent run starts.
+
+        This check belongs at the service boundary as well as in HTTP
+        middleware: internal callers must not be able to spoof a principal ID
+        or select a workspace in which that principal is not an active member.
+        """
+        if not isinstance(workspace_id, str) or not workspace_id:
+            raise PermissionError(
+                "Agent invocation requires an active workspace membership"
+            )
+        if not isinstance(principal_id, str) or not principal_id:
+            raise PermissionError(
+                "Agent invocation requires an authenticated human principal"
+            )
+        with self._connect() as connection:
+            tables = {
+                row["name"] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if not {"principals", "workspace_memberships"} <= tables:
+                raise PermissionError("Agent invocation requires workspace identity records")
+            membership = connection.execute(
+                """SELECT 1
+                   FROM principals AS principal
+                   JOIN workspace_memberships AS membership
+                     ON membership.principal_id = principal.id
+                   WHERE principal.id = ? AND principal.kind = 'human'
+                     AND principal.status = 'active'
+                     AND membership.workspace_id = ?
+                     AND membership.status = 'active'""",
+                (principal_id, workspace_id),
+            ).fetchone()
+        if membership is None:
+            raise PermissionError("Agent invocation requires an active workspace membership")
+
     @staticmethod
     def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
         """Reject damaged workspace identity history while preserving true legacy DBs."""
@@ -727,6 +766,9 @@ class AgentRuntime:
             raise PermissionError("Tool is not granted to this agent profile")
         if not isinstance(arguments, dict):
             raise TypeError("Tool arguments must be an object")
+        # The HTTP route checks session and workspace selection, but internal
+        # service/tool callers must independently prove the same membership.
+        self.store.require_active_membership(workspace_id, principal_id)
         input_bytes = json.dumps(
             arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
