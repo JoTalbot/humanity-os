@@ -2,7 +2,6 @@
 
 import sqlite3
 
-from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_WORKSPACE_ID, run_schema_migrations
 
@@ -57,6 +56,8 @@ def _snapshot_without_workspace_id(connection):
 def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
     tmp_path,
 ):
+    from humanity_os.app import create_app
+
     database = tmp_path / "populated-pre-workspace.sqlite3"
     app = create_app(str(database))
 
