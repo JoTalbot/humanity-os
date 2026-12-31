@@ -45,8 +45,8 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
         connection.execute(
             """INSERT INTO principals(
                    id, kind, display_name, status, created_at
-               ) VALUES (?, 'human', 'active', 'active', '2026-12-29T00:00:00+00:00')""",
-            (principal_id,),
+               ) VALUES (?, 'human', ?, 'active', '2026-12-29T00:00:00+00:00')""",
+            (principal_id, principal_id),
         )
         if role != "non_member":
             membership_role = "editor" if role == "suspended_principal" else role
