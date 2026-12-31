@@ -4,6 +4,7 @@ import asyncio
 import sqlite3
 
 import pytest
+from fastapi.testclient import TestClient
 
 from humanity_os.answering import NoSourceContext
 from humanity_os.app import create_app
@@ -227,3 +228,108 @@ def test_citation_validation_rejects_a_valid_manifest_from_another_workspace(tmp
     assert author_result.status == "verified"
     assert admin_result.status == "unverified"
     assert admin_result.checks[0].reason == "source_mismatch"
+
+
+
+def test_http_citation_validation_does_not_resolve_foreign_workspace_manifest(
+    tmp_path,
+):
+    from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
+    from humanity_os.citation_verification import CitationValidationRequest
+
+    database = tmp_path / "citation-http-tenant-oracle.sqlite3"
+    app = create_app(str(database))
+    documents = app.state.document_store
+    foreign_workspace = "workspace:citation-http-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'citation-http-foreign', 'Citation HTTP Foreign',
+                         'shared', 'workspace', ?, '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:citation-http-foreign', ?, ?, 'owner',
+                         'active', '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    document = documents.create(
+        "foreign-http-citation.txt",
+        "Vermilion citation marker belongs to the foreign workspace only.",
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    packet = AnswerContextBuilder(documents).build(
+        AnswerContextRequest(query="vermilion citation marker"),
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert len(packet.sources) == 1
+    assert packet.sources[0].document_id == document["id"]
+
+    source = packet.sources[0]
+    request = CitationValidationRequest(
+        answer=f"Foreign evidence [{source.citation_id}]",
+        manifest_sha256=packet.manifest_sha256,
+        sources=[source],
+    )
+    client = TestClient(app, client=("127.0.0.1", 50931))
+    session_token, csrf_token = app.state.auth_store.create_session(
+        OWNER_PRINCIPAL_ID
+    )
+    client.cookies.set("humanity_session", session_token)
+
+    valid_workspace = client.post(
+        "/v1/answers/validate",
+        json=request.model_dump(mode="json"),
+        headers={
+            "X-Humanity-Workspace": foreign_workspace,
+            "X-CSRF-Token": csrf_token,
+        },
+    )
+    assert valid_workspace.status_code == 200, valid_workspace.text
+    assert valid_workspace.json()["status"] == "verified"
+
+    # Replaying the same valid citation ID and manifest from the owner's
+    # other workspace must not disclose the foreign document or verify it.
+    foreign_replay = client.post(
+        "/v1/answers/validate",
+        json=request.model_dump(mode="json"),
+        headers={
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            "X-CSRF-Token": csrf_token,
+        },
+    )
+    assert foreign_replay.status_code == 200, foreign_replay.text
+    payload = foreign_replay.json()
+    assert payload["status"] == "unverified"
+    assert payload["checks"][0]["reason"] == "source_mismatch"
+    assert payload["checks"][0]["citation_id"] == source.citation_id
+    assert set(payload["checks"][0]) == {"citation_id", "status", "reason"}
+    assert document["id"] not in str(payload)
+    assert "foreign-http-citation.txt" not in str(payload)
+    assert "Vermilion citation marker" not in str(payload)
+    assert source.document_hash not in str(payload)
+    assert source.chunk_id not in str(payload)
+    # An unknown workspace selector must fail before citation lookup and
+    # must not turn the validation endpoint into a workspace-existence oracle.
+    unknown_workspace = client.post(
+        "/v1/answers/validate",
+        json=request.model_dump(mode="json"),
+        headers={
+            "X-Humanity-Workspace": "workspace:citation-http-unknown",
+            "X-CSRF-Token": csrf_token,
+        },
+    )
+    assert unknown_workspace.status_code == 403, unknown_workspace.text
+    assert document["id"] not in unknown_workspace.text
+    assert "foreign-http-citation.txt" not in unknown_workspace.text
+    assert "Vermilion citation marker" not in unknown_workspace.text
+    assert source.document_hash not in unknown_workspace.text
+    assert source.chunk_id not in unknown_workspace.text
+
