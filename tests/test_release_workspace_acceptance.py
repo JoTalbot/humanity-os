@@ -154,3 +154,31 @@ def test_03_release_fails_closed_for_invalid_repository_identity(
 
     with pytest.raises(SystemExit, match="GITHUB_REPOSITORY"):
         require_workspace_acceptance("v0.3.0", run=unexpected_lookup)
+
+
+def test_03_release_fails_closed_when_gh_executable_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GITHUB_REPOSITORY", "JoTalbot/humanity-os")
+
+    def missing_executable(
+        *args: object, **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        raise FileNotFoundError("gh")
+
+    with pytest.raises(SystemExit, match="unable to verify Issue #3096"):
+        require_workspace_acceptance("v0.3.4", run=missing_executable)
+
+
+def test_03_release_rejects_open_issue_even_with_completed_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GITHUB_REPOSITORY", "JoTalbot/humanity-os")
+
+    def open_issue(
+        *args: object, **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        return _result("open\\tcompleted\\n")
+
+    with pytest.raises(SystemExit, match="closed as completed"):
+        require_workspace_acceptance("v0.3.5", run=open_issue)
