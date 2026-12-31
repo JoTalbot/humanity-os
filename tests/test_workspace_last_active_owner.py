@@ -165,7 +165,7 @@ def test_concurrent_enrollment_owner_self_suspension_preserves_one_active_owner(
         ("owner", "revoked"),
     ),
 )
-def test_http_owner_cannot_remove_or_disable_last_active_owner(
+def test_http_owner_cannot_demote_suspend_or_revoke_last_active_owner(
     tmp_path, role, status
 ):
     from fastapi.testclient import TestClient
