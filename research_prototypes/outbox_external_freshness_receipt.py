@@ -23,6 +23,7 @@ class ReceiptVerificationError(ValueError):
 
 _HEX_256 = re.compile(r"^[0-9a-f]{64}$")
 _MAX_SAFE_INTEGER = 2**53 - 1
+_MAX_TEXT_LENGTH = 128
 _REQUIRED_TEXT = (
     "root_id", "authority_id", "scope_digest", "request_id",
     "request_digest", "signing_key_id", "result_code",
@@ -68,8 +69,8 @@ class FreshnessReceipt:
         """Canonical bytes for the explicitly constrained receipt data model."""
         return json.dumps(
             self.signed_payload(), sort_keys=True, separators=(",", ":"),
-            ensure_ascii=False, allow_nan=False,
-        ).encode("utf-8")
+            ensure_ascii=True, allow_nan=False,
+        ).encode("ascii")
 
 
 @dataclass(frozen=True)
@@ -87,9 +88,13 @@ class ExpectedReceiptBinding:
     signing_key_id: str
 
 
-def _validate_text(value: object, field: str) -> None:
-    if not isinstance(value, str) or not value or not value.isascii():
-        raise ReceiptVerificationError(f"expected_{field}_invalid")
+def _validate_text(value: object, field: str, *, prefix: str = "expected") -> None:
+    if (
+        not isinstance(value, str)
+        or not 1 <= len(value) <= _MAX_TEXT_LENGTH
+        or any(ord(char) < 0x21 or ord(char) > 0x7E for char in value)
+    ):
+        raise ReceiptVerificationError(f"{prefix}_{field}_invalid")
 
 
 def _validate_digest(value: object, field: str) -> None:
@@ -129,9 +134,7 @@ def _validate_receipt(receipt: FreshnessReceipt) -> None:
     if type(receipt.protocol_version) is not int or receipt.protocol_version != 1:
         raise ReceiptVerificationError("receipt_protocol_version_unsupported")
     for name in _REQUIRED_TEXT:
-        value = getattr(receipt, name)
-        if not isinstance(value, str) or not value or not value.isascii():
-            raise ReceiptVerificationError(f"receipt_{name}_invalid")
+        _validate_text(getattr(receipt, name), name, prefix="receipt")
     for name in ("scope_digest", "request_digest"):
         if not _HEX_256.fullmatch(getattr(receipt, name)):
             raise ReceiptVerificationError(f"receipt_{name}_invalid")
@@ -160,6 +163,8 @@ def _validate_receipt(receipt: FreshnessReceipt) -> None:
     # allocation on attacker-controlled oversized input.
     if len(receipt.signature) != 88:
         raise ReceiptVerificationError("receipt_signature_length_invalid")
+    if not receipt.signature.isascii():
+        raise ReceiptVerificationError("receipt_signature_encoding_invalid")
     try:
         decoded = base64.b64decode(receipt.signature, validate=True)
     except (ValueError, binascii.Error) as exc:
