@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
+from humanity_os.agent_runtime import AgentRunLeaseLost
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID
 
