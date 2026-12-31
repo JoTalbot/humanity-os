@@ -98,10 +98,32 @@ def test_03_release_fails_closed_when_github_api_fails(
         require_workspace_acceptance("v0.3.0", run=api_failure)
 
 
-def test_03_release_fails_closed_without_repository_identity(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    "repository",
+    [
+        None,
+        "",
+        "owner",
+        "/repo",
+        "owner/",
+        "owner/repo/extra",
+        " owner/repo",
+        "owner/repo ",
+        "owner name/repo",
+    ],
+)
+def test_03_release_fails_closed_for_invalid_repository_identity(
+    monkeypatch: pytest.MonkeyPatch, repository: str | None
 ) -> None:
-    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    if repository is None:
+        monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    else:
+        monkeypatch.setenv("GITHUB_REPOSITORY", repository)
+
+    def unexpected_lookup(
+        *args: object, **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        pytest.fail("invalid repository identity must not reach the GitHub API")
 
     with pytest.raises(SystemExit, match="GITHUB_REPOSITORY"):
-        require_workspace_acceptance("v0.3.0")
+        require_workspace_acceptance("v0.3.0", run=unexpected_lookup)
