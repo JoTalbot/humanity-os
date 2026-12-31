@@ -97,8 +97,8 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
     )
 
 
-def test_active_owner_reaches_registered_v1_route_probe(tmp_path):
-    """The temporary non-owner gate must not deny the active workspace owner."""
+def test_active_owner_remains_blocked_while_collaborative_data_gate_is_closed(tmp_path):
+    """An active owner must not bypass the global collaborative-data release gate."""
     database = tmp_path / "route-role-matrix-owner-active.sqlite3"
     app = create_app(str(database))
     with sqlite3.connect(database) as connection:
@@ -136,14 +136,18 @@ def test_active_owner_reaches_registered_v1_route_probe(tmp_path):
         methods=["GET", "POST"],
     )
 
+    expected_detail = (
+        "Collaborative data access is not enabled until all resource "
+        "stores enforce workspace and personal-private author scope"
+    )
     read = client.get("/v1/__active_owner_gate_probe")
-    assert read.status_code == 200, read.text
-    assert read.json() == {"role": "owner"}
+    assert read.status_code == 403, read.text
+    assert read.json() == {"detail": expected_detail}
 
     write = client.post(
         "/v1/__active_owner_gate_probe",
         headers={"X-CSRF-Token": csrf},
     )
-    assert write.status_code == 200, write.text
-    assert write.json() == {"role": "owner"}
-    assert handler_calls == ["called", "called"]
+    assert write.status_code == 403, write.text
+    assert write.json() == {"detail": expected_detail}
+    assert handler_calls == []
