@@ -200,6 +200,7 @@ def test_permission_guards_reject_unneeded_write_scopes() -> None:
                 "contents": "read",
                 "id-token": "write",
                 "attestations": "write",
+                "issues": "read",
             },
             scope="release validation job",
         )
