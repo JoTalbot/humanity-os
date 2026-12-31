@@ -64,6 +64,12 @@ jobs:
               raise SystemExit(f"Release tag must be v{version}.")
           PY
           git fetch origin main
+          git fetch --force --tags origin
+          python ops/release/validate_version.py "$RELEASE_TAG"
+          if GH_TOKEN="${{ github.token }}" gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release blocked: $RELEASE_TAG already has a published GitHub Release."
+            exit 1
+          fi
           if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then
             test "$RELEASE_REF" = "refs/heads/main"
             test "$GITHUB_SHA" = "$(git rev-parse origin/main)"
