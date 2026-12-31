@@ -1,5 +1,7 @@
 # Outbox external freshness root — wire contract and dispatch boundary
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 Status: research specification; no provider or production adapter selected.
 
 This document turns the promotion protocol into a minimum client/root contract. It deliberately separates freshness authorization from delivery semantics: a root receipt can prove that an attempt was authorized, but cannot prove that a remote provider applied the effect exactly once.
