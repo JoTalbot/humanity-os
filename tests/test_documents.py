@@ -1485,7 +1485,7 @@ def test_http_original_source_url_is_scoped_to_selected_workspace(tmp_path):
                        resource_type, resource_id, workspace_id, actor_kind, actor_id,
                        visibility, created_at
                    ) VALUES (
-                       'document_sources', ?, ?, 'human', ?, 'shared',
+                       'document_sources', ?, ?, 'human', ?, 'workspace',
                        '2026-12-31T00:00:00+00:00'
                    )""",
                 (document["id"], workspace_id, OWNER_PRINCIPAL_ID),
