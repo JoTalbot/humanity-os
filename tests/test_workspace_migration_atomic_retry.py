@@ -449,3 +449,56 @@ def test_owner_bootstrap_migration_rolls_back_identity_rows_and_retries(
         assert connection.execute(
             "SELECT COUNT(*) FROM auth_sessions"
         ).fetchone()[0] == 0
+
+
+
+def test_fresh_workspace_migration_installs_scope_guards_on_every_domain_table(tmp_path):
+    database = tmp_path / "fresh-workspace-scope-contract.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        expected_tables = set(schema_module._RESOURCE_AUTHORSHIP_TABLES)
+        migrated_tables = {
+            row["name"]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        assert expected_tables <= migrated_tables
+
+        for table in sorted(expected_tables):
+            columns = {
+                row["name"]: row
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            workspace_column = columns["workspace_id"]
+            assert workspace_column["notnull"] == 1, table
+            assert workspace_column["dflt_value"] == "'workspace:local-owner'", table
+
+            for suffix in ("insert", "update"):
+                trigger_name = f"validate_{table}_workspace_{suffix}"
+                assert connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+                    (trigger_name,),
+                ).fetchone() is not None, trigger_name
+
+            immutable_trigger = f"immutable_{table}_workspace_id"
+            assert connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+                (immutable_trigger,),
+            ).fetchone() is not None, immutable_trigger
+
+        # The database boundary must reject an unknown tenant even when callers
+        # bypass HTTP authorization middleware.
+        with pytest.raises(sqlite3.IntegrityError, match="unknown workspace_id"):
+            connection.execute(
+                """INSERT INTO reasoning_runs(id, created_at, payload, workspace_id)
+                   VALUES (
+                       'scope-guard-probe', '2026-12-31T00:00:00+00:00',
+                       '{}', 'workspace:does-not-exist'
+                   )"""
+            )
+        assert connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs WHERE id = 'scope-guard-probe'"
+        ).fetchone()[0] == 0
