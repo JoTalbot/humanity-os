@@ -1595,3 +1595,62 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
 def _table_rows(database, table):
     with sqlite3.connect(database) as connection:
         return connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+
+
+@pytest.mark.parametrize(
+    "tool_name",
+    [
+        "workspace.invite",
+        "workspace.membership.grant",
+        "workspace.role.change",
+        "workspace.capability.grant",
+        "workspace.switch",
+        "memory.approve",
+    ],
+)
+def test_agent_dispatcher_rejects_admin_tools_even_if_profile_allowlist_is_misconfigured(
+    tmp_path, monkeypatch, tool_name
+):
+    """The dispatch implementation is a second boundary, not just the profile list."""
+    from humanity_os.agent_runtime import AGENT_PROFILES
+
+    database = tmp_path / "workspace.sqlite3"
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+
+    protected_tables = (
+        "workspace_memberships",
+        "workspace_invitations",
+        "workspace_capability_grants",
+        "auth_audit_events",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+    )
+
+    def protected_state():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(
+                    f"SELECT * FROM {table} ORDER BY rowid"
+                ).fetchall()
+                for table in protected_tables
+            }
+
+    before = protected_state()
+    # Simulate a future profile/configuration regression. The dispatcher must
+    # still refuse the operation because no administrative handler is registered.
+    monkeypatch.setitem(
+        AGENT_PROFILES["researcher"],
+        "tools",
+        [*AGENT_PROFILES["researcher"]["tools"], tool_name],
+    )
+
+    with pytest.raises(PermissionError, match="not registered"):
+        runtime.invoke("researcher", tool_name, {})
+
+    assert protected_state() == before
+    runs = runtime.store.list_runs()
+    assert len(runs) == 1
+    assert runs[0]["status"] == "failed"
+    assert runs[0]["error_code"] == "PermissionError"
