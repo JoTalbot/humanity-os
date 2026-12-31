@@ -1560,7 +1560,7 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
         connection.execute(
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
-               ) VALUES ('membership:foreign-agent', ?, ?, 'owner', ?, ?)""",
+               ) VALUES ('membership:foreign-agent', ?, ?, 'editor', ?, ?)""",
             (foreign_workspace, foreign_principal, membership_status, now),
         )
 
