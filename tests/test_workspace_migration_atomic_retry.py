@@ -177,6 +177,7 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
         connection.row_factory = sqlite3.Row
         assert schema_module.run_schema_migrations(connection) == 7
         assert schema_module.run_schema_migrations(connection) == 7
+        connection.row_factory = None
         assert _domain_table_snapshot(connection) == domain_before
         assert connection.execute(
             "SELECT workspace_id FROM knowledge WHERE id = ?", (legacy_record.id,)
