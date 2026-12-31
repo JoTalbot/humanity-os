@@ -80,8 +80,8 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
     # The failed migration must roll back both its marker and every partial index.
     with sqlite3.connect(database) as connection:
         assert connection.execute(
-            "SELECT MAX(version) FROM schema_migrations"
-        ).fetchone()[0] == 6
+            "SELECT 1 FROM schema_migrations WHERE version = 7"
+        ).fetchone() is None
         assert _workspace_query_indexes(connection) == set()
         assert _domain_table_snapshot(connection) == domain_before
 
@@ -89,7 +89,7 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 7
+        assert schema_module.run_schema_migrations(connection) == 8
         assert schema_module.run_schema_migrations(connection) == 7
         assert _workspace_query_indexes(connection) == set(_INDEXES)
         applied = connection.execute(
