@@ -9,6 +9,9 @@ import sys
 from collections.abc import Callable, Sequence
 
 
+_ISSUE_LOOKUP_TIMEOUT_SECONDS = 30
+
+
 def require_workspace_acceptance(
     release_tag: str,
     *,
@@ -44,8 +47,9 @@ def require_workspace_acceptance(
             check=True,
             capture_output=True,
             text=True,
+            timeout=_ISSUE_LOOKUP_TIMEOUT_SECONDS,
         )
-    except (OSError, subprocess.CalledProcessError) as error:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         raise SystemExit(
             "Release blocked: unable to verify Issue #3096 acceptance."
         ) from error
