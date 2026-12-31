@@ -771,6 +771,9 @@ async function loadInvitations(){
 async function loadMembers(){
  const result=await api("/auth/members");
  const members=result.items||[];
+ const activeOwnerCount=members.filter(member=>
+  member.role==="owner"&&member.membership_status==="active"&&member.principal_status==="active"
+ ).length;
  const grantsByMember=new Map();
  await Promise.all(members.filter(member=>member.role==="reviewer"&&member.membership_status==="active").map(async member=>{
   try{const grants=await api("/auth/members/"+encodeURIComponent(member.principal_id)+"/capabilities");grantsByMember.set(member.principal_id,grants.items||[]);}
@@ -779,16 +782,25 @@ async function loadMembers(){
  renderList($("#members-list"),members,"No workspace members found.",member=>{
   const card=itemCard(member.display_name,member.principal_id,"Joined "+member.created_at+" · account "+member.principal_status);
   const controls=element("div","member-controls");
+  const isLastActiveOwner=activeOwnerCount===1&&member.role==="owner"&&member.membership_status==="active"&&member.principal_status==="active";
   const role=element("select","member-role");role.setAttribute("aria-label","Role for "+member.display_name);
-  for(const value of ["owner","admin","editor","reviewer","viewer"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;if(value==="owner"&&member.role!=="owner")option.disabled=true;role.append(option);}
+  for(const value of ["owner","admin","editor","reviewer","viewer"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;if(value==="owner"&&member.role!=="owner")option.disabled=true;if(isLastActiveOwner&&value!=="owner")option.disabled=true;role.append(option);}
   role.value=member.role;
   const status=element("select","member-status");status.setAttribute("aria-label","Membership status for "+member.display_name);
-  for(const value of ["active","suspended","revoked"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;status.append(option);}
+  for(const value of ["active","suspended","revoked"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;if(isLastActiveOwner&&value!=="active")option.disabled=true;status.append(option);}
   status.value=member.membership_status;
   const save=actionButton("Save access",async()=>{
+   if(isLastActiveOwner&&(role.value!=="owner"||status.value!=="active")){notify("This is the workspace's only active Owner. Add another active Owner before changing this access.",true);return;}
    try{await api("/auth/members/"+encodeURIComponent(member.principal_id),{method:"PATCH",body:JSON.stringify({role:role.value,status:status.value})});notify("Membership updated.");await loadMembers();}catch(error){notify(error.message,true);}
   });
   controls.append(role,status,save);card.append(controls);
+  if(isLastActiveOwner){
+   const guardHint=element("p","hint","This is the workspace's only active Owner. Add another active Owner before changing this role or membership status.");
+   guardHint.id="last-active-owner-guard";
+   role.setAttribute("aria-describedby",guardHint.id);
+   status.setAttribute("aria-describedby",guardHint.id);
+   card.append(guardHint);
+  }
   if(member.role==="reviewer"&&member.membership_status==="active"){
    const grantPanel=element("div","reviewer-capabilities");
    grantPanel.append(element("div","item-meta","Optional review permissions"));
