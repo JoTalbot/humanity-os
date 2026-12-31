@@ -8,7 +8,6 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 
-
 _ISSUE_LOOKUP_TIMEOUT_SECONDS = 30
 
 
