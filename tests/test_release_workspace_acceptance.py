@@ -178,7 +178,7 @@ def test_03_release_rejects_open_issue_even_with_completed_reason(
     def open_issue(
         *args: object, **kwargs: object
     ) -> subprocess.CompletedProcess[str]:
-        return _result("open\\tcompleted\\n")
+        return _result("open\tcompleted\n")
 
     with pytest.raises(SystemExit, match="closed as completed"):
         require_workspace_acceptance("v0.3.5", run=open_issue)
