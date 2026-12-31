@@ -95,3 +95,35 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
     assert handler_calls == [], (
         f"{role}/{status} reached the probe handler despite the fail-closed gate"
     )
+
+
+def test_active_owner_reaches_registered_v1_route_probe(tmp_path):
+    """The temporary non-owner gate must not deny the active workspace owner."""
+    database = tmp_path / "route-role-matrix-owner-active.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session("principal:owner")
+    client.cookies.set("humanity_session", token)
+    handler_calls = []
+
+    async def probe_handler(request):
+        handler_calls.append(request.method)
+        return {"role": request.state.workspace_role}
+
+    app.add_api_route(
+        "/v1/__active_owner_gate_probe",
+        probe_handler,
+        methods=["GET", "POST"],
+    )
+
+    read = client.get("/v1/__active_owner_gate_probe")
+    assert read.status_code == 200, read.text
+    assert read.json() == {"role": "owner"}
+
+    write = client.post(
+        "/v1/__active_owner_gate_probe",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert write.status_code == 200, write.text
+    assert write.json() == {"role": "owner"}
+    assert handler_calls == ["GET", "POST"]
