@@ -155,3 +155,49 @@ def test_concurrent_enrollment_owner_self_suspension_preserves_one_active_owner(
             (OWNER_WORKSPACE_ID,),
         ).fetchone()[0]
     assert active_owners == 1
+
+
+@pytest.mark.parametrize(
+    ("role", "status"),
+    (
+        ("admin", "active"),
+        ("owner", "suspended"),
+        ("owner", "revoked"),
+    ),
+)
+def test_http_owner_cannot_demote_suspend_or_revoke_last_active_owner(
+    tmp_path, role, status
+):
+    from fastapi.testclient import TestClient
+
+    database = tmp_path / "last-active-owner-http.sqlite3"
+    app = create_app(str(database))
+    app.state.auth_store.set_owner_password("owner password long enough")
+    client = TestClient(app, client=("127.0.0.1", 50600))
+    login = client.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert login.status_code == 200
+
+    response = client.patch(
+        f"/auth/members/{OWNER_PRINCIPAL_ID}",
+        json={"role": role, "status": status},
+        headers={"X-CSRF-Token": login.json()["csrf_token"]},
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "Workspace must retain at least one active owner"
+    }
+    with sqlite3.connect(database) as connection:
+        owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:local-owner'"""
+        ).fetchone()
+        audit_events = connection.execute(
+            """SELECT COUNT(*) FROM auth_audit_events
+               WHERE event_type = 'workspace_membership_updated'"""
+        ).fetchone()[0]
+
+    assert owner == ("owner", "active")
+    assert audit_events == 0
