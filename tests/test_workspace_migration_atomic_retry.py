@@ -493,8 +493,11 @@ def test_fresh_workspace_migration_installs_scope_guards_on_every_domain_table(t
         # even when a caller bypasses the HTTP authorization middleware.
         with pytest.raises(sqlite3.IntegrityError, match="unknown workspace_id"):
             connection.execute(
-                """INSERT INTO reasoning_runs(id, workspace_id)
-                   VALUES ('scope-guard-probe', 'workspace:does-not-exist')"""
+                """INSERT INTO reasoning_runs(id, created_at, payload, workspace_id)
+                   VALUES (
+                       'scope-guard-probe', '2026-12-31T00:00:00+00:00',
+                       '{}', 'workspace:does-not-exist'
+                   )"""
             )
         assert connection.execute(
             "SELECT COUNT(*) FROM reasoning_runs WHERE id = 'scope-guard-probe'"
