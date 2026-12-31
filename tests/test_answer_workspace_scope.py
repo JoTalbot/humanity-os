@@ -310,3 +310,17 @@ def test_http_citation_validation_does_not_resolve_foreign_workspace_manifest(
     assert "Vermilion citation marker" not in str(payload)
     assert source.document_hash not in str(payload)
     assert source.chunk_id not in str(payload)
+    # An unknown workspace selector must fail before citation lookup and
+    # must not turn the validation endpoint into a workspace-existence oracle.
+    unknown_workspace = client.post(
+        "/v1/answers/validate",
+        json=request.model_dump(mode="json"),
+        headers={"X-Humanity-Workspace": "workspace:citation-http-unknown"},
+    )
+    assert unknown_workspace.status_code == 403, unknown_workspace.text
+    assert document["id"] not in unknown_workspace.text
+    assert "foreign-http-citation.txt" not in unknown_workspace.text
+    assert "Vermilion citation marker" not in unknown_workspace.text
+    assert source.document_hash not in unknown_workspace.text
+    assert source.chunk_id not in unknown_workspace.text
+
