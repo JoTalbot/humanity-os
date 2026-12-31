@@ -1578,7 +1578,10 @@ def test_http_document_cursor_cannot_be_replayed_across_workspaces(tmp_path):
     session_token, _csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
 
-    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": _csrf_token,
+    }
     foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
     owner_first = client.get("/v1/documents", params={"limit": 1}, headers=owner_headers)
     assert owner_first.status_code == 200, owner_first.text
