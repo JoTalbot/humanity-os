@@ -213,8 +213,18 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
             (legacy_record.id, 2, "second migration-preservation revision"),
             (legacy_record.id, 3, "third migration-preservation revision"),
         ]
-        assert [row[3] for row in history_during_failure] == [
-            record.model_dump_json() for record in historical_records
+        failed_revision_payloads = [json.loads(row[3]) for row in history_during_failure]
+        assert [payload["snapshot"] for payload in failed_revision_payloads] == [
+            json.loads(record.model_dump_json()) for record in historical_records
+        ]
+        assert [
+            (payload["record_id"], payload["revision"])
+            for payload in failed_revision_payloads
+        ] == [(legacy_record.id, 1), (legacy_record.id, 2), (legacy_record.id, 3)]
+        assert [payload["change_reason"] for payload in failed_revision_payloads] == [
+            "record created",
+            "second migration-preservation revision",
+            "third migration-preservation revision",
         ]
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
