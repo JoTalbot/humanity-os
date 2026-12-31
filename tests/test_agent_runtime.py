@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -154,6 +154,26 @@ def test_curator_rechecks_membership_inside_proposal_commit_transaction(
     runtime = app.state.agent_runtime
     original_check = runtime.store.require_active_membership
 
+    editor_principal_id = "principal:proposal-race-editor"
+    with sqlite3.connect(database) as connection:
+        created_at = datetime.now(UTC).isoformat()
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Proposal race editor', 'active', ?)""",
+            (editor_principal_id, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:proposal-race-editor",
+                OWNER_WORKSPACE_ID,
+                editor_principal_id,
+                created_at,
+            ),
+        )
+
     def suspend_after_preflight(workspace_id, principal_id):
         original_check(workspace_id, principal_id)
         with sqlite3.connect(database) as connection:
@@ -180,6 +200,8 @@ def test_curator_rechecks_membership_inside_proposal_commit_transaction(
                 "content": "Membership was suspended after preflight.",
                 "rationale": "The commit boundary must revalidate authorization.",
             },
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=editor_principal_id,
         )
 
     with sqlite3.connect(database) as connection:
@@ -189,7 +211,7 @@ def test_curator_rechecks_membership_inside_proposal_commit_transaction(
         membership = connection.execute(
             """SELECT status FROM workspace_memberships
                WHERE workspace_id = ? AND principal_id = ?""",
-            ("workspace:local-owner", OWNER_PRINCIPAL_ID),
+            (OWNER_WORKSPACE_ID, editor_principal_id),
         ).fetchone()
     assert membership == ("suspended",)
     assert proposals_after == proposals_before
