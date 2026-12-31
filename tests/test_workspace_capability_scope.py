@@ -53,7 +53,9 @@ def test_reviewer_capability_grants_cannot_cross_workspace_boundaries(tmp_path):
         )
 
     authorizer = WorkspaceAuthorizer(database)
-    with pytest.raises(WorkspaceAccessDenied, match="active human workspace owner or admin"):
+    with pytest.raises(
+        WorkspaceAccessDenied, match="active human reviewer membership"
+    ):
         authorizer.grant_reviewer_capability(
             OWNER_WORKSPACE_ID,
             "principal:isolated-reviewer",
