@@ -286,4 +286,4 @@ jobs:
           assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)
           test "${#assets[@]}" -eq 3
           gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag
+            --repo "$GITHUB_REPOSITORY"
