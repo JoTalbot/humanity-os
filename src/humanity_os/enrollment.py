@@ -451,6 +451,7 @@ class EnrollmentStore:
                        WHERE membership.workspace_id = ?
                          AND membership.role = 'owner'
                          AND membership.status = 'active'
+                         AND principal.kind = 'human'
                          AND principal.status = 'active'""",
                     (workspace_id,),
                 ).fetchone()[0]
