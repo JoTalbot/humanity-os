@@ -310,3 +310,13 @@ def test_fresh_workspace_migration_bootstraps_owner_and_is_idempotent(tmp_path):
             "SELECT COUNT(*) FROM workspace_memberships WHERE workspace_id = ?",
             (schema_module.OWNER_WORKSPACE_ID,),
         ).fetchone()[0] == 1
+        assert connection.execute(
+            """SELECT COUNT(*) FROM workspaces
+               WHERE created_by_principal_id = ? AND kind = 'personal'""",
+            (schema_module.OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            """SELECT COUNT(*) FROM workspace_memberships
+               WHERE principal_id = ? AND role = 'owner' AND status = 'active'""",
+            (schema_module.OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0] == 1
