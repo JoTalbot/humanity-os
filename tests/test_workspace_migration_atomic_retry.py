@@ -215,10 +215,6 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
         assert [row[3] for row in history_during_failure] == [
             record.model_dump_json() for record in historical_records
         ]
-        assert connection.execute(
-            "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
-        ).fetchone()[0] == historical_records[-1].model_dump_json()
-
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
@@ -226,6 +222,17 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
         assert schema_module.run_schema_migrations(connection) == 7
         connection.row_factory = None
         assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute(
+            "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
+        ).fetchone()[0] == historical_records[-1].model_dump_json()
+        retried_history = connection.execute(
+            """SELECT payload FROM knowledge_revisions
+               WHERE record_id = ? ORDER BY revision""",
+            (legacy_record.id,),
+        ).fetchall()
+        assert [row[0] for row in retried_history] == [
+            record.model_dump_json() for record in historical_records
+        ]
         assert connection.execute(
             "SELECT workspace_id FROM knowledge WHERE id = ?", (legacy_record.id,)
         ).fetchone()[0] == schema_module.OWNER_WORKSPACE_ID
