@@ -2387,3 +2387,81 @@ def test_suspended_membership_denies_existing_session_on_every_v1_route_before_h
     assert handler_calls == [], (
         "suspended-membership denial must happen before every route handler"
     )
+
+
+def test_http_knowledge_revision_history_does_not_cross_workspace_boundary(tmp_path):
+    database = tmp_path / "knowledge-history-workspace-oracle.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    foreign_workspace = "workspace:history-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'history-foreign', 'History Foreign', 'shared',
+                         'workspace', ?, '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:history-foreign', ?, ?, 'owner',
+                         'active', '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Foreign revision history marker",
+        content="HISTORY-FOREIGN-PRIVATE-MARKER-ONE",
+        visibility="shared",
+    )
+    store.create(
+        record,
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    updated = store.update(
+        record.model_copy(update={"content": "HISTORY-FOREIGN-PRIVATE-MARKER-TWO"}),
+        change_reason="history isolation regression",
+        actor="owner",
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert updated is not None
+
+    client, _csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    valid_history = client.get(
+        f"/v1/knowledge/{record.id}/revisions",
+        headers={"X-Humanity-Workspace": foreign_workspace},
+    )
+    assert valid_history.status_code == 200, valid_history.text
+    valid_payload = valid_history.json()
+    assert [item["revision"] for item in valid_payload] == [2, 1]
+    assert "HISTORY-FOREIGN-PRIVATE-MARKER-TWO" in str(valid_payload)
+    assert "HISTORY-FOREIGN-PRIVATE-MARKER-ONE" in str(valid_payload)
+
+    # The same owner has a valid membership in both workspaces. A known
+    # foreign record ID must still be indistinguishable from a missing record
+    # when its revision history is requested under the other workspace.
+    foreign_replay = client.get(
+        f"/v1/knowledge/{record.id}/revisions",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert foreign_replay.status_code == 404
+    assert foreign_replay.json()["detail"] == (
+        "Knowledge record or revision history not found"
+    )
+    assert "HISTORY-FOREIGN-PRIVATE-MARKER" not in foreign_replay.text
+    assert "Foreign revision history marker" not in foreign_replay.text
+
+    unknown_workspace = client.get(
+        f"/v1/knowledge/{record.id}/revisions",
+        headers={"X-Humanity-Workspace": "workspace:history-unknown"},
+    )
+    assert unknown_workspace.status_code == 403
+    assert "HISTORY-FOREIGN-PRIVATE-MARKER" not in unknown_workspace.text
+    assert "Foreign revision history marker" not in unknown_workspace.text
