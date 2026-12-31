@@ -261,3 +261,52 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
             "SELECT workspace_id FROM knowledge_revisions WHERE record_id = ?",
             (legacy_record.id,),
         ).fetchone()[0] == schema_module.OWNER_WORKSPACE_ID
+
+
+
+def test_fresh_workspace_migration_bootstraps_owner_and_is_idempotent(tmp_path):
+    database = tmp_path / "fresh-workspace-bootstrap.sqlite3"
+
+    # First startup applies every migration to a genuinely empty SQLite file.
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        latest_version = schema_module._MIGRATIONS[-1][0]
+        assert schema_module.run_schema_migrations(connection) == latest_version
+
+        owner = connection.execute(
+            """SELECT p.status, w.kind, w.privacy_mode, m.role, m.status
+               FROM principals AS p
+               JOIN workspaces AS w ON w.created_by_principal_id = p.id
+               JOIN workspace_memberships AS m
+                 ON m.workspace_id = w.id AND m.principal_id = p.id
+               WHERE p.id = ? AND w.id = ?""",
+            (schema_module.OWNER_PRINCIPAL_ID, schema_module.OWNER_WORKSPACE_ID),
+        ).fetchone()
+        assert tuple(owner) == ("active", "personal", "private", "owner", "active")
+
+        applied = connection.execute(
+            "SELECT version, name FROM schema_migrations ORDER BY version"
+        ).fetchall()
+        assert [row["version"] for row in applied] == list(
+            range(1, latest_version + 1)
+        )
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        domain_before = _domain_table_snapshot(connection)
+
+        # A second startup must neither recreate identity rows nor mutate domain data.
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute(
+            "SELECT COUNT(*) FROM principals WHERE id = ?",
+            (schema_module.OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM workspaces WHERE id = ?",
+            (schema_module.OWNER_WORKSPACE_ID,),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM workspace_memberships WHERE workspace_id = ?",
+            (schema_module.OWNER_WORKSPACE_ID,),
+        ).fetchone()[0] == 1
