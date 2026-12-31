@@ -54,13 +54,24 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
         actor_id=OWNER_PRINCIPAL_ID,
     )
 
-    response = client.get(
+    owner_response = client.get(
         "/v1/workspace/export",
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
 
-    assert response.status_code == 200, response.text
-    assert owner_record.id in response.text
-    assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" in response.text
-    assert foreign_record.id not in response.text
-    assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" not in response.text
+    assert owner_response.status_code == 200, owner_response.text
+    assert owner_record.id in owner_response.text
+    assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" in owner_response.text
+    assert foreign_record.id not in owner_response.text
+    assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" not in owner_response.text
+
+    foreign_response = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": foreign_workspace_id},
+    )
+
+    assert foreign_response.status_code == 200, foreign_response.text
+    assert foreign_record.id in foreign_response.text
+    assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" in foreign_response.text
+    assert owner_record.id not in foreign_response.text
+    assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" not in foreign_response.text
