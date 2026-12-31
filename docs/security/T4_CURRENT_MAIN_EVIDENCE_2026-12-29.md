@@ -278,3 +278,13 @@ WCAG 2.2 AA remains a target, not manual conformance certification. This docs-on
 Issue #3096 remains OPEN / P1. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. The full role-by-route/resource-operation matrix, cross-tenant non-observability, all-route revocation/suspension, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, independent PR #40 review/integration, and exact-release-candidate validation remain outstanding.
 
 WCAG 2.2 AA remains a target, not manual conformance certification. No local tests, runtime probes, penetration tests, CI dispatch/reruns, or manual accessibility checks were performed for this documentation-only refresh. T4 remains in progress.
+
+
+## Current-main reconciliation — 2026-12-31 14:55 UTC (Agent 3 R1029)
+
+- Observed current `main` HEAD: `df138f7867901512408f722eaaef5e487fc87951`.
+- Agent 3 checkpoint branch was fast-forwarded to this exact SHA. A fresh compare reports `identical` (0 ahead / 0 behind); there is no branch-only application or test change.
+- Exact-SHA push workflow run #52984706029 for `df138f7867901512408f722eaaef5e487fc87951` was **IN_PROGRESS** when inspected. Do not describe this SHA as CI-green until that run completes successfully. The earlier SUCCESS on `3c9fcc38d3e8466478a27bfb370d7cd892cd5f99` does not transfer.
+- Issue #3096 remains OPEN / P1. The role-by-route/resource-operation matrix, cross-tenant non-observability, full revocation/suspension coverage, last-active-owner lifecycle, agent-authority boundaries, migration preservation/retry, and exact-release-candidate validation remain open.
+- Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. WCAG 2.2 AA remains a design target; manual verification/certification is not claimed.
+- This is a static Git/CI metadata checkpoint only. No runtime probes, penetration tests, local tests, manual accessibility checks, access expansion, release, or deployment were performed.
