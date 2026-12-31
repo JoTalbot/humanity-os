@@ -121,7 +121,9 @@ def test_knowledge_search_and_cursor_are_isolated_over_authenticated_http(tmp_pa
     )
     assert replayed_cursor.status_code == 400
     assert replayed_cursor.json()["detail"] == "Invalid pagination cursor"
-    assert all(
-        marker not in replayed_cursor.text
-        for marker in ("foreign-only-", "local-only-", *[item.id for item in local_records + foreign_records])
-    )
+    leaked_markers = [
+        "foreign-only-",
+        "local-only-",
+        *(item.id for item in local_records + foreign_records),
+    ]
+    assert all(marker not in replayed_cursor.text for marker in leaked_markers)
