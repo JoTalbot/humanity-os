@@ -2465,3 +2465,84 @@ def test_http_knowledge_revision_history_does_not_cross_workspace_boundary(tmp_p
     assert unknown_workspace.status_code == 403
     assert "HISTORY-FOREIGN-PRIVATE-MARKER" not in unknown_workspace.text
     assert "Foreign revision history marker" not in unknown_workspace.text
+
+
+
+def test_http_citation_manifest_cannot_be_replayed_across_workspaces(tmp_path):
+    database = tmp_path / "citation-http-workspace-oracle.sqlite3"
+    app = create_app(str(database))
+    foreign_workspace = "workspace:citation-http-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'citation-http-foreign', 'Citation HTTP Foreign', 'shared',
+                         'workspace', ?, '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:citation-http-foreign', ?, ?, 'owner',
+                         'active', '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    document = app.state.document_store.create(
+        "citation-private.txt",
+        "CITATION-HTTP-FOREIGN-PRIVATE-MARKER",
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+    workspace_headers = {"X-Humanity-Workspace": foreign_workspace}
+
+    context = client.post(
+        "/v1/answers/context",
+        json={"query": "CITATION-HTTP-FOREIGN-PRIVATE-MARKER"},
+        headers={**workspace_headers, "X-CSRF-Token": csrf},
+    )
+    assert context.status_code == 200, context.text
+    manifest = context.json()
+    assert manifest["sources"]
+    assert manifest["sources"][0]["document_id"] == document["id"]
+
+    payload = {
+        "answer": f"Evidence [{manifest['sources'][0]['citation_id']}].",
+        "manifest_sha256": manifest["manifest_sha256"],
+        "sources": manifest["sources"],
+    }
+    valid = client.post(
+        "/v1/answers/validate",
+        json=payload,
+        headers={**workspace_headers, "X-CSRF-Token": csrf},
+    )
+    assert valid.status_code == 200, valid.text
+    assert valid.json()["status"] == "verified"
+
+    # The same owner is a member of both workspaces. A citation manifest
+    # obtained from the foreign workspace must not validate in the owner
+    # workspace, even though the source IDs and manifest digest are known.
+    replay = client.post(
+        "/v1/answers/validate",
+        json=payload,
+        headers={
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            "X-CSRF-Token": csrf,
+        },
+    )
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["status"] == "unverified"
+    assert replay.json()["checks"][0]["reason"] == "source_mismatch"
+
+    unknown = client.post(
+        "/v1/answers/validate",
+        json=payload,
+        headers={
+            "X-Humanity-Workspace": "workspace:citation-http-unknown",
+            "X-CSRF-Token": csrf,
+        },
+    )
+    assert unknown.status_code == 403
+    assert "CITATION-HTTP-FOREIGN-PRIVATE-MARKER" not in unknown.text
