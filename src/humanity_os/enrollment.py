@@ -323,9 +323,16 @@ class EnrollmentStore:
         with self._connect() as connection:
             self._owner_required(connection, workspace_id, actor_id)
             target = connection.execute(
-                """SELECT 1 FROM workspace_memberships
-                   WHERE workspace_id = ? AND principal_id = ?
-                     AND role = 'reviewer' AND status = 'active'""",
+                """SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal
+                     ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = ?
+                     AND membership.principal_id = ?
+                     AND membership.role = 'reviewer'
+                     AND membership.status = 'active'
+                     AND principal.kind = 'human'
+                     AND principal.status = 'active'""",
                 (workspace_id, target_principal_id),
             ).fetchone()
             if target is None:
@@ -352,9 +359,16 @@ class EnrollmentStore:
             connection.execute("BEGIN IMMEDIATE")
             self._owner_required(connection, workspace_id, actor_id)
             target = connection.execute(
-                """SELECT 1 FROM workspace_memberships
-                   WHERE workspace_id = ? AND principal_id = ?
-                     AND role = 'reviewer' AND status = 'active'""",
+                """SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal
+                     ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = ?
+                     AND membership.principal_id = ?
+                     AND membership.role = 'reviewer'
+                     AND membership.status = 'active'
+                     AND principal.kind = 'human'
+                     AND principal.status = 'active'""",
                 (workspace_id, target_principal_id),
             ).fetchone()
             if target is None:
