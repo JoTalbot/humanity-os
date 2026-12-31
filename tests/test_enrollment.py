@@ -869,3 +869,77 @@ def test_http_membership_update_preserves_last_active_owner_when_other_owner_is_
         ).fetchone()[0]
     assert current == before
     assert active_owners == 1
+
+def test_concurrent_owner_downgrades_preserve_last_active_owner(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    database, enrollment = _stores(tmp_path)
+    second_owner = "principal:concurrent-owner"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Concurrent Owner', 'active',
+                       '2026-12-31T00:00:00+00:00')""",
+            (second_owner,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active',
+                         '2026-12-31T00:00:00+00:00')""",
+            ("membership:concurrent-owner", OWNER_WORKSPACE_ID, second_owner),
+        )
+
+    start = Barrier(2)
+
+    def downgrade(actor_id, target_id):
+        start.wait(timeout=5)
+        try:
+            return enrollment.update_membership(
+                OWNER_WORKSPACE_ID,
+                actor_id,
+                target_id,
+                role="viewer",
+                status="active",
+            )
+        except (PermissionError, EnrollmentError) as exc:
+            return exc
+
+    # Each owner attempts to demote the other at the same time. BEGIN
+    # IMMEDIATE must serialize these writes: after the first demotion commits,
+    # the second actor is no longer an owner and cannot remove the final one.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(
+            pool.map(
+                lambda pair: downgrade(*pair),
+                (
+                    (OWNER_PRINCIPAL_ID, second_owner),
+                    (second_owner, OWNER_PRINCIPAL_ID),
+                ),
+            )
+        )
+
+    assert sum(result is True for result in results) == 1
+    assert sum(isinstance(result, PermissionError) for result in results) == 1
+
+    with sqlite3.connect(database) as connection:
+        active_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal
+                 ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+        membership_updates = connection.execute(
+            """SELECT COUNT(*) FROM auth_audit_events
+               WHERE workspace_id = ? AND event_type = 'workspace_membership_updated'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+
+    assert active_owners == 1
+    assert membership_updates == 1
