@@ -101,6 +101,14 @@ def test_active_owner_reaches_registered_v1_route_probe(tmp_path):
     """The temporary non-owner gate must not deny the active workspace owner."""
     database = tmp_path / "route-role-matrix-owner-active.sqlite3"
     app = create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES ('principal:owner', 'human', 'Owner', 'active',
+                         '2026-12-31T00:00:00+00:00')"""
+        )
+
     client = TestClient(app, client=("127.0.0.1", 50000))
     token, csrf = app.state.auth_store.create_session("principal:owner")
     client.cookies.set("humanity_session", token)
