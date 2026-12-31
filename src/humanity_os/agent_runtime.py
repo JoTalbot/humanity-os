@@ -225,15 +225,13 @@ class AgentRuntimeStore:
             raise ValueError("Agent run timestamps must include a timezone")
         return result.astimezone(UTC)
 
-    def require_active_membership(
-        self, workspace_id: str | None, principal_id: str | None
+    @staticmethod
+    def _require_active_membership(
+        connection: sqlite3.Connection,
+        workspace_id: str | None,
+        principal_id: str | None,
     ) -> None:
-        """Require a real active human membership before an agent run starts.
-
-        This check belongs at the service boundary as well as in HTTP
-        middleware: internal callers must not be able to spoof a principal ID
-        or select a workspace in which that principal is not an active member.
-        """
+        """Validate invocation identity using the caller's current DB snapshot."""
         if not isinstance(workspace_id, str) or not workspace_id:
             raise PermissionError(
                 "Agent invocation requires an active workspace membership"
@@ -242,27 +240,33 @@ class AgentRuntimeStore:
             raise PermissionError(
                 "Agent invocation requires an authenticated human principal"
             )
-        with self._connect() as connection:
-            tables = {
-                row["name"] for row in connection.execute(
-                    "SELECT name FROM sqlite_master WHERE type = 'table'"
-                )
-            }
-            if not {"principals", "workspace_memberships"} <= tables:
-                raise PermissionError("Agent invocation requires workspace identity records")
-            membership = connection.execute(
-                """SELECT 1
-                   FROM principals AS principal
-                   JOIN workspace_memberships AS membership
-                     ON membership.principal_id = principal.id
-                   WHERE principal.id = ? AND principal.kind = 'human'
-                     AND principal.status = 'active'
-                     AND membership.workspace_id = ?
-                     AND membership.status = 'active'""",
-                (principal_id, workspace_id),
-            ).fetchone()
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if not {"principals", "workspace_memberships"} <= tables:
+            raise PermissionError("Agent invocation requires workspace identity records")
+        membership = connection.execute(
+            """SELECT 1
+               FROM principals AS principal
+               JOIN workspace_memberships AS membership
+                 ON membership.principal_id = principal.id
+               WHERE principal.id = ? AND principal.kind = 'human'
+                 AND principal.status = 'active'
+                 AND membership.workspace_id = ?
+                 AND membership.status = 'active'""",
+            (principal_id, workspace_id),
+        ).fetchone()
         if membership is None:
             raise PermissionError("Agent invocation requires an active workspace membership")
+
+    def require_active_membership(
+        self, workspace_id: str | None, principal_id: str | None
+    ) -> None:
+        """Require a real active human membership before an agent run starts."""
+        with self._connect() as connection:
+            self._require_active_membership(connection, workspace_id, principal_id)
 
     @staticmethod
     def _require_event_authorship_registry(connection: sqlite3.Connection) -> None:
@@ -470,7 +474,11 @@ class AgentRuntimeStore:
 
     @contextmanager
     def owned_lease_transaction(
-        self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID
+        self,
+        run_id: str,
+        *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ):
         """Hold SQLite's write lock while committing a side effect for a live lease.
 
@@ -495,6 +503,10 @@ class AgentRuntimeStore:
                 raise AgentRunLeaseLost(
                     "Agent run lease is expired or owned by another worker"
                 )
+            # Re-check membership while holding the same write lock used for
+            # the proposal commit. A suspension committed after invoke()'s
+            # initial check must not authorize a stale in-flight side effect.
+            self._require_active_membership(connection, workspace_id, principal_id)
             yield connection
 
     def recover_expired_runs(
@@ -854,7 +866,9 @@ class AgentRuntime:
                         "Agent run lease was lost before the memory proposal could be written"
                     )
                 with self.store.owned_lease_transaction(
-                    run_id, workspace_id=workspace_id
+                    run_id,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
                 ) as connection:
                     proposal = self.memory.create_proposal(
                         **payload.model_dump(),
