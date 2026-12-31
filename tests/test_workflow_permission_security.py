@@ -156,6 +156,7 @@ def test_release_permissions_are_scoped_to_the_required_jobs() -> None:
             "contents": "read",
             "id-token": "write",
             "attestations": "write",
+            "issues": "read",
         },
         scope="release validation job",
     )
