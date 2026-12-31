@@ -102,7 +102,10 @@ def test_manual_release_is_restricted_to_current_main_and_tagged_source_is_ances
     assert 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main' in validation_script
     assert 'RELEASE_TAG"] != f"v{version}"' in validation_script
 
-def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_publish() -> None:
+
+
+def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_publish(
+) -> None:
     workflow = load_release_workflow()
     jobs = workflow.get("jobs")
     assert isinstance(jobs, dict), "release workflow must declare jobs"
