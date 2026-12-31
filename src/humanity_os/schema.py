@@ -628,6 +628,7 @@ def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> N
     """Make database owner-retention triggers count only active human principals."""
     connection.execute("DROP TRIGGER IF EXISTS workspace_memberships_keep_owner_on_delete")
     connection.execute("DROP TRIGGER IF EXISTS workspace_memberships_keep_owner_on_update")
+    connection.execute("DROP TRIGGER IF EXISTS principals_keep_active_workspace_owner")
     connection.execute(
         """CREATE TRIGGER workspace_memberships_keep_owner_on_delete
            BEFORE DELETE ON workspace_memberships
