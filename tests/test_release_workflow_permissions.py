@@ -186,3 +186,17 @@ def test_release_triggers_match_the_source_identity_validation_contract() -> Non
     assert set(triggers) == {"push", "workflow_dispatch"}
     assert triggers["push"] == {"tags": ["v*"]}
     assert "branches" not in triggers["push"]
+
+
+def test_03_acceptance_gate_runs_before_release_build_and_audit() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    validate = _job_block(workflow, "validate")
+
+    gate = validate.index("Require collaborative workspace acceptance before a 0.3 release")
+    browser_audit = validate.index("Install and audit browser-audit dependencies")
+    build_dependencies = validate.index("Install build and validation dependencies")
+    quality = validate.index("Run release quality gates")
+    package_build = validate.index("Build and verify distributions")
+
+    assert gate < browser_audit < build_dependencies < quality < package_build
+    assert "set -euo pipefail" in validate[gate:browser_audit]
