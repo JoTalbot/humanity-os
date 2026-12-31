@@ -21,7 +21,10 @@ def require_workspace_acceptance(
     repository_parts = repository.split("/")
     if (
         len(repository_parts) != 2
-        or any(not part or part.strip() != part for part in repository_parts)
+        or any(
+            not part or part.strip() != part or any(char.isspace() for char in part)
+            for part in repository_parts
+        )
     ):
         raise SystemExit(
             "Release blocked: GITHUB_REPOSITORY is missing or invalid; "
