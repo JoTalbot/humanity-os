@@ -1592,6 +1592,47 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
     } == protected_before
 
 
+@pytest.mark.parametrize(
+    ("workspace_id", "principal_id", "error_match"),
+    [
+        (None, OWNER_PRINCIPAL_ID, "active workspace membership"),
+        ("", OWNER_PRINCIPAL_ID, "active workspace membership"),
+        ("workspace:local-owner", None, "authenticated human principal"),
+        ("workspace:local-owner", "", "authenticated human principal"),
+    ],
+)
+def test_agent_runtime_missing_identity_context_denied_before_run_creation(
+    tmp_path, workspace_id, principal_id, error_match
+):
+    """Internal callers cannot omit either half of the invocation identity."""
+    database = tmp_path / "agent-missing-identity-context.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    runtime = app.state.agent_runtime
+    protected_tables = (
+        "agent_runs",
+        "agent_events",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+    )
+    protected_before = {
+        table: _table_rows(database, table) for table in protected_tables
+    }
+
+    with pytest.raises(PermissionError, match=error_match):
+        runtime.invoke(
+            "researcher",
+            "knowledge.search",
+            {"query": "private"},
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
+
+    assert {
+        table: _table_rows(database, table) for table in protected_tables
+    } == protected_before
+
+
 def _table_rows(database, table):
     with sqlite3.connect(database) as connection:
         return connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
