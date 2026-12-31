@@ -183,7 +183,7 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
             (legacy_record.id,),
         ).fetchall()
         assert [(row[0], row[1], row[2]) for row in history_during_failure] == [
-            (legacy_record.id, 1, "created"),
+            (legacy_record.id, 1, "record created"),
             (legacy_record.id, 2, "second migration-preservation revision"),
             (legacy_record.id, 3, "third migration-preservation revision"),
         ]
