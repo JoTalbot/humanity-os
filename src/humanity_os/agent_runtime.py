@@ -235,9 +235,13 @@ class AgentRuntimeStore:
         or select a workspace in which that principal is not an active member.
         """
         if not isinstance(workspace_id, str) or not workspace_id:
-            raise PermissionError("Agent invocation requires an active workspace membership")
+            raise PermissionError(
+                "Agent invocation requires an active workspace membership"
+            )
         if not isinstance(principal_id, str) or not principal_id:
-            raise PermissionError("Agent invocation requires an authenticated human principal")
+            raise PermissionError(
+                "Agent invocation requires an authenticated human principal"
+            )
         with self._connect() as connection:
             tables = {
                 row["name"] for row in connection.execute(
@@ -251,7 +255,8 @@ class AgentRuntimeStore:
                    FROM principals AS principal
                    JOIN workspace_memberships AS membership
                      ON membership.principal_id = principal.id
-                   WHERE principal.id = ? AND principal.status = 'active'
+                   WHERE principal.id = ? AND principal.kind = 'human'
+                     AND principal.status = 'active'
                      AND membership.workspace_id = ?
                      AND membership.status = 'active'""",
                 (principal_id, workspace_id),
