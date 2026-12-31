@@ -80,16 +80,7 @@ jobs:
       - name: Require collaborative workspace acceptance before a 0.3 release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if [[ "$RELEASE_TAG" == v0.3.* ]]; then
-            state="$(gh api "repos/$GITHUB_REPOSITORY/issues/3096" --jq .state)"
-            reason="$(gh api "repos/$GITHUB_REPOSITORY/issues/3096" --jq .state_reason)"
-            if [[ "$state" != "closed" || "$reason" != "completed" ]]; then
-              echo "Release blocked: 0.3 requires Issue #3096 to be closed as completed (state=$state, reason=$reason)."
-              exit 1
-            fi
-          fi
+        run: python ops/release/require_workspace_acceptance.py "$RELEASE_TAG"
       - name: Install and audit browser-audit dependencies
         run: |
           npm ci --ignore-scripts
