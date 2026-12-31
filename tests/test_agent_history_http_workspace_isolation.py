@@ -60,6 +60,16 @@ def test_agent_history_endpoints_do_not_expose_foreign_workspace_run_ids(tmp_pat
     assert run_id not in owner_events.text
     assert secret_tool_name not in owner_events.text
 
+    # A caller who knows a foreign run ID must not be able to distinguish it
+    # from an ID that does not exist in the selected workspace.
+    missing_events = client.get(
+        "/v1/agents/events",
+        params={"run_id": "run:not-present-in-any-workspace"},
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert missing_events.status_code == owner_events.status_code
+    assert missing_events.json() == owner_events.json()
+
     foreign_runs = client.get(
         "/v1/agents/runs",
         headers={"X-Humanity-Workspace": foreign_workspace},
