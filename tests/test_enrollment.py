@@ -804,3 +804,68 @@ def test_enrollment_store_bootstraps_schema_migrations_on_empty_database(tmp_pat
         ).fetchone()[0] == 0
 
     assert [row[0] for row in versions] == [1, 2, 4, 6, 7]
+
+
+@pytest.mark.parametrize(
+    ("role", "status"),
+    [("viewer", "active"), ("owner", "suspended")],
+)
+def test_http_membership_update_preserves_last_active_owner_when_other_owner_is_suspended(
+    tmp_path, role, status
+):
+    from fastapi.testclient import TestClient
+
+    from humanity_os.app import create_app
+
+    database = tmp_path / f"last-active-owner-{role}-{status}.sqlite3"
+    app = create_app(str(database))
+    app.state.auth_store.set_owner_password("owner password long enough")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:suspended-owner', 'human', 'Suspended Owner',
+                       'suspended', '2026-12-31T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:suspended-owner', ?, 'principal:suspended-owner',
+                         'owner', 'active', '2026-12-31T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    client = TestClient(app, client=("127.0.0.1", 50501))
+    login = client.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert login.status_code == 200
+    csrf = login.json()["csrf_token"]
+
+    before = ("owner", "active")
+    response = client.patch(
+        f"/auth/members/{OWNER_PRINCIPAL_ID}",
+        json={"role": role, "status": status},
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Workspace must retain at least one active owner"
+    with sqlite3.connect(database) as connection:
+        current = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        ).fetchone()
+        active_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal
+                 ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+    assert current == before
+    assert active_owners == 1
