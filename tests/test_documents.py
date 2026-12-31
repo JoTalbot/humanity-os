@@ -1532,3 +1532,76 @@ def test_http_original_source_url_is_scoped_to_selected_workspace(tmp_path):
     )
     assert unknown_workspace.status_code == 403
     assert owner_bytes.decode("ascii") not in unknown_workspace.text
+
+
+def test_http_document_cursor_cannot_be_replayed_across_workspaces(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "document-cursor-workspace-oracle.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    foreign_workspace = "workspace:cursor-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'cursor-foreign', 'Cursor Foreign', 'shared', 'workspace', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, "2026-12-31T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:cursor-foreign', ?, ?, 'owner', 'active', ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, "2026-12-31T00:00:00+00:00"),
+        )
+
+    owner_document_ids = [
+        store.create(
+            f"owner-page-{index}.txt",
+            f"owner-only pagination marker {index}",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )["id"]
+        for index in range(2)
+    ]
+    foreign_document_ids = [
+        store.create(
+            f"foreign-page-{index}.txt",
+            f"foreign-only pagination marker {index}",
+            workspace_id=foreign_workspace,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )["id"]
+        for index in range(2)
+    ]
+
+    client = TestClient(app, client=("127.0.0.1", 50942))
+    session_token, _csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
+    owner_first = client.get("/v1/documents", params={"limit": 1}, headers=owner_headers)
+    assert owner_first.status_code == 200, owner_first.text
+    assert len(owner_first.json()["items"]) == 1
+    owner_cursor = owner_first.json()["next_cursor"]
+    assert owner_cursor
+
+    owner_second = client.get(
+        "/v1/documents",
+        params={"limit": 1, "cursor": owner_cursor},
+        headers=owner_headers,
+    )
+    assert owner_second.status_code == 200, owner_second.text
+    assert len(owner_second.json()["items"]) == 1
+    assert not {
+        item["id"] for item in owner_first.json()["items"] + owner_second.json()["items"]
+    } & set(foreign_document_ids)
+
+    replay = client.get(
+        "/v1/documents",
+        params={"limit": 1, "cursor": owner_cursor},
+        headers=foreign_headers,
+    )
+    assert replay.status_code == 422
+    assert "Invalid document pagination cursor" in replay.text
+    assert not set(owner_document_ids + foreign_document_ids) & set(replay.json().get("items", []))
