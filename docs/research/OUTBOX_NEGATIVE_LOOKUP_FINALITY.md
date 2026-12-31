@@ -103,6 +103,16 @@ one preserves the original single-attempt scenarios. The caller must derive
 the latest-attempt bound from durable per-attempt transmission evidence; this
 probe does not invent or persist that evidence.
 
+The first-attempt interval and latest-attempt lower bound are independently
+conservative measurements. Do not compare their lower endpoints as if they
+were exact timestamps: a latest-attempt lower bound can exceed the first
+interval's lower bound while still admitting a valid ordering of actual
+transmission times. The probe therefore validates each bound's own type/range
+and uses the latest-attempt lower bound for finality, while retaining the
+first-attempt upper bound for expiry. It does not claim to prove chronological
+ordering from incomplete intervals; durable per-attempt evidence must establish
+that ordering at the adapter boundary.
+
 ### Two-attempt regression
 
 With `D_commit=5s`, `L_replica=3s`, `U_clock=1s`, and `M_safety=1s`,
