@@ -113,6 +113,17 @@ class WorkspaceAuthorizer:
     ) -> WorkspaceContext:
         if capability not in ALL_CAPABILITIES:
             raise WorkspaceAccessDenied("Unknown workspace capability")
+        if capability in REVIEW_CAPABILITIES:
+            with self._connect() as connection:
+                principal = connection.execute(
+                    """SELECT 1 FROM principals
+                       WHERE id = ? AND kind = 'human' AND status = 'active'""",
+                    (principal_id,),
+                ).fetchone()
+            if principal is None:
+                raise WorkspaceAccessDenied(
+                    "Human principal is required for reviewer authority"
+                )
         context = self.resolve_workspace(principal_id, workspace_id)
         if capability in ROLE_CAPABILITIES[context.role]:
             return context
@@ -139,9 +150,47 @@ class WorkspaceAuthorizer:
     ) -> str:
         if capability not in REVIEW_CAPABILITIES:
             raise ValueError("Only declared review capabilities can be granted")
+        # Grantor and target are checked under the same write lock as the
+        # insert. A concurrent suspension/demotion cannot race the authority
+        # checks and leave a grant created from stale membership state.
         grant_id = f"grant:{uuid4()}"
         now = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            grantor = connection.execute(
+                """SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal
+                     ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = ?
+                     AND membership.principal_id = ?
+                     AND membership.role IN ('owner', 'admin')
+                     AND membership.status = 'active'
+                     AND principal.kind = 'human'
+                     AND principal.status = 'active'""",
+                (workspace_id, granted_by_principal_id),
+            ).fetchone()
+            if grantor is None:
+                raise WorkspaceAccessDenied(
+                    "An active human workspace owner or admin is required"
+                )
+            target = connection.execute(
+                """SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal
+                     ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = ?
+                     AND membership.principal_id = ?
+                     AND membership.role = 'reviewer'
+                     AND membership.status = 'active'
+                     AND principal.kind = 'human'
+                     AND principal.status = 'active'""",
+                (workspace_id, principal_id),
+            ).fetchone()
+            if target is None:
+                raise WorkspaceAccessDenied(
+                    "An active human reviewer membership is required"
+                )
             connection.execute(
                 """INSERT INTO workspace_capability_grants(
                        id, workspace_id, principal_id, capability,
