@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-
 import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable, Sequence
 
 
 _ISSUE_LOOKUP_TIMEOUT_SECONDS = 30
