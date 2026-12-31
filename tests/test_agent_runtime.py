@@ -1512,3 +1512,86 @@ def test_agent_history_fails_closed_when_authorship_migration_marker_is_damaged(
                 workspace_id="workspace:local-owner", principal_id=principal_id,
             )
 
+
+
+@pytest.mark.parametrize(
+    (
+        "workspace_id",
+        "principal_id",
+        "membership_status",
+        "principal_status",
+        "principal_kind",
+    ),
+    [
+        ("workspace:foreign-agent", OWNER_PRINCIPAL_ID, "active", "active", "human"),
+        ("workspace:foreign-agent", "principal:foreign-agent", "suspended", "active", "human"),
+        ("workspace:foreign-agent", "principal:foreign-agent", "active", "suspended", "human"),
+        ("workspace:missing-agent", "principal:foreign-agent", "active", "active", "human"),
+        ("workspace:foreign-agent", "principal:foreign-agent", "active", "active", "service"),
+    ],
+)
+def test_agent_runtime_direct_service_requires_active_membership_before_side_effects(
+    tmp_path,
+    workspace_id,
+    principal_id,
+    membership_status,
+    principal_status,
+    principal_kind,
+):
+    database = tmp_path / "agent-service-membership-boundary.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    runtime = app.state.agent_runtime
+    now = datetime.now(UTC).isoformat()
+    foreign_workspace = "workspace:foreign-agent"
+    foreign_principal = "principal:foreign-agent"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, ?, 'Foreign Owner', ?, ?)""",
+            (foreign_principal, principal_kind, principal_status, now),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'foreign-agent', 'Foreign Agent', 'shared', 'workspace', ?, ?)""",
+            (foreign_workspace, foreign_principal, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:foreign-agent', ?, ?, 'editor', ?, ?)""",
+            (foreign_workspace, foreign_principal, membership_status, now),
+        )
+
+    protected_tables = (
+        "agent_runs",
+        "agent_events",
+        "workspace_memberships",
+        "workspace_invitations",
+        "workspace_capability_grants",
+        "auth_audit_events",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+    )
+    protected_before = {
+        table: _table_rows(database, table) for table in protected_tables
+    }
+    with pytest.raises(PermissionError, match="active workspace membership"):
+        runtime.invoke(
+            "researcher",
+            "knowledge.search",
+            {"query": "private"},
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
+
+    assert {
+        table: _table_rows(database, table) for table in protected_tables
+    } == protected_before
+
+
+def _table_rows(database, table):
+    with sqlite3.connect(database) as connection:
+        return connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()

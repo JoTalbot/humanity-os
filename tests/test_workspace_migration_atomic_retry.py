@@ -115,6 +115,16 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
         visibility="private",
     )
     legacy_store.create(legacy_record)
+    second_revision = legacy_store.update(
+        legacy_record.model_copy(update={"content": "Second historical snapshot."}),
+        change_reason="second migration-preservation revision",
+    )
+    assert second_revision is not None
+    legacy_record = legacy_store.update(
+        second_revision.model_copy(update={"content": "Third current snapshot."}),
+        change_reason="third migration-preservation revision",
+    )
+    assert legacy_record is not None
     create_app(str(database))
 
     original_migrations = schema_module._MIGRATIONS
@@ -167,10 +177,19 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
         assert connection.execute(
             "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
         ).fetchone()[0] == legacy_record.model_dump_json()
-        assert connection.execute(
-            "SELECT record_id, revision FROM knowledge_revisions WHERE record_id = ?",
+        history_during_failure = connection.execute(
+            """SELECT record_id, revision, change_reason, payload
+               FROM knowledge_revisions WHERE record_id = ? ORDER BY revision""",
             (legacy_record.id,),
-        ).fetchone() == (legacy_record.id, 1)
+        ).fetchall()
+        assert [(row[0], row[1], row[2]) for row in history_during_failure] == [
+            (legacy_record.id, 1, "record created"),
+            (legacy_record.id, 2, "second migration-preservation revision"),
+            (legacy_record.id, 3, "third migration-preservation revision"),
+        ]
+        assert "Pre-workspace record" in history_during_failure[0][3]
+        assert "Second historical snapshot." in history_during_failure[1][3]
+        assert "Third current snapshot." in history_during_failure[2][3]
 
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
