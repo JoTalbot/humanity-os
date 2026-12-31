@@ -273,3 +273,60 @@ def test_human_owner_can_be_suspended_when_another_active_human_owner_exists(
 
     assert [row[0] for row in remaining] == ["principal:second-human-owner"]
 
+
+@pytest.mark.parametrize(
+    "statement",
+    (
+        "DELETE FROM workspace_memberships WHERE id = ?",
+        "UPDATE workspace_memberships SET role = 'admin' WHERE id = ?",
+        "UPDATE workspace_memberships SET status = 'suspended' WHERE id = ?",
+    ),
+)
+def test_service_owner_does_not_allow_removing_last_human_owner_membership(
+    tmp_path, statement
+):
+    database = tmp_path / "last-human-owner-membership.sqlite3"
+    create_app(str(database))
+
+    # A service owner is deliberately present: it must not satisfy the
+    # invariant that every workspace retains an active human owner.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:service-owner', ?, 'principal:service-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(statement, ("membership:local-owner",))
+
+    with sqlite3.connect(database) as connection:
+        human_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:local-owner'"""
+        ).fetchone()
+        service_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:service-owner'"""
+        ).fetchone()
+
+    assert human_owner == ("owner", "active")
+    assert service_owner == ("owner", "active")
