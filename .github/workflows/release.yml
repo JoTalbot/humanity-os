@@ -212,6 +212,7 @@ jobs:
     timeout-minutes: 10
     env:
       RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+      RELEASE_EVENT: ${{ github.event_name }}
     permissions:
       actions: read
       attestations: read
@@ -285,5 +286,12 @@ jobs:
           shopt -s nullglob
           assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)
           test "${#assets[@]}" -eq 3
-          gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag
+          if [ "$RELEASE_EVENT" = "push" ]; then
+            # Tag-triggered publication must use the tag that was pushed and validated.
+            gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag
+          else
+            # Manual dispatch validates current main and creates its tag at that exact SHA.
+            gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
