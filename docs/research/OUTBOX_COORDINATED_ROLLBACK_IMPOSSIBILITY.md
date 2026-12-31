@@ -1,5 +1,7 @@
 # Coordinated rollback boundary for the Outbox witness
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 Status: research-only threat-model result. This note defines a limit of the current fake witness; it does not claim production anti-rollback.
 
 ## Result
