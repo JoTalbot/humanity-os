@@ -8,14 +8,18 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 @pytest.mark.parametrize(
-    "statement",
+    ("statement", "target_id"),
     (
-        "DELETE FROM workspace_memberships WHERE id = ?",
-        "UPDATE workspace_memberships SET role = 'admin' WHERE id = ?",
+        ("DELETE FROM workspace_memberships WHERE id = ?", "membership:local-owner"),
+        (
+            "UPDATE workspace_memberships SET role = 'admin' WHERE id = ?",
+            "membership:local-owner",
+        ),
+        ("UPDATE principals SET status = 'suspended' WHERE id = ?", OWNER_PRINCIPAL_ID),
     ),
 )
-def test_schema_upgrade_owner_trigger_ignores_suspended_owner_principals(
-    tmp_path, statement
+def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
+    tmp_path, statement, target_id
 ):
     database = tmp_path / "owner-trigger-principal-status.sqlite3"
     create_app(str(database))
@@ -47,6 +51,7 @@ def test_schema_upgrade_owner_trigger_ignores_suspended_owner_principals(
         # Recreate the old v7 triggers to exercise the actual upgrade migration.
         connection.execute("DROP TRIGGER workspace_memberships_keep_owner_on_delete")
         connection.execute("DROP TRIGGER workspace_memberships_keep_owner_on_update")
+        connection.execute("DROP TRIGGER principals_keep_active_workspace_owner")
         connection.execute(
             """CREATE TRIGGER workspace_memberships_keep_owner_on_delete
                BEFORE DELETE ON workspace_memberships
@@ -84,13 +89,17 @@ def test_schema_upgrade_owner_trigger_ignores_suspended_owner_principals(
     with pytest.raises(
         sqlite3.IntegrityError, match="workspace must retain an active owner"
     ), sqlite3.connect(database) as connection:
-        connection.execute(statement, ("membership:local-owner",))
+        connection.execute(statement, (target_id,))
 
     with sqlite3.connect(database) as connection:
         owner = connection.execute(
             """SELECT role, status FROM workspace_memberships
                WHERE id = 'membership:local-owner'"""
         ).fetchone()
+        owner_principal_status = connection.execute(
+            "SELECT status FROM principals WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0]
         active_human_owners = connection.execute(
             """SELECT COUNT(*)
                FROM workspace_memberships AS membership
@@ -102,4 +111,5 @@ def test_schema_upgrade_owner_trigger_ignores_suspended_owner_principals(
             (OWNER_WORKSPACE_ID,),
         ).fetchone()[0]
     assert owner == ("owner", "active")
+    assert owner_principal_status == "active"
     assert active_human_owners == 1
