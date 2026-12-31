@@ -85,7 +85,11 @@ def test_publication_verifies_provenance_and_checksums_before_release_creation()
     assert "SHA256SUMS" in publication_script
     assert "hashlib.sha256" in publication_script
     assert "gh release create" in publication_script
-    assert "--verify-tag" in publication_script
+    assert '--target "$GITHUB_SHA"' in publication_script
+    assert "--verify-tag" not in publication_script, (
+        "manual dispatch validates the current main commit and must be able to create "
+        "its version tag during publication"
+    )
 
 
 def test_manual_release_is_restricted_to_current_main_and_tagged_source_is_ancestral() -> None:
