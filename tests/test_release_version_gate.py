@@ -10,7 +10,7 @@ def test_release_version_must_be_newer_than_all_existing_tags() -> None:
 
 
 @pytest.mark.parametrize("candidate", ["0.1.9", "0.2.0"])
-def test_release_version_rejects_older_or_equal_versions(candidate: str) -> None:
+def test_release_version_rejects_versions_behind_a_newer_tag(candidate: str) -> None:
     with pytest.raises(ValueError, match="must be newer"):
         validate_release_version(candidate, f"v{candidate}", ["v0.1.0", "v0.2.1"])
 
