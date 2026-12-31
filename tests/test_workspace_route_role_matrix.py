@@ -49,7 +49,7 @@ def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_m
             (principal_id,),
         )
         if role != "non_member":
-            membership_role = "owner" if role == "suspended_principal" else role
+            membership_role = "editor" if role == "suspended_principal" else role
             membership_status = "active" if role == "suspended_principal" else status
             connection.execute(
                 """INSERT INTO workspace_memberships(
