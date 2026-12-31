@@ -1,5 +1,7 @@
 # SQLite fake witness — process-restart and request-ledger prototype
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 Status: research-only local fixture. It is not an independent anti-rollback authority.
 
 ## Purpose
