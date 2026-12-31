@@ -103,6 +103,15 @@ def test_release_validation_job_has_only_build_and_attestation_permissions() -> 
     }
 
 
+
+def test_03_release_requires_completed_workspace_acceptance_issue() -> None:
+    workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    assert 'if [[ "$RELEASE_TAG" == v0.3.* ]]' in workflow
+    assert 'gh api "repos/$GITHUB_REPOSITORY/issues/3096" --jq .state' in workflow
+    assert 'gh api "repos/$GITHUB_REPOSITORY/issues/3096" --jq .state_reason' in workflow
+    assert '[[ "$state" != "closed" || "$reason" != "completed" ]]' in workflow
+
+
 def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     publish = _job_block(workflow, "publish")
