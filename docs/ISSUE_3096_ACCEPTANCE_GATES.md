@@ -338,3 +338,14 @@ PR #3306 integrated only the Agent 3 documentation/evidence reconciliation and t
 **Release status is unchanged:** Issue #3096 remains OPEN/P1 and T4 remains OPEN/PARTIAL. Exhaustive role/status/resource-operation coverage, cross-tenant non-observability, existing-session revocation/suspension/downgrade, last-owner protection, agent-authority enforcement, and migration preservation/retry remain open or partial. Non-owner `/v1/*` remains fail-closed; collaborators remain disabled; networking remains loopback-only. WCAG 2.2 AA remains the target, manual verification is deferred, and no conformance certification is claimed.
 
 This is static documentation/evidence reconciliation only. No local tests, runtime or penetration probes, CI dispatch/reruns, or manual WCAG checks were performed for this branch. The cited CI run applies only to exact main SHA `f42ed1ecab3d17e7b1d8f46ed12963306179fa65`. No access expansion, foreign-branch edits, merge, deployment, tag, or release is authorized.
+
+
+## R1029 — superseding exact-main security and release-gate checkpoint — 2026-12-31 13:54 UTC
+
+The observed current `main` HEAD for this checkpoint is `5dd210f78832b971d4cae8cf5a9134424d17bda9`. Exact-SHA CI workflow run #52976834864 completed **SUCCESS** for that exact SHA. This confirms the configured repository CI workflow for this tree only; it is not runtime authorization acceptance, penetration-test evidence, independent security review, or WCAG conformance, and it must not be transferred to another SHA.
+
+Issue #3096 remains **OPEN/P1** and release-blocking. Its acceptance gates remain open or partial: exhaustive role/status/resource-operation coverage; cross-tenant non-observability for identifiers, search, cursors, exports, URLs, citations, and history; next-request revocation/suspension/downgrade for existing sessions; last-active-owner lifecycle protection; agent-authority enforcement across direct and indirect entry points; fresh/populated/interrupted/retried migration preservation; and exact-release-candidate validation. A successful main CI run does not close any of these gates.
+
+The integrated route-wide suspension regression and other bounded tests are useful evidence only for their explicitly covered cases. Do not generalize them to the complete Issue #3096 matrix. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only until every required gate has reviewable evidence and the release decision is made. WCAG 2.2 AA remains the approved target; manual verification is deferred under the owner decision, and no conformance certification is claimed.
+
+This is a static evidence reconciliation only. No local tests, runtime or penetration probes, manual accessibility checks, access expansion, foreign-branch edits, merge, deployment, tag, or release were performed. The exact-main CI result applies only to `5dd210f78832b971d4cae8cf5a9134424d17bda9`.
