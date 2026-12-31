@@ -79,7 +79,7 @@ class EnrollmentStore:
                JOIN principals AS p ON p.id = m.principal_id
                WHERE m.workspace_id = ? AND m.principal_id = ?
                  AND m.role = 'owner' AND m.status = 'active'
-                 AND p.status = 'active'""",
+                 AND p.kind = 'human' AND p.status = 'active'""",
             (workspace_id, actor_id),
         ).fetchone()
         if row is None:
@@ -194,7 +194,7 @@ class EnrollmentStore:
                    JOIN principals AS p ON p.id = m.principal_id
                    WHERE m.workspace_id = ? AND m.principal_id = ?
                      AND m.role = 'owner' AND m.status = 'active'
-                     AND p.status = 'active'""",
+                     AND p.kind = 'human' AND p.status = 'active'""",
                 (invitation["workspace_id"], invitation["invited_by_principal_id"]),
             ).fetchone()
             if inviter is None:
