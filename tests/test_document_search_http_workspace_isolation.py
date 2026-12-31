@@ -58,7 +58,7 @@ def test_document_search_http_results_are_isolated_by_selected_workspace(tmp_pat
     )
     assert owner_response.status_code == 200, owner_response.text
     owner_payload = owner_response.json()
-    assert [item["id"] for item in owner_payload["items"]] == [owner_document["id"]]
+    assert [item["document_id"] for item in owner_payload["items"]] == [owner_document["id"]]
     assert "OWNER-SEARCH-PRIVATE-MARKER" in owner_response.text
     assert "FOREIGN-SEARCH-PRIVATE-MARKER" not in owner_response.text
     assert foreign_document["id"] not in owner_response.text
@@ -74,7 +74,7 @@ def test_document_search_http_results_are_isolated_by_selected_workspace(tmp_pat
     )
     assert foreign_response.status_code == 200, foreign_response.text
     foreign_payload = foreign_response.json()
-    assert [item["id"] for item in foreign_payload["items"]] == [
+    assert [item["document_id"] for item in foreign_payload["items"]] == [
         foreign_document["id"]
     ]
     assert "FOREIGN-SEARCH-PRIVATE-MARKER" in foreign_response.text
