@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -22,7 +23,7 @@ def require_workspace_acceptance(
     if (
         len(repository_parts) != 2
         or any(
-            not part or part.strip() != part or any(char.isspace() for char in part)
+            part in {".", ".."} or re.fullmatch(r"[A-Za-z0-9_.-]+", part) is None
             for part in repository_parts
         )
     ):
