@@ -67,6 +67,7 @@ def test_release_readiness_documents_exact_release_job_permissions() -> None:
         "contents": "read",
         "id-token": "write",
         "attestations": "write",
+        "issues": "read",
     }
     assert publish.get("permissions") == {
         "actions": "read",
