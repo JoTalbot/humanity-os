@@ -1,5 +1,7 @@
 # Outbox witness: cross-operation ledger scan cost
 
+Decision: close — исследовательская запись завершена; выводы остаются non-production, а реализация требует отдельного принятого implementation issue и независимой проверки гарантий.
+
 ## Question
 
 Does one operation's retained request history affect the latency of reads and
