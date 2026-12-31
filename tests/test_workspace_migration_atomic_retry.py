@@ -97,3 +97,92 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
         assert applied[0] == "workspace_query_indexes"
         connection.row_factory = None
         assert _domain_table_snapshot(connection) == domain_before
+
+
+
+def test_populated_workspace_backfill_migration_rolls_back_and_retries(
+    tmp_path, monkeypatch
+):
+    from humanity_os.models import KnowledgeRecord
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "populated-workspace-backfill-retry.sqlite3"
+    legacy_store = KnowledgeStore(database)
+    legacy_record = KnowledgeRecord(
+        kind="claim",
+        title="Pre-workspace record",
+        content="Preserve this legacy content and its revision across retry.",
+        visibility="private",
+    )
+    legacy_store.create(legacy_record)
+    create_app(str(database))
+
+    original_migrations = schema_module._MIGRATIONS
+    original_migration = next(
+        migration
+        for version, _, migration in original_migrations
+        if version == 3
+    )
+
+    with sqlite3.connect(database) as connection:
+        # Recreate migration 3's pending DDL without deleting any domain data.
+        connection.execute("DELETE FROM schema_migrations WHERE version = 3")
+        artifacts = connection.execute(
+            """SELECT type, name FROM sqlite_master
+               WHERE (type = 'index' AND name LIKE 'idx_%_workspace_id')
+                  OR (type = 'trigger' AND (
+                      name LIKE 'validate_%_workspace%'
+                      OR name LIKE 'immutable_%_workspace_id'
+                      OR name IN ('workspaces_no_delete', 'workspaces_id_immutable')
+                  ))"""
+        ).fetchall()
+        for artifact_type, name in artifacts:
+            quoted_name = '"' + name.replace('"', '""') + '"'
+            connection.execute(f"DROP {artifact_type.upper()} IF EXISTS {quoted_name}")
+        domain_before = _domain_table_snapshot(connection)
+
+    def interrupted_backfill(connection):
+        original_migration(connection)
+        raise RuntimeError("injected interruption after workspace backfill")
+
+    monkeypatch.setattr(
+        schema_module,
+        "_MIGRATIONS",
+        tuple(
+            (version, name, interrupted_backfill if version == 3 else migration)
+            for version, name, migration in original_migrations
+        ),
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(RuntimeError, match="injected interruption"):
+            schema_module.run_schema_migrations(connection)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 3"
+        ).fetchone() is None
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute(
+            "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
+        ).fetchone()[0] == legacy_record.model_dump_json()
+        assert connection.execute(
+            "SELECT record_id, revision FROM knowledge_revisions WHERE record_id = ?",
+            (legacy_record.id,),
+        ).fetchone() == (legacy_record.id, 1)
+
+    monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert schema_module.run_schema_migrations(connection) == 7
+        assert schema_module.run_schema_migrations(connection) == 7
+        connection.row_factory = None
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute(
+            "SELECT workspace_id FROM knowledge WHERE id = ?", (legacy_record.id,)
+        ).fetchone()[0] == schema_module.OWNER_WORKSPACE_ID
+        assert connection.execute(
+            "SELECT workspace_id FROM knowledge_revisions WHERE record_id = ?",
+            (legacy_record.id,),
+        ).fetchone()[0] == schema_module.OWNER_WORKSPACE_ID
