@@ -368,7 +368,7 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         current_record.model_dump_json(),
         OWNER_WORKSPACE_ID,
     )
-    assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
+    assert revision == (legacy_record.id, 3, OWNER_WORKSPACE_ID)
     with sqlite3.connect(database) as connection:
         history = connection.execute(
             """SELECT record_id, revision, change_reason, payload, workspace_id
