@@ -1,26 +1,50 @@
+import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
+from humanity_os.app import create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
 def test_agent_lease_renewal_and_side_effect_transaction_are_workspace_scoped(tmp_path):
     database = tmp_path / "workspace-scoped-agent-lease.sqlite3"
     now = datetime.now(UTC)
-    store = AgentRuntimeStore(
-        database,
-        worker_id="shared-worker",
-        lease_duration_seconds=60,
-    )
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
     foreign_workspace = "workspace:lease-foreign"
+    foreign_principal = "principal:lease-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Lease test principal', 'active', ?)""",
+            (foreign_principal, now.isoformat()),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'lease-foreign', 'Lease foreign', 'shared', 'private', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, now.isoformat()),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:lease-foreign",
+                foreign_workspace,
+                foreign_principal,
+                now.isoformat(),
+            ),
+        )
     run_id = store.start_run(
         "researcher",
         "documents.search",
         "a" * 64,
         now=now,
         workspace_id=foreign_workspace,
-        principal_id="principal:foreign-author",
+        principal_id=foreign_principal,
     )
 
     # A known foreign run ID must not let the same worker renew its lease
