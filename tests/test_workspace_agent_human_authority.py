@@ -100,6 +100,17 @@ def test_service_principal_cannot_create_invitation_or_grant_reviewer_authority(
             OWNER_PRINCIPAL_ID,
         )
 
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM workspace_invitations"
+        ).fetchone()[0] == before_invitations
+        assert connection.execute(
+            "SELECT COUNT(*) FROM workspace_capability_grants"
+        ).fetchone()[0] == before_grants
+        assert connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0] == before_audit
+
     # Even a stale/forged persisted grant must not let a service principal
     # exercise a human-only approval capability.
     with sqlite3.connect(database) as connection:
@@ -115,18 +126,6 @@ def test_service_principal_cannot_create_invitation_or_grant_reviewer_authority(
         authorizer.require_capability(
             "principal:service-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
         )
-
-    with sqlite3.connect(database) as connection:
-        assert connection.execute(
-            "SELECT COUNT(*) FROM workspace_invitations"
-        ).fetchone()[0] == before_invitations
-        assert connection.execute(
-            "SELECT COUNT(*) FROM workspace_capability_grants"
-        ).fetchone()[0] == before_grants
-        assert connection.execute(
-            "SELECT COUNT(*) FROM auth_audit_events"
-        ).fetchone()[0] == before_audit
-
 
 def test_active_human_owner_retains_supported_invitation_and_reviewer_grant(tmp_path):
     database = _database_with_service_owner(tmp_path)
