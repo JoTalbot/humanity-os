@@ -38,7 +38,8 @@ def validate_release_version(
     if previous and candidate <= max(previous):
         latest = ".".join(str(part) for part in max(previous))
         raise ValueError(
-            f"release version {project_version} must be newer than the latest existing tag v{latest}"
+            f"release version {project_version} must be newer than "
+            f"the latest existing tag v{latest}"
         )
 
 
