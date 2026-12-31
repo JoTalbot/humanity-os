@@ -11,17 +11,28 @@ from humanity_os.app import create_app
 @pytest.mark.parametrize(
     ("role", "status"),
     (
+        # Every non-owner role must remain denied for every membership state.
         ("admin", "active"),
+        ("admin", "suspended"),
+        ("admin", "revoked"),
         ("editor", "active"),
+        ("editor", "suspended"),
+        ("editor", "revoked"),
         ("reviewer", "active"),
+        ("reviewer", "suspended"),
+        ("reviewer", "revoked"),
+        ("viewer", "active"),
         ("viewer", "suspended"),
         ("viewer", "revoked"),
+        # An inactive Owner membership must also lose access immediately.
+        ("owner", "suspended"),
+        ("owner", "revoked"),
     ),
 )
-def test_every_registered_v1_route_fails_closed_for_non_owner_roles_and_inactive_memberships(
+def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_matrix(
     tmp_path, role, status
 ):
-    """No non-owner role or inactive membership may reach any /v1 handler."""
+    """No non-owner or inactive membership may reach any /v1 handler."""
     database = tmp_path / f"route-role-matrix-{role}-{status}.sqlite3"
     app = create_app(str(database))
     principal_id = f"principal:route-matrix-{role}-{status}"
@@ -36,15 +47,16 @@ def test_every_registered_v1_route_fails_closed_for_non_owner_roles_and_inactive
         connection.execute(
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, 'workspace:local-owner', ?, ?, 'active',
+               ) VALUES (?, 'workspace:local-owner', ?, ?, ?,
                          '2026-12-29T00:00:00+00:00')""",
-            (f"membership:{principal_id}", principal_id, role),
+            (f"membership:{principal_id}", principal_id, role, status),
         )
-        if status != "active":
-            connection.execute(
-                "UPDATE workspace_memberships SET status = ? WHERE principal_id = ?",
-                (status, principal_id),
-            )
+        # Keep the authorization dimension explicit: membership is varied,
+        # but the principal remains active in every case.
+        principal_status = connection.execute(
+            "SELECT status FROM principals WHERE id = ?", (principal_id,)
+        ).fetchone()[0]
+        assert principal_status == "active"
 
     client = TestClient(app, client=("127.0.0.1", 50000))
     token, csrf = app.state.auth_store.create_session(principal_id)
