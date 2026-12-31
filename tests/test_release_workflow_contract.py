@@ -200,3 +200,33 @@ def test_release_validation_checks_out_the_triggering_commit_without_persisting_
     assert "ref" not in options, (
         "release validation must use the triggering tag/main ref, not an override"
     )
+
+
+
+def test_release_workflow_defaults_to_read_only_permissions() -> None:
+    workflow = load_release_workflow()
+    assert workflow.get("permissions") == {"contents": "read"}
+
+    validate = workflow["jobs"]["validate"]
+    assert validate.get("permissions") == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+        "issues": "read",
+    }, "validation may read the acceptance issue and attest artifacts, but must not publish"
+
+
+def test_every_release_workflow_action_is_pinned_to_a_full_commit_sha() -> None:
+    workflow = load_release_workflow()
+    for job_name, job in workflow["jobs"].items():
+        for step in job.get("steps", []):
+            action = step.get("uses")
+            if action is None:
+                continue
+            reference = action.rsplit("@", 1)[-1]
+            assert len(reference) == 40, (
+                f"{job_name} action {action!r} must be pinned to a full commit SHA"
+            )
+            assert all(character in "0123456789abcdef" for character in reference), (
+                f"{job_name} action {action!r} has a non-SHA reference"
+            )
