@@ -15,7 +15,7 @@ def parse_version(value: str) -> tuple[int, int, int]:
     match = _VERSION.fullmatch(value.removeprefix("v"))
     if match is None:
         raise ValueError(f"unsupported release version: {value!r}; expected MAJOR.MINOR.PATCH")
-    return tuple(int(part) for part in match.groups())  # type: ignore[return-value]
+    return int(match.group(1)), int(match.group(2)), int(match.group(3))
 
 
 def validate_release_version(
