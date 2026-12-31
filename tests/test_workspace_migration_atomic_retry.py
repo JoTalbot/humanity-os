@@ -200,6 +200,8 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
             "SELECT 1 FROM schema_migrations WHERE version = 3"
         ).fetchone() is None
         assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert connection.execute(
             "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
         ).fetchone()[0] == legacy_record.model_dump_json()
@@ -233,6 +235,8 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
         assert schema_module.run_schema_migrations(connection) == 7
         connection.row_factory = None
         assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert connection.execute(
             "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
         ).fetchone()[0] == historical_records[-1].model_dump_json()
