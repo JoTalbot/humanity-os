@@ -1705,6 +1705,8 @@ def test_agent_dispatcher_rejects_admin_tools_even_if_profile_allowlist_is_misco
             "workspace.invite",
             "workspace.membership.update",
             "workspace.membership.role",
+            "workspace.capability.grant",
+            "workspace.switch",
             "memory.approve",
         )
     ],
