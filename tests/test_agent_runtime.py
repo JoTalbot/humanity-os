@@ -1548,7 +1548,7 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
     with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Foreign Owner', ?, ?)""",
+               VALUES (?, ?, 'Foreign Owner', ?, ?)""",
             (foreign_principal, principal_kind, principal_status, now),
         )
         connection.execute(
