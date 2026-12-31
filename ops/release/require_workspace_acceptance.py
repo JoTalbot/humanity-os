@@ -18,7 +18,11 @@ def require_workspace_acceptance(
         return
 
     repository = os.environ.get("GITHUB_REPOSITORY", "")
-    if not repository or "/" not in repository:
+    repository_parts = repository.split("/")
+    if (
+        len(repository_parts) != 2
+        or any(not part or part.strip() != part for part in repository_parts)
+    ):
         raise SystemExit(
             "Release blocked: GITHUB_REPOSITORY is missing or invalid; "
             "cannot verify Issue #3096."
