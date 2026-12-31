@@ -1,10 +1,21 @@
 """Behavioral tests for the 0.3 release-eligibility gate."""
 
+import importlib.util
 import subprocess
+from pathlib import Path
 
 import pytest
 
-from ops.release.require_workspace_acceptance import require_workspace_acceptance
+_GATE_PATH = (
+    Path(__file__).parents[1] / "ops" / "release" / "require_workspace_acceptance.py"
+)
+_GATE_SPEC = importlib.util.spec_from_file_location(
+    "require_workspace_acceptance", _GATE_PATH
+)
+assert _GATE_SPEC is not None and _GATE_SPEC.loader is not None
+_GATE_MODULE = importlib.util.module_from_spec(_GATE_SPEC)
+_GATE_SPEC.loader.exec_module(_GATE_MODULE)
+require_workspace_acceptance = _GATE_MODULE.require_workspace_acceptance
 
 
 def _result(stdout: str) -> subprocess.CompletedProcess[str]:
