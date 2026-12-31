@@ -306,7 +306,10 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
 
     expected_permissions = [
         (None, {"contents": "read"}),
-        ("validate", {"contents": "read", "id-token": "write", "attestations": "write", "issues": "read"}),
+        (
+            "validate",
+            {"contents": "read", "id-token": "write", "attestations": "write", "issues": "read"},
+        ),
         ("publish", {"actions": "read", "attestations": "read", "contents": "write"}),
     ]
     assert _permission_maps(workflow) == expected_permissions
