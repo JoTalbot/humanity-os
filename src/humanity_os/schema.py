@@ -640,6 +640,7 @@ def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> N
                  AND membership.role = 'owner'
                  AND membership.status = 'active'
                  AND principal.status = 'active'
+                 AND principal.kind = 'human'
                  AND membership.id != OLD.id
              )
            BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
@@ -656,6 +657,7 @@ def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> N
                  AND membership.role = 'owner'
                  AND membership.status = 'active'
                  AND principal.status = 'active'
+                 AND principal.kind = 'human'
                  AND membership.id != OLD.id
              )
              AND (NEW.role != 'owner' OR NEW.status != 'active'
