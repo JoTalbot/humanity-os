@@ -5,7 +5,6 @@ import sqlite3
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_WORKSPACE_ID, run_schema_migrations
 
-
 _DOMAIN_TABLES = (
     "knowledge",
     "knowledge_revisions",
