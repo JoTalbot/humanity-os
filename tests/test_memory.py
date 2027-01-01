@@ -433,16 +433,18 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
     )
     private_memory = store.approve(private_proposal["id"])
 
-    # System-originated memory is workspace-visible, unlike human personal memory.
+    # System/agent-originated work can propose, but missing human actor
+    # metadata must never be interpreted as approval authority.
     shared_proposal = store.create_proposal(
         title="Shared operational note",
-        content="A system note is visible to workspace members.",
+        content="A system note still requires human review.",
         rationale="Workspace-scoped service observation.",
         actor="agent:memory-review",
         actor_id=None,
         actor_kind="system",
     )
-    shared_memory = store.approve(shared_proposal["id"], actor_id=None, principal_id=None, system_authorized=True)
+    with pytest.raises(PermissionError, match="active human principal"):
+        store.approve(shared_proposal["id"], actor_id=None, principal_id=None)
 
     assert store.get_proposal(
         private_proposal["id"], principal_id=OWNER_PRINCIPAL_ID
@@ -467,12 +469,15 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
         memory_id=private_memory["id"], principal_id=other_principal
     ) == []
 
+    assert store.get_proposal(
+        shared_proposal["id"], principal_id=other_principal
+    )["status"] == "pending_review"
     assert store.get_memory(
-        shared_memory["id"], principal_id=other_principal
-    ) is not None
+        shared_proposal["id"], principal_id=other_principal
+    ) is None
     assert [event["event_type"] for event in store.list_events(
         proposal_id=shared_proposal["id"], principal_id=other_principal
-    )] == ["proposal_created", "proposal_approved"]
+    )] == ["proposal_created"]
 
     # Collection and pagination paths must apply the same author filter as direct reads.
     owner_proposals = store.list_proposals_page(limit=1, principal_id=OWNER_PRINCIPAL_ID)
