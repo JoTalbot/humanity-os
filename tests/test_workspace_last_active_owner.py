@@ -4,6 +4,7 @@ from threading import Barrier
 
 import pytest
 
+import humanity_os.schema as schema_module
 from humanity_os.app import create_app
 from humanity_os.enrollment import EnrollmentError, EnrollmentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -109,6 +110,7 @@ def test_concurrent_owner_removal_and_suspension_cannot_leave_workspace_ownerles
     assert active_owners == 1
     assert remaining_owner is not None
     assert remaining_owner[0] in {OWNER_PRINCIPAL_ID, "principal:second-owner"}
+
 
 def test_concurrent_enrollment_owner_self_suspension_preserves_one_active_owner(tmp_path):
     database = tmp_path / "concurrent-enrollment-owner-suspension.sqlite3"
@@ -271,7 +273,10 @@ def test_human_owner_can_be_suspended_when_another_active_human_owner_exists(
             (OWNER_WORKSPACE_ID,),
         ).fetchall()
 
-    assert [row[0] for row in remaining] == ["principal:second-human-owner"]
+    assert {row[0] for row in remaining} == {
+        "principal:second-human-owner",
+        "principal:third-human-owner",
+    }
 
 
 @pytest.mark.parametrize(
@@ -476,3 +481,217 @@ def test_http_service_owner_cannot_mask_last_human_owner_membership(
     assert human_owner == ("owner", "active")
     assert service_owner == ("owner", "active")
     assert audit_events == (0,)
+
+
+def test_last_active_human_owner_cannot_change_principal_kind(tmp_path):
+    database = tmp_path / "last-human-owner-kind.sqlite3"
+    create_app(str(database))
+
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE principals SET kind = 'service' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    with sqlite3.connect(database) as connection:
+        principal_kind = connection.execute(
+            "SELECT kind FROM principals WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0]
+        active_human_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+
+    assert principal_kind == "human"
+    assert active_human_owners == 1
+
+
+def test_human_owner_kind_guard_migration_upgrades_existing_schema_v8(tmp_path):
+    database = tmp_path / "human-owner-kind-migration.sqlite3"
+    create_app(str(database))
+
+    # Model a database that has applied v8 but not the new v9 guard.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DROP TRIGGER IF EXISTS principals_keep_active_human_owner_kind"
+        )
+        connection.execute("DELETE FROM schema_migrations WHERE version = 9")
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert schema_module.run_schema_migrations(connection) == 10
+        migration = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 9"
+        ).fetchone()
+        assert migration["name"] == "active_human_owner_kind_guard"
+
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE principals SET kind = 'service' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+
+def test_human_owner_kind_can_change_when_another_active_human_owner_exists(tmp_path):
+    database = tmp_path / "alternate-human-owner-kind.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:second-human-owner', 'human', 'Second owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:second-human-owner', ?, 'principal:second-human-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        connection.execute(
+            "UPDATE principals SET kind = 'service' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        remaining_human_owners = connection.execute(
+            """SELECT principal.id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+
+    assert [row[0] for row in remaining_human_owners] == [
+        "principal:second-human-owner"
+    ]
+
+
+def test_last_active_human_owner_membership_cannot_be_reassigned_to_service(tmp_path):
+    database = tmp_path / "last-human-owner-membership-identity.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2027-01-01T00:00:00+00:00'
+               )"""
+        )
+
+    with (
+        pytest.raises(sqlite3.IntegrityError, match="workspace must retain an active owner"),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE workspace_memberships SET principal_id = ? WHERE id = ?",
+            ("principal:service-owner", "membership:local-owner"),
+        )
+
+    with sqlite3.connect(database) as connection:
+        owner = connection.execute(
+            "SELECT principal_id FROM workspace_memberships WHERE id = ?",
+            ("membership:local-owner",),
+        ).fetchone()[0]
+    assert owner == OWNER_PRINCIPAL_ID
+
+
+def test_human_owner_membership_can_transfer_when_another_active_human_owner_exists(
+    tmp_path,
+):
+    database = tmp_path / "transfer-human-owner-membership-identity.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:third-human-owner', 'human', 'Third owner',
+                   'active', '2027-01-01T00:00:00+00:00'
+               )"""
+        )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET principal_id = ? WHERE id = ?",
+            ("principal:third-human-owner", "membership:local-owner"),
+        )
+        remaining = connection.execute(
+            """SELECT principal.id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+
+    assert [row[0] for row in remaining] == ["principal:second-human-owner"]
+
+
+def test_human_owner_membership_identity_migration_upgrades_schema_v9(tmp_path):
+    database = tmp_path / "human-owner-membership-identity-migration.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DROP TRIGGER IF EXISTS workspace_memberships_keep_human_owner_identity"
+        )
+        connection.execute("DELETE FROM schema_migrations WHERE version = 10")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2027-01-01T00:00:00+00:00'
+               )"""
+        )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert schema_module.run_schema_migrations(connection) == 10
+        migration = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 10"
+        ).fetchone()
+        assert migration["name"] == "active_human_owner_membership_identity_guard"
+
+    with (
+        pytest.raises(sqlite3.IntegrityError, match="workspace must retain an active owner"),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE workspace_memberships SET principal_id = ? WHERE id = ?",
+            ("principal:service-owner", "membership:local-owner"),
+        )

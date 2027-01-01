@@ -71,7 +71,7 @@ def test_principal_credential_migration_rolls_back_and_retries_without_losing_ha
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 8
+        assert schema_module.run_schema_migrations(connection) == 10
         credential = connection.execute(
             """SELECT credential_hash, created_at, updated_at, revoked_at
                FROM principal_credentials
@@ -89,7 +89,7 @@ def test_principal_credential_migration_rolls_back_and_retries_without_losing_ha
             "WHERE principal_id = ? AND credential_type = 'password'",
             (schema_module.OWNER_PRINCIPAL_ID,),
         ).fetchone()[0] == 1
-        assert schema_module.run_schema_migrations(connection) == 8
+        assert schema_module.run_schema_migrations(connection) == 10
         assert connection.execute(
             "SELECT COUNT(*) FROM principal_credentials "
             "WHERE principal_id = ? AND credential_type = 'password'",

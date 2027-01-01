@@ -691,6 +691,59 @@ def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> N
     )
 
 
+def _migration_009_active_human_owner_kind_guard(connection: sqlite3.Connection) -> None:
+    """Prevent changing the final active human owner's principal kind."""
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principals_keep_active_human_owner_kind
+           BEFORE UPDATE OF kind ON principals
+           WHEN OLD.kind = 'human' AND OLD.status = 'active'
+             AND NEW.kind != 'human'
+             AND EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS target
+               WHERE target.principal_id = OLD.id
+                 AND target.role = 'owner'
+                 AND target.status = 'active'
+                 AND NOT EXISTS (
+                   SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = target.workspace_id
+                     AND membership.role = 'owner'
+                     AND membership.status = 'active'
+                     AND principal.status = 'active'
+                     AND principal.kind = 'human'
+                     AND membership.principal_id != OLD.id
+                 )
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+
+
+def _migration_010_active_human_owner_membership_identity_guard(
+    connection: sqlite3.Connection,
+) -> None:
+    """Prevent reassigning the final active human owner's membership identity."""
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS workspace_memberships_keep_human_owner_identity
+           BEFORE UPDATE OF principal_id ON workspace_memberships
+           WHEN OLD.role = 'owner' AND OLD.status = 'active'
+             AND NEW.principal_id != OLD.principal_id
+             AND NOT EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = OLD.workspace_id
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'
+                 AND membership.id != OLD.id
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -700,6 +753,8 @@ _MIGRATIONS = (
     (6, "workspace_enrollment", _migration_006_workspace_enrollment),
     (7, "workspace_query_indexes", _migration_007_workspace_query_indexes),
     (8, "active_human_owner_guard", _migration_008_active_human_owner_guard),
+    (9, "active_human_owner_kind_guard", _migration_009_active_human_owner_kind_guard),
+    (10, "active_human_owner_membership_identity_guard", _migration_010_active_human_owner_membership_identity_guard),
 )
 
 
