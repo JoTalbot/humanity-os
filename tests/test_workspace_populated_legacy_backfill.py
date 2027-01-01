@@ -265,6 +265,7 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         assert run_schema_migrations(connection) == 8
         assert _snapshot_without_workspace_id(connection) == legacy_snapshot
 
+
 def test_workspace_backfill_defers_without_partial_ddl_when_domain_catalog_is_incomplete(
     tmp_path,
 ):
