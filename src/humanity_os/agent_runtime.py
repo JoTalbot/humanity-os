@@ -444,6 +444,10 @@ class AgentRuntimeStore:
         # terminal run/event state. The write transaction below repeats the
         # check to close revocation races before this run is persisted.
         with self._connect() as authorization_connection:
+            # Validate the identity migration boundary before membership checks,
+            # so partial/damaged identity schemas fail closed with the primary
+            # migration-integrity error rather than a misleading missing-record error.
+            self._require_event_authorship_registry(authorization_connection)
             self._require_run_initiator_membership(
                 authorization_connection, workspace_id, principal_id
             )
@@ -456,10 +460,10 @@ class AgentRuntimeStore:
         run_id = str(uuid4())
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            self._require_event_authorship_registry(connection)
             self._require_run_initiator_membership(
                 connection, workspace_id, principal_id
             )
-            self._require_event_authorship_registry(connection)
             connection.execute(
                 """INSERT INTO agent_runs(
                     id, agent_id, tool_name, status, started_at, input_digest,
