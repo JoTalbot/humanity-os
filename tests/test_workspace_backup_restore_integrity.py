@@ -39,3 +39,23 @@ def test_backup_verification_rejects_foreign_key_corruption_before_restore(tmp_p
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_backup_rejects_foreign_key_corruption_and_removes_partial_file(tmp_path):
+    source_path = tmp_path / "corrupt-source.sqlite3"
+    backup_path = tmp_path / "rejected-backup.sqlite3"
+
+    KnowledgeStore(source_path)
+    with sqlite3.connect(source_path) as source:
+        source.execute("PRAGMA foreign_keys = OFF")
+        source.execute(
+            """INSERT INTO document_chunks(
+                id, document_id, ordinal, start_offset, end_offset, content_hash, content
+            ) VALUES ('orphan-chunk', 'missing-document', 0, 0, 1, 'hash', 'orphan')"""
+        )
+        source.commit()
+
+    with pytest.raises(sqlite3.DatabaseError, match="foreign key"):
+        KnowledgeStore(source_path).backup(backup_path)
+
+    assert not backup_path.exists()
