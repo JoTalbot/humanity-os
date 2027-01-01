@@ -27,6 +27,7 @@ class TimedAttempt:
     safety_margin_seconds: int
     previous_digest: str
     authenticator: str
+    request_digest: str = ""
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,10 @@ class Verification:
 def _payload(record: TimedAttempt) -> bytes:
     values = asdict(record)
     values.pop("authenticator")
+    # Preserve the pre-request-binding wire format for legacy records. New
+    # coordinator attempts include a non-empty digest in the signed payload.
+    if not values.get("request_digest"):
+        values.pop("request_digest", None)
     return json.dumps(values, sort_keys=True, separators=(",", ":")).encode("ascii")
 
 
@@ -74,7 +79,8 @@ def sign_attempt(*, signing_key: bytes, attempt_index: int, operation_id: str,
                  transmitted_at_upper_epoch_seconds: int,
                  max_inflight_commit_delay_seconds: int,
                  max_replication_lag_seconds: int, clock_uncertainty_seconds: int,
-                 safety_margin_seconds: int, previous_digest: str = "") -> TimedAttempt:
+                 safety_margin_seconds: int, previous_digest: str = "",
+                 request_digest: str = "") -> TimedAttempt:
     if not isinstance(signing_key, bytes) or not signing_key:
         raise ValueError("signing key is required")
     values = {
@@ -90,12 +96,15 @@ def sign_attempt(*, signing_key: bytes, attempt_index: int, operation_id: str,
         "clock_uncertainty_seconds": clock_uncertainty_seconds,
         "safety_margin_seconds": safety_margin_seconds,
         "previous_digest": previous_digest,
+        "request_digest": request_digest,
     }
     for name in ("operation_id", "idempotency_key", "scope_fingerprint", "capability_revision"):
         if not isinstance(values[name], str) or not values[name].isascii() or not values[name]:
             raise ValueError(f"{name} must be a non-empty ASCII string")
     if not isinstance(previous_digest, str) or (previous_digest and not _is_ascii_sha256(previous_digest)):
         raise ValueError("previous_digest must be empty or a lowercase SHA-256 hex digest")
+    if not isinstance(request_digest, str) or (request_digest and not _is_ascii_sha256(request_digest)):
+        raise ValueError("request_digest must be empty or a lowercase SHA-256 hex digest")
     for name in ("attempt_index", "transmitted_at_lower_epoch_seconds",
                  "transmitted_at_upper_epoch_seconds", "max_inflight_commit_delay_seconds",
                  "max_replication_lag_seconds", "clock_uncertainty_seconds",
@@ -132,11 +141,7 @@ def verify_chain(records: tuple[TimedAttempt, ...], *, signing_key: bytes,
     for index, record in enumerate(records):
         if not isinstance(record, TimedAttempt):
             return Verification(False, "attempt_record_invalid")
-        try:
-            _duration("attempt_index", record.attempt_index)
-        except (TypeError, ValueError):
-            return Verification(False, "attempt_sequence_invalid")
-        if record.attempt_index != index:
+        if type(record.attempt_index) is not int or record.attempt_index != index:
             return Verification(False, "attempt_sequence_invalid")
         if (record.operation_id != expected_operation_id
                 or record.idempotency_key != expected_idempotency_key
@@ -146,6 +151,13 @@ def verify_chain(records: tuple[TimedAttempt, ...], *, signing_key: bytes,
             record.operation_id, record.idempotency_key, record.scope_fingerprint,
             record.capability_revision)):
             return Verification(False, "attempt_field_missing")
+        # Empty request digests are the explicitly supported legacy wire format.
+        # New coordinator attempts bind a non-empty digest; when present it must
+        # be a canonical SHA-256 value and is covered by the record HMAC.
+        if not isinstance(record.request_digest, str) or (
+            record.request_digest and not _is_ascii_sha256(record.request_digest)
+        ):
+            return Verification(False, "attempt_request_digest_invalid")
         if not _is_ascii_sha256(record.authenticator):
             return Verification(False, "attempt_authenticator_invalid")
         if index == 0:
@@ -169,6 +181,12 @@ def verify_chain(records: tuple[TimedAttempt, ...], *, signing_key: bytes,
         if (index > 0 and record.transmitted_at_lower_epoch_seconds
                 < records[index - 1].transmitted_at_lower_epoch_seconds):
             return Verification(False, "attempt_time_order_invalid")
+        # A later chain index must not have a transmission interval that
+        # overlaps its predecessor. If clock uncertainty leaves ordering
+        # ambiguous, the chain cannot support a replay decision.
+        if (index > 0 and record.transmitted_at_lower_epoch_seconds
+                <= records[index - 1].transmitted_at_upper_epoch_seconds):
+            return Verification(False, "attempt_time_interval_overlap")
         tag = hmac.new(signing_key, _payload(record), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(record.authenticator, tag):
             return Verification(False, "attempt_authentication_failed")
@@ -209,18 +227,33 @@ def classify_negative_lookup(records: tuple[TimedAttempt, ...], *,
     age_upper_first = lookup_time_upper_epoch_seconds - first.transmitted_at_lower_epoch_seconds
     if age_upper_first < 0:
         raise ValueError("lookup cannot precede the first possible transmission")
+    required_ages = tuple(
+        attempt.max_inflight_commit_delay_seconds
+        + attempt.max_replication_lag_seconds
+        + attempt.clock_uncertainty_seconds
+        + attempt.safety_margin_seconds
+        for attempt in verified.records
+    )
+    # This summary field covers the entire authenticated chain, including
+    # attempts whose temporal position is still uncertain at lookup time.
+    maximum = max(required_ages)
     blocking: list[int] = []
     remaining = 0
-    maximum = 0
     for index, attempt in enumerate(verified.records):
         age_lower = lookup_time_lower_epoch_seconds - attempt.transmitted_at_upper_epoch_seconds
-        if age_lower < 0:
-            raise ValueError("lookup interval overlaps a future transmission")
-        required = (attempt.max_inflight_commit_delay_seconds
-                    + attempt.max_replication_lag_seconds
-                    + attempt.clock_uncertainty_seconds
-                    + attempt.safety_margin_seconds)
-        maximum = max(maximum, required)
+        # Both transmission and lookup bounds are closed intervals. Equality
+        # leaves a shared instant at which lookup may coincide with transmission,
+        # so strict temporal separation requires age_lower > 0.
+        if age_lower <= 0:
+            # Keep finite blockers already observed on earlier attempts in the
+            # diagnostic set. The overlapping attempt and every later attempt
+            # remain blocked because their temporal order relative to lookup
+            # is not established. A finite wait is intentionally not reported:
+            # overlap is an evidence gap, not a countdown.
+            blocking.extend(range(index, len(verified.records)))
+            return Decision("lookup_time_overlaps_attempt_interval", False,
+                            tuple(blocking), 0, maximum, age_upper_first)
+        required = required_ages[index]
         wait = max(0, required - age_lower)
         if wait:
             blocking.append(index)

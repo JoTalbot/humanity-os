@@ -130,6 +130,7 @@ def test_release_jobs_use_least_privilege_for_attestation_and_publication() -> N
         "actions": "read",
         "attestations": "read",
         "contents": "write",
+        "issues": "read",
     }
 
 

@@ -66,9 +66,22 @@ jobs:
           PY
           git fetch origin main
           git fetch --force --tags origin
+          if [ "$RELEASE_EVENT" = "workflow_dispatch" ] && git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG" >/dev/null; then
+            echo "Release blocked: $RELEASE_TAG already exists; manual dispatch must not reuse an existing tag."
+            exit 1
+          fi
           python ops/release/validate_version.py "$RELEASE_TAG"
-          if GH_TOKEN="${{ github.token }}" gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          set +e
+          release_lookup="$(GH_TOKEN="${{ github.token }}" gh api --include "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" 2>&1)"
+          release_lookup_status=$?
+          set -e
+          if [ "$release_lookup_status" -eq 0 ]; then
             echo "Release blocked: $RELEASE_TAG already has a published GitHub Release."
+            exit 1
+          fi
+          if ! printf '%s\n' "$release_lookup" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
+            echo "Release blocked: unable to verify whether $RELEASE_TAG already has a published GitHub Release."
+            printf '%s\n' "$release_lookup"
             exit 1
           fi
           if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then
@@ -132,29 +145,7 @@ jobs:
           "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
           "$VENV_DIR/bin/humanity-os" --help
           "$VENV_DIR/bin/humanity-os-ocr-eval" --help
-          "$VENV_DIR/bin/python" - <<'PY'
-          from pathlib import Path
-          from tempfile import TemporaryDirectory
-
-          from fastapi.testclient import TestClient
-          from humanity_os.app import create_app
-
-          package = Path(__import__("humanity_os").__file__).parent
-          for asset in ("index.html", "app.js", "styles.css"):
-              assert (package / "static" / asset).is_file(), asset
-
-          with TemporaryDirectory() as directory:
-              app = create_app(str(Path(directory) / "release-smoke.sqlite3"))
-              with TestClient(app, client=("127.0.0.1", 50000)) as client:
-                  page = client.get("/")
-                  assert page.status_code == 200, page.text
-                  assert "HUMANITY" in page.text
-                  for asset in ("app.js", "styles.css"):
-                      response = client.get(f"/static/{asset}")
-                      assert response.status_code == 200, asset
-
-          print("Clean-wheel release smoke tests passed.")
-          PY
+          "$VENV_DIR/bin/python" scripts/release_package_smoke.py
       - name: Install source distribution in a clean virtual environment and smoke-test packaged app
         env:
           DIST_DIR: dist
@@ -169,29 +160,7 @@ jobs:
           "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
           "$VENV_DIR/bin/humanity-os" --help
           "$VENV_DIR/bin/humanity-os-ocr-eval" --help
-          "$VENV_DIR/bin/python" - <<'PY'
-          from pathlib import Path
-          from tempfile import TemporaryDirectory
-
-          from fastapi.testclient import TestClient
-          from humanity_os.app import create_app
-
-          package = Path(__import__("humanity_os").__file__).parent
-          for asset in ("index.html", "app.js", "styles.css"):
-              assert (package / "static" / asset).is_file(), asset
-
-          with TemporaryDirectory() as directory:
-              app = create_app(str(Path(directory) / "release-sdist-smoke.sqlite3"))
-              with TestClient(app, client=("127.0.0.1", 50001)) as client:
-                  page = client.get("/")
-                  assert page.status_code == 200, page.text
-                  assert "HUMANITY" in page.text
-                  for asset in ("app.js", "styles.css"):
-                      response = client.get(f"/static/{asset}")
-                      assert response.status_code == 200, asset
-
-          print("Clean-sdist install, CLI entry points, application and UI asset smoke tests passed.")
-          PY
+          "$VENV_DIR/bin/python" scripts/release_package_smoke.py
       - name: Generate signed provenance for release distributions
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -212,10 +181,12 @@ jobs:
     timeout-minutes: 10
     env:
       RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+      RELEASE_EVENT: ${{ github.event_name }}
     permissions:
       actions: read
       attestations: read
       contents: write
+      issues: read
     steps:
       - name: Download validated release distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -234,6 +205,16 @@ jobs:
               --predicate-type "https://slsa.dev/provenance/v1" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
           done
+      - name: Recheck collaborative workspace acceptance immediately before publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          acceptance="$(gh api "repos/${GITHUB_REPOSITORY}/issues/3096" --jq '[.state, .state_reason] | @tsv')"
+          if [ "$acceptance" != "$(printf 'closed\tcompleted')" ]; then
+            echo "Release blocked: Issue #3096 must be closed as completed immediately before publication."
+            exit 1
+          fi
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -285,5 +266,12 @@ jobs:
           shopt -s nullglob
           assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)
           test "${#assets[@]}" -eq 3
-          gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag
+          if [ "$RELEASE_EVENT" = "push" ]; then
+            # Tag-triggered publication must use the tag that was pushed and validated.
+            gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag
+          else
+            # Manual dispatch validates current main and creates its tag at that exact SHA.
+            gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          fi

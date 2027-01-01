@@ -367,3 +367,68 @@ def test_unknown_consistency_value_fails_closed(evidence: LookupEvidence) -> Non
     )
     assert decision.state == "negative_not_authoritative"
     assert not decision.may_replay_same_key
+
+
+@pytest.mark.parametrize(
+    ("latest_age", "first_age", "expected"),
+    [
+        (9, 25, "negative_not_final"),
+        (10, 25, "proven_not_applied"),
+        (10, 60, "negative_after_retention"),
+    ],
+)
+def test_three_attempts_keep_latest_finality_and_first_retention_origins(
+    evidence: LookupEvidence,
+    latest_age: int,
+    first_age: int,
+    expected: str,
+) -> None:
+    # Attempts at t=0, t=7 and t=15; lookup at t=25.
+    # The latest transmission's age controls finality (H_final=10s),
+    # while the first transmission's age controls receipt retention (60s).
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "age_lower_bound_seconds": first_age,
+                "age_upper_bound_seconds": first_age,
+                "latest_attempt_age_lower_bound_seconds": latest_age,
+                "transmission_attempt_count": 3,
+                "max_inflight_commit_delay_seconds": 5,
+                "max_replication_lag_seconds": 3,
+                "clock_uncertainty_seconds": 1,
+                "safety_margin_seconds": 1,
+                "minimum_receipt_retention_seconds": 60,
+            }
+        )
+    )
+    assert decision.state == expected
+    assert decision.may_replay_same_key is (expected == "proven_not_applied")
+
+
+def test_independent_age_intervals_may_have_ordered_actual_ages(
+    evidence: LookupEvidence,
+) -> None:
+    # First-attempt age is in [10, 20]; the latest-attempt lower bound is 11.
+    # These bounds overlap and admit a valid realization (for example, 15s
+    # since attempt 1 and 11s since attempt 2). Comparing lower bounds alone
+    # would incorrectly reject this evidence even though the finality horizon
+    # and first-attempt retention conditions both hold.
+    decision = classify_lookup(
+        LookupEvidence(
+            **{
+                **evidence.__dict__,
+                "age_lower_bound_seconds": 10,
+                "age_upper_bound_seconds": 20,
+                "latest_attempt_age_lower_bound_seconds": 11,
+                "transmission_attempt_count": 2,
+                "max_inflight_commit_delay_seconds": 5,
+                "max_replication_lag_seconds": 3,
+                "clock_uncertainty_seconds": 1,
+                "safety_margin_seconds": 1,
+                "minimum_receipt_retention_seconds": 60,
+            }
+        )
+    )
+    assert decision.state == "proven_not_applied"
+    assert decision.may_replay_same_key

@@ -15,10 +15,14 @@ The `.github/workflows/release.yml` workflow runs when a `v*` tag is pushed or i
 1. Verifies the tag matches `project.version` in `pyproject.toml`.
 2. Requires the GNU AGPL-3.0-or-later license metadata and the complete `LICENSE` text.
 3. Verifies the tagged commit is an ancestor of `origin/main` (or, for manual dispatch, that the selected commit is the current `main` HEAD).
-4. Runs Ruff, JavaScript syntax validation, the complete pytest suite, and `pip-audit`.
-5. Builds wheel and source distributions and validates them with Twine.
-6. Runs the automated WCAG 2.2 A/AA browser audit.
-7. Generates SHA-256 checksums and publishes the GitHub Release with the distribution files attached.
+4. For a `v0.3.*` release, requires Issue #3096 to be closed with state reason `completed`. The check runs in the validation job before dependency installation, distribution builds, provenance generation, and artifact upload. Missing/invalid repository identity, an open or not-planned issue, malformed API output, API failure, and lookup timeout all block publication. Non-0.3 releases skip this workspace-specific check.
+5. Runs Ruff, JavaScript syntax validation, the complete pytest suite, and `pip-audit`.
+6. Builds wheel and source distributions and validates them with Twine.
+7. Runs the automated WCAG 2.2 A/AA browser audit and clean-environment smoke tests for both distributions.
+8. Generates SHA-256 checksums, signs distribution provenance, and uploads the validated artifacts for the separate publication job.
+9. The publication job verifies provenance and checksums before creating the GitHub Release. It does not check out or execute repository source.
+
+The Issue #3096 check uses read-only Issues permission and fails closed if GitHub cannot confirm completion. Closing the issue as `not_planned` does not satisfy the gate. A successful workflow on an earlier commit is not evidence for a later tag commit.
 
 Manual WCAG verification is not a release gate, per the owner's explicit decision. Automated accessibility evidence remains recorded, without claiming full WCAG 2.2 AA conformance certification.
 

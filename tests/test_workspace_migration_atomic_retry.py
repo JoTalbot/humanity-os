@@ -35,7 +35,7 @@ def _domain_table_snapshot(connection):
     for (table_name,) in tables:
         quoted_name = '"' + table_name.replace('"', '""') + '"'
         rows = connection.execute(f"SELECT * FROM {quoted_name}").fetchall()
-        snapshot[table_name] = tuple(sorted(rows, key=repr))
+        snapshot[table_name] = tuple(sorted((tuple(row) for row in rows), key=repr))
     return snapshot
 
 
@@ -80,8 +80,8 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
     # The failed migration must roll back both its marker and every partial index.
     with sqlite3.connect(database) as connection:
         assert connection.execute(
-            "SELECT MAX(version) FROM schema_migrations"
-        ).fetchone()[0] == 6
+            "SELECT 1 FROM schema_migrations WHERE version = 7"
+        ).fetchone() is None
         assert _workspace_query_indexes(connection) == set()
         assert _domain_table_snapshot(connection) == domain_before
 
@@ -89,8 +89,8 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 7
-        assert schema_module.run_schema_migrations(connection) == 7
+        assert schema_module.run_schema_migrations(connection) == 8
+        assert schema_module.run_schema_migrations(connection) == 8
         assert _workspace_query_indexes(connection) == set(_INDEXES)
         applied = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 7"
@@ -200,6 +200,8 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
             "SELECT 1 FROM schema_migrations WHERE version = 3"
         ).fetchone() is None
         assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert connection.execute(
             "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
         ).fetchone()[0] == legacy_record.model_dump_json()
@@ -229,10 +231,12 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 7
-        assert schema_module.run_schema_migrations(connection) == 7
+        assert schema_module.run_schema_migrations(connection) == 8
+        assert schema_module.run_schema_migrations(connection) == 8
         connection.row_factory = None
         assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert connection.execute(
             "SELECT payload FROM knowledge WHERE id = ?", (legacy_record.id,)
         ).fetchone()[0] == historical_records[-1].model_dump_json()
@@ -445,3 +449,307 @@ def test_owner_bootstrap_migration_rolls_back_identity_rows_and_retries(
         assert connection.execute(
             "SELECT COUNT(*) FROM auth_sessions"
         ).fetchone()[0] == 0
+
+
+
+def test_fresh_workspace_migration_installs_scope_guards_on_every_domain_table(tmp_path):
+    database = tmp_path / "fresh-workspace-scope-contract.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        expected_tables = set(schema_module._RESOURCE_AUTHORSHIP_TABLES)
+        migrated_tables = {
+            row["name"]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        assert expected_tables <= migrated_tables
+
+        for table in sorted(expected_tables):
+            columns = {
+                row["name"]: row
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            workspace_column = columns["workspace_id"]
+            assert workspace_column["notnull"] == 1, table
+            assert workspace_column["dflt_value"] == "'workspace:local-owner'", table
+
+            for suffix in ("insert", "update"):
+                trigger_name = f"validate_{table}_workspace_{suffix}"
+                assert connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+                    (trigger_name,),
+                ).fetchone() is not None, trigger_name
+
+            immutable_trigger = f"immutable_{table}_workspace_id"
+            assert connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+                (immutable_trigger,),
+            ).fetchone() is not None, immutable_trigger
+
+        # The database boundary must reject an unknown tenant even when callers
+        # bypass HTTP authorization middleware.
+        with pytest.raises(sqlite3.IntegrityError, match="unknown workspace_id"):
+            connection.execute(
+                """INSERT INTO reasoning_runs(id, created_at, payload, workspace_id)
+                   VALUES (
+                       'scope-guard-probe', '2026-12-31T00:00:00+00:00',
+                       '{}', 'workspace:does-not-exist'
+                   )"""
+            )
+        assert connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs WHERE id = 'scope-guard-probe'"
+        ).fetchone()[0] == 0
+
+
+
+def test_populated_01_database_migration_rolls_back_and_retries_without_data_loss(
+    tmp_path, monkeypatch
+):
+    """Exercise migration from the pre-workspace 0.1 SQLite table shapes."""
+    from datetime import UTC, datetime
+
+    from humanity_os.models import KnowledgeRecord, KnowledgeRevision
+
+    database = tmp_path / "populated-01-legacy.sqlite3"
+    created_at = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+    record = KnowledgeRecord(
+        id="legacy-01-record",
+        kind="claim",
+        title="0.1 record",
+        content="Preserve the original 0.1 payload byte-for-byte.",
+        visibility="private",
+        source_uri="https://example.test/legacy-01",
+        revision=2,
+        created_at=created_at,
+        updated_at=created_at,
+    )
+    revision = KnowledgeRevision(
+        record_id=record.id,
+        revision=2,
+        actor="owner",
+        change_reason="legacy 0.1 snapshot",
+        created_at=created_at,
+        snapshot=record,
+    )
+    record_payload = record.model_dump_json()
+    revision_payload = revision.model_dump_json()
+
+    # These are the actual pre-workspace 0.1 layouts: no schema_migrations,
+    # principal/workspace tables, workspace_id columns, or authorship registry.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE owner_identity (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                password_hash TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO owner_identity(id, password_hash, updated_at)
+               VALUES (1, 'legacy-01-password-hash', ?)""",
+            (created_at.isoformat(),),
+        )
+        connection.execute(
+            """CREATE TABLE auth_sessions (
+                token_hash TEXT PRIMARY KEY,
+                csrf_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO auth_sessions(
+                   token_hash, csrf_hash, created_at, expires_at
+               ) VALUES ('legacy-session', 'legacy-csrf', ?, '2099-01-01T00:00:00+00:00')""",
+            (created_at.isoformat(),),
+        )
+        connection.execute(
+            """CREATE TABLE knowledge (
+                id TEXT PRIMARY KEY,
+                visibility TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                payload TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE knowledge_revisions (
+                record_id TEXT NOT NULL,
+                revision INTEGER NOT NULL CHECK(revision >= 1),
+                actor TEXT NOT NULL CHECK(actor IN ('owner', 'system')),
+                change_reason TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY(record_id, revision)
+            )"""
+        )
+        connection.execute(
+            "INSERT INTO knowledge(id, visibility, created_at, payload) VALUES (?, ?, ?, ?)",
+            (record.id, record.visibility, created_at.isoformat(), record_payload),
+        )
+        connection.execute(
+            """INSERT INTO knowledge_revisions(
+                   record_id, revision, actor, change_reason, created_at, payload
+               ) VALUES (?, ?, ?, ?, ?, ?)""",
+            (
+                record.id,
+                revision.revision,
+                revision.actor,
+                revision.change_reason,
+                created_at.isoformat(),
+                revision_payload,
+            ),
+        )
+        assert connection.execute(
+            "PRAGMA table_info(knowledge)"
+        ).fetchall()[-1][1] == "payload"
+        assert connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone() is None
+
+    # Interrupt the populated 0.1 backfill after its DDL and row attribution
+    # have run. Earlier migration commits must remain durable, while migration 3
+    # must leave no partial workspace columns, indexes, triggers, or authorship.
+    original_migrations = schema_module._MIGRATIONS
+    original_backfill = next(
+        migration
+        for version, _, migration in original_migrations
+        if version == 3
+    )
+
+    def interrupted_backfill(connection):
+        original_backfill(connection)
+        raise RuntimeError("injected interruption during populated 0.1 backfill")
+
+    monkeypatch.setattr(
+        schema_module,
+        "_MIGRATIONS",
+        tuple(
+            (version, name, interrupted_backfill if version == 3 else migration)
+            for version, name, migration in original_migrations
+        ),
+    )
+    with pytest.raises(
+        RuntimeError, match="injected interruption during populated 0.1 backfill"
+    ):
+        create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 1"
+        ).fetchone()[0] == "identity_and_workspace_primitives"
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 2"
+        ).fetchone()[0] == "principal_scoped_credentials"
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 3"
+        ).fetchone() is None
+        assert "workspace_id" not in {
+            row[1] for row in connection.execute("PRAGMA table_info(knowledge)")
+        }
+        assert connection.execute(
+            "SELECT id, visibility, created_at, payload FROM knowledge"
+        ).fetchall() == [
+            (record.id, record.visibility, created_at.isoformat(), record_payload)
+        ]
+        assert connection.execute(
+            "SELECT record_id, revision, actor, change_reason, created_at, payload "
+            "FROM knowledge_revisions"
+        ).fetchall() == [
+            (
+                record.id,
+                revision.revision,
+                revision.actor,
+                revision.change_reason,
+                created_at.isoformat(),
+                revision_payload,
+            )
+        ]
+        assert connection.execute(
+            "SELECT password_hash FROM owner_identity WHERE id = 1"
+        ).fetchone()[0] == "legacy-01-password-hash"
+        assert connection.execute(
+            "SELECT credential_hash FROM principal_credentials "
+            "WHERE principal_id = ? AND credential_type = 'password'",
+            (schema_module.OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0] == "legacy-01-password-hash"
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # Retry from the same 0.1 database. The failed migration is replayed once,
+    # without changing legacy IDs, payloads, provenance, or revision history.
+    monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        latest_version = schema_module._MIGRATIONS[-1][0]
+        assert schema_module.run_schema_migrations(connection) == latest_version
+
+        migrated_record = connection.execute(
+            "SELECT id, visibility, created_at, payload, workspace_id FROM knowledge"
+        ).fetchone()
+        assert tuple(migrated_record) == (
+            record.id,
+            record.visibility,
+            created_at.isoformat(),
+            record_payload,
+            schema_module.OWNER_WORKSPACE_ID,
+        )
+        migrated_history = connection.execute(
+            """SELECT record_id, revision, actor, change_reason, created_at,
+                      payload, workspace_id
+               FROM knowledge_revisions ORDER BY record_id, revision"""
+        ).fetchall()
+        assert [tuple(row) for row in migrated_history] == [
+            (
+                record.id,
+                revision.revision,
+                revision.actor,
+                revision.change_reason,
+                created_at.isoformat(),
+                revision_payload,
+                schema_module.OWNER_WORKSPACE_ID,
+            )
+        ]
+
+        authorship = connection.execute(
+            """SELECT workspace_id, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record.id,),
+        ).fetchone()
+        assert tuple(authorship) == (
+            schema_module.OWNER_WORKSPACE_ID,
+            "human",
+            schema_module.OWNER_PRINCIPAL_ID,
+            "personal_private",
+        )
+        revision_authorship = connection.execute(
+            """SELECT workspace_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'knowledge_revisions'
+                 AND resource_id = ?""",
+            (f"{record.id}:{revision.revision}",),
+        ).fetchone()
+        assert tuple(revision_authorship) == (
+            schema_module.OWNER_WORKSPACE_ID,
+            "human",
+            schema_module.OWNER_PRINCIPAL_ID,
+        )
+
+        credential = connection.execute(
+            """SELECT credential_hash FROM principal_credentials
+               WHERE principal_id = ? AND credential_type = 'password'""",
+            (schema_module.OWNER_PRINCIPAL_ID,),
+        ).fetchone()
+        assert credential[0] == "legacy-01-password-hash"
+        assert connection.execute("SELECT COUNT(*) FROM auth_sessions").fetchone()[0] == 0
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+        before_retry = _domain_table_snapshot(connection)
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert _domain_table_snapshot(connection) == before_retry

@@ -73,6 +73,7 @@ def test_release_readiness_documents_exact_release_job_permissions() -> None:
         "actions": "read",
         "attestations": "read",
         "contents": "write",
+        "issues": "read",
     }
 
     documentation = RELEASE_READINESS.read_text(encoding="utf-8")
@@ -81,7 +82,7 @@ def test_release_readiness_documents_exact_release_job_permissions() -> None:
         in documentation
     )
     assert (
-        "`actions: read`, `attestations: read`, and `contents: write`"
+        "`actions: read`, `attestations: read`, `contents: write`, and `issues: read`"
         in documentation
     )
     assert "has `contents: read` only" not in documentation

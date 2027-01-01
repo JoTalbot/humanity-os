@@ -283,6 +283,7 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
         "actions": "read",
         "attestations": "read",
         "contents": "write",
+        "issues": "read",
     }
     validate_steps = _steps(validate, "validate")
     publish_steps = _steps(publish, "publish")
@@ -310,7 +311,7 @@ def test_release_write_token_is_confined_to_artifact_publisher() -> None:
             "validate",
             {"contents": "read", "id-token": "write", "attestations": "write", "issues": "read"},
         ),
-        ("publish", {"actions": "read", "attestations": "read", "contents": "write"}),
+        ("publish", {"actions": "read", "attestations": "read", "contents": "write", "issues": "read"}),
     ]
     assert _permission_maps(workflow) == expected_permissions
 

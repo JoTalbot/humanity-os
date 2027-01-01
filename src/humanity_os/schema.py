@@ -584,8 +584,8 @@ def _migration_006_workspace_enrollment(connection: sqlite3.Connection) -> None:
     )
 
 
-def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> None:
-    """Add workspace-leading indexes for the memory lifecycle query paths."""
+def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> bool | None:
+    """Add workspace-leading indexes once the ownership migration has scoped memory tables."""
     indexes = (
         (
             "idx_memory_proposals_workspace_status_created",
@@ -603,25 +603,105 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> No
             "workspace_id, occurred_at DESC, id DESC",
         ),
     )
+
+    # Migration 3 may be deferred while independent stores are initialized.
+    # Preflight every present table before creating any index, so a legacy
+    # memory table without workspace_id cannot leave a partially indexed schema.
+    table_columns_by_name: dict[str, set[str]] = {}
     for index_name, table_name, columns in indexes:
         table_columns = {
             row["name"]
             for row in connection.execute(f'PRAGMA table_info("{table_name}")')
         }
+        if not table_columns:
+            continue
+        table_columns_by_name[table_name] = table_columns
         required_columns = {
             column.removesuffix(" DESC") for column in columns.split(", ")
         }
-        if not table_columns:
-            continue
+        if "workspace_id" not in table_columns:
+            return False
         if not required_columns.issubset(table_columns):
             raise RuntimeError(
                 f"Cannot create workspace query index {index_name}: "
                 f"{table_name} is missing required columns"
             )
+
+    for index_name, table_name, columns in indexes:
+        if table_name not in table_columns_by_name:
+            continue
         connection.execute(
             f'CREATE INDEX IF NOT EXISTS "{index_name}" '
             f'ON "{table_name}"({columns})'
         )
+    return True
+
+
+def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> None:
+    """Make database owner-retention triggers count only active human principals."""
+    connection.execute("DROP TRIGGER IF EXISTS workspace_memberships_keep_owner_on_delete")
+    connection.execute("DROP TRIGGER IF EXISTS workspace_memberships_keep_owner_on_update")
+    connection.execute("DROP TRIGGER IF EXISTS principals_keep_active_workspace_owner")
+    connection.execute(
+        """CREATE TRIGGER workspace_memberships_keep_owner_on_delete
+           BEFORE DELETE ON workspace_memberships
+           WHEN OLD.role = 'owner' AND OLD.status = 'active'
+             AND NOT EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = OLD.workspace_id
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'
+                 AND membership.id != OLD.id
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER workspace_memberships_keep_owner_on_update
+           BEFORE UPDATE OF role, status, workspace_id ON workspace_memberships
+           WHEN OLD.role = 'owner' AND OLD.status = 'active'
+             AND NOT EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = OLD.workspace_id
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'
+                 AND membership.id != OLD.id
+             )
+             AND (NEW.role != 'owner' OR NEW.status != 'active'
+                  OR NEW.workspace_id != OLD.workspace_id)
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER principals_keep_active_workspace_owner
+           BEFORE UPDATE OF status ON principals
+           WHEN OLD.kind = 'human' AND OLD.status = 'active' AND NEW.status = 'suspended'
+             AND EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS target
+               WHERE target.principal_id = OLD.id
+                 AND target.role = 'owner'
+                 AND target.status = 'active'
+                 AND NOT EXISTS (
+                   SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = target.workspace_id
+                     AND membership.role = 'owner'
+                     AND membership.status = 'active'
+                     AND principal.status = 'active'
+                     AND principal.kind = 'human'
+                     AND membership.principal_id != OLD.id
+                 )
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
 
 
 _MIGRATIONS = (
@@ -632,7 +712,48 @@ _MIGRATIONS = (
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
     (6, "workspace_enrollment", _migration_006_workspace_enrollment),
     (7, "workspace_query_indexes", _migration_007_workspace_query_indexes),
+    (8, "active_human_owner_guard", _migration_008_active_human_owner_guard),
 )
+
+
+def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
+    """Reject ambiguous or unsupported migration history before changing the schema."""
+    expected_names = {version: name for version, name, _ in _MIGRATIONS}
+    try:
+        rows = connection.execute(
+            """SELECT version, name, applied_at,
+                      typeof(version), typeof(name), typeof(applied_at)
+               FROM schema_migrations"""
+        ).fetchall()
+    except sqlite3.DatabaseError as exc:
+        raise RuntimeError("Malformed schema migration ledger") from exc
+
+    seen_versions: set[int] = set()
+    for row in rows:
+        version, name, applied_at, version_type, name_type, timestamp_type = row
+        if version_type != "integer":
+            raise RuntimeError("Non-integer schema migration version")
+        version = int(version)
+        if version in seen_versions:
+            raise RuntimeError(f"Duplicate schema migration version {version}")
+        seen_versions.add(version)
+        if version not in expected_names:
+            raise RuntimeError(f"Unknown schema migration version {version}")
+        if name_type != "text" or name != expected_names[version]:
+            raise RuntimeError(f"Schema migration {version} name mismatch")
+        if timestamp_type != "text" or not applied_at:
+            raise RuntimeError(
+                f"Invalid schema migration timestamp for version {version}"
+            )
+        try:
+            datetime.fromisoformat(applied_at)
+        except ValueError as exc:
+            raise RuntimeError(
+                f"Invalid schema migration timestamp for version {version}"
+            ) from exc
+
+    # Gaps are intentionally permitted: migration 3 can be deferred until all
+    # domain stores exist while independent later migrations are applied.
 
 
 def run_schema_migrations(connection: sqlite3.Connection) -> int:
@@ -645,6 +766,7 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
             applied_at TEXT NOT NULL
         )"""
     )
+    _validate_schema_migration_ledger(connection)
     for version, name, migration in _MIGRATIONS:
         applied = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = ?", (version,)

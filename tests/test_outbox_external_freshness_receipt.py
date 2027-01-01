@@ -125,6 +125,42 @@ def test_malformed_expected_binding_is_rejected(
         )
 
 
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("root_id", "root\nwest", "receipt_root_id_invalid"),
+        ("request_id", "x" * 129, "receipt_request_id_invalid"),
+        ("signing_key_id", "key\x00id", "receipt_signing_key_id_invalid"),
+        ("authority_id", " ", "receipt_authority_id_invalid"),
+    ],
+)
+def test_receipt_rejects_unbounded_or_nonprintable_identifiers(
+    field: str, value: str, message: str
+) -> None:
+    receipt = replace(_signed_receipt(), **{field: value})
+    with pytest.raises(ReceiptVerificationError, match=message):
+        verify_freshness_receipt(receipt, public_key=PUBLIC, expected=_expected())
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("root_id", "r" * 129, "expected_root_id_invalid"),
+        ("request_id", "request\t123", "expected_request_id_invalid"),
+        ("signing_key_id", "key\x7fid", "expected_signing_key_id_invalid"),
+    ],
+)
+def test_expected_binding_rejects_unbounded_or_nonprintable_identifiers(
+    field: str, value: str, message: str
+) -> None:
+    expected = replace(_expected(), **{field: value})
+    with pytest.raises(ReceiptVerificationError, match=message):
+        verify_freshness_receipt(
+            _signed_receipt(), public_key=PUBLIC, expected=expected
+        )
+
+
 def test_non_binding_object_is_rejected() -> None:
     with pytest.raises(ReceiptVerificationError, match="expected_binding_type_invalid"):
         verify_freshness_receipt(
@@ -150,6 +186,12 @@ def test_non_text_signature_is_rejected() -> None:
 def test_oversized_signature_is_rejected_before_decode() -> None:
     receipt = replace(_signed_receipt(), signature="A" * 100_000)
     with pytest.raises(ReceiptVerificationError, match="receipt_signature_length_invalid"):
+        verify_freshness_receipt(receipt, public_key=PUBLIC, expected=_expected())
+
+
+def test_non_ascii_signature_is_rejected() -> None:
+    receipt = replace(_signed_receipt(), signature="é" * 88)
+    with pytest.raises(ReceiptVerificationError, match="receipt_signature_encoding_invalid"):
         verify_freshness_receipt(receipt, public_key=PUBLIC, expected=_expected())
 
 
@@ -239,6 +281,41 @@ def test_callable_but_invalid_public_key_is_rejected() -> None:
 
 
 
+def test_version_one_signing_bytes_match_frozen_reference_vector() -> None:
+    """Lock the Python v1 wire bytes and deterministic Ed25519 reference output."""
+    private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    receipt = FreshnessReceipt(
+        protocol_version=1,
+        root_id="root-west-1",
+        root_epoch=7,
+        authority_id="authority-2",
+        authority_epoch=4,
+        scope_digest="a" * 64,
+        request_id="request-123",
+        request_digest="b" * 64,
+        previous_tuple=(2, 1, "c" * 64),
+        next_tuple=(3, 2, "d" * 64),
+        root_commit_sequence=91,
+        result_code="committed",
+        signing_key_id="root-key-7",
+        signature="",
+    )
+    expected_wire = (
+        b'{"authority_epoch":4,"authority_id":"authority-2",'
+        b'"next_tuple":[3,2,"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"],'
+        b'"previous_tuple":[2,1,"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],'
+        b'"protocol_version":1,"request_digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",'
+        b'"request_id":"request-123","result_code":"committed","root_commit_sequence":91,'
+        b'"root_epoch":7,"root_id":"root-west-1",'
+        b'"scope_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",'
+        b'"signing_key_id":"root-key-7"}'
+    )
+    assert receipt.signing_bytes() == expected_wire
+    assert base64.b64encode(private_key.sign(expected_wire)).decode("ascii") == (
+        "qLuJKLB2A7v5YCGd21ZClQBWSxVo0RgFMdXcYVZF9MyorHAWOPlMoAa5rAhSMipeIc7C5MazpqVVNFDI1tMBCQ=="
+    )
+
+
 def test_ascii_string_escaping_is_stable_for_jcs_subset() -> None:
     """Freeze JSON escaping for the verifier's restricted ASCII string domain."""
     receipt = replace(_signed_receipt(), authority_id='authority-"\\\n\t\x00\x01')
@@ -259,7 +336,7 @@ def test_all_ascii_code_points_have_expected_json_escapes() -> None:
     for codepoint in range(128):
         if codepoint in escapes:
             encoded.append(escapes[codepoint])
-        elif codepoint < 32:
+        elif codepoint < 32 or codepoint > 0x7E:
             encoded.append(f"\\u{codepoint:04x}")
         else:
             encoded.append(chr(codepoint))
@@ -267,9 +344,3 @@ def test_all_ascii_code_points_have_expected_json_escapes() -> None:
     signing_bytes = receipt.signing_bytes()
     assert expected in signing_bytes
     assert all(byte < 128 for byte in signing_bytes)
-    signature = base64.b64encode(PRIVATE.sign(signing_bytes)).decode("ascii")
-    verify_freshness_receipt(
-        replace(receipt, signature=signature),
-        public_key=PUBLIC,
-        expected=replace(_expected(), authority_id="authority-" + value),
-    )

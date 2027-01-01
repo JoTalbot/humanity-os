@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -144,6 +144,86 @@ def test_curator_can_create_pending_memory_but_never_approve_it(tmp_path):
         ).json()["items"]
     }
 
+
+
+def test_curator_rechecks_membership_at_proposal_commit_after_revocation(
+    tmp_path, monkeypatch
+):
+    """A membership revoked after preflight cannot authorize a proposal commit."""
+    database = tmp_path / "workspace.sqlite3"
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    editor_principal_id = "principal:proposal-revocation-race"
+
+    with sqlite3.connect(database) as connection:
+        created_at = datetime.now(UTC).isoformat()
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Proposal revocation editor', 'active', ?)""",
+            (editor_principal_id, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:proposal-revocation-race",
+                OWNER_WORKSPACE_ID,
+                editor_principal_id,
+                created_at,
+            ),
+        )
+
+    original_start_run = runtime.store.start_run
+
+    def start_run_then_revoke(*args, **kwargs):
+        run_id = original_start_run(*args, **kwargs)
+        # Revoke only after the run has passed its own pre-write checks. The
+        # proposal transaction must independently reject the stale authority.
+        with sqlite3.connect(database) as revocation_connection:
+            revocation_connection.execute(
+                """UPDATE workspace_memberships SET status = 'suspended'
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (OWNER_WORKSPACE_ID, editor_principal_id),
+            )
+        return run_id
+
+    monkeypatch.setattr(runtime.store, "start_run", start_run_then_revoke)
+    with sqlite3.connect(database) as connection:
+        proposals_before = connection.execute(
+            "SELECT * FROM memory_proposals ORDER BY rowid"
+        ).fetchall()
+
+    with pytest.raises(PermissionError, match="active workspace membership"):
+        runtime.invoke(
+            "curator",
+            "memory.propose",
+            {
+                "title": "Must not commit after revocation",
+                "content": "Membership was suspended after preflight.",
+                "rationale": "The proposal commit boundary must revalidate authority.",
+            },
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=editor_principal_id,
+        )
+
+    with sqlite3.connect(database) as connection:
+        proposals_after = connection.execute(
+            "SELECT * FROM memory_proposals ORDER BY rowid"
+        ).fetchall()
+        membership = connection.execute(
+            """SELECT status FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, editor_principal_id),
+        ).fetchone()
+
+    assert membership == ("suspended",)
+    assert proposals_after == proposals_before
+    run = runtime.store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=editor_principal_id
+    )[0]
+    assert run["status"] == "failed"
+    assert run["error_code"] == "PermissionError"
 
 def test_invalid_agent_tool_arguments_are_bounded_and_audited(tmp_path):
     app, client = _client(tmp_path)
@@ -1141,6 +1221,15 @@ def test_expired_agent_run_recovery_is_scoped_to_selected_workspace(tmp_path):
                )""",
             (OWNER_PRINCIPAL_ID, now),
         )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner-isolated-recovery', 'workspace:isolated', ?,
+                   'owner', 'active', ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
 
     owner_run = store.start_run(
         "researcher", "documents.search", "a" * 64,
@@ -1592,6 +1681,47 @@ def test_agent_runtime_direct_service_requires_active_membership_before_side_eff
     } == protected_before
 
 
+@pytest.mark.parametrize(
+    ("workspace_id", "principal_id", "error_match"),
+    [
+        (None, OWNER_PRINCIPAL_ID, "active workspace membership"),
+        ("", OWNER_PRINCIPAL_ID, "active workspace membership"),
+        ("workspace:local-owner", None, "authenticated human principal"),
+        ("workspace:local-owner", "", "authenticated human principal"),
+    ],
+)
+def test_agent_runtime_missing_identity_context_denied_before_run_creation(
+    tmp_path, workspace_id, principal_id, error_match
+):
+    """Internal callers cannot omit either half of the invocation identity."""
+    database = tmp_path / "agent-missing-identity-context.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    runtime = app.state.agent_runtime
+    protected_tables = (
+        "agent_runs",
+        "agent_events",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+    )
+    protected_before = {
+        table: _table_rows(database, table) for table in protected_tables
+    }
+
+    with pytest.raises(PermissionError, match=error_match):
+        runtime.invoke(
+            "researcher",
+            "knowledge.search",
+            {"query": "private"},
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
+
+    assert {
+        table: _table_rows(database, table) for table in protected_tables
+    } == protected_before
+
+
 def _table_rows(database, table):
     with sqlite3.connect(database) as connection:
         return connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
@@ -1654,3 +1784,32 @@ def test_agent_dispatcher_rejects_admin_tools_even_if_profile_allowlist_is_misco
     assert len(runs) == 1
     assert runs[0]["status"] == "failed"
     assert runs[0]["error_code"] == "PermissionError"
+
+@pytest.mark.parametrize(
+    ("agent_id", "tool_name"),
+    [
+        (agent_id, tool_name)
+        for agent_id in ("researcher", "curator")
+        for tool_name in (
+            "workspace.invite",
+            "workspace.membership.update",
+            "workspace.membership.role",
+            "workspace.capability.grant",
+            "workspace.switch",
+            "memory.approve",
+        )
+    ],
+)
+def test_agents_cannot_grant_membership_roles_or_approval_authority(
+    tmp_path, agent_id, tool_name
+):
+    app, client = _client(tmp_path)
+
+    response = client.post(
+        f"/v1/agents/{agent_id}/invoke",
+        json={"tool_name": tool_name, "arguments": {}},
+    )
+
+    assert response.status_code == 403
+    assert app.state.agent_runtime.store.list_runs() == []
+    assert app.state.agent_runtime.store.list_events() == []

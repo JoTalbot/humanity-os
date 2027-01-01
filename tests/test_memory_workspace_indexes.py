@@ -55,7 +55,7 @@ def test_existing_workspace_database_receives_memory_indexes_on_upgrade(tmp_path
             )
         }
 
-    assert versions == 7
+    assert versions == 8
     assert {
         "idx_memory_proposals_workspace_status_created",
         "idx_memory_items_workspace_status_updated",

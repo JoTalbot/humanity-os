@@ -166,6 +166,7 @@ def test_release_permissions_are_scoped_to_the_required_jobs() -> None:
             "actions": "read",
             "attestations": "read",
             "contents": "write",
+            "issues": "read",
         },
         scope="release publication job",
     )
@@ -213,6 +214,7 @@ def test_permission_guards_reject_unneeded_write_scopes() -> None:
                 "actions": "read",
                 "attestations": "read",
                 "contents": "write",
+                "issues": "read",
             },
             scope="release publication job",
         )

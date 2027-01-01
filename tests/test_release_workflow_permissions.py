@@ -126,6 +126,7 @@ def test_release_publication_job_is_artifact_only_and_least_privilege() -> None:
         "actions": "read",
         "attestations": "read",
         "contents": "write",
+        "issues": "read",
     }
     assert "actions/checkout@" not in publish
     assert "actions/download-artifact@" in publish

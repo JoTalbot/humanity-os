@@ -48,3 +48,13 @@ The verifier requires the Ed25519 signature's padded Base64 representation to be
 The verifier now rejects integer claims and caller-supplied freshness floors above JavaScript's maximum safe integer (2^53 - 1), including root/authority epochs, root commit sequence, and both counters in predecessor/successor tuples. The same bound applies to expected bindings before comparison. Python's arbitrary-precision integers would otherwise accept values that a JavaScript JSON consumer cannot represent exactly; a rounded value could change the signed meaning across runtimes. Booleans remain rejected as integers.
 
 This is a conservative interoperability guard, not proof of cross-language canonicalization. The maximum safe value remains accepted; 2^53 is rejected. Frozen byte/signature vectors and independent implementations in every supported runtime are still required before a production wire contract can be accepted.
+
+
+## Frozen v1 Python reference vector
+
+A deterministic regression now freezes one representative v1 receipt's exact signing bytes and Ed25519 signature. Its test-only private seed is `00 01 ... 1f`; it is not a production key. The vector detects accidental changes to field names, ordering, separators, array representation, integer formatting, ASCII encoding, or signature input. It is a Python implementation regression vector only: it does not establish RFC 8785/JCS conformance or cross-language interoperability. A production protocol still requires the same published byte vector to pass independently implemented encoders/verifiers in every supported runtime, plus a separately specified canonicalization contract.
+
+
+## Bounded identifier wire fields
+
+Receipt and expected-binding identifiers are limited to 1–128 visible ASCII characters (`0x21`–`0x7e`). This rejects control characters, whitespace-only values, empty strings, and oversized identifiers before signature serialization or binding comparison. Digests remain separately constrained to lowercase 64-character SHA-256 hex. This is a bounded-input hardening measure for the research verifier, not a complete transport/parser resource limit: callers must still cap the encoded receipt size before constructing the dataclass.

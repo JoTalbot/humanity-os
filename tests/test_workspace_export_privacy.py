@@ -356,6 +356,20 @@ def test_private_memory_proposal_export_import_transfers_authorship(tmp_path):
     source_db = tmp_path / "private-memory-source.sqlite3"
     create_app(str(source_db), allow_unauthenticated_local=True)
     source_author = _add_second_member(source_db)
+    with sqlite3.connect(source_db) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET role = 'reviewer'
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, source_author),
+        )
+        connection.execute(
+            """INSERT INTO workspace_capability_grants(
+                   id, workspace_id, principal_id, capability,
+                   granted_by_principal_id, granted_at
+               ) VALUES (?, ?, ?, 'memory:approve', ?, '2027-01-01T00:00:00+00:00')""",
+            ("grant:workspace-export-private-author-memory-approve",
+             OWNER_WORKSPACE_ID, source_author, OWNER_PRINCIPAL_ID),
+        )
     source_store = MemoryStore(source_db)
     proposal = source_store.create_proposal(
         title="Private memory proposal",

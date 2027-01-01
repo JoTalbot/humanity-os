@@ -9,7 +9,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
     database = tmp_path / "workspace-export-tenant-isolation.sqlite3"
-    app = create_app(str(database), allow_unauthenticated_local=True)
+    app = create_app(str(database))
     client = TestClient(app, client=("127.0.0.1", 50722))
 
     foreign_workspace_id = "workspace:workspace-export-foreign"
@@ -30,6 +30,13 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
                )""",
             (foreign_workspace_id, OWNER_PRINCIPAL_ID),
         )
+
+    # Use a real authenticated session: the test-only unauthenticated-local
+    # mode intentionally pins requests to the owner workspace and ignores
+    # workspace selection, which would make the reverse-direction assertion
+    # exercise the wrong scope.
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
 
     owner_record = KnowledgeRecord(
         kind="observation",
@@ -54,13 +61,24 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
         actor_id=OWNER_PRINCIPAL_ID,
     )
 
-    response = client.get(
+    owner_response = client.get(
         "/v1/workspace/export",
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
 
-    assert response.status_code == 200, response.text
-    assert owner_record.id in response.text
-    assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" in response.text
-    assert foreign_record.id not in response.text
-    assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" not in response.text
+    assert owner_response.status_code == 200, owner_response.text
+    assert owner_record.id in owner_response.text
+    assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" in owner_response.text
+    assert foreign_record.id not in owner_response.text
+    assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" not in owner_response.text
+
+    foreign_response = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": foreign_workspace_id},
+    )
+
+    assert foreign_response.status_code == 200, foreign_response.text
+    assert foreign_record.id in foreign_response.text
+    assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" in foreign_response.text
+    assert owner_record.id not in foreign_response.text
+    assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" not in foreign_response.text
