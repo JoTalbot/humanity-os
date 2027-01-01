@@ -172,3 +172,45 @@ def test_agent_runtime_store_rejects_missing_principal_for_history_reads(
 
     after = {table: _count_rows(database, table) for table in protected_tables}
     assert after == before
+
+@pytest.mark.parametrize("history_method", ["list_runs", "list_events"])
+@pytest.mark.parametrize(
+    ("principal_kind", "principal_status"),
+    [("service", "active"), ("human", "suspended")],
+)
+def test_agent_runtime_store_rejects_service_or_suspended_principal_for_history_reads(
+    tmp_path, history_method, principal_kind, principal_status
+):
+    database = tmp_path / "inactive-agent-history-principal.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher",
+        "knowledge.search",
+        "3" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    if principal_kind == "service":
+        principal_id = _insert_service_owner_membership(database)
+    else:
+        principal_id = OWNER_PRINCIPAL_ID
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                "UPDATE principals SET status = ? WHERE id = ?",
+                (principal_status, principal_id),
+            )
+
+    if history_method == "list_runs":
+        assert store.list_runs(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) == []
+    else:
+        assert store.list_events(
+            run_id=run_id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) == []
+
