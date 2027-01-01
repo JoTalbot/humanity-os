@@ -11,9 +11,9 @@ import hashlib
 import hmac
 import json
 import sqlite3
+from collections.abc import Callable
 from functools import wraps
 from threading import RLock
-from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Self
