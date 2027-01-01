@@ -551,3 +551,79 @@ def test_concurrent_http_owner_self_demotion_preserves_one_active_human_owner(
 
     assert active_human_owners == 1
     assert updates == 1
+
+def test_concurrent_http_owners_cannot_demote_each_other_and_remove_last_owner(
+    tmp_path,
+):
+    """Cross-target owner requests must preserve one active human owner."""
+    from fastapi.testclient import TestClient
+
+    database = tmp_path / "concurrent-cross-demotion-last-owner.sqlite3"
+    app = create_app(str(database))
+    _add_owner(
+        database,
+        "principal:second-cross-owner",
+        "membership:second-cross-owner",
+    )
+
+    first_session, first_csrf = app.state.auth_store.create_session(
+        OWNER_PRINCIPAL_ID
+    )
+    second_session, second_csrf = app.state.auth_store.create_session(
+        "principal:second-cross-owner"
+    )
+    first_client = TestClient(app, client=("127.0.0.1", 50604))
+    second_client = TestClient(app, client=("127.0.0.1", 50605))
+    first_client.cookies.set("humanity_session", first_session)
+    second_client.cookies.set("humanity_session", second_session)
+    barrier = Barrier(2)
+
+    def demote_other(client, target_principal_id, csrf_token):
+        barrier.wait()
+        return client.patch(
+            f"/auth/members/{target_principal_id}",
+            json={"role": "admin", "status": "active"},
+            headers={"X-CSRF-Token": csrf_token},
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(
+            executor.map(
+                lambda args: demote_other(*args),
+                (
+                    (first_client, "principal:second-cross-owner", first_csrf),
+                    (second_client, OWNER_PRINCIPAL_ID, second_csrf),
+                ),
+            )
+        )
+
+    statuses = sorted(response.status_code for response in responses)
+    assert statuses[0] in {403, 409}
+    assert statuses[1] == 200
+    rejected = next(response for response in responses if response.status_code != 200)
+    if rejected.status_code == 409:
+        assert rejected.json() == {
+            "detail": "Workspace must retain at least one active owner"
+        }
+
+    with sqlite3.connect(database) as connection:
+        active_human_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal
+                 ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+        audit_updates = connection.execute(
+            """SELECT COUNT(*) FROM auth_audit_events
+               WHERE event_type = 'workspace_membership_updated'"""
+        ).fetchone()[0]
+
+    assert active_human_owners == 1
+    assert audit_updates == 1
+
