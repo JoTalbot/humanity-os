@@ -370,6 +370,7 @@ class KnowledgeStore:
                 "claim_assessments",
                 "reasoning_runs",
                 "auth_audit_events",
+                "resource_authorship",
             )
             existing_tables = {
                 row[0]
