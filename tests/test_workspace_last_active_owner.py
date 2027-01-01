@@ -252,7 +252,9 @@ def test_human_owner_can_be_suspended_when_another_active_human_owner_exists(
 ):
     database = tmp_path / "alternate-human-owner-suspension.sqlite3"
     create_app(str(database))
-    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
+    _add_owner(
+        database, "principal:second-human-owner", "membership:second-human-owner"
+    )
 
     with sqlite3.connect(database) as connection:
         connection.execute(
