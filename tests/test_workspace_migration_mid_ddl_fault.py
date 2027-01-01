@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+
+
 _INDEXES = (
     "idx_memory_proposals_workspace_status_created",
     "idx_memory_items_workspace_status_updated",
