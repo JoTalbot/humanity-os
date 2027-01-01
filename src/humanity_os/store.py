@@ -379,6 +379,19 @@ class KnowledgeStore:
                 )
             }
             has_workspace_registry = "workspaces" in existing_tables
+            if has_workspace_registry:
+                # A registry row with a NULL/blank primary key can satisfy a
+                # LEFT JOIN for equally malformed domain references in SQLite
+                # schemas that do not enforce NOT NULL on TEXT PRIMARY KEY.
+                invalid_workspace = connection.execute(
+                    """SELECT 1 FROM workspaces
+                       WHERE id IS NULL OR TRIM(id) = ''
+                       LIMIT 1"""
+                ).fetchone()
+                if invalid_workspace is not None:
+                    raise sqlite3.DatabaseError(
+                        "Backup contains an invalid workspace registry entry"
+                    )
             for table in workspace_tables:
                 if table not in existing_tables:
                     continue
