@@ -734,6 +734,10 @@ class AgentRuntimeStore:
                 return sql
         elif not (principal_id == OWNER_PRINCIPAL_ID and workspace_id == OWNER_WORKSPACE_ID):
             return sql + " AND 0 = 1"
+        else:
+            # Preserve the pre-workspace owner-local store contract. The
+            # authorship registry is not present in a genuine legacy database.
+            return sql
 
         predicate = f""" AND EXISTS (
             SELECT 1 FROM resource_authorship a
