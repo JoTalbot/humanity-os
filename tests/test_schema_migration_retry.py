@@ -225,6 +225,8 @@ def test_committed_migration_is_not_replayed_after_later_migration_fails(
         (99, "unknown_migration", "2027-01-01T00:00:00+00:00", "Unknown schema migration"),
         (1, "wrong_name", "2027-01-01T00:00:00+00:00", "name mismatch"),
         (1, "known_migration", "not-a-timestamp", "Invalid schema migration timestamp"),
+        (1, "known_migration", "2027-01-01", "Invalid schema migration timestamp"),
+        (1, "known_migration", "2027-01-01T00:00:00", "Invalid schema migration timestamp"),
         (None, "known_migration", "2027-01-01T00:00:00+00:00", "Non-integer"),
         (1, None, "2027-01-01T00:00:00+00:00", "name mismatch"),
         (1, "known_migration", None, "Invalid schema migration timestamp"),
