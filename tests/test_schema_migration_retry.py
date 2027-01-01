@@ -507,3 +507,51 @@ def test_applied_workspace_ownership_marker_requires_every_table_postcondition(
             "SELECT name FROM sqlite_master "
             "WHERE type = 'table' AND name = 'migration_side_effect'"
         ).fetchone() is None
+
+
+
+def test_applied_workspace_ownership_marker_requires_every_domain_table(
+    tmp_path, monkeypatch
+):
+    """A v3 marker is invalid when a required domain table is absent."""
+    database = tmp_path / "false-v3-marker-missing-table.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+
+    monkeypatch.setattr(
+        schema,
+        "_MIGRATIONS",
+        ((3, "domain_workspace_ownership", pending_migration),),
+    )
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) "
+            "VALUES (3, 'domain_workspace_ownership', '2027-01-01T00:00:00+00:00')"
+        )
+        for table in schema._WORKSPACE_OWNERSHIP_TABLES[:-1]:
+            connection.execute(
+                f'CREATE TABLE "{table}" '
+                "(id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL)"
+            )
+        connection.commit()
+
+        with pytest.raises(
+            RuntimeError,
+            match="Schema migration 3 postcondition failed: missing table",
+        ):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT version FROM schema_migrations"
+        ).fetchone()["version"] == 3
