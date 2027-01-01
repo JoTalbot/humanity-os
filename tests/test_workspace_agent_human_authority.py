@@ -167,6 +167,23 @@ def test_active_human_owner_retains_supported_invitation_and_reviewer_grant(tmp_
     )
     assert approved["status"] == "active"
 
+    reviewer_proposal = MemoryStore(database).create_proposal(
+        title="Explicit reviewer approval remains available",
+        content="An explicitly granted human reviewer can finalize this decision.",
+        rationale="Positive reviewer capability control.",
+        actor="agent:curator",
+        actor_id=None,
+        actor_kind="system",
+        principal_id=None,
+    )
+    reviewer_approved = MemoryStore(database).approve(
+        reviewer_proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id="principal:human-reviewer",
+        principal_id="principal:human-reviewer",
+    )
+    assert reviewer_approved["status"] == "active"
+
 
 def test_service_principal_cannot_revoke_invitations_grants_or_change_memberships(tmp_path):
     database = _database_with_service_owner(tmp_path)
