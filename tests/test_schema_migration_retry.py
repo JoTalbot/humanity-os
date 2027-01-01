@@ -116,3 +116,88 @@ def test_interrupted_migration_rolls_back_schema_and_data_then_retries(
         ).fetchone()["name"] == migration[1]
     finally:
         connection.close()
+
+
+
+def test_committed_migration_is_not_replayed_after_later_migration_fails(
+    tmp_path, monkeypatch
+):
+    """A fresh connection must resume after the last durable migration marker."""
+    database = tmp_path / "migration-commit-boundary.sqlite3"
+    first_calls = 0
+
+    def first_migration(connection):
+        nonlocal first_calls
+        first_calls += 1
+        connection.execute(
+            "CREATE TABLE migrated_records (id TEXT PRIMARY KEY, payload TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO migrated_records(id, payload) VALUES ('record:1', 'preserved')"
+        )
+
+    def failing_second_migration(connection):
+        connection.execute(
+            "ALTER TABLE migrated_records ADD COLUMN migration_note TEXT"
+        )
+        raise RuntimeError("simulated failure in migration after durable commit")
+
+    migrations = (
+        (1, "durable_first_migration", first_migration),
+        (2, "failing_second_migration", failing_second_migration),
+    )
+    monkeypatch.setattr(schema, "_MIGRATIONS", migrations)
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(RuntimeError, match="after durable commit"):
+            schema.run_schema_migrations(connection)
+
+    # Reopening models a process restart: migration 1 and its ledger marker
+    # must be durable, while migration 2's partial DDL must be absent.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert first_calls == 1
+        assert connection.execute(
+            "SELECT version, name FROM schema_migrations ORDER BY version"
+        ).fetchall() == [(1, "durable_first_migration")]
+        assert connection.execute(
+            "SELECT id, payload FROM migrated_records"
+        ).fetchall() == [("record:1", "preserved")]
+        columns = {
+            row["name"] for row in connection.execute(
+                "PRAGMA table_info(migrated_records)"
+            )
+        }
+        assert "migration_note" not in columns
+
+    def retry_second_migration(connection):
+        connection.execute(
+            "ALTER TABLE migrated_records ADD COLUMN migration_note TEXT"
+        )
+        connection.execute(
+            "UPDATE migrated_records SET migration_note = 'retried'"
+        )
+
+    monkeypatch.setattr(
+        schema,
+        "_MIGRATIONS",
+        (migrations[0], (2, migrations[1][1], retry_second_migration)),
+    )
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert schema.run_schema_migrations(connection) == 2
+        assert schema.run_schema_migrations(connection) == 2
+        assert first_calls == 1
+        assert connection.execute(
+            "SELECT id, payload, migration_note FROM migrated_records"
+        ).fetchall() == [("record:1", "preserved", "retried")]
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name FROM schema_migrations ORDER BY version"
+            )
+        ] == [
+            (1, "durable_first_migration"),
+            (2, "failing_second_migration"),
+        ]
