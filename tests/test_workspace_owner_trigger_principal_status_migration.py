@@ -23,8 +23,10 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
             OWNER_PRINCIPAL_ID,
         ),
         (
-            "UPDATE workspace_memberships SET workspace_id = ? "
-            "WHERE id = 'membership:local-owner'",
+            (
+                "UPDATE workspace_memberships SET workspace_id = ? "
+                "WHERE id = 'membership:local-owner'"
+            ),
             "workspace:other",
         ),
     ),
