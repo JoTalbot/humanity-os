@@ -509,7 +509,6 @@ def test_applied_workspace_ownership_marker_requires_every_table_postcondition(
         ).fetchone() is None
 
 
-
 def test_applied_workspace_ownership_marker_requires_every_domain_table(
     tmp_path, monkeypatch
 ):
