@@ -57,17 +57,18 @@ class AnchoredReceiverCoordinator:
         self.anchor = anchor
         self.receiver = receiver
         self.failpoint = failpoint
-        self.journal._connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS outbox_anchor_confirmations (
-                operation_id TEXT NOT NULL,
-                attempt_index INTEGER NOT NULL,
-                generation INTEGER NOT NULL,
-                chain_head TEXT NOT NULL,
-                PRIMARY KEY (operation_id, attempt_index)
+        with self.journal._lock:
+            self.journal._connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS outbox_anchor_confirmations (
+                    operation_id TEXT NOT NULL,
+                    attempt_index INTEGER NOT NULL,
+                    generation INTEGER NOT NULL,
+                    chain_head TEXT NOT NULL,
+                    PRIMARY KEY (operation_id, attempt_index)
+                )
+                """
             )
-            """
-        )
 
     def _hit(self, name: str) -> None:
         if self.failpoint is not None:
@@ -143,32 +144,34 @@ class AnchoredReceiverCoordinator:
             raise ProtocolConflict("request_binding_authentication_failed") from exc
 
     def _confirm(self, operation_id: str, index: int, generation: int, head: str) -> None:
-        connection = self.journal._connection
-        connection.execute("BEGIN IMMEDIATE")
-        try:
-            connection.execute(
-                """
-                INSERT INTO outbox_anchor_confirmations
-                    (operation_id, attempt_index, generation, chain_head)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(operation_id, attempt_index) DO NOTHING
-                """,
-                (operation_id, index, generation, head),
-            )
-            row = connection.execute(
-                """
-                SELECT generation, chain_head FROM outbox_anchor_confirmations
-                WHERE operation_id = ? AND attempt_index = ?
-                """,
-                (operation_id, index),
-            ).fetchone()
-            if row != (generation, head):
-                raise ProtocolConflict("local_anchor_confirmation_mismatch")
-            connection.commit()
-        except (sqlite3.Error, ProtocolConflict):
-            if connection.in_transaction:
-                connection.rollback()
-            raise
+        with self.journal._lock:
+            connection = self.journal._connection
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(
+                    """
+                    INSERT INTO outbox_anchor_confirmations
+                        (operation_id, attempt_index, generation, chain_head)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(operation_id, attempt_index) DO NOTHING
+                    """,
+                    (operation_id, index, generation, head),
+                )
+                row = connection.execute(
+                    """
+                    SELECT generation, chain_head FROM outbox_anchor_confirmations
+                    WHERE operation_id = ? AND attempt_index = ?
+                    """,
+                    (operation_id, index),
+                ).fetchone()
+                if row != (generation, head):
+                    raise ProtocolConflict("local_anchor_confirmation_mismatch")
+                connection.commit()
+            except (sqlite3.Error, ProtocolConflict):
+                if connection.in_transaction:
+                    connection.rollback()
+                raise
+
 
     def dispatch_once(
         self,
