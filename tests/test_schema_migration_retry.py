@@ -554,3 +554,67 @@ def test_applied_workspace_ownership_marker_requires_every_domain_table(
         assert connection.execute(
             "SELECT version FROM schema_migrations"
         ).fetchone()["version"] == 3
+
+
+@pytest.mark.parametrize(
+    "object_type,object_name",
+    [
+        ("index", "idx_knowledge_workspace_id"),
+        ("index", "idx_document_chunks_workspace_document"),
+        ("trigger", "validate_knowledge_workspace_insert"),
+        ("trigger", "validate_knowledge_workspace_update"),
+        ("trigger", "immutable_auth_audit_events_workspace_id"),
+        ("trigger", "workspaces_no_delete"),
+        ("trigger", "workspaces_id_immutable"),
+    ],
+)
+def test_applied_workspace_ownership_marker_requires_guard_artifacts(
+    tmp_path, monkeypatch, object_type, object_name
+):
+    """A v3 marker cannot hide missing indexes or workspace integrity guards."""
+    database = tmp_path / f"false-v3-marker-{object_name}.sqlite3"
+    columns = (
+        "id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, "
+        "record_id TEXT, record_a_id TEXT, record_b_id TEXT, "
+        "knowledge_id TEXT, document_id TEXT, source_document_id TEXT, "
+        "source_chunk_id TEXT, proposal_id TEXT, memory_id TEXT, run_id TEXT, "
+        "claim_id TEXT, source_claim_id TEXT, target_claim_id TEXT"
+    )
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            "CREATE TABLE workspaces (id TEXT PRIMARY KEY)"
+        )
+        for table in schema._WORKSPACE_OWNERSHIP_TABLES:
+            connection.execute(f'CREATE TABLE "{table}" ({columns})')
+        schema._migration_003_domain_workspace_ownership(connection)
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO schema_migrations(version, name, applied_at)
+               VALUES (3, 'domain_workspace_ownership', '2027-01-01T00:00:00+00:00')"""
+        )
+        connection.execute(
+            f'DROP {object_type.upper()} IF EXISTS "{object_name}"'
+        )
+        connection.commit()
+
+        monkeypatch.setattr(
+            schema,
+            "_MIGRATIONS",
+            ((3, "domain_workspace_ownership", lambda database_connection: None),),
+        )
+        with pytest.raises(
+            RuntimeError,
+            match=(
+                "Schema migration 3 postcondition failed: "
+                f"missing {object_type} {object_name}"
+            ),
+        ):
+            schema.run_schema_migrations(connection)
+
