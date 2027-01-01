@@ -510,7 +510,7 @@ def test_concurrent_operation_creation_reuses_identical_winner(tmp_path):
                 future.result(timeout=10)
 
         for journal in (journal_a, journal_b):
-            history = journal.load_history("operation-race")
+            history = journal.load_history("operation-1")
             assert history.valid
             assert history.idempotency_key == "same-key"
             assert history.scope_fingerprint == "payments:create"
@@ -646,7 +646,7 @@ def test_concurrent_dispatch_reconciles_same_anchor_cas_and_receiver_effect(tmp_
         journal=journal_a, anchor=anchor, receiver=receiver_a
     )
     coordinator_a.create_operation(
-        operation_id="operation-race",
+        operation_id="operation-1",
         idempotency_key="same-key",
         scope_fingerprint="payments:create",
     )
@@ -675,8 +675,8 @@ def test_concurrent_dispatch_reconciles_same_anchor_cas_and_receiver_effect(tmp_
         assert {result.attempt_index for result in results} == {0}
         assert results[0].chain_head == results[1].chain_head
         assert results[0].receiver.effect_id == results[1].receiver.effect_id
-        assert anchor.read("operation-race").attempt_count == 1
-        assert anchor.read("operation-race").chain_head == results[0].chain_head
+        assert anchor.read("operation-1").attempt_count == 1
+        assert anchor.read("operation-1").chain_head == results[0].chain_head
         assert receiver_a.effect_count() == 1
         assert receiver_b.effect_count() == 1
     finally:
