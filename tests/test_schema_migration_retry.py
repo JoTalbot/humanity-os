@@ -688,3 +688,70 @@ def test_applied_resource_authorship_marker_requires_registry_artifacts(
             )
         ] == [(5, "resource_authorship_registry")]
 
+
+
+@pytest.mark.parametrize(
+    "index_name,wrong_columns",
+    [
+        ("idx_knowledge_workspace_id", "id"),
+        ("idx_document_chunks_workspace_document", "document_id, workspace_id"),
+    ],
+)
+def test_applied_workspace_ownership_marker_rejects_malformed_same_name_indexes(
+    tmp_path, monkeypatch, index_name, wrong_columns
+):
+    """A v3 marker cannot rely on an index name with the wrong column contract."""
+    database = tmp_path / f"false-v3-index-{index_name}.sqlite3"
+    columns = (
+        "id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, "
+        "record_id TEXT, record_a_id TEXT, record_b_id TEXT, "
+        "knowledge_id TEXT, document_id TEXT, source_document_id TEXT, "
+        "source_chunk_id TEXT, proposal_id TEXT, memory_id TEXT, run_id TEXT, "
+        "claim_id TEXT, source_claim_id TEXT, target_claim_id TEXT, ordinal INTEGER"
+    )
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+        for table in schema._WORKSPACE_OWNERSHIP_TABLES:
+            connection.execute(f'CREATE TABLE "{table}" ({columns})')
+        schema._migration_003_domain_workspace_ownership(connection)
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO schema_migrations(version, name, applied_at)
+               VALUES (3, 'domain_workspace_ownership', '2027-01-01T00:00:00+00:00')"""
+        )
+        connection.execute(f'DROP INDEX "{index_name}"')
+        connection.execute(
+            f'CREATE INDEX "{index_name}" ON '
+            f'{"document_chunks" if index_name == "idx_document_chunks_workspace_document" else "knowledge"}'
+            f'({wrong_columns})'
+        )
+        connection.commit()
+
+        monkeypatch.setattr(
+            schema,
+            "_MIGRATIONS",
+            ((3, "domain_workspace_ownership", lambda _connection: None),),
+        )
+        with pytest.raises(
+            RuntimeError,
+            match=(
+                "Schema migration 3 postcondition failed: "
+                f"invalid index {index_name} columns"
+            ),
+        ):
+            schema.run_schema_migrations(connection)
+
+        assert tuple(
+            row["name"]
+            for row in connection.execute(f'PRAGMA index_info("{index_name}")')
+        ) == tuple(part.strip() for part in wrong_columns.split(","))
+        assert connection.execute(
+            "SELECT version, name FROM schema_migrations"
+        ).fetchall()[0]["version"] == 3
