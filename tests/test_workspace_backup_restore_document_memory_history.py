@@ -138,7 +138,7 @@ def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_
     # A failed publication must leave both the active database and its
     # separately verified pre-restore safety snapshot intact.
     assert target.get(target_record.id) == target_record
-    assert target.get(approved["id"]) is None
+    assert target.list() == [target_record]
     assert KnowledgeStore.verify_backup(safety_path) == 1
     with sqlite3.connect(safety_path) as connection:
         assert connection.execute(
