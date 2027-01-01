@@ -5,6 +5,7 @@ import pytest
 from humanity_os.app import create_app
 from humanity_os.enrollment import EnrollmentError, EnrollmentStore
 from humanity_os.memory import MemoryStore
+from humanity_os.memory import MemoryStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import WorkspaceAccessDenied, WorkspaceAuthorizer
 
@@ -148,6 +149,23 @@ def test_active_human_owner_retains_supported_invitation_and_reviewer_grant(tmp_
     assert authorizer.require_capability(
         "principal:human-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
     ).role == "reviewer"
+
+    proposal = MemoryStore(database).create_proposal(
+        title="Human approval remains available",
+        content="An active human owner can finalize this decision.",
+        rationale="Positive service-boundary control.",
+        actor="agent:curator",
+        actor_id=None,
+        actor_kind="system",
+        principal_id=None,
+    )
+    approved = MemoryStore(database).approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert approved["status"] == "active"
 
 
 def test_service_principal_cannot_revoke_invitations_grants_or_change_memberships(tmp_path):
