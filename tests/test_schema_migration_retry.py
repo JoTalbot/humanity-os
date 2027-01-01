@@ -76,9 +76,12 @@ def test_interrupted_migration_rolls_back_schema_and_data_then_retries(
             for row in connection.execute("PRAGMA table_info(legacy_records)")
         }
         assert "workspace_id" not in columns_after_rollback
-        assert connection.execute(
+        rolled_back_rows = connection.execute(
             "SELECT id, payload FROM legacy_records"
-        ).fetchall() == [("record:1", "original")]
+        ).fetchall()
+        assert [tuple(row) for row in rolled_back_rows] == [
+            ("record:1", "original")
+        ]
         assert connection.execute(
             "SELECT version FROM schema_migrations WHERE version = 9"
         ).fetchone() is None
