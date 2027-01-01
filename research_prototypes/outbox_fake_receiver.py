@@ -82,8 +82,12 @@ class SQLiteFakeReceiver:
     """Persist deduplication and the synthetic side effect in one transaction."""
 
     def __init__(self, database: str | Path) -> None:
+        # Each coordinator owns a receiver instance; dispatch may run on a worker
+        # thread after construction, so permit connection handoff across threads.
+        # Concurrent calls on one instance remain serialized by its caller.
         self._connection = sqlite3.connect(
-            str(database), timeout=10.0, isolation_level=None
+            str(database), timeout=10.0, isolation_level=None,
+            check_same_thread=False,
         )
         self._connection.execute("PRAGMA busy_timeout = 10000")
         # journal_mode changes database-wide state and can return SQLITE_BUSY
