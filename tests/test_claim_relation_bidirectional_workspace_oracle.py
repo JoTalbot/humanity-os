@@ -31,7 +31,7 @@ def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(t
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
 
-    def create_relation(workspace_id: str, marker: str) -> str:
+    def create_relation(workspace_id: str, marker: str) -> list[str]:
         headers = {
             "X-Humanity-Workspace": workspace_id,
             "X-CSRF-Token": csrf_token,
