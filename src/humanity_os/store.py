@@ -348,6 +348,88 @@ class KnowledgeStore:
             if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
                 raise sqlite3.DatabaseError("Backup foreign key check failed")
 
+            # Workspace ownership is enforced by triggers rather than SQL foreign
+            # keys. A damaged/legacy backup can therefore contain a syntactically
+            # valid workspace_id that does not resolve to any workspace.
+            workspace_tables = (
+                "knowledge",
+                "knowledge_revisions",
+                "decisions",
+                "knowledge_conflicts",
+                "evidence_assessments",
+                "documents",
+                "document_chunks",
+                "document_sources",
+                "memory_proposals",
+                "memory_items",
+                "memory_events",
+                "agent_runs",
+                "agent_events",
+                "claims",
+                "claim_relations",
+                "claim_assessments",
+                "reasoning_runs",
+                "auth_audit_events",
+                "resource_authorship",
+            )
+            existing_tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            has_workspace_registry = "workspaces" in existing_tables
+            if has_workspace_registry:
+                # A registry row with a NULL/blank primary key can satisfy a
+                # LEFT JOIN for equally malformed domain references in SQLite
+                # schemas that do not enforce NOT NULL on TEXT PRIMARY KEY.
+                invalid_workspace = connection.execute(
+                    """SELECT 1 FROM workspaces
+                       WHERE id IS NULL OR TRIM(id) = ''
+                       LIMIT 1"""
+                ).fetchone()
+                if invalid_workspace is not None:
+                    raise sqlite3.DatabaseError(
+                        "Backup contains an invalid workspace registry entry"
+                    )
+            for table in workspace_tables:
+                if table not in existing_tables:
+                    continue
+                columns = {
+                    row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')
+                }
+                if "workspace_id" not in columns:
+                    continue
+                if not has_workspace_registry:
+                    # Historical single-user stores can have workspace_id columns
+                    # without the collaborative workspace registry. Accept only
+                    # the canonical local-owner scope; arbitrary, blank, or NULL
+                    # values remain untrusted and must fail closed.
+                    invalid_workspace = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}"
+                            WHERE workspace_id IS NULL
+                               OR TRIM(workspace_id) = ''
+                               OR workspace_id != ?
+                            LIMIT 1''',
+                        (OWNER_WORKSPACE_ID,),
+                    ).fetchone()
+                else:
+                    invalid_workspace = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}" AS scoped
+                            LEFT JOIN workspaces AS workspace
+                              ON workspace.id = scoped.workspace_id
+                            WHERE scoped.workspace_id IS NULL
+                               OR TRIM(scoped.workspace_id) = ''
+                               OR workspace.id IS NULL
+                            LIMIT 1'''
+                    ).fetchone()
+                if invalid_workspace is not None:
+                    raise sqlite3.DatabaseError(
+                        f"Backup contains records referencing an unknown workspace in {table}"
+                    )
+
             def validate_optional(
                 table: str, select: str, model: type[BaseModel]
             ) -> None:
