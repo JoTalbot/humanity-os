@@ -613,6 +613,9 @@ class MemoryStore:
                 raise PermissionError("An active human principal is required for memory approval")
             if principal_id != actor_id:
                 raise PermissionError("Memory approval actor must match the authenticated human principal")
+            # Validate the audit schema before private-scope filtering; a missing
+            # authorship registry must not masquerade as a missing proposal.
+            self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
             proposal_params: list[object] = [proposal_id, workspace_id]
             proposal_sql = self._apply_private_scope(
@@ -703,6 +706,8 @@ class MemoryStore:
                 raise PermissionError("An active human principal is required for memory approval")
             if principal_id != actor_id:
                 raise PermissionError("Memory approval actor must match the authenticated human principal")
+            # Reject damaged audit schema before private-scope filtering.
+            self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT status FROM memory_proposals WHERE id = ? AND workspace_id = ?"
             proposal_params: list[object] = [proposal_id, workspace_id]
             proposal_sql = self._apply_private_scope(
