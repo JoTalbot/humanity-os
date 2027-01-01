@@ -213,3 +213,62 @@ def test_restore_rejects_corrupt_payload_before_safety_backup_or_staging(tmp_pat
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_restore_rejects_document_source_hash_mismatch_before_publication(tmp_path):
+    import pytest
+
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "corrupt-source-backup.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    app = create_app(str(source_path))
+    document = app.state.document_store.create(
+        "source-integrity.txt",
+        "The source bytes must match their persisted SHA-256 digest.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    source_bytes = b"\\x00source-integrity\\xff"
+    with sqlite3.connect(source_path) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'restore-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+
+    app.state.knowledge_store.backup(backup_path)
+    with sqlite3.connect(backup_path) as connection:
+        # Keep SQLite structurally valid and Base64 decodable while corrupting
+        # the integrity metadata for the original binary payload.
+        connection.execute(
+            "UPDATE document_sources SET source_sha256 = ? WHERE document_id = ?",
+            ("0" * 64, document["id"]),
+        )
+
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Existing target record",
+        content="A rejected restore must leave the active database untouched.",
+    )
+    target.create(target_record)
+
+    with pytest.raises(sqlite3.DatabaseError, match="document source payload"):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
