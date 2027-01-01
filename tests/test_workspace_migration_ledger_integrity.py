@@ -14,6 +14,7 @@ import humanity_os.schema as schema_module
         ("non_integer_version", "(?i)non-integer schema migration version"),
         ("name_mismatch", "(?i)schema migration 1 name mismatch"),
         ("invalid_timestamp", "(?i)invalid schema migration timestamp"),
+        ("missing_timestamp", "(?i)invalid schema migration timestamp"),
     ],
 )
 def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
@@ -50,6 +51,8 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
         elif corruption == "name_mismatch":
             corrupted[0] = (corrupted[0][0], "unexpected_migration", corrupted[0][2])
         elif corruption == "invalid_timestamp":
+            corrupted[0] = (corrupted[0][0], corrupted[0][1], "not-a-timestamp")
+        elif corruption == "missing_timestamp":
             corrupted[0] = (corrupted[0][0], corrupted[0][1], None)
         connection.executemany(
             "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
