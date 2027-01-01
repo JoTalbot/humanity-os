@@ -176,8 +176,10 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         try:
             try:
                 run_schema_migrations(connection)
-            except sqlite3.DatabaseError:
-                pass
+            except sqlite3.DatabaseError as error:
+                assert error.sqlite_errorcode == sqlite3.SQLITE_AUTH, (
+                    "migration failed for a reason other than the denied trigger creation"
+                )
             else:
                 raise AssertionError("migration 3 interruption was not propagated")
         finally:
