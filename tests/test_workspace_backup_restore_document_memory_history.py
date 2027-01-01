@@ -583,3 +583,43 @@ def test_restore_rejects_symlink_safety_backup_without_touching_target(tmp_path)
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_restore_rejects_existing_safety_backup_without_overwriting_it(tmp_path):
+    import pytest
+
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="A pre-existing safety destination must never be overwritten.",
+        )
+    )
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    source.backup(backup_path)
+
+    target_path = tmp_path / "target.sqlite3"
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="A rejected safety destination must preserve the active database.",
+    )
+    target.create(target_record)
+
+    safety_path = tmp_path / "pre-restore.sqlite3"
+    protected_bytes = b"existing safety artifact must remain byte-for-byte unchanged"
+    safety_path.write_bytes(protected_bytes)
+
+    with pytest.raises(FileExistsError):
+        target.restore(backup_path, safety_path)
+
+    assert safety_path.read_bytes() == protected_bytes
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
