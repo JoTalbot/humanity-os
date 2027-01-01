@@ -171,3 +171,45 @@ def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_
         ).fetchone()
     assert restored_source[0] == hashlib.sha256(source_bytes).hexdigest()
     assert base64.b64decode(restored_source[1]) == source_bytes
+
+
+def test_restore_rejects_corrupt_payload_before_safety_backup_or_staging(tmp_path):
+    import pytest
+    from pydantic import ValidationError
+
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "corrupt-backup.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    source = KnowledgeStore(source_path)
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Valid source record",
+            content="The source payload will be corrupted after backup.",
+        )
+    )
+    source.backup(backup_path)
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute("UPDATE knowledge SET payload = ?", ("{not-json",))
+
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Existing target record",
+        content="A rejected restore must not change the active database.",
+    )
+    target.create(target_record)
+
+    with pytest.raises(ValidationError):
+        target.restore(backup_path, safety_path)
+
+    # Source validation happens before the safety snapshot or staging begins.
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
