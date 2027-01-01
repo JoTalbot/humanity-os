@@ -2,6 +2,8 @@
 
 Status: research-only. This fixture uses a temporary SQLite database and caller-supplied anchor values. It does not contact a provider, modify production dispatch, or authorize retries.
 
+Decision: close — the fault-injection question is answered; do not promote this synthetic anchor model into production. Reopen research only when an independently durable, rollback-resistant anchor protocol can be evaluated.
+
 ## Question
 
 Can a process restart safely reconstruct the attempt count and chain head after interruption at different persistence boundaries?
