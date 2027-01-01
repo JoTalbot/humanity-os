@@ -40,6 +40,10 @@ def _insert_service_owner_membership(database):
     ("agent_id", "tool_name", "arguments"),
     [
         ("researcher", "knowledge.search", {"query": "private"}),
+        ("researcher", "documents.search", {"query": "private"}),
+        ("researcher", "documents.context", {"query": "private context"}),
+        ("curator", "documents.search", {"query": "private"}),
+        ("curator", "documents.context", {"query": "private context"}),
         (
             "curator",
             "memory.propose",
