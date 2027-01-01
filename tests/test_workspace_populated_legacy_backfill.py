@@ -283,7 +283,13 @@ def test_workspace_backfill_defers_without_partial_ddl_when_domain_catalog_is_in
             "INSERT INTO knowledge(id, payload) VALUES ('legacy-row', 'unchanged')"
         )
 
-        assert schema_module._migration_003_domain_workspace_ownership(connection) is False
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (_DOMAIN_TABLES[-1],),
+        ).fetchone() is None
+        assert (
+            schema_module._migration_003_domain_workspace_ownership(connection) is False
+        )
 
         # Deferral must be side-effect free: no earlier table receives a tenant
         # column, index, or trigger while the final required table is absent.
