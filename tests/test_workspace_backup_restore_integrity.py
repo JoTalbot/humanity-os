@@ -75,3 +75,106 @@ def test_restore_rejects_hard_link_alias_of_active_database(tmp_path):
 
     assert not safety_path.exists()
     assert target.list() == []
+
+
+def test_restore_preserves_knowledge_identity_revisions_and_authorship(tmp_path):
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+    workspace_id = "workspace:restore-source"
+    owner_id = "principal:restore-owner"
+
+    source = KnowledgeStore(source_path)
+    original = KnowledgeRecord(
+        kind="observation",
+        title="Original title",
+        content="Original content with provenance.",
+    )
+    source.create(
+        original,
+        workspace_id=workspace_id,
+        actor_id=owner_id,
+    )
+    updated = original.model_copy(
+        update={
+            "title": "Revised title",
+            "content": "Revised content with preserved history.",
+        }
+    )
+    source.update(
+        updated,
+        change_reason="Preserve a meaningful revision during restore",
+        actor="owner",
+        workspace_id=workspace_id,
+        actor_id=owner_id,
+        principal_id=owner_id,
+    )
+
+    def persisted_rows(database, query):
+        with sqlite3.connect(database) as connection:
+            return connection.execute(query).fetchall()
+
+    source_knowledge = persisted_rows(
+        source_path,
+        "SELECT id, visibility, created_at, payload, workspace_id "
+        "FROM knowledge ORDER BY id",
+    )
+    source_revisions = persisted_rows(
+        source_path,
+        "SELECT record_id, revision, actor, change_reason, created_at, payload, workspace_id "
+        "FROM knowledge_revisions ORDER BY record_id, revision",
+    )
+    source_authorship = persisted_rows(
+        source_path,
+        "SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id, "
+        "visibility, created_at FROM resource_authorship "
+        "ORDER BY resource_type, resource_id",
+    )
+
+    source.backup(backup_path)
+    assert KnowledgeStore.verify_backup(backup_path) == 1
+
+    target = KnowledgeStore(target_path)
+    target.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Target-only record",
+            content="This record must be replaced by the verified snapshot.",
+        )
+    )
+
+    assert target.restore(backup_path, safety_path) == 1
+
+    assert persisted_rows(
+        target_path,
+        "SELECT id, visibility, created_at, payload, workspace_id "
+        "FROM knowledge ORDER BY id",
+    ) == source_knowledge
+    assert persisted_rows(
+        target_path,
+        "SELECT record_id, revision, actor, change_reason, created_at, payload, workspace_id "
+        "FROM knowledge_revisions ORDER BY record_id, revision",
+    ) == source_revisions
+    assert persisted_rows(
+        target_path,
+        "SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id, "
+        "visibility, created_at FROM resource_authorship "
+        "ORDER BY resource_type, resource_id",
+    ) == source_authorship
+
+    restored = target.get(
+        original.id,
+        workspace_id=workspace_id,
+        principal_id=owner_id,
+    )
+    assert restored == updated
+    revisions = target.list_revisions(
+        original.id,
+        workspace_id=workspace_id,
+        principal_id=owner_id,
+    )
+    assert [revision.revision for revision in revisions] == [2, 1]
+    assert revisions[0].snapshot == updated
+    assert revisions[1].snapshot == original
+    assert target.list() == []
