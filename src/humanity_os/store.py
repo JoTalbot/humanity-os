@@ -16,7 +16,6 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
-
 from humanity_os.models import (
     ClaimNode,
     ClaimRelation,
