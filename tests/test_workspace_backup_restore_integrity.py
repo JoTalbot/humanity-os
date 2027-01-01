@@ -179,3 +179,39 @@ def test_restore_preserves_knowledge_identity_revisions_and_authorship(tmp_path)
     assert revisions[0].snapshot == updated
     assert revisions[1].snapshot == original
     assert target.list() == []
+
+def test_restore_keeps_active_database_when_atomic_replace_fails(tmp_path, monkeypatch):
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    target_path = tmp_path / "active.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    source = KnowledgeStore(source_path)
+    source_record = KnowledgeRecord(
+        kind="observation",
+        title="Backup snapshot",
+        content="This record should not replace the active database on failure.",
+    )
+    source.create(source_record)
+    source.backup(backup_path)
+
+    target = KnowledgeStore(target_path)
+    active_record = KnowledgeRecord(
+        kind="observation",
+        title="Active record",
+        content="The current database must survive a failed atomic replacement.",
+    )
+    target.create(active_record)
+
+    def fail_replace(_source, _destination):
+        raise OSError("simulated atomic replacement failure")
+
+    monkeypatch.setattr("humanity_os.store.os.replace", fail_replace)
+
+    with pytest.raises(OSError, match="simulated atomic replacement failure"):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(active_record.id) == active_record
+    assert target.get(source_record.id) is None
+    assert KnowledgeStore.verify_backup(safety_path) == 1
+    assert list(tmp_path.glob(".active.sqlite3.restore-*.sqlite3")) == []
