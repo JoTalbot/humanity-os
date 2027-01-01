@@ -12,8 +12,16 @@ from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
-def test_restore_rejects_non_list_document_source_locators_before_safety_backup(
-    tmp_path,
+@pytest.mark.parametrize(
+    "source_locators_json",
+    [
+        pytest.param("{", id="malformed-json"),
+        pytest.param('{"kind":"docx_paragraph"}', id="json-object-not-list"),
+        pytest.param('[{"kind":"page"}, "not-a-locator-object"]', id="list-with-invalid-entry"),
+    ],
+)
+def test_restore_rejects_invalid_document_source_locators_before_safety_backup(
+    tmp_path, source_locators_json
 ):
     source_path = tmp_path / "source.sqlite3"
     backup_path = tmp_path / "malformed-locators.sqlite3"
@@ -23,7 +31,7 @@ def test_restore_rejects_non_list_document_source_locators_before_safety_backup(
     app = create_app(str(source_path))
     document = app.state.document_store.create(
         "source-locators.txt",
-        "The source locator manifest must be a JSON array.",
+        "The source locator manifest must be a JSON array of locator objects.",
     )
     source_bytes = b"source-locator-integrity"
     with sqlite3.connect(source_path) as connection:
@@ -36,7 +44,7 @@ def test_restore_rejects_non_list_document_source_locators_before_safety_backup(
                 document["id"],
                 hashlib.sha256(source_bytes).hexdigest(),
                 base64.b64encode(source_bytes).decode("ascii"),
-                '{"kind":"docx_paragraph"}',
+                source_locators_json,
                 OWNER_WORKSPACE_ID,
             ),
         )
