@@ -406,8 +406,6 @@ class AgentRuntimeStore:
         service identity or stale membership bypass the tenant boundary once
         identity records exist.
         """
-        if principal_id is None:
-            return
         identity_tables = {
             "principals",
             "workspaces",
@@ -731,6 +729,9 @@ class AgentRuntimeStore:
         params.append(workspace_id)
         with self._connect() as connection:
             self._require_event_authorship_registry(connection)
+            self._require_run_initiator_membership(
+                connection, workspace_id, principal_id
+            )
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_runs",
                 resource_type="agent_runs", principal_id=principal_id,
@@ -762,6 +763,9 @@ class AgentRuntimeStore:
             sql += " WHERE " + " AND ".join(clauses)
         with self._connect() as connection:
             self._require_event_authorship_registry(connection)
+            self._require_run_initiator_membership(
+                connection, workspace_id, principal_id
+            )
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_events",
                 resource_type="agent_events", principal_id=principal_id,
