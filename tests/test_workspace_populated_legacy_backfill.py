@@ -149,6 +149,42 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         # its own BEGIN IMMEDIATE transaction.
         connection.commit()
 
+        # Interrupt migration 3 after its additive DDL has begun. SQLite must
+        # roll back every column, index, and trigger created by this migration.
+        denied_trigger = "immutable_auth_audit_events_workspace_id"
+
+        def interrupt_migration(action, argument1, argument2, database_name, trigger_name):
+            del argument2, database_name, trigger_name
+            if action == sqlite3.SQLITE_CREATE_TRIGGER and argument1 == denied_trigger:
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        connection.set_authorizer(interrupt_migration)
+        try:
+            try:
+                run_schema_migrations(connection)
+            except sqlite3.DatabaseError:
+                pass
+            else:
+                raise AssertionError("migration 3 interruption was not propagated")
+        finally:
+            connection.set_authorizer(None)
+
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 3"
+        ).fetchone() is None
+        for table in _DOMAIN_TABLES:
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            assert "workspace_id" not in columns
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'idx_knowledge_workspace_id'"
+        ).fetchone() is None
+
+        # Retry from the untouched legacy schema; it must complete idempotently.
         assert run_schema_migrations(connection) == 8
 
         # Every legacy row is assigned to the local owner's private workspace.
