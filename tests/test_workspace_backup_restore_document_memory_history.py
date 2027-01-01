@@ -442,3 +442,63 @@ def test_backup_verification_rejects_oversized_encoded_source_before_decoding(
     monkeypatch.setattr(store_module.base64, "b64decode", decoding_must_not_start)
     with pytest.raises(sqlite3.DatabaseError, match="oversized"):
         KnowledgeStore.verify_backup(backup_path)
+
+
+def test_restore_rejects_foreign_key_corruption_before_safety_backup_or_staging(
+    tmp_path,
+):
+    import pytest
+
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="A foreign-key-invalid backup must never be published.",
+        )
+    )
+    backup_path = tmp_path / "corrupt-foreign-key-backup.sqlite3"
+    source.backup(backup_path)
+
+    # Keep SQLite's page structure valid while adding an orphaned relational
+    # reference. The verifier must inspect FK integrity independently of the
+    # ordinary integrity_check result.
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute("PRAGMA foreign_keys = OFF")
+        connection.executescript(
+            """
+            CREATE TABLE restore_fk_parent (id INTEGER PRIMARY KEY);
+            CREATE TABLE restore_fk_child (
+                id INTEGER PRIMARY KEY,
+                parent_id INTEGER NOT NULL
+                    REFERENCES restore_fk_parent(id)
+            );
+            INSERT INTO restore_fk_child(id, parent_id) VALUES (1, 999);
+            """
+        )
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall()
+
+    target_path = tmp_path / "target.sqlite3"
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="Rejected restore must leave the active database unchanged.",
+    )
+    target.create(target_record)
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    with pytest.raises(sqlite3.DatabaseError, match="foreign key check failed"):
+        KnowledgeStore.verify_backup(backup_path)
+    with pytest.raises(sqlite3.DatabaseError, match="foreign key check failed"):
+        target.restore(backup_path, safety_path)
+
+    # Validation precedes both safety-backup creation and restore staging.
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
