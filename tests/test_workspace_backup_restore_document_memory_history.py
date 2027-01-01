@@ -5,6 +5,7 @@ import hashlib
 import sqlite3
 
 from humanity_os.app import create_app
+from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -17,6 +18,13 @@ def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_
 
     app = create_app(str(source_path))
     knowledge = app.state.knowledge_store
+    knowledge.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Restore count sentinel",
+            content="The backup record count must remain stable.",
+        )
+    )
     documents = app.state.document_store
     memory = app.state.memory_store
 
