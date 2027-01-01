@@ -420,6 +420,10 @@ class KnowledgeStore:
                             "Backup contains invalid document source locators"
                         )
                     content_length = len(source_row[6])
+                    docx_media_type = (
+                        "application/vnd.openxmlformats-officedocument."
+                        "wordprocessingml.document"
+                    )
                     for locator in source_locators:
                         if (
                             not isinstance(locator, dict)
@@ -454,7 +458,7 @@ class KnowledgeStore:
                                 type(paragraph) is not int
                                 or paragraph < 0
                                 or source_row[4]
-                                != "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                != docx_media_type
                             ):
                                 raise sqlite3.DatabaseError(
                                     "Backup contains invalid document source locators"
