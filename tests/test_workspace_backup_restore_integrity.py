@@ -36,7 +36,8 @@ def test_backup_verification_rejects_foreign_key_corruption_before_restore(tmp_p
     with pytest.raises(sqlite3.DatabaseError, match="foreign key"):
         target.restore(backup_path, safety_path)
 
-    assert target.list() == []
+    assert target.get(target_only.id) is None
+    assert [record.id for record in target.list()] == [original.id]
     assert not safety_path.exists()
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
@@ -158,13 +159,12 @@ def test_restore_preserves_knowledge_identity_revisions_and_authorship(tmp_path)
     assert KnowledgeStore.verify_backup(backup_path) == 1
 
     target = KnowledgeStore(target_path)
-    target.create(
-        KnowledgeRecord(
-            kind="observation",
-            title="Target-only record",
-            content="This record must be replaced by the verified snapshot.",
-        )
+    target_only = KnowledgeRecord(
+        kind="observation",
+        title="Target-only record",
+        content="This record must be replaced by the verified snapshot.",
     )
+    target.create(target_only)
 
     assert target.restore(backup_path, safety_path) == 1
 
