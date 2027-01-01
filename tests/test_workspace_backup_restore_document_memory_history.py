@@ -502,3 +502,40 @@ def test_restore_rejects_foreign_key_corruption_before_safety_backup_or_staging(
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+def test_restore_rejects_symlink_source_without_touching_active_database(tmp_path):
+    import pytest
+
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="A symlink must not be accepted as a restore source.",
+        )
+    )
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    source.backup(backup_path)
+    symlink_path = tmp_path / "restore-source-link.sqlite3"
+    symlink_path.symlink_to(backup_path)
+
+    target_path = tmp_path / "target.sqlite3"
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="Rejecting a symlink must preserve this database.",
+    )
+    target.create(target_record)
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    with pytest.raises(ValueError, match="regular file, not a symlink"):
+        target.restore(symlink_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
