@@ -4,6 +4,8 @@ import base64
 import hashlib
 import sqlite3
 
+import pytest
+
 from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -619,6 +621,72 @@ def test_restore_rejects_existing_safety_backup_without_overwriting_it(tmp_path)
     assert safety_path.read_bytes() == protected_bytes
     assert target.get(target_record.id) == target_record
     assert target.list() == [target_record]
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+@pytest.mark.parametrize(
+    "locators_json",
+    [
+        "{not-json",
+        "{}",
+        '[{"kind":"pdf_page","start_offset":0,"end_offset":999,"page":1}]',
+    ],
+)
+def test_restore_rejects_invalid_document_source_locators_before_safety_backup_or_staging(
+    tmp_path, locators_json
+):
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "invalid-locators-backup.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    app = create_app(str(source_path))
+    document = app.state.document_store.create(
+        "source-locators.txt",
+        "The backup must retain valid source locator provenance.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    source_bytes = b"verified-source-locator-payload"
+    with sqlite3.connect(source_path) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'restore-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+
+    app.state.knowledge_store.backup(backup_path)
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute(
+            "UPDATE document_sources SET source_locators_json = ? WHERE document_id = ?",
+            (locators_json, document["id"]),
+        )
+
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="Invalid source locators must not replace the active database.",
+    )
+    target.create(target_record)
+
+    with pytest.raises(sqlite3.DatabaseError, match="document source locators"):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
     assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
