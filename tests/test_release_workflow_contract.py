@@ -104,7 +104,7 @@ def test_publication_verifies_provenance_and_checksums_before_release_creation()
     assert recheck_step.get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
     recheck_script = recheck_step.get("run", "")
     assert 'gh api "repos/${GITHUB_REPOSITORY}/issues/3096"' in recheck_script
-    assert "closed\tcompleted" in recheck_script
+    assert "closed\\tcompleted" in recheck_script
     assert "Release blocked" in recheck_script
 
     publication_script = steps[create].get("run", "")
