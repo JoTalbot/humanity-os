@@ -79,10 +79,10 @@ def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(t
             },
         )
         assert relation.status_code == 201, relation.text
-        return claims[0]
+        return claims
 
-    owner_claim_id = create_relation(OWNER_WORKSPACE_ID, "owner-only")
-    foreign_claim_id = create_relation(foreign_workspace, "foreign-only")
+    owner_claim_ids = create_relation(OWNER_WORKSPACE_ID, "owner-only")
+    foreign_claim_ids = create_relation(foreign_workspace, "foreign-only")
 
     # A known foreign claim ID must be indistinguishable from a missing
     # parent when relation history is queried from the other workspace.
@@ -91,26 +91,63 @@ def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(t
 
     foreign_from_owner = client.get(
         "/v1/claim-relations",
-        params={"claim_id": foreign_claim_id},
+        params={"claim_id": foreign_claim_ids[0]},
         headers=owner_headers,
     )
     assert foreign_from_owner.status_code == 404
-    assert foreign_claim_id not in foreign_from_owner.text
+    assert foreign_claim_ids[0] not in foreign_from_owner.text
     assert "foreign-only" not in foreign_from_owner.text
 
     owner_from_foreign = client.get(
         "/v1/claim-relations",
-        params={"claim_id": owner_claim_id},
+        params={"claim_id": owner_claim_ids[0]},
         headers=foreign_headers,
     )
     assert owner_from_foreign.status_code == 404
-    assert owner_claim_id not in owner_from_foreign.text
+    assert owner_claim_ids[0] not in owner_from_foreign.text
     assert "owner-only" not in owner_from_foreign.text
+
+    # Neither a pair of foreign IDs nor a mixed-workspace edge may be used
+    # to probe relation existence or create cross-tenant relationships.
+    for headers, source_id, target_id in (
+        (owner_headers, *foreign_claim_ids),
+        (foreign_headers, *owner_claim_ids),
+        (owner_headers, owner_claim_ids[0], foreign_claim_ids[1]),
+        (foreign_headers, foreign_claim_ids[0], owner_claim_ids[1]),
+    ):
+        attempted = client.post(
+            "/v1/claim-relations",
+            headers={**headers, "X-CSRF-Token": csrf_token},
+            json={
+                "source_claim_id": source_id,
+                "target_claim_id": target_id,
+                "relation": "supports",
+                "rationale": "cross-workspace relation must not be observable or persisted",
+            },
+        )
+        assert attempted.status_code == 404
+        assert source_id not in attempted.text
+        assert target_id not in attempted.text
+        assert "owner-only" not in attempted.text
+        assert "foreign-only" not in attempted.text
+
+    # Rejected writes must leave each workspace's relation history unchanged.
+    for headers, claim_id in (
+        (owner_headers, owner_claim_ids[0]),
+        (foreign_headers, foreign_claim_ids[0]),
+    ):
+        history = client.get(
+            "/v1/claim-relations",
+            params={"claim_id": claim_id},
+            headers=headers,
+        )
+        assert history.status_code == 200
+        assert len(history.json()) == 1
 
     # The same IDs remain readable when the matching workspace is selected.
     owner_history = client.get(
         "/v1/claim-relations",
-        params={"claim_id": owner_claim_id},
+        params={"claim_id": owner_claim_ids[0]},
         headers=owner_headers,
     )
     assert owner_history.status_code == 200, owner_history.text
@@ -118,7 +155,7 @@ def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(t
 
     foreign_history = client.get(
         "/v1/claim-relations",
-        params={"claim_id": foreign_claim_id},
+        params={"claim_id": foreign_claim_ids[0]},
         headers=foreign_headers,
     )
     assert foreign_history.status_code == 200, foreign_history.text
