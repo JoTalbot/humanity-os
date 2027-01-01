@@ -313,6 +313,8 @@ class KnowledgeStore:
                 result = target.execute("PRAGMA integrity_check").fetchone()[0]
                 if result != "ok":
                     raise sqlite3.DatabaseError(f"Backup integrity check failed: {result}")
+                if target.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                    raise sqlite3.DatabaseError("Backup foreign key check failed")
                 tables = {
                     row[0]
                     for row in target.execute(
