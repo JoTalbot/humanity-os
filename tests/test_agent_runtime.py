@@ -153,7 +153,6 @@ def test_curator_rechecks_membership_at_proposal_commit_after_revocation(
     database = tmp_path / "workspace.sqlite3"
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    original_check = runtime.store.require_active_membership
     editor_principal_id = "principal:proposal-revocation-race"
 
     with sqlite3.connect(database) as connection:
