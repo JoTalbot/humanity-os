@@ -703,6 +703,38 @@ _MIGRATIONS = (
 )
 
 
+def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
+    """Reject ambiguous or unsupported migration history before changing the schema."""
+    expected_names = {version: name for version, name, _ in _MIGRATIONS}
+    try:
+        rows = connection.execute(
+            """SELECT version, name, applied_at,
+                      typeof(version), typeof(name), typeof(applied_at)
+               FROM schema_migrations"""
+        ).fetchall()
+    except sqlite3.DatabaseError as exc:
+        raise RuntimeError("Malformed schema migration ledger") from exc
+
+    seen_versions: set[int] = set()
+    for row in rows:
+        version, name, applied_at, version_type, name_type, timestamp_type = row
+        if version_type != "integer":
+            raise RuntimeError("Non-integer schema migration version")
+        version = int(version)
+        if version in seen_versions:
+            raise RuntimeError(f"Duplicate schema migration version {version}")
+        seen_versions.add(version)
+        if version not in expected_names:
+            raise RuntimeError(f"Unknown schema migration version {version}")
+        if name_type != "text" or name != expected_names[version]:
+            raise RuntimeError(f"Schema migration {version} name mismatch")
+        if timestamp_type != "text" or not applied_at:
+            raise RuntimeError(f"Invalid schema migration timestamp for version {version}")
+
+    # Gaps are intentionally permitted: migration 3 can be deferred until all
+    # domain stores exist while independent later migrations are applied.
+
+
 def run_schema_migrations(connection: sqlite3.Connection) -> int:
     """Apply pending migrations atomically and return the current schema version."""
     connection.execute("PRAGMA foreign_keys = ON")
@@ -713,6 +745,7 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
             applied_at TEXT NOT NULL
         )"""
     )
+    _validate_schema_migration_ledger(connection)
     for version, name, migration in _MIGRATIONS:
         applied = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = ?", (version,)
