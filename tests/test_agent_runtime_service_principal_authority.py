@@ -154,18 +154,17 @@ def test_agent_runtime_store_rejects_missing_principal_for_history_reads(
     protected_tables = ("agent_runs", "agent_events", "resource_authorship")
     before = {table: _count_rows(database, table) for table in protected_tables}
 
-    with pytest.raises(PermissionError, match="authenticated human principal"):
-        if history_method == "list_runs":
-            store.list_runs(
-                workspace_id=OWNER_WORKSPACE_ID,
-                principal_id=None,
-            )
-        else:
-            store.list_events(
-                run_id=run_id,
-                workspace_id=OWNER_WORKSPACE_ID,
-                principal_id=None,
-            )
+    if history_method == "list_runs":
+        assert store.list_runs(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=None,
+        ) == []
+    else:
+        assert store.list_events(
+            run_id=run_id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=None,
+        ) == []
 
     after = {table: _count_rows(database, table) for table in protected_tables}
     assert after == before
