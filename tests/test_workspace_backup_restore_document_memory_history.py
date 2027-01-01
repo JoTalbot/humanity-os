@@ -278,6 +278,7 @@ def test_restore_rejects_invalid_document_source_encoding_and_size_before_public
     tmp_path, monkeypatch
 ):
     import pytest
+
     import humanity_os.store as store_module
 
     source_path = tmp_path / "source.sqlite3"
