@@ -1,4 +1,4 @@
-"""Existing browser sessions must observe membership role changes immediately."""
+""""Existing browser sessions must observe membership role changes immediately."""
 
 import sqlite3
 
@@ -27,11 +27,7 @@ def test_existing_session_resolves_updated_membership_role_on_next_request(tmp_p
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES (?, ?, ?, 'editor', 'active',
                          '2027-01-01T00:00:00+00:00')""",
-            (
-                f"membership:{principal_id}",
-                OWNER_WORKSPACE_ID,
-                principal_id,
-            ),
+            (f"membership:{principal_id}", OWNER_WORKSPACE_ID, principal_id),
         )
 
     async def workspace_role(request: Request):
@@ -55,8 +51,7 @@ def test_existing_session_resolves_updated_membership_role_on_next_request(tmp_p
     }
 
     # Keep the same principal, session token and active membership. Only the
-    # membership role changes, so the next request must not reuse stale role
-    # data captured when the cookie-backed session was issued.
+    # membership role changes, so each next request must resolve current state.
     with sqlite3.connect(database) as connection:
         connection.execute(
             """UPDATE workspace_memberships
@@ -65,14 +60,30 @@ def test_existing_session_resolves_updated_membership_role_on_next_request(tmp_p
             (OWNER_WORKSPACE_ID, principal_id),
         )
 
-    after = client.get("/test/workspace-role-refresh")
-    assert after.status_code == 200, after.text
-    assert after.json() == {
+    downgraded = client.get("/test/workspace-role-refresh")
+    assert downgraded.status_code == 200, downgraded.text
+    assert downgraded.json() == {
         "principal_id": principal_id,
         "workspace_id": OWNER_WORKSPACE_ID,
         "role": "viewer",
     }
 
+    # A subsequent promotion must also be visible without issuing a new cookie.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships
+               SET role = 'editor'
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, principal_id),
+        )
+
+    promoted = client.get("/test/workspace-role-refresh")
+    assert promoted.status_code == 200, promoted.text
+    assert promoted.json() == {
+        "principal_id": principal_id,
+        "workspace_id": OWNER_WORKSPACE_ID,
+        "role": "editor",
+    }
 
 
 def test_existing_session_rejects_revoked_membership_on_next_request(tmp_path):
@@ -93,11 +104,7 @@ def test_existing_session_rejects_revoked_membership_on_next_request(tmp_path):
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES (?, ?, ?, 'editor', 'active',
                          '2027-01-01T00:00:00+00:00')""",
-            (
-                f"membership:{principal_id}",
-                OWNER_WORKSPACE_ID,
-                principal_id,
-            ),
+            (f"membership:{principal_id}", OWNER_WORKSPACE_ID, principal_id),
         )
 
     handler_calls = []
@@ -107,9 +114,7 @@ def test_existing_session_rejects_revoked_membership_on_next_request(tmp_path):
         return {"role": request.state.workspace_role}
 
     app.add_api_route(
-        "/test/workspace-membership-revocation",
-        workspace_role,
-        methods=["GET"],
+        "/test/workspace-membership-revocation", workspace_role, methods=["GET"]
     )
     client = TestClient(app, client=("127.0.0.1", 50000))
     token, _csrf = app.state.auth_store.create_session(principal_id)
