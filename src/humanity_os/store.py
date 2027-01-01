@@ -687,7 +687,7 @@ class KnowledgeStore:
                     migration_connection
                 )
                 migration_connection.commit()
-                if migration_applied is not True:
+                if migration_applied is False:
                     raise RuntimeError(
                         "Restore could not re-establish workspace ownership schema"
                     )
