@@ -321,7 +321,6 @@ def test_workspace_backfill_defers_without_partial_ddl_when_domain_catalog_is_in
         ] == [("legacy-row", "unchanged")]
 
 
-
 def test_verified_pre_workspace_backup_restores_then_retries_backfill(tmp_path):
     """A verified legacy snapshot remains recoverable across workspace backfill."""
     from humanity_os.app import create_app
@@ -347,7 +346,7 @@ def test_verified_pre_workspace_backup_restores_then_retries_backfill(tmp_path):
         "legacy-backup-source.txt",
         "The original document source must survive backup, restore and migration.",
     )
-    source_bytes = b"\\x00legacy-backup-source\\xff\\x10"
+    source_bytes = b"\x00legacy-backup-source\xff\x10"
     with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO document_sources(
