@@ -1,7 +1,8 @@
 """Agents cannot acquire membership, approval, or cross-workspace authority."""
 
-import pytest
 import sqlite3
+
+import pytest
 
 from humanity_os.agent_runtime import AGENT_PROFILES, AgentRuntime
 from humanity_os.app import create_app
