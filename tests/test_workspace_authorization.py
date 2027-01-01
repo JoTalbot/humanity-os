@@ -100,7 +100,7 @@ def test_reviewer_capability_requires_explicit_owner_grant_and_can_be_revoked(tm
         "principal:reviewer", OWNER_WORKSPACE_ID, "memory:approve"
     ).role == "reviewer"
 
-    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+    with pytest.raises(WorkspaceAccessDenied, match="active human workspace owner or admin"):
         authorizer.grant_reviewer_capability(
             OWNER_WORKSPACE_ID,
             "principal:reviewer",

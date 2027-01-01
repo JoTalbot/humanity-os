@@ -273,3 +273,281 @@ def test_human_owner_can_be_suspended_when_another_active_human_owner_exists(
 
     assert [row[0] for row in remaining] == ["principal:second-human-owner"]
 
+
+@pytest.mark.parametrize(
+    "statement",
+    (
+        "DELETE FROM workspace_memberships WHERE id = ?",
+        "UPDATE workspace_memberships SET role = 'admin' WHERE id = ?",
+        "UPDATE workspace_memberships SET status = 'suspended' WHERE id = ?",
+    ),
+)
+def test_service_owner_does_not_allow_removing_last_human_owner_membership(
+    tmp_path, statement
+):
+    database = tmp_path / "last-human-owner-membership.sqlite3"
+    create_app(str(database))
+
+    # A service owner is deliberately present: it must not satisfy the
+    # invariant that every workspace retains an active human owner.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:service-owner', ?, 'principal:service-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(statement, ("membership:local-owner",))
+
+    with sqlite3.connect(database) as connection:
+        human_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:local-owner'"""
+        ).fetchone()
+        service_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:service-owner'"""
+        ).fetchone()
+
+    assert human_owner == ("owner", "active")
+    assert service_owner == ("owner", "active")
+
+
+def test_concurrent_human_owner_membership_removal_and_suspension_ignore_service_owner(
+    tmp_path,
+):
+    database = tmp_path / "concurrent-last-human-owner.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
+
+    # A service owner must not count as a replacement human owner.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:service-owner', ?, 'principal:service-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    barrier = Barrier(2)
+
+    def mutate(statement, value):
+        barrier.wait()
+        with sqlite3.connect(database, timeout=10) as connection:
+            connection.execute("PRAGMA busy_timeout = 10000")
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(statement, (value,))
+                connection.commit()
+                return "updated"
+            except sqlite3.IntegrityError:
+                connection.rollback()
+                return "rejected"
+
+    mutations = (
+        (
+            "DELETE FROM workspace_memberships WHERE id = ?",
+            "membership:local-owner",
+        ),
+        (
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            "principal:second-human-owner",
+        ),
+    )
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(lambda item: mutate(*item), mutations))
+
+    assert sorted(outcomes) == ["rejected", "updated"]
+    with sqlite3.connect(database) as connection:
+        active_human_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+        service_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:service-owner'"""
+        ).fetchone()
+
+    assert active_human_owners == 1
+    assert service_owner == ("owner", "active")
+
+
+@pytest.mark.parametrize(
+    ("role", "status"),
+    (
+        ("admin", "active"),
+        ("owner", "suspended"),
+    ),
+)
+def test_http_service_owner_cannot_mask_last_human_owner_membership(
+    tmp_path, role, status
+):
+    from fastapi.testclient import TestClient
+
+    database = tmp_path / "http-last-human-owner-service-membership.sqlite3"
+    app = create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:service-owner', ?, 'principal:service-owner',
+                   'owner', 'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    app.state.auth_store.set_owner_password("owner password long enough")
+    client = TestClient(app, client=("127.0.0.1", 50601))
+    login = client.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert login.status_code == 200
+
+    response = client.patch(
+        f"/auth/members/{OWNER_PRINCIPAL_ID}",
+        json={"role": role, "status": status},
+        headers={"X-CSRF-Token": login.json()["csrf_token"]},
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "Workspace must retain at least one active owner"
+    }
+    with sqlite3.connect(database) as connection:
+        human_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:local-owner'"""
+        ).fetchone()
+        service_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:service-owner'"""
+        ).fetchone()
+        audit_events = connection.execute(
+            """SELECT COUNT(*) FROM auth_audit_events
+               WHERE event_type = 'workspace_membership_updated'"""
+        ).fetchone()
+
+    assert human_owner == ("owner", "active")
+    assert service_owner == ("owner", "active")
+    assert audit_events == (0,)
+
+
+def test_concurrent_http_owner_self_demotion_preserves_one_active_human_owner(
+    tmp_path,
+):
+    """Concurrent owner API requests must not both remove the final owner."""
+    from fastapi.testclient import TestClient
+    database = tmp_path / "concurrent-http-last-active-owner.sqlite3"
+    app = create_app(str(database))
+    _add_owner(database, "principal:second-http-owner", "membership:second-http-owner")
+
+    first_session, first_csrf = app.state.auth_store.create_session(
+        OWNER_PRINCIPAL_ID
+    )
+    second_session, second_csrf = app.state.auth_store.create_session(
+        "principal:second-http-owner"
+    )
+    first_client = TestClient(app, client=("127.0.0.1", 50602))
+    second_client = TestClient(app, client=("127.0.0.1", 50603))
+    first_client.cookies.set("humanity_session", first_session)
+    second_client.cookies.set("humanity_session", second_session)
+    barrier = Barrier(2)
+
+    def demote_self(client, principal_id, csrf_token):
+        barrier.wait()
+        return client.patch(
+            f"/auth/members/{principal_id}",
+            json={"role": "admin", "status": "active"},
+            headers={"X-CSRF-Token": csrf_token},
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(
+            executor.map(
+                lambda args: demote_self(*args),
+                (
+                    (first_client, OWNER_PRINCIPAL_ID, first_csrf),
+                    (
+                        second_client,
+                        "principal:second-http-owner",
+                        second_csrf,
+                    ),
+                ),
+            )
+        )
+
+    statuses = sorted(response.status_code for response in responses)
+    assert statuses[0] == 200
+    assert statuses[1] in {403, 409}
+    rejected = next(response for response in responses if response.status_code != 200)
+    if rejected.status_code == 409:
+        assert rejected.json() == {
+            "detail": "Workspace must retain at least one active owner"
+        }
+
+    with sqlite3.connect(database) as connection:
+        active_human_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal
+                 ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0]
+        updates = connection.execute(
+            """SELECT COUNT(*) FROM auth_audit_events
+               WHERE event_type = 'workspace_membership_updated'"""
+        ).fetchone()[0]
+
+    assert active_human_owners == 1
+    assert updates == 1

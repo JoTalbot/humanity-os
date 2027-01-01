@@ -44,6 +44,19 @@ def test_publish_job_isolated_behind_validation_and_has_minimal_permissions() ->
     assert isinstance(validate, dict), "release workflow must declare validation"
     assert isinstance(publish, dict), "release workflow must declare publication"
     assert publish.get("needs") == "validate", "publication must wait for validation"
+    assert not publish.get("if"), (
+        "publication must use GitHub's default success() dependency gate; an explicit "
+        "condition such as always() could publish after validation fails or is skipped"
+    )
+    assert publish.get("continue-on-error") != "true", (
+        "publication failures must remain visible to the release workflow"
+    )
+    assert not validate.get("if"), (
+        "release validation must not be conditionally skipped"
+    )
+    assert validate.get("continue-on-error") != "true", (
+        "release validation failures must fail the workflow"
+    )
 
     validate_permissions = validate.get("permissions", {})
     assert validate_permissions.get("contents") == "read"
@@ -55,7 +68,8 @@ def test_publish_job_isolated_behind_validation_and_has_minimal_permissions() ->
         "actions": "read",
         "attestations": "read",
         "contents": "write",
-    }, "publication must receive only artifact-read, attestation-read, and release-write access"
+        "issues": "read",
+    }, "publication needs artifact/attestation read, issue read, and release write only"
 
     publish_steps = publish.get("steps")
     assert isinstance(publish_steps, list), "publish job must declare steps"
@@ -74,12 +88,24 @@ def test_publication_verifies_provenance_and_checksums_before_release_creation()
 
     download = names.index("Download validated release distributions")
     provenance = names.index("Verify release artifact provenance")
+    recheck = names.index(
+        "Recheck collaborative workspace acceptance immediately before publication"
+    )
     create = names.index("Publish GitHub release")
-    assert download < provenance < create, "release creation must follow artifact verification"
+    assert download < provenance < recheck < create, (
+        "the current Issue #3096 state must be rechecked after provenance and before release creation"
+    )
 
     provenance_script = steps[provenance].get("run", "")
     assert "gh attestation verify" in provenance_script
     assert "--signer-workflow" in provenance_script
+
+    recheck_step = steps[recheck]
+    assert recheck_step.get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
+    recheck_script = recheck_step.get("run", "")
+    assert 'gh api "repos/${GITHUB_REPOSITORY}/issues/3096"' in recheck_script
+    assert "closed\\tcompleted" in recheck_script
+    assert "Release blocked" in recheck_script
 
     publication_script = steps[create].get("run", "")
     assert "SHA256SUMS" in publication_script
@@ -155,11 +181,22 @@ def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_
 
     publish_steps = publish.get("steps")
     assert isinstance(publish_steps, list), "publication job must declare steps"
+    rechecks = [
+        step
+        for step in publish_steps
+        if step.get("name")
+        == "Recheck collaborative workspace acceptance immediately before publication"
+    ]
+    assert len(rechecks) == 1, (
+        "publication must independently recheck Issue #3096 after validation has completed"
+    )
+    assert rechecks[0].get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
+    assert "gh api" in rechecks[0].get("run", "")
     assert not any(
         isinstance(step, dict)
         and "require_workspace_acceptance.py" in str(step.get("run", ""))
         for step in publish_steps
-    ), "the eligibility decision must complete in validation before publication can start"
+    ), "the publish job must not execute repository source without checking it out"
 
 def test_workspace_acceptance_gate_receives_github_token_and_release_tag() -> None:
     workflow = load_release_workflow()
@@ -175,4 +212,81 @@ def test_workspace_acceptance_gate_receives_github_token_and_release_tag() -> No
     assert acceptance[0].get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
     assert validate.get("env", {}).get("RELEASE_TAG") == (
         "${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}"
+    )
+
+def test_release_validation_checks_out_the_triggering_commit_without_persisting_credentials() -> None:
+    workflow = load_release_workflow()
+    validate = workflow["jobs"]["validate"]
+    steps = validate.get("steps")
+    assert isinstance(steps, list) and steps, "validation job must declare checkout steps"
+
+    checkout = steps[0]
+    assert checkout.get("name") == "Check out tagged source", (
+        "release validation must begin from the event's source revision"
+    )
+    assert checkout.get("uses", "").startswith("actions/checkout@"), (
+        "release validation must use the pinned checkout action"
+    )
+    options = checkout.get("with", {})
+    assert options.get("fetch-depth") == "0", (
+        "tag validation needs full history to verify ancestry against main"
+    )
+    assert options.get("persist-credentials") == "false", (
+        "release validation must not leave checkout credentials in the workspace"
+    )
+    assert "ref" not in options, (
+        "release validation must use the triggering tag/main ref, not an override"
+    )
+
+
+def test_release_workflow_defaults_to_read_only_permissions() -> None:
+    workflow = load_release_workflow()
+    assert workflow.get("permissions") == {"contents": "read"}
+
+    validate = workflow["jobs"]["validate"]
+    assert validate.get("permissions") == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+        "issues": "read",
+    }, "validation may read the acceptance issue and attest artifacts, but must not publish"
+
+
+def test_every_release_workflow_action_is_pinned_to_a_full_commit_sha() -> None:
+    workflow = load_release_workflow()
+    for job_name, job in workflow["jobs"].items():
+        for step in job.get("steps", []):
+            action = step.get("uses")
+            if action is None:
+                continue
+            reference = action.rsplit("@", 1)[-1]
+            assert len(reference) == 40, (
+                f"{job_name} action {action!r} must be pinned to a full commit SHA"
+            )
+            assert all(character in "0123456789abcdef" for character in reference), (
+                f"{job_name} action {action!r} has a non-SHA reference"
+            )
+
+
+def test_workspace_acceptance_gate_cannot_be_skipped_or_allowed_to_fail() -> None:
+    workflow = load_release_workflow()
+    validate = workflow["jobs"]["validate"]
+    assert validate.get("continue-on-error") != "true", (
+        "the validation job must fail when workspace acceptance is not established"
+    )
+
+    steps = validate["steps"]
+    acceptance = [
+        step
+        for step in steps
+        if step.get("name")
+        == "Require collaborative workspace acceptance before a 0.3 release"
+    ]
+    assert len(acceptance) == 1
+    gate = acceptance[0]
+    assert not gate.get("if"), (
+        "the Issue #3096 acceptance gate must not be conditionally skipped"
+    )
+    assert gate.get("continue-on-error") != "true", (
+        "a failed Issue #3096 acceptance check must fail the validation job"
     )

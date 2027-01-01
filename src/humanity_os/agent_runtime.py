@@ -394,6 +394,38 @@ class AgentRuntimeStore:
             visibility=visibility, created_at=occurred_at,
         )
 
+    def _require_run_initiator_membership(
+        self,
+        connection: sqlite3.Connection,
+        workspace_id: str,
+        principal_id: str | None,
+    ) -> None:
+        """Require human membership when workspace identity has been installed.
+
+        Preserve the pre-workspace legacy store contract, but never let a
+        service identity or stale membership bypass the tenant boundary once
+        identity records exist.
+        """
+        identity_tables = {
+            "principals",
+            "workspaces",
+            "workspace_memberships",
+            "service_identities",
+            "principal_credentials",
+            "workspace_capability_grants",
+            "workspace_invitations",
+            "resource_authorship",
+        }
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if tables & identity_tables:
+            self.require_active_membership(
+                workspace_id, principal_id, connection=connection
+            )
+
     def start_run(
         self,
         agent_id: str,
@@ -406,6 +438,17 @@ class AgentRuntimeStore:
     ) -> str:
         if workspace_id is None:
             raise ValueError("Agent run workspace scope is required")
+        # Check before request-triggered lease recovery, which itself writes
+        # terminal run/event state. The write transaction below repeats the
+        # check to close revocation races before this run is persisted.
+        with self._connect() as authorization_connection:
+            # Validate the identity migration boundary before membership checks,
+            # so partial/damaged identity schemas fail closed with the primary
+            # migration-integrity error rather than a misleading missing-record error.
+            self._require_event_authorship_registry(authorization_connection)
+            self._require_run_initiator_membership(
+                authorization_connection, workspace_id, principal_id
+            )
         started = self._timestamp(now)
         self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
@@ -414,7 +457,11 @@ class AgentRuntimeStore:
         ).isoformat()
         run_id = str(uuid4())
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             self._require_event_authorship_registry(connection)
+            self._require_run_initiator_membership(
+                connection, workspace_id, principal_id
+            )
             connection.execute(
                 """INSERT INTO agent_runs(
                     id, agent_id, tool_name, status, started_at, input_digest,
@@ -629,6 +676,26 @@ class AgentRuntimeStore:
             initiating_principal_id=run["initiating_principal_id"],
         )
 
+    def _has_human_history_identity(
+        self, connection: sqlite3.Connection, principal_id: str | None
+    ) -> bool:
+        """Allow history reads only for identified humans, not anonymous/service callers.
+
+        Historical authorship remains readable by its human author after membership
+        revocation; tenant and personal-private filters below still constrain rows.
+        """
+        if not isinstance(principal_id, str) or not principal_id:
+            return False
+        principal_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principals'"
+        ).fetchone()
+        if principal_table is None:
+            return principal_id == OWNER_PRINCIPAL_ID
+        return connection.execute(
+            "SELECT 1 FROM principals WHERE id = ? AND kind = 'human' AND status = 'active'",
+            (principal_id,),
+        ).fetchone() is not None
+
     @staticmethod
     def _apply_private_scope(
         connection: sqlite3.Connection,
@@ -682,6 +749,8 @@ class AgentRuntimeStore:
         params.append(workspace_id)
         with self._connect() as connection:
             self._require_event_authorship_registry(connection)
+            if not self._has_human_history_identity(connection, principal_id):
+                return []
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_runs",
                 resource_type="agent_runs", principal_id=principal_id,
@@ -713,6 +782,8 @@ class AgentRuntimeStore:
             sql += " WHERE " + " AND ".join(clauses)
         with self._connect() as connection:
             self._require_event_authorship_registry(connection)
+            if not self._has_human_history_identity(connection, principal_id):
+                return []
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_events",
                 resource_type="agent_events", principal_id=principal_id,
