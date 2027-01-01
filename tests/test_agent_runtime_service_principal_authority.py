@@ -112,3 +112,60 @@ def test_agent_runtime_store_rejects_service_principal_before_creating_run(tmp_p
         table: _count_rows(database, table) for table in protected_tables
     }
     assert after == before
+
+
+
+def test_agent_runtime_store_rejects_missing_principal_before_creating_run(tmp_path):
+    database = tmp_path / "missing-agent-store-principal.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+
+    protected_tables = ("agent_runs", "agent_events", "resource_authorship")
+    before = {table: _count_rows(database, table) for table in protected_tables}
+
+    with pytest.raises(PermissionError, match="authenticated human principal"):
+        store.start_run(
+            "researcher",
+            "knowledge.search",
+            "1" * 64,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=None,
+        )
+
+    after = {table: _count_rows(database, table) for table in protected_tables}
+    assert after == before
+
+
+@pytest.mark.parametrize("history_method", ["list_runs", "list_events"])
+def test_agent_runtime_store_rejects_missing_principal_for_history_reads(
+    tmp_path, history_method
+):
+    database = tmp_path / "missing-agent-history-principal.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher",
+        "knowledge.search",
+        "2" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=app.state.auth_store.owner_principal_id,
+    )
+
+    protected_tables = ("agent_runs", "agent_events", "resource_authorship")
+    before = {table: _count_rows(database, table) for table in protected_tables}
+
+    with pytest.raises(PermissionError, match="authenticated human principal"):
+        if history_method == "list_runs":
+            store.list_runs(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=None,
+            )
+        else:
+            store.list_events(
+                run_id=run_id,
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=None,
+            )
+
+    after = {table: _count_rows(database, table) for table in protected_tables}
+    assert after == before
