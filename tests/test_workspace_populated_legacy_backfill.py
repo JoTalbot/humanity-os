@@ -300,6 +300,7 @@ def test_workspace_backfill_defers_without_partial_ddl_when_domain_catalog_is_in
                ORDER BY type, name"""
         ).fetchall()
         assert workspace_objects == []
-        assert connection.execute(
-            "SELECT id, payload FROM knowledge"
-        ).fetchall() == [("legacy-row", "unchanged")]
+        assert [
+            tuple(row)
+            for row in connection.execute("SELECT id, payload FROM knowledge")
+        ] == [("legacy-row", "unchanged")]
