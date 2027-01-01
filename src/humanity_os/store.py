@@ -417,12 +417,18 @@ class KnowledgeStore:
         safety = Path(safety_backup_path).expanduser()
         if source.is_symlink() or not source.is_file():
             raise ValueError("Restore source must be a regular file, not a symlink")
-        protected_paths = {
-            database.resolve(),
-            Path(str(database) + "-wal").resolve(),
-            Path(str(database) + "-shm").resolve(),
-            Path(str(database) + "-journal").resolve(),
-        }
+        protected_files = (
+            database,
+            Path(str(database) + "-wal"),
+            Path(str(database) + "-shm"),
+            Path(str(database) + "-journal"),
+        )
+        if any(
+            protected_file.exists() and os.path.samefile(source, protected_file)
+            for protected_file in protected_files
+        ):
+            raise ValueError("Restore source must differ from the active database and SQLite sidecars")
+        protected_paths = {path.resolve() for path in protected_files}
         if source.resolve() in protected_paths:
             raise ValueError("Restore source must differ from the active database and SQLite sidecars")
         if safety.resolve() in protected_paths:
