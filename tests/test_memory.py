@@ -442,7 +442,7 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
         actor_id=None,
         actor_kind="system",
     )
-    shared_memory = store.approve(shared_proposal["id"], actor_id=None, principal_id=None)
+    shared_memory = store.approve(shared_proposal["id"], actor_id=None, principal_id=None, system_authorized=True)
 
     assert store.get_proposal(
         private_proposal["id"], principal_id=OWNER_PRINCIPAL_ID
