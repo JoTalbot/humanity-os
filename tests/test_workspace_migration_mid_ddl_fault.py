@@ -2,8 +2,7 @@
 
 import sqlite3
 
-from humanity_os import schema as schema_module
-from humanity_os.app import create_app
+from humanity_os import app as app_module, schema as schema_module
 
 
 _INDEXES = (
@@ -44,7 +43,7 @@ def test_workspace_query_index_migration_rolls_back_after_mid_ddl_fault(
     tmp_path,
 ):
     database = tmp_path / "workspace-index-mid-ddl-fault.sqlite3"
-    create_app(str(database))
+    app_module.create_app(str(database))
 
     with sqlite3.connect(database) as connection:
         connection.execute("DELETE FROM schema_migrations WHERE version = 7")
