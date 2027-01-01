@@ -530,7 +530,7 @@ def test_human_owner_kind_guard_migration_upgrades_existing_schema_v8(tmp_path):
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 9
+        assert schema_module.run_schema_migrations(connection) == 10
         migration = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 9"
         ).fetchone()
@@ -590,3 +590,87 @@ def test_human_owner_kind_can_change_when_another_active_human_owner_exists(tmp_
     assert [row[0] for row in remaining_human_owners] == [
         "principal:second-human-owner"
     ]
+
+
+def test_last_active_human_owner_membership_cannot_be_reassigned_to_service(tmp_path):
+    database = tmp_path / "last-human-owner-membership-identity.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-owner', 'service', 'Service owner',
+                   'active', '2027-01-01T00:00:00+00:00'
+               )"""
+        )
+
+    with (
+        pytest.raises(sqlite3.IntegrityError, match="workspace must retain an active owner"),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE workspace_memberships SET principal_id = ? WHERE id = ?",
+            ("principal:service-owner", "membership:local-owner"),
+        )
+
+    with sqlite3.connect(database) as connection:
+        owner = connection.execute(
+            "SELECT principal_id FROM workspace_memberships WHERE id = ?",
+            ("membership:local-owner",),
+        ).fetchone()[0]
+    assert owner == OWNER_PRINCIPAL_ID
+
+
+def test_human_owner_membership_can_transfer_when_another_active_human_owner_exists(
+    tmp_path,
+):
+    database = tmp_path / "transfer-human-owner-membership-identity.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET principal_id = ? WHERE id = ?",
+            ("principal:second-human-owner", "membership:local-owner"),
+        )
+        remaining = connection.execute(
+            """SELECT principal.id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+
+    assert [row[0] for row in remaining] == ["principal:second-human-owner"]
+
+
+def test_human_owner_membership_identity_migration_upgrades_schema_v9(tmp_path):
+    database = tmp_path / "human-owner-membership-identity-migration.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DROP TRIGGER IF EXISTS workspace_memberships_keep_human_owner_identity"
+        )
+        connection.execute("DELETE FROM schema_migrations WHERE version = 10")
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert schema_module.run_schema_migrations(connection) == 10
+        migration = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 10"
+        ).fetchone()
+        assert migration["name"] == "active_human_owner_membership_identity_guard"
+
+    with (
+        pytest.raises(sqlite3.IntegrityError, match="workspace must retain an active owner"),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE workspace_memberships SET principal_id = ? WHERE id = ?",
+            ("principal:missing-service-owner", "membership:local-owner"),
+        )
