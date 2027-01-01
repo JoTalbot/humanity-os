@@ -314,3 +314,54 @@ def test_duplicate_migration_ledger_versions_fail_without_schema_side_effects(
                 "SELECT version, name, applied_at FROM schema_migrations ORDER BY rowid"
             )
         ] == duplicate_rows
+
+
+
+@pytest.mark.parametrize(
+    "missing_column",
+    ["version", "name", "applied_at"],
+)
+def test_malformed_migration_ledger_schema_fails_closed_without_repair(
+    tmp_path, monkeypatch, missing_column
+):
+    """A partial ledger schema must be rejected, not silently rebuilt or migrated."""
+    database = tmp_path / f"malformed-ledger-schema-{missing_column}.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+        connection.execute("CREATE TABLE migration_side_effect (id INTEGER)")
+
+    monkeypatch.setattr(
+        schema, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+    columns = [column for column in ("version", "name", "applied_at")
+               if column != missing_column]
+    column_sql = ", ".join(columns)
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            f"CREATE TABLE schema_migrations ({column_sql})"
+        )
+        original_schema = [
+            tuple(row)
+            for row in connection.execute("PRAGMA table_info(schema_migrations)")
+        ]
+        original_rows = connection.execute(
+            "SELECT * FROM schema_migrations"
+        ).fetchall()
+
+        with pytest.raises(RuntimeError, match="Malformed schema migration ledger"):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'migration_side_effect'"
+        ).fetchone() is None
+        assert [
+            tuple(row)
+            for row in connection.execute("PRAGMA table_info(schema_migrations)")
+        ] == original_schema
+        assert connection.execute("SELECT * FROM schema_migrations").fetchall() == original_rows
