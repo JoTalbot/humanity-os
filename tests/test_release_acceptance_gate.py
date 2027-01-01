@@ -21,7 +21,9 @@ GATE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(GATE)
 
 
-def test_non_03_release_does_not_query_workspace_issue(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_non_03_release_does_not_query_workspace_issue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
 
     def unexpected_call(*args: object, **kwargs: object) -> object:
@@ -38,7 +40,7 @@ def test_03_release_accepts_only_closed_completed_issue(
 
     def completed(*args: object, **kwargs: object) -> SimpleNamespace:
         calls.append((args, kwargs))
-        return SimpleNamespace(stdout="closed\tcompleted\n")
+        return SimpleNamespace(stdout="closed\\tcompleted\\n")
 
     GATE.require_workspace_acceptance("v0.3.0", run=completed)
 
@@ -64,12 +66,12 @@ def test_03_release_accepts_only_closed_completed_issue(
 @pytest.mark.parametrize(
     "stdout",
     [
-        "open\t",
-        "closed\tnot_planned\n",
-        "closed\tcompleted\nclosed\tcompleted\n",
+        "open\\t",
+        "closed\\tnot_planned\\n",
+        "closed\\tcompleted\\nclosed\\tcompleted\\n",
         "",
         "closed",
-        "closed\tcompleted\textra\n",
+        "closed\\tcompleted\\textra\\n",
     ],
 )
 def test_03_release_rejects_unconfirmed_issue_state(
