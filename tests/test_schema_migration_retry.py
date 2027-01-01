@@ -216,3 +216,51 @@ def test_committed_migration_is_not_replayed_after_later_migration_fails(
         assert connection.execute(
             "SELECT applied_at FROM schema_migrations WHERE version = 1"
         ).fetchone()["applied_at"] == durable_first_applied_at
+
+@pytest.mark.parametrize(
+    ("version", "name", "applied_at", "expected_error"),
+    [
+        ("1", "known_migration", "2027-01-01T00:00:00+00:00", "Non-integer"),
+        (99, "unknown_migration", "2027-01-01T00:00:00+00:00", "Unknown schema migration"),
+        (1, "wrong_name", "2027-01-01T00:00:00+00:00", "name mismatch"),
+        (1, "known_migration", "not-a-timestamp", "Invalid schema migration timestamp"),
+    ],
+)
+def test_malformed_migration_ledger_fails_before_running_pending_migrations(
+    tmp_path, monkeypatch, version, name, applied_at, expected_error
+):
+    """Invalid ledger markers must never be treated as completed or retried."""
+    database = tmp_path / "malformed-migration-ledger.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+        connection.execute("CREATE TABLE migration_side_effect (id INTEGER)")
+
+    monkeypatch.setattr(
+        schema, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        # Deliberately omit affinities and constraints so malformed SQLite
+        # storage classes can be represented in this corruption fixture.
+        connection.execute(
+            "CREATE TABLE schema_migrations (version, name, applied_at)"
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            (version, name, applied_at),
+        )
+
+        with pytest.raises(RuntimeError, match=expected_error):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'migration_side_effect'"
+        ).fetchone() is None
+        assert connection.execute(
+            "SELECT version, name, applied_at FROM schema_migrations"
+        ).fetchone() == (version, name, applied_at)
