@@ -432,6 +432,12 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
         rationale="Authorship boundary regression.",
     )
     private_memory = store.approve(private_proposal["id"])
+    second_private_proposal = store.create_proposal(
+        title="Second private preference",
+        content="A second approved memory exercises collection pagination.",
+        rationale="Pagination needs more than one visible memory.",
+    )
+    store.approve(second_private_proposal["id"])
 
     # System/agent-originated work can propose, but missing human actor
     # metadata must never be interpreted as approval authority.

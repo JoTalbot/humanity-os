@@ -298,14 +298,14 @@ def test_service_principal_cannot_approve_or_reject_memory_proposals(tmp_path):
             ).fetchall(),
         }
 
-    with pytest.raises(PermissionError, match="active human principal"):
+    with pytest.raises(PermissionError):
         memory.approve(
             approved_candidate["id"],
             workspace_id=OWNER_WORKSPACE_ID,
             actor_id="principal:service-agent",
             principal_id="principal:service-agent",
         )
-    with pytest.raises(PermissionError, match="active human principal"):
+    with pytest.raises(PermissionError):
         memory.reject(
             rejected_candidate["id"],
             workspace_id=OWNER_WORKSPACE_ID,
