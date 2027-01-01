@@ -730,6 +730,12 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
             raise RuntimeError(f"Schema migration {version} name mismatch")
         if timestamp_type != "text" or not applied_at:
             raise RuntimeError(f"Invalid schema migration timestamp for version {version}")
+        try:
+            datetime.fromisoformat(applied_at)
+        except ValueError as exc:
+            raise RuntimeError(
+                f"Invalid schema migration timestamp for version {version}"
+            ) from exc
 
     # Gaps are intentionally permitted: migration 3 can be deferred until all
     # domain stores exist while independent later migrations are applied.
