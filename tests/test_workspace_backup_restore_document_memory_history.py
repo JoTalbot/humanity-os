@@ -4,8 +4,7 @@ import base64
 import hashlib
 import sqlite3
 
-from humanity_os.documents import DocumentStore
-from humanity_os.memory import MemoryStore
+from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -16,9 +15,10 @@ def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_
     target_path = tmp_path / "target.sqlite3"
     safety_path = tmp_path / "pre-restore.sqlite3"
 
-    knowledge = KnowledgeStore(source_path)
-    documents = DocumentStore(source_path)
-    memory = MemoryStore(source_path)
+    app = create_app(str(source_path))
+    knowledge = app.state.knowledge_store
+    documents = app.state.document_store
+    memory = app.state.memory_store
 
     document = documents.create(
         "restore-source.txt",
