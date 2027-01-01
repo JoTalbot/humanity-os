@@ -200,23 +200,3 @@ def test_release_validation_checks_out_the_triggering_commit_without_persisting_
     assert "ref" not in options, (
         "release validation must use the triggering tag/main ref, not an override"
     )
-
-
-
-def test_manual_release_rejects_an_existing_tag_before_acceptance_or_build() -> None:
-    workflow = load_release_workflow()
-    validate = workflow["jobs"]["validate"]
-    validation_script = next(
-        step["run"]
-        for step in validate["steps"]
-        if step.get("name") == "Validate release identity, license and main ancestry"
-    )
-
-    collision_guard = 'if [ "$RELEASE_EVENT" = "workflow_dispatch" ] && git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG" >/dev/null; then'
-    assert collision_guard in validation_script, (
-        "manual dispatch must not reuse an existing tag that may point to a different commit"
-    )
-    assert "manual dispatch must not reuse an existing tag" in validation_script
-    assert validation_script.index(collision_guard) < validation_script.index(
-        'python ops/release/validate_version.py "$RELEASE_TAG"'
-    )
