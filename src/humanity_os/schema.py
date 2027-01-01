@@ -727,9 +727,9 @@ def _validate_applied_migration_postconditions(
     """Reject durable markers whose required schema effects are missing."""
     if applied_migrations.get(3) == "domain_workspace_ownership":
         required_objects = [
-        ("index", f"idx_{table}_workspace_id")
-        for table in _WORKSPACE_OWNERSHIP_TABLES
-    ]
+            ("index", f"idx_{table}_workspace_id")
+            for table in _WORKSPACE_OWNERSHIP_TABLES
+        ]
         required_objects.extend(
             (kind, f"{prefix}_{table}_{suffix}")
             for table in _WORKSPACE_OWNERSHIP_TABLES
@@ -747,24 +747,23 @@ def _validate_applied_migration_postconditions(
             )
         )
         for table in _WORKSPACE_OWNERSHIP_TABLES:
-        exists = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-            (table,),
-        ).fetchone()
-        if exists is None:
-            raise RuntimeError(
-                f"Schema migration 3 postcondition failed: missing table {table}"
-            )
-        columns = {
-            row["name"] for row in connection.execute(
-                f'PRAGMA table_info("{table}")'
-            )
-        }
-        if "workspace_id" not in columns:
-            raise RuntimeError(
-                f"Schema migration 3 postcondition failed: "
-                f"{table}.workspace_id is missing"
-            )
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (table,),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    f"Schema migration 3 postcondition failed: missing table {table}"
+                )
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            if "workspace_id" not in columns:
+                raise RuntimeError(
+                    f"Schema migration 3 postcondition failed: "
+                    f"{table}.workspace_id is missing"
+                )
         for object_type, object_name in required_objects:
             exists = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
@@ -794,7 +793,6 @@ def _validate_applied_migration_postconditions(
                     "Schema migration 5 postcondition failed: "
                     f"missing {object_type} {object_name}"
                 )
-
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
