@@ -6,19 +6,26 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 
 
-@pytest.mark.parametrize(
-    ("agent_id", "tool_name"),
-    [
-        ("researcher", "workspace.capability.grant"),
-        ("researcher", "workspace.switch"),
-        ("curator", "workspace.capability.grant"),
-        ("curator", "workspace.switch"),
-    ],
+PRIVILEGED_TOOL_NAMES = (
+    "workspace.invite",
+    "workspace.membership.grant",
+    "workspace.membership.change_role",
+    "workspace.membership.suspend",
+    "workspace.membership.revoke",
+    "workspace.capability.grant",
+    "memory.approve",
+    "memory.activate",
+    "workspace.export",
+    "workspace.cross_workspace.read",
 )
+
+
+@pytest.mark.parametrize("agent_id", ["researcher", "curator"])
+@pytest.mark.parametrize("tool_name", PRIVILEGED_TOOL_NAMES)
 def test_http_agent_authority_operations_are_denied_before_run_creation(
     tmp_path, agent_id, tool_name
 ):
-    """Agents cannot grant capabilities or switch workspaces through HTTP."""
+    """Every privileged tool name is denied at HTTP before run creation."""
     app = create_app(
         str(tmp_path / "workspace.sqlite3"),
         allow_unauthenticated_local=True,
