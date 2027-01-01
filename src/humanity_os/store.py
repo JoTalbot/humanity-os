@@ -686,6 +686,7 @@ class KnowledgeStore:
                 migration_applied = _migration_003_domain_workspace_ownership(
                     migration_connection
                 )
+                migration_connection.commit()
                 if migration_applied is not True:
                     raise RuntimeError(
                         "Restore could not re-establish workspace ownership schema"
