@@ -153,7 +153,6 @@ def test_curator_rechecks_membership_at_proposal_commit_after_revocation(
     database = tmp_path / "workspace.sqlite3"
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    original_check = runtime.store.require_active_membership
     editor_principal_id = "principal:proposal-revocation-race"
 
     with sqlite3.connect(database) as connection:
@@ -175,21 +174,21 @@ def test_curator_rechecks_membership_at_proposal_commit_after_revocation(
             ),
         )
 
-    def revoke_after_preflight(workspace_id, principal_id, *, connection=None):
-        original_check(workspace_id, principal_id, connection=connection)
-        if connection is None and principal_id == editor_principal_id:
-            # Commit revocation after preflight but before the proposal's
-            # BEGIN IMMEDIATE transaction acquires its write lock.
-            with sqlite3.connect(database) as revocation_connection:
-                revocation_connection.execute(
-                    """UPDATE workspace_memberships SET status = 'suspended'
-                       WHERE workspace_id = ? AND principal_id = ?""",
-                    (workspace_id, principal_id),
-                )
+    original_start_run = runtime.store.start_run
 
-    monkeypatch.setattr(
-        runtime.store, "require_active_membership", revoke_after_preflight
-    )
+    def start_run_then_revoke(*args, **kwargs):
+        run_id = original_start_run(*args, **kwargs)
+        # Revoke only after the run has passed its own pre-write checks. The
+        # proposal transaction must independently reject the stale authority.
+        with sqlite3.connect(database) as revocation_connection:
+            revocation_connection.execute(
+                """UPDATE workspace_memberships SET status = 'suspended'
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (OWNER_WORKSPACE_ID, editor_principal_id),
+            )
+        return run_id
+
+    monkeypatch.setattr(runtime.store, "start_run", start_run_then_revoke)
     with sqlite3.connect(database) as connection:
         proposals_before = connection.execute(
             "SELECT * FROM memory_proposals ORDER BY rowid"
@@ -1219,6 +1218,15 @@ def test_expired_agent_run_recovery_is_scoped_to_selected_workspace(tmp_path):
                ) VALUES (
                    'workspace:isolated', 'isolated', 'Isolated', 'shared',
                    'workspace', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner-isolated-recovery', 'workspace:isolated', ?,
+                   'owner', 'active', ?
                )""",
             (OWNER_PRINCIPAL_ID, now),
         )
