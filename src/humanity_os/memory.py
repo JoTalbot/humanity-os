@@ -542,6 +542,64 @@ class MemoryStore:
             status=status, limit=limit, workspace_id=workspace_id, principal_id=principal_id
         )["items"]
 
+    @staticmethod
+    def _require_approval_authority(
+        connection: sqlite3.Connection,
+        *,
+        workspace_id: str,
+        actor_id: str | None,
+        principal_id: str | None,
+    ) -> None:
+        """Require a live human approval capability at the store boundary."""
+        if actor_id is None:
+            raise PermissionError("An active human principal is required for memory approval")
+        if principal_id != actor_id:
+            raise PermissionError("Memory approval actor must match the authenticated human principal")
+
+        tables = {
+            row["name"]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        identity_tables = {"principals", "workspace_memberships"}
+        if not identity_tables.intersection(tables):
+            # Preserve the owner-only legacy store API for pre-workspace databases.
+            if actor_id == OWNER_PRINCIPAL_ID and principal_id == OWNER_PRINCIPAL_ID:
+                return
+            raise PermissionError("An active human workspace member is required for memory approval")
+        if not identity_tables.issubset(tables):
+            raise PermissionError("Workspace identity schema is incomplete; memory approval is denied")
+
+        membership = connection.execute(
+            """SELECT membership.role
+               FROM principals AS principal
+               JOIN workspace_memberships AS membership
+                 ON membership.principal_id = principal.id
+               WHERE principal.id = ?
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'
+                 AND membership.workspace_id = ?
+                 AND membership.status = 'active'""",
+            (actor_id, workspace_id),
+        ).fetchone()
+        if membership is None:
+            raise PermissionError("An active human workspace member is required for memory approval")
+        if membership["role"] in {"owner", "admin"}:
+            return
+        if membership["role"] == "reviewer":
+            if "workspace_capability_grants" not in tables:
+                raise PermissionError("Reviewer approval grants are unavailable; memory approval is denied")
+            grant = connection.execute(
+                """SELECT 1 FROM workspace_capability_grants
+                   WHERE workspace_id = ? AND principal_id = ?
+                     AND capability = 'memory:approve' AND revoked_at IS NULL""",
+                (workspace_id, actor_id),
+            ).fetchone()
+            if grant is not None:
+                return
+        raise PermissionError("The active human principal lacks memory approval authority")
+
     def approve(
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
@@ -550,6 +608,13 @@ class MemoryStore:
     ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if actor_id is None:
+                raise PermissionError("An active human principal is required for memory approval")
+            if principal_id != actor_id:
+                raise PermissionError("Memory approval actor must match the authenticated human principal")
+            # Validate the audit schema before private-scope filtering; a missing
+            # authorship registry must not masquerade as a missing proposal.
             self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
             proposal_params: list[object] = [proposal_id, workspace_id]
@@ -561,6 +626,13 @@ class MemoryStore:
             proposal = connection.execute(proposal_sql, proposal_params).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
+            self._require_approval_authority(
+                connection,
+                workspace_id=workspace_id,
+                actor_id=actor_id,
+                principal_id=principal_id,
+            )
+            self._require_event_authorship_registry(connection)
             if proposal["status"] != "pending_review":
                 raise ValueError("Only pending proposals can be approved")
             content_hash = hashlib.sha256(proposal["content"].encode("utf-8")).hexdigest()
@@ -629,6 +701,12 @@ class MemoryStore:
     ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if actor_id is None:
+                raise PermissionError("An active human principal is required for memory approval")
+            if principal_id != actor_id:
+                raise PermissionError("Memory approval actor must match the authenticated human principal")
+            # Reject damaged audit schema before private-scope filtering.
             self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT status FROM memory_proposals WHERE id = ? AND workspace_id = ?"
             proposal_params: list[object] = [proposal_id, workspace_id]
@@ -640,6 +718,13 @@ class MemoryStore:
             proposal = connection.execute(proposal_sql, proposal_params).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
+            self._require_approval_authority(
+                connection,
+                workspace_id=workspace_id,
+                actor_id=actor_id,
+                principal_id=principal_id,
+            )
+            self._require_event_authorship_registry(connection)
             if proposal["status"] != "pending_review":
                 raise ValueError("Only pending proposals can be rejected")
             connection.execute(
