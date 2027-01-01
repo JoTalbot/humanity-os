@@ -79,7 +79,7 @@ jobs:
             echo "Release blocked: $RELEASE_TAG already has a published GitHub Release."
             exit 1
           fi
-          if ! printf '%s\\n' "$release_lookup" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
+          if ! printf '%s\n' "$release_lookup" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
             echo "Release blocked: unable to verify whether $RELEASE_TAG already has a published GitHub Release."
             printf '%s\\n' "$release_lookup"
             exit 1
