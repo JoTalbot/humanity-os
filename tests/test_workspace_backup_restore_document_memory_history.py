@@ -117,9 +117,24 @@ def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_
     assert KnowledgeStore.verify_backup(backup_path) == 1
 
     target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Pre-restore target record",
+        content="The safety backup must retain the database being replaced.",
+    )
+    target.create(target_record)
     assert target.restore(backup_path, safety_path) == 1
 
+    # Restore must preserve the pre-replacement database separately, even
+    # though the active target is atomically replaced by the source snapshot.
+    assert KnowledgeStore.verify_backup(safety_path) == 1
+    with sqlite3.connect(safety_path) as connection:
+        assert connection.execute(
+            "SELECT id FROM knowledge"
+        ).fetchall() == [(target_record.id,)]
+
     assert snapshot(target_path) == expected
+    assert target.get(target_record.id) is None
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
