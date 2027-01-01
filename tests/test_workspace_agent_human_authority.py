@@ -147,3 +147,75 @@ def test_active_human_owner_retains_supported_invitation_and_reviewer_grant(tmp_
     assert authorizer.require_capability(
         "principal:human-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
     ).role == "reviewer"
+
+
+def test_service_principal_cannot_revoke_invitations_grants_or_change_memberships(tmp_path):
+    database = _database_with_service_owner(tmp_path)
+    enrollment = EnrollmentStore(database)
+    invitation = enrollment.create_invitation(
+        OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "viewer"
+    )
+    grant_id = enrollment.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        OWNER_PRINCIPAL_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+    )
+
+    with sqlite3.connect(database) as connection:
+        before_membership = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = 'principal:human-reviewer'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()
+        before_grant = connection.execute(
+            "SELECT revoked_at FROM workspace_capability_grants WHERE id = ?",
+            (grant_id,),
+        ).fetchone()
+        before_invitation = connection.execute(
+            "SELECT consumed_at FROM workspace_invitations WHERE id = ?",
+            (invitation["id"],),
+        ).fetchone()
+        before_audit = connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0]
+
+    # A service identity with a forged active Owner-shaped membership must
+    # still fail at each direct EnrollmentStore mutation boundary.
+    with pytest.raises(PermissionError, match="active workspace owner"):
+        enrollment.revoke_invitation(
+            invitation["id"], OWNER_WORKSPACE_ID, "principal:service-agent"
+        )
+    with pytest.raises(PermissionError, match="active workspace owner"):
+        enrollment.revoke_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            "principal:service-agent",
+            "principal:human-reviewer",
+            grant_id,
+        )
+    with pytest.raises(PermissionError, match="active workspace owner"):
+        enrollment.update_membership(
+            OWNER_WORKSPACE_ID,
+            "principal:service-agent",
+            "principal:human-reviewer",
+            role="viewer",
+            status="suspended",
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = 'principal:human-reviewer'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone() == before_membership
+        assert connection.execute(
+            "SELECT revoked_at FROM workspace_capability_grants WHERE id = ?",
+            (grant_id,),
+        ).fetchone() == before_grant
+        assert connection.execute(
+            "SELECT consumed_at FROM workspace_invitations WHERE id = ?",
+            (invitation["id"],),
+        ).fetchone() == before_invitation
+        assert connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0] == before_audit
