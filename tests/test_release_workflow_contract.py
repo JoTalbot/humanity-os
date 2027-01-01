@@ -68,7 +68,8 @@ def test_publish_job_isolated_behind_validation_and_has_minimal_permissions() ->
         "actions": "read",
         "attestations": "read",
         "contents": "write",
-    }, "publication must receive only artifact-read, attestation-read, and release-write access"
+        "issues": "read",
+    }, "publication needs artifact/attestation read, issue read, and release write only"
 
     publish_steps = publish.get("steps")
     assert isinstance(publish_steps, list), "publish job must declare steps"
@@ -87,12 +88,24 @@ def test_publication_verifies_provenance_and_checksums_before_release_creation()
 
     download = names.index("Download validated release distributions")
     provenance = names.index("Verify release artifact provenance")
+    recheck = names.index(
+        "Recheck collaborative workspace acceptance immediately before publication"
+    )
     create = names.index("Publish GitHub release")
-    assert download < provenance < create, "release creation must follow artifact verification"
+    assert download < provenance < recheck < create, (
+        "the current Issue #3096 state must be rechecked after provenance and before release creation"
+    )
 
     provenance_script = steps[provenance].get("run", "")
     assert "gh attestation verify" in provenance_script
     assert "--signer-workflow" in provenance_script
+
+    recheck_step = steps[recheck]
+    assert recheck_step.get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
+    recheck_script = recheck_step.get("run", "")
+    assert 'gh api "repos/${GITHUB_REPOSITORY}/issues/3096"' in recheck_script
+    assert "closed\\tcompleted" in recheck_script
+    assert "Release blocked" in recheck_script
 
     publication_script = steps[create].get("run", "")
     assert "SHA256SUMS" in publication_script
@@ -168,11 +181,22 @@ def test_03_workspace_acceptance_gate_is_wired_into_validation_before_build_and_
 
     publish_steps = publish.get("steps")
     assert isinstance(publish_steps, list), "publication job must declare steps"
+    rechecks = [
+        step
+        for step in publish_steps
+        if step.get("name")
+        == "Recheck collaborative workspace acceptance immediately before publication"
+    ]
+    assert len(rechecks) == 1, (
+        "publication must independently recheck Issue #3096 after validation has completed"
+    )
+    assert rechecks[0].get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
+    assert "gh api" in rechecks[0].get("run", "")
     assert not any(
         isinstance(step, dict)
         and "require_workspace_acceptance.py" in str(step.get("run", ""))
         for step in publish_steps
-    ), "the eligibility decision must complete in validation before publication can start"
+    ), "the publish job must not execute repository source without checking it out"
 
 def test_workspace_acceptance_gate_receives_github_token_and_release_tag() -> None:
     workflow = load_release_workflow()
