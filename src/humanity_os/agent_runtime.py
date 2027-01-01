@@ -406,8 +406,6 @@ class AgentRuntimeStore:
         service identity or stale membership bypass the tenant boundary once
         identity records exist.
         """
-        if principal_id is None:
-            return
         identity_tables = {
             "principals",
             "workspaces",
@@ -678,6 +676,26 @@ class AgentRuntimeStore:
             initiating_principal_id=run["initiating_principal_id"],
         )
 
+    def _has_human_history_identity(
+        self, connection: sqlite3.Connection, principal_id: str | None
+    ) -> bool:
+        """Allow history reads only for identified humans, not anonymous/service callers.
+
+        Historical authorship remains readable by its human author after membership
+        revocation; tenant and personal-private filters below still constrain rows.
+        """
+        if not isinstance(principal_id, str) or not principal_id:
+            return False
+        principal_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principals'"
+        ).fetchone()
+        if principal_table is None:
+            return principal_id == OWNER_PRINCIPAL_ID
+        return connection.execute(
+            "SELECT 1 FROM principals WHERE id = ? AND kind = 'human'",
+            (principal_id,),
+        ).fetchone() is not None
+
     @staticmethod
     def _apply_private_scope(
         connection: sqlite3.Connection,
@@ -731,6 +749,8 @@ class AgentRuntimeStore:
         params.append(workspace_id)
         with self._connect() as connection:
             self._require_event_authorship_registry(connection)
+            if not self._has_human_history_identity(connection, principal_id):
+                return []
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_runs",
                 resource_type="agent_runs", principal_id=principal_id,
@@ -762,6 +782,8 @@ class AgentRuntimeStore:
             sql += " WHERE " + " AND ".join(clauses)
         with self._connect() as connection:
             self._require_event_authorship_registry(connection)
+            if not self._has_human_history_identity(connection, principal_id):
+                return []
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_events",
                 resource_type="agent_events", principal_id=principal_id,
