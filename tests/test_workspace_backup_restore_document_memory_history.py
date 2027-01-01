@@ -272,3 +272,85 @@ def test_restore_rejects_document_source_hash_mismatch_before_publication(tmp_pa
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_restore_rejects_invalid_document_source_encoding_and_size_before_publication(
+    tmp_path, monkeypatch
+):
+    import pytest
+    import humanity_os.store as store_module
+
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "invalid-source-backup.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    app = create_app(str(source_path))
+    document = app.state.document_store.create(
+        "invalid-source.txt",
+        "The restore verifier must reject malformed or oversized source bytes.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    source_bytes = b"oversized"
+    encoded_source = base64.b64encode(source_bytes).decode("ascii")
+    with sqlite3.connect(source_path) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/octet-stream', 'restore-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                encoded_source,
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+
+    app.state.knowledge_store.backup(backup_path)
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute(
+            "UPDATE document_sources SET source_bytes_base64 = ? WHERE document_id = ?",
+            ("%%%", document["id"]),
+        )
+
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Existing target record",
+        content="Rejected source metadata must not replace this database.",
+    )
+    target.create(target_record)
+
+    with pytest.raises(sqlite3.DatabaseError, match="document source encoding"):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+
+    # A valid, correctly hashed payload still fails when it exceeds the
+    # configured parser limit; keep the fixture small by lowering that limit.
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute(
+            "UPDATE document_sources SET source_bytes_base64 = ?, source_sha256 = ? WHERE document_id = ?",
+            (
+                encoded_source,
+                hashlib.sha256(source_bytes).hexdigest(),
+                document["id"],
+            ),
+        )
+    monkeypatch.setattr(store_module, "MAX_SOURCE_BYTES", len(source_bytes) - 1)
+
+    with pytest.raises(sqlite3.DatabaseError, match="document source payload"):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
