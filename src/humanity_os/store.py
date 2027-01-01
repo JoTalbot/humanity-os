@@ -687,10 +687,12 @@ class KnowledgeStore:
                     migration_connection
                 )
                 migration_connection.commit()
-                if migration_applied is False:
-                    raise RuntimeError(
-                        "Restore could not re-establish workspace ownership schema"
-                    )
+                # Migration 3 deliberately defers when any independently-owned
+                # domain store has not initialized its tables yet. Restore only
+                # initializes the stores needed to validate the database; normal
+                # application startup can complete the migration after all stores
+                # exist. A False result is not a successful marker and must not
+                # turn an otherwise valid legacy restore into a failure.
 
             if self.verify_backup(temporary) != record_count:
                 raise sqlite3.DatabaseError("Initialized restore record count changed")
