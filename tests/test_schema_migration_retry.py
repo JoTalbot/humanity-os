@@ -164,6 +164,9 @@ def test_committed_migration_is_not_replayed_after_later_migration_fails(
                 "SELECT version, name FROM schema_migrations ORDER BY version"
             )
         ] == [(1, "durable_first_migration")]
+        durable_first_applied_at = connection.execute(
+            "SELECT applied_at FROM schema_migrations WHERE version = 1"
+        ).fetchone()["applied_at"]
         assert [
             tuple(row)
             for row in connection.execute(
@@ -210,3 +213,6 @@ def test_committed_migration_is_not_replayed_after_later_migration_fails(
             (1, "durable_first_migration"),
             (2, "failing_second_migration"),
         ]
+        assert connection.execute(
+            "SELECT applied_at FROM schema_migrations WHERE version = 1"
+        ).fetchone()["applied_at"] == durable_first_applied_at
