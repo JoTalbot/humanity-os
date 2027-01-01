@@ -562,11 +562,14 @@ class MemoryStore:
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-        if not {"principals", "workspace_memberships"}.issubset(tables):
+        identity_tables = {"principals", "workspace_memberships"}
+        if not identity_tables.intersection(tables):
             # Preserve the owner-only legacy store API for pre-workspace databases.
             if actor_id == OWNER_PRINCIPAL_ID and principal_id == OWNER_PRINCIPAL_ID:
                 return
             raise PermissionError("An active human workspace member is required for memory approval")
+        if not identity_tables.issubset(tables):
+            raise PermissionError("Workspace identity schema is incomplete; memory approval is denied")
 
         membership = connection.execute(
             """SELECT membership.role
@@ -585,6 +588,8 @@ class MemoryStore:
         if membership["role"] in {"owner", "admin"}:
             return
         if membership["role"] == "reviewer":
+            if "workspace_capability_grants" not in tables:
+                raise PermissionError("Reviewer approval grants are unavailable; memory approval is denied")
             grant = connection.execute(
                 """SELECT 1 FROM workspace_capability_grants
                    WHERE workspace_id = ? AND principal_id = ?
