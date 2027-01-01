@@ -247,7 +247,7 @@ def test_historical_row_rewrite_with_preserved_count_fails_closed_on_reopen(
         ).fetchone()[0] == 2
 
     with pytest.raises(
-        WitnessIntegrityError, match="witness_request_chain_discontinuity"
+        WitnessIntegrityError, match="witness_request_digest_mismatch"
     ):
         SQLiteFakeWitness(path)
 
@@ -650,7 +650,7 @@ def test_malformed_replay_record_fails_closed_and_rolls_back_transaction(
             )
 
         with pytest.raises(
-            WitnessIntegrityError, match="witness_replayed_result_malformed"
+            WitnessIntegrityError, match="witness_request_tuple_malformed"
         ):
             witness.advance(
                 operation_id="op-1", expected=initial, next_value=next_value,
@@ -673,6 +673,7 @@ def test_live_read_rejects_corrupted_state_tuple_as_integrity_error(
 
         # Model an out-of-band writer changing durable state after startup.
         with sqlite3.connect(path) as external:
+            external.execute("PRAGMA ignore_check_constraints = ON")
             external.execute(
                 "UPDATE witness_state SET epoch = -1 WHERE operation_id = ?",
                 ("op-1",),
@@ -718,7 +719,7 @@ def test_delayed_replay_revalidates_historical_chain_after_open(tmp_path: Path) 
             )
 
         with pytest.raises(
-            WitnessIntegrityError, match="witness_request_chain_discontinuity"
+            WitnessIntegrityError, match="witness_request_digest_mismatch"
         ):
             witness.advance(
                 operation_id="op-1", expected=first.current,
@@ -763,7 +764,7 @@ def test_live_read_revalidates_historical_request_chain_after_open(
             )
 
         with pytest.raises(
-            WitnessIntegrityError, match="witness_request_chain_discontinuity"
+            WitnessIntegrityError, match="witness_request_digest_mismatch"
         ):
             witness.read("op-1")
         assert not witness._connection.in_transaction
