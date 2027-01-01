@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -144,6 +144,87 @@ def test_curator_can_create_pending_memory_but_never_approve_it(tmp_path):
         ).json()["items"]
     }
 
+
+
+def test_curator_rechecks_membership_at_proposal_commit_after_revocation(
+    tmp_path, monkeypatch
+):
+    """A membership revoked after preflight cannot authorize a proposal commit."""
+    database = tmp_path / "workspace.sqlite3"
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    original_check = runtime.store.require_active_membership
+    editor_principal_id = "principal:proposal-revocation-race"
+
+    with sqlite3.connect(database) as connection:
+        created_at = datetime.now(UTC).isoformat()
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Proposal revocation editor', 'active', ?)""",
+            (editor_principal_id, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:proposal-revocation-race",
+                OWNER_WORKSPACE_ID,
+                editor_principal_id,
+                created_at,
+            ),
+        )
+
+    def revoke_after_preflight(workspace_id, principal_id, *, connection=None):
+        original_check(workspace_id, principal_id, connection=connection)
+        if connection is None and principal_id == editor_principal_id:
+            # Commit revocation after preflight but before the proposal's
+            # BEGIN IMMEDIATE transaction acquires its write lock.
+            with sqlite3.connect(database) as revocation_connection:
+                revocation_connection.execute(
+                    """UPDATE workspace_memberships SET status = 'suspended'
+                       WHERE workspace_id = ? AND principal_id = ?""",
+                    (workspace_id, principal_id),
+                )
+
+    monkeypatch.setattr(
+        runtime.store, "require_active_membership", revoke_after_preflight
+    )
+    with sqlite3.connect(database) as connection:
+        proposals_before = connection.execute(
+            "SELECT * FROM memory_proposals ORDER BY rowid"
+        ).fetchall()
+
+    with pytest.raises(PermissionError, match="active workspace membership"):
+        runtime.invoke(
+            "curator",
+            "memory.propose",
+            {
+                "title": "Must not commit after revocation",
+                "content": "Membership was suspended after preflight.",
+                "rationale": "The proposal commit boundary must revalidate authority.",
+            },
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=editor_principal_id,
+        )
+
+    with sqlite3.connect(database) as connection:
+        proposals_after = connection.execute(
+            "SELECT * FROM memory_proposals ORDER BY rowid"
+        ).fetchall()
+        membership = connection.execute(
+            """SELECT status FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, editor_principal_id),
+        ).fetchone()
+
+    assert membership == ("suspended",)
+    assert proposals_after == proposals_before
+    run = runtime.store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=editor_principal_id
+    )[0]
+    assert run["status"] == "failed"
+    assert run["error_code"] == "PermissionError"
 
 def test_invalid_agent_tool_arguments_are_bounded_and_audited(tmp_path):
     app, client = _client(tmp_path)
