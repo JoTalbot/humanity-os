@@ -246,7 +246,7 @@ jobs:
         run: |
           set -euo pipefail
           acceptance="$(gh api "repos/${GITHUB_REPOSITORY}/issues/3096" --jq '[.state, .state_reason] | @tsv')"
-          if [ "$acceptance" != "$(printf 'closed\\tcompleted')" ]; then
+          if [ "$acceptance" != "$(printf 'closed\tcompleted')" ]; then
             echo "Release blocked: Issue #3096 must be closed as completed immediately before publication."
             exit 1
           fi
