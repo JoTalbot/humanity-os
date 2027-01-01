@@ -418,6 +418,9 @@ def test_migration_ledger_allows_deferred_version_gaps_without_replaying_applied
                 (2, "already_applied_migration", applied_at),
             ],
         )
+        # Persist the fixture before the migration runner opens its own
+        # BEGIN IMMEDIATE transaction, matching a previously-used database.
+        connection.commit()
 
         assert schema.run_schema_migrations(connection) == 3
         assert migration_calls == [1]
