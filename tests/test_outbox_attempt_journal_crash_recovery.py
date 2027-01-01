@@ -1,6 +1,4 @@
 """Fault-injection tests for the synthetic Outbox attempt journal."""
-import sqlite3
-
 import pytest
 
 from research_prototypes.outbox_attempt_journal_crash_recovery import (
@@ -69,7 +67,7 @@ def test_truncated_journal_is_detected_against_sqlite_head_and_anchor(tmp_path):
     db.execute("DELETE FROM attempts WHERE attempt_index = 1")
     result = verify(db, anchor)
     assert not result.valid
-    assert result.state == "journal_sequence_invalid"
+    assert result.state == "sqlite_head_mismatch"
     db.close()
 
 
