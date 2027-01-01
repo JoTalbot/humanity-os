@@ -368,3 +368,71 @@ def test_malformed_migration_ledger_schema_fails_closed_without_repair(
             for row in connection.execute("PRAGMA table_info(schema_migrations)")
         ] == original_schema
         assert connection.execute("SELECT * FROM schema_migrations").fetchall() == original_rows
+
+
+def test_migration_ledger_allows_deferred_version_gaps_without_replaying_applied_rows(
+    tmp_path, monkeypatch
+):
+    """A deferred earlier migration must not invalidate later durable markers."""
+    database = tmp_path / "deferred-migration-ledger.sqlite3"
+    migration_calls = []
+
+    def first_migration(connection):
+        migration_calls.append(1)
+        connection.execute("CREATE TABLE first_migration_effect (id INTEGER)")
+
+    def already_applied_migration(connection):
+        migration_calls.append(2)
+
+    def later_applied_migration(connection):
+        migration_calls.append(3)
+
+    monkeypatch.setattr(
+        schema,
+        "_MIGRATIONS",
+        (
+            (1, "first_migration", first_migration),
+            (2, "already_applied_migration", already_applied_migration),
+            (3, "later_applied_migration", later_applied_migration),
+        ),
+    )
+    applied_at = "2027-01-01T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        # Version 1 is deliberately absent: deferred migrations are supported,
+        # so valid durable markers for later versions must remain authoritative.
+        connection.executemany(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            [
+                (3, "later_applied_migration", applied_at),
+                (2, "already_applied_migration", applied_at),
+            ],
+        )
+
+        assert schema.run_schema_migrations(connection) == 3
+        assert migration_calls == [1]
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
+            )
+        ] == [
+            (1, "first_migration", connection.execute(
+                "SELECT applied_at FROM schema_migrations WHERE version = 1"
+            ).fetchone()["applied_at"]),
+            (2, "already_applied_migration", applied_at),
+            (3, "later_applied_migration", applied_at),
+        ]
+        assert connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'first_migration_effect'"
+        ).fetchone() is not None
+
