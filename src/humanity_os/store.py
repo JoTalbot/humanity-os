@@ -375,7 +375,7 @@ class KnowledgeStore:
                               ds.source_locators_json, ds.media_type, ds.page_count,
                               d.content
                        FROM document_sources AS ds
-                       JOIN documents AS d ON d.id = ds.document_id"""
+                       LEFT JOIN documents AS d ON d.id = ds.document_id"""
                 ):
                     encoded_source = source_row[2]
                     max_encoded_bytes = 4 * ((MAX_SOURCE_BYTES + 2) // 3)
@@ -413,9 +413,11 @@ class KnowledgeStore:
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
                         ) from exc
-                    if not isinstance(source_locators, list) or not isinstance(
-                        source_row[6], str
-                    ):
+                    if not isinstance(source_row[6], str):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains a document source without a matching document"
+                        )
+                    if not isinstance(source_locators, list):
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
                         )
@@ -577,19 +579,26 @@ class KnowledgeStore:
             staged_count = self.verify_backup(temporary)
             if staged_count != record_count:
                 raise sqlite3.DatabaseError("Staged restore record count changed")
+
+            # Run the same startup/migration sequence against the staged copy.
+            # Any schema or dependent-store initialization failure must happen
+            # before the active database is replaced.
+            staged_store = KnowledgeStore(temporary)
+            from humanity_os.claim_graph import ClaimGraphStore
+            from humanity_os.reasoning import ReasoningEngine
+
+            graph = ClaimGraphStore(str(temporary))
+            from humanity_os.claim_assessments import ClaimAssessmentStore
+
+            ClaimAssessmentStore(str(temporary))
+            ReasoningEngine(str(temporary), staged_store, graph)
+            if self.verify_backup(temporary) != record_count:
+                raise sqlite3.DatabaseError("Initialized restore record count changed")
+
             self.checkpoint_database(database)
             for suffix in ("-wal", "-shm", "-journal"):
                 Path(str(database) + suffix).unlink(missing_ok=True)
             os.replace(temporary, database)
-            self._initialise()
-            from humanity_os.claim_graph import ClaimGraphStore
-            from humanity_os.reasoning import ReasoningEngine
-
-            graph = ClaimGraphStore(self.database_path)
-            from humanity_os.claim_assessments import ClaimAssessmentStore
-
-            ClaimAssessmentStore(self.database_path)
-            ReasoningEngine(self.database_path, self, graph)
             return record_count
         finally:
             temporary.unlink(missing_ok=True)
