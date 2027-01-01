@@ -36,6 +36,29 @@ def _insert_service_owner_membership(database):
     return service_principal_id
 
 
+def _insert_second_human_owner(database):
+    principal_id = "principal:agent-history-backup-owner"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'human', 'Backup Owner', 'active',
+                         '2027-01-01T00:00:00+00:00')""",
+            (principal_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2027-01-01T00:00:00+00:00')""",
+            (
+                "membership:agent-history-backup-owner",
+                OWNER_WORKSPACE_ID,
+                principal_id,
+            ),
+        )
+    return principal_id
+
+
 @pytest.mark.parametrize(
     ("agent_id", "tool_name", "arguments"),
     [
@@ -195,6 +218,7 @@ def test_agent_runtime_store_rejects_service_or_suspended_principal_for_history_
     if principal_kind == "service":
         principal_id = _insert_service_owner_membership(database)
     else:
+        _insert_second_human_owner(database)
         principal_id = OWNER_PRINCIPAL_ID
         with sqlite3.connect(database) as connection:
             connection.execute(
