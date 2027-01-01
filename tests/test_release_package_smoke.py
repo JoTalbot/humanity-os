@@ -1,8 +1,8 @@
 """Regression coverage for the clean-distribution smoke test."""
 
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 SMOKE_SCRIPT = ROOT / "scripts" / "release_package_smoke.py"
