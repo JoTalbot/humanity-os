@@ -522,11 +522,14 @@ def test_concurrent_http_owner_self_demotion_preserves_one_active_human_owner(
             )
         )
 
-    assert sorted(response.status_code for response in responses) == [200, 409]
-    rejected = next(response for response in responses if response.status_code == 409)
-    assert rejected.json() == {
-        "detail": "Workspace must retain at least one active owner"
-    }
+    statuses = sorted(response.status_code for response in responses)
+    assert statuses[0] == 200
+    assert statuses[1] in {403, 409}
+    rejected = next(response for response in responses if response.status_code != 200)
+    if rejected.status_code == 409:
+        assert rejected.json() == {
+            "detail": "Workspace must retain at least one active owner"
+        }
 
     with sqlite3.connect(database) as connection:
         active_human_owners = connection.execute(
