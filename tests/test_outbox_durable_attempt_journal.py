@@ -277,7 +277,11 @@ def test_concurrent_process_local_connections_serialize_attempt_indexes(
 
     with _open(database) as journal:
         history = journal.load_history("operation-1")
-    assert history.valid
+    # Both concurrent senders supplied the same closed interval. The journal
+    # correctly allocates unique indexes, but the resulting chain cannot prove
+    # temporal order and must remain invalid for replay/finality decisions.
+    assert not history.valid
+    assert history.reason == "attempt_time_interval_overlap"
     assert history.attempt_count == 2
     assert [record.attempt_index for record in history.records] == [0, 1]
 
@@ -294,8 +298,8 @@ def test_later_retry_blocks_negative_finality_until_its_own_age_bound(
 
     assert history.valid
     # The first attempt is already older than its 10-second evidence bound,
-    # but the retry's [111, 112] send interval is not. A negative lookup at
-    # t=112 must not authorize replay while that later send can still commit.
+    # but the retry's [111, 112] send interval is not. A lookup at t=113 is
+    # strictly after the closed send interval but still inside its evidence bound.
     early = classify_negative_lookup(
         history.records,
         signing_key=KEY,
@@ -304,14 +308,14 @@ def test_later_retry_blocks_negative_finality_until_its_own_age_bound(
         expected_scope_fingerprint="scope-a",
         expected_attempt_count=history.attempt_count,
         expected_chain_head=history.chain_head,
-        lookup_time_lower_epoch_seconds=112,
-        lookup_time_upper_epoch_seconds=112,
+        lookup_time_lower_epoch_seconds=113,
+        lookup_time_upper_epoch_seconds=113,
         minimum_receipt_retention_seconds=60,
     )
     assert early.state == "negative_not_final"
     assert not early.may_replay_same_key
     assert early.blocking_attempt_indexes == (1,)
-    assert early.remaining_wait_seconds == 10
+    assert early.remaining_wait_seconds == 9
 
     # Once the latest attempt itself reaches its required age, the negative
     # result can become final (retention has not yet expired).
@@ -356,7 +360,11 @@ def test_independent_processes_serialize_attempt_indexes(tmp_path: Path) -> None
     with _open(database) as journal:
         history = journal.load_history("operation-1")
 
-    assert history.valid
+    # The concurrent writers deliberately reuse one closed timestamp interval.
+    # CAS guarantees unique contiguous indexes, but overlapping send evidence
+    # correctly prevents this chain from supporting finality or replay.
+    assert not history.valid
+    assert history.reason == "attempt_time_interval_overlap"
     assert history.attempt_count == len(arguments)
     assert [record.attempt_index for record in history.records] == list(range(8))
     assert len({record.previous_digest for record in history.records[1:]}) == 7

@@ -95,7 +95,7 @@ def test_cross_scope_and_wrong_key_fail_closed():
 def test_future_attempt_and_invalid_lookup_interval_rejected():
     records = chain()
     with pytest.raises(ValueError, match="future transmission"):
-        run(records, now_lower=120, now_upper=122)
+        run(records, now_lower=98, now_upper=99)
     with pytest.raises(ValueError, match="lookup time interval"):
         run(records, now_lower=140, now_upper=139)
 
@@ -123,6 +123,73 @@ def test_out_of_order_transmission_intervals_fail_closed():
     assert not result.may_replay_same_key
 
 
+
+
+def test_lookup_interval_overlapping_possible_transmission_returns_fail_closed_decision():
+    first = sign(signing_key=KEY, attempt_index=0, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="first", transmitted_at_lower_epoch_seconds=100,
+        transmitted_at_upper_epoch_seconds=110, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1)
+    second = sign(signing_key=KEY, attempt_index=1, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="second", transmitted_at_lower_epoch_seconds=111,
+        transmitted_at_upper_epoch_seconds=120, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1,
+        previous_digest=probe._digest(first))
+    result = run((first, second), now_lower=115, now_upper=130)
+    assert result.state == "lookup_time_overlaps_attempt_interval"
+    assert result.blocking_attempt_indexes == (1,)
+    assert not result.may_replay_same_key
+
+
+def test_touching_closed_transmission_intervals_fail_closed():
+    """Equal boundary timestamps do not prove a strict attempt ordering."""
+    first = sign(signing_key=KEY, attempt_index=0, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="first", transmitted_at_lower_epoch_seconds=100,
+        transmitted_at_upper_epoch_seconds=110, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1)
+    second = sign(signing_key=KEY, attempt_index=1, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="second", transmitted_at_lower_epoch_seconds=110,
+        transmitted_at_upper_epoch_seconds=120, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1,
+        previous_digest=probe._digest(first))
+    result = run((first, second), now_lower=140, now_upper=141)
+    assert result.state == "attempt_time_interval_overlap"
+    assert not result.may_replay_same_key
+
+
+def test_lookup_overlap_reports_maximum_horizon_across_entire_chain():
+    """An uncertain later attempt still contributes to the chain-wide maximum."""
+    first = sign(signing_key=KEY, attempt_index=0, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="first", transmitted_at_lower_epoch_seconds=100,
+        transmitted_at_upper_epoch_seconds=110, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1)
+    second = sign(signing_key=KEY, attempt_index=1, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="second", transmitted_at_lower_epoch_seconds=111,
+        transmitted_at_upper_epoch_seconds=120, max_inflight_commit_delay_seconds=10,
+        max_replication_lag_seconds=5, clock_uncertainty_seconds=2, safety_margin_seconds=3,
+        previous_digest=probe._digest(first))
+    result = run((first, second), now_lower=115, now_upper=130)
+    assert result.state == "lookup_time_overlaps_attempt_interval"
+    assert result.blocking_attempt_indexes == (1,)
+    assert result.maximum_required_age_seconds == 20
+    assert not result.may_replay_same_key
+
+
+def test_overlapping_transmission_intervals_fail_closed():
+    first = sign(signing_key=KEY, attempt_index=0, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="first", transmitted_at_lower_epoch_seconds=100,
+        transmitted_at_upper_epoch_seconds=110, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1)
+    second = sign(signing_key=KEY, attempt_index=1, operation_id="op", idempotency_key="same-key",
+        scope_fingerprint="scope", capability_revision="second", transmitted_at_lower_epoch_seconds=105,
+        transmitted_at_upper_epoch_seconds=115, max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1, safety_margin_seconds=1,
+        previous_digest=probe._digest(first))
+    result = run((first, second), now_lower=140, now_upper=141)
+    assert result.state == "attempt_time_interval_overlap"
+    assert not result.may_replay_same_key
+
+
 def test_non_ascii_authenticator_and_chain_head_fail_closed():
     from dataclasses import replace
     first, second = chain()
@@ -146,21 +213,214 @@ def test_non_ascii_signed_fields_fail_closed_without_encoding_exception():
     assert not result.may_replay_same_key
 
 
-def test_signed_non_integer_attempt_index_fails_closed():
+
+@pytest.mark.parametrize("invalid_digest", [None, 0, False, []])
+def test_non_string_request_digest_is_not_accepted_as_legacy_empty_digest(invalid_digest):
+    from dataclasses import replace
+
+    first, second = chain()
+    malformed = replace(first, request_digest=invalid_digest)
+    result = run((malformed, second), now_lower=140, now_upper=141)
+    assert result.state == "attempt_request_digest_invalid"
+    assert not result.may_replay_same_key
+
+
+def test_issue_3039_two_attempt_finality_and_first_attempt_retention_origins():
+    """A later retry resets finality, but never resets receipt-retention age."""
+    first = sign(
+        signing_key=KEY, attempt_index=0, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v1",
+        transmitted_at_lower_epoch_seconds=0,
+        transmitted_at_upper_epoch_seconds=0,
+        max_inflight_commit_delay_seconds=5,
+        max_replication_lag_seconds=3,
+        clock_uncertainty_seconds=1, safety_margin_seconds=1,
+    )
+    second = sign(
+        signing_key=KEY, attempt_index=1, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v1",
+        transmitted_at_lower_epoch_seconds=11,
+        transmitted_at_upper_epoch_seconds=11,
+        max_inflight_commit_delay_seconds=5,
+        max_replication_lag_seconds=3,
+        clock_uncertainty_seconds=1, safety_margin_seconds=1,
+        previous_digest=probe._digest(first),
+    )
+    records = (first, second)
+
+    # At t=12 the first attempt is old enough, but the retry is only one
+    # second old and may still commit or remain hidden by replica lag.
+    early = run(records, now_lower=12, now_upper=12, retention=60)
+    assert early.state == "negative_not_final"
+    assert early.blocking_attempt_indexes == (1,)
+    assert early.remaining_wait_seconds == 9
+    assert not early.may_replay_same_key
+
+    # At t=21 the latest attempt reaches the 10-second finality horizon.
+    # Retention is still measured from the first attempt (21 seconds).
+    final = run(records, now_lower=21, now_upper=21, retention=60)
+    assert final.state == "proven_not_applied"
+    assert final.may_replay_same_key
+    assert final.age_upper_since_first_attempt_seconds == 21
+
+    # At t=60 the first receipt's guaranteed retention has elapsed. A retry
+    # must not reset that origin and turn an expired negative into proof.
+    expired = run(records, now_lower=60, now_upper=60, retention=60)
+    assert expired.state == "negative_after_retention"
+    assert not expired.may_replay_same_key
+
+
+
+def test_three_attempts_require_every_horizon_and_keep_first_retention_origin():
+    """A later retry extends finality without extending the first receipt TTL."""
+    first = sign(
+        signing_key=KEY, attempt_index=0, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v1",
+        transmitted_at_lower_epoch_seconds=0,
+        transmitted_at_upper_epoch_seconds=0,
+        max_inflight_commit_delay_seconds=5,
+        max_replication_lag_seconds=3,
+        clock_uncertainty_seconds=1, safety_margin_seconds=1,
+    )
+    second = sign(
+        signing_key=KEY, attempt_index=1, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v1",
+        transmitted_at_lower_epoch_seconds=11,
+        transmitted_at_upper_epoch_seconds=11,
+        max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1,
+        clock_uncertainty_seconds=1, safety_margin_seconds=1,
+        previous_digest=probe._digest(first),
+    )
+    third = sign(
+        signing_key=KEY, attempt_index=2, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v2",
+        transmitted_at_lower_epoch_seconds=18,
+        transmitted_at_upper_epoch_seconds=18,
+        max_inflight_commit_delay_seconds=3,
+        max_replication_lag_seconds=3,
+        clock_uncertainty_seconds=1, safety_margin_seconds=1,
+        previous_digest=probe._digest(second),
+    )
+    records = (first, second, third)
+
+    # At t=25, attempts 0 and 1 have cleared their own horizons, but
+    # attempt 2 is only 7s old against an 8s bound.
+    blocked = run(records, now_lower=25, now_upper=25, retention=60)
+    assert blocked.state == "negative_not_final"
+    assert blocked.blocking_attempt_indexes == (2,)
+    assert blocked.remaining_wait_seconds == 1
+    assert not blocked.may_replay_same_key
+
+    # At t=26 every attempt clears its own signed bound.
+    final = run(records, now_lower=26, now_upper=26, retention=60)
+    assert final.state == "proven_not_applied"
+    assert final.may_replay_same_key
+    assert final.age_upper_since_first_attempt_seconds == 26
+
+    # The retry at t=18 must not reset the original retention origin.
+    expired = run(records, now_lower=60, now_upper=60, retention=60)
+    assert expired.state == "negative_after_retention"
+    assert not expired.may_replay_same_key
+
+
+def test_lookup_touching_closed_transmission_endpoint_fails_closed():
+    """A shared endpoint does not prove lookup occurred after transmission."""
+    record = sign(
+        signing_key=KEY, attempt_index=0, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v1",
+        transmitted_at_lower_epoch_seconds=100,
+        transmitted_at_upper_epoch_seconds=110,
+        max_inflight_commit_delay_seconds=0,
+        max_replication_lag_seconds=0,
+        clock_uncertainty_seconds=0, safety_margin_seconds=0,
+    )
+    result = run((record,), now_lower=110, now_upper=111, retention=100)
+    assert result.state == "lookup_time_overlaps_attempt_interval"
+    assert result.blocking_attempt_indexes == (0,)
+    assert not result.may_replay_same_key
+
+
+def test_uncertain_lookup_interval_uses_earliest_finality_and_latest_retention_age():
+    """Clock uncertainty must never turn an interval into optimistic replay proof."""
+    first = sign(
+        signing_key=KEY, attempt_index=0, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v1",
+        transmitted_at_lower_epoch_seconds=0,
+        transmitted_at_upper_epoch_seconds=0,
+        max_inflight_commit_delay_seconds=5,
+        max_replication_lag_seconds=3,
+        clock_uncertainty_seconds=1, safety_margin_seconds=1,
+    )
+    second = sign(
+        signing_key=KEY, attempt_index=1, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v2",
+        transmitted_at_lower_epoch_seconds=18,
+        transmitted_at_upper_epoch_seconds=18,
+        max_inflight_commit_delay_seconds=3,
+        max_replication_lag_seconds=3,
+        clock_uncertainty_seconds=1, safety_margin_seconds=1,
+        previous_digest=probe._digest(first),
+    )
+    records = (first, second)
+
+    # The upper endpoint reaches t=26, but the lower endpoint is only t=25:
+    # the latest attempt has not cleared its 8-second horizon for all times.
+    uncertain_finality = run(records, now_lower=25, now_upper=26, retention=60)
+    assert uncertain_finality.state == "negative_not_final"
+    assert uncertain_finality.blocking_attempt_indexes == (1,)
+    assert uncertain_finality.remaining_wait_seconds == 1
+    assert not uncertain_finality.may_replay_same_key
+
+    # Conversely, once all finality horizons clear, the upper endpoint controls
+    # retention: a possible age of 60s is already outside guaranteed retention.
+    uncertain_retention = run(records, now_lower=26, now_upper=60, retention=60)
+    assert uncertain_retention.state == "negative_after_retention"
+    assert uncertain_retention.age_upper_since_first_attempt_seconds == 60
+    assert not uncertain_retention.may_replay_same_key
+
+
+
+def test_lookup_overlap_preserves_earlier_finite_blockers():
+    """An overlap later in the chain must not erase blockers already found."""
+    first, second = chain()
+    # Attempt 0 is 19s old against a 34s horizon (15s remain). The lookup
+    # interval also overlaps attempt 1, so no finite overall wait is claimed.
+    result = run((first, second), now_lower=120, now_upper=125)
+    assert result.state == "lookup_time_overlaps_attempt_interval"
+    assert result.blocking_attempt_indexes == (0, 1)
+    assert result.remaining_wait_seconds == 0
+    assert not result.may_replay_same_key
+
+
+def test_integral_float_attempt_index_is_rejected_even_with_valid_authenticator():
+    """Persisted sequence indexes must be integers, not numerically equal floats."""
     import hashlib
     import hmac
     from dataclasses import replace
 
-    first, = chain()[:1]
+    first = sign(
+        signing_key=KEY, attempt_index=0, operation_id="op",
+        idempotency_key="same-key", scope_fingerprint="scope",
+        capability_revision="provider-v1",
+        transmitted_at_lower_epoch_seconds=100,
+        transmitted_at_upper_epoch_seconds=100,
+        max_inflight_commit_delay_seconds=1,
+        max_replication_lag_seconds=1, clock_uncertainty_seconds=1,
+        safety_margin_seconds=1,
+    )
     malformed = replace(first, attempt_index=0.0, authenticator="")
     authenticator = hmac.new(KEY, probe._payload(malformed), hashlib.sha256).hexdigest()
     malformed = replace(malformed, authenticator=authenticator)
-    result = run(
-        (malformed,),
-        now_lower=140,
-        now_upper=141,
-        expected_attempt_count=1,
-        expected_chain_head=probe._digest(malformed),
-    )
+
+    result = run((malformed,), now_lower=140, now_upper=141)
     assert result.state == "attempt_sequence_invalid"
     assert not result.may_replay_same_key

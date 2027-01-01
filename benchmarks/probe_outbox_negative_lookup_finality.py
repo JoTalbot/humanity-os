@@ -78,14 +78,10 @@ def classify_lookup(evidence: LookupEvidence) -> Decision:
         raise ValueError("age interval must satisfy 0 <= lower <= upper")
     if evidence.transmission_attempt_count < 1:
         raise ValueError("transmission attempt count must be positive")
-    if (
-        evidence.latest_attempt_age_lower_bound_seconds is not None
-        and evidence.latest_attempt_age_lower_bound_seconds
-        > evidence.age_lower_bound_seconds
-    ):
-        raise ValueError(
-            "latest attempt cannot be older than the earliest attempt"
-        )
+    # The two lower bounds are independently conservative estimates. The
+    # latest-attempt lower bound may exceed the first-attempt lower bound when
+    # their uncertainty intervals differ; only the underlying (unknown) actual
+    # ages must be ordered. Do not compare these lower bounds to each other.
 
     if evidence.minimum_receipt_retention_seconds is not None:
         _require_duration(
