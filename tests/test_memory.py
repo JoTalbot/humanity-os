@@ -487,9 +487,7 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
     assert {item["id"] for item in store.list_proposals(principal_id=other_principal)} == {
         shared_proposal["id"]
     }
-    assert {item["id"] for item in store.list_memories(principal_id=other_principal)} == {
-        shared_memory["id"]
-    }
+    assert store.list_memories(principal_id=other_principal) == []
     assert {
         event["proposal_id"] for event in store.list_events(principal_id=other_principal)
     } == {shared_proposal["id"]}
