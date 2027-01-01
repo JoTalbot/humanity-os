@@ -8,6 +8,7 @@ import pytest
 
 from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -36,7 +37,7 @@ def test_restore_rejects_non_list_document_source_locators_before_safety_backup(
                 hashlib.sha256(source_bytes).hexdigest(),
                 base64.b64encode(source_bytes).decode("ascii"),
                 '{"kind":"docx_paragraph"}',
-                document["workspace_id"],
+                OWNER_WORKSPACE_ID,
             ),
         )
 
