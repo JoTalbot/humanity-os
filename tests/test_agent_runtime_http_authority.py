@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
