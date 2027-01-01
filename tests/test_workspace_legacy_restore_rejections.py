@@ -104,6 +104,9 @@ def test_restore_rejects_unknown_workspace_reference_before_safety_backup(tmp_pa
             "DROP TRIGGER IF EXISTS validate_knowledge_workspace_update"
         )
         connection.execute(
+            "DROP TRIGGER IF EXISTS immutable_knowledge_workspace_id"
+        )
+        connection.execute(
             "UPDATE knowledge SET workspace_id = 'workspace:missing'"
         )
 
@@ -128,3 +131,28 @@ def test_restore_rejects_unknown_workspace_reference_before_safety_backup(tmp_pa
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_verify_backup_rejects_non_owner_scope_without_workspace_registry(tmp_path):
+    backup_path = tmp_path / "orphaned-legacy-workspace-backup.sqlite3"
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Orphaned legacy workspace",
+        content="A legacy backup cannot claim an arbitrary workspace without a registry.",
+    )
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute(
+            """CREATE TABLE knowledge (
+                id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL,
+                workspace_id TEXT
+            )"""
+        )
+        connection.execute(
+            "INSERT INTO knowledge(id, payload, workspace_id) VALUES (?, ?, ?)",
+            (record.id, record.model_dump_json(), "workspace:missing"),
+        )
+
+    with pytest.raises(sqlite3.DatabaseError, match="unknown workspace"):
+        KnowledgeStore.verify_backup(backup_path)
