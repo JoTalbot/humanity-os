@@ -808,6 +808,23 @@ def _validate_applied_migration_postconditions(
                     "Schema migration 3 postcondition failed: "
                     f"missing {object_type} {object_name}"
                 )
+            if object_type == "index":
+                expected_columns = (
+                    ("workspace_id", "document_id", "ordinal")
+                    if object_name == "idx_document_chunks_workspace_document"
+                    else ("workspace_id",)
+                )
+                actual_columns = tuple(
+                    row["name"]
+                    for row in connection.execute(
+                        f'PRAGMA index_info("{object_name}")'
+                    )
+                )
+                if actual_columns != expected_columns:
+                    raise RuntimeError(
+                        "Schema migration 3 postcondition failed: "
+                        f"invalid index {object_name} columns"
+                    )
 
     if applied_migrations.get(5) == "resource_authorship_registry":
         authorship_objects = (
