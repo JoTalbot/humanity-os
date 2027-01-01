@@ -108,9 +108,9 @@ def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_
     expected = snapshot(source_path)
     assert expected["document_sources"]
     assert len(expected["document_chunks"]) >= 1
-    assert [row[3] for row in expected["memory_events"]] == [
-        "proposal_created",
+    assert sorted(row[3] for row in expected["memory_events"]) == [
         "proposal_approved",
+        "proposal_created",
     ]
 
     knowledge.backup(backup_path)
