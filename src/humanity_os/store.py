@@ -683,9 +683,7 @@ class KnowledgeStore:
 
             with closing(sqlite3.connect(str(temporary))) as migration_connection:
                 migration_connection.row_factory = sqlite3.Row
-                migration_applied = _migration_003_domain_workspace_ownership(
-                    migration_connection
-                )
+                _migration_003_domain_workspace_ownership(migration_connection)
                 migration_connection.commit()
                 # Migration 3 deliberately defers when any independently-owned
                 # domain store has not initialized its tables yet. Restore only
