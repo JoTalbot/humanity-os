@@ -1,0 +1,123 @@
+"""Verify backup/restore retains document source and memory audit history."""
+
+import base64
+import hashlib
+import sqlite3
+
+from humanity_os.documents import DocumentStore
+from humanity_os.memory import MemoryStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.store import KnowledgeStore
+
+
+def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_path):
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    knowledge = KnowledgeStore(source_path)
+    documents = DocumentStore(source_path)
+    memory = MemoryStore(source_path)
+
+    document = documents.create(
+        "restore-source.txt",
+        "A source document whose chunks and provenance must survive restore.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    source_bytes = b"\x00original-source\xff\x10"
+    with sqlite3.connect(source_path) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'restore-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+        chunk_id = connection.execute(
+            "SELECT id FROM document_chunks WHERE document_id = ? ORDER BY ordinal LIMIT 1",
+            (document["id"],),
+        ).fetchone()[0]
+
+    proposal = memory.create_proposal(
+        title="Restore memory",
+        content="Preserve the approved memory and its audit trail.",
+        rationale="Backup/restore must preserve durable memory history.",
+        source_document_id=document["id"],
+        source_chunk_id=chunk_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    approved = memory.approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert approved is not None
+
+    tables = (
+        "documents",
+        "document_chunks",
+        "document_sources",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+    )
+    authorship_types = (
+        "documents",
+        "document_chunks",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+    )
+
+    def snapshot(database):
+        with sqlite3.connect(database) as connection:
+            result = {}
+            for table in tables:
+                result[table] = connection.execute(
+                    f'SELECT * FROM "{table}" ORDER BY 1'
+                ).fetchall()
+            placeholders = ", ".join("?" for _ in authorship_types)
+            result["resource_authorship"] = connection.execute(
+                f"""SELECT resource_type, resource_id, workspace_id, actor_kind,
+                           actor_id, visibility, created_at
+                    FROM resource_authorship
+                    WHERE resource_type IN ({placeholders})
+                    ORDER BY resource_type, resource_id""",
+                authorship_types,
+            ).fetchall()
+            return result
+
+    expected = snapshot(source_path)
+    assert expected["document_sources"]
+    assert len(expected["document_chunks"]) >= 1
+    assert [row[3] for row in expected["memory_events"]] == [
+        "proposal_created",
+        "proposal_approved",
+    ]
+
+    knowledge.backup(backup_path)
+    assert KnowledgeStore.verify_backup(backup_path) == 1
+
+    target = KnowledgeStore(target_path)
+    assert target.restore(backup_path, safety_path) == 1
+
+    assert snapshot(target_path) == expected
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        restored_source = connection.execute(
+            "SELECT source_sha256, source_bytes_base64 FROM document_sources WHERE document_id = ?",
+            (document["id"],),
+        ).fetchone()
+    assert restored_source[0] == hashlib.sha256(source_bytes).hexdigest()
+    assert base64.b64decode(restored_source[1]) == source_bytes
