@@ -387,19 +387,30 @@ class KnowledgeStore:
                 if "workspace_id" not in columns:
                     continue
                 if not has_workspace_registry:
-                    raise sqlite3.DatabaseError(
-                        "Backup contains workspace-scoped records without a workspace registry"
-                    )
-                invalid_workspace = connection.execute(
-                    f'''SELECT 1
-                        FROM "{table}" AS scoped
-                        LEFT JOIN workspaces AS workspace
-                          ON workspace.id = scoped.workspace_id
-                        WHERE scoped.workspace_id IS NULL
-                           OR TRIM(scoped.workspace_id) = ''
-                           OR workspace.id IS NULL
-                        LIMIT 1'''
-                ).fetchone()
+                    # Historical single-user stores can have workspace_id columns
+                    # without the collaborative workspace registry. Accept only
+                    # the canonical local-owner scope; arbitrary, blank, or NULL
+                    # values remain untrusted and must fail closed.
+                    invalid_workspace = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}"
+                            WHERE workspace_id IS NULL
+                               OR TRIM(workspace_id) = ''
+                               OR workspace_id != ?
+                            LIMIT 1''',
+                        (OWNER_WORKSPACE_ID,),
+                    ).fetchone()
+                else:
+                    invalid_workspace = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}" AS scoped
+                            LEFT JOIN workspaces AS workspace
+                              ON workspace.id = scoped.workspace_id
+                            WHERE scoped.workspace_id IS NULL
+                               OR TRIM(scoped.workspace_id) = ''
+                               OR workspace.id IS NULL
+                            LIMIT 1'''
+                    ).fetchone()
                 if invalid_workspace is not None:
                     raise sqlite3.DatabaseError(
                         f"Backup contains records referencing an unknown workspace in {table}"
