@@ -8,7 +8,6 @@ from humanity_os.agent_runtime import AGENT_PROFILES, AgentRuntime
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
-
 PRIVILEGED_TOOL_NAMES = (
     "workspace.invite",
     "workspace.membership.grant",
