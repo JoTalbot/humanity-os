@@ -1,3 +1,4 @@
+import os
 import sqlite3
 
 import pytest
@@ -59,3 +60,18 @@ def test_backup_rejects_foreign_key_corruption_and_removes_partial_file(tmp_path
         KnowledgeStore(source_path).backup(backup_path)
 
     assert not backup_path.exists()
+
+
+def test_restore_rejects_hard_link_alias_of_active_database(tmp_path):
+    target_path = tmp_path / "active.sqlite3"
+    source_alias = tmp_path / "backup-alias.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    target = KnowledgeStore(target_path)
+    os.link(target_path, source_alias)
+
+    with pytest.raises(ValueError, match="Restore source must differ"):
+        target.restore(source_alias, safety_path)
+
+    assert not safety_path.exists()
+    assert target.list() == []
