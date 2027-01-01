@@ -181,7 +181,9 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
                FROM document_sources WHERE document_id = ?""",
             (document["id"],),
         ).fetchone()
-        assert source["source_sha256"] == hashlib.sha256(original_source_bytes).hexdigest()
+        assert source["source_sha256"] == hashlib.sha256(
+            original_source_bytes
+        ).hexdigest()
         assert base64.b64decode(source["source_bytes_base64"]) == original_source_bytes
         assert source["workspace_id"] == OWNER_WORKSPACE_ID
         assert connection.execute(
