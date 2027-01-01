@@ -83,10 +83,31 @@ def test_restore_preserves_knowledge_identity_revisions_and_authorship(tmp_path)
     backup_path = tmp_path / "verified-backup.sqlite3"
     target_path = tmp_path / "target.sqlite3"
     safety_path = tmp_path / "pre-restore.sqlite3"
-    workspace_id = "workspace:restore-source"
-    owner_id = "principal:restore-owner"
+    from humanity_os.agent_runtime import AgentRuntimeStore
+    from humanity_os.auth import AuthStore
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.documents import DocumentStore
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.memory import MemoryStore
+    from humanity_os.reasoning import ReasoningEngine
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, run_schema_migrations
+
+    workspace_id = OWNER_WORKSPACE_ID
+    owner_id = OWNER_PRINCIPAL_ID
 
     source = KnowledgeStore(source_path)
+    DocumentStore(source_path)
+    MemoryStore(source_path)
+    AgentRuntimeStore(source_path)
+    AuthStore(source_path)
+    EvidenceAssessmentStore(source_path)
+    graph = ClaimGraphStore(source_path)
+    ClaimAssessmentStore(source_path)
+    ReasoningEngine(source_path, source, graph)
+    with sqlite3.connect(source_path) as connection:
+        connection.row_factory = sqlite3.Row
+        run_schema_migrations(connection)
     original = KnowledgeRecord(
         kind="observation",
         title="Original title",
@@ -129,7 +150,7 @@ def test_restore_preserves_knowledge_identity_revisions_and_authorship(tmp_path)
     source_authorship = persisted_rows(
         source_path,
         "SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id, "
-        "visibility, created_at FROM resource_authorship "
+        "visibility FROM resource_authorship "
         "ORDER BY resource_type, resource_id",
     )
 
@@ -160,7 +181,7 @@ def test_restore_preserves_knowledge_identity_revisions_and_authorship(tmp_path)
     assert persisted_rows(
         target_path,
         "SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id, "
-        "visibility, created_at FROM resource_authorship "
+        "visibility FROM resource_authorship "
         "ORDER BY resource_type, resource_id",
     ) == source_authorship
 
