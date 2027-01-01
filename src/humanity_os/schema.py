@@ -721,8 +721,6 @@ _MIGRATIONS = (
 )
 
 
-
-
 def _validate_applied_migration_postconditions(
     connection: sqlite3.Connection, applied_versions: set[int]
 ) -> None:
@@ -748,6 +746,7 @@ def _validate_applied_migration_postconditions(
                 f"Schema migration 3 postcondition failed: "
                 f"{table}.workspace_id is missing"
             )
+
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
