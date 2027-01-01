@@ -408,7 +408,7 @@ class KnowledgeStore:
                         )
 
                     try:
-                        source_locators = json.loads(source_row[2])
+                        source_locators = json.loads(source_row[3])
                     except (TypeError, json.JSONDecodeError) as exc:
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
