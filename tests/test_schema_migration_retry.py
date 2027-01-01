@@ -261,6 +261,8 @@ def test_malformed_migration_ledger_fails_before_running_pending_migrations(
             "SELECT name FROM sqlite_master "
             "WHERE type = 'table' AND name = 'migration_side_effect'"
         ).fetchone() is None
-        assert connection.execute(
-            "SELECT version, name, applied_at FROM schema_migrations"
-        ).fetchone() == (version, name, applied_at)
+        assert tuple(
+            connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations"
+            ).fetchone()
+        ) == (version, name, applied_at)
