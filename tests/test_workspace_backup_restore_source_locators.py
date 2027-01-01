@@ -18,6 +18,30 @@ from humanity_os.store import KnowledgeStore
         pytest.param("{", id="malformed-json"),
         pytest.param('{"kind":"docx_paragraph"}', id="json-object-not-list"),
         pytest.param('[{"kind":"page"}, "not-a-locator-object"]', id="list-with-invalid-entry"),
+        pytest.param(
+            '[{"kind":"pdf_page","start_offset":0,"end_offset":1,"page":2}]',
+            id="page-outside-source",
+        ),
+        pytest.param(
+            '[{"kind":"pdf_page","start_offset":0,"end_offset":999,"page":1}]',
+            id="offset-outside-extracted-text",
+        ),
+        pytest.param(
+            '[{"kind":"pdf_page","start_offset":0,"end_offset":1,"page":true}]',
+            id="boolean-page-number",
+        ),
+        pytest.param(
+            '[{"kind":"docx_paragraph","start_offset":0,"end_offset":1,"paragraph":0}]',
+            id="locator-kind-media-type-mismatch",
+        ),
+        pytest.param(
+            '[{"kind":"unknown","start_offset":0,"end_offset":1}]',
+            id="unknown-locator-kind",
+        ),
+        pytest.param(
+            '[{"kind":"pdf_page","start_offset":-1,"end_offset":1,"page":1}]',
+            id="negative-start-offset",
+        ),
     ],
 )
 def test_restore_rejects_invalid_document_source_locators_before_safety_backup(
