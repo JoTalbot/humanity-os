@@ -89,8 +89,8 @@ def test_workspace_query_index_migration_rolls_back_and_retries_atomically(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 9
-        assert schema_module.run_schema_migrations(connection) == 9
+        assert schema_module.run_schema_migrations(connection) == 10
+        assert schema_module.run_schema_migrations(connection) == 10
         assert _workspace_query_indexes(connection) == set(_INDEXES)
         applied = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 7"
@@ -231,8 +231,8 @@ def test_populated_workspace_backfill_migration_rolls_back_and_retries(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 9
-        assert schema_module.run_schema_migrations(connection) == 9
+        assert schema_module.run_schema_migrations(connection) == 10
+        assert schema_module.run_schema_migrations(connection) == 10
         connection.row_factory = None
         assert _domain_table_snapshot(connection) == domain_before
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
