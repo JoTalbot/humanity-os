@@ -722,32 +722,31 @@ _MIGRATIONS = (
 
 
 def _validate_applied_migration_postconditions(
-    connection: sqlite3.Connection, applied_versions: set[int]
+    connection: sqlite3.Connection, applied_migrations: dict[int, str]
 ) -> None:
     """Reject durable markers whose required schema effects are missing."""
-    if 3 not in applied_versions:
-        return
-    required_objects = [
+    if applied_migrations.get(3) == "domain_workspace_ownership":
+        required_objects = [
         ("index", f"idx_{table}_workspace_id")
         for table in _WORKSPACE_OWNERSHIP_TABLES
     ]
-    required_objects.extend(
-        (kind, f"{prefix}_{table}_{suffix}")
-        for table in _WORKSPACE_OWNERSHIP_TABLES
-        for kind, prefix, suffix in (
-            ("trigger", "validate", "workspace_insert"),
-            ("trigger", "validate", "workspace_update"),
-            ("trigger", "immutable", "workspace_id"),
+        required_objects.extend(
+            (kind, f"{prefix}_{table}_{suffix}")
+            for table in _WORKSPACE_OWNERSHIP_TABLES
+            for kind, prefix, suffix in (
+                ("trigger", "validate", "workspace_insert"),
+                ("trigger", "validate", "workspace_update"),
+                ("trigger", "immutable", "workspace_id"),
+            )
         )
-    )
-    required_objects.extend(
-        (
-            ("index", "idx_document_chunks_workspace_document"),
-            ("trigger", "workspaces_no_delete"),
-            ("trigger", "workspaces_id_immutable"),
+        required_objects.extend(
+            (
+                ("index", "idx_document_chunks_workspace_document"),
+                ("trigger", "workspaces_no_delete"),
+                ("trigger", "workspaces_id_immutable"),
+            )
         )
-    )
-    for table in _WORKSPACE_OWNERSHIP_TABLES:
+        for table in _WORKSPACE_OWNERSHIP_TABLES:
         exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
             (table,),
@@ -766,18 +765,18 @@ def _validate_applied_migration_postconditions(
                 f"Schema migration 3 postcondition failed: "
                 f"{table}.workspace_id is missing"
             )
-    for object_type, object_name in required_objects:
-        exists = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
-            (object_type, object_name),
-        ).fetchone()
-        if exists is None:
-            raise RuntimeError(
-                "Schema migration 3 postcondition failed: "
-                f"missing {object_type} {object_name}"
-            )
+        for object_type, object_name in required_objects:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
+                (object_type, object_name),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    "Schema migration 3 postcondition failed: "
+                    f"missing {object_type} {object_name}"
+                )
 
-    if 5 in applied_versions:
+    if applied_migrations.get(5) == "resource_authorship_registry":
         authorship_objects = (
             ("table", "resource_authorship"),
             ("index", "idx_resource_authorship_scope"),
@@ -809,7 +808,7 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     except sqlite3.DatabaseError as exc:
         raise RuntimeError("Malformed schema migration ledger") from exc
 
-    seen_versions: set[int] = set()
+    seen_versions: dict[int, str] = {}
     for row in rows:
         version, name, applied_at, version_type, name_type, timestamp_type = row
         if version_type != "integer":
@@ -817,7 +816,6 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
         version = int(version)
         if version in seen_versions:
             raise RuntimeError(f"Duplicate schema migration version {version}")
-        seen_versions.add(version)
         if version not in expected_names:
             raise RuntimeError(f"Unknown schema migration version {version}")
         if name_type != "text" or name != expected_names[version]:
@@ -826,6 +824,7 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
             raise RuntimeError(
                 f"Invalid schema migration timestamp for version {version}"
             )
+        seen_versions[version] = name
         try:
             parsed_timestamp = datetime.fromisoformat(applied_at)
             if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
