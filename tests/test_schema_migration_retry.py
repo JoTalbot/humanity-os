@@ -578,7 +578,7 @@ def test_applied_workspace_ownership_marker_requires_guard_artifacts(
         "record_id TEXT, record_a_id TEXT, record_b_id TEXT, "
         "knowledge_id TEXT, document_id TEXT, source_document_id TEXT, "
         "source_chunk_id TEXT, proposal_id TEXT, memory_id TEXT, run_id TEXT, "
-        "claim_id TEXT, source_claim_id TEXT, target_claim_id TEXT"
+        "claim_id TEXT, source_claim_id TEXT, target_claim_id TEXT, ordinal INTEGER"
     )
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
