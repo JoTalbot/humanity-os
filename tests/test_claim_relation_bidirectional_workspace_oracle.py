@@ -89,12 +89,20 @@ def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(t
     owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
     foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
 
+    missing_claim_id = "claim:does-not-exist-in-either-workspace"
+
     foreign_from_owner = client.get(
         "/v1/claim-relations",
         params={"claim_id": foreign_claim_ids[0]},
         headers=owner_headers,
     )
-    assert foreign_from_owner.status_code == 404
+    missing_from_owner = client.get(
+        "/v1/claim-relations",
+        params={"claim_id": missing_claim_id},
+        headers=owner_headers,
+    )
+    assert foreign_from_owner.status_code == missing_from_owner.status_code == 404
+    assert foreign_from_owner.content == missing_from_owner.content
     assert foreign_claim_ids[0] not in foreign_from_owner.text
     assert "foreign-only" not in foreign_from_owner.text
 
@@ -103,7 +111,13 @@ def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(t
         params={"claim_id": owner_claim_ids[0]},
         headers=foreign_headers,
     )
-    assert owner_from_foreign.status_code == 404
+    missing_from_foreign = client.get(
+        "/v1/claim-relations",
+        params={"claim_id": missing_claim_id},
+        headers=foreign_headers,
+    )
+    assert owner_from_foreign.status_code == missing_from_foreign.status_code == 404
+    assert owner_from_foreign.content == missing_from_foreign.content
     assert owner_claim_ids[0] not in owner_from_foreign.text
     assert "owner-only" not in owner_from_foreign.text
 
