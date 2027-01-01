@@ -727,6 +727,26 @@ def _validate_applied_migration_postconditions(
     """Reject durable markers whose required schema effects are missing."""
     if 3 not in applied_versions:
         return
+    required_objects = [
+        ("index", f"idx_{table}_workspace_id")
+        for table in _WORKSPACE_OWNERSHIP_TABLES
+    ]
+    required_objects.extend(
+        (kind, f"{prefix}_{table}_{suffix}")
+        for table in _WORKSPACE_OWNERSHIP_TABLES
+        for kind, prefix, suffix in (
+            ("trigger", "validate", "workspace_insert"),
+            ("trigger", "validate", "workspace_update"),
+            ("trigger", "immutable", "workspace_id"),
+        )
+    )
+    required_objects.extend(
+        (
+            ("index", "idx_document_chunks_workspace_document"),
+            ("trigger", "workspaces_no_delete"),
+            ("trigger", "workspaces_id_immutable"),
+        )
+    )
     for table in _WORKSPACE_OWNERSHIP_TABLES:
         exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
@@ -745,6 +765,16 @@ def _validate_applied_migration_postconditions(
             raise RuntimeError(
                 f"Schema migration 3 postcondition failed: "
                 f"{table}.workspace_id is missing"
+            )
+    for object_type, object_name in required_objects:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
+            (object_type, object_name),
+        ).fetchone()
+        if exists is None:
+            raise RuntimeError(
+                "Schema migration 3 postcondition failed: "
+                f"missing {object_type} {object_name}"
             )
 
 
