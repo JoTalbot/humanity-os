@@ -15,6 +15,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.models import (
     ClaimNode,
     ClaimRelation,
@@ -364,6 +365,44 @@ class KnowledgeStore:
             for row in connection.execute('SELECT payload FROM "knowledge"'):
                 KnowledgeRecord.model_validate_json(row[0])
                 record_count += 1
+
+            source_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'document_sources'"
+            ).fetchone()
+            if source_table is not None:
+                for source_row in connection.execute(
+                    """SELECT source_sha256, source_bytes_base64
+                       FROM document_sources"""
+                ):
+                    encoded_source = source_row[1]
+                    max_encoded_bytes = 4 * ((MAX_SOURCE_BYTES + 2) // 3)
+                    if (
+                        not isinstance(encoded_source, str)
+                        or len(encoded_source) > max_encoded_bytes
+                        or not isinstance(source_row[0], str)
+                    ):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an oversized or invalid document source encoding"
+                        )
+                    try:
+                        source_bytes = base64.b64decode(
+                            encoded_source, validate=True
+                        )
+                    except (ValueError, binascii.Error, TypeError) as exc:
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an invalid document source encoding"
+                        ) from exc
+                    if (
+                        not source_bytes
+                        or len(source_bytes) > MAX_SOURCE_BYTES
+                        or not hmac.compare_digest(
+                            hashlib.sha256(source_bytes).hexdigest(),
+                            source_row[0],
+                        )
+                    ):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an invalid document source payload"
+                        )
             validate_optional(
                 "knowledge_conflicts",
                 'SELECT payload FROM "knowledge_conflicts"',
