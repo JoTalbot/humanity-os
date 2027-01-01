@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import json
 import sqlite3
 
 from humanity_os.models import KnowledgeRecord
@@ -430,9 +431,13 @@ def test_verified_pre_workspace_backup_restores_then_retries_backfill(tmp_path):
     assert target.restore(backup_path, safety_path) == 1
     assert KnowledgeStore.verify_backup(safety_path) == 1
     with sqlite3.connect(safety_path) as connection:
-        assert connection.execute(
-            "SELECT title FROM knowledge"
-        ).fetchall() == [("Restore target sentinel",)]
+        safety_payloads = [
+            json.loads(row[0])
+            for row in connection.execute("SELECT payload FROM knowledge")
+        ]
+        assert [payload["title"] for payload in safety_payloads] == [
+            "Restore target sentinel"
+        ]
 
     with sqlite3.connect(target_path) as connection:
         assert _snapshot_without_workspace_id(connection) == legacy_snapshot
