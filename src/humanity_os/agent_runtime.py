@@ -394,6 +394,40 @@ class AgentRuntimeStore:
             visibility=visibility, created_at=occurred_at,
         )
 
+    def _require_run_initiator_membership(
+        self,
+        connection: sqlite3.Connection,
+        workspace_id: str,
+        principal_id: str | None,
+    ) -> None:
+        """Require human membership when workspace identity has been installed.
+
+        Preserve the pre-workspace legacy store contract, but never let a
+        service identity or stale membership bypass the tenant boundary once
+        identity records exist.
+        """
+        if principal_id is None:
+            return
+        identity_tables = {
+            "principals",
+            "workspaces",
+            "workspace_memberships",
+            "service_identities",
+            "principal_credentials",
+            "workspace_capability_grants",
+            "workspace_invitations",
+            "resource_authorship",
+        }
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if tables & identity_tables:
+            self.require_active_membership(
+                workspace_id, principal_id, connection=connection
+            )
+
     def start_run(
         self,
         agent_id: str,
@@ -406,6 +440,17 @@ class AgentRuntimeStore:
     ) -> str:
         if workspace_id is None:
             raise ValueError("Agent run workspace scope is required")
+        # Check before request-triggered lease recovery, which itself writes
+        # terminal run/event state. The write transaction below repeats the
+        # check to close revocation races before this run is persisted.
+        with self._connect() as authorization_connection:
+            # Validate the identity migration boundary before membership checks,
+            # so partial/damaged identity schemas fail closed with the primary
+            # migration-integrity error rather than a misleading missing-record error.
+            self._require_event_authorship_registry(authorization_connection)
+            self._require_run_initiator_membership(
+                authorization_connection, workspace_id, principal_id
+            )
         started = self._timestamp(now)
         self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
@@ -414,7 +459,11 @@ class AgentRuntimeStore:
         ).isoformat()
         run_id = str(uuid4())
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             self._require_event_authorship_registry(connection)
+            self._require_run_initiator_membership(
+                connection, workspace_id, principal_id
+            )
             connection.execute(
                 """INSERT INTO agent_runs(
                     id, agent_id, tool_name, status, started_at, input_digest,
