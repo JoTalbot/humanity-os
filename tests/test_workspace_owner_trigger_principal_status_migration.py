@@ -8,20 +8,30 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 @pytest.mark.parametrize(
-    ("statement", "target_id", "parameter"),
+    ("statement", "parameter"),
     (
-        ("DELETE FROM workspace_memberships WHERE id = ?", "membership:local-owner", "membership:local-owner"),
+        (
+            "DELETE FROM workspace_memberships WHERE id = ?",
+            "membership:local-owner",
+        ),
         (
             "UPDATE workspace_memberships SET role = 'admin' WHERE id = ?",
             "membership:local-owner",
-            "membership:local-owner",
         ),
-        ("UPDATE principals SET status = 'suspended' WHERE id = ?", OWNER_PRINCIPAL_ID, OWNER_PRINCIPAL_ID),
-        ("UPDATE workspace_memberships SET workspace_id = ? WHERE id = 'membership:local-owner'", "membership:local-owner", "workspace:other"),
+        (
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            OWNER_PRINCIPAL_ID,
+        ),
+        (
+            "UPDATE workspace_memberships SET workspace_id = ? "
+            "WHERE id = 'membership:local-owner'",
+            "workspace:other",
+        ),
     ),
 )
+
 def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
-    tmp_path, statement, target_id, parameter
+    tmp_path, statement, parameter
 ):
     database = tmp_path / "owner-trigger-principal-status.sqlite3"
     create_app(str(database))
