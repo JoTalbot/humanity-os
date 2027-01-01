@@ -721,6 +721,53 @@ _MIGRATIONS = (
 )
 
 
+def _validate_trigger_postcondition(
+    connection: sqlite3.Connection, migration_version: int, trigger_name: str
+) -> None:
+    """Reject same-name triggers whose SQL no longer enforces the migration guard."""
+    row = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+        (trigger_name,),
+    ).fetchone()
+    sql = " ".join((row["sql"] or "").lower().split()) if row else ""
+    if trigger_name.startswith("validate_memory_items_source_chunk_"):
+        required = (
+            "before ", " on memory_items ", "document_chunks",
+            "new.source_chunk_id", "new.workspace_id", "raise(abort",
+        )
+    elif trigger_name.startswith("validate_"):
+        required = ("before ", "new.workspace_id", "raise(abort")
+    elif trigger_name.startswith("immutable_"):
+        required = (
+            "before update", "new.workspace_id", "old.workspace_id", "raise(abort",
+        )
+    elif trigger_name == "workspaces_no_delete":
+        required = ("before delete on workspaces", "raise(abort")
+    elif trigger_name == "workspaces_id_immutable":
+        required = (
+            "before update of id on workspaces", "new.id", "old.id", "raise(abort",
+        )
+    elif trigger_name.startswith("resource_authorship_actor_valid_"):
+        required = (
+            "before ", "new.actor_kind", "new.actor_id", "principals",
+            "service_identities", "raise(abort",
+        )
+    elif trigger_name == "resource_authorship_identity_immutable":
+        required = (
+            "before update on resource_authorship", "new.resource_type",
+            "old.resource_type", "new.resource_id", "old.resource_id",
+            "new.workspace_id", "old.workspace_id", "new.actor_id",
+            "old.actor_id", "raise(abort",
+        )
+    else:
+        return
+    if not sql or any(fragment not in sql for fragment in required):
+        raise RuntimeError(
+            f"Schema migration {migration_version} postcondition failed: "
+            f"invalid trigger {trigger_name}"
+        )
+
+
 def _validate_applied_migration_postconditions(
     connection: sqlite3.Connection, applied_migrations: dict[int, str]
 ) -> None:
@@ -808,6 +855,8 @@ def _validate_applied_migration_postconditions(
                     "Schema migration 3 postcondition failed: "
                     f"missing {object_type} {object_name}"
                 )
+            if object_type == "trigger":
+                _validate_trigger_postcondition(connection, 3, object_name)
             if object_type == "index":
                 expected_columns = (
                     ("workspace_id", "document_id", "ordinal")
@@ -844,6 +893,8 @@ def _validate_applied_migration_postconditions(
                     "Schema migration 5 postcondition failed: "
                     f"missing {object_type} {object_name}"
                 )
+            if object_type == "trigger":
+                _validate_trigger_postcondition(connection, 5, object_name)
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
