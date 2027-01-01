@@ -217,6 +217,7 @@ def test_committed_migration_is_not_replayed_after_later_migration_fails(
             "SELECT applied_at FROM schema_migrations WHERE version = 1"
         ).fetchone()["applied_at"] == durable_first_applied_at
 
+
 @pytest.mark.parametrize(
     ("version", "name", "applied_at", "expected_error"),
     [
