@@ -762,23 +762,23 @@ def test_applied_workspace_ownership_marker_rejects_malformed_same_name_indexes(
     [
         (
             "validate_knowledge_revisions_record_id_insert_workspace",
-            "CREATE TRIGGER validate_knowledge_revisions_record_id_insert_workspace "
-            "BEFORE INSERT ON knowledge_revisions BEGIN SELECT 1; END",
+            ("CREATE TRIGGER validate_knowledge_revisions_record_id_insert_workspace "
+            "BEFORE INSERT ON knowledge_revisions BEGIN SELECT 1; END",)
         ),
         (
             "immutable_knowledge_workspace_id",
-            "CREATE TRIGGER immutable_knowledge_workspace_id "
-            "BEFORE UPDATE OF workspace_id ON knowledge BEGIN SELECT 1; END",
+            ("CREATE TRIGGER immutable_knowledge_workspace_id "
+            "BEFORE UPDATE OF workspace_id ON knowledge BEGIN SELECT 1; END",)
         ),
         (
             "workspaces_no_delete",
-            "CREATE TRIGGER workspaces_no_delete "
-            "BEFORE DELETE ON workspaces BEGIN SELECT 1; END",
+            ("CREATE TRIGGER workspaces_no_delete "
+            "BEFORE DELETE ON workspaces BEGIN SELECT 1; END",)
         ),
         (
             "resource_authorship_actor_valid_insert",
-            "CREATE TRIGGER resource_authorship_actor_valid_insert "
-            "BEFORE INSERT ON resource_authorship BEGIN SELECT 1; END",
+            ("CREATE TRIGGER resource_authorship_actor_valid_insert "
+            "BEFORE INSERT ON resource_authorship BEGIN SELECT 1; END",)
         ),
     ],
 )
