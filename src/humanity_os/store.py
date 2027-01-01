@@ -342,6 +342,8 @@ class KnowledgeStore:
             result = connection.execute("PRAGMA integrity_check").fetchone()[0]
             if result != "ok":
                 raise sqlite3.DatabaseError(f"Backup integrity check failed: {result}")
+            if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise sqlite3.DatabaseError("Backup foreign key check failed")
 
             def validate_optional(
                 table: str, select: str, model: type[BaseModel]
