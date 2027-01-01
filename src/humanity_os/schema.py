@@ -736,7 +736,15 @@ def _validate_trigger_postcondition(
             "new.source_chunk_id", "new.workspace_id", "raise(abort",
         )
     elif trigger_name.startswith("validate_"):
-        required = ("before ", "new.workspace_id", "raise(abort")
+        required = (
+            "before ",
+            "new.workspace_id",
+            "raise(abort",
+        )
+        if trigger_name.endswith("_workspace"):
+            required += ("parent_row.workspace_id = new.workspace_id",)
+        else:
+            required += ("workspaces where id = new.workspace_id",)
     elif trigger_name.startswith("immutable_"):
         required = (
             "before update", "new.workspace_id", "old.workspace_id", "raise(abort",
