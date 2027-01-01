@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def _count_rows(database, table):
@@ -148,7 +148,7 @@ def test_agent_runtime_store_rejects_missing_principal_for_history_reads(
         "knowledge.search",
         "2" * 64,
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=app.state.auth_store.owner_principal_id,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     protected_tables = ("agent_runs", "agent_events", "resource_authorship")
