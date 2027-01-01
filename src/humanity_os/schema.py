@@ -8,6 +8,28 @@ OWNER_PRINCIPAL_ID = "principal:local-owner"
 OWNER_WORKSPACE_ID = "workspace:local-owner"
 
 
+_WORKSPACE_OWNERSHIP_TABLES = (
+    "knowledge",
+    "knowledge_revisions",
+    "decisions",
+    "knowledge_conflicts",
+    "evidence_assessments",
+    "documents",
+    "document_chunks",
+    "document_sources",
+    "memory_proposals",
+    "memory_items",
+    "memory_events",
+    "agent_runs",
+    "agent_events",
+    "claims",
+    "claim_relations",
+    "claim_assessments",
+    "reasoning_runs",
+    "auth_audit_events",
+)
+
+
 def record_resource_authorship(
     connection: sqlite3.Connection,
     *,
@@ -197,26 +219,7 @@ def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None
 
 def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) -> bool | None:
     """Backfill every existing domain row into the owner's private workspace."""
-    tables = (
-        "knowledge",
-        "knowledge_revisions",
-        "decisions",
-        "knowledge_conflicts",
-        "evidence_assessments",
-        "documents",
-        "document_chunks",
-        "document_sources",
-        "memory_proposals",
-        "memory_items",
-        "memory_events",
-        "agent_runs",
-        "agent_events",
-        "claims",
-        "claim_relations",
-        "claim_assessments",
-        "reasoning_runs",
-        "auth_audit_events",
-    )
+    tables = _WORKSPACE_OWNERSHIP_TABLES
     existing_tables = {
         row["name"]
         for row in connection.execute(
@@ -718,6 +721,34 @@ _MIGRATIONS = (
 )
 
 
+
+
+def _validate_applied_migration_postconditions(
+    connection: sqlite3.Connection, applied_versions: set[int]
+) -> None:
+    """Reject durable markers whose required schema effects are missing."""
+    if 3 not in applied_versions:
+        return
+    for table in _WORKSPACE_OWNERSHIP_TABLES:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (table,),
+        ).fetchone()
+        if exists is None:
+            raise RuntimeError(
+                f"Schema migration 3 postcondition failed: missing table {table}"
+            )
+        columns = {
+            row["name"] for row in connection.execute(
+                f'PRAGMA table_info("{table}")'
+            )
+        }
+        if "workspace_id" not in columns:
+            raise RuntimeError(
+                f"Schema migration 3 postcondition failed: "
+                f"{table}.workspace_id is missing"
+            )
+
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
     expected_names = {version: name for version, name, _ in _MIGRATIONS}
@@ -758,6 +789,7 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
 
     # Gaps are intentionally permitted: migration 3 can be deferred until all
     # domain stores exist while independent later migrations are applied.
+    _validate_applied_migration_postconditions(connection, seen_versions)
 
 
 def run_schema_migrations(connection: sqlite3.Connection) -> int:
