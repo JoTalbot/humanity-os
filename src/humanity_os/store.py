@@ -474,7 +474,7 @@ class KnowledgeStore:
                                 or row < 0
                                 or not isinstance(cells, list)
                                 or source_row[4]
-                                != "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                != docx_media_type
                                 or any(
                                     not isinstance(cell, dict)
                                     or type(cell.get("cell")) is not int
