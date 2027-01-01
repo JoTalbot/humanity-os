@@ -3,6 +3,7 @@ import sqlite3
 
 import pytest
 
+from humanity_os.models import KnowledgeRecord
 from humanity_os.store import KnowledgeStore
 
 
