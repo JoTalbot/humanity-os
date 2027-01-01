@@ -481,6 +481,7 @@ def test_concurrent_http_owner_self_demotion_preserves_one_active_human_owner(
     tmp_path,
 ):
     """Concurrent owner API requests must not both remove the final owner."""
+    from fastapi.testclient import TestClient
     database = tmp_path / "concurrent-http-last-active-owner.sqlite3"
     app = create_app(str(database))
     _add_owner(database, "principal:second-http-owner", "membership:second-http-owner")
