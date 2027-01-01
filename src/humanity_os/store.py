@@ -371,15 +371,18 @@ class KnowledgeStore:
             ).fetchone()
             if source_table is not None:
                 for source_row in connection.execute(
-                    """SELECT source_sha256, source_bytes_base64, source_locators_json
-                       FROM document_sources"""
+                    """SELECT ds.document_id, ds.source_sha256, ds.source_bytes_base64,
+                              ds.source_locators_json, ds.media_type, ds.page_count,
+                              d.content
+                       FROM document_sources AS ds
+                       JOIN documents AS d ON d.id = ds.document_id"""
                 ):
-                    encoded_source = source_row[1]
+                    encoded_source = source_row[2]
                     max_encoded_bytes = 4 * ((MAX_SOURCE_BYTES + 2) // 3)
                     if (
                         not isinstance(encoded_source, str)
                         or len(encoded_source) > max_encoded_bytes
-                        or not isinstance(source_row[0], str)
+                        or not isinstance(source_row[1], str)
                     ):
                         raise sqlite3.DatabaseError(
                             "Backup contains an oversized or invalid document source encoding"
@@ -397,7 +400,7 @@ class KnowledgeStore:
                         or len(source_bytes) > MAX_SOURCE_BYTES
                         or not hmac.compare_digest(
                             hashlib.sha256(source_bytes).hexdigest(),
-                            source_row[0],
+                            source_row[1],
                         )
                     ):
                         raise sqlite3.DatabaseError(
@@ -410,12 +413,75 @@ class KnowledgeStore:
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
                         ) from exc
-                    if not isinstance(source_locators, list) or any(
-                        not isinstance(locator, dict) for locator in source_locators
+                    if not isinstance(source_locators, list) or not isinstance(
+                        source_row[6], str
                     ):
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
                         )
+                    content_length = len(source_row[6])
+                    for locator in source_locators:
+                        if (
+                            not isinstance(locator, dict)
+                            or type(locator.get("start_offset")) is not int
+                            or type(locator.get("end_offset")) is not int
+                            or locator["start_offset"] < 0
+                            or locator["end_offset"] < locator["start_offset"]
+                            or locator["end_offset"] > content_length
+                            or locator.get("kind")
+                            not in {"pdf_page", "docx_paragraph", "docx_table_row"}
+                        ):
+                            raise sqlite3.DatabaseError(
+                                "Backup contains invalid document source locators"
+                            )
+                        kind = locator["kind"]
+                        if kind == "pdf_page":
+                            page = locator.get("page")
+                            page_count = source_row[5]
+                            if (
+                                type(page) is not int
+                                or page < 1
+                                or type(page_count) is not int
+                                or page > page_count
+                                or source_row[4] != "application/pdf"
+                            ):
+                                raise sqlite3.DatabaseError(
+                                    "Backup contains invalid document source locators"
+                                )
+                        elif kind == "docx_paragraph":
+                            paragraph = locator.get("paragraph")
+                            if (
+                                type(paragraph) is not int
+                                or paragraph < 0
+                                or source_row[4]
+                                != "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                            ):
+                                raise sqlite3.DatabaseError(
+                                    "Backup contains invalid document source locators"
+                                )
+                        elif kind == "docx_table_row":
+                            table = locator.get("table")
+                            row = locator.get("row")
+                            cells = locator.get("cells")
+                            if (
+                                type(table) is not int
+                                or table < 0
+                                or type(row) is not int
+                                or row < 0
+                                or not isinstance(cells, list)
+                                or source_row[4]
+                                != "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                or any(
+                                    not isinstance(cell, dict)
+                                    or type(cell.get("cell")) is not int
+                                    or cell["cell"] < 0
+                                    or not isinstance(cell.get("text"), str)
+                                    for cell in cells
+                                )
+                            ):
+                                raise sqlite3.DatabaseError(
+                                    "Backup contains invalid document source locators"
+                                )
             validate_optional(
                 "knowledge_conflicts",
                 'SELECT payload FROM "knowledge_conflicts"',
