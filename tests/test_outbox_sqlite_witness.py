@@ -658,7 +658,10 @@ def test_malformed_replay_record_fails_closed_and_rolls_back_transaction(
             )
 
         assert not witness._connection.in_transaction
-        assert witness.read("op-1") == next_value
+        with pytest.raises(
+            WitnessIntegrityError, match="witness_request_tuple_malformed"
+        ):
+            witness.read("op-1")
 
 
 def test_live_read_rejects_corrupted_state_tuple_as_integrity_error(
