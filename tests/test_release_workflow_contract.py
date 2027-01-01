@@ -44,6 +44,19 @@ def test_publish_job_isolated_behind_validation_and_has_minimal_permissions() ->
     assert isinstance(validate, dict), "release workflow must declare validation"
     assert isinstance(publish, dict), "release workflow must declare publication"
     assert publish.get("needs") == "validate", "publication must wait for validation"
+    assert not publish.get("if"), (
+        "publication must use GitHub's default success() dependency gate; an explicit "
+        "condition such as always() could publish after validation fails or is skipped"
+    )
+    assert publish.get("continue-on-error") != "true", (
+        "publication failures must remain visible to the release workflow"
+    )
+    assert not validate.get("if"), (
+        "release validation must not be conditionally skipped"
+    )
+    assert validate.get("continue-on-error") != "true", (
+        "release validation failures must fail the workflow"
+    )
 
     validate_permissions = validate.get("permissions", {})
     assert validate_permissions.get("contents") == "read"
