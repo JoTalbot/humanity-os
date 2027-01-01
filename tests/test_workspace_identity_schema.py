@@ -68,7 +68,6 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
         (2, "principal_scoped_credentials"),
         (4, "workspace_capability_grants"),
         (6, "workspace_enrollment"),
-        (7, "workspace_query_indexes"),
         (8, "active_human_owner_guard"),
     ]
 
@@ -79,7 +78,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
     with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM schema_migrations"
-        ).fetchone()[0] == 6
+        ).fetchone()[0] == 5
 
 
 def test_migration_preserves_owner_credential_and_revokes_unbound_legacy_sessions(tmp_path):

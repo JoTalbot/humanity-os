@@ -71,8 +71,17 @@ jobs:
             exit 1
           fi
           python ops/release/validate_version.py "$RELEASE_TAG"
-          if GH_TOKEN="${{ github.token }}" gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          set +e
+          release_lookup="$(GH_TOKEN="${{ github.token }}" gh api --include "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" 2>&1)"
+          release_lookup_status=$?
+          set -e
+          if [ "$release_lookup_status" -eq 0 ]; then
             echo "Release blocked: $RELEASE_TAG already has a published GitHub Release."
+            exit 1
+          fi
+          if ! printf '%s\n' "$release_lookup" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
+            echo "Release blocked: unable to verify whether $RELEASE_TAG already has a published GitHub Release."
+            printf '%s\n' "$release_lookup"
             exit 1
           fi
           if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then
@@ -136,29 +145,7 @@ jobs:
           "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
           "$VENV_DIR/bin/humanity-os" --help
           "$VENV_DIR/bin/humanity-os-ocr-eval" --help
-          "$VENV_DIR/bin/python" - <<'PY'
-          from pathlib import Path
-          from tempfile import TemporaryDirectory
-
-          from fastapi.testclient import TestClient
-          from humanity_os.app import create_app
-
-          package = Path(__import__("humanity_os").__file__).parent
-          for asset in ("index.html", "app.js", "styles.css"):
-              assert (package / "static" / asset).is_file(), asset
-
-          with TemporaryDirectory() as directory:
-              app = create_app(str(Path(directory) / "release-smoke.sqlite3"))
-              with TestClient(app, client=("127.0.0.1", 50000)) as client:
-                  page = client.get("/")
-                  assert page.status_code == 200, page.text
-                  assert "HUMANITY" in page.text
-                  for asset in ("app.js", "styles.css"):
-                      response = client.get(f"/static/{asset}")
-                      assert response.status_code == 200, asset
-
-          print("Clean-wheel release smoke tests passed.")
-          PY
+          "$VENV_DIR/bin/python" scripts/release_package_smoke.py
       - name: Install source distribution in a clean virtual environment and smoke-test packaged app
         env:
           DIST_DIR: dist
@@ -173,29 +160,7 @@ jobs:
           "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
           "$VENV_DIR/bin/humanity-os" --help
           "$VENV_DIR/bin/humanity-os-ocr-eval" --help
-          "$VENV_DIR/bin/python" - <<'PY'
-          from pathlib import Path
-          from tempfile import TemporaryDirectory
-
-          from fastapi.testclient import TestClient
-          from humanity_os.app import create_app
-
-          package = Path(__import__("humanity_os").__file__).parent
-          for asset in ("index.html", "app.js", "styles.css"):
-              assert (package / "static" / asset).is_file(), asset
-
-          with TemporaryDirectory() as directory:
-              app = create_app(str(Path(directory) / "release-sdist-smoke.sqlite3"))
-              with TestClient(app, client=("127.0.0.1", 50001)) as client:
-                  page = client.get("/")
-                  assert page.status_code == 200, page.text
-                  assert "HUMANITY" in page.text
-                  for asset in ("app.js", "styles.css"):
-                      response = client.get(f"/static/{asset}")
-                      assert response.status_code == 200, asset
-
-          print("Clean-sdist install, CLI entry points, application and UI asset smoke tests passed.")
-          PY
+          "$VENV_DIR/bin/python" scripts/release_package_smoke.py
       - name: Generate signed provenance for release distributions
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:

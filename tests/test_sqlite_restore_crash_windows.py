@@ -13,15 +13,15 @@ def test_restore_process_crash_windows_preserve_old_or_new_database_and_safety_c
         "after_sidecar_cleanup",
         "before_replace",
         "after_replace",
-        "after_initialise",
+        "after_staged_initialise",
         "result",
     }
-    for phase in ("after_checkpoint", "after_sidecar_cleanup", "before_replace"):
+    for phase in ("after_checkpoint", "after_sidecar_cleanup", "before_replace", "after_staged_initialise"):
         assert result[phase]["active_titles"] == ["old-generation"]
         assert result[phase]["expected_title"] == "old-generation"
         assert result[phase]["abandoned_stage_count"] == 1
         assert result[phase]["integrity_check"] == "ok"
-    for phase in ("after_replace", "after_initialise"):
+    for phase in ("after_replace",):
         assert result[phase]["active_titles"] == ["new-generation"]
         assert result[phase]["expected_title"] == "new-generation"
         assert result[phase]["abandoned_stage_count"] == 0

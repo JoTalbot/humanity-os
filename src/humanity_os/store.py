@@ -15,6 +15,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.models import (
     ClaimNode,
     ClaimRelation,
@@ -313,6 +314,8 @@ class KnowledgeStore:
                 result = target.execute("PRAGMA integrity_check").fetchone()[0]
                 if result != "ok":
                     raise sqlite3.DatabaseError(f"Backup integrity check failed: {result}")
+                if target.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                    raise sqlite3.DatabaseError("Backup foreign key check failed")
                 tables = {
                     row[0]
                     for row in target.execute(
@@ -342,6 +345,90 @@ class KnowledgeStore:
             result = connection.execute("PRAGMA integrity_check").fetchone()[0]
             if result != "ok":
                 raise sqlite3.DatabaseError(f"Backup integrity check failed: {result}")
+            if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise sqlite3.DatabaseError("Backup foreign key check failed")
+
+            # Workspace ownership is enforced by triggers rather than SQL foreign
+            # keys. A damaged/legacy backup can therefore contain a syntactically
+            # valid workspace_id that does not resolve to any workspace.
+            workspace_tables = (
+                "knowledge",
+                "knowledge_revisions",
+                "decisions",
+                "knowledge_conflicts",
+                "evidence_assessments",
+                "documents",
+                "document_chunks",
+                "document_sources",
+                "memory_proposals",
+                "memory_items",
+                "memory_events",
+                "agent_runs",
+                "agent_events",
+                "claims",
+                "claim_relations",
+                "claim_assessments",
+                "reasoning_runs",
+                "auth_audit_events",
+                "resource_authorship",
+            )
+            existing_tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            has_workspace_registry = "workspaces" in existing_tables
+            if has_workspace_registry:
+                # A registry row with a NULL/blank primary key can satisfy a
+                # LEFT JOIN for equally malformed domain references in SQLite
+                # schemas that do not enforce NOT NULL on TEXT PRIMARY KEY.
+                invalid_workspace = connection.execute(
+                    """SELECT 1 FROM workspaces
+                       WHERE id IS NULL OR TRIM(id) = ''
+                       LIMIT 1"""
+                ).fetchone()
+                if invalid_workspace is not None:
+                    raise sqlite3.DatabaseError(
+                        "Backup contains an invalid workspace registry entry"
+                    )
+            for table in workspace_tables:
+                if table not in existing_tables:
+                    continue
+                columns = {
+                    row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')
+                }
+                if "workspace_id" not in columns:
+                    continue
+                if not has_workspace_registry:
+                    # Historical single-user stores can have workspace_id columns
+                    # without the collaborative workspace registry. Accept only
+                    # the canonical local-owner scope; arbitrary, blank, or NULL
+                    # values remain untrusted and must fail closed.
+                    invalid_workspace = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}"
+                            WHERE workspace_id IS NULL
+                               OR TRIM(workspace_id) = ''
+                               OR workspace_id != ?
+                            LIMIT 1''',
+                        (OWNER_WORKSPACE_ID,),
+                    ).fetchone()
+                else:
+                    invalid_workspace = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}" AS scoped
+                            LEFT JOIN workspaces AS workspace
+                              ON workspace.id = scoped.workspace_id
+                            WHERE scoped.workspace_id IS NULL
+                               OR TRIM(scoped.workspace_id) = ''
+                               OR workspace.id IS NULL
+                            LIMIT 1'''
+                    ).fetchone()
+                if invalid_workspace is not None:
+                    raise sqlite3.DatabaseError(
+                        f"Backup contains records referencing an unknown workspace in {table}"
+                    )
 
             def validate_optional(
                 table: str, select: str, model: type[BaseModel]
@@ -360,6 +447,129 @@ class KnowledgeStore:
             for row in connection.execute('SELECT payload FROM "knowledge"'):
                 KnowledgeRecord.model_validate_json(row[0])
                 record_count += 1
+
+            source_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'document_sources'"
+            ).fetchone()
+            if source_table is not None:
+                for source_row in connection.execute(
+                    """SELECT ds.document_id, ds.source_sha256, ds.source_bytes_base64,
+                              ds.source_locators_json, ds.media_type, ds.page_count,
+                              d.content
+                       FROM document_sources AS ds
+                       LEFT JOIN documents AS d ON d.id = ds.document_id"""
+                ):
+                    encoded_source = source_row[2]
+                    max_encoded_bytes = 4 * ((MAX_SOURCE_BYTES + 2) // 3)
+                    if (
+                        not isinstance(encoded_source, str)
+                        or len(encoded_source) > max_encoded_bytes
+                        or not isinstance(source_row[1], str)
+                    ):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an oversized or invalid document source encoding"
+                        )
+                    try:
+                        source_bytes = base64.b64decode(
+                            encoded_source, validate=True
+                        )
+                    except (ValueError, binascii.Error, TypeError) as exc:
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an invalid document source encoding"
+                        ) from exc
+                    if (
+                        not source_bytes
+                        or len(source_bytes) > MAX_SOURCE_BYTES
+                        or not hmac.compare_digest(
+                            hashlib.sha256(source_bytes).hexdigest(),
+                            source_row[1],
+                        )
+                    ):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an invalid document source payload"
+                        )
+
+                    try:
+                        source_locators = json.loads(source_row[3])
+                    except (TypeError, json.JSONDecodeError) as exc:
+                        raise sqlite3.DatabaseError(
+                            "Backup contains invalid document source locators"
+                        ) from exc
+                    if not isinstance(source_row[6], str):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains a document source without a matching document"
+                        )
+                    if not isinstance(source_locators, list):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains invalid document source locators"
+                        )
+                    content_length = len(source_row[6])
+                    docx_media_type = (
+                        "application/vnd.openxmlformats-officedocument."
+                        "wordprocessingml.document"
+                    )
+                    for locator in source_locators:
+                        if (
+                            not isinstance(locator, dict)
+                            or type(locator.get("start_offset")) is not int
+                            or type(locator.get("end_offset")) is not int
+                            or locator["start_offset"] < 0
+                            or locator["end_offset"] < locator["start_offset"]
+                            or locator["end_offset"] > content_length
+                            or locator.get("kind")
+                            not in {"pdf_page", "docx_paragraph", "docx_table_row"}
+                        ):
+                            raise sqlite3.DatabaseError(
+                                "Backup contains invalid document source locators"
+                            )
+                        kind = locator["kind"]
+                        if kind == "pdf_page":
+                            page = locator.get("page")
+                            page_count = source_row[5]
+                            if (
+                                type(page) is not int
+                                or page < 1
+                                or type(page_count) is not int
+                                or page > page_count
+                                or source_row[4] != "application/pdf"
+                            ):
+                                raise sqlite3.DatabaseError(
+                                    "Backup contains invalid document source locators"
+                                )
+                        elif kind == "docx_paragraph":
+                            paragraph = locator.get("paragraph")
+                            if (
+                                type(paragraph) is not int
+                                or paragraph < 0
+                                or source_row[4]
+                                != docx_media_type
+                            ):
+                                raise sqlite3.DatabaseError(
+                                    "Backup contains invalid document source locators"
+                                )
+                        elif kind == "docx_table_row":
+                            table = locator.get("table")
+                            row = locator.get("row")
+                            cells = locator.get("cells")
+                            if (
+                                type(table) is not int
+                                or table < 0
+                                or type(row) is not int
+                                or row < 0
+                                or not isinstance(cells, list)
+                                or source_row[4]
+                                != docx_media_type
+                                or any(
+                                    not isinstance(cell, dict)
+                                    or type(cell.get("cell")) is not int
+                                    or cell["cell"] < 0
+                                    or not isinstance(cell.get("text"), str)
+                                    for cell in cells
+                                )
+                            ):
+                                raise sqlite3.DatabaseError(
+                                    "Backup contains invalid document source locators"
+                                )
             validate_optional(
                 "knowledge_conflicts",
                 'SELECT payload FROM "knowledge_conflicts"',
@@ -413,12 +623,18 @@ class KnowledgeStore:
         safety = Path(safety_backup_path).expanduser()
         if source.is_symlink() or not source.is_file():
             raise ValueError("Restore source must be a regular file, not a symlink")
-        protected_paths = {
-            database.resolve(),
-            Path(str(database) + "-wal").resolve(),
-            Path(str(database) + "-shm").resolve(),
-            Path(str(database) + "-journal").resolve(),
-        }
+        protected_files = (
+            database,
+            Path(str(database) + "-wal"),
+            Path(str(database) + "-shm"),
+            Path(str(database) + "-journal"),
+        )
+        if any(
+            protected_file.exists() and os.path.samefile(source, protected_file)
+            for protected_file in protected_files
+        ):
+            raise ValueError("Restore source must differ from the active database and SQLite sidecars")
+        protected_paths = {path.resolve() for path in protected_files}
         if source.resolve() in protected_paths:
             raise ValueError("Restore source must differ from the active database and SQLite sidecars")
         if safety.resolve() in protected_paths:
@@ -445,19 +661,26 @@ class KnowledgeStore:
             staged_count = self.verify_backup(temporary)
             if staged_count != record_count:
                 raise sqlite3.DatabaseError("Staged restore record count changed")
+
+            # Run the same startup/migration sequence against the staged copy.
+            # Any schema or dependent-store initialization failure must happen
+            # before the active database is replaced.
+            staged_store = KnowledgeStore(temporary)
+            from humanity_os.claim_graph import ClaimGraphStore
+            from humanity_os.reasoning import ReasoningEngine
+
+            graph = ClaimGraphStore(str(temporary))
+            from humanity_os.claim_assessments import ClaimAssessmentStore
+
+            ClaimAssessmentStore(str(temporary))
+            ReasoningEngine(str(temporary), staged_store, graph)
+            if self.verify_backup(temporary) != record_count:
+                raise sqlite3.DatabaseError("Initialized restore record count changed")
+
             self.checkpoint_database(database)
             for suffix in ("-wal", "-shm", "-journal"):
                 Path(str(database) + suffix).unlink(missing_ok=True)
             os.replace(temporary, database)
-            self._initialise()
-            from humanity_os.claim_graph import ClaimGraphStore
-            from humanity_os.reasoning import ReasoningEngine
-
-            graph = ClaimGraphStore(self.database_path)
-            from humanity_os.claim_assessments import ClaimAssessmentStore
-
-            ClaimAssessmentStore(self.database_path)
-            ReasoningEngine(self.database_path, self, graph)
             return record_count
         finally:
             temporary.unlink(missing_ok=True)
