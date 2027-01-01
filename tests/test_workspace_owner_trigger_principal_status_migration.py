@@ -113,3 +113,136 @@ def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
     assert owner == ("owner", "active")
     assert owner_principal_status == "active"
     assert active_human_owners == 1
+
+
+def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "active-human-owner-guard-retry.sqlite3"
+    create_app(str(database))
+
+    # Recreate the exact pending-v8 state, including the previous v7 guards.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TRIGGER workspace_memberships_keep_owner_on_delete")
+        connection.execute("DROP TRIGGER workspace_memberships_keep_owner_on_update")
+        connection.execute("DROP TRIGGER principals_keep_active_workspace_owner")
+        connection.execute(
+            """CREATE TRIGGER workspace_memberships_keep_owner_on_delete
+               BEFORE DELETE ON workspace_memberships
+               WHEN OLD.role = 'owner' AND OLD.status = 'active'
+                 AND NOT EXISTS (
+                   SELECT 1 FROM workspace_memberships
+                   WHERE workspace_id = OLD.workspace_id AND role = 'owner'
+                     AND status = 'active' AND id != OLD.id
+                 )
+               BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+        )
+        connection.execute(
+            """CREATE TRIGGER workspace_memberships_keep_owner_on_update
+               BEFORE UPDATE OF role, status, workspace_id ON workspace_memberships
+               WHEN OLD.role = 'owner' AND OLD.status = 'active'
+                 AND NOT EXISTS (
+                   SELECT 1 FROM workspace_memberships
+                   WHERE workspace_id = OLD.workspace_id AND role = 'owner'
+                     AND status = 'active' AND id != OLD.id
+                 )
+                 AND (NEW.role != 'owner' OR NEW.status != 'active'
+                      OR NEW.workspace_id != OLD.workspace_id)
+               BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+        )
+        connection.execute(
+            """CREATE TRIGGER principals_keep_active_workspace_owner
+               BEFORE UPDATE OF status ON principals
+               WHEN OLD.kind = 'human' AND OLD.status = 'active'
+                 AND NEW.status = 'suspended'
+                 AND EXISTS (
+                   SELECT 1 FROM workspace_memberships AS target
+                   WHERE target.principal_id = OLD.id
+                     AND target.role = 'owner' AND target.status = 'active'
+                 )
+               BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+        )
+        connection.execute("DELETE FROM schema_migrations WHERE version = 8")
+        domain_before = {
+            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            for (table,) in connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                     AND name != 'schema_migrations' ORDER BY name"""
+            )
+        }
+
+    original_migrations = schema_module._MIGRATIONS
+    original_migration = next(
+        migration for version, _, migration in original_migrations if version == 8
+    )
+
+    def interrupted_migration(connection):
+        original_migration(connection)
+        raise RuntimeError("injected interruption after owner guard replacement")
+
+    monkeypatch.setattr(
+        schema_module,
+        "_MIGRATIONS",
+        tuple(
+            (version, name, interrupted_migration if version == 8 else migration)
+            for version, name, migration in original_migrations
+        ),
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(RuntimeError, match="injected interruption"):
+            schema_module.run_schema_migrations(connection)
+
+    # Rollback must restore all v7 triggers and leave the migration unrecorded.
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 8"
+        ).fetchone() is None
+        trigger_names = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'trigger'"
+            )
+        }
+        assert {
+            "workspace_memberships_keep_owner_on_delete",
+            "workspace_memberships_keep_owner_on_update",
+            "principals_keep_active_workspace_owner",
+        }.issubset(trigger_names)
+        domain_after_failure = {
+            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            for (table,) in connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                     AND name != 'schema_migrations' ORDER BY name"""
+            )
+        }
+        assert domain_after_failure == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # A subsequent startup applies the same migration once and remains idempotent.
+    monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert schema_module.run_schema_migrations(connection) == 8
+        assert schema_module.run_schema_migrations(connection) == 8
+        applied = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 8"
+        ).fetchone()
+        assert applied["name"] == "active_human_owner_guard"
+        triggers = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'trigger'"
+            )
+        }
+        assert {
+            "workspace_memberships_keep_owner_on_delete",
+            "workspace_memberships_keep_owner_on_update",
+            "principals_keep_active_workspace_owner",
+        }.issubset(triggers)
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
