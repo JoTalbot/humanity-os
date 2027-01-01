@@ -1,4 +1,4 @@
-"""Direct AgentRuntime calls must reject service identities, even with owner membership."""
+""""Direct AgentRuntime calls must reject service identities, even with owner membership."""
 
 import sqlite3
 
@@ -11,6 +11,29 @@ from humanity_os.schema import OWNER_WORKSPACE_ID
 def _count_rows(database, table):
     with sqlite3.connect(database) as connection:
         return connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+def _insert_service_owner_membership(database):
+    service_principal_id = "principal:agent-service-authority"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'service', 'Agent Service', 'active',
+                         '2027-01-01T00:00:00+00:00')""",
+            (service_principal_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2027-01-01T00:00:00+00:00')""",
+            (
+                "membership:agent-service-authority",
+                OWNER_WORKSPACE_ID,
+                service_principal_id,
+            ),
+        )
+    return service_principal_id
 
 
 @pytest.mark.parametrize(
@@ -33,29 +56,7 @@ def test_agent_runtime_rejects_service_principal_with_forged_owner_membership(
 ):
     database = tmp_path / "service-principal-agent-authority.sqlite3"
     app = create_app(str(database))
-    service_principal_id = "principal:agent-service-authority"
-
-    # Simulate a stale or forged service membership with the strongest role.
-    # Agent invocation still requires a real human initiator, not merely an
-    # active membership row whose role happens to be owner.
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO principals(
-                   id, kind, display_name, status, created_at
-               ) VALUES (?, 'service', 'Agent Service', 'active',
-                         '2027-01-01T00:00:00+00:00')""",
-            (service_principal_id,),
-        )
-        connection.execute(
-            """INSERT INTO workspace_memberships(
-                   id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, ?, ?, 'owner', 'active', '2027-01-01T00:00:00+00:00')""",
-            (
-                "membership:agent-service-authority",
-                OWNER_WORKSPACE_ID,
-                service_principal_id,
-            ),
-        )
+    service_principal_id = _insert_service_owner_membership(database)
 
     protected_tables = (
         "agent_runs",
@@ -74,6 +75,35 @@ def test_agent_runtime_rejects_service_principal_with_forged_owner_membership(
             agent_id,
             tool_name,
             arguments,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=service_principal_id,
+        )
+
+    after = {
+        table: _count_rows(database, table) for table in protected_tables
+    }
+    assert after == before
+
+
+def test_agent_runtime_store_rejects_service_principal_before_creating_run(tmp_path):
+    database = tmp_path / "service-principal-agent-store.sqlite3"
+    app = create_app(str(database))
+    service_principal_id = _insert_service_owner_membership(database)
+
+    protected_tables = (
+        "agent_runs",
+        "agent_events",
+        "resource_authorship",
+    )
+    before = {
+        table: _count_rows(database, table) for table in protected_tables
+    }
+
+    with pytest.raises(PermissionError, match="active workspace membership"):
+        app.state.agent_runtime.store.start_run(
+            "researcher",
+            "knowledge.search",
+            "0" * 64,
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=service_principal_id,
         )
