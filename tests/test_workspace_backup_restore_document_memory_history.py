@@ -768,3 +768,43 @@ def test_backup_and_restore_reject_orphan_document_source_without_foreign_key(
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+def test_restore_rejects_active_database_symlink_before_safety_backup_or_staging(
+    tmp_path,
+):
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="The restore source is valid but the active database path is unsafe.",
+        )
+    )
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    source.backup(backup_path)
+
+    real_target_path = tmp_path / "real-target.sqlite3"
+    target = KnowledgeStore(real_target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="A symlinked active path must not be replaced.",
+    )
+    target.create(target_record)
+
+    active_link = tmp_path / "target.sqlite3"
+    active_link.symlink_to(real_target_path)
+    target.database_path = str(active_link)
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    with pytest.raises(ValueError, match="database symlink"):
+        target.restore(backup_path, safety_path)
+
+    assert active_link.is_symlink()
+    assert target.get(target_record.id) == target_record
+    assert KnowledgeStore.verify_backup(real_target_path) == 1
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(real_target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
