@@ -273,10 +273,7 @@ def test_human_owner_can_be_suspended_when_another_active_human_owner_exists(
             (OWNER_WORKSPACE_ID,),
         ).fetchall()
 
-    assert {row[0] for row in remaining} == {
-        "principal:second-human-owner",
-        "principal:third-human-owner",
-    }
+    assert [row[0] for row in remaining] == ["principal:second-human-owner"]
 
 
 @pytest.mark.parametrize(
@@ -658,7 +655,10 @@ def test_human_owner_membership_can_transfer_when_another_active_human_owner_exi
             (OWNER_WORKSPACE_ID,),
         ).fetchall()
 
-    assert [row[0] for row in remaining] == ["principal:second-human-owner"]
+    assert {row[0] for row in remaining} == {
+        "principal:second-human-owner",
+        "principal:third-human-owner",
+    }
 
 
 def test_human_owner_membership_identity_migration_upgrades_schema_v9(tmp_path):
