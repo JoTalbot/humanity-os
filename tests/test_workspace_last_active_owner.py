@@ -252,9 +252,7 @@ def test_human_owner_can_be_suspended_when_another_active_human_owner_exists(
 ):
     database = tmp_path / "alternate-human-owner-suspension.sqlite3"
     create_app(str(database))
-    _add_owner(
-        database, "principal:second-human-owner", "membership:second-human-owner"
-    )
+    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
 
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -478,6 +476,7 @@ def test_http_service_owner_cannot_mask_last_human_owner_membership(
     assert human_owner == ("owner", "active")
     assert service_owner == ("owner", "active")
     assert audit_events == (0,)
+
 
 def test_concurrent_http_owner_self_demotion_preserves_one_active_human_owner(
     tmp_path,
