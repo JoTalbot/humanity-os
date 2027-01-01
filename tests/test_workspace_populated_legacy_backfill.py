@@ -162,10 +162,13 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         # Interrupt migration 3 after its additive DDL has begun. SQLite must
         # roll back every column, index, and trigger created by this migration.
         denied_trigger = "immutable_auth_audit_events_workspace_id"
+        denied_trigger_attempted = False
 
         def interrupt_migration(action, argument1, argument2, database_name, trigger_name):
+            nonlocal denied_trigger_attempted
             del argument2, database_name, trigger_name
             if action == sqlite3.SQLITE_CREATE_TRIGGER and argument1 == denied_trigger:
+                denied_trigger_attempted = True
                 return sqlite3.SQLITE_DENY
             return sqlite3.SQLITE_OK
 
@@ -180,6 +183,9 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         finally:
             connection.set_authorizer(None)
 
+        assert denied_trigger_attempted, (
+            "migration did not reach the intended trigger-creation fault boundary"
+        )
         assert connection.execute(
             "SELECT 1 FROM schema_migrations WHERE version = 3"
         ).fetchone() is None
