@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 
-
 PRIVILEGED_TOOL_NAMES = (
     "workspace.invite",
     "workspace.membership.grant",
