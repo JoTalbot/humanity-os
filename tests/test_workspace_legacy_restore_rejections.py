@@ -230,3 +230,72 @@ def test_verify_backup_rejects_null_or_blank_workspace_reference_in_every_scoped
     with pytest.raises(sqlite3.DatabaseError, match="unknown workspace"):
         KnowledgeStore.verify_backup(backup_path)
 
+@pytest.mark.parametrize(
+    "table",
+    [
+        "knowledge",
+        "knowledge_revisions",
+        "decisions",
+        "knowledge_conflicts",
+        "evidence_assessments",
+        "documents",
+        "document_chunks",
+        "document_sources",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+        "agent_runs",
+        "agent_events",
+        "claims",
+        "claim_relations",
+        "claim_assessments",
+        "reasoning_runs",
+        "auth_audit_events",
+    ],
+)
+def test_verify_backup_rejects_dangling_workspace_reference_in_every_scoped_table(
+    tmp_path, table
+):
+    backup_path = tmp_path / f"dangling-{table}.sqlite3"
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Valid owner-scoped record",
+        content="A dangling workspace reference must fail backup verification.",
+    )
+
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+        connection.execute(
+            "INSERT INTO workspaces(id) VALUES ('workspace:local-owner')"
+        )
+        connection.execute(
+            """CREATE TABLE knowledge (
+                id TEXT PRIMARY KEY,
+                visibility TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                workspace_id TEXT
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
+               VALUES (?, 'private', '2027-01-01T00:00:00+00:00', ?, ?)""",
+            (record.id, record.model_dump_json(), "workspace:local-owner"),
+        )
+
+        if table != "knowledge":
+            # Isolate the workspace-reference gate from each optional table's
+            # full schema validation, just as the NULL/blank matrix does.
+            connection.execute(f'CREATE TABLE "{table}" (workspace_id TEXT)')
+            connection.execute(
+                f'INSERT INTO "{table}" (workspace_id) VALUES (?)',
+                ("workspace:missing",),
+            )
+        else:
+            connection.execute(
+                "UPDATE knowledge SET workspace_id = ?",
+                ("workspace:missing",),
+            )
+
+    with pytest.raises(sqlite3.DatabaseError, match="unknown workspace"):
+        KnowledgeStore.verify_backup(backup_path)
