@@ -163,6 +163,12 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
                BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
         )
         connection.execute("DELETE FROM schema_migrations WHERE version = 8")
+        trigger_sql_before = {
+            name: sql
+            for name, sql in connection.execute(
+                "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
+            )
+        }
         domain_before = {
             table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
             for (table,) in connection.execute(
@@ -211,6 +217,13 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
             "workspace_memberships_keep_owner_on_update",
             "principals_keep_active_workspace_owner",
         }.issubset(trigger_names)
+        trigger_sql_after_failure = {
+            name: sql
+            for name, sql in connection.execute(
+                "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
+            )
+        }
+        assert trigger_sql_after_failure == trigger_sql_before
         domain_after_failure = {
             table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
             for (table,) in connection.execute(
