@@ -614,7 +614,9 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> bo
             for row in connection.execute(f'PRAGMA table_info("{table_name}")')
         }
         if not table_columns:
-            continue
+            # A missing store is still an incomplete schema: defer the entire
+            # index migration instead of recording a partial set of indexes.
+            return False
         table_columns_by_name[table_name] = table_columns
         required_columns = {
             column.removesuffix(" DESC") for column in columns.split(", ")
@@ -746,7 +748,9 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
                 f"Invalid schema migration timestamp for version {version}"
             )
         try:
-            datetime.fromisoformat(applied_at)
+            parsed_timestamp = datetime.fromisoformat(applied_at)
+            if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
+                raise ValueError("schema migration timestamp must include a UTC offset")
         except ValueError as exc:
             raise RuntimeError(
                 f"Invalid schema migration timestamp for version {version}"

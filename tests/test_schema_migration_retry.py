@@ -225,6 +225,11 @@ def test_committed_migration_is_not_replayed_after_later_migration_fails(
         (99, "unknown_migration", "2027-01-01T00:00:00+00:00", "Unknown schema migration"),
         (1, "wrong_name", "2027-01-01T00:00:00+00:00", "name mismatch"),
         (1, "known_migration", "not-a-timestamp", "Invalid schema migration timestamp"),
+        (1, "known_migration", "2027-01-01", "Invalid schema migration timestamp"),
+        (1, "known_migration", "2027-01-01T00:00:00", "Invalid schema migration timestamp"),
+        (None, "known_migration", "2027-01-01T00:00:00+00:00", "Non-integer"),
+        (1, None, "2027-01-01T00:00:00+00:00", "name mismatch"),
+        (1, "known_migration", None, "Invalid schema migration timestamp"),
     ],
 )
 def test_malformed_migration_ledger_fails_before_running_pending_migrations(
@@ -267,3 +272,172 @@ def test_malformed_migration_ledger_fails_before_running_pending_migrations(
                 "SELECT version, name, applied_at FROM schema_migrations"
             ).fetchone()
         ) == (version, name, applied_at)
+
+
+def test_duplicate_migration_ledger_versions_fail_without_schema_side_effects(
+    tmp_path, monkeypatch
+):
+    """Duplicate version markers are ambiguous and must fail before migration."""
+    database = tmp_path / "duplicate-migration-ledger.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+        connection.execute("CREATE TABLE migration_side_effect (id INTEGER)")
+
+    monkeypatch.setattr(
+        schema, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+
+    duplicate_rows = [
+        (1, "known_migration", "2027-01-01T00:00:00+00:00"),
+        (1, "known_migration", "2027-01-02T00:00:00+00:00"),
+    ]
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        # Omit the primary key deliberately so the corrupted duplicate markers
+        # can be represented exactly as found in a damaged legacy ledger.
+        connection.execute(
+            "CREATE TABLE schema_migrations (version, name, applied_at)"
+        )
+        connection.executemany(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            duplicate_rows,
+        )
+
+        with pytest.raises(RuntimeError, match="Duplicate schema migration version 1"):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'migration_side_effect'"
+        ).fetchone() is None
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY rowid"
+            )
+        ] == duplicate_rows
+
+
+
+@pytest.mark.parametrize(
+    "missing_column",
+    ["version", "name", "applied_at"],
+)
+def test_malformed_migration_ledger_schema_fails_closed_without_repair(
+    tmp_path, monkeypatch, missing_column
+):
+    """A partial ledger schema must be rejected, not silently rebuilt or migrated."""
+    database = tmp_path / f"malformed-ledger-schema-{missing_column}.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+        connection.execute("CREATE TABLE migration_side_effect (id INTEGER)")
+
+    monkeypatch.setattr(
+        schema, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+    columns = [column for column in ("version", "name", "applied_at")
+               if column != missing_column]
+    column_sql = ", ".join(columns)
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            f"CREATE TABLE schema_migrations ({column_sql})"
+        )
+        original_schema = [
+            tuple(row)
+            for row in connection.execute("PRAGMA table_info(schema_migrations)")
+        ]
+        original_rows = connection.execute(
+            "SELECT * FROM schema_migrations"
+        ).fetchall()
+
+        with pytest.raises(RuntimeError, match="Malformed schema migration ledger"):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'migration_side_effect'"
+        ).fetchone() is None
+        assert [
+            tuple(row)
+            for row in connection.execute("PRAGMA table_info(schema_migrations)")
+        ] == original_schema
+        assert connection.execute("SELECT * FROM schema_migrations").fetchall() == original_rows
+
+
+def test_migration_ledger_allows_deferred_version_gaps_without_replaying_applied_rows(
+    tmp_path, monkeypatch
+):
+    """A deferred earlier migration must not invalidate later durable markers."""
+    database = tmp_path / "deferred-migration-ledger.sqlite3"
+    migration_calls = []
+
+    def first_migration(connection):
+        migration_calls.append(1)
+        connection.execute("CREATE TABLE first_migration_effect (id INTEGER)")
+
+    def already_applied_migration(connection):
+        migration_calls.append(2)
+
+    def later_applied_migration(connection):
+        migration_calls.append(3)
+
+    monkeypatch.setattr(
+        schema,
+        "_MIGRATIONS",
+        (
+            (1, "first_migration", first_migration),
+            (2, "already_applied_migration", already_applied_migration),
+            (3, "later_applied_migration", later_applied_migration),
+        ),
+    )
+    applied_at = "2027-01-01T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        # Version 1 is deliberately absent: deferred migrations are supported,
+        # so valid durable markers for later versions must remain authoritative.
+        connection.executemany(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            [
+                (3, "later_applied_migration", applied_at),
+                (2, "already_applied_migration", applied_at),
+            ],
+        )
+        # Persist the fixture before the migration runner opens its own
+        # BEGIN IMMEDIATE transaction, matching a previously-used database.
+        connection.commit()
+
+        assert schema.run_schema_migrations(connection) == 3
+        assert migration_calls == [1]
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
+            )
+        ] == [
+            (1, "first_migration", connection.execute(
+                "SELECT applied_at FROM schema_migrations WHERE version = 1"
+            ).fetchone()["applied_at"]),
+            (2, "already_applied_migration", applied_at),
+            (3, "later_applied_migration", applied_at),
+        ]
+        assert connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'first_migration_effect'"
+        ).fetchone() is not None
+
