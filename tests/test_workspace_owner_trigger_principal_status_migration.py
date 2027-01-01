@@ -80,7 +80,7 @@ def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 9
+        assert schema_module.run_schema_migrations(connection) == 10
         migration = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()
