@@ -789,16 +789,28 @@ def test_migration_postcondition_rejects_noop_trigger_with_expected_name(
     with sqlite3.connect(":memory:") as connection:
         connection.row_factory = sqlite3.Row
         connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
-        connection.execute("CREATE TABLE knowledge (id TEXT PRIMARY KEY, workspace_id TEXT)")
-        connection.execute("CREATE TABLE knowledge_revisions (id TEXT PRIMARY KEY, workspace_id TEXT)")
-        connection.execute("CREATE TABLE resource_authorship (resource_type TEXT, resource_id TEXT, workspace_id TEXT, actor_kind TEXT, actor_id TEXT, created_at TEXT)")
+        connection.execute(
+            "CREATE TABLE knowledge (id TEXT PRIMARY KEY, workspace_id TEXT)"
+        )
+        connection.execute(
+            "CREATE TABLE knowledge_revisions (id TEXT PRIMARY KEY, workspace_id TEXT)"
+        )
+        connection.execute(
+            """CREATE TABLE resource_authorship (
+                   resource_type TEXT, resource_id TEXT, workspace_id TEXT,
+                   actor_kind TEXT, actor_id TEXT, created_at TEXT
+               )"""
+        )
         connection.execute("CREATE TABLE principals (id TEXT PRIMARY KEY)")
         connection.execute("CREATE TABLE service_identities (id TEXT PRIMARY KEY)")
         connection.execute(trigger_sql)
         migration_version = 5 if trigger_name.startswith("resource_authorship") else 3
         with pytest.raises(
             RuntimeError,
-            match=rf"Schema migration {migration_version} postcondition failed: invalid trigger {trigger_name}",
+            match=(
+                rf"Schema migration {migration_version} postcondition failed: "
+                rf"invalid trigger {trigger_name}"
+            ),
         ):
             schema._validate_trigger_postcondition(
                 connection, migration_version, trigger_name
