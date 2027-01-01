@@ -377,7 +377,7 @@ class KnowledgeStore:
                 ):
                     try:
                         source_bytes = base64.b64decode(
-                            source_row["source_bytes_base64"], validate=True
+                            source_row[1], validate=True
                         )
                     except (ValueError, binascii.Error) as exc:
                         raise sqlite3.DatabaseError(
@@ -388,7 +388,7 @@ class KnowledgeStore:
                         or len(source_bytes) > MAX_SOURCE_BYTES
                         or not hmac.compare_digest(
                             hashlib.sha256(source_bytes).hexdigest(),
-                            source_row["source_sha256"],
+                            source_row[0],
                         )
                     ):
                         raise sqlite3.DatabaseError(
