@@ -12,10 +12,10 @@ import hmac
 import json
 import sqlite3
 from collections.abc import Callable
-from functools import wraps
-from threading import RLock
 from dataclasses import asdict, dataclass
+from functools import wraps
 from pathlib import Path
+from threading import RLock
 from typing import Self
 
 from research_prototypes.outbox_bound_evidence_finality import (
