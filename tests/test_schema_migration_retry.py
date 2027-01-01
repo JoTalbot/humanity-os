@@ -618,3 +618,65 @@ def test_applied_workspace_ownership_marker_requires_guard_artifacts(
         ):
             schema.run_schema_migrations(connection)
 
+@pytest.mark.parametrize(
+    ("object_type", "object_name"),
+    [
+        ("table", "resource_authorship"),
+        ("index", "idx_resource_authorship_scope"),
+        ("trigger", "resource_authorship_actor_valid_insert"),
+        ("trigger", "resource_authorship_actor_valid_update"),
+        ("trigger", "resource_authorship_identity_immutable"),
+    ],
+)
+def test_applied_resource_authorship_marker_requires_registry_artifacts(
+    tmp_path, monkeypatch, object_type, object_name
+):
+    """A v5 marker cannot hide a missing authorship registry or its guards."""
+    database = tmp_path / f"false-v5-marker-{object_name}.sqlite3"
+    migration_calls = []
+    monkeypatch.setattr(schema, "_RESOURCE_AUTHORSHIP_TABLES", ())
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE principals (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE service_identities (id TEXT PRIMARY KEY)")
+        assert schema._migration_005_resource_authorship(connection) is True
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO schema_migrations(version, name, applied_at)
+               VALUES (5, 'resource_authorship_registry', '2027-01-01T00:00:00+00:00')"""
+        )
+        connection.execute(
+            f'DROP {object_type.upper()} IF EXISTS "{object_name}"'
+        )
+        connection.commit()
+
+        def pending_migration(database_connection):
+            migration_calls.append("ran")
+
+        monkeypatch.setattr(
+            schema,
+            "_MIGRATIONS",
+            ((5, "resource_authorship_registry", pending_migration),),
+        )
+        with pytest.raises(
+            RuntimeError,
+            match=(
+                "Schema migration 5 postcondition failed: "
+                f"missing {object_type} {object_name}"
+            ),
+        ):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT version, name FROM schema_migrations"
+        ).fetchall() == [(5, "resource_authorship_registry")]
+
