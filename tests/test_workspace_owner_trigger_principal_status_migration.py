@@ -8,18 +8,20 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 @pytest.mark.parametrize(
-    ("statement", "target_id"),
+    ("statement", "target_id", "parameter"),
     (
-        ("DELETE FROM workspace_memberships WHERE id = ?", "membership:local-owner"),
+        ("DELETE FROM workspace_memberships WHERE id = ?", "membership:local-owner", "membership:local-owner"),
         (
             "UPDATE workspace_memberships SET role = 'admin' WHERE id = ?",
             "membership:local-owner",
+            "membership:local-owner",
         ),
-        ("UPDATE principals SET status = 'suspended' WHERE id = ?", OWNER_PRINCIPAL_ID),
+        ("UPDATE principals SET status = 'suspended' WHERE id = ?", OWNER_PRINCIPAL_ID, OWNER_PRINCIPAL_ID),
+        ("UPDATE workspace_memberships SET workspace_id = ? WHERE id = 'membership:local-owner'", "membership:local-owner", "workspace:other"),
     ),
 )
 def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
-    tmp_path, statement, target_id
+    tmp_path, statement, target_id, parameter
 ):
     database = tmp_path / "owner-trigger-principal-status.sqlite3"
     create_app(str(database))
@@ -34,6 +36,15 @@ def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
                    'principal:suspended-owner', 'human', 'Suspended owner',
                    'active', '2026-12-31T00:00:00+00:00'
                )"""
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:other', 'other-workspace', 'Other workspace',
+                   'shared', 'workspace', ?, '2026-12-31T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
         )
         connection.execute(
             """INSERT INTO workspace_memberships(
@@ -89,7 +100,7 @@ def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
     with pytest.raises(
         sqlite3.IntegrityError, match="workspace must retain an active owner"
     ), sqlite3.connect(database) as connection:
-        connection.execute(statement, (target_id,))
+        connection.execute(statement, (parameter,))
 
     with sqlite3.connect(database) as connection:
         owner = connection.execute(
