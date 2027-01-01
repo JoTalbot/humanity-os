@@ -579,19 +579,26 @@ class KnowledgeStore:
             staged_count = self.verify_backup(temporary)
             if staged_count != record_count:
                 raise sqlite3.DatabaseError("Staged restore record count changed")
+
+            # Run the same startup/migration sequence against the staged copy.
+            # Any schema or dependent-store initialization failure must happen
+            # before the active database is replaced.
+            staged_store = KnowledgeStore(temporary)
+            from humanity_os.claim_graph import ClaimGraphStore
+            from humanity_os.reasoning import ReasoningEngine
+
+            graph = ClaimGraphStore(str(temporary))
+            from humanity_os.claim_assessments import ClaimAssessmentStore
+
+            ClaimAssessmentStore(str(temporary))
+            ReasoningEngine(str(temporary), staged_store, graph)
+            if self.verify_backup(temporary) != record_count:
+                raise sqlite3.DatabaseError("Initialized restore record count changed")
+
             self.checkpoint_database(database)
             for suffix in ("-wal", "-shm", "-journal"):
                 Path(str(database) + suffix).unlink(missing_ok=True)
             os.replace(temporary, database)
-            self._initialise()
-            from humanity_os.claim_graph import ClaimGraphStore
-            from humanity_os.reasoning import ReasoningEngine
-
-            graph = ClaimGraphStore(self.database_path)
-            from humanity_os.claim_assessments import ClaimAssessmentStore
-
-            ClaimAssessmentStore(self.database_path)
-            ReasoningEngine(self.database_path, self, graph)
             return record_count
         finally:
             temporary.unlink(missing_ok=True)
