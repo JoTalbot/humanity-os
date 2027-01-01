@@ -375,7 +375,7 @@ class KnowledgeStore:
                               ds.source_locators_json, ds.media_type, ds.page_count,
                               d.content
                        FROM document_sources AS ds
-                       JOIN documents AS d ON d.id = ds.document_id"""
+                       LEFT JOIN documents AS d ON d.id = ds.document_id"""
                 ):
                     encoded_source = source_row[2]
                     max_encoded_bytes = 4 * ((MAX_SOURCE_BYTES + 2) // 3)
@@ -413,9 +413,11 @@ class KnowledgeStore:
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
                         ) from exc
-                    if not isinstance(source_locators, list) or not isinstance(
-                        source_row[6], str
-                    ):
+                    if not isinstance(source_row[6], str):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains a document source without a matching document"
+                        )
+                    if not isinstance(source_locators, list):
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
                         )
