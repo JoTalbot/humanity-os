@@ -100,7 +100,9 @@ def test_restore_rejects_unknown_workspace_reference_before_safety_backup(tmp_pa
     # Remove the update trigger to model a damaged/legacy backup that bypassed
     # the normal write path while keeping SQLite structurally valid.
     with sqlite3.connect(backup_path) as connection:
-        connection.execute("DROP TRIGGER IF EXISTS validate_knowledge_workspace_update")
+        connection.execute(
+            "DROP TRIGGER IF EXISTS validate_knowledge_workspace_update"
+        )
         connection.execute(
             "UPDATE knowledge SET workspace_id = 'workspace:missing'"
         )
