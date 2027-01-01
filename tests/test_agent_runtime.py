@@ -1813,3 +1813,122 @@ def test_agents_cannot_grant_membership_roles_or_approval_authority(
     assert response.status_code == 403
     assert app.state.agent_runtime.store.list_runs() == []
     assert app.state.agent_runtime.store.list_events() == []
+
+
+
+def test_revoked_member_history_is_limited_to_their_own_agent_records(tmp_path):
+    """Revocation hides other workspace history but preserves authored history."""
+    database = tmp_path / "agent-history-membership-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+    member_id = "principal:agent-history-member"
+    created_at = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'History Member', 'active', ?)""",
+            (member_id, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'viewer', 'active', ?)""",
+            ("membership:agent-history-member", OWNER_WORKSPACE_ID, member_id, created_at),
+        )
+
+    owner_run_id = store.start_run(
+        "researcher", "knowledge.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type IN ('agent_runs', 'agent_events')
+                 AND resource_id IN (
+                     SELECT id FROM agent_runs WHERE id = ?
+                     UNION
+                     SELECT id FROM agent_events WHERE run_id = ?
+                 )""",
+            (owner_run_id, owner_run_id),
+        )
+
+    # While membership is active, workspace-visible history is available.
+    assert any(
+        item["id"] == owner_run_id
+        for item in store.list_runs(workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id)
+    )
+    assert store.list_events(
+        owner_run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id
+    )
+
+    member_run_id = store.start_run(
+        "researcher", "knowledge.search", "b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'suspended'
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, member_id),
+        )
+
+    runs = store.list_runs(workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id)
+    assert [item["id"] for item in runs] == [member_run_id]
+    assert store.list_events(
+        owner_run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id
+    ) == []
+    own_events = store.list_events(
+        member_run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id
+    )
+    assert len(own_events) == 1
+    assert own_events[0]["run_id"] == member_run_id
+
+
+def test_active_non_member_cannot_read_workspace_visible_agent_history(tmp_path):
+    """An active human without membership sees no other member's workspace history."""
+    database = tmp_path / "agent-history-active-nonmember.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+    nonmember_id = "principal:agent-history-active-nonmember"
+    created_at = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Active Non-member', 'active', ?)""",
+            (nonmember_id, created_at),
+        )
+
+    owner_run_id = store.start_run(
+        "researcher", "knowledge.search", "c" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type IN ('agent_runs', 'agent_events')
+                 AND resource_id IN (
+                     SELECT id FROM agent_runs WHERE id = ?
+                     UNION
+                     SELECT id FROM agent_events WHERE run_id = ?
+                 )""",
+            (owner_run_id, owner_run_id),
+        )
+
+    # The owner retains access; an active principal with no membership does not.
+    assert any(
+        item["id"] == owner_run_id
+        for item in store.list_runs(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+        )
+    )
+    assert store.list_events(
+        owner_run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=nonmember_id
+    ) == []
+    assert store.list_events(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=nonmember_id
+    ) == []

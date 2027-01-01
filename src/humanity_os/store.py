@@ -348,6 +348,88 @@ class KnowledgeStore:
             if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
                 raise sqlite3.DatabaseError("Backup foreign key check failed")
 
+            # Workspace ownership is enforced by triggers rather than SQL foreign
+            # keys. A damaged/legacy backup can therefore contain a syntactically
+            # valid workspace_id that does not resolve to any workspace.
+            workspace_tables = (
+                "knowledge",
+                "knowledge_revisions",
+                "decisions",
+                "knowledge_conflicts",
+                "evidence_assessments",
+                "documents",
+                "document_chunks",
+                "document_sources",
+                "memory_proposals",
+                "memory_items",
+                "memory_events",
+                "agent_runs",
+                "agent_events",
+                "claims",
+                "claim_relations",
+                "claim_assessments",
+                "reasoning_runs",
+                "auth_audit_events",
+                "resource_authorship",
+            )
+            existing_tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            has_workspace_registry = "workspaces" in existing_tables
+            if has_workspace_registry:
+                # A registry row with a NULL/blank primary key can satisfy a
+                # LEFT JOIN for equally malformed domain references in SQLite
+                # schemas that do not enforce NOT NULL on TEXT PRIMARY KEY.
+                invalid_workspace = connection.execute(
+                    """SELECT 1 FROM workspaces
+                       WHERE id IS NULL OR TRIM(id) = ''
+                       LIMIT 1"""
+                ).fetchone()
+                if invalid_workspace is not None:
+                    raise sqlite3.DatabaseError(
+                        "Backup contains an invalid workspace registry entry"
+                    )
+            for table in workspace_tables:
+                if table not in existing_tables:
+                    continue
+                columns = {
+                    row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')
+                }
+                if "workspace_id" not in columns:
+                    continue
+                if not has_workspace_registry:
+                    # Historical single-user stores can have workspace_id columns
+                    # without the collaborative workspace registry. Accept only
+                    # the canonical local-owner scope; arbitrary, blank, or NULL
+                    # values remain untrusted and must fail closed.
+                    invalid_workspace = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}"
+                            WHERE workspace_id IS NULL
+                               OR TRIM(workspace_id) = ''
+                               OR workspace_id != ?
+                            LIMIT 1''',
+                        (OWNER_WORKSPACE_ID,),
+                    ).fetchone()
+                else:
+                    invalid_workspace = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}" AS scoped
+                            LEFT JOIN workspaces AS workspace
+                              ON workspace.id = scoped.workspace_id
+                            WHERE scoped.workspace_id IS NULL
+                               OR TRIM(scoped.workspace_id) = ''
+                               OR workspace.id IS NULL
+                            LIMIT 1'''
+                    ).fetchone()
+                if invalid_workspace is not None:
+                    raise sqlite3.DatabaseError(
+                        f"Backup contains records referencing an unknown workspace in {table}"
+                    )
+
             def validate_optional(
                 table: str, select: str, model: type[BaseModel]
             ) -> None:
@@ -375,7 +457,7 @@ class KnowledgeStore:
                               ds.source_locators_json, ds.media_type, ds.page_count,
                               d.content
                        FROM document_sources AS ds
-                       JOIN documents AS d ON d.id = ds.document_id"""
+                       LEFT JOIN documents AS d ON d.id = ds.document_id"""
                 ):
                     encoded_source = source_row[2]
                     max_encoded_bytes = 4 * ((MAX_SOURCE_BYTES + 2) // 3)
@@ -413,9 +495,11 @@ class KnowledgeStore:
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
                         ) from exc
-                    if not isinstance(source_locators, list) or not isinstance(
-                        source_row[6], str
-                    ):
+                    if not isinstance(source_row[6], str):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains a document source without a matching document"
+                        )
+                    if not isinstance(source_locators, list):
                         raise sqlite3.DatabaseError(
                             "Backup contains invalid document source locators"
                         )
@@ -577,19 +661,26 @@ class KnowledgeStore:
             staged_count = self.verify_backup(temporary)
             if staged_count != record_count:
                 raise sqlite3.DatabaseError("Staged restore record count changed")
+
+            # Run the same startup/migration sequence against the staged copy.
+            # Any schema or dependent-store initialization failure must happen
+            # before the active database is replaced.
+            staged_store = KnowledgeStore(temporary)
+            from humanity_os.claim_graph import ClaimGraphStore
+            from humanity_os.reasoning import ReasoningEngine
+
+            graph = ClaimGraphStore(str(temporary))
+            from humanity_os.claim_assessments import ClaimAssessmentStore
+
+            ClaimAssessmentStore(str(temporary))
+            ReasoningEngine(str(temporary), staged_store, graph)
+            if self.verify_backup(temporary) != record_count:
+                raise sqlite3.DatabaseError("Initialized restore record count changed")
+
             self.checkpoint_database(database)
             for suffix in ("-wal", "-shm", "-journal"):
                 Path(str(database) + suffix).unlink(missing_ok=True)
             os.replace(temporary, database)
-            self._initialise()
-            from humanity_os.claim_graph import ClaimGraphStore
-            from humanity_os.reasoning import ReasoningEngine
-
-            graph = ClaimGraphStore(self.database_path)
-            from humanity_os.claim_assessments import ClaimAssessmentStore
-
-            ClaimAssessmentStore(self.database_path)
-            ReasoningEngine(self.database_path, self, graph)
             return record_count
         finally:
             temporary.unlink(missing_ok=True)

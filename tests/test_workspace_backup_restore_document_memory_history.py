@@ -4,6 +4,8 @@ import base64
 import hashlib
 import sqlite3
 
+import pytest
+
 from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -500,5 +502,309 @@ def test_restore_rejects_foreign_key_corruption_before_safety_backup_or_staging(
     assert not safety_path.exists()
     assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
     with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+def test_restore_rejects_symlink_source_without_touching_active_database(tmp_path):
+    import pytest
+
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="A symlink must not be accepted as a restore source.",
+        )
+    )
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    source.backup(backup_path)
+    symlink_path = tmp_path / "restore-source-link.sqlite3"
+    symlink_path.symlink_to(backup_path)
+
+    target_path = tmp_path / "target.sqlite3"
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="Rejecting a symlink must preserve this database.",
+    )
+    target.create(target_record)
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    with pytest.raises(ValueError, match="regular file, not a symlink"):
+        target.restore(symlink_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_restore_rejects_symlink_safety_backup_without_touching_target(tmp_path):
+    import pytest
+
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="A safety-backup symlink must never be followed or replaced.",
+        )
+    )
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    source.backup(backup_path)
+
+    target_path = tmp_path / "target.sqlite3"
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="A rejected safety destination must preserve the active database.",
+    )
+    target.create(target_record)
+
+    protected_path = tmp_path / "protected-outside-file.txt"
+    protected_path.write_text("preserve this unrelated file", encoding="utf-8")
+    safety_link = tmp_path / "pre-restore.sqlite3"
+    safety_link.symlink_to(protected_path)
+
+    with pytest.raises(FileExistsError):
+        target.restore(backup_path, safety_link)
+
+    # Backup creation uses exclusive creation: it must reject the symlink
+    # rather than follow it and overwrite an unrelated destination.
+    assert safety_link.is_symlink()
+    assert safety_link.resolve() == protected_path
+    assert protected_path.read_text(encoding="utf-8") == "preserve this unrelated file"
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_restore_rejects_existing_safety_backup_without_overwriting_it(tmp_path):
+    import pytest
+
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="A pre-existing safety destination must never be overwritten.",
+        )
+    )
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    source.backup(backup_path)
+
+    target_path = tmp_path / "target.sqlite3"
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="A rejected safety destination must preserve the active database.",
+    )
+    target.create(target_record)
+
+    safety_path = tmp_path / "pre-restore.sqlite3"
+    protected_bytes = b"existing safety artifact must remain byte-for-byte unchanged"
+    safety_path.write_bytes(protected_bytes)
+
+    with pytest.raises(FileExistsError):
+        target.restore(backup_path, safety_path)
+
+    assert safety_path.read_bytes() == protected_bytes
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+@pytest.mark.parametrize(
+    "locators_json",
+    [
+        "{not-json",
+        "{}",
+        '[{"kind":"pdf_page","start_offset":0,"end_offset":999,"page":1}]',
+    ],
+)
+def test_restore_rejects_invalid_document_source_locators_before_safety_backup_or_staging(
+    tmp_path, locators_json
+):
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "invalid-locators-backup.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    app = create_app(str(source_path))
+    document = app.state.document_store.create(
+        "source-locators.txt",
+        "The backup must retain valid source locator provenance.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    source_bytes = b"verified-source-locator-payload"
+    with sqlite3.connect(source_path) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'restore-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+
+    app.state.knowledge_store.backup(backup_path)
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute(
+            "UPDATE document_sources SET source_locators_json = ? WHERE document_id = ?",
+            (locators_json, document["id"]),
+        )
+
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="Invalid source locators must not replace the active database.",
+    )
+    target.create(target_record)
+
+    with pytest.raises(sqlite3.DatabaseError, match="document source locators"):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_backup_and_restore_reject_orphan_document_source_without_foreign_key(
+    tmp_path,
+):
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "orphan-source-backup.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    app = create_app(str(source_path))
+    document = app.state.document_store.create(
+        "orphan-source.txt",
+        "A source row must never be silently skipped when its document is missing.",
+    )
+    source_bytes = b"orphan-source-payload"
+    with sqlite3.connect(source_path) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'restore-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+
+    app.state.knowledge_store.backup(backup_path)
+
+    # Simulate a damaged/legacy schema that omitted the FK constraint. A plain
+    # PRAGMA foreign_key_check cannot detect an orphan when no FK is declared.
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute("PRAGMA foreign_keys = OFF")
+        connection.execute(
+            "CREATE TABLE document_sources_unconstrained AS "
+            "SELECT * FROM document_sources"
+        )
+        connection.execute("DROP TABLE document_sources")
+        connection.execute(
+            "ALTER TABLE document_sources_unconstrained RENAME TO document_sources"
+        )
+        connection.execute(
+            "UPDATE document_sources SET document_id = ?",
+            ("missing-document-id",),
+        )
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    with pytest.raises(
+        sqlite3.DatabaseError, match="document source without a matching document"
+    ):
+        KnowledgeStore.verify_backup(backup_path)
+
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="An orphaned source row must not replace this database.",
+    )
+    target.create(target_record)
+
+    with pytest.raises(
+        sqlite3.DatabaseError, match="document source without a matching document"
+    ):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+def test_restore_rejects_active_database_symlink_before_safety_backup_or_staging(
+    tmp_path,
+):
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="The restore source is valid but the active database path is unsafe.",
+        )
+    )
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    source.backup(backup_path)
+
+    real_target_path = tmp_path / "real-target.sqlite3"
+    target = KnowledgeStore(real_target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="A symlinked active path must not be replaced.",
+    )
+    target.create(target_record)
+
+    active_link = tmp_path / "target.sqlite3"
+    active_link.symlink_to(real_target_path)
+    target.database_path = str(active_link)
+    safety_path = tmp_path / "pre-restore.sqlite3"
+
+    with pytest.raises(ValueError, match="database symlink"):
+        target.restore(backup_path, safety_path)
+
+    assert active_link.is_symlink()
+    assert target.get(target_record.id) == target_record
+    assert KnowledgeStore.verify_backup(real_target_path) == 1
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(real_target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
