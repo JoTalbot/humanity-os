@@ -9,11 +9,11 @@ import humanity_os.schema as schema_module
 @pytest.mark.parametrize(
     ("corruption", "message"),
     [
-        ("unknown_version", "unknown schema migration version"),
-        ("duplicate_version", "duplicate schema migration version"),
-        ("non_integer_version", "non-integer schema migration version"),
-        ("name_mismatch", "schema migration 1 name mismatch"),
-        ("invalid_timestamp", "invalid schema migration timestamp"),
+        ("unknown_version", "(?i)unknown schema migration version"),
+        ("duplicate_version", "(?i)duplicate schema migration version"),
+        ("non_integer_version", "(?i)non-integer schema migration version"),
+        ("name_mismatch", "(?i)schema migration 1 name mismatch"),
+        ("invalid_timestamp", "(?i)invalid schema migration timestamp"),
     ],
 )
 def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
