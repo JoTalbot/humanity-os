@@ -729,7 +729,9 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
         if name_type != "text" or name != expected_names[version]:
             raise RuntimeError(f"Schema migration {version} name mismatch")
         if timestamp_type != "text" or not applied_at:
-            raise RuntimeError(f"Invalid schema migration timestamp for version {version}")
+            raise RuntimeError(
+                f"Invalid schema migration timestamp for version {version}"
+            )
         try:
             datetime.fromisoformat(applied_at)
         except ValueError as exc:
