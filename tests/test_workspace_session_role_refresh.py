@@ -1,4 +1,4 @@
-""""Existing browser sessions must observe membership role changes immediately."""
+"""Existing browser sessions must observe membership role changes immediately."""
 
 import sqlite3
 
