@@ -79,18 +79,23 @@ def test_agent_runtime_authority_revocation_inside_write_transaction_blocks_prop
     runs = runtime.store.list_runs(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=race_principal_id
     )
-    assert len(runs) == 1
-    assert runs[0]["status"] == "failed"
-    assert runs[0]["error_code"] == "PermissionError"
-    events = runtime.store.list_events(
-        run_id=runs[0]["id"],
-        workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=race_principal_id,
-    )
-    assert [event["event_type"] for event in events] == [
-        "tool_invocation_started",
-        "tool_invocation_failed",
-    ]
+    if revocation_target == "principal":
+        # Suspended humans lose history access as well as write authority.
+        assert runs == []
+    else:
+        # Membership revocation alone does not erase an active human's own history.
+        assert len(runs) == 1
+        assert runs[0]["status"] == "failed"
+        assert runs[0]["error_code"] == "PermissionError"
+        events = runtime.store.list_events(
+            run_id=runs[0]["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=race_principal_id,
+        )
+        assert [event["event_type"] for event in events] == [
+            "tool_invocation_started",
+            "tool_invocation_failed",
+        ]
     with sqlite3.connect(database) as connection:
         membership_status = connection.execute(
             """
