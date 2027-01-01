@@ -319,3 +319,184 @@ def test_workspace_backfill_defers_without_partial_ddl_when_domain_catalog_is_in
             tuple(row)
             for row in connection.execute("SELECT id, payload FROM knowledge")
         ] == [("legacy-row", "unchanged")]
+
+
+
+def test_verified_pre_workspace_backup_restores_then_retries_backfill(tmp_path):
+    """A verified legacy snapshot remains recoverable across workspace backfill."""
+    from humanity_os.app import create_app
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "legacy-source.sqlite3"
+    app = create_app(str(database))
+    knowledge = app.state.knowledge_store
+    record = knowledge.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Legacy backup record",
+            content="The verified pre-migration snapshot must retain this content.",
+        )
+    )
+    updated = knowledge.update(
+        record.model_copy(update={"content": "Legacy revision after update."}),
+        change_reason="Preserve pre-migration revision history",
+    )
+    assert updated is not None
+
+    document = app.state.document_store.create(
+        "legacy-backup-source.txt",
+        "The original document source must survive backup, restore and migration.",
+    )
+    source_bytes = b"\\x00legacy-backup-source\\xff\\x10"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'legacy-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+    proposal = app.state.memory_store.create_proposal(
+        title="Legacy backup memory",
+        content="Preserve the pending and approved memory lifecycle.",
+        rationale="Restore must preserve append-only memory history.",
+    )
+    approved = app.state.memory_store.approve(proposal["id"])
+    assert approved is not None
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("DELETE FROM schema_migrations WHERE version = 3")
+        for name, table_name, sql in connection.execute(
+            "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index'"
+        ).fetchall():
+            if table_name in _DOMAIN_TABLES and sql and "workspace_id" in sql.lower():
+                quoted = '"' + name.replace('"', '""') + '"'
+                connection.execute(f"DROP INDEX IF EXISTS {quoted}")
+        for name, table_name, sql in connection.execute(
+            "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger'"
+        ).fetchall():
+            if table_name in _DOMAIN_TABLES and sql and "workspace_id" in sql.lower():
+                quoted = '"' + name.replace('"', '""') + '"'
+                connection.execute(f"DROP TRIGGER IF EXISTS {quoted}")
+        connection.execute("DROP TRIGGER IF EXISTS workspaces_no_delete")
+        connection.execute("DROP TRIGGER IF EXISTS workspaces_id_immutable")
+        for table in _DOMAIN_TABLES:
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            if "workspace_id" in columns:
+                connection.execute(f'ALTER TABLE "{table}" DROP COLUMN workspace_id')
+
+        legacy_snapshot = _snapshot_without_workspace_id(connection)
+        legacy_ledger = [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
+            )
+        ]
+        connection.commit()
+
+    # The pre-migration backup is verified while the database still has its
+    # historical schema and its deliberately deferred migration-3 marker.
+    backup_path = tmp_path / "verified-pre-migration.sqlite3"
+    KnowledgeStore(database).backup(backup_path)
+    assert KnowledgeStore.verify_backup(backup_path) == 1
+    with sqlite3.connect(backup_path) as connection:
+        assert _snapshot_without_workspace_id(connection) == legacy_snapshot
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
+            )
+        ] == legacy_ledger
+
+    # Restore into a separate target containing data that must be preserved in
+    # the pre-restore safety snapshot, then migrate the restored legacy database.
+    target_path = tmp_path / "restore-target.sqlite3"
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Restore target sentinel",
+        content="The safety backup must retain the replaced target.",
+    )
+    target.create(target_record)
+    safety_path = tmp_path / "pre-restore-safety.sqlite3"
+    assert target.restore(backup_path, safety_path) == 1
+    assert KnowledgeStore.verify_backup(safety_path) == 1
+    with sqlite3.connect(safety_path) as connection:
+        assert connection.execute(
+            "SELECT title FROM knowledge"
+        ).fetchall() == [("Restore target sentinel",)]
+
+    with sqlite3.connect(target_path) as connection:
+        assert _snapshot_without_workspace_id(connection) == legacy_snapshot
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
+            )
+        ] == legacy_ledger
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # Normal application startup initializes the stores and retries the deferred
+    # migration. It must preserve every legacy row and assign owner scope only.
+    create_app(str(target_path))
+    with sqlite3.connect(target_path) as connection:
+        connection.row_factory = sqlite3.Row
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 3"
+        ).fetchone() is not None
+        assert _snapshot_without_workspace_id(connection) == legacy_snapshot
+        for table in _DOMAIN_TABLES:
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            assert "workspace_id" in columns, table
+            assert connection.execute(
+                f'SELECT COUNT(*) FROM "{table}" WHERE workspace_id != ?',
+                (OWNER_WORKSPACE_ID,),
+            ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT id FROM knowledge WHERE id = ?", (target_record.id,)
+        ).fetchone() is None
+        assert connection.execute(
+            "SELECT id FROM documents WHERE id = ?", (document["id"],)
+        ).fetchone()[0] == document["id"]
+        restored_source = connection.execute(
+            """SELECT source_sha256, source_bytes_base64
+               FROM document_sources WHERE document_id = ?""",
+            (document["id"],),
+        ).fetchone()
+        assert restored_source["source_sha256"] == hashlib.sha256(
+            source_bytes
+        ).hexdigest()
+        assert base64.b64decode(restored_source["source_bytes_base64"]) == source_bytes
+        assert connection.execute(
+            "SELECT id FROM memory_proposals WHERE id = ?", (proposal["id"],)
+        ).fetchone()[0] == proposal["id"]
+        assert connection.execute(
+            "SELECT id FROM memory_items WHERE id = ?", (approved["id"],)
+        ).fetchone()[0] == approved["id"]
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # Migration of the restored target must not mutate the independently kept
+    # pre-migration backup or its historical migration ledger.
+    assert KnowledgeStore.verify_backup(backup_path) == 1
+    with sqlite3.connect(backup_path) as connection:
+        assert _snapshot_without_workspace_id(connection) == legacy_snapshot
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
+            )
+        ] == legacy_ledger
