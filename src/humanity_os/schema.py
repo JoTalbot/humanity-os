@@ -748,7 +748,9 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
                 f"Invalid schema migration timestamp for version {version}"
             )
         try:
-            datetime.fromisoformat(applied_at)
+            parsed_timestamp = datetime.fromisoformat(applied_at)
+            if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
+                raise ValueError("schema migration timestamp must include a UTC offset")
         except ValueError as exc:
             raise RuntimeError(
                 f"Invalid schema migration timestamp for version {version}"
