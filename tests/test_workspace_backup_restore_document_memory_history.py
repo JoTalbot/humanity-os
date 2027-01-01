@@ -398,3 +398,47 @@ def test_restore_keeps_active_database_when_safety_backup_creation_fails(
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_backup_verification_rejects_oversized_encoded_source_before_decoding(
+    tmp_path, monkeypatch
+):
+    import pytest
+
+    import humanity_os.store as store_module
+
+    source_path = tmp_path / "source.sqlite3"
+    backup_path = tmp_path / "oversized-source-backup.sqlite3"
+    app = create_app(str(source_path))
+    document = app.state.document_store.create(
+        "oversized-source.txt",
+        "The verifier must bound encoded input before allocating decoded bytes.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    source_bytes = b"payload larger than limit"
+    encoded_source = base64.b64encode(source_bytes).decode("ascii")
+    with sqlite3.connect(source_path) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/octet-stream', 'restore-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                encoded_source,
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+
+    app.state.knowledge_store.backup(backup_path)
+    monkeypatch.setattr(store_module, "MAX_SOURCE_BYTES", 2)
+
+    def decoding_must_not_start(*_args, **_kwargs):
+        raise AssertionError("oversized encoded source was decoded before rejection")
+
+    monkeypatch.setattr(store_module.base64, "b64decode", decoding_must_not_start)
+    with pytest.raises(sqlite3.DatabaseError, match="oversized"):
+        KnowledgeStore.verify_backup(backup_path)
