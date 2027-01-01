@@ -301,3 +301,37 @@ def test_verify_backup_rejects_dangling_workspace_reference_in_every_scoped_tabl
 
     with pytest.raises(sqlite3.DatabaseError, match="unknown workspace"):
         KnowledgeStore.verify_backup(backup_path)
+
+@pytest.mark.parametrize("workspace_id", [None, "", "   "], ids=["null", "empty", "whitespace"])
+def test_verify_backup_rejects_invalid_workspace_registry_identity(tmp_path, workspace_id):
+    backup_path = tmp_path / "invalid-workspace-registry.sqlite3"
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Valid workspace record",
+        content="A registry cannot legitimize a blank workspace identity.",
+    )
+
+    with sqlite3.connect(backup_path) as connection:
+        # SQLite permits NULL in a TEXT PRIMARY KEY on ordinary rowid tables.
+        # This models a damaged backup whose bad registry row would otherwise
+        # satisfy the LEFT JOIN used by workspace-scoped record validation.
+        connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+        connection.execute("INSERT INTO workspaces(id) VALUES (?)", (workspace_id,))
+        connection.execute(
+            """CREATE TABLE knowledge (
+                id TEXT PRIMARY KEY,
+                visibility TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                workspace_id TEXT
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
+               VALUES (?, 'private', '2027-01-01T00:00:00+00:00', ?, ?)""",
+            (record.id, record.model_dump_json(), workspace_id),
+        )
+
+    with pytest.raises(sqlite3.DatabaseError, match="invalid workspace registry"):
+        KnowledgeStore.verify_backup(backup_path)
+
