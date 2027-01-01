@@ -15,6 +15,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from humanity_os.document_parsers import MAX_SOURCE_BYTES
+
 from humanity_os.models import (
     ClaimNode,
     ClaimRelation,
@@ -364,6 +366,34 @@ class KnowledgeStore:
             for row in connection.execute('SELECT payload FROM "knowledge"'):
                 KnowledgeRecord.model_validate_json(row[0])
                 record_count += 1
+
+            source_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'document_sources'"
+            ).fetchone()
+            if source_table is not None:
+                for source_row in connection.execute(
+                    """SELECT source_sha256, source_bytes_base64
+                       FROM document_sources"""
+                ):
+                    try:
+                        source_bytes = base64.b64decode(
+                            source_row["source_bytes_base64"], validate=True
+                        )
+                    except (ValueError, binascii.Error) as exc:
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an invalid document source encoding"
+                        ) from exc
+                    if (
+                        not source_bytes
+                        or len(source_bytes) > MAX_SOURCE_BYTES
+                        or not hmac.compare_digest(
+                            hashlib.sha256(source_bytes).hexdigest(),
+                            source_row["source_sha256"],
+                        )
+                    ):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an invalid document source payload"
+                        )
             validate_optional(
                 "knowledge_conflicts",
                 'SELECT payload FROM "knowledge_conflicts"',
