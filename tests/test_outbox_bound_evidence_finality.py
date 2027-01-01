@@ -95,7 +95,7 @@ def test_cross_scope_and_wrong_key_fail_closed():
 def test_future_attempt_and_invalid_lookup_interval_rejected():
     records = chain()
     with pytest.raises(ValueError, match="future transmission"):
-        run(records, now_lower=120, now_upper=122)
+        run(records, now_lower=98, now_upper=99)
     with pytest.raises(ValueError, match="lookup time interval"):
         run(records, now_lower=140, now_upper=139)
 
