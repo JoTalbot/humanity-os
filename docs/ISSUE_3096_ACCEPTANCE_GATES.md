@@ -362,3 +362,17 @@ This closes only the documented `memory.propose` TOCTOU slice. It does not estab
 Issue #3096 remains **OPEN/P1** and release-blocking. Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; the automated browser audit passed on the cited exact main SHA, but manual verification is deferred and no conformance certification is claimed.
 
 This is a static documentation/evidence reconciliation. No local tests, runtime or penetration probes, manual WCAG checks, CI dispatch/reruns, access expansion, merge, deployment, tag, or release were performed in this batch. The cited CI runs apply only to their exact SHAs.
+
+
+## R1057 — cross-tenant non-oracle evidence refresh — 2027-01-01
+
+Observed `main` HEAD: `e0550a6f21119cf87b0ffabe69731be94cee5bda`. The exact-SHA push quality workflow #53078709407 was **IN_PROGRESS** when inspected; no result is inferred. The following integrated regressions are now present on this main tree:
+
+- **Memory lifecycle history selectors (PR #3419):** merged at `180c212a14c789ad37855e3982a678cbc144c0bd`. Exact final-head pull-request CI #53073065949 completed SUCCESS for `491067ea04f22660006e906259cb6be6a7f7c9f8`. The HTTP regression proves positive visibility in the originating workspace and identical empty responses for known foreign versus nonexistent proposal/memory IDs in another selected workspace, plus denial for an unknown workspace without disclosing IDs or a private marker.
+- **Original binary source URL (PR #3423):** merged at `e0550a6f21119cf87b0ffabe69731be94cee5bda`. Exact PR-head pull-request CI #53078211729 completed SUCCESS for `b0e8043a60b13aa17c96f3ca503b47d97d8a4c99`. The HTTP regression proves source bytes are available in the originating workspace only and that a known foreign document ID returns the same 404 as a nonexistent ID; unknown-workspace denial does not disclose the foreign ID or source marker.
+
+These are two bounded cross-tenant non-oracle slices. They do **not** close the broader cross-tenant gate: search terms, pagination cursors, exports, citation identifiers/manifests, attachments, other source and history families, and complete role-by-route/resource-operation coverage still require explicit evidence. The full role/status/API matrix, existing-session revocation/downgrade coverage, agent authority, last-owner lifecycle, migration preservation/retry, and exact-release-candidate validation remain OPEN/PARTIAL under Issue #3096.
+
+Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. Issue #3096 remains OPEN/P1 and release-blocking. WCAG 2.2 AA remains the approved target; automated browser audit evidence is not manual verification or conformance certification.
+
+This is a static evidence reconciliation of merged PR diffs and exact-SHA workflow metadata. No local tests, runtime/penetration probes, manual WCAG checks, CI dispatch/reruns, access expansion, merge, deployment, tag, or release were performed. The main push CI result applies only to the exact SHA above and was still running at inspection.
