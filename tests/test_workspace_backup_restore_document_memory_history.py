@@ -539,3 +539,47 @@ def test_restore_rejects_symlink_source_without_touching_active_database(tmp_pat
     with sqlite3.connect(target_path) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_restore_rejects_symlink_safety_backup_without_touching_target(tmp_path):
+    import pytest
+
+    source = KnowledgeStore(tmp_path / "source.sqlite3")
+    source.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Verified source",
+            content="A safety-backup symlink must never be followed or replaced.",
+        )
+    )
+    backup_path = tmp_path / "verified-backup.sqlite3"
+    source.backup(backup_path)
+
+    target_path = tmp_path / "target.sqlite3"
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Active target",
+        content="A rejected safety destination must preserve the active database.",
+    )
+    target.create(target_record)
+
+    protected_path = tmp_path / "protected-outside-file.txt"
+    protected_path.write_text("preserve this unrelated file", encoding="utf-8")
+    safety_link = tmp_path / "pre-restore.sqlite3"
+    safety_link.symlink_to(protected_path)
+
+    with pytest.raises(FileExistsError):
+        target.restore(backup_path, safety_link)
+
+    # Backup creation uses exclusive creation: it must reject the symlink
+    # rather than follow it and overwrite an unrelated destination.
+    assert safety_link.is_symlink()
+    assert safety_link.resolve() == protected_path
+    assert protected_path.read_text(encoding="utf-8") == "preserve this unrelated file"
+    assert target.get(target_record.id) == target_record
+    assert target.list() == [target_record]
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
