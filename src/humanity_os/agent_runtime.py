@@ -697,6 +697,61 @@ class AgentRuntimeStore:
         ).fetchone() is not None
 
     @staticmethod
+    def _restrict_history_without_membership(
+        connection: sqlite3.Connection,
+        sql: str,
+        params: list[object],
+        *,
+        table_name: str,
+        resource_type: str,
+        workspace_id: str,
+        principal_id: str,
+    ) -> str:
+        """Keep revoked/non-member humans on their own historical agent records.
+
+        Active workspace members may see workspace-visible history. A human
+        who no longer has active membership retains only records they authored;
+        they must not inherit visibility of other members' workspace history.
+        """
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if {"principals", "workspace_memberships"} <= tables:
+            membership = connection.execute(
+                """SELECT 1
+                   FROM principals AS principal
+                   JOIN workspace_memberships AS membership
+                     ON membership.principal_id = principal.id
+                   WHERE principal.id = ? AND principal.kind = 'human'
+                     AND principal.status = 'active'
+                     AND membership.workspace_id = ?
+                     AND membership.status = 'active'""",
+                (principal_id, workspace_id),
+            ).fetchone()
+            if membership is not None:
+                return sql
+        elif not (principal_id == OWNER_PRINCIPAL_ID and workspace_id == OWNER_WORKSPACE_ID):
+            return sql + " AND 0 = 1"
+
+        predicate = f""" AND EXISTS (
+            SELECT 1 FROM resource_authorship a
+            WHERE a.resource_type = ?
+              AND a.resource_id = {table_name}.id
+              AND a.workspace_id = {table_name}.workspace_id
+              AND a.actor_kind = 'human'
+              AND a.actor_id = ?
+        )"""
+        if " ORDER BY " in sql:
+            base, ordering = sql.split(" ORDER BY ", 1)
+            sql = base + predicate + " ORDER BY " + ordering
+        else:
+            sql += predicate
+        params.extend((resource_type, principal_id))
+        return sql
+
+    @staticmethod
     def _apply_private_scope(
         connection: sqlite3.Connection,
         sql: str,
@@ -751,6 +806,11 @@ class AgentRuntimeStore:
             self._require_event_authorship_registry(connection)
             if not self._has_human_history_identity(connection, principal_id):
                 return []
+            sql = self._restrict_history_without_membership(
+                connection, sql, params, table_name="agent_runs",
+                resource_type="agent_runs", workspace_id=workspace_id,
+                principal_id=principal_id,
+            )
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_runs",
                 resource_type="agent_runs", principal_id=principal_id,
@@ -784,6 +844,11 @@ class AgentRuntimeStore:
             self._require_event_authorship_registry(connection)
             if not self._has_human_history_identity(connection, principal_id):
                 return []
+            sql = self._restrict_history_without_membership(
+                connection, sql, params, table_name="agent_events",
+                resource_type="agent_events", workspace_id=workspace_id,
+                principal_id=principal_id,
+            )
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_events",
                 resource_type="agent_events", principal_id=principal_id,
