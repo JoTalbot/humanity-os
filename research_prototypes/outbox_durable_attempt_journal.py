@@ -11,6 +11,8 @@ import hashlib
 import hmac
 import json
 import sqlite3
+from functools import wraps
+from threading import RLock
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -22,6 +24,14 @@ from research_prototypes.outbox_bound_evidence_finality import (
     sign_attempt,
     verify_chain,
 )
+
+
+def _serialized(method):
+    @wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapper
 
 
 class AttemptConflict(RuntimeError):
@@ -59,8 +69,10 @@ class SQLiteAttemptJournal:
             raise ValueError("signing_key must be non-empty bytes")
         self._signing_key = signing_key
         self._failpoint = failpoint
+        self._lock = RLock()
         self._connection = sqlite3.connect(
-            str(database), timeout=10.0, isolation_level=None
+            str(database), timeout=10.0, isolation_level=None,
+            check_same_thread=False,
         )
         self._connection.execute("PRAGMA foreign_keys = ON")
         self._connection.execute("PRAGMA busy_timeout = 10000")
@@ -96,6 +108,7 @@ class SQLiteAttemptJournal:
             """
         )
 
+    @_serialized
     def close(self) -> None:
         self._connection.close()
 
@@ -109,6 +122,7 @@ class SQLiteAttemptJournal:
         if self._failpoint is not None:
             self._failpoint(name)
 
+    @_serialized
     def create_operation(
         self, operation_id: str, idempotency_key: str, scope_fingerprint: str
     ) -> None:
@@ -137,6 +151,7 @@ class SQLiteAttemptJournal:
                 self._connection.rollback()
             raise
 
+    @_serialized
     def bind_request_digest(self, operation_id: str, request_digest: str) -> None:
         """Persist one HMAC-authenticated request identity before attempt prepare."""
         if (
@@ -189,6 +204,7 @@ class SQLiteAttemptJournal:
                 self._connection.rollback()
             raise
 
+    @_serialized
     def append_attempt(
         self,
         *,
@@ -267,6 +283,7 @@ class SQLiteAttemptJournal:
         self._hit("after_commit")
         return record
 
+    @_serialized
     def load_history(self, operation_id: str) -> AttemptHistory:
         """Read one consistent snapshot and verify every record against count/head."""
         self._connection.execute("BEGIN")
