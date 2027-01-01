@@ -267,3 +267,50 @@ def test_malformed_migration_ledger_fails_before_running_pending_migrations(
                 "SELECT version, name, applied_at FROM schema_migrations"
             ).fetchone()
         ) == (version, name, applied_at)
+
+
+def test_duplicate_migration_ledger_versions_fail_without_schema_side_effects(
+    tmp_path, monkeypatch
+):
+    """Duplicate version markers are ambiguous and must fail before migration."""
+    database = tmp_path / "duplicate-migration-ledger.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+        connection.execute("CREATE TABLE migration_side_effect (id INTEGER)")
+
+    monkeypatch.setattr(
+        schema, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+
+    duplicate_rows = [
+        (1, "known_migration", "2027-01-01T00:00:00+00:00"),
+        (1, "known_migration", "2027-01-02T00:00:00+00:00"),
+    ]
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        # Omit the primary key deliberately so the corrupted duplicate markers
+        # can be represented exactly as found in a damaged legacy ledger.
+        connection.execute(
+            "CREATE TABLE schema_migrations (version, name, applied_at)"
+        )
+        connection.executemany(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            duplicate_rows,
+        )
+
+        with pytest.raises(RuntimeError, match="Duplicate schema migration version 1"):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'migration_side_effect'"
+        ).fetchone() is None
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY rowid"
+            )
+        ] == duplicate_rows
