@@ -8,8 +8,9 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 
 GENESIS = "0" * 64
@@ -66,7 +67,7 @@ def _canonical_payload(attempt: Mapping[str, Any]) -> str:
 
 
 def _record_digest(index: int, payload: str, previous_digest: str) -> str:
-    material = f"{index}:{previous_digest}:{payload}".encode("utf-8")
+    material = f"{index}:{previous_digest}:{payload}".encode()
     return hashlib.sha256(material).hexdigest()
 
 
