@@ -549,14 +549,11 @@ class MemoryStore:
         workspace_id: str,
         actor_id: str | None,
         principal_id: str | None,
-        system_authorized: bool,
     ) -> None:
         """Require a live human approval capability at the store boundary."""
         if actor_id is None:
-            if system_authorized and principal_id is None:
-                return
             raise PermissionError("An active human principal is required for memory approval")
-        if system_authorized or principal_id != actor_id:
+        if principal_id != actor_id:
             raise PermissionError("Memory approval actor must match the authenticated human principal")
 
         tables = {
@@ -603,7 +600,6 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
-        system_authorized: bool = False,
     ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
@@ -613,7 +609,6 @@ class MemoryStore:
                 workspace_id=workspace_id,
                 actor_id=actor_id,
                 principal_id=principal_id,
-                system_authorized=system_authorized,
             )
             self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
@@ -691,7 +686,6 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
-        system_authorized: bool = False,
     ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
@@ -701,7 +695,6 @@ class MemoryStore:
                 workspace_id=workspace_id,
                 actor_id=actor_id,
                 principal_id=principal_id,
-                system_authorized=system_authorized,
             )
             self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT status FROM memory_proposals WHERE id = ? AND workspace_id = ?"
