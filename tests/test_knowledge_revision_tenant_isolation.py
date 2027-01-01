@@ -88,8 +88,16 @@ def test_knowledge_revision_history_is_scoped_to_selected_workspace(tmp_path):
         f"/v1/knowledge/{foreign_record_id}/revisions",
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
+    missing_history_from_owner = client.get(
+        "/v1/knowledge/knowledge:known-missing-revision-history/revisions",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
     assert foreign_history_from_owner.status_code == 404
+    assert missing_history_from_owner.status_code == 404
+    # A known foreign record must be indistinguishable from an unknown ID.
+    assert foreign_history_from_owner.json() == missing_history_from_owner.json()
     assert "FOREIGN-REVISION-MUST-NOT-LEAK" not in foreign_history_from_owner.text
+    assert foreign_record_id not in foreign_history_from_owner.text
 
     foreign_history = client.get(
         f"/v1/knowledge/{foreign_record_id}/revisions",

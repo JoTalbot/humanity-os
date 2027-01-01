@@ -12,6 +12,8 @@ from humanity_os.app import create_app
     ("role", "status"),
     (
         # Every non-owner role must remain denied for every membership state.
+        # The active owner is also blocked while the collaborative-data gate is closed.
+        ("owner", "active"),
         ("admin", "active"),
         ("admin", "suspended"),
         ("admin", "revoked"),
@@ -36,7 +38,7 @@ from humanity_os.app import create_app
 def test_every_registered_v1_route_fails_closed_for_role_and_membership_status_matrix(
     tmp_path, role, status
 ):
-    """No non-owner, non-member, or inactive identity may reach any /v1 handler."""
+    """No identity may reach any /v1 handler while the release gate is closed."""
     database = tmp_path / f"route-role-matrix-{role}-{status}.sqlite3"
     app = create_app(str(database))
     principal_id = f"principal:route-matrix-{role}-{status}"

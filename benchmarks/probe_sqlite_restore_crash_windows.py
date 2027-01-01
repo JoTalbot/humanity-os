@@ -22,7 +22,7 @@ _EXIT_CODES = {
     "after_sidecar_cleanup": 76,
     "before_replace": 73,
     "after_replace": 74,
-    "after_initialise": 77,
+    "after_staged_initialise": 77,
 }
 
 
@@ -67,7 +67,7 @@ def _crash_worker(database: Path, source: Path, safety: Path, phase: str) -> int
                 os._exit(_EXIT_CODES[phase])
 
         Path.unlink = unlink_journal_then_exit
-    elif phase == "after_initialise":
+    elif phase == "after_staged_initialise":
         original_initialise = KnowledgeStore._initialise
 
         def initialise_then_exit(self: KnowledgeStore) -> None:
@@ -147,6 +147,7 @@ def _run_crash_case(root: Path, phase: str) -> dict[str, Any]:
         "after_checkpoint",
         "after_sidecar_cleanup",
         "before_replace",
+        "after_staged_initialise",
     }
     expected_title = "old-generation" if old_generation_survives else "new-generation"
     return {
@@ -170,6 +171,7 @@ def _contract_holds(result: dict[str, Any]) -> bool:
             "after_checkpoint",
             "after_sidecar_cleanup",
             "before_replace",
+            "after_staged_initialise",
         }
         expected_title = "old-generation" if old_generation_survives else "new-generation"
         expected_stages = 1 if old_generation_survives else 0

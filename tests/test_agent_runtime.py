@@ -153,7 +153,6 @@ def test_curator_rechecks_membership_at_proposal_commit_after_revocation(
     database = tmp_path / "workspace.sqlite3"
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    original_check = runtime.store.require_active_membership
     editor_principal_id = "principal:proposal-revocation-race"
 
     with sqlite3.connect(database) as connection:
@@ -175,21 +174,21 @@ def test_curator_rechecks_membership_at_proposal_commit_after_revocation(
             ),
         )
 
-    def revoke_after_preflight(workspace_id, principal_id, *, connection=None):
-        original_check(workspace_id, principal_id, connection=connection)
-        if connection is None and principal_id == editor_principal_id:
-            # Commit revocation after preflight but before the proposal's
-            # BEGIN IMMEDIATE transaction acquires its write lock.
-            with sqlite3.connect(database) as revocation_connection:
-                revocation_connection.execute(
-                    """UPDATE workspace_memberships SET status = 'suspended'
-                       WHERE workspace_id = ? AND principal_id = ?""",
-                    (workspace_id, principal_id),
-                )
+    original_start_run = runtime.store.start_run
 
-    monkeypatch.setattr(
-        runtime.store, "require_active_membership", revoke_after_preflight
-    )
+    def start_run_then_revoke(*args, **kwargs):
+        run_id = original_start_run(*args, **kwargs)
+        # Revoke only after the run has passed its own pre-write checks. The
+        # proposal transaction must independently reject the stale authority.
+        with sqlite3.connect(database) as revocation_connection:
+            revocation_connection.execute(
+                """UPDATE workspace_memberships SET status = 'suspended'
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (OWNER_WORKSPACE_ID, editor_principal_id),
+            )
+        return run_id
+
+    monkeypatch.setattr(runtime.store, "start_run", start_run_then_revoke)
     with sqlite3.connect(database) as connection:
         proposals_before = connection.execute(
             "SELECT * FROM memory_proposals ORDER BY rowid"
@@ -1222,6 +1221,15 @@ def test_expired_agent_run_recovery_is_scoped_to_selected_workspace(tmp_path):
                )""",
             (OWNER_PRINCIPAL_ID, now),
         )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner-isolated-recovery', 'workspace:isolated', ?,
+                   'owner', 'active', ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
 
     owner_run = store.start_run(
         "researcher", "documents.search", "a" * 64,
@@ -1805,3 +1813,73 @@ def test_agents_cannot_grant_membership_roles_or_approval_authority(
     assert response.status_code == 403
     assert app.state.agent_runtime.store.list_runs() == []
     assert app.state.agent_runtime.store.list_events() == []
+
+
+
+def test_revoked_member_history_is_limited_to_their_own_agent_records(tmp_path):
+    """Revocation hides other workspace history but preserves authored history."""
+    database = tmp_path / "agent-history-membership-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+    member_id = "principal:agent-history-member"
+    created_at = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'History Member', 'active', ?)""",
+            (member_id, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'viewer', 'active', ?)""",
+            ("membership:agent-history-member", OWNER_WORKSPACE_ID, member_id, created_at),
+        )
+
+    owner_run_id = store.start_run(
+        "researcher", "knowledge.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type IN ('agent_runs', 'agent_events')
+                 AND resource_id IN (
+                     SELECT id FROM agent_runs WHERE id = ?
+                     UNION
+                     SELECT id FROM agent_events WHERE run_id = ?
+                 )""",
+            (owner_run_id, owner_run_id),
+        )
+
+    # While membership is active, workspace-visible history is available.
+    assert any(
+        item["id"] == owner_run_id
+        for item in store.list_runs(workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id)
+    )
+    assert store.list_events(
+        owner_run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id
+    )
+
+    member_run_id = store.start_run(
+        "researcher", "knowledge.search", "b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'suspended'
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, member_id),
+        )
+
+    runs = store.list_runs(workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id)
+    assert [item["id"] for item in runs] == [member_run_id]
+    assert store.list_events(
+        owner_run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id
+    ) == []
+    own_events = store.list_events(
+        member_run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=member_id
+    )
+    assert len(own_events) == 1
+    assert own_events[0]["run_id"] == member_run_id

@@ -290,3 +290,25 @@ def test_workspace_acceptance_gate_cannot_be_skipped_or_allowed_to_fail() -> Non
     assert gate.get("continue-on-error") != "true", (
         "a failed Issue #3096 acceptance check must fail the validation job"
     )
+
+def test_existing_release_lookup_fails_closed_on_api_errors() -> None:
+    workflow = load_release_workflow()
+    validate = workflow["jobs"]["validate"]
+    validation_script = next(
+        step["run"]
+        for step in validate["steps"]
+        if step.get("name") == "Validate release identity, license and main ancestry"
+    )
+
+    lookup = 'gh api --include "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}"'
+    assert lookup in validation_script
+    assert "release_lookup_status=$?" in validation_script
+    assert 'if [ "$release_lookup_status" -eq 0 ]; then' in validation_script
+    assert "grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'" in validation_script
+    assert "unable to verify whether" in validation_script
+    assert validation_script.index("unable to verify whether") < validation_script.index(
+        'if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then'
+    )
+    assert "gh release view" not in validation_script, (
+        "a generic gh release view failure must not be mistaken for a missing release"
+    )

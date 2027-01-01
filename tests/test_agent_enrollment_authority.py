@@ -73,3 +73,62 @@ def test_human_workspace_owner_retains_enrollment_authority(tmp_path):
         and item["membership_status"] == "active"
         for item in members
     )
+
+
+def test_service_principal_cannot_read_owner_only_enrollment_data(tmp_path):
+    database = tmp_path / "agent-owner-enrollment-read-denial.sqlite3"
+    enrollment = _create_agent_owner(database)
+    workspace_id = "workspace:agent-owner"
+    reviewer_id = "principal:human-reviewer"
+
+    # Give a real human owner and reviewer valid rows, then create sensitive
+    # enrollment data through the supported human-owner service boundary.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:human-owner', ?, ?, 'owner', 'active',
+                   '2027-01-01T00:00:00+00:00'
+               )""",
+            (workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'human', 'Reviewer', 'active',
+                         '2027-01-01T00:00:00+00:00')""",
+            (reviewer_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:human-reviewer', ?, ?, 'reviewer', 'active',
+                   '2027-01-01T00:00:00+00:00'
+               )""",
+            (workspace_id, reviewer_id),
+        )
+
+    invitation = enrollment.create_invitation(
+        workspace_id, OWNER_PRINCIPAL_ID, "viewer"
+    )
+    grant_id = enrollment.grant_reviewer_capability(
+        workspace_id, OWNER_PRINCIPAL_ID, reviewer_id, "memory:approve"
+    )
+
+    # Positive controls ensure the records exist and remain visible to their
+    # legitimate human owner before checking the forged service-owner identity.
+    invitations = enrollment.list_invitations(workspace_id, OWNER_PRINCIPAL_ID)
+    grants = enrollment.list_reviewer_capabilities(
+        workspace_id, OWNER_PRINCIPAL_ID, reviewer_id
+    )
+    assert [item["id"] for item in invitations] == [invitation["id"]]
+    assert [item["id"] for item in grants] == [grant_id]
+
+    with pytest.raises(PermissionError, match="active workspace owner"):
+        enrollment.list_invitations(workspace_id, "principal:agent-owner")
+    with pytest.raises(PermissionError, match="active workspace owner"):
+        enrollment.list_reviewer_capabilities(
+            workspace_id, "principal:agent-owner", reviewer_id
+        )
