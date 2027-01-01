@@ -127,6 +127,10 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
             if table_name in _DOMAIN_TABLES and sql and "workspace_id" in sql.lower():
                 quoted = '"' + name.replace('"', '""') + '"'
                 connection.execute(f"DROP TRIGGER IF EXISTS {quoted}")
+        # These two triggers are also owned by migration 3 but are attached to
+        # the workspaces table rather than one of the legacy domain tables.
+        connection.execute("DROP TRIGGER IF EXISTS workspaces_no_delete")
+        connection.execute("DROP TRIGGER IF EXISTS workspaces_id_immutable")
 
         for table in _DOMAIN_TABLES:
             columns = {
@@ -139,6 +143,12 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
                 )
 
         legacy_snapshot = _snapshot_without_workspace_id(connection)
+        legacy_ledger = [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
+            )
+        ]
         legacy_revision_rows = connection.execute(
             """SELECT record_id, revision, change_reason, payload
                FROM knowledge_revisions WHERE record_id = ? ORDER BY revision""",
@@ -149,6 +159,62 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         # its own BEGIN IMMEDIATE transaction.
         connection.commit()
 
+        # Interrupt migration 3 after its additive DDL has begun. SQLite must
+        # roll back every column, index, and trigger created by this migration.
+        denied_trigger = "immutable_auth_audit_events_workspace_id"
+
+        def interrupt_migration(action, argument1, argument2, database_name, trigger_name):
+            del argument2, database_name, trigger_name
+            if action == sqlite3.SQLITE_CREATE_TRIGGER and argument1 == denied_trigger:
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        connection.set_authorizer(interrupt_migration)
+        try:
+            try:
+                run_schema_migrations(connection)
+            except sqlite3.DatabaseError:
+                pass
+            else:
+                raise AssertionError("migration 3 interruption was not propagated")
+        finally:
+            connection.set_authorizer(None)
+
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 3"
+        ).fetchone() is None
+        for table in _DOMAIN_TABLES:
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            assert "workspace_id" not in columns
+        workspace_indexes = connection.execute(
+            """SELECT name FROM sqlite_master
+               WHERE type = 'index'
+                 AND (name LIKE 'idx_%_workspace_id'
+                      OR name = 'idx_document_chunks_workspace_document')"""
+        ).fetchall()
+        assert workspace_indexes == []
+        workspace_triggers = connection.execute(
+            """SELECT name FROM sqlite_master
+               WHERE type = 'trigger'
+                 AND (name LIKE 'validate_%_workspace_%'
+                      OR name LIKE 'validate_%_workspace'
+                      OR name LIKE 'immutable_%_workspace_id'
+                      OR name IN ('workspaces_no_delete', 'workspaces_id_immutable')
+                      OR name LIKE 'validate_memory_items_source_chunk_%_workspace')"""
+        ).fetchall()
+        assert workspace_triggers == []
+        assert _snapshot_without_workspace_id(connection) == legacy_snapshot
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
+            )
+        ] == legacy_ledger
+
+        # Retry from the untouched legacy schema; it must complete idempotently.
         assert run_schema_migrations(connection) == 8
 
         # Every legacy row is assigned to the local owner's private workspace.
