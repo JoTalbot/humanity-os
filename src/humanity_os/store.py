@@ -374,11 +374,21 @@ class KnowledgeStore:
                     """SELECT source_sha256, source_bytes_base64
                        FROM document_sources"""
                 ):
+                    encoded_source = source_row[1]
+                    max_encoded_bytes = 4 * ((MAX_SOURCE_BYTES + 2) // 3)
+                    if (
+                        not isinstance(encoded_source, str)
+                        or len(encoded_source) > max_encoded_bytes
+                        or not isinstance(source_row[0], str)
+                    ):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains an oversized or invalid document source encoding"
+                        )
                     try:
                         source_bytes = base64.b64decode(
-                            source_row[1], validate=True
+                            encoded_source, validate=True
                         )
-                    except (ValueError, binascii.Error) as exc:
+                    except (ValueError, binascii.Error, TypeError) as exc:
                         raise sqlite3.DatabaseError(
                             "Backup contains an invalid document source encoding"
                         ) from exc
