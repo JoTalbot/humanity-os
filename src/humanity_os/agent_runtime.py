@@ -732,12 +732,17 @@ class AgentRuntimeStore:
             ).fetchone()
             if membership is not None:
                 return sql
-        elif not (principal_id == OWNER_PRINCIPAL_ID and workspace_id == OWNER_WORKSPACE_ID):
+        elif not tables.intersection({
+            "principals", "workspaces", "workspace_memberships",
+            "service_identities", "principal_credentials",
+            "workspace_capability_grants", "workspace_invitations",
+            "resource_authorship",
+        }):
+            # Preserve the pre-workspace owner-local store contract only for a
+            # genuine legacy database with no workspace identity markers.
+            if principal_id == OWNER_PRINCIPAL_ID and workspace_id == OWNER_WORKSPACE_ID:
+                return sql
             return sql + " AND 0 = 1"
-        else:
-            # Preserve the pre-workspace owner-local store contract. The
-            # authorship registry is not present in a genuine legacy database.
-            return sql
 
         predicate = f""" AND EXISTS (
             SELECT 1 FROM resource_authorship a
