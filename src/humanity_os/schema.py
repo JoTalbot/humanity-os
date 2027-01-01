@@ -777,6 +777,25 @@ def _validate_applied_migration_postconditions(
                 f"missing {object_type} {object_name}"
             )
 
+    if 5 in applied_versions:
+        authorship_objects = (
+            ("table", "resource_authorship"),
+            ("index", "idx_resource_authorship_scope"),
+            ("trigger", "resource_authorship_actor_valid_insert"),
+            ("trigger", "resource_authorship_actor_valid_update"),
+            ("trigger", "resource_authorship_identity_immutable"),
+        )
+        for object_type, object_name in authorship_objects:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
+                (object_type, object_name),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    "Schema migration 5 postcondition failed: "
+                    f"missing {object_type} {object_name}"
+                )
+
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
