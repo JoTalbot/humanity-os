@@ -264,3 +264,50 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         # Reapplying the complete migration runner must be idempotent.
         assert run_schema_migrations(connection) == 8
         assert _snapshot_without_workspace_id(connection) == legacy_snapshot
+
+
+def test_workspace_backfill_defers_without_partial_ddl_when_domain_catalog_is_incomplete(
+    tmp_path,
+):
+    import humanity_os.schema as schema_module
+
+    database = tmp_path / "incomplete-domain-catalog.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        # Model startup before the final domain store has initialized its table.
+        # Migration 3 must preflight the complete catalog before altering any table.
+        for table in _DOMAIN_TABLES[:-1]:
+            connection.execute(
+                f'CREATE TABLE "{table}" (id TEXT PRIMARY KEY, payload TEXT)'
+            )
+        connection.execute(
+            "INSERT INTO knowledge(id, payload) VALUES ('legacy-row', 'unchanged')"
+        )
+
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (_DOMAIN_TABLES[-1],),
+        ).fetchone() is None
+        assert (
+            schema_module._migration_003_domain_workspace_ownership(connection) is False
+        )
+
+        # Deferral must be side-effect free: no earlier table receives a tenant
+        # column, index, or trigger while the final required table is absent.
+        for table in _DOMAIN_TABLES[:-1]:
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            assert "workspace_id" not in columns, table
+        workspace_objects = connection.execute(
+            """SELECT type, name FROM sqlite_master
+               WHERE (type = 'index' AND name LIKE 'idx_%_workspace_id')
+                  OR (type = 'trigger' AND name LIKE '%_workspace%')
+               ORDER BY type, name"""
+        ).fetchall()
+        assert workspace_objects == []
+        assert [
+            tuple(row)
+            for row in connection.execute("SELECT id, payload FROM knowledge")
+        ] == [("legacy-row", "unchanged")]
