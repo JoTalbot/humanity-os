@@ -2,8 +2,8 @@
 
 import sqlite3
 
-import humanity_os.app as app_module
-import humanity_os.schema as schema_module
+from humanity_os.app import create_app
+from humanity_os.schema import run_schema_migrations
 
 
 _INDEXES = (
@@ -44,7 +44,7 @@ def test_workspace_query_index_migration_rolls_back_after_mid_ddl_fault(
     tmp_path,
 ):
     database = tmp_path / "workspace-index-mid-ddl-fault.sqlite3"
-    app_module.create_app(str(database))
+    create_app(str(database))
 
     with sqlite3.connect(database) as connection:
         connection.execute("DELETE FROM schema_migrations WHERE version = 7")
@@ -66,7 +66,7 @@ def test_workspace_query_index_migration_rolls_back_after_mid_ddl_fault(
         connection.set_authorizer(deny_second_index)
         try:
             try:
-                schema_module.run_schema_migrations(connection)
+                run_schema_migrations(connection)
             except sqlite3.DatabaseError as exc:
                 assert "not authorized" in str(exc).lower()
             else:
@@ -82,8 +82,8 @@ def test_workspace_query_index_migration_rolls_back_after_mid_ddl_fault(
         assert _domain_table_snapshot(connection) == domain_before
 
         # Retrying after removing the fault must create the complete index set.
-        assert schema_module.run_schema_migrations(connection) == 8
-        assert schema_module.run_schema_migrations(connection) == 8
+        assert run_schema_migrations(connection) == 8
+        assert run_schema_migrations(connection) == 8
         assert _workspace_query_indexes(connection) == set(_INDEXES)
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 7"
