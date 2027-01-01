@@ -127,6 +127,10 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
             if table_name in _DOMAIN_TABLES and sql and "workspace_id" in sql.lower():
                 quoted = '"' + name.replace('"', '""') + '"'
                 connection.execute(f"DROP TRIGGER IF EXISTS {quoted}")
+        # These two triggers are also owned by migration 3 but are attached to
+        # the workspaces table rather than one of the legacy domain tables.
+        connection.execute("DROP TRIGGER IF EXISTS workspaces_no_delete")
+        connection.execute("DROP TRIGGER IF EXISTS workspaces_id_immutable")
 
         for table in _DOMAIN_TABLES:
             columns = {
