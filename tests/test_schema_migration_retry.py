@@ -755,3 +755,51 @@ def test_applied_workspace_ownership_marker_rejects_malformed_same_name_indexes(
         assert connection.execute(
             "SELECT version, name FROM schema_migrations"
         ).fetchall()[0]["version"] == 3
+
+
+@pytest.mark.parametrize(
+    "trigger_name,trigger_sql",
+    [
+        (
+            "validate_knowledge_revisions_record_id_insert_workspace",
+            "CREATE TRIGGER validate_knowledge_revisions_record_id_insert_workspace "
+            "BEFORE INSERT ON knowledge_revisions BEGIN SELECT 1; END",
+        ),
+        (
+            "immutable_knowledge_workspace_id",
+            "CREATE TRIGGER immutable_knowledge_workspace_id "
+            "BEFORE UPDATE OF workspace_id ON knowledge BEGIN SELECT 1; END",
+        ),
+        (
+            "workspaces_no_delete",
+            "CREATE TRIGGER workspaces_no_delete "
+            "BEFORE DELETE ON workspaces BEGIN SELECT 1; END",
+        ),
+        (
+            "resource_authorship_actor_valid_insert",
+            "CREATE TRIGGER resource_authorship_actor_valid_insert "
+            "BEFORE INSERT ON resource_authorship BEGIN SELECT 1; END",
+        ),
+    ],
+)
+def test_migration_postcondition_rejects_noop_trigger_with_expected_name(
+    trigger_name, trigger_sql
+):
+    """A trigger name alone cannot prove its authorization guard is intact."""
+    with sqlite3.connect(":memory:") as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE knowledge (id TEXT PRIMARY KEY, workspace_id TEXT)")
+        connection.execute("CREATE TABLE knowledge_revisions (id TEXT PRIMARY KEY, workspace_id TEXT)")
+        connection.execute("CREATE TABLE resource_authorship (resource_type TEXT, resource_id TEXT, workspace_id TEXT, actor_kind TEXT, actor_id TEXT, created_at TEXT)")
+        connection.execute("CREATE TABLE principals (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE service_identities (id TEXT PRIMARY KEY)")
+        connection.execute(trigger_sql)
+        migration_version = 5 if trigger_name.startswith("resource_authorship") else 3
+        with pytest.raises(
+            RuntimeError,
+            match=rf"Schema migration {migration_version} postcondition failed: invalid trigger {trigger_name}",
+        ):
+            schema._validate_trigger_postcondition(
+                connection, migration_version, trigger_name
+            )
