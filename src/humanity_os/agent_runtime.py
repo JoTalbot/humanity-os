@@ -692,7 +692,7 @@ class AgentRuntimeStore:
         if principal_table is None:
             return principal_id == OWNER_PRINCIPAL_ID
         return connection.execute(
-            "SELECT 1 FROM principals WHERE id = ? AND kind = 'human'",
+            "SELECT 1 FROM principals WHERE id = ? AND kind = 'human' AND status = 'active'",
             (principal_id,),
         ).fetchone() is not None
 
