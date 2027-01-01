@@ -158,12 +158,18 @@ def test_committed_migration_is_not_replayed_after_later_migration_fails(
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
         assert first_calls == 1
-        assert connection.execute(
-            "SELECT version, name FROM schema_migrations ORDER BY version"
-        ).fetchall() == [(1, "durable_first_migration")]
-        assert connection.execute(
-            "SELECT id, payload FROM migrated_records"
-        ).fetchall() == [("record:1", "preserved")]
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name FROM schema_migrations ORDER BY version"
+            )
+        ] == [(1, "durable_first_migration")]
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT id, payload FROM migrated_records"
+            )
+        ] == [("record:1", "preserved")]
         columns = {
             row["name"] for row in connection.execute(
                 "PRAGMA table_info(migrated_records)"
@@ -189,9 +195,12 @@ def test_committed_migration_is_not_replayed_after_later_migration_fails(
         assert schema.run_schema_migrations(connection) == 2
         assert schema.run_schema_migrations(connection) == 2
         assert first_calls == 1
-        assert connection.execute(
-            "SELECT id, payload, migration_note FROM migrated_records"
-        ).fetchall() == [("record:1", "preserved", "retried")]
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT id, payload, migration_note FROM migrated_records"
+            )
+        ] == [("record:1", "preserved", "retried")]
         assert [
             tuple(row)
             for row in connection.execute(
