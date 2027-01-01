@@ -598,8 +598,8 @@ def test_concurrent_http_owners_cannot_demote_each_other_and_remove_last_owner(
         )
 
     statuses = sorted(response.status_code for response in responses)
-    assert statuses[0] in {403, 409}
-    assert statuses[1] == 200
+    assert statuses[0] == 200
+    assert statuses[1] in {403, 409}
     rejected = next(response for response in responses if response.status_code != 200)
     if rejected.status_code == 409:
         assert rejected.json() == {
