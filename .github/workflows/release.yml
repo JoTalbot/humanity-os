@@ -71,8 +71,17 @@ jobs:
             exit 1
           fi
           python ops/release/validate_version.py "$RELEASE_TAG"
-          if GH_TOKEN="${{ github.token }}" gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          set +e
+          release_lookup="$(GH_TOKEN="${{ github.token }}" gh api --include "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" 2>&1)"
+          release_lookup_status=$?
+          set -e
+          if [ "$release_lookup_status" -eq 0 ]; then
             echo "Release blocked: $RELEASE_TAG already has a published GitHub Release."
+            exit 1
+          fi
+          if ! printf '%s\n' "$release_lookup" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
+            echo "Release blocked: unable to verify whether $RELEASE_TAG already has a published GitHub Release."
+            printf '%s\n' "$release_lookup"
             exit 1
           fi
           if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then
