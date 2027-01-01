@@ -156,3 +156,77 @@ def test_verify_backup_rejects_non_owner_scope_without_workspace_registry(tmp_pa
 
     with pytest.raises(sqlite3.DatabaseError, match="unknown workspace"):
         KnowledgeStore.verify_backup(backup_path)
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "knowledge",
+        "knowledge_revisions",
+        "decisions",
+        "knowledge_conflicts",
+        "evidence_assessments",
+        "documents",
+        "document_chunks",
+        "document_sources",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+        "agent_runs",
+        "agent_events",
+        "claims",
+        "claim_relations",
+        "claim_assessments",
+        "reasoning_runs",
+        "auth_audit_events",
+    ],
+)
+@pytest.mark.parametrize("workspace_id", [None, "   "], ids=["null", "blank"])
+def test_verify_backup_rejects_null_or_blank_workspace_reference_in_every_scoped_table(
+    tmp_path, table, workspace_id
+):
+    backup_path = tmp_path / f"invalid-{table}-{workspace_id!r}.sqlite3"
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Valid owner-scoped record",
+        content="The workspace scope corruption is isolated to the parameterized table.",
+    )
+
+    with sqlite3.connect(backup_path) as connection:
+        connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+        connection.execute(
+            "INSERT INTO workspaces(id) VALUES ('workspace:local-owner')"
+        )
+        connection.execute(
+            """CREATE TABLE knowledge (
+                id TEXT PRIMARY KEY,
+                visibility TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                workspace_id TEXT
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
+               VALUES (?, 'private', '2027-01-01T00:00:00+00:00', ?, ?)""",
+            (record.id, record.model_dump_json(), "workspace:local-owner"),
+        )
+
+        if table != "knowledge":
+            # verify_backup checks workspace references before validating the
+            # optional table's full schema, so a minimal row isolates this gate.
+            connection.execute(
+                f'CREATE TABLE "{table}" (workspace_id TEXT)'
+            )
+            connection.execute(
+                f'INSERT INTO "{table}" (workspace_id) VALUES (?)',
+                (workspace_id,),
+            )
+        else:
+            connection.execute(
+                "UPDATE knowledge SET workspace_id = ?",
+                (workspace_id,),
+            )
+
+    with pytest.raises(sqlite3.DatabaseError, match="unknown workspace"):
+        KnowledgeStore.verify_backup(backup_path)
+
