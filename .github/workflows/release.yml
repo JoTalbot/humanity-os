@@ -66,6 +66,10 @@ jobs:
           PY
           git fetch origin main
           git fetch --force --tags origin
+          if [ "$RELEASE_EVENT" = "workflow_dispatch" ] && git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG" >/dev/null; then
+            echo "Release blocked: $RELEASE_TAG already exists; manual dispatch must not reuse an existing tag."
+            exit 1
+          fi
           python ops/release/validate_version.py "$RELEASE_TAG"
           if GH_TOKEN="${{ github.token }}" gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release blocked: $RELEASE_TAG already has a published GitHub Release."
