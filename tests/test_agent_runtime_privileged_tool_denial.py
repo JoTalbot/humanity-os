@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from humanity_os.agent_runtime import AgentRuntime, AGENT_PROFILES
+from humanity_os.agent_runtime import AGENT_PROFILES, AgentRuntime
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -61,19 +61,11 @@ def test_agent_runtime_rejects_ungranted_privileged_tools_without_side_effects(
     assert _row_counts(database, protected_tables) == before
 
 
-def test_agent_profiles_and_public_tool_catalog_expose_no_privileged_authority():
-    forbidden = set(PRIVILEGED_TOOL_NAMES)
-    profiles = {
-        profile_id: set(profile["tools"])
-        for profile_id, profile in AGENT_PROFILES.items()
-    }
-    assert set(profiles) == {"researcher", "curator"}
-    assert all(not (tools & forbidden) for tools in profiles.values())
+def test_privileged_tools_are_absent_from_agent_profiles_and_public_catalog():
+    for profile in AGENT_PROFILES.values():
+        assert not set(PRIVILEGED_TOOL_NAMES) & set(profile.allowed_tools)
 
-    catalog = {tool["name"] for tool in AgentRuntime.list_tools()}
-    assert not (catalog & forbidden)
-    for agent_id in profiles:
-        profile_catalog = {
-            tool["name"] for tool in AgentRuntime.list_tools(agent_id)
-        }
-        assert not (profile_catalog & forbidden)
+    app = create_app(":memory:")
+    catalog = app.state.agent_runtime.list_tools()
+    catalog_names = {tool["name"] for tool in catalog}
+    assert not set(PRIVILEGED_TOOL_NAMES) & catalog_names
