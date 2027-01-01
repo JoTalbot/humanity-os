@@ -1,5 +1,7 @@
 """Exercise the populated pre-workspace schema backfill without data loss."""
 
+import base64
+import hashlib
 import sqlite3
 
 from humanity_os.models import KnowledgeRecord
@@ -85,6 +87,20 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         "legacy-source.txt",
         "Legacy document body must remain byte-for-byte stable.",
     )
+    original_source_bytes = b"\x00legacy-pdf-source\xff\x10"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'legacy-fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"],
+                hashlib.sha256(original_source_bytes).hexdigest(),
+                base64.b64encode(original_source_bytes).decode("ascii"),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
     proposal = app.state.memory_store.create_proposal(
         title="Legacy proposal",
         content="Legacy proposal content.",
@@ -160,6 +176,16 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         assert connection.execute(
             "SELECT id FROM documents WHERE id = ?", (document["id"],)
         ).fetchone()[0] == document["id"]
+        source = connection.execute(
+            """SELECT source_sha256, source_bytes_base64, workspace_id
+               FROM document_sources WHERE document_id = ?""",
+            (document["id"],),
+        ).fetchone()
+        assert source["source_sha256"] == hashlib.sha256(
+            original_source_bytes
+        ).hexdigest()
+        assert base64.b64decode(source["source_bytes_base64"]) == original_source_bytes
+        assert source["workspace_id"] == OWNER_WORKSPACE_ID
         assert connection.execute(
             "SELECT id FROM memory_proposals WHERE id = ?", (proposal["id"],)
         ).fetchone()[0] == proposal["id"]
