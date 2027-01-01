@@ -1,0 +1,125 @@
+import sqlite3
+
+from fastapi.testclient import TestClient
+
+from humanity_os.app import create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(tmp_path):
+    database = tmp_path / "claim-relation-bidirectional-oracle.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50971))
+    foreign_workspace = "workspace:claim-relation-oracle-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'claim-relation-oracle-foreign', 'Claim Relation Oracle',
+                         'shared', 'workspace', ?, '2027-01-01T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:claim-relation-oracle-foreign', ?, ?, 'owner',
+                         'active', '2027-01-01T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    def create_relation(workspace_id: str, marker: str) -> str:
+        headers = {
+            "X-Humanity-Workspace": workspace_id,
+            "X-CSRF-Token": csrf_token,
+        }
+        knowledge = client.post(
+            "/v1/knowledge",
+            headers=headers,
+            json={
+                "kind": "claim",
+                "title": f"{marker} source",
+                "content": f"{marker} private workspace content",
+                "sources": [{"id": "source", "uri": f"https://example.org/{marker}"}],
+                "evidence": [{
+                    "id": "evidence",
+                    "source_id": "source",
+                    "relation": "supports",
+                    "excerpt": f"{marker} excerpt",
+                }],
+            },
+        )
+        assert knowledge.status_code == 201, knowledge.text
+
+        claims = []
+        for suffix in ("left", "right"):
+            response = client.post(
+                "/v1/claims",
+                headers=headers,
+                json={
+                    "knowledge_id": knowledge.json()["id"],
+                    "statement": f"{marker} {suffix} proposition",
+                    "evidence_ids": ["evidence"],
+                },
+            )
+            assert response.status_code == 201, response.text
+            claims.append(response.json()["id"])
+
+        relation = client.post(
+            "/v1/claim-relations",
+            headers=headers,
+            json={
+                "source_claim_id": claims[0],
+                "target_claim_id": claims[1],
+                "relation": "supports",
+                "rationale": f"{marker} workspace-local relation",
+            },
+        )
+        assert relation.status_code == 201, relation.text
+        return claims[0]
+
+    owner_claim_id = create_relation(OWNER_WORKSPACE_ID, "owner-only")
+    foreign_claim_id = create_relation(foreign_workspace, "foreign-only")
+
+    # A known foreign claim ID must be indistinguishable from a missing
+    # parent when relation history is queried from the other workspace.
+    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
+
+    foreign_from_owner = client.get(
+        "/v1/claim-relations",
+        params={"claim_id": foreign_claim_id},
+        headers=owner_headers,
+    )
+    assert foreign_from_owner.status_code == 404
+    assert foreign_claim_id not in foreign_from_owner.text
+    assert "foreign-only" not in foreign_from_owner.text
+
+    owner_from_foreign = client.get(
+        "/v1/claim-relations",
+        params={"claim_id": owner_claim_id},
+        headers=foreign_headers,
+    )
+    assert owner_from_foreign.status_code == 404
+    assert owner_claim_id not in owner_from_foreign.text
+    assert "owner-only" not in owner_from_foreign.text
+
+    # The same IDs remain readable when the matching workspace is selected.
+    owner_history = client.get(
+        "/v1/claim-relations",
+        params={"claim_id": owner_claim_id},
+        headers=owner_headers,
+    )
+    assert owner_history.status_code == 200, owner_history.text
+    assert len(owner_history.json()) == 1
+
+    foreign_history = client.get(
+        "/v1/claim-relations",
+        params={"claim_id": foreign_claim_id},
+        headers=foreign_headers,
+    )
+    assert foreign_history.status_code == 200, foreign_history.text
+    assert len(foreign_history.json()) == 1
