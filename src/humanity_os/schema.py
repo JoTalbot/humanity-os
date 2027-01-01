@@ -584,8 +584,8 @@ def _migration_006_workspace_enrollment(connection: sqlite3.Connection) -> None:
     )
 
 
-def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> None:
-    """Add workspace-leading indexes for the memory lifecycle query paths."""
+def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> bool | None:
+    """Add workspace-leading indexes once the ownership migration has scoped memory tables."""
     indexes = (
         (
             "idx_memory_proposals_workspace_status_created",
@@ -603,25 +603,38 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> No
             "workspace_id, occurred_at DESC, id DESC",
         ),
     )
+
+    # Migration 3 may be deferred while independent stores are initialized.
+    # Preflight every present table before creating any index, so a legacy
+    # memory table without workspace_id cannot leave a partially indexed schema.
+    table_columns_by_name: dict[str, set[str]] = {}
     for index_name, table_name, columns in indexes:
         table_columns = {
             row["name"]
             for row in connection.execute(f'PRAGMA table_info("{table_name}")')
         }
+        if not table_columns:
+            continue
+        table_columns_by_name[table_name] = table_columns
         required_columns = {
             column.removesuffix(" DESC") for column in columns.split(", ")
         }
-        if not table_columns:
-            continue
+        if "workspace_id" not in table_columns:
+            return False
         if not required_columns.issubset(table_columns):
             raise RuntimeError(
                 f"Cannot create workspace query index {index_name}: "
                 f"{table_name} is missing required columns"
             )
+
+    for index_name, table_name, columns in indexes:
+        if table_name not in table_columns_by_name:
+            continue
         connection.execute(
             f'CREATE INDEX IF NOT EXISTS "{index_name}" '
             f'ON "{table_name}"({columns})'
         )
+    return True
 
 
 def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> None:
