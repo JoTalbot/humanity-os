@@ -24,15 +24,8 @@ def test_interrupted_migration_rolls_back_schema_and_data_then_retries(
                applied_at TEXT NOT NULL
            )"""
     )
-    migration_names = (
-        "identity_and_workspace_primitives",
-        "principal_scoped_credentials",
-        "domain_workspace_ownership",
-        "workspace_capability_grants",
-        "resource_authorship_registry",
-        "workspace_enrollment",
-        "workspace_query_indexes",
-        "active_human_owner_guard",
+    migration_names = tuple(
+        f"fixture_migration_{version}" for version in range(1, 9)
     )
     applied_at = datetime.now(UTC).isoformat()
     connection.executemany(
@@ -65,7 +58,11 @@ def test_interrupted_migration_rolls_back_schema_and_data_then_retries(
         "migration_retry_atomicity_regression",
         interrupted_migration,
     )
-    monkeypatch.setattr(schema, "_MIGRATIONS", (*schema._MIGRATIONS, migration))
+    fixture_migrations = tuple(
+        (version, name, lambda _connection: None)
+        for version, name in enumerate(migration_names, start=1)
+    )
+    monkeypatch.setattr(schema, "_MIGRATIONS", (*fixture_migrations, migration))
 
     try:
         with pytest.raises(RuntimeError, match="simulated interruption"):
