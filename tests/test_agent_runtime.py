@@ -1221,6 +1221,15 @@ def test_expired_agent_run_recovery_is_scoped_to_selected_workspace(tmp_path):
                )""",
             (OWNER_PRINCIPAL_ID, now),
         )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner-isolated-recovery', 'workspace:isolated', ?,
+                   'owner', 'active', ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
 
     owner_run = store.start_run(
         "researcher", "documents.search", "a" * 64,
