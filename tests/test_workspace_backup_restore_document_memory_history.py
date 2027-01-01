@@ -10,7 +10,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
-def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_path):
+def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_path, monkeypatch):
     source_path = tmp_path / "source.sqlite3"
     backup_path = tmp_path / "verified-backup.sqlite3"
     target_path = tmp_path / "target.sqlite3"
@@ -123,10 +123,37 @@ def test_restore_preserves_document_sources_chunks_and_memory_event_history(tmp_
         content="The safety backup must retain the database being replaced.",
     )
     target.create(target_record)
-    assert target.restore(backup_path, safety_path) == 1
 
-    # Restore must preserve the pre-replacement database separately, even
-    # though the active target is atomically replaced by the source snapshot.
+    def fail_replace(_source, _destination):
+        raise OSError("simulated atomic replacement failure")
+
+    monkeypatch.setattr("humanity_os.store.os.replace", fail_replace)
+    try:
+        target.restore(backup_path, safety_path)
+    except OSError as error:
+        assert str(error) == "simulated atomic replacement failure"
+    else:
+        raise AssertionError("restore unexpectedly published after replacement failure")
+
+    # A failed publication must leave both the active database and its
+    # separately verified pre-restore safety snapshot intact.
+    assert target.get(target_record.id) == target_record
+    assert target.get(approved["id"]) is None
+    assert KnowledgeStore.verify_backup(safety_path) == 1
+    with sqlite3.connect(safety_path) as connection:
+        assert connection.execute(
+            "SELECT id FROM knowledge"
+        ).fetchall() == [(target_record.id,)]
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert list(tmp_path.glob(".target.sqlite3.restore-*.sqlite3")) == []
+
+    # Retry from the same verified source after the transient publication
+    # fault is removed; the successful path must preserve the full domain data.
+    safety_path.unlink()
+    monkeypatch.undo()
+    assert target.restore(backup_path, safety_path) == 1
     assert KnowledgeStore.verify_backup(safety_path) == 1
     with sqlite3.connect(safety_path) as connection:
         assert connection.execute(
