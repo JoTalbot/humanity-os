@@ -178,6 +178,7 @@ def test_verify_backup_rejects_non_owner_scope_without_workspace_registry(tmp_pa
         "claim_assessments",
         "reasoning_runs",
         "auth_audit_events",
+        "resource_authorship",
     ],
 )
 @pytest.mark.parametrize("workspace_id", [None, "   "], ids=["null", "blank"])
@@ -251,6 +252,7 @@ def test_verify_backup_rejects_null_or_blank_workspace_reference_in_every_scoped
         "claim_assessments",
         "reasoning_runs",
         "auth_audit_events",
+        "resource_authorship",
     ],
 )
 def test_verify_backup_rejects_dangling_workspace_reference_in_every_scoped_table(
