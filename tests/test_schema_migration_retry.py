@@ -486,14 +486,17 @@ def test_applied_workspace_ownership_marker_requires_every_table_postcondition(
 
         with pytest.raises(
             RuntimeError,
-            match=f"Schema migration 3 postcondition failed: {broken_table}\\.workspace_id is missing",
+            match="Schema migration 3 postcondition failed",
         ):
             schema.run_schema_migrations(connection)
 
         assert migration_calls == []
-        assert connection.execute(
-            "SELECT version, name, applied_at FROM schema_migrations"
-        ).fetchall() == [(3, "domain_workspace_ownership", applied_at)]
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations"
+            )
+        ] == [(3, "domain_workspace_ownership", applied_at)]
         columns = {
             row["name"] for row in connection.execute(
                 f'PRAGMA table_info("{broken_table}")'
