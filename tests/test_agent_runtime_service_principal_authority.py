@@ -1,4 +1,4 @@
-""""Direct AgentRuntime calls must reject service identities, even with owner membership."""
+"""Direct AgentRuntime calls must reject service identities, even with owner membership."""
 
 import sqlite3
 
