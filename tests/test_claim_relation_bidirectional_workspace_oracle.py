@@ -6,6 +6,12 @@ from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
+def _assert_indistinguishable_not_found(actual, missing):
+    assert actual.status_code == missing.status_code == 404
+    assert actual.headers == missing.headers
+    assert actual.content == missing.content
+
+
 def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(tmp_path):
     database = tmp_path / "claim-relation-bidirectional-oracle.sqlite3"
     app = create_app(str(database))
@@ -101,8 +107,7 @@ def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(t
         params={"claim_id": missing_claim_id},
         headers=owner_headers,
     )
-    assert foreign_from_owner.status_code == missing_from_owner.status_code == 404
-    assert foreign_from_owner.content == missing_from_owner.content
+    _assert_indistinguishable_not_found(foreign_from_owner, missing_from_owner)
     assert foreign_claim_ids[0] not in foreign_from_owner.text
     assert "foreign-only" not in foreign_from_owner.text
 
@@ -116,8 +121,7 @@ def test_claim_relation_history_is_not_an_oracle_in_either_workspace_direction(t
         params={"claim_id": missing_claim_id},
         headers=foreign_headers,
     )
-    assert owner_from_foreign.status_code == missing_from_foreign.status_code == 404
-    assert owner_from_foreign.content == missing_from_foreign.content
+    _assert_indistinguishable_not_found(owner_from_foreign, missing_from_foreign)
     assert owner_claim_ids[0] not in owner_from_foreign.text
     assert "owner-only" not in owner_from_foreign.text
 
