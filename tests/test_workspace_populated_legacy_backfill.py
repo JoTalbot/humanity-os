@@ -196,6 +196,7 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
             """SELECT name FROM sqlite_master
                WHERE type = 'trigger'
                  AND (name LIKE 'validate_%_workspace_%'
+                      OR name LIKE 'validate_%_workspace'
                       OR name LIKE 'immutable_%_workspace_id'
                       OR name IN ('workspaces_no_delete', 'workspaces_id_immutable')
                       OR name LIKE 'validate_memory_items_source_chunk_%_workspace')"""
