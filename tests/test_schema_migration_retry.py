@@ -676,7 +676,10 @@ def test_applied_resource_authorship_marker_requires_registry_artifacts(
             schema.run_schema_migrations(connection)
 
         assert migration_calls == []
-        assert connection.execute(
-            "SELECT version, name FROM schema_migrations"
-        ).fetchall() == [(5, "resource_authorship_registry")]
+        assert [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT version, name FROM schema_migrations"
+            )
+        ] == [(5, "resource_authorship_registry")]
 
