@@ -202,7 +202,6 @@ def test_release_validation_checks_out_the_triggering_commit_without_persisting_
     )
 
 
-
 def test_release_workflow_defaults_to_read_only_permissions() -> None:
     workflow = load_release_workflow()
     assert workflow.get("permissions") == {"contents": "read"}
@@ -230,3 +229,27 @@ def test_every_release_workflow_action_is_pinned_to_a_full_commit_sha() -> None:
             assert all(character in "0123456789abcdef" for character in reference), (
                 f"{job_name} action {action!r} has a non-SHA reference"
             )
+
+
+def test_workspace_acceptance_gate_cannot_be_skipped_or_allowed_to_fail() -> None:
+    workflow = load_release_workflow()
+    validate = workflow["jobs"]["validate"]
+    assert validate.get("continue-on-error") != "true", (
+        "the validation job must fail when workspace acceptance is not established"
+    )
+
+    steps = validate["steps"]
+    acceptance = [
+        step
+        for step in steps
+        if step.get("name")
+        == "Require collaborative workspace acceptance before a 0.3 release"
+    ]
+    assert len(acceptance) == 1
+    gate = acceptance[0]
+    assert not gate.get("if"), (
+        "the Issue #3096 acceptance gate must not be conditionally skipped"
+    )
+    assert gate.get("continue-on-error") != "true", (
+        "a failed Issue #3096 acceptance check must fail the validation job"
+    )
