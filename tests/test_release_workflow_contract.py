@@ -291,7 +291,6 @@ def test_workspace_acceptance_gate_cannot_be_skipped_or_allowed_to_fail() -> Non
         "a failed Issue #3096 acceptance check must fail the validation job"
     )
 
-
 def test_existing_release_lookup_fails_closed_on_api_errors() -> None:
     workflow = load_release_workflow()
     validate = workflow["jobs"]["validate"]
