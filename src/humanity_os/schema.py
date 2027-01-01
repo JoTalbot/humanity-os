@@ -739,6 +739,40 @@ def _validate_applied_migration_postconditions(
                 ("trigger", "immutable", "workspace_id"),
             )
         )
+        workspace_relationships = (
+            ("knowledge_revisions", "record_id", "knowledge"),
+            ("knowledge_conflicts", "record_a_id", "knowledge"),
+            ("knowledge_conflicts", "record_b_id", "knowledge"),
+            ("evidence_assessments", "knowledge_id", "knowledge"),
+            ("document_chunks", "document_id", "documents"),
+            ("document_sources", "document_id", "documents"),
+            ("memory_proposals", "source_document_id", "documents"),
+            ("memory_proposals", "source_chunk_id", "document_chunks"),
+            ("memory_items", "proposal_id", "memory_proposals"),
+            ("memory_items", "source_document_id", "documents"),
+            ("memory_events", "proposal_id", "memory_proposals"),
+            ("memory_events", "memory_id", "memory_items"),
+            ("agent_events", "run_id", "agent_runs"),
+            ("claims", "knowledge_id", "knowledge"),
+            ("claim_relations", "source_claim_id", "claims"),
+            ("claim_relations", "target_claim_id", "claims"),
+            ("claim_assessments", "claim_id", "claims"),
+        )
+        required_objects.extend(
+            (
+                "trigger",
+                f"validate_{child}_{child_key}_{suffix}_workspace",
+            )
+            for child, child_key, _parent in workspace_relationships
+            for suffix in ("insert", "update")
+        )
+        required_objects.extend(
+            (
+                "trigger",
+                f"validate_memory_items_source_chunk_{suffix}_workspace",
+            )
+            for suffix in ("insert", "update")
+        )
         required_objects.extend(
             (
                 ("index", "idx_document_chunks_workspace_document"),
