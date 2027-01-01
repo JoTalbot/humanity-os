@@ -4,6 +4,7 @@ import pytest
 
 from humanity_os.app import create_app
 from humanity_os.enrollment import EnrollmentError, EnrollmentStore
+from humanity_os.memory import MemoryStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import WorkspaceAccessDenied, WorkspaceAuthorizer
 
@@ -148,6 +149,40 @@ def test_active_human_owner_retains_supported_invitation_and_reviewer_grant(tmp_
         "principal:human-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
     ).role == "reviewer"
 
+    proposal = MemoryStore(database).create_proposal(
+        title="Human approval remains available",
+        content="An active human owner can finalize this decision.",
+        rationale="Positive service-boundary control.",
+        actor="agent:curator",
+        actor_id=None,
+        actor_kind="system",
+        principal_id=None,
+    )
+    approved = MemoryStore(database).approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert approved["status"] == "active"
+
+    reviewer_proposal = MemoryStore(database).create_proposal(
+        title="Explicit reviewer approval remains available",
+        content="An explicitly granted human reviewer can finalize this decision.",
+        rationale="Positive reviewer capability control.",
+        actor="agent:curator",
+        actor_id=None,
+        actor_kind="system",
+        principal_id=None,
+    )
+    reviewer_approved = MemoryStore(database).approve(
+        reviewer_proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id="principal:human-reviewer",
+        principal_id="principal:human-reviewer",
+    )
+    assert reviewer_approved["status"] == "active"
+
 
 def test_service_principal_cannot_revoke_invitations_grants_or_change_memberships(tmp_path):
     database = _database_with_service_owner(tmp_path)
@@ -219,3 +254,83 @@ def test_service_principal_cannot_revoke_invitations_grants_or_change_membership
         assert connection.execute(
             "SELECT COUNT(*) FROM auth_audit_events"
         ).fetchone()[0] == before_audit
+
+
+
+def test_service_principal_cannot_approve_or_reject_memory_proposals(tmp_path):
+    database = _database_with_service_owner(tmp_path)
+    memory = MemoryStore(database)
+    approved_candidate = memory.create_proposal(
+        title="Agent approval must remain pending",
+        content="A service principal cannot finalize a human-governed decision.",
+        rationale="Direct store boundary regression.",
+        actor="agent:curator",
+        actor_id=None,
+        actor_kind="system",
+        principal_id=None,
+    )
+    rejected_candidate = memory.create_proposal(
+        title="Agent rejection must remain pending",
+        content="A service principal cannot reject a human-governed decision.",
+        rationale="Direct store boundary regression.",
+        actor="agent:curator",
+        actor_id=None,
+        actor_kind="system",
+        principal_id=None,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before = {
+            "proposals": connection.execute(
+                "SELECT id, status, reviewed_at, approved_memory_id FROM memory_proposals ORDER BY id"
+            ).fetchall(),
+            "memories": connection.execute(
+                "SELECT id, proposal_id FROM memory_items ORDER BY id"
+            ).fetchall(),
+            "events": connection.execute(
+                "SELECT proposal_id, memory_id, event_type, actor FROM memory_events ORDER BY rowid"
+            ).fetchall(),
+            "authorship": connection.execute(
+                """SELECT resource_type, resource_id, actor_kind, actor_id
+                   FROM resource_authorship
+                   WHERE resource_type IN ('memory_items', 'memory_events')
+                   ORDER BY resource_type, resource_id"""
+            ).fetchall(),
+        }
+
+    with pytest.raises(PermissionError):
+        memory.approve(
+            approved_candidate["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id="principal:service-agent",
+            principal_id="principal:service-agent",
+        )
+    with pytest.raises(PermissionError):
+        memory.reject(
+            rejected_candidate["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id="principal:service-agent",
+            principal_id="principal:service-agent",
+        )
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            "proposals": connection.execute(
+                "SELECT id, status, reviewed_at, approved_memory_id FROM memory_proposals ORDER BY id"
+            ).fetchall(),
+            "memories": connection.execute(
+                "SELECT id, proposal_id FROM memory_items ORDER BY id"
+            ).fetchall(),
+            "events": connection.execute(
+                "SELECT proposal_id, memory_id, event_type, actor FROM memory_events ORDER BY rowid"
+            ).fetchall(),
+            "authorship": connection.execute(
+                """SELECT resource_type, resource_id, actor_kind, actor_id
+                   FROM resource_authorship
+                   WHERE resource_type IN ('memory_items', 'memory_events')
+                   ORDER BY resource_type, resource_id"""
+            ).fetchall(),
+        }
+    assert after == before
+    assert memory.get_proposal(approved_candidate["id"], principal_id=None)["status"] == "pending_review"
+    assert memory.get_proposal(rejected_candidate["id"], principal_id=None)["status"] == "pending_review"
