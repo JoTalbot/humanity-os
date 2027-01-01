@@ -2,8 +2,8 @@
 
 import sqlite3
 
-from humanity_os import schema as schema_module
 from humanity_os.app import create_app
+from humanity_os import schema as schema_module
 
 
 _INDEXES = (
