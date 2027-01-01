@@ -371,7 +371,7 @@ class KnowledgeStore:
             ).fetchone()
             if source_table is not None:
                 for source_row in connection.execute(
-                    """SELECT source_sha256, source_bytes_base64
+                    """SELECT source_sha256, source_bytes_base64, source_locators_json
                        FROM document_sources"""
                 ):
                     encoded_source = source_row[1]
@@ -402,6 +402,19 @@ class KnowledgeStore:
                     ):
                         raise sqlite3.DatabaseError(
                             "Backup contains an invalid document source payload"
+                        )
+
+                    try:
+                        source_locators = json.loads(source_row[2])
+                    except (TypeError, json.JSONDecodeError) as exc:
+                        raise sqlite3.DatabaseError(
+                            "Backup contains invalid document source locators"
+                        ) from exc
+                    if not isinstance(source_locators, list) or any(
+                        not isinstance(locator, dict) for locator in source_locators
+                    ):
+                        raise sqlite3.DatabaseError(
+                            "Backup contains invalid document source locators"
                         )
             validate_optional(
                 "knowledge_conflicts",
