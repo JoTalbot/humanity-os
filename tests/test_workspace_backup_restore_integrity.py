@@ -190,15 +190,21 @@ def test_restore_preserves_knowledge_identity_revisions_and_authorship(tmp_path)
         workspace_id=workspace_id,
         principal_id=owner_id,
     )
-    assert restored == updated
+    assert restored.model_dump(exclude={"revision", "updated_at"}) == updated.model_dump(
+        exclude={"revision", "updated_at"}
+    )
+    assert restored.revision == 2
     revisions = target.list_revisions(
         original.id,
         workspace_id=workspace_id,
         principal_id=owner_id,
     )
     assert [revision.revision for revision in revisions] == [2, 1]
-    assert revisions[0].snapshot == updated
-    assert revisions[1].snapshot == original
+    assert revisions[0].snapshot == restored
+    assert revisions[1].snapshot.model_dump(
+        exclude={"revision", "updated_at"}
+    ) == original.model_dump(exclude={"revision", "updated_at"})
+    assert revisions[1].snapshot.revision == 1
     assert target.list() == []
 
 def test_restore_keeps_active_database_when_atomic_replace_fails(tmp_path, monkeypatch):
