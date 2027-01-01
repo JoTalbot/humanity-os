@@ -542,14 +542,79 @@ class MemoryStore:
             status=status, limit=limit, workspace_id=workspace_id, principal_id=principal_id
         )["items"]
 
+    @staticmethod
+    def _require_approval_authority(
+        connection: sqlite3.Connection,
+        *,
+        workspace_id: str,
+        actor_id: str | None,
+        principal_id: str | None,
+        system_authorized: bool,
+    ) -> None:
+        """Require a live human approval capability at the store boundary."""
+        if actor_id is None:
+            if system_authorized and principal_id is None:
+                return
+            raise PermissionError("An active human principal is required for memory approval")
+        if system_authorized or principal_id != actor_id:
+            raise PermissionError("Memory approval actor must match the authenticated human principal")
+
+        tables = {
+            row["name"]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if not {"principals", "workspace_memberships"}.issubset(tables):
+            # Preserve the owner-only legacy store API for pre-workspace databases.
+            if actor_id == OWNER_PRINCIPAL_ID and principal_id == OWNER_PRINCIPAL_ID:
+                return
+            raise PermissionError("An active human workspace member is required for memory approval")
+
+        membership = connection.execute(
+            """SELECT membership.role
+               FROM principals AS principal
+               JOIN workspace_memberships AS membership
+                 ON membership.principal_id = principal.id
+               WHERE principal.id = ?
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'
+                 AND membership.workspace_id = ?
+                 AND membership.status = 'active'""",
+            (actor_id, workspace_id),
+        ).fetchone()
+        if membership is None:
+            raise PermissionError("An active human workspace member is required for memory approval")
+        if membership["role"] in {"owner", "admin"}:
+            return
+        if membership["role"] == "reviewer":
+            grant = connection.execute(
+                """SELECT 1 FROM workspace_capability_grants
+                   WHERE workspace_id = ? AND principal_id = ?
+                     AND capability = 'memory:approve' AND revoked_at IS NULL""",
+                (workspace_id, actor_id),
+            ).fetchone()
+            if grant is not None:
+                return
+        raise PermissionError("The active human principal lacks memory approval authority")
+
     def approve(
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
+        system_authorized: bool = False,
     ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._require_approval_authority(
+                connection,
+                workspace_id=workspace_id,
+                actor_id=actor_id,
+                principal_id=principal_id,
+                system_authorized=system_authorized,
+            )
             self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
             proposal_params: list[object] = [proposal_id, workspace_id]
@@ -626,9 +691,18 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
+        system_authorized: bool = False,
     ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._require_approval_authority(
+                connection,
+                workspace_id=workspace_id,
+                actor_id=actor_id,
+                principal_id=principal_id,
+                system_authorized=system_authorized,
+            )
             self._require_event_authorship_registry(connection)
             proposal_sql = "SELECT status FROM memory_proposals WHERE id = ? AND workspace_id = ?"
             proposal_params: list[object] = [proposal_id, workspace_id]
