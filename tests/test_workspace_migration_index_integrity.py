@@ -13,8 +13,10 @@ from humanity_os.schema import run_schema_migrations
     [
         (
             "idx_memory_events_workspace_id",
-            "CREATE INDEX idx_memory_events_workspace_id "
-            "ON memory_events(id)",
+            (
+                "CREATE INDEX idx_memory_events_workspace_id "
+                "ON memory_events(id)"
+            ),
         ),
         (
             "idx_memory_events_workspace_id",
@@ -22,8 +24,10 @@ from humanity_os.schema import run_schema_migrations
         ),
         (
             "idx_document_chunks_workspace_document",
-            "CREATE INDEX idx_document_chunks_workspace_document "
-            "ON document_chunks(document_id, workspace_id, ordinal)",
+            (
+                "CREATE INDEX idx_document_chunks_workspace_document "
+                "ON document_chunks(document_id, workspace_id, ordinal)"
+            ),
         ),
     ],
 )
