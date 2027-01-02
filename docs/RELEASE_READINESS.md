@@ -135,3 +135,15 @@ Observed integration state after PR #3594:
 - The project version remains `0.2.0`, and the published baseline remains `v0.2.0`. No 0.3 tag, release, publication, deployment, or collaborator-access expansion is authorized by this checkpoint.
 
 Preserve the fail-closed policy: non-owner `/v1/*` remains denied, collaborator data access remains disabled, and networking remains loopback-only. PR #3594's test closes only the generated-document-context isolation cell; it does not satisfy the complete cross-tenant matrix or overall 0.3 acceptance. Automated axe-core evidence is not manual WCAG conformance certification.
+
+
+## Superseding 0.3 release-gate checkpoint — 2027-01-02 (R1221)
+
+- Current `main` HEAD at this checkpoint: `3fc216dd09b3a05eb3f76e93ba530a8a1820cfe0`.
+- Agent 3 PR #3595 is **MERGED** at merge commit `9dfe2525a7f8c3c99a045f90f5f1e5bd893f1fba`. Its final head `2d28b88f083b4a6e4905f4833108da0090881da1` passed exact-head pull_request CI #53290743588. The PR changed only `BOARD.md` and this release-readiness document; no inline review threads were present. Earlier text stating that PR #3595 remained OPEN/DRAFT is superseded by this checkpoint.
+- Exact-SHA push workflow #53294039623 for current `main` was **IN_PROGRESS** when inspected. No SUCCESS is claimed for this main SHA, and prior commit-specific CI results do not transfer.
+- No open PR with head `agent-3/*` was found in the live open-PR inventory. Therefore no open Agent 3 DIRTY conflict required editing or resolution.
+- GitHub Issue #3096 remains **OPEN/P1** and continues to block 0.3 release eligibility. The remaining role/status API denial, next-request revocation/suspension, cross-tenant non-observability, last-owner lifecycle, agent-authority, migration recovery, and exact-tag validation gates remain outstanding.
+- Preserve fail-closed behavior: non-owner `/v1/*` denied, collaborator data access disabled, and networking loopback-only. The focused PR #3594 and documentation PR #3595 do not establish overall 0.3 acceptance. WCAG 2.2 AA remains the design target; manual verification remains owner-deferred, and automated browser evidence is not certification.
+
+This checkpoint records GitHub/Actions metadata only. It does not claim local tests, runtime probes, manual accessibility checks, complete security review, release-candidate validation, or 0.3 acceptance.
