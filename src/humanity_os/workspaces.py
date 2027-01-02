@@ -238,8 +238,8 @@ class WorkspaceAuthorizer:
                 (grant["workspace_id"], revoked_by_principal_id),
             ).fetchone()
             if grantor is None:
-                raise WorkspaceAccessDenied(
-                    "An active human workspace owner or admin is required"
+                raise sqlite3.IntegrityError(
+                    "active owner or admin membership required to revoke capability"
                 )
             cursor = connection.execute(
                 """UPDATE workspace_capability_grants
