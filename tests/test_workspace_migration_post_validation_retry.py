@@ -201,3 +201,76 @@ def test_migration_rolls_back_when_post_write_foreign_key_check_finds_violation(
         assert _domain_table_snapshot(connection) == domain_before
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_migration_rolls_back_partial_index_ddl_when_later_index_creation_fails(
+    tmp_path,
+):
+    import humanity_os.app as app_module
+    import humanity_os.schema as schema_module
+
+    database = tmp_path / "workspace-migration-partial-index-ddl.sqlite3"
+    app_module.create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DELETE FROM schema_migrations WHERE version = 7")
+        for index_name in _INDEXES:
+            connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
+        domain_before = _domain_table_snapshot(connection)
+
+    # Fail after the first index has been created but before the remaining
+    # migration DDL can complete. This exercises rollback of partially-applied
+    # DDL rather than a failure at the final validation boundary.
+    denied_index = _INDEXES[1]
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        denied_creates = []
+
+        def deny_second_index(
+            action, first_argument, second_argument, database_name, source
+        ):
+            if (
+                action == sqlite3.SQLITE_CREATE_INDEX
+                and first_argument == denied_index
+            ):
+                denied_creates.append((first_argument, second_argument))
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        connection.set_authorizer(deny_second_index)
+        try:
+            try:
+                schema_module.run_schema_migrations(connection)
+            except sqlite3.DatabaseError as exc:
+                assert "not authorized" in str(exc).lower()
+            else:
+                raise AssertionError(
+                    "the injected mid-migration index failure was not triggered"
+                )
+        finally:
+            connection.set_authorizer(None)
+
+        assert denied_creates == [(denied_index, "memory_items")]
+
+    # A new connection must see neither the first index nor the migration
+    # marker; all pre-existing domain rows must remain byte-for-byte equivalent.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 7"
+        ).fetchone() is None
+        assert _workspace_query_indexes(connection) == set()
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+        latest_version = schema_module._MIGRATIONS[-1][0]
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert _workspace_query_indexes(connection) == set(_INDEXES)
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 7"
+        ).fetchone()[0] == "workspace_query_indexes"
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
