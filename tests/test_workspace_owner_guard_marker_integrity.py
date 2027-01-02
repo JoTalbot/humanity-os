@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from humanity_os.app import create_app
-from humanity_os.schema import run_schema_migrations
+import humanity_os.app as app_module
+import humanity_os.schema as schema_module
 
 
 _OWNER_GUARD_TRIGGERS = (
@@ -29,7 +29,7 @@ def test_applied_owner_guard_marker_rejects_missing_trigger(
     tmp_path, trigger_name, _trigger_event
 ):
     database = tmp_path / f"missing-{trigger_name}.sqlite3"
-    create_app(str(database))
+    app_module.create_app(str(database))
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -41,7 +41,7 @@ def test_applied_owner_guard_marker_rejects_missing_trigger(
         RuntimeError,
         match=f"Schema migration 8 postcondition failed: missing trigger {trigger_name}",
     ):
-        run_schema_migrations(connection)
+        schema_module.run_schema_migrations(connection)
 
 
 @pytest.mark.parametrize(
