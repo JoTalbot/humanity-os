@@ -35,7 +35,7 @@ def test_tag_release_requires_ancestry_from_main() -> None:
     assert re.search(
         r'elif \[ "\$RELEASE_EVENT" = "push" \]; then.*?'
         r'test "\$RELEASE_REF" = "refs/tags/\$RELEASE_TAG".*?'
-        r'tagged_commit=.*?git rev-parse --verify "refs/tags/\$RELEASE_TAG\\^\\{commit\\}".*?'
+        r'tagged_commit=.*?git rev-parse --verify "refs/tags/\$RELEASE_TAG\^\{commit\}".*?'
         r'git merge-base --is-ancestor "\$GITHUB_SHA" origin/main',
         step,
         re.DOTALL,
