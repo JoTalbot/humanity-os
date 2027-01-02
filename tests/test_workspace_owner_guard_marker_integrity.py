@@ -54,6 +54,8 @@ def test_applied_owner_guard_marker_rejects_missing_trigger(
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()[0] == "active_human_owner_guard"
+        if trigger_name == "principals_keep_active_workspace_owner":
+            connection.execute("DELETE FROM schema_migrations WHERE version = 11")
         connection.execute(f'DROP TRIGGER "{trigger_name}"')
 
     with sqlite3.connect(database) as connection, pytest.raises(
@@ -117,6 +119,12 @@ _NEW_OWNER_GUARD_TRIGGERS = (
         "active_human_owner_membership_identity_guard",
         "workspace_memberships_keep_human_owner_identity",
         "BEFORE UPDATE OF principal_id ON workspace_memberships",
+    ),
+    (
+        11,
+        "active_human_owner_revocation_guard",
+        "principals_keep_active_workspace_owner",
+        "BEFORE UPDATE OF status ON principals",
     ),
 )
 
