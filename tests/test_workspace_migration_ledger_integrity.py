@@ -395,6 +395,19 @@ def test_restore_rejects_corrupt_migration_ledger_before_safety_backup(
 
     with sqlite3.connect(backup_path) as connection:
         if corruption == "blob_version":
+            rows = connection.execute(
+                "SELECT version, name, applied_at FROM schema_migrations"
+            ).fetchall()
+            connection.execute("DROP TABLE schema_migrations")
+            # SQLite INTEGER PRIMARY KEY aliases rowid and cannot store a BLOB;
+            # rebuild an unconstrained ledger to model damaged on-disk metadata.
+            connection.execute(
+                "CREATE TABLE schema_migrations(version, name, applied_at)"
+            )
+            connection.executemany(
+                "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+                rows,
+            )
             connection.execute(
                 "UPDATE schema_migrations SET version = ? WHERE version = 1",
                 (sqlite3.Binary(b"1"),),
