@@ -176,3 +176,15 @@ This is a documentation and ancestry synchronization checkpoint only. It does no
 - Issue #3096 remains **OPEN/P1**; 0.3 release eligibility remains blocked. Preserve non-owner `/v1/*` denial, disabled collaborator data access, and loopback-only networking. WCAG 2.2 AA remains the design target; manual verification remains owner-deferred and automated axe-core results are not certification.
 
 This is a documentation and ancestry synchronization checkpoint only. It does not claim 0.3 acceptance, complete security review, manual accessibility verification, release-candidate validation, or authorize merge, tag, release, deployment, or access expansion.
+
+
+## Superseding release-gate evidence checkpoint — 2027-01-02 (R1214)
+
+- Current `main` HEAD: `1b989fae0573e19258e3a37ca1e4f89f3385a84c`. Exact-SHA push workflow #53282090477 completed **SUCCESS** for this commit. This is main-branch evidence only; it does not validate the separate Agent 3 documentation branch.
+- The owned Agent 3 branch is based on this exact `main` SHA. Its current aggregate diff is limited to `BOARD.md` and `docs/RELEASE_READINESS.md`; no source or workflow paths are changed.
+- PR #3571 was closed without merge at `2027-01-02T10:08:34Z`; its `merged_at` field is absent. It was not reopened and no replacement PR was created. The branch is retained as Agent 3's working branch; do not describe its changes as integrated.
+- Exact-head workflow lookup for the current Agent 3 branch SHA `5d4f6586ce6062307f4bd781f96b85c7f1e17a67` returned no pull-request runs and its combined commit status is empty. Agent 3 branch validation is therefore **PENDING / UNVERIFIED**. The prior PR workflow success applies only to its earlier SHA.
+- Issue #3096 remains **OPEN/P1** and continues to block 0.3 release eligibility. No completion of the full authorization, cross-tenant isolation, migration-preservation, agent-authority, or release-candidate matrix is inferred from focused merged work.
+- Preserve fail-closed policy: non-owner `/v1/*` denied, collaborator data access disabled, networking loopback-only. WCAG 2.2 AA remains the design target; manual verification remains owner-deferred, and automated axe-core results are not conformance certification.
+
+This checkpoint records current repository and Actions metadata only. It does not claim local tests, runtime probes, complete security review, manual accessibility verification, 0.3 acceptance, or authorize merge, tag, release, deployment, or access expansion.
