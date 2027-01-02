@@ -413,6 +413,18 @@ def test_read_only_agent_tool_cannot_search_workspace_without_initiator_membersh
                WHERE workspace_id = ? AND principal_id = ? AND status = 'active'""",
             (foreign_workspace_id, OWNER_PRINCIPAL_ID),
         ).fetchone() is None
+    # Positive control: the same profile-granted read tool works in the
+    # initiator's actual workspace, proving the denial below is scope-specific.
+    allowed = app.state.agent_runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "foreign private marker"},
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert allowed["run_id"]
+
+    with sqlite3.connect(database) as connection:
         before = {
             table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
             for table in ("agent_runs", "agent_events")
