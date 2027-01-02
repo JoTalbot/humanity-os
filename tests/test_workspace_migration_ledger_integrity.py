@@ -285,20 +285,23 @@ def test_domain_store_can_initialize_before_auth_store(tmp_path):
 
     database = tmp_path / "domain-before-auth.sqlite3"
 
-    # KnowledgeStore owns only its domain tables. Coordinated identity/workspace
-    # migrations must wait for the application startup sequence to initialize all
-    # dependent stores; running them here would publish a partial authorship schema.
+    # KnowledgeStore creates the shared migration ledger after its domain
+    # schema commits. Migration 3 must remain deferred until AuthStore creates
+    # auth_audit_events, the final table in the workspace-ownership catalog.
     KnowledgeStore(database)
     with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_sessions'"
         ).fetchone() is None
         assert connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+            "SELECT 1 FROM schema_migrations WHERE version = 1"
+        ).fetchone() is not None
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 3"
         ).fetchone() is None
 
-    # AuthStore may initialize identity primitives later, but migration 3 remains
-    # deferred until the full domain table catalog is present.
+    # AuthStore completes the table catalog, allowing the deferred ownership
+    # backfill to commit with its marker and required indexes/triggers.
     AuthStore(database)
     with sqlite3.connect(database) as connection:
         columns = {
@@ -310,7 +313,7 @@ def test_domain_store_can_initialize_before_auth_store(tmp_path):
         ).fetchone() is not None
         assert connection.execute(
             "SELECT 1 FROM schema_migrations WHERE version = 3"
-        ).fetchone() is None
+        ).fetchone() is not None
         assert connection.execute(
             "PRAGMA foreign_key_check"
         ).fetchall() == []
