@@ -450,7 +450,7 @@ def test_owner_revocation_guard_migration_rolls_back_and_retries_atomically(
         sqlite3.IntegrityError, match="workspace must retain an active owner"
     ), sqlite3.connect(database) as connection:
         connection.execute(
-            "UPDATE principals SET status = 'revoked' WHERE id = ?",
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
             (OWNER_PRINCIPAL_ID,),
         )
 
