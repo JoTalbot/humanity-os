@@ -132,3 +132,83 @@ def test_service_principal_cannot_read_owner_only_enrollment_data(tmp_path):
         enrollment.list_reviewer_capabilities(
             workspace_id, "principal:agent-owner", reviewer_id
         )
+
+@pytest.mark.parametrize("revocation", ["membership", "principal"])
+def test_inactive_human_owner_cannot_read_owner_only_enrollment_data(
+    tmp_path, revocation
+):
+    database = tmp_path / f"revoked-human-owner-{revocation}.sqlite3"
+    enrollment = _create_agent_owner(database)
+    workspace_id = "workspace:agent-owner"
+    owner_id = "principal:human-owner"
+    backup_owner_id = "principal:human-owner-backup"
+    reviewer_id = "principal:human-reviewer"
+
+    # Keep a second active human owner so the database's last-owner invariant
+    # remains satisfied while the original owner's authority is withdrawn.
+    with sqlite3.connect(database) as connection:
+        for principal_id, name in (
+            (owner_id, "Human Owner"),
+            (backup_owner_id, "Backup Human Owner"),
+            (reviewer_id, "Human Reviewer"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2027-01-02T00:00:00+00:00')""",
+                (principal_id, name),
+            )
+        for principal_id, role in (
+            (owner_id, "owner"),
+            (backup_owner_id, "owner"),
+            (reviewer_id, "reviewer"),
+        ):
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, ?, 'active', '2027-01-02T00:00:00+00:00')""",
+                (f"membership:{principal_id}", workspace_id, principal_id, role),
+            )
+
+    invitation = enrollment.create_invitation(workspace_id, owner_id, "viewer")
+    grant_id = enrollment.grant_reviewer_capability(
+        workspace_id, owner_id, reviewer_id, "memory:approve"
+    )
+
+    with sqlite3.connect(database) as connection:
+        if revocation == "membership":
+            connection.execute(
+                """UPDATE workspace_memberships SET status = 'suspended'
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (workspace_id, owner_id),
+            )
+        else:
+            connection.execute(
+                "UPDATE principals SET status = 'suspended' WHERE id = ?",
+                (owner_id,),
+            )
+
+    # An old owner ID must not retain read authority after either membership
+    # revocation or principal suspension, even though its old owner row remains.
+    with pytest.raises(PermissionError, match="active workspace owner"):
+        enrollment.list_members(workspace_id, owner_id)
+    with pytest.raises(PermissionError, match="active workspace owner"):
+        enrollment.list_invitations(workspace_id, owner_id)
+    with pytest.raises(PermissionError, match="active workspace owner"):
+        enrollment.list_reviewer_capabilities(workspace_id, owner_id, reviewer_id)
+
+    # Revoking one owner's authority must not break the remaining active human
+    # owner's access to the same records.
+    assert any(
+        item["id"] == invitation["id"]
+        for item in enrollment.list_invitations(workspace_id, backup_owner_id)
+    )
+    assert [
+        item["id"]
+        for item in enrollment.list_reviewer_capabilities(
+            workspace_id, backup_owner_id, reviewer_id
+        )
+    ] == [grant_id]
+    assert any(
+        item["principal_id"] == owner_id
+        for item in enrollment.list_members(workspace_id, backup_owner_id)
+    )
