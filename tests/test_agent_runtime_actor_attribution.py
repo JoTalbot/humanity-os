@@ -389,3 +389,62 @@ def test_agent_invocation_cannot_cross_into_workspace_without_initiator_membersh
         }
 
     assert after == before
+
+
+def test_read_only_agent_tool_cannot_search_workspace_without_initiator_membership(tmp_path):
+    """A profile-granted read tool must not bypass the initiator's workspace scope."""
+    database = tmp_path / "agent-cross-workspace-search-denial.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    foreign_workspace_id = "workspace:agent-search-isolation-target"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (
+                   ?, 'agent-search-isolation-target', 'Agent search isolation target',
+                   'shared', 'private', ?, '2027-01-02T00:00:00+00:00'
+               )""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        assert connection.execute(
+            """SELECT 1 FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ? AND status = 'active'""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        ).fetchone() is None
+    # Positive control: the same profile-granted read tool works in the
+    # initiator's actual workspace, proving the denial below is scope-specific.
+    allowed = app.state.agent_runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "foreign private marker"},
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert allowed["run_id"]
+
+    with sqlite3.connect(database) as connection:
+        before = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+            for table in ("agent_runs", "agent_events")
+        }
+
+    # documents.search is intentionally granted to researcher; this exercises
+    # the workspace boundary independently of the privileged-tool allowlist.
+    with pytest.raises(PermissionError, match="active workspace membership"):
+        app.state.agent_runtime.invoke(
+            "researcher",
+            "documents.search",
+            {"query": "foreign private marker"},
+            workspace_id=foreign_workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+            for table in ("agent_runs", "agent_events")
+        }
+
+    assert after == before
