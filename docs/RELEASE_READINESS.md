@@ -135,3 +135,17 @@ Observed integration state after PR #3594:
 - The project version remains `0.2.0`, and the published baseline remains `v0.2.0`. No 0.3 tag, release, publication, deployment, or collaborator-access expansion is authorized by this checkpoint.
 
 Preserve the fail-closed policy: non-owner `/v1/*` remains denied, collaborator data access remains disabled, and networking remains loopback-only. PR #3594's test closes only the generated-document-context isolation cell; it does not satisfy the complete cross-tenant matrix or overall 0.3 acceptance. Automated axe-core evidence is not manual WCAG conformance certification.
+
+
+## Superseding 0.3 release-gate checkpoint — 2027-01-02 (R1205)
+
+Observed integration state after PR #3595:
+
+- Current `main` HEAD: `9dfe2525a7f8c3c99a045f90f5f1e5bd893f1fba`, the merge commit for PR #3595; its first parent is `98ec2ca534f8a457acf2999d5189a91b1ddd16fb`.
+- PR #3595 is **MERGED**, not OPEN/DRAFT. Its merged scope is documentation-only: `BOARD.md` and `docs/RELEASE_READINESS.md`. The PR body records that it refreshed release evidence for PR #3594 and included an Agent 3 ledger update. The actual merged diff appends the R1200 and R1202 checkpoints; it does not contain a separate R1204 checkpoint. This entry supersedes the stale R1202 wording that described PR #3595 as still open.
+- PR #3595 exact-head pull_request workflow #53290743588 completed **SUCCESS** on head `2d28b88f083b4a6e4905f4833108da0090881da1`. The exact-main push workflow #53291919737 completed **SUCCESS** on current `main` HEAD `9dfe2525a7f8c3c99a045f90f5f1e5bd893f1fba`. These results apply only to their recorded commits.
+- PR #3594 remains integrated as the focused authenticated `POST /v1/documents/context` tenant-isolation regression. Its exact-head pull_request CI #53288952067 completed **SUCCESS**. This closes only that generated-context isolation test cell.
+- GitHub Issue #3096 remains **OPEN/P1** and continues to block 0.3 release eligibility. Outstanding acceptance includes exhaustive role/status coverage for every `/v1/*` route, non-member denial, next-request revocation/suspension with existing sessions, cross-tenant non-observability across remaining resources, last-active-owner lifecycle protection, complete agent-authority denial, migration recovery and preservation, and exact-tag release-candidate validation.
+- Project version remains `0.2.0`; published baseline remains `v0.2.0`. No 0.3 tag, release, publication, deployment, or collaborator-access expansion is authorized by this checkpoint.
+
+Preserve fail-closed behavior: non-owner `/v1/*` requests remain denied, collaborator data access remains disabled, and networking remains loopback-only. WCAG 2.2 AA remains the design target; manual verification is owner-deferred, and automated axe-core success is not conformance certification. This checkpoint uses repository and Actions metadata only; it does not claim local tests, runtime probes, manual accessibility verification, complete security review, or 0.3 acceptance.
