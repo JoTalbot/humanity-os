@@ -295,7 +295,7 @@ def test_applied_principal_delete_guard_marker_rejects_unrelated_principal_join(
             (trigger_name,),
         ).fetchone()[0]
         weakened_sql, replacements = re.subn(
-            r"principal\\.id\\s*=\\s*membership\\.principal_id",
+            r"principal\.id\s*=\s*membership\.principal_id",
             "1 = 1",
             trigger_sql,
             count=1,
