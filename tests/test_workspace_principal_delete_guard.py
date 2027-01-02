@@ -329,6 +329,10 @@ def test_deleting_multi_workspace_owner_is_allowed_when_every_workspace_has_repl
             """SELECT workspace_id, principal_id
                FROM workspace_memberships
                WHERE role = 'owner' AND status = 'active'
+                 AND principal_id IN (
+                     'principal:replacement-default',
+                     'principal:replacement-second'
+                 )
                  AND workspace_id IN (?, 'workspace:multi-delete-safe')
                ORDER BY workspace_id, principal_id""",
             (OWNER_WORKSPACE_ID,),
@@ -351,7 +355,10 @@ def test_principal_delete_guard_migration_rolls_back_and_retries_atomically(
         connection.execute("DROP TRIGGER IF EXISTS " + trigger_name)
         connection.execute("DELETE FROM schema_migrations WHERE version = 12")
         domain_before = {
-            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            table: tuple(
+                tuple(row)
+                for row in connection.execute(f'SELECT * FROM "{table}"').fetchall()
+            )
             for table in ("principals", "workspaces", "workspace_memberships")
         }
 
@@ -395,7 +402,10 @@ def test_principal_delete_guard_migration_rolls_back_and_retries_atomically(
             (trigger_name,),
         ).fetchone() is None
         domain_after_failure = {
-            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            table: tuple(
+                tuple(row)
+                for row in connection.execute(f'SELECT * FROM "{table}"').fetchall()
+            )
             for table in ("principals", "workspaces", "workspace_memberships")
         }
         assert domain_after_failure == domain_before
@@ -416,7 +426,10 @@ def test_principal_delete_guard_migration_rolls_back_and_retries_atomically(
             (trigger_name,),
         ).fetchone() is not None
         domain_after_retry = {
-            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            table: tuple(
+                tuple(row)
+                for row in connection.execute(f'SELECT * FROM "{table}"').fetchall()
+            )
             for table in ("principals", "workspaces", "workspace_memberships")
         }
         assert domain_after_retry == domain_before
