@@ -156,7 +156,7 @@ def test_decisions_and_conflicts_are_isolated_between_valid_workspaces(tmp_path)
     # The denied write did not mutate the source workspace's pending conflict.
     foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
     owner_view = client.get(
-        f"/v1/conflicts?limit=100", headers=foreign_headers
+        "/v1/conflicts?limit=100", headers=foreign_headers
     )
     assert owner_view.status_code == 200
     assert [item["id"] for item in owner_view.json()["items"]] == [conflict.id]
