@@ -1,0 +1,168 @@
+"""Agent proposals preserve human initiation without granting human authority."""
+
+import sqlite3
+
+import pytest
+from pydantic import ValidationError
+
+from humanity_os.agent_runtime import AgentRuntime
+from humanity_os.app import create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def _proposal_arguments():
+    return {
+        "title": "Agent proposal attribution",
+        "content": "A proposal remains pending until a human reviews it.",
+        "rationale": "Verify separate initiator and agent attribution.",
+    }
+
+
+def test_agent_proposal_records_human_initiator_and_system_agent_actor(tmp_path):
+    database = tmp_path / "agent-proposal-attribution.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+
+    result = app.state.agent_runtime.invoke(
+        "curator",
+        "memory.propose",
+        _proposal_arguments(),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    proposal_id = result["result"]["proposal_id"]
+    run_id = result["run_id"]
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            """SELECT agent_id, tool_name, status, workspace_id,
+                      initiating_principal_id
+               FROM agent_runs WHERE id = ?""",
+            (run_id,),
+        ).fetchone()
+        run_events = connection.execute(
+            """SELECT event_type, workspace_id, initiating_principal_id
+               FROM agent_events WHERE run_id = ? ORDER BY occurred_at, id""",
+            (run_id,),
+        ).fetchall()
+        proposal_authorship = connection.execute(
+            """SELECT workspace_id, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'memory_proposals' AND resource_id = ?""",
+            (proposal_id,),
+        ).fetchone()
+        proposal_event = connection.execute(
+            """SELECT event_type, actor, workspace_id
+               FROM memory_events
+               WHERE proposal_id = ? ORDER BY occurred_at, id""",
+            (proposal_id,),
+        ).fetchall()
+        proposal_event_authorship = connection.execute(
+            """SELECT a.actor_kind, a.actor_id, a.workspace_id
+               FROM resource_authorship AS a
+               JOIN memory_events AS e ON e.id = a.resource_id
+               WHERE a.resource_type = 'memory_events' AND e.proposal_id = ?""",
+            (proposal_id,),
+        ).fetchall()
+        proposal_status = connection.execute(
+            "SELECT status FROM memory_proposals WHERE id = ?",
+            (proposal_id,),
+        ).fetchone()
+
+    assert run == (
+        "curator",
+        "memory.propose",
+        "completed",
+        OWNER_WORKSPACE_ID,
+        OWNER_PRINCIPAL_ID,
+    )
+    assert run_events == [
+        ("tool_invocation_started", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        ("tool_invocation_completed", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+    ]
+    assert proposal_authorship == (
+        OWNER_WORKSPACE_ID,
+        "system",
+        None,
+        "workspace",
+    )
+    assert proposal_event == [
+        ("proposal_created", "curator", OWNER_WORKSPACE_ID)
+    ]
+    assert proposal_event_authorship == [
+        ("system", None, OWNER_WORKSPACE_ID)
+    ]
+    assert proposal_status == ("pending_review",)
+
+
+def test_agent_cannot_forge_human_or_delegation_attribution_in_proposal_input(tmp_path):
+    database = tmp_path / "agent-proposal-forged-attribution.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    runtime: AgentRuntime = app.state.agent_runtime
+    arguments = {
+        **_proposal_arguments(),
+        "actor": "owner",
+        "actor_id": OWNER_PRINCIPAL_ID,
+        "actor_kind": "human",
+        "principal_id": OWNER_PRINCIPAL_ID,
+    }
+
+    with sqlite3.connect(database) as connection:
+        before = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+            for table in ("memory_proposals", "memory_events")
+        }
+        before_authorship = connection.execute(
+            """SELECT resource_type, resource_id, actor_kind, actor_id, workspace_id
+               FROM resource_authorship
+               WHERE resource_type IN ('memory_proposals', 'memory_events')
+               ORDER BY resource_type, resource_id"""
+        ).fetchall()
+
+    with pytest.raises(ValidationError):
+        runtime.invoke(
+            "curator",
+            "memory.propose",
+            arguments,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+            for table in ("memory_proposals", "memory_events")
+        }
+        after_authorship = connection.execute(
+            """SELECT resource_type, resource_id, actor_kind, actor_id, workspace_id
+               FROM resource_authorship
+               WHERE resource_type IN ('memory_proposals', 'memory_events')
+               ORDER BY resource_type, resource_id"""
+        ).fetchall()
+        failed_run = connection.execute(
+            """SELECT agent_id, tool_name, status, workspace_id,
+                      initiating_principal_id
+               FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 1"""
+        ).fetchone()
+        failed_events = connection.execute(
+            """SELECT event_type, workspace_id, initiating_principal_id
+               FROM agent_events
+               WHERE run_id = (
+                   SELECT id FROM agent_runs
+                   ORDER BY started_at DESC, id DESC LIMIT 1
+               )
+               ORDER BY occurred_at, id"""
+        ).fetchall()
+
+    assert after == before
+    assert after_authorship == before_authorship
+    assert failed_run == (
+        "curator",
+        "memory.propose",
+        "failed",
+        OWNER_WORKSPACE_ID,
+        OWNER_PRINCIPAL_ID,
+    )
+    assert failed_events == [
+        ("tool_invocation_started", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        ("tool_invocation_failed", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+    ]
