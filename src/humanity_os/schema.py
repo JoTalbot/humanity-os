@@ -996,6 +996,7 @@ def _validate_trigger_postcondition(
             "target.status = 'active'",
             "from workspace_memberships as membership",
             "join principals as principal",
+            "principal.id = membership.principal_id",
             "membership.workspace_id = target.workspace_id",
             "membership.principal_id != old.id",
             "membership.role = 'owner'",
