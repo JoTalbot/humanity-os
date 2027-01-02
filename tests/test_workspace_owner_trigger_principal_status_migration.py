@@ -188,7 +188,10 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
                  )
                BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
         )
-        connection.execute("DELETE FROM schema_migrations WHERE version = 8")
+        connection.executemany(
+            "DELETE FROM schema_migrations WHERE version = ?",
+            ((8,), (9,), (10,), (11,)),
+        )
         trigger_sql_before = {
             name: sql
             for name, sql in connection.execute(
