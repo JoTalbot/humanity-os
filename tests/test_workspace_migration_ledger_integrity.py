@@ -12,9 +12,12 @@ from humanity_os.app import create_app
         ("unknown_version", "(?i)unknown schema migration version"),
         ("duplicate_version", "(?i)duplicate schema migration version"),
         ("non_integer_version", "(?i)non-integer schema migration version"),
+        ("fractional_version", "(?i)non-integer schema migration version"),
         ("name_mismatch", "(?i)schema migration 1 name mismatch"),
+        ("non_text_name", "(?i)schema migration 1 name mismatch"),
         ("invalid_timestamp", "(?i)invalid schema migration timestamp"),
         ("missing_timestamp", "(?i)invalid schema migration timestamp"),
+        ("non_text_timestamp", "(?i)invalid schema migration timestamp"),
     ],
 )
 def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
@@ -48,12 +51,18 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
             corrupted.append(rows[0])
         elif corruption == "non_integer_version":
             corrupted[0] = ("not-an-integer", corrupted[0][1], corrupted[0][2])
+        elif corruption == "fractional_version":
+            corrupted[0] = (1.5, corrupted[0][1], corrupted[0][2])
         elif corruption == "name_mismatch":
             corrupted[0] = (corrupted[0][0], "unexpected_migration", corrupted[0][2])
+        elif corruption == "non_text_name":
+            corrupted[0] = (corrupted[0][0], b"workspace_identity", corrupted[0][2])
         elif corruption == "invalid_timestamp":
             corrupted[0] = (corrupted[0][0], corrupted[0][1], "not-a-timestamp")
         elif corruption == "missing_timestamp":
             corrupted[0] = (corrupted[0][0], corrupted[0][1], None)
+        elif corruption == "non_text_timestamp":
+            corrupted[0] = (corrupted[0][0], corrupted[0][1], b"2027-01-01T00:00:00+00:00")
         connection.executemany(
             "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
             corrupted,
