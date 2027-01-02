@@ -4,9 +4,6 @@ from __future__ import annotations
 
 import sqlite3
 
-import humanity_os.schema as schema_module
-from humanity_os.app import create_app
-
 
 _INDEXES = (
     "idx_memory_proposals_workspace_status_created",
@@ -45,8 +42,10 @@ def _workspace_query_indexes(connection):
 def test_workspace_query_index_migration_rolls_back_and_retries_after_reopen(
     tmp_path,
 ):
+    import humanity_os.app as app_module
+    import humanity_os.schema as schema_module
     database = tmp_path / "workspace-index-mid-ddl-restart.sqlite3"
-    create_app(str(database))
+    app_module.create_app(str(database))
 
     with sqlite3.connect(database) as connection:
         connection.execute("DELETE FROM schema_migrations WHERE version = 7")
