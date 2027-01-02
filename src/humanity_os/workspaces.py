@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from humanity_os.schema import record_resource_authorship
+
 REVIEW_CAPABILITIES = frozenset(
     {"memory:approve", "conflicts:resolve", "claims:assess", "evidence:review"}
 )
@@ -62,6 +64,46 @@ class WorkspaceAuthorizer:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
+
+    @staticmethod
+    def _record_capability_audit(
+        connection: sqlite3.Connection,
+        *,
+        occurred_at: str,
+        event_type: str,
+        workspace_id: str,
+        actor_id: str,
+    ) -> None:
+        columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(auth_audit_events)")
+        }
+        if "workspace_id" not in columns:
+            raise WorkspaceAccessDenied(
+                "Authentication audit workspace scope is unavailable"
+            )
+        authorship_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if authorship_table is None:
+            raise WorkspaceAccessDenied(
+                "Resource authorship audit schema is unavailable"
+            )
+        cursor = connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (?, ?, ?, ?)""",
+            (occurred_at, event_type, workspace_id, workspace_id),
+        )
+        record_resource_authorship(
+            connection,
+            resource_type="auth_audit_events",
+            resource_id=str(cursor.lastrowid),
+            workspace_id=workspace_id,
+            actor_kind="human",
+            actor_id=actor_id,
+            visibility="workspace",
+            created_at=occurred_at,
+        )
 
     def resolve_workspace(
         self, principal_id: str, requested_workspace_id: str | None = None
@@ -205,6 +247,13 @@ class WorkspaceAuthorizer:
                     now,
                 ),
             )
+            self._record_capability_audit(
+                connection,
+                occurred_at=now,
+                event_type="reviewer_capability_granted",
+                workspace_id=workspace_id,
+                actor_id=granted_by_principal_id,
+            )
         return grant_id
 
     def revoke_capability(
@@ -212,11 +261,47 @@ class WorkspaceAuthorizer:
     ) -> None:
         now = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            # Resolve the grant and authorize its human administrator under the
+            # same write lock as revocation. This direct helper must not become
+            # a service-principal bypass around EnrollmentStore's owner checks.
+            connection.execute("BEGIN IMMEDIATE")
+            grant = connection.execute(
+                """SELECT workspace_id
+                   FROM workspace_capability_grants
+                   WHERE id = ? AND revoked_at IS NULL""",
+                (grant_id,),
+            ).fetchone()
+            if grant is None:
+                raise LookupError("Active capability grant was not found")
+            grantor = connection.execute(
+                """SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal
+                     ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = ?
+                     AND membership.principal_id = ?
+                     AND membership.role IN ('owner', 'admin')
+                     AND membership.status = 'active'
+                     AND principal.kind = 'human'
+                     AND principal.status = 'active'""",
+                (grant["workspace_id"], revoked_by_principal_id),
+            ).fetchone()
+            if grantor is None:
+                raise sqlite3.IntegrityError(
+                    "active owner or admin membership required to revoke capability"
+                )
             cursor = connection.execute(
                 """UPDATE workspace_capability_grants
                    SET revoked_at = ?, revoked_by_principal_id = ?
-                   WHERE id = ? AND revoked_at IS NULL""",
-                (now, revoked_by_principal_id, grant_id),
+                   WHERE id = ? AND workspace_id = ? AND revoked_at IS NULL""",
+                (now, revoked_by_principal_id, grant_id, grant["workspace_id"]),
             )
             if cursor.rowcount != 1:
                 raise LookupError("Active capability grant was not found")
+            self._record_capability_audit(
+                connection,
+                occurred_at=now,
+                event_type="reviewer_capability_revoked",
+                workspace_id=grant["workspace_id"],
+                actor_id=revoked_by_principal_id,
+            )
