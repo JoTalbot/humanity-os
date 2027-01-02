@@ -1111,6 +1111,47 @@ def _validate_applied_migration_postconditions(
                 )
             if object_type == "trigger":
                 _validate_trigger_postcondition(connection, 5, object_name)
+            if object_type == "index":
+                index_row = connection.execute(
+                    "SELECT tbl_name FROM sqlite_master "
+                    "WHERE type = 'index' AND name = ?",
+                    (object_name,),
+                ).fetchone()
+                index_list_row = next(
+                    (
+                        row
+                        for row in connection.execute(
+                            'PRAGMA index_list("resource_authorship")'
+                        )
+                        if row["name"] == object_name
+                    ),
+                    None,
+                )
+                index_columns = tuple(
+                    (row["name"], row["desc"], row["coll"])
+                    for row in connection.execute(
+                        f'PRAGMA index_xinfo("{object_name}")'
+                    )
+                    if row["key"]
+                )
+                if (
+                    index_row is None
+                    or index_row["tbl_name"] != "resource_authorship"
+                    or index_list_row is None
+                    or index_list_row["unique"] != 0
+                    or index_list_row["partial"] != 0
+                    or index_columns
+                    != (
+                        ("workspace_id", 0, "BINARY"),
+                        ("actor_kind", 0, "BINARY"),
+                        ("actor_id", 0, "BINARY"),
+                        ("visibility", 0, "BINARY"),
+                    )
+                ):
+                    raise RuntimeError(
+                        "Schema migration 5 postcondition failed: "
+                        f"invalid index {object_name}"
+                    )
 
     if applied_migrations.get(9) == "active_human_owner_kind_guard":
         trigger_name = "principals_keep_active_human_owner_kind"
