@@ -217,13 +217,14 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
         )
 
 
+@pytest.mark.parametrize("fail_on_index", [2, 3])
 def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_reopen(
-    tmp_path,
+    tmp_path, fail_on_index
 ):
     from humanity_os.app import create_app
     from humanity_os.schema import _MIGRATIONS, run_schema_migrations
 
-    database = tmp_path / "workspace-index-mid-ddl-restart.sqlite3"
+    database = tmp_path / f"workspace-index-mid-ddl-restart-{fail_on_index}.sqlite3"
     create_app(str(database))
     index_names = (
         "idx_memory_proposals_workspace_status_created",
@@ -263,7 +264,7 @@ def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_re
         ):
             if action == sqlite3.SQLITE_CREATE_INDEX:
                 attempted_indexes.append(object_name)
-                if len(attempted_indexes) == 2:
+                if len(attempted_indexes) == fail_on_index:
                     return sqlite3.SQLITE_DENY
             return sqlite3.SQLITE_OK
 
@@ -274,7 +275,7 @@ def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_re
         finally:
             connection.set_authorizer(None)
 
-        assert attempted_indexes == list(index_names[:2])
+        assert attempted_indexes == list(index_names[:fail_on_index])
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
