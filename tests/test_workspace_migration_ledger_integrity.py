@@ -97,15 +97,26 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
         } & remaining_indexes
 
 
-
 @pytest.mark.parametrize(
     ("index_name", "table_name", "corruption"),
     [
-        ("idx_memory_proposals_workspace_status_created", "memory_proposals", "missing"),
+        (
+            "idx_memory_proposals_workspace_status_created",
+            "memory_proposals",
+            "missing",
+        ),
         ("idx_memory_items_workspace_status_updated", "memory_items", "missing"),
         ("idx_memory_events_workspace_time", "memory_events", "missing"),
-        ("idx_memory_proposals_workspace_status_created", "memory_proposals", "wrong_columns"),
-        ("idx_memory_items_workspace_status_updated", "memory_items", "wrong_columns"),
+        (
+            "idx_memory_proposals_workspace_status_created",
+            "memory_proposals",
+            "wrong_columns",
+        ),
+        (
+            "idx_memory_items_workspace_status_updated",
+            "memory_items",
+            "wrong_columns",
+        ),
         ("idx_memory_events_workspace_time", "memory_events", "wrong_columns"),
     ],
 )
