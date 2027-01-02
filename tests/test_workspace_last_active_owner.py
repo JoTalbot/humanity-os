@@ -983,3 +983,81 @@ def test_deleting_last_human_owner_principal_is_rejected_when_service_owner_exis
 
     assert human_owner == (1,)
     assert service_owner == ("owner", "active")
+
+
+def test_deleting_multi_workspace_owner_is_allowed_when_every_workspace_has_replacement(
+    tmp_path,
+):
+    """Deletion is safe only when each owned workspace retains a human owner."""
+    database = tmp_path / "delete-multi-workspace-owner-with-replacements.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'human', ?, 'active', '2027-01-02T00:00:00+00:00')""",
+            (
+                ("principal:multi-delete-target", "Multi-workspace target"),
+                ("principal:replacement-default", "Default replacement"),
+                ("principal:replacement-second", "Second replacement"),
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (
+                   'workspace:multi-delete-safe', 'multi-delete-safe',
+                   'Multi delete safe', 'shared', 'private', ?,
+                   '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2027-01-02T00:00:00+00:00')""",
+            (
+                (
+                    "membership:multi-delete-default-target",
+                    OWNER_WORKSPACE_ID,
+                    "principal:multi-delete-target",
+                ),
+                (
+                    "membership:multi-delete-default-replacement",
+                    OWNER_WORKSPACE_ID,
+                    "principal:replacement-default",
+                ),
+                (
+                    "membership:multi-delete-second-target",
+                    "workspace:multi-delete-safe",
+                    "principal:multi-delete-target",
+                ),
+                (
+                    "membership:multi-delete-second-replacement",
+                    "workspace:multi-delete-safe",
+                    "principal:replacement-second",
+                ),
+            ),
+        )
+
+        connection.execute(
+            "DELETE FROM principals WHERE id = 'principal:multi-delete-target'"
+        )
+
+        assert connection.execute(
+            "SELECT 1 FROM principals WHERE id = 'principal:multi-delete-target'"
+        ).fetchone() is None
+        remaining = connection.execute(
+            """SELECT workspace_id, principal_id
+               FROM workspace_memberships
+               WHERE role = 'owner' AND status = 'active'
+                 AND workspace_id IN (?, 'workspace:multi-delete-safe')
+               ORDER BY workspace_id, principal_id""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+
+    assert remaining == [
+        (OWNER_WORKSPACE_ID, "principal:replacement-default"),
+        ("workspace:multi-delete-safe", "principal:replacement-second"),
+    ]
