@@ -98,39 +98,75 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
 
 
 @pytest.mark.parametrize(
-    ("index_name", "table_name", "corruption"),
+    ("index_name", "table_name", "corruption", "actual_table"),
     [
         (
             "idx_memory_proposals_workspace_status_created",
             "memory_proposals",
             "missing",
+            None,
         ),
-        ("idx_memory_items_workspace_status_updated", "memory_items", "missing"),
-        ("idx_memory_events_workspace_time", "memory_events", "missing"),
+        (
+            "idx_memory_items_workspace_status_updated",
+            "memory_items",
+            "missing",
+            None,
+        ),
+        (
+            "idx_memory_events_workspace_time",
+            "memory_events",
+            "missing",
+            None,
+        ),
         (
             "idx_memory_proposals_workspace_status_created",
             "memory_proposals",
             "wrong_columns",
+            "memory_proposals",
         ),
         (
             "idx_memory_items_workspace_status_updated",
             "memory_items",
             "wrong_columns",
+            "memory_items",
         ),
-        ("idx_memory_events_workspace_time", "memory_events", "wrong_columns"),
+        (
+            "idx_memory_events_workspace_time",
+            "memory_events",
+            "wrong_columns",
+            "memory_events",
+        ),
+        (
+            "idx_memory_proposals_workspace_status_created",
+            "memory_proposals",
+            "wrong_table",
+            "memory_items",
+        ),
+        (
+            "idx_memory_items_workspace_status_updated",
+            "memory_items",
+            "wrong_table",
+            "memory_proposals",
+        ),
+        (
+            "idx_memory_events_workspace_time",
+            "memory_events",
+            "wrong_table",
+            "memory_items",
+        ),
     ],
 )
 def test_migration_runner_rejects_invalid_applied_query_indexes(
-    tmp_path, index_name, table_name, corruption
+    tmp_path, index_name, table_name, corruption, actual_table
 ):
     database = tmp_path / f"invalid-applied-index-{index_name}-{corruption}.sqlite3"
     create_app(str(database))
 
     with sqlite3.connect(database) as connection:
         connection.execute(f'DROP INDEX "{index_name}"')
-        if corruption == "wrong_columns":
+        if corruption != "missing":
             connection.execute(
-                f'CREATE INDEX "{index_name}" ON "{table_name}" (id)'
+                f'CREATE INDEX "{index_name}" ON "{actual_table}" (id)'
             )
 
     with sqlite3.connect(database) as connection:
