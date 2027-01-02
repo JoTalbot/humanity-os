@@ -23,10 +23,6 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
             OWNER_PRINCIPAL_ID,
         ),
         (
-            "UPDATE principals SET status = 'revoked' WHERE id = ?",
-            OWNER_PRINCIPAL_ID,
-        ),
-        (
             (
                 "UPDATE workspace_memberships SET workspace_id = ? "
                 "WHERE id = 'membership:local-owner'"
@@ -103,7 +99,10 @@ def test_schema_upgrade_owner_triggers_preserve_active_human_owner(
                       OR NEW.workspace_id != OLD.workspace_id)
                BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
         )
-        connection.execute("DELETE FROM schema_migrations WHERE version = 8")
+        connection.executemany(
+            "DELETE FROM schema_migrations WHERE version = ?",
+            ((8,), (9,), (10,), (11,)),
+        )
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
@@ -267,7 +266,7 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 10
+        assert schema_module.run_schema_migrations(connection) == 11
         assert schema_module.run_schema_migrations(connection) == 10
         applied = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
@@ -289,8 +288,8 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
 
 
 
-def test_active_human_owner_can_be_revoked_when_another_active_owner_remains(tmp_path):
-    database = tmp_path / "owner-revocation-with-alternate-owner.sqlite3"
+def test_active_human_owner_can_be_suspended_when_another_active_owner_remains(tmp_path):
+    database = tmp_path / "owner-suspension-with-alternate-owner.sqlite3"
     create_app(str(database))
 
     with sqlite3.connect(database) as connection:
@@ -312,7 +311,7 @@ def test_active_human_owner_can_be_revoked_when_another_active_owner_remains(tmp
             (OWNER_WORKSPACE_ID,),
         )
         connection.execute(
-            "UPDATE principals SET status = 'revoked' WHERE id = ?",
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
             (OWNER_PRINCIPAL_ID,),
         )
         remaining = connection.execute(
