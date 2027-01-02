@@ -353,11 +353,12 @@ class KnowledgeStore:
             # A durable migration marker is an assertion about the schema, not
             # merely historical metadata. Validate its storage and postconditions
             # before a backup is accepted or restore creates a safety snapshot.
-            ledger_exists = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-                "AND name = 'schema_migrations'"
+            ledger_object = connection.execute(
+                "SELECT type FROM sqlite_master WHERE name = 'schema_migrations'"
             ).fetchone()
-            if ledger_exists is not None:
+            if ledger_object is not None:
+                if ledger_object[0] != "table":
+                    raise RuntimeError("Malformed schema migration ledger object")
                 connection.row_factory = sqlite3.Row
                 _validate_schema_migration_ledger(connection)
 
