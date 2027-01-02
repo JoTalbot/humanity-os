@@ -83,8 +83,8 @@ def test_workspace_query_index_migration_rolls_back_after_mid_ddl_fault(
         assert _domain_table_snapshot(connection) == domain_before
 
         # Retrying after removing the fault must create the complete index set.
-        assert schema_module.run_schema_migrations(connection) == 10
-        assert schema_module.run_schema_migrations(connection) == 10
+        assert schema_module.run_schema_migrations(connection) == 11
+        assert schema_module.run_schema_migrations(connection) == 11
         assert _workspace_query_indexes(connection) == set(_INDEXES)
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 7"

@@ -16,7 +16,7 @@ def test_applied_owner_guard_marker_accepts_intact_triggers(tmp_path):
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 10
+        assert schema_module.run_schema_migrations(connection) == 11
         active_owners = connection.execute(
             """SELECT COUNT(*)
                FROM workspace_memberships
@@ -54,6 +54,8 @@ def test_applied_owner_guard_marker_rejects_missing_trigger(
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()[0] == "active_human_owner_guard"
+        if trigger_name == "principals_keep_active_workspace_owner":
+            connection.execute("DELETE FROM schema_migrations WHERE version = 11")
         connection.execute(f'DROP TRIGGER "{trigger_name}"')
 
     with sqlite3.connect(database) as connection, pytest.raises(
@@ -91,6 +93,10 @@ def test_applied_owner_guard_marker_rejects_weakened_trigger(
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()[0] == "active_human_owner_guard"
+        if trigger_name == "principals_keep_active_workspace_owner":
+            # Exercise migration 8's historical predicate independently of the
+            # stronger migration-11 marker, which validates the same trigger.
+            connection.execute("DELETE FROM schema_migrations WHERE version = 11")
         connection.execute(f'DROP TRIGGER "{trigger_name}"')
         connection.execute(
             f"""CREATE TRIGGER "{trigger_name}"
@@ -117,6 +123,12 @@ _NEW_OWNER_GUARD_TRIGGERS = (
         "active_human_owner_membership_identity_guard",
         "workspace_memberships_keep_human_owner_identity",
         "BEFORE UPDATE OF principal_id ON workspace_memberships",
+    ),
+    (
+        11,
+        "active_human_owner_revocation_guard",
+        "principals_keep_active_workspace_owner",
+        "BEFORE UPDATE OF status ON principals",
     ),
 )
 
@@ -215,6 +227,36 @@ def test_applied_new_owner_guard_markers_reject_missing_self_exclusion(
     with sqlite3.connect(database) as connection, pytest.raises(
         RuntimeError,
         match=f"Schema migration {version} postcondition failed: invalid trigger {trigger_name}",
+    ):
+        connection.row_factory = sqlite3.Row
+        schema_module.run_schema_migrations(connection)
+
+
+
+def test_applied_revocation_guard_marker_rejects_suspended_only_trigger(tmp_path):
+    database = tmp_path / "weakened-owner-revocation-guard.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        trigger_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
+            "AND name = 'principals_keep_active_workspace_owner'"
+        ).fetchone()[0]
+        weakened_sql, replacements = re.subn(
+            r"new\.status\s*!=\s*'active'",
+            "new.status = 'suspended'",
+            trigger_sql,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        assert replacements == 1
+        connection.execute("DROP TRIGGER principals_keep_active_workspace_owner")
+        connection.execute(weakened_sql)
+
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match="Schema migration 11 postcondition failed: invalid trigger "
+              "principals_keep_active_workspace_owner",
     ):
         connection.row_factory = sqlite3.Row
         schema_module.run_schema_migrations(connection)
