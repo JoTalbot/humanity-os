@@ -154,6 +154,42 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
             "wrong_table",
             "memory_items",
         ),
+        (
+            "idx_memory_proposals_workspace_status_created",
+            "memory_proposals",
+            "wrong_direction",
+            "memory_proposals",
+        ),
+        (
+            "idx_memory_items_workspace_status_updated",
+            "memory_items",
+            "wrong_direction",
+            "memory_items",
+        ),
+        (
+            "idx_memory_events_workspace_time",
+            "memory_events",
+            "wrong_direction",
+            "memory_events",
+        ),
+        (
+            "idx_memory_proposals_workspace_status_created",
+            "memory_proposals",
+            "partial",
+            "memory_proposals",
+        ),
+        (
+            "idx_memory_items_workspace_status_updated",
+            "memory_items",
+            "partial",
+            "memory_items",
+        ),
+        (
+            "idx_memory_events_workspace_time",
+            "memory_events",
+            "partial",
+            "memory_events",
+        ),
     ],
 )
 def test_migration_runner_rejects_invalid_applied_query_indexes(
@@ -164,10 +200,29 @@ def test_migration_runner_rejects_invalid_applied_query_indexes(
 
     with sqlite3.connect(database) as connection:
         connection.execute(f'DROP INDEX "{index_name}"')
-        if corruption != "missing":
+        if corruption == "wrong_columns" or corruption == "wrong_table":
             connection.execute(
                 f'CREATE INDEX "{index_name}" ON "{actual_table}" (id)'
             )
+        elif corruption in {"wrong_direction", "partial"}:
+            index_columns = {
+                "idx_memory_proposals_workspace_status_created":
+                    "workspace_id, status, created_at DESC, id DESC",
+                "idx_memory_items_workspace_status_updated":
+                    "workspace_id, status, updated_at DESC, id DESC",
+                "idx_memory_events_workspace_time":
+                    "workspace_id, occurred_at DESC, id DESC",
+            }[index_name]
+            if corruption == "wrong_direction":
+                index_columns = index_columns.replace(" DESC", "")
+                connection.execute(
+                    f'CREATE INDEX "{index_name}" ON "{actual_table}" ({index_columns})'
+                )
+            else:
+                connection.execute(
+                    f'CREATE INDEX "{index_name}" ON "{actual_table}" '
+                    f'({index_columns}) WHERE id != \'\''
+                )
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
