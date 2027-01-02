@@ -334,3 +334,58 @@ def test_service_principal_cannot_approve_or_reject_memory_proposals(tmp_path):
     assert after == before
     assert memory.get_proposal(approved_candidate["id"], principal_id=None)["status"] == "pending_review"
     assert memory.get_proposal(rejected_candidate["id"], principal_id=None)["status"] == "pending_review"
+
+
+def test_direct_capability_revocation_requires_active_human_owner_or_admin(tmp_path):
+    database = _database_with_service_owner(tmp_path)
+    authorizer = WorkspaceAuthorizer(database)
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            """SELECT id, workspace_id, principal_id, capability,
+                      granted_by_principal_id, revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+
+    # A service identity with a forged Owner-shaped membership cannot revoke
+    # a human reviewer's grant through the lower-level authorizer helper.
+    with pytest.raises(WorkspaceAccessDenied, match="active human workspace owner or admin"):
+        authorizer.revoke_capability(grant_id, "principal:service-agent")
+
+    # A human reviewer is not an administrator and cannot revoke peer grants.
+    with pytest.raises(WorkspaceAccessDenied, match="active human workspace owner or admin"):
+        authorizer.revoke_capability(grant_id, "principal:human-reviewer")
+
+    with sqlite3.connect(database) as connection:
+        after_denials = connection.execute(
+            """SELECT id, workspace_id, principal_id, capability,
+                      granted_by_principal_id, revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+    assert after_denials == before
+    assert authorizer.require_capability(
+        "principal:human-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
+    ).role == "reviewer"
+
+    # Positive control: the active human owner can revoke the exact grant.
+    authorizer.revoke_capability(grant_id, OWNER_PRINCIPAL_ID)
+    with sqlite3.connect(database) as connection:
+        revoked = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+    assert revoked[0] is not None
+    assert revoked[1] == OWNER_PRINCIPAL_ID
+    with pytest.raises(WorkspaceAccessDenied, match="does not have capability"):
+        authorizer.require_capability(
+            "principal:human-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
+        )
