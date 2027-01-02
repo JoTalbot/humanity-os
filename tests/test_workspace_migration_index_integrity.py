@@ -9,24 +9,26 @@ from humanity_os.schema import run_schema_migrations
 
 
 @pytest.mark.parametrize(
-    ("malformed_name", "malformed_table", "malformed_sql"),
+    ("malformed_name", "malformed_sql"),
     [
         (
             "idx_memory_events_workspace_id",
-            "memory_events",
             "CREATE INDEX idx_memory_events_workspace_id "
             "ON memory_events(id)",
         ),
         (
+            "idx_memory_events_workspace_id",
+            "CREATE INDEX idx_memory_events_workspace_id ON agent_events(id)",
+        ),
+        (
             "idx_document_chunks_workspace_document",
-            "document_chunks",
             "CREATE INDEX idx_document_chunks_workspace_document "
             "ON document_chunks(document_id, workspace_id, ordinal)",
         ),
     ],
 )
 def test_workspace_ownership_migration_rejects_misdefined_existing_indexes_atomically(
-    tmp_path, malformed_name, malformed_table, malformed_sql
+    tmp_path, malformed_name, malformed_sql
 ):
     database = tmp_path / f"malformed-{malformed_name}.sqlite3"
     create_app(str(database))
