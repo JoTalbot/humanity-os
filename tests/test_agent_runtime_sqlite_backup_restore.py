@@ -33,7 +33,7 @@ def test_sqlite_restore_preserves_agent_lease_until_expiry_then_recovers(tmp_pat
     # A database backup preserves the operational lease, unlike portable import.
     # A newly started process must not steal the still-live source worker lease.
     restored_runtime = AgentRuntimeStore(
-        target_path, worker_id="restored-worker", lease_duration_seconds=30
+        target_path, worker_id="restored-worker", lease_duration_seconds=60
     )
     with sqlite3.connect(target_path) as connection:
         restored_row = connection.execute(
@@ -43,10 +43,10 @@ def test_sqlite_restore_preserves_agent_lease_until_expiry_then_recovers(tmp_pat
     assert restored_row == (
         "running",
         source_worker_id,
-        (started_at + timedelta(seconds=30)).isoformat(),
+        (started_at + timedelta(seconds=60)).isoformat(),
     )
     assert restored_runtime.recover_expired_runs(
-        now=started_at + timedelta(seconds=29)
+        now=started_at + timedelta(seconds=59)
     ) == 0
     try:
         restored_runtime.finish_run(
@@ -60,7 +60,7 @@ def test_sqlite_restore_preserves_agent_lease_until_expiry_then_recovers(tmp_pat
         raise AssertionError("A new worker must not take over an unexpired restored lease")
 
     assert restored_runtime.recover_expired_runs(
-        now=started_at + timedelta(seconds=31)
+        now=started_at + timedelta(seconds=61)
     ) == 1
     recovered = next(
         run for run in restored_runtime.list_runs() if run["id"] == run_id
