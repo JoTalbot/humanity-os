@@ -374,3 +374,58 @@ def test_backup_verification_rejects_damaged_applied_migration_postcondition(tmp
         RuntimeError, match="(?i)schema migration 7 postcondition failed"
     ):
         KnowledgeStore.verify_backup(database)
+
+
+@pytest.mark.parametrize(
+    ("corruption", "message"),
+    [
+        ("blob_version", "(?i)non-integer schema migration version"),
+        ("timezone_less_timestamp", "(?i)invalid schema migration timestamp"),
+    ],
+)
+def test_restore_rejects_corrupt_migration_ledger_before_safety_backup(
+    tmp_path, corruption, message
+):
+    from humanity_os.models import KnowledgeRecord
+
+    source_path = tmp_path / "corrupt-ledger-source.sqlite3"
+    source_app = create_app(str(source_path))
+    backup_path = tmp_path / "corrupt-ledger-backup.sqlite3"
+    source_app.state.knowledge_store.backup(backup_path)
+
+    with sqlite3.connect(backup_path) as connection:
+        if corruption == "blob_version":
+            connection.execute(
+                "UPDATE schema_migrations SET version = ? WHERE version = 1",
+                (sqlite3.Binary(b"1"),),
+            )
+        else:
+            connection.execute(
+                "UPDATE schema_migrations SET applied_at = ? WHERE version = 1",
+                ("2027-01-01T00:00:00",),
+            )
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+    target_path = tmp_path / "restore-ledger-target.sqlite3"
+    target_app = create_app(str(target_path))
+    sentinel = KnowledgeRecord(
+        kind="observation",
+        title="Keep active database unchanged",
+        content="A corrupt backup must be rejected before restore side effects.",
+    )
+    target_app.state.knowledge_store.create(sentinel)
+    safety_path = tmp_path / "restore-ledger-safety.sqlite3"
+
+    target = KnowledgeStore(target_path)
+    with pytest.raises(RuntimeError, match=message):
+        target.restore(backup_path, safety_path)
+
+    # Verification must happen before the safety snapshot and restore staging.
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(f".{target_path.name}.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        rows = connection.execute("SELECT payload FROM knowledge").fetchall()
+        assert len(rows) == 1
+        assert sentinel.title in rows[0][0]
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
