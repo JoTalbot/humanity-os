@@ -881,9 +881,18 @@ def _validate_trigger_postcondition(
             "before update of id on workspaces", "new.id", "old.id", "raise(abort",
         )
     elif trigger_name.startswith("resource_authorship_actor_valid_"):
+        operation = (
+            "update of actor_kind, actor_id"
+            if trigger_name.endswith("_update")
+            else "insert"
+        )
         required = (
-            "before ", "new.actor_kind", "new.actor_id", "principals",
-            "service_identities", "raise(abort",
+            f"before {operation} on resource_authorship",
+            "new.actor_kind = 'human'",
+            "not exists ( select 1 from principals where id = new.actor_id )",
+            "new.actor_kind = 'service'",
+            "not exists ( select 1 from service_identities where id = new.actor_id )",
+            "raise(abort",
         )
     elif trigger_name == "resource_authorship_identity_immutable":
         required = (
