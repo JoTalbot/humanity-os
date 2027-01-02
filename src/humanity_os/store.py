@@ -273,6 +273,11 @@ class KnowledgeStore:
                 "CREATE INDEX IF NOT EXISTS idx_document_chunks_document "
                 "ON document_chunks(document_id, ordinal)"
             )
+            # Keep the shared identity/workspace migration ledger current even when
+            # KnowledgeStore is initialized before AuthStore. Migration 3 may defer
+            # until the remaining domain tables exist; AuthStore/startup will replay it.
+            run_schema_migrations(connection)
+
 
 
     @staticmethod
