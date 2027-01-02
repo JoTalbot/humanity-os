@@ -14,6 +14,7 @@ def test_applied_owner_guard_marker_accepts_intact_triggers(tmp_path):
     create_app(str(database))
 
     with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
         assert schema_module.run_schema_migrations(connection) == 8
         active_owners = connection.execute(
             """SELECT COUNT(*)
@@ -58,6 +59,7 @@ def test_applied_owner_guard_marker_rejects_missing_trigger(
         RuntimeError,
         match=f"Schema migration 8 postcondition failed: missing trigger {trigger_name}",
     ):
+        connection.row_factory = sqlite3.Row
         schema_module.run_schema_migrations(connection)
 
 
@@ -99,4 +101,5 @@ def test_applied_owner_guard_marker_rejects_weakened_trigger(
         RuntimeError,
         match=f"Schema migration 8 postcondition failed: invalid trigger {trigger_name}",
     ):
+        connection.row_factory = sqlite3.Row
         schema_module.run_schema_migrations(connection)
