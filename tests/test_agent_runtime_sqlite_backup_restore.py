@@ -12,7 +12,9 @@ def test_sqlite_restore_preserves_agent_lease_until_expiry_then_recovers(tmp_pat
     source_path = tmp_path / "source.sqlite3"
     source_app = create_app(str(source_path), allow_unauthenticated_local=True)
     source_runtime = source_app.state.agent_runtime.store
-    started_at = datetime(2027, 1, 2, 12, 0, tzinfo=UTC)
+    # Keep the lease live relative to the real clock used by app startup recovery.
+    # A fixed historical timestamp would be expired before the restore is exercised.
+    started_at = datetime.now(UTC) + timedelta(minutes=5)
     run_id = source_runtime.start_run(
         "researcher",
         "documents.search",
