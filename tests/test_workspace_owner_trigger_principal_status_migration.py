@@ -267,7 +267,7 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
         assert schema_module.run_schema_migrations(connection) == 11
-        assert schema_module.run_schema_migrations(connection) == 10
+        assert schema_module.run_schema_migrations(connection) == 11
         applied = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()
