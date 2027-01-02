@@ -155,3 +155,74 @@ def test_workspace_query_index_preflight_defers_until_every_store_exists_then_re
         }.issubset(created_indexes)
     finally:
         connection.close()
+
+
+def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomically(
+    tmp_path,
+):
+    from humanity_os.app import create_app
+    from humanity_os.schema import run_schema_migrations
+
+    database = tmp_path / "misdefined-workspace-index.sqlite3"
+    create_app(str(database))
+    malformed_index = "idx_memory_events_workspace_time"
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("DELETE FROM schema_migrations WHERE version = 7")
+        for index_name in (
+            "idx_memory_proposals_workspace_status_created",
+            "idx_memory_items_workspace_status_updated",
+            "idx_memory_events_workspace_time",
+        ):
+            connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
+        # Malform the third index so the migration creates the first two
+        # valid indexes before discovering the existing same-name mismatch.
+        # CREATE INDEX IF NOT EXISTS would otherwise silently accept it.
+        connection.execute(
+            f'CREATE INDEX "{malformed_index}" '
+            "ON memory_events(occurred_at DESC, workspace_id, id DESC)"
+        )
+        connection.commit()
+
+        with pytest.raises(
+            RuntimeError,
+            match=f"Cannot verify workspace query index {malformed_index}",
+        ):
+            run_schema_migrations(connection)
+
+        # The migration transaction must roll back the two valid indexes it
+        # created before encountering the pre-existing malformed final index.
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 7"
+        ).fetchone() is None
+        created_indexes = {
+            row["name"]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            )
+        }
+        assert malformed_index in created_indexes
+        assert "idx_memory_proposals_workspace_status_created" not in created_indexes
+        assert "idx_memory_items_workspace_status_updated" not in created_indexes
+
+        # Once the malformed object is removed, retry must install the complete
+        # expected index set and record the migration exactly once.
+        connection.execute(f'DROP INDEX "{malformed_index}"')
+        assert run_schema_migrations(connection) == 8
+        assert run_schema_migrations(connection) == 8
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 7"
+        ).fetchone()[0] == "workspace_query_indexes"
+        assert {
+            "idx_memory_proposals_workspace_status_created",
+            "idx_memory_items_workspace_status_updated",
+            "idx_memory_events_workspace_time",
+        }.issubset(
+            {
+                row["name"]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'index'"
+                )
+            }
+        )

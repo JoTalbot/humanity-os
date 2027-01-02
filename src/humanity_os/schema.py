@@ -639,6 +639,43 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> bo
             f'CREATE INDEX IF NOT EXISTS "{index_name}" '
             f'ON "{table_name}"({columns})'
         )
+
+        # IF NOT EXISTS accepts any pre-existing object with this name, even
+        # when its table, key order, sort direction, or uniqueness is wrong.
+        # Verify the actual SQLite index metadata before recording migration 7.
+        index_row = connection.execute(
+            "SELECT tbl_name FROM sqlite_master WHERE type = 'index' AND name = ?",
+            (index_name,),
+        ).fetchone()
+        index_list_row = next(
+            (
+                row
+                for row in connection.execute(f'PRAGMA index_list("{table_name}")')
+                if row["name"] == index_name
+            ),
+            None,
+        )
+        expected_columns = []
+        for column in columns.split(", "):
+            name, *direction = column.split()
+            expected_columns.append((name, bool(direction and direction[0].upper() == "DESC")))
+        actual_columns = [
+            (row["name"], bool(row["desc"]))
+            for row in connection.execute(f'PRAGMA index_xinfo("{index_name}")')
+            if row["key"]
+        ]
+        if (
+            index_row is None
+            or index_row["tbl_name"] != table_name
+            or index_list_row is None
+            or index_list_row["unique"]
+            or index_list_row["partial"]
+            or actual_columns != expected_columns
+        ):
+            raise RuntimeError(
+                f"Cannot verify workspace query index {index_name}: "
+                "existing index definition does not match the migration"
+            )
     return True
 
 
