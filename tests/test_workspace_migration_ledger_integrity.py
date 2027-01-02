@@ -484,3 +484,46 @@ def test_restore_rejects_non_table_migration_ledger_before_safety_backup(tmp_pat
         assert sentinel.title in rows[0][0]
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+def test_restore_rejects_case_variant_corrupt_migration_ledger_before_safety_backup(tmp_path):
+    from humanity_os.models import KnowledgeRecord
+
+    source_path = tmp_path / "case-variant-ledger-source.sqlite3"
+    source_app = create_app(str(source_path))
+    backup_path = tmp_path / "case-variant-ledger-backup.sqlite3"
+    source_app.state.knowledge_store.backup(backup_path)
+
+    with sqlite3.connect(backup_path) as connection:
+        # SQLite identifiers are case-insensitive, but sqlite_master's name
+        # comparison is case-sensitive unless NOCASE is requested explicitly.
+        connection.execute(
+            "ALTER TABLE schema_migrations RENAME TO SCHEMA_MIGRATIONS"
+        )
+        connection.execute(
+            "UPDATE SCHEMA_MIGRATIONS SET applied_at = ? WHERE version = 1",
+            ("2027-01-01T00:00:00",),
+        )
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+    target_path = tmp_path / "case-variant-ledger-target.sqlite3"
+    target_app = create_app(str(target_path))
+    sentinel = KnowledgeRecord(
+        kind="observation",
+        title="Preserve target on case-variant ledger corruption",
+        content="A case-variant migration ledger must receive the same preflight.",
+    )
+    target_app.state.knowledge_store.create(sentinel)
+    safety_path = tmp_path / "case-variant-ledger-safety.sqlite3"
+
+    with pytest.raises(RuntimeError, match="(?i)invalid schema migration timestamp"):
+        KnowledgeStore(target_path).restore(backup_path, safety_path)
+
+    assert not safety_path.exists()
+    assert list(tmp_path.glob(f".{target_path.name}.restore-*.sqlite3")) == []
+    with sqlite3.connect(target_path) as connection:
+        rows = connection.execute("SELECT payload FROM knowledge").fetchall()
+        assert len(rows) == 1
+        assert sentinel.title in rows[0][0]
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
