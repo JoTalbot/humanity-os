@@ -124,7 +124,6 @@ def test_memory_proposal_cursor_cannot_be_replayed_in_another_workspace(tmp_path
     )
 
 
-
 def test_approved_memory_library_cursor_cannot_be_replayed_in_another_workspace(tmp_path):
     database = tmp_path / "approved-memory-pagination-http-isolation.sqlite3"
     app = create_app(str(database))
