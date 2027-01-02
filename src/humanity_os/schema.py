@@ -851,6 +851,7 @@ def _validate_trigger_postcondition(
             "membership.role = 'owner'",
             "membership.status = 'active'",
             "join principals as principal",
+            "principal.id = membership.principal_id",
             "principal.status = 'active'",
             "principal.kind = 'human'",
             "membership.principal_id != old.id",
