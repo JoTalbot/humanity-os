@@ -470,13 +470,14 @@ def test_owner_revocation_guard_migration_rolls_back_and_retries_atomically(
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
+@pytest.mark.parametrize("revoked_status", ("suspended", "revoked"))
 @pytest.mark.parametrize(
     "alternate_owner_in_second_workspace",
     (False, True),
     ids=("missing-alternate-in-one-workspace", "alternate-in-every-workspace"),
 )
 def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
-    tmp_path, alternate_owner_in_second_workspace
+    tmp_path, alternate_owner_in_second_workspace, revoked_status
 ):
     database = tmp_path / "owner-revocation-multi-workspace.sqlite3"
     create_app(str(database))
@@ -531,16 +532,16 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
     if alternate_owner_in_second_workspace:
         with sqlite3.connect(database) as connection:
             connection.execute(
-                "UPDATE principals SET status = 'suspended' WHERE id = ?",
-                (OWNER_PRINCIPAL_ID,),
+                "UPDATE principals SET status = ? WHERE id = ?",
+                (revoked_status, OWNER_PRINCIPAL_ID),
             )
     else:
         with pytest.raises(
             sqlite3.IntegrityError, match="workspace must retain an active owner"
         ), sqlite3.connect(database) as connection:
             connection.execute(
-                "UPDATE principals SET status = 'suspended' WHERE id = ?",
-                (OWNER_PRINCIPAL_ID,),
+                "UPDATE principals SET status = ? WHERE id = ?",
+                (revoked_status, OWNER_PRINCIPAL_ID),
             )
 
     with sqlite3.connect(database) as connection:
@@ -548,7 +549,7 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
             "SELECT status FROM principals WHERE id = ?", (OWNER_PRINCIPAL_ID,)
         ).fetchone()[0]
         assert owner_status == (
-            "suspended" if alternate_owner_in_second_workspace else "active"
+            revoked_status if alternate_owner_in_second_workspace else "active"
         )
         second_workspace_owners = connection.execute(
             """SELECT principal.id
