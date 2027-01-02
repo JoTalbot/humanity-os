@@ -285,23 +285,19 @@ def test_domain_store_can_initialize_before_auth_store(tmp_path):
 
     database = tmp_path / "domain-before-auth.sqlite3"
 
-    # KnowledgeStore creates the shared migration ledger after its domain
-    # schema commits. Migration 3 must remain deferred until AuthStore creates
-    # auth_audit_events, the final table in the workspace-ownership catalog.
+    # KnowledgeStore initializes domain tables only; coordinated schema
+    # migrations are intentionally deferred to the application startup boundary.
     KnowledgeStore(database)
     with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_sessions'"
         ).fetchone() is None
         assert connection.execute(
-            "SELECT 1 FROM schema_migrations WHERE version = 1"
-        ).fetchone() is not None
-        assert connection.execute(
-            "SELECT 1 FROM schema_migrations WHERE version = 3"
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
         ).fetchone() is None
 
-    # AuthStore creates its authentication tables, but the other independent
-    # domain stores have not initialized yet, so migration 3 must still be deferred.
+    # AuthStore can install identity primitives independently, but migration 3
+    # must wait until every domain store has initialized its ownership table.
     AuthStore(database)
     with sqlite3.connect(database) as connection:
         columns = {
