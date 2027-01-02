@@ -1,4 +1,4 @@
-"""Atomicity tests for validating a migration's postconditions before commit."""
+""""Atomicity tests for validating a migration's postconditions before commit."""
 
 import sqlite3
 
@@ -21,10 +21,12 @@ def test_new_migration_postcondition_failure_rolls_back_ddl_and_marker(
         if version == 8
     )
 
-    # Re-open migration 8 while retaining later migration markers and their
-    # intact triggers. The test then corrupts the just-created migration result.
+    # Re-open migration 8 and its dependent later migration 11. Migration 8
+    # recreates a trigger whose final definition is strengthened by migration 11.
+    # Removing both markers lets the test isolate migration 8's own postcondition.
     with sqlite3.connect(database) as connection:
         connection.execute("DELETE FROM schema_migrations WHERE version = 8")
+        connection.execute("DELETE FROM schema_migrations WHERE version = 11")
 
     def create_invalid_migration_result(connection):
         original_migration(connection)
@@ -79,7 +81,7 @@ def test_new_migration_postcondition_failure_rolls_back_ddl_and_marker(
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
-    # Once the fault is removed, the same migration can be retried idempotently.
+    # Once the fault is removed, the same migration chain can be retried idempotently.
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
@@ -88,5 +90,8 @@ def test_new_migration_postcondition_failure_rolls_back_ddl_and_marker(
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()[0] == "active_human_owner_guard"
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 11"
+        ).fetchone()[0] == "active_human_owner_revocation_guard"
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
