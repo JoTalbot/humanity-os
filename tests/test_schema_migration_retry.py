@@ -900,3 +900,39 @@ def test_migration_postcondition_rejects_noop_trigger_with_expected_name(
             schema._validate_trigger_postcondition(
                 connection, migration_version, trigger_name
             )
+
+@pytest.mark.parametrize(
+    "trigger_name",
+    [
+        "resource_authorship_actor_valid_insert",
+        "resource_authorship_actor_valid_update",
+    ],
+)
+def test_resource_authorship_postcondition_rejects_inverted_actor_existence_guard(
+    monkeypatch, trigger_name
+):
+    """An applied v5 marker cannot accept an actor trigger with inverted EXISTS."""
+    monkeypatch.setattr(schema, "_RESOURCE_AUTHORSHIP_TABLES", ())
+    with sqlite3.connect(":memory:") as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE principals (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE service_identities (id TEXT PRIMARY KEY)")
+        assert schema._migration_005_resource_authorship(connection) is True
+
+        original_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone()["sql"]
+        connection.execute(f'DROP TRIGGER "{trigger_name}"')
+        connection.execute(original_sql.replace("NOT EXISTS", "EXISTS"))
+
+        with pytest.raises(
+            RuntimeError,
+            match=(
+                "Schema migration 5 postcondition failed: "
+                f"invalid trigger {trigger_name}"
+            ),
+        ):
+            schema._validate_trigger_postcondition(connection, 5, trigger_name)
+
