@@ -68,11 +68,16 @@ def test_document_context_search_does_not_reveal_foreign_workspace_matches(tmp_p
     foreign_replay = context(secret_query, OWNER_WORKSPACE_ID)
     missing_query = context("celadon velvet", OWNER_WORKSPACE_ID)
     assert foreign_replay.status_code == missing_query.status_code == 200
-    assert foreign_replay.json() == missing_query.json()
+    foreign_result = foreign_replay.json()
+    missing_result = missing_query.json()
+    # The API echoes the caller-supplied query; compare all retrieval outcomes
+    # while excluding that expected, request-controlled field.
+    assert foreign_result.pop("query") == secret_query
+    assert missing_result.pop("query") == "celadon velvet"
+    assert foreign_result == missing_result
     assert foreign_document["id"] not in foreign_replay.text
     assert "foreign-context-secret.txt" not in foreign_replay.text
     assert secret_content not in foreign_replay.text
-    assert secret_query not in foreign_replay.text
 
     # An unknown workspace is rejected without turning the query into an
     # existence oracle or disclosing any foreign resource metadata.
