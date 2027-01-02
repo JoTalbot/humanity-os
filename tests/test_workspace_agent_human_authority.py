@@ -468,3 +468,41 @@ def test_direct_capability_revocation_accepts_active_human_admin_and_rejects_ina
         ).fetchone()
     assert revoked[0] is not None
     assert revoked[1] == "principal:active-admin"
+
+def test_direct_reviewer_capability_grant_and_revoke_are_audited_with_human_actor(
+    tmp_path,
+):
+    database = _database_with_service_owner(tmp_path)
+    authorizer = WorkspaceAuthorizer(database)
+
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+    authorizer.revoke_capability(grant_id, OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        events = connection.execute(
+            """SELECT event_type, subject, workspace_id
+               FROM auth_audit_events
+               ORDER BY id"""
+        ).fetchall()
+        authorship = connection.execute(
+            """SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'auth_audit_events'
+               ORDER BY resource_id"""
+        ).fetchall()
+
+    assert events == [
+        ("reviewer_capability_granted", OWNER_WORKSPACE_ID, OWNER_WORKSPACE_ID),
+        ("reviewer_capability_revoked", OWNER_WORKSPACE_ID, OWNER_WORKSPACE_ID),
+    ]
+    assert len(authorship) == 2
+    assert [row[2:] for row in authorship] == [
+        (OWNER_WORKSPACE_ID, "human", OWNER_PRINCIPAL_ID),
+        (OWNER_WORKSPACE_ID, "human", OWNER_PRINCIPAL_ID),
+    ]
+
