@@ -129,7 +129,12 @@ def test_manual_release_is_restricted_to_current_main_and_tagged_source_is_ances
 
     assert 'test "$RELEASE_REF" = "refs/heads/main"' in validation_script
     assert 'test "$GITHUB_SHA" = "$(git rev-parse origin/main)"' in validation_script
+    assert 'elif [ "$RELEASE_EVENT" = "push" ]; then' in validation_script
+    assert 'test "$RELEASE_REF" = "refs/tags/$RELEASE_TAG"' in validation_script
+    assert 'git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}"' in validation_script
+    assert 'if [ "$tagged_commit" != "$GITHUB_SHA" ]; then' in validation_script
     assert 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main' in validation_script
+    assert 'unsupported event type' in validation_script
     assert 'RELEASE_TAG"] != f"v{version}"' in validation_script
 
 

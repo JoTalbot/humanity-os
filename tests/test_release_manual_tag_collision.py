@@ -79,6 +79,11 @@ def test_manual_tag_collision_guard_precedes_every_acceptance_and_publish_step()
 def test_tag_push_keeps_tag_ancestry_validation_without_manual_collision_rejection() -> None:
     validation_script = _validation_script(_release_workflow())
 
-    assert '[ "$RELEASE_EVENT" = "workflow_dispatch" ]' in validation_script
-    assert "else\n  git merge-base --is-ancestor \"$GITHUB_SHA\" origin/main" in validation_script
-    assert "git merge-base --is-ancestor \"$GITHUB_SHA\" origin/main" in validation_script
+    assert 'elif [ "$RELEASE_EVENT" = "push" ]; then' in validation_script
+    assert 'test "$RELEASE_REF" = "refs/tags/$RELEASE_TAG"' in validation_script
+    assert 'git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}"' in validation_script
+    assert 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main' in validation_script
+    assert validation_script.index('test "$RELEASE_REF" = "refs/tags/$RELEASE_TAG"') < (
+        validation_script.index('git merge-base --is-ancestor "$GITHUB_SHA" origin/main')
+    )
+    assert "manual dispatch must not reuse an existing tag" in validation_script
