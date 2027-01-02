@@ -28,6 +28,7 @@ from humanity_os.models import (
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
+    _validate_schema_migration_ledger,
     backfill_resource_authorship,
     record_resource_authorship,
     run_schema_migrations,
@@ -342,6 +343,7 @@ class KnowledgeStore:
         path = Path(backup_path).expanduser()
         uri = f"{path.resolve().as_uri()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as connection:
+            connection.row_factory = sqlite3.Row
             result = connection.execute("PRAGMA integrity_check").fetchone()[0]
             if result != "ok":
                 raise sqlite3.DatabaseError(f"Backup integrity check failed: {result}")
@@ -378,6 +380,16 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 )
             }
+            if "schema_migrations" in existing_tables:
+                # A backup is not restorable merely because its pages and payloads
+                # are readable. Validate durable migration markers and the schema
+                # postconditions they claim before restore can replace live data.
+                # Migration 3's domain-table inventory grew after historical stores were created.
+                # Validate actual workspace references below while retaining strict checks
+                # for later, version-specific security guards.
+                _validate_schema_migration_ledger(
+                    connection, skip_postcondition_versions=frozenset({3})
+                )
             has_workspace_registry = "workspaces" in existing_tables
             if has_workspace_registry:
                 # A registry row with a NULL/blank primary key can satisfy a

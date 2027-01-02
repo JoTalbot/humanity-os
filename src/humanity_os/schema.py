@@ -942,10 +942,13 @@ def _validate_trigger_postcondition(
 
 
 def _validate_applied_migration_postconditions(
-    connection: sqlite3.Connection, applied_migrations: dict[int, str]
+    connection: sqlite3.Connection,
+    applied_migrations: dict[int, str],
+    *,
+    skip_versions: frozenset[int] = frozenset(),
 ) -> None:
     """Reject durable markers whose required schema effects are missing."""
-    if applied_migrations.get(3) == "domain_workspace_ownership":
+    if 3 not in skip_versions and applied_migrations.get(3) == "domain_workspace_ownership":
         required_objects = [
             ("index", f"idx_{table}_workspace_id")
             for table in _WORKSPACE_OWNERSHIP_TABLES
@@ -1114,7 +1117,11 @@ def _validate_applied_migration_postconditions(
             _validate_trigger_postcondition(connection, 8, trigger_name)
 
 
-def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
+def _validate_schema_migration_ledger(
+    connection: sqlite3.Connection,
+    *,
+    skip_postcondition_versions: frozenset[int] = frozenset(),
+) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
     expected_names = {version: name for version, name, _ in _MIGRATIONS}
     ledger_object = connection.execute(
@@ -1159,7 +1166,9 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
 
     # Gaps are intentionally permitted: migration 3 can be deferred until all
     # domain stores exist while independent later migrations are applied.
-    _validate_applied_migration_postconditions(connection, seen_versions)
+    _validate_applied_migration_postconditions(
+        connection, seen_versions, skip_versions=skip_postcondition_versions
+    )
 
 
 def run_schema_migrations(connection: sqlite3.Connection) -> int:

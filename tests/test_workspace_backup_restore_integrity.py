@@ -242,3 +242,131 @@ def test_restore_keeps_active_database_when_atomic_replace_fails(tmp_path, monke
     assert target.get(source_record.id) is None
     assert KnowledgeStore.verify_backup(safety_path) == 1
     assert list(tmp_path.glob(".active.sqlite3.restore-*.sqlite3")) == []
+
+
+
+def test_backup_verification_rejects_non_integer_migration_ledger_before_restore(
+    tmp_path,
+):
+    source_path = tmp_path / "malformed-ledger-source.sqlite3"
+    backup_path = tmp_path / "malformed-ledger-backup.sqlite3"
+    target_path = tmp_path / "malformed-ledger-target.sqlite3"
+    safety_path = tmp_path / "malformed-ledger-safety.sqlite3"
+
+    from humanity_os.app import create_app
+
+    source_app = create_app(str(source_path))
+    source = source_app.state.knowledge_store
+    source_record = KnowledgeRecord(
+        kind="observation",
+        title="Source snapshot",
+        content="The backup ledger must be validated before it can be restored.",
+    )
+    source.create(source_record)
+
+    # Rebuild the ledger without SQLite's INTEGER PRIMARY KEY coercion so the
+    # backup contains a text-valued version marker despite otherwise valid pages.
+    with sqlite3.connect(source_path) as connection:
+        version, name, applied_at = connection.execute(
+            "SELECT version, name, applied_at FROM schema_migrations ORDER BY version LIMIT 1"
+        ).fetchone()
+        connection.execute("DROP TABLE schema_migrations")
+        connection.execute(
+            "CREATE TABLE schema_migrations (version, name TEXT, applied_at TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            (str(version), name, applied_at),
+        )
+
+    source.backup(backup_path)
+    with sqlite3.connect(backup_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert connection.execute(
+            "SELECT typeof(version) FROM schema_migrations"
+        ).fetchone()[0] == "text"
+
+    with pytest.raises(RuntimeError, match="Non-integer schema migration version"):
+        KnowledgeStore.verify_backup(backup_path)
+
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Existing target",
+        content="The active database must remain untouched.",
+    )
+    target.create(target_record)
+
+    with pytest.raises(RuntimeError, match="Non-integer schema migration version"):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.get(source_record.id) is None
+    assert not safety_path.exists()
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_backup_restore_rejects_missing_claimed_owner_guard_migration_postcondition(
+    tmp_path,
+):
+    source_path = tmp_path / "missing-owner-guard-source.sqlite3"
+    backup_path = tmp_path / "missing-owner-guard-backup.sqlite3"
+    target_path = tmp_path / "missing-owner-guard-target.sqlite3"
+    safety_path = tmp_path / "missing-owner-guard-safety.sqlite3"
+
+    from humanity_os.app import create_app
+
+    source_app = create_app(str(source_path))
+    source = source_app.state.knowledge_store
+    source_record = KnowledgeRecord(
+        kind="observation",
+        title="Untrusted snapshot",
+        content="A migration marker cannot substitute for its durable trigger.",
+    )
+    source.create(source_record)
+
+    # Keep migration 10's durable marker but remove the trigger it promises.
+    # SQLite page/FK checks still pass, so only schema postcondition validation
+    # can prevent this backup from replacing a healthy active database.
+    with sqlite3.connect(source_path) as connection:
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 10"
+        ).fetchone() == ("active_human_owner_membership_identity_guard",)
+        connection.execute(
+            "DROP TRIGGER workspace_memberships_keep_human_owner_identity"
+        )
+
+    source.backup(backup_path)
+    with sqlite3.connect(backup_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    with pytest.raises(
+        RuntimeError,
+        match="Schema migration 10 postcondition failed: missing trigger",
+    ):
+        KnowledgeStore.verify_backup(backup_path)
+
+    target = KnowledgeStore(target_path)
+    target_record = KnowledgeRecord(
+        kind="observation",
+        title="Trusted active database",
+        content="This record must survive rejected restore.",
+    )
+    target.create(target_record)
+
+    with pytest.raises(
+        RuntimeError,
+        match="Schema migration 10 postcondition failed: missing trigger",
+    ):
+        target.restore(backup_path, safety_path)
+
+    assert target.get(target_record.id) == target_record
+    assert target.get(source_record.id) is None
+    assert not safety_path.exists()
+    with sqlite3.connect(target_path) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
