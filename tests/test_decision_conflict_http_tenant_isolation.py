@@ -12,7 +12,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 def test_decisions_and_conflicts_are_isolated_between_valid_workspaces(tmp_path):
     database = tmp_path / "decision-conflict-http-tenant-isolation.sqlite3"
     app = create_app(str(database))
-    store = app.state.store
+    store = app.state.knowledge_store
     foreign_workspace = "workspace:decision-conflict-foreign"
     created_at = "2027-01-02T00:00:00+00:00"
 
