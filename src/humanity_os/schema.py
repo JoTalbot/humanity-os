@@ -162,17 +162,21 @@ def _migration_001_identity_workspaces(connection: sqlite3.Connection) -> None:
         (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, now),
     )
 
-    columns = {
-        row["name"] for row in connection.execute("PRAGMA table_info(auth_sessions)")
-    }
-    if "principal_id" not in columns:
-        connection.execute(
-            "ALTER TABLE auth_sessions ADD COLUMN principal_id TEXT "
-            "REFERENCES principals(id)"
-        )
-        # Pre-migration sessions were not bound to an identity. Revoke rather than
-        # guessing which principal they should authenticate as.
-        connection.execute("DELETE FROM auth_sessions")
+    auth_sessions_exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_sessions'"
+    ).fetchone()
+    if auth_sessions_exists is not None:
+        columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(auth_sessions)")
+        }
+        if "principal_id" not in columns:
+            connection.execute(
+                "ALTER TABLE auth_sessions ADD COLUMN principal_id TEXT "
+                "REFERENCES principals(id)"
+            )
+            # Pre-migration sessions were not bound to an identity. Revoke rather than
+            # guessing which principal they should authenticate as.
+            connection.execute("DELETE FROM auth_sessions")
 
     owner = connection.execute(
         """SELECT 1 FROM workspace_memberships
@@ -197,9 +201,16 @@ def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None
             UNIQUE (principal_id, credential_type)
         )"""
     )
-    legacy = connection.execute(
-        "SELECT password_hash, updated_at FROM owner_identity WHERE id = 1"
+    owner_identity_exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'owner_identity'"
     ).fetchone()
+    legacy = (
+        connection.execute(
+            "SELECT password_hash, updated_at FROM owner_identity WHERE id = 1"
+        ).fetchone()
+        if owner_identity_exists is not None
+        else None
+    )
     if legacy is not None:
         connection.execute(
             """INSERT OR IGNORE INTO principal_credentials(
@@ -767,6 +778,28 @@ def _validate_trigger_postcondition(
             "new.workspace_id", "old.workspace_id", "new.actor_id",
             "old.actor_id", "raise(abort",
         )
+    elif trigger_name == "workspace_memberships_keep_owner_on_delete":
+        required = (
+            "before delete on workspace_memberships", "old.role = 'owner'",
+            "old.status = 'active'", "join principals as principal",
+            "principal.status = 'active'", "principal.kind = 'human'",
+            "raise(abort",
+        )
+    elif trigger_name == "workspace_memberships_keep_owner_on_update":
+        required = (
+            "before update of role, status, workspace_id on workspace_memberships",
+            "old.role = 'owner'", "old.status = 'active'",
+            "join principals as principal", "principal.status = 'active'",
+            "principal.kind = 'human'", "new.role", "new.status",
+            "new.workspace_id", "raise(abort",
+        )
+    elif trigger_name == "principals_keep_active_workspace_owner":
+        required = (
+            "before update of status on principals", "old.kind = 'human'",
+            "old.status = 'active'", "new.status = 'suspended'",
+            "join principals as principal", "principal.status = 'active'",
+            "principal.kind = 'human'", "raise(abort",
+        )
     else:
         return
     if not sql or any(fragment not in sql for fragment in required):
@@ -903,6 +936,91 @@ def _validate_applied_migration_postconditions(
                 )
             if object_type == "trigger":
                 _validate_trigger_postcondition(connection, 5, object_name)
+
+
+    if applied_migrations.get(8) == "active_human_owner_guard":
+        owner_guard_triggers = (
+            "workspace_memberships_keep_owner_on_delete",
+            "workspace_memberships_keep_owner_on_update",
+            "principals_keep_active_workspace_owner",
+        )
+        for trigger_name in owner_guard_triggers:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+                (trigger_name,),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    "Schema migration 8 postcondition failed: "
+                    f"missing trigger {trigger_name}"
+                )
+            _validate_trigger_postcondition(connection, 8, trigger_name)
+
+    if applied_migrations.get(7) == "workspace_query_indexes":
+        expected_indexes = {
+            "idx_memory_proposals_workspace_status_created": (
+                "memory_proposals",
+                (
+                    ("workspace_id", False, "BINARY"),
+                    ("status", False, "BINARY"),
+                    ("created_at", True, "BINARY"),
+                    ("id", True, "BINARY"),
+                ),
+            ),
+            "idx_memory_items_workspace_status_updated": (
+                "memory_items",
+                (
+                    ("workspace_id", False, "BINARY"),
+                    ("status", False, "BINARY"),
+                    ("updated_at", True, "BINARY"),
+                    ("id", True, "BINARY"),
+                ),
+            ),
+            "idx_memory_events_workspace_time": (
+                "memory_events",
+                (
+                    ("workspace_id", False, "BINARY"),
+                    ("occurred_at", True, "BINARY"),
+                    ("id", True, "BINARY"),
+                ),
+            ),
+        }
+        for index_name, (expected_table, expected_columns) in expected_indexes.items():
+            index = connection.execute(
+                "SELECT tbl_name FROM sqlite_master WHERE type = 'index' AND name = ?",
+                (index_name,),
+            ).fetchone()
+            if index is None:
+                raise RuntimeError(
+                    "Schema migration 7 postcondition failed: "
+                    f"missing index {index_name}"
+                )
+            actual_columns = tuple(
+                (row["name"], bool(row["desc"]), row["coll"])
+                for row in connection.execute(f'PRAGMA index_xinfo("{index_name}")')
+                if row["key"]
+            )
+            index_list_entry = next(
+                (
+                    row
+                    for row in connection.execute(
+                        f'PRAGMA index_list("{expected_table}")'
+                    )
+                    if row["name"] == index_name
+                ),
+                None,
+            )
+            if (
+                index["tbl_name"] != expected_table
+                or actual_columns != expected_columns
+                or index_list_entry is None
+                or bool(index_list_entry["partial"])
+            ):
+                raise RuntimeError(
+                    "Schema migration 7 postcondition failed: "
+                    f"invalid index {index_name}"
+                )
+
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""

@@ -98,7 +98,21 @@ class AuthStore:
                    BEFORE DELETE ON auth_audit_events
                    BEGIN SELECT RAISE(ABORT, 'audit events are append-only'); END"""
             )
+            # Create the principal table before adding the session foreign key.
+            # Migration 1 also handles legacy-session revocation when it owns the
+            # schema upgrade; the fallback below covers databases where it ran
+            # before AuthStore created auth_sessions.
             run_schema_migrations(connection)
+            session_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(auth_sessions)")
+            }
+            if "principal_id" not in session_columns:
+                connection.execute(
+                    "ALTER TABLE auth_sessions ADD COLUMN principal_id TEXT "
+                    "REFERENCES principals(id)"
+                )
+                # Existing opaque sessions have no trustworthy principal binding.
+                connection.execute("DELETE FROM auth_sessions")
 
     @staticmethod
     def _digest(value: str) -> str:

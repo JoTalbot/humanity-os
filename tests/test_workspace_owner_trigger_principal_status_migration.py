@@ -282,3 +282,43 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
         }.issubset(triggers)
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize(
+    ("trigger_name", "event"),
+    (
+        (
+            "workspace_memberships_keep_owner_on_delete",
+            "BEFORE DELETE ON workspace_memberships",
+        ),
+        (
+            "workspace_memberships_keep_owner_on_update",
+            "BEFORE UPDATE OF role, status, workspace_id ON workspace_memberships",
+        ),
+        (
+            "principals_keep_active_workspace_owner",
+            "BEFORE UPDATE OF status ON principals",
+        ),
+    ),
+)
+@pytest.mark.parametrize("corruption", ("missing", "weakened"))
+def test_applied_owner_guard_migration_rejects_missing_or_weakened_triggers(
+    tmp_path, trigger_name, event, corruption
+):
+    database = tmp_path / f"invalid-owner-guard-{trigger_name}-{corruption}.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(f'DROP TRIGGER "{trigger_name}"')
+        if corruption == "weakened":
+            # A same-name no-op trigger must not satisfy migration 8's durable marker.
+            connection.execute(
+                f'CREATE TRIGGER "{trigger_name}" {event} BEGIN SELECT 1; END'
+            )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(
+            RuntimeError, match="(?i)schema migration 8 postcondition failed"
+        ):
+            schema_module.run_schema_migrations(connection)
