@@ -202,7 +202,7 @@ def test_applied_new_owner_guard_markers_reject_missing_self_exclusion(
         assert weakened_predicate in trigger_sql.lower()
         connection.execute(f'DROP TRIGGER "{trigger_name}"')
         connection.execute(
-            trigger_sql.replace(weakened_predicate, "1 = 1", 1)
+            trigger_sql.lower().replace(weakened_predicate, "1 = 1", 1)
         )
 
     with sqlite3.connect(database) as connection, pytest.raises(
