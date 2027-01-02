@@ -1,4 +1,4 @@
-""""Atomicity tests for validating a migration's postconditions before commit."""
+"""Atomicity tests for validating a migration's postconditions before commit."""
 
 import sqlite3
 
