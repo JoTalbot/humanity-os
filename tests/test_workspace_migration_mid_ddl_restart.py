@@ -1,7 +1,5 @@
 """Fault-injection coverage for migration rollback across a fresh connection."""
 
-from __future__ import annotations
-
 import sqlite3
 
 
@@ -44,6 +42,7 @@ def test_workspace_query_index_migration_rolls_back_and_retries_after_reopen(
 ):
     import humanity_os.app as app_module
     import humanity_os.schema as schema_module
+
     database = tmp_path / "workspace-index-mid-ddl-restart.sqlite3"
     app_module.create_app(str(database))
 
