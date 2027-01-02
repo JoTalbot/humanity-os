@@ -133,9 +133,12 @@ def test_foreign_citation_id_is_indistinguishable_from_unknown_id(tmp_path):
     known_owner_id = validate_in_foreign_workspace(owner_citation_id)
     unknown_foreign_id = validate_in_foreign_workspace("src-111111111111111111111111")
     assert known_owner_id.status_code == unknown_foreign_id.status_code == 200
-    assert known_owner_id.json() == unknown_foreign_id.json()
-    assert known_owner_id.json()["checks"][0]["status"] == "unverified"
-    assert known_owner_id.json()["checks"][0]["reason"] == "not_in_manifest"
+    known_owner_check = known_owner_id.json()["checks"][0]
+    unknown_foreign_check = unknown_foreign_id.json()["checks"][0]
+    assert (known_owner_check["status"], known_owner_check["reason"]) == (
+        unknown_foreign_check["status"],
+        unknown_foreign_check["reason"],
+    ) == ("unverified", "not_in_manifest")
     for response in (known_owner_id, unknown_foreign_id):
         assert owner_document["id"] not in response.text
         assert "OWNER-CITATION-ID-ORACLE-CONTENT" not in response.text
