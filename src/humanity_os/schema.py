@@ -1111,6 +1111,43 @@ def _validate_applied_migration_postconditions(
                 )
 
 
+def _validate_schema_migration_ledger_schema(connection: sqlite3.Connection) -> None:
+    """Require the durable ledger's canonical columns and uniqueness constraints."""
+    try:
+        columns = connection.execute(
+            'PRAGMA table_info("schema_migrations")'
+        ).fetchall()
+    except sqlite3.DatabaseError as exc:
+        raise RuntimeError("Malformed schema migration ledger schema") from exc
+
+    if len(columns) != 3:
+        raise RuntimeError("Malformed schema migration ledger schema")
+
+    actual = tuple(
+        (
+            row["name"] if isinstance(row, sqlite3.Row) else row[1],
+            (row["type"] if isinstance(row, sqlite3.Row) else row[2]).upper(),
+            int(row["notnull"] if isinstance(row, sqlite3.Row) else row[3]),
+            row["dflt_value"] if isinstance(row, sqlite3.Row) else row[4],
+            int(row["pk"] if isinstance(row, sqlite3.Row) else row[5]),
+        )
+        for row in columns
+    )
+    expected = (
+        ("version", "INTEGER", 0, None, 1),
+        ("name", "TEXT", 1, None, 0),
+        ("applied_at", "TEXT", 1, None, 0),
+    )
+    # SQLite permits an explicit NOT NULL on INTEGER PRIMARY KEY; it is a
+    # stronger equivalent constraint and is safe to accept.
+    if actual != expected and actual != (
+        ("version", "INTEGER", 1, None, 1),
+        ("name", "TEXT", 1, None, 0),
+        ("applied_at", "TEXT", 1, None, 0),
+    ):
+        raise RuntimeError("Malformed schema migration ledger schema")
+
+
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
     expected_names = {version: name for version, name, _ in _MIGRATIONS}
@@ -1151,6 +1188,8 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
                 f"Invalid schema migration timestamp for version {version}"
             ) from exc
 
+    _validate_schema_migration_ledger_schema(connection)
+
     # Gaps are intentionally permitted: migration 3 can be deferred until all
     # domain stores exist while independent later migrations are applied.
     _validate_applied_migration_postconditions(connection, seen_versions)
@@ -1159,6 +1198,11 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
 def run_schema_migrations(connection: sqlite3.Connection) -> int:
     """Apply pending migrations atomically and return the current schema version."""
     connection.execute("PRAGMA foreign_keys = ON")
+    ledger_object = connection.execute(
+        "SELECT type FROM sqlite_master WHERE name = 'schema_migrations' COLLATE NOCASE"
+    ).fetchone()
+    if ledger_object is not None and ledger_object[0] != "table":
+        raise RuntimeError("Malformed schema migration ledger object")
     connection.execute(
         """CREATE TABLE IF NOT EXISTS schema_migrations (
             version INTEGER PRIMARY KEY,
