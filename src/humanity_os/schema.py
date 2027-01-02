@@ -767,6 +767,57 @@ def _validate_trigger_postcondition(
             "new.workspace_id", "old.workspace_id", "new.actor_id",
             "old.actor_id", "raise(abort",
         )
+    elif trigger_name == "workspace_memberships_keep_owner_on_delete":
+        required = (
+            "before delete on workspace_memberships",
+            "old.role = 'owner'",
+            "old.status = 'active'",
+            "from workspace_memberships as membership",
+            "join principals as principal",
+            "membership.id != old.id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "raise(abort",
+        )
+    elif trigger_name == "workspace_memberships_keep_owner_on_update":
+        required = (
+            "before update of role, status, workspace_id on workspace_memberships",
+            "old.role = 'owner'",
+            "old.status = 'active'",
+            "from workspace_memberships as membership",
+            "join principals as principal",
+            "membership.id != old.id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "new.role != 'owner'",
+            "new.status != 'active'",
+            "new.workspace_id != old.workspace_id",
+            "raise(abort",
+        )
+    elif trigger_name == "principals_keep_active_workspace_owner":
+        required = (
+            "before update of status on principals",
+            "old.kind = 'human'",
+            "old.status = 'active'",
+            "new.status = 'suspended'",
+            "from workspace_memberships as target",
+            "target.principal_id = old.id",
+            "target.role = 'owner'",
+            "target.status = 'active'",
+            "from workspace_memberships as membership",
+            "join principals as principal",
+            "membership.workspace_id = target.workspace_id",
+            "membership.principal_id != old.id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "raise(abort",
+        )
     else:
         return
     if not sql or any(fragment not in sql for fragment in required):
@@ -903,6 +954,24 @@ def _validate_applied_migration_postconditions(
                 )
             if object_type == "trigger":
                 _validate_trigger_postcondition(connection, 5, object_name)
+
+    if applied_migrations.get(8) == "active_human_owner_guard":
+        owner_guard_triggers = (
+            "workspace_memberships_keep_owner_on_delete",
+            "workspace_memberships_keep_owner_on_update",
+            "principals_keep_active_workspace_owner",
+        )
+        for trigger_name in owner_guard_triggers:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+                (trigger_name,),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    "Schema migration 8 postcondition failed: "
+                    f"missing trigger {trigger_name}"
+                )
+            _validate_trigger_postcondition(connection, 8, trigger_name)
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
