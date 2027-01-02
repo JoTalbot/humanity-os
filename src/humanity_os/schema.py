@@ -1356,6 +1356,10 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
                 "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
                 (version, name, datetime.now(UTC).isoformat()),
             )
+            # Validate the newly claimed migration inside the same transaction.
+            # Otherwise a broken postcondition is committed and only rejected on
+            # the next startup, after the migration's DDL is already durable.
+            _validate_schema_migration_ledger(connection)
             violations = connection.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
                 raise RuntimeError(
