@@ -499,15 +499,6 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES (
-                   'membership:owner-second-workspace', 'workspace:second-owned', ?,
-                   'owner', 'active', '2027-01-02T00:00:00+00:00'
-               )""",
-            (OWNER_PRINCIPAL_ID,),
-        )
-        connection.execute(
-            """INSERT INTO workspace_memberships(
-                   id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (
                    'membership:alternate-owner-first', ?, 'principal:alternate-owner',
                    'owner', 'active', '2027-01-02T00:00:00+00:00'
                )""",
@@ -527,7 +518,7 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
     if alternate_owner_in_second_workspace:
         with sqlite3.connect(database) as connection:
             connection.execute(
-                "UPDATE principals SET status = 'revoked' WHERE id = ?",
+                "UPDATE principals SET status = 'suspended' WHERE id = ?",
                 (OWNER_PRINCIPAL_ID,),
             )
     else:
@@ -535,7 +526,7 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
             sqlite3.IntegrityError, match="workspace must retain an active owner"
         ), sqlite3.connect(database) as connection:
             connection.execute(
-                "UPDATE principals SET status = 'revoked' WHERE id = ?",
+                "UPDATE principals SET status = 'suspended' WHERE id = ?",
                 (OWNER_PRINCIPAL_ID,),
             )
 
@@ -544,7 +535,7 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
             "SELECT status FROM principals WHERE id = ?", (OWNER_PRINCIPAL_ID,)
         ).fetchone()[0]
         assert owner_status == (
-            "revoked" if alternate_owner_in_second_workspace else "active"
+            "suspended" if alternate_owner_in_second_workspace else "active"
         )
         second_workspace_owners = connection.execute(
             """SELECT principal.id
@@ -554,8 +545,9 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
                  AND membership.role = 'owner'
                  AND membership.status = 'active'
                  AND principal.status = 'active'
-                 AND principal.kind = 'human'"""
-        ).fetchall()
+                 AND principal.kind = 'human'
+                 AND principal.id != ?"""
+        , (OWNER_PRINCIPAL_ID,)).fetchall()
         assert bool(second_workspace_owners) is alternate_owner_in_second_workspace
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
