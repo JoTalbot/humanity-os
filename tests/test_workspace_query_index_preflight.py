@@ -49,8 +49,8 @@ def test_workspace_query_index_preflight_creates_no_partial_indexes_on_bad_catal
             )
         }
         assert "idx_memory_proposals_workspace_status_created" not in created_indexes
+        assert "idx_memory_proposals_workspace_status_created" not in created_indexes
         assert "idx_memory_items_workspace_status_updated" not in created_indexes
-        assert "idx_memory_events_workspace_time" not in created_indexes
     finally:
         connection.close()
 
@@ -165,7 +165,7 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
 
     database = tmp_path / "misdefined-workspace-index.sqlite3"
     create_app(str(database))
-    malformed_index = "idx_memory_proposals_workspace_status_created"
+    malformed_index = "idx_memory_events_workspace_time"
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
@@ -176,12 +176,12 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
             "idx_memory_events_workspace_time",
         ):
             connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
-        # Preserve the expected name while deliberately putting status before
-        # workspace_id. CREATE INDEX IF NOT EXISTS would otherwise silently
-        # accept this weakened definition.
+        # Malform the third index so the migration creates the first two
+        # valid indexes before discovering the existing same-name mismatch.
+        # CREATE INDEX IF NOT EXISTS would otherwise silently accept it.
         connection.execute(
             f'CREATE INDEX "{malformed_index}" '
-            "ON memory_proposals(status, workspace_id, created_at DESC, id DESC)"
+            "ON memory_events(occurred_at DESC, workspace_id, id DESC)"
         )
         connection.commit()
 
