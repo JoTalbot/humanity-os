@@ -354,7 +354,7 @@ class KnowledgeStore:
             # merely historical metadata. Validate its storage and postconditions
             # before a backup is accepted or restore creates a safety snapshot.
             ledger_object = connection.execute(
-                "SELECT type FROM sqlite_master WHERE name = 'schema_migrations'"
+                "SELECT type FROM sqlite_master WHERE name = 'schema_migrations' COLLATE NOCASE"
             ).fetchone()
             if ledger_object is not None:
                 if ledger_object[0] != "table":
