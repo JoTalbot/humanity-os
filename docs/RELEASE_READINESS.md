@@ -89,8 +89,8 @@ Manual WCAG verification, owner-deferred OCR evaluation, clean-machine restore/c
 Observed integration state for this checkpoint:
 
 - Current `main` HEAD: `8e9ffa0e90695ff7e8681f5aecd9c97cfdd603a3` (merge commit for Agent 3 PR #3565).
-- Agent 3 PR #3565 exact-head quality workflow #53262437315 completed **SUCCESS**, including the WCAG 2.2 A/AA browser audit. This is PR-head evidence; it is not a substitute for validation of a later or different commit.
-- The exact-main push workflow #53262996028 for the current `main` SHA was **IN_PROGRESS** when this checkpoint was recorded. Do not describe current-main CI as passed until that run completes successfully for this exact SHA.
+- Agent 3 PR #3565 exact-head quality workflow #53262437315 completed **SUCCESS**, including the WCAG 2.2 A/AA browser audit. The follow-up documentation PR #3569 head `acfeae3c83d6614de68b2e7b86df01da8d804aee` also passed exact-head quality workflow #53263319744 with all 16 substantive steps successful. These are commit-specific results, not a substitute for validation of a later or different commit.
+- The exact-main push workflow #53262996028 for `8e9ffa0e90695ff7e8681f5aecd9c97cfdd603a3` subsequently completed **SUCCESS**; its `quality` job passed all 16 substantive steps, including the WCAG 2.2 A/AA browser audit.
 - `pyproject.toml` remains version `0.2.0`; the published baseline remains `v0.2.0`. No 0.3 tag or release is authorized by this checkpoint.
 - GitHub Issue #3096 remains **OPEN** and is the controlling 0.3 release-eligibility gate. Its checklist remains incomplete.
 
