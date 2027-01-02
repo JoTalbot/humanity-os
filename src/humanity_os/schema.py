@@ -780,25 +780,52 @@ def _validate_trigger_postcondition(
         )
     elif trigger_name == "workspace_memberships_keep_owner_on_delete":
         required = (
-            "before delete on workspace_memberships", "old.role = 'owner'",
-            "old.status = 'active'", "join principals as principal",
-            "principal.status = 'active'", "principal.kind = 'human'",
+            "before delete on workspace_memberships",
+            "old.role = 'owner'",
+            "old.status = 'active'",
+            "where membership.workspace_id = old.workspace_id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "join principals as principal",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "membership.id != old.id",
             "raise(abort",
         )
     elif trigger_name == "workspace_memberships_keep_owner_on_update":
         required = (
             "before update of role, status, workspace_id on workspace_memberships",
-            "old.role = 'owner'", "old.status = 'active'",
-            "join principals as principal", "principal.status = 'active'",
-            "principal.kind = 'human'", "new.role", "new.status",
-            "new.workspace_id", "raise(abort",
+            "old.role = 'owner'",
+            "old.status = 'active'",
+            "where membership.workspace_id = old.workspace_id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "join principals as principal",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "membership.id != old.id",
+            "new.role != 'owner'",
+            "new.status != 'active'",
+            "new.workspace_id != old.workspace_id",
+            "raise(abort",
         )
     elif trigger_name == "principals_keep_active_workspace_owner":
         required = (
-            "before update of status on principals", "old.kind = 'human'",
-            "old.status = 'active'", "new.status = 'suspended'",
-            "join principals as principal", "principal.status = 'active'",
-            "principal.kind = 'human'", "raise(abort",
+            "before update of status on principals",
+            "old.kind = 'human'",
+            "old.status = 'active'",
+            "new.status = 'suspended'",
+            "target.principal_id = old.id",
+            "target.role = 'owner'",
+            "target.status = 'active'",
+            "where membership.workspace_id = target.workspace_id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "join principals as principal",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "membership.principal_id != old.id",
+            "raise(abort",
         )
     else:
         return
