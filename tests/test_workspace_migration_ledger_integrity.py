@@ -690,6 +690,7 @@ def test_migration_runner_rejects_case_variant_view_as_ledger_object(tmp_path, m
             "SELECT name FROM sqlite_master WHERE name = 'schema_migrations'"
         ).fetchone() is None
 
+
 def test_migration_runner_rejects_trigger_attached_to_ledger_before_migration(
     tmp_path, monkeypatch
 ):
