@@ -1147,6 +1147,18 @@ def _validate_schema_migration_ledger_schema(connection: sqlite3.Connection) -> 
     ):
         raise RuntimeError("Malformed schema migration ledger schema")
 
+    # A trigger attached to the ledger can silently rewrite or remove a marker
+    # after a migration commits its schema changes. The ledger is append-only
+    # migration evidence, so reject persistent ledger triggers before any step runs.
+    ledger_trigger = connection.execute(
+        """SELECT 1 FROM sqlite_master
+           WHERE type = 'trigger'
+             AND tbl_name = 'schema_migrations' COLLATE NOCASE
+           LIMIT 1"""
+    ).fetchone()
+    if ledger_trigger is not None:
+        raise RuntimeError("Malformed schema migration ledger schema")
+
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
