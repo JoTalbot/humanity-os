@@ -21,6 +21,7 @@ from humanity_os.app import create_app
         ("missing_timestamp", "(?i)invalid schema migration timestamp"),
         ("non_text_timestamp", "(?i)invalid schema migration timestamp"),
         ("timezone_less_timestamp", "(?i)invalid schema migration timestamp"),
+        ("ledger_view", "(?i)malformed schema migration ledger"),
     ],
 )
 def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
@@ -44,9 +45,18 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
 
         # Use a deliberately unconstrained ledger to model on-disk corruption.
         connection.execute("DROP TABLE schema_migrations")
-        connection.execute(
-            "CREATE TABLE schema_migrations(version, name, applied_at)"
-        )
+        if corruption == "ledger_view":
+            connection.execute(
+                "CREATE TABLE schema_migration_rows(version, name, applied_at)"
+            )
+            connection.execute(
+                "CREATE VIEW schema_migrations AS "
+                "SELECT version, name, applied_at FROM schema_migration_rows"
+            )
+        else:
+            connection.execute(
+                "CREATE TABLE schema_migrations(version, name, applied_at)"
+            )
         corrupted = list(rows)
         if corruption == "unknown_version":
             corrupted.append((999, "future_schema", "2027-01-01T00:00:00+00:00"))
@@ -72,8 +82,11 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
             corrupted[0] = (corrupted[0][0], corrupted[0][1], sqlite3.Binary(b"2027-01-01T00:00:00+00:00"))
         elif corruption == "timezone_less_timestamp":
             corrupted[0] = (corrupted[0][0], corrupted[0][1], "2027-01-01T00:00:00")
+        target_ledger = (
+            "schema_migration_rows" if corruption == "ledger_view" else "schema_migrations"
+        )
         connection.executemany(
-            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            f"INSERT INTO {target_ledger}(version, name, applied_at) VALUES (?, ?, ?)",
             corrupted,
         )
 
