@@ -300,8 +300,8 @@ def test_domain_store_can_initialize_before_auth_store(tmp_path):
             "SELECT 1 FROM schema_migrations WHERE version = 3"
         ).fetchone() is None
 
-    # AuthStore completes the table catalog, allowing the deferred ownership
-    # backfill to commit with its marker and required indexes/triggers.
+    # AuthStore creates its authentication tables, but the other independent
+    # domain stores have not initialized yet, so migration 3 must still be deferred.
     AuthStore(database)
     with sqlite3.connect(database) as connection:
         columns = {
@@ -311,6 +311,14 @@ def test_domain_store_can_initialize_before_auth_store(tmp_path):
         assert connection.execute(
             "SELECT 1 FROM schema_migrations WHERE version = 1"
         ).fetchone() is not None
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 3"
+        ).fetchone() is None
+
+    # Application startup initializes the complete store catalog, then applies
+    # the deferred ownership migration and validates the resulting foreign keys.
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT 1 FROM schema_migrations WHERE version = 3"
         ).fetchone() is not None
