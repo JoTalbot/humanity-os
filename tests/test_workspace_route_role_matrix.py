@@ -170,3 +170,89 @@ def test_active_owner_remains_blocked_while_collaborative_data_gate_is_closed(tm
     assert write.status_code == 403, write.text
     assert write.json() == {"detail": expected_detail}
     assert handler_calls == []
+
+
+@pytest.mark.parametrize("membership_status", ("suspended", "revoked"))
+def test_preissued_session_loses_access_on_next_request_across_every_v1_route(
+    tmp_path, membership_status
+):
+    """A live session must not preserve access after membership suspension/revocation."""
+    database = tmp_path / f"preissued-route-session-{membership_status}.sqlite3"
+    app = create_app(str(database))
+    principal_id = f"principal:preissued-route-{membership_status}"
+    membership_id = f"membership:preissued-route-{membership_status}"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'human', ?, 'active', '2027-01-02T00:00:00+00:00')""",
+            (principal_id, principal_id),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'editor', 'active',
+                         '2027-01-02T00:00:00+00:00')""",
+            (membership_id, principal_id),
+        )
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session(principal_id)
+    client.cookies.set("humanity_session", token)
+
+    handler_calls = []
+
+    async def probe_handler():
+        handler_calls.append("called")
+        return {"unexpected": "handler executed"}
+
+    app.add_api_route(
+        "/v1/__preissued_membership_revocation_probe",
+        probe_handler,
+        methods=["GET", "POST"],
+    )
+
+    route_methods = {
+        (route.path, method)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+    assert route_methods, "the route matrix must cover the registered /v1 API"
+
+    # Prove the pre-issued session is live before changing membership state.
+    baseline = client.get("/v1/__preissued_membership_revocation_probe")
+    assert baseline.status_code == 403
+    assert baseline.json() == {
+        "detail": (
+            "Collaborative data access is not enabled until all resource "
+            "stores enforce workspace and personal-private author scope"
+        )
+    }
+
+    # The same unexpired cookie must lose workspace context immediately.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = ? WHERE id = ?",
+            (membership_status, membership_id),
+        )
+
+    for path, method in sorted(route_methods):
+        headers = {"X-CSRF-Token": csrf} if method not in {"GET", "HEAD", "OPTIONS"} else {}
+        response = client.request(method, path, headers=headers)
+        assert response.status_code == 403, (
+            f"pre-issued session retained access after membership {membership_status}: "
+            f"{method} {path} returned {response.status_code} {response.text}"
+        )
+        if method != "HEAD":
+            assert response.json() == {
+                "detail": "Principal has no active workspace membership"
+            }, (
+                f"membership {membership_status} was not revalidated before "
+                f"{method} {path}: {response.text}"
+            )
+
+    assert handler_calls == [], (
+        f"pre-issued session reached an API handler after membership {membership_status}"
+    )
