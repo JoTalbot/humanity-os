@@ -541,16 +541,13 @@ def test_restore_rejects_case_variant_non_table_migration_ledger_before_safety_b
     source_app.state.knowledge_store.backup(backup_path)
 
     with sqlite3.connect(backup_path) as connection:
-        connection.execute(
-            "CREATE TABLE ledger_view_source AS "
-            "SELECT version, name, applied_at FROM schema_migrations"
-        )
         connection.execute("DROP TABLE schema_migrations")
         connection.execute(
             """CREATE VIEW SCHEMA_MIGRATIONS AS
-               SELECT version, name, applied_at FROM ledger_view_source"""
+               SELECT 1 AS version,
+                      'identity_and_workspace_primitives' AS name,
+                      '2027-01-01T00:00:00+00:00' AS applied_at"""
         )
-        connection.execute("DROP TABLE ledger_view_source")
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
     target_path = tmp_path / "case-variant-view-ledger-target.sqlite3"
