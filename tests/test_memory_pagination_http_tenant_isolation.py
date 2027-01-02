@@ -82,7 +82,7 @@ def test_memory_proposal_cursor_cannot_be_replayed_in_another_workspace(tmp_path
     assert owner_next_page.json()["next_cursor"] is None
     assert {
         item["id"] for item in first_items + owner_next_page.json()["items"]
-    } == {record.id for record in owner_records}
+    } == {record["id"] for record in owner_records}
 
     replayed_cursor = client.get(
         "/v1/memory/proposals",
@@ -92,7 +92,7 @@ def test_memory_proposal_cursor_cannot_be_replayed_in_another_workspace(tmp_path
     assert replayed_cursor.status_code == 400
     assert replayed_cursor.json() == {"detail": "Invalid pagination cursor"}
     for record in owner_records + foreign_records:
-        assert record.id not in replayed_cursor.text
+        assert record["id"] not in replayed_cursor.text
     for marker in (
         "OWNER-PAGINATION-PRIVATE-CONTENT-",
         "FOREIGN-PAGINATION-PRIVATE-CONTENT-",
@@ -117,8 +117,8 @@ def test_memory_proposal_cursor_cannot_be_replayed_in_another_workspace(tmp_path
     assert {
         item["id"]
         for item in foreign_first_page.json()["items"] + foreign_next_page.json()["items"]
-    } == {record.id for record in foreign_records}
+    } == {record["id"] for record in foreign_records}
     assert all(
-        item["id"] not in {record.id for record in owner_records}
+        item["id"] not in {record["id"] for record in owner_records}
         for item in foreign_first_page.json()["items"] + foreign_next_page.json()["items"]
     )
