@@ -934,11 +934,15 @@ def _validate_applied_migration_postconditions(
                 row["name"]
                 for row in connection.execute(f'PRAGMA index_info("{index_name}")')
             )
-            if index["tbl_name"] != expected_table or actual_columns != expected_columns:
+            if (
+                index["tbl_name"] != expected_table
+                or actual_columns != expected_columns
+            ):
                 raise RuntimeError(
                     "Schema migration 7 postcondition failed: "
                     f"invalid index {index_name}"
                 )
+
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
