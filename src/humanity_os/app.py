@@ -1440,6 +1440,7 @@ def create_app(
                 records[-1],
                 workspace_id=request.state.workspace_id,
                 principal_id=request.state.principal_id,
+                query=q,
             )
             if len(records) == limit else None
         )
