@@ -85,8 +85,8 @@ def test_new_migration_postcondition_failure_rolls_back_ddl_and_marker(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 11
-        assert schema_module.run_schema_migrations(connection) == 11
+        assert schema_module.run_schema_migrations(connection) == 12
+        assert schema_module.run_schema_migrations(connection) == 12
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()[0] == "active_human_owner_guard"

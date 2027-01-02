@@ -106,7 +106,7 @@ def test_schema_upgrade_owner_triggers_preserve_active_human_owner(
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 11
+        assert schema_module.run_schema_migrations(connection) == 12
         migration = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()
@@ -269,8 +269,8 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 11
-        assert schema_module.run_schema_migrations(connection) == 11
+        assert schema_module.run_schema_migrations(connection) == 12
+        assert schema_module.run_schema_migrations(connection) == 12
         applied = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()
