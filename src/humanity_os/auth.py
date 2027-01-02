@@ -53,6 +53,16 @@ class AuthStore:
                     expires_at TEXT NOT NULL
                 )"""
             )
+            session_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(auth_sessions)")
+            }
+            if "principal_id" not in session_columns:
+                connection.execute(
+                    "ALTER TABLE auth_sessions ADD COLUMN principal_id TEXT "
+                    "REFERENCES principals(id)"
+                )
+                # Existing opaque sessions have no trustworthy principal binding.
+                connection.execute("DELETE FROM auth_sessions")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiry ON auth_sessions(expires_at)"
             )
