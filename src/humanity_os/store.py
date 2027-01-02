@@ -31,6 +31,7 @@ from humanity_os.schema import (
     backfill_resource_authorship,
     record_resource_authorship,
     run_schema_migrations,
+    _validate_schema_migration_ledger,
 )
 
 
@@ -348,6 +349,17 @@ class KnowledgeStore:
                 raise sqlite3.DatabaseError(f"Backup integrity check failed: {result}")
             if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
                 raise sqlite3.DatabaseError("Backup foreign key check failed")
+
+            # A durable migration marker is an assertion about the schema, not
+            # merely historical metadata. Validate its storage and postconditions
+            # before a backup is accepted or restore creates a safety snapshot.
+            ledger_exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'schema_migrations'"
+            ).fetchone()
+            if ledger_exists is not None:
+                connection.row_factory = sqlite3.Row
+                _validate_schema_migration_ledger(connection)
 
             # Workspace ownership is enforced by triggers rather than SQL foreign
             # keys. A damaged/legacy backup can therefore contain a syntactically
