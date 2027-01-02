@@ -854,6 +854,7 @@ def _validate_trigger_postcondition(
             "principal.status = 'active'",
             "principal.kind = 'human'",
             "membership.principal_id != old.id",
+            "not exists (",
             "raise(abort",
         )
     elif trigger_name == "principals_keep_active_workspace_owner":
