@@ -973,6 +973,7 @@ def _validate_applied_migration_postconditions(
                 )
             _validate_trigger_postcondition(connection, 8, trigger_name)
 
+
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
     expected_names = {version: name for version, name, _ in _MIGRATIONS}
