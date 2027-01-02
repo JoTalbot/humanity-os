@@ -234,3 +234,19 @@ def test_workspace_export_keeps_document_source_bytes_scoped_to_selected_workspa
     assert hashlib.sha256(owner_source).hexdigest() not in foreign_export.text
     assert base64.b64encode(owner_source).decode("ascii") not in foreign_export.text
     assert "OWNER-SOURCE-LOCATOR-PRIVATE-MARKER" not in foreign_export.text
+
+    # An authenticated session must not receive source material for an
+    # arbitrary workspace selection, even when both valid workspaces contain
+    # retained original bytes and locator metadata.
+    unknown_export = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": "workspace:workspace-export-source-unknown"},
+    )
+    assert unknown_export.status_code == 403
+    for document_id in (owner_document["id"], foreign_document["id"]):
+        assert document_id not in unknown_export.text
+    for source_bytes in (owner_source, foreign_source):
+        assert hashlib.sha256(source_bytes).hexdigest() not in unknown_export.text
+        assert base64.b64encode(source_bytes).decode("ascii") not in unknown_export.text
+    assert "OWNER-SOURCE-LOCATOR-PRIVATE-MARKER" not in unknown_export.text
+    assert "FOREIGN-SOURCE-LOCATOR-PRIVATE-MARKER-MUST-NOT-LEAK" not in unknown_export.text
