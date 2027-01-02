@@ -232,8 +232,6 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
 def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_reopen(
     tmp_path,
 ):
-    import sqlite3
-
     from humanity_os.app import create_app
     from humanity_os.schema import _MIGRATIONS, run_schema_migrations
 
