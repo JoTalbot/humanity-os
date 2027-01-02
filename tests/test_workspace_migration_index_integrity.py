@@ -31,18 +31,24 @@ from humanity_os.schema import run_schema_migrations
         ),
         (
             "idx_memory_events_workspace_id",
-            "CREATE UNIQUE INDEX idx_memory_events_workspace_id "
-            "ON memory_events(workspace_id)",
+            (
+                "CREATE UNIQUE INDEX idx_memory_events_workspace_id "
+                "ON memory_events(workspace_id)"
+            ),
         ),
         (
             "idx_memory_events_workspace_id",
-            "CREATE INDEX idx_memory_events_workspace_id "
-            "ON memory_events(workspace_id) WHERE workspace_id IS NOT NULL",
+            (
+                "CREATE INDEX idx_memory_events_workspace_id "
+                "ON memory_events(workspace_id) WHERE workspace_id IS NOT NULL"
+            ),
         ),
         (
             "idx_memory_events_workspace_id",
-            "CREATE INDEX idx_memory_events_workspace_id "
-            "ON memory_events(workspace_id DESC)",
+            (
+                "CREATE INDEX idx_memory_events_workspace_id "
+                "ON memory_events(workspace_id DESC)"
+            ),
         ),
     ],
 )
