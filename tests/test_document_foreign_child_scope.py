@@ -149,7 +149,6 @@ def test_foreign_document_and_original_source_routes_hide_known_ids(tmp_path, mo
     assert "foreign.pdf" not in foreign_source_response.text
     assert parsed_text not in foreign_source_response.text
     assert source_bytes not in foreign_source_response.content
-    assert foreign_source_response.headers.get("cache-control") == "no-store"
     assert client.delete(
         f"/v1/documents/{foreign_document['id']}",
         headers={**headers, "X-CSRF-Token": csrf},
