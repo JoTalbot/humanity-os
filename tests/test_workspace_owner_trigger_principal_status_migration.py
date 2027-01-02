@@ -499,6 +499,15 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES (
+                   'membership:target-owner-second', 'workspace:second-owned', ?,
+                   'owner', 'active', '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
                    'membership:alternate-owner-first', ?, 'principal:alternate-owner',
                    'owner', 'active', '2027-01-02T00:00:00+00:00'
                )""",
