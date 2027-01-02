@@ -103,3 +103,72 @@ def test_applied_owner_guard_marker_rejects_weakened_trigger(
     ):
         connection.row_factory = sqlite3.Row
         schema_module.run_schema_migrations(connection)
+
+_NEW_OWNER_GUARD_TRIGGERS = (
+    (
+        9,
+        "active_human_owner_kind_guard",
+        "principals_keep_active_human_owner_kind",
+        "BEFORE UPDATE OF kind ON principals",
+    ),
+    (
+        10,
+        "active_human_owner_membership_identity_guard",
+        "workspace_memberships_keep_human_owner_identity",
+        "BEFORE UPDATE OF principal_id ON workspace_memberships",
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("version", "migration_name", "trigger_name", "_trigger_event"),
+    _NEW_OWNER_GUARD_TRIGGERS,
+)
+def test_applied_new_owner_guard_markers_reject_missing_triggers(
+    tmp_path, version, migration_name, trigger_name, _trigger_event
+):
+    database = tmp_path / f"missing-migration-{version}-{trigger_name}.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = ?", (version,)
+        ).fetchone()[0] == migration_name
+        connection.execute(f'DROP TRIGGER "{trigger_name}"')
+
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match=f"Schema migration {version} postcondition failed: missing trigger {trigger_name}",
+    ):
+        connection.row_factory = sqlite3.Row
+        schema_module.run_schema_migrations(connection)
+
+
+@pytest.mark.parametrize(
+    ("version", "migration_name", "trigger_name", "trigger_event"),
+    _NEW_OWNER_GUARD_TRIGGERS,
+)
+def test_applied_new_owner_guard_markers_reject_weakened_triggers(
+    tmp_path, version, migration_name, trigger_name, trigger_event
+):
+    database = tmp_path / f"weakened-migration-{version}-{trigger_name}.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = ?", (version,)
+        ).fetchone()[0] == migration_name
+        connection.execute(f'DROP TRIGGER "{trigger_name}"')
+        connection.execute(
+            f"""CREATE TRIGGER "{trigger_name}"
+                {trigger_event}
+                BEGIN SELECT 1; END"""
+        )
+
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match=f"Schema migration {version} postcondition failed: invalid trigger {trigger_name}",
+    ):
+        connection.row_factory = sqlite3.Row
+        schema_module.run_schema_migrations(connection)
+
