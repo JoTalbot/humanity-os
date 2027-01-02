@@ -250,30 +250,48 @@ def test_agent_cannot_override_runtime_context_through_tool_input(
     ]
 
 @pytest.mark.parametrize(
-    ("forbidden_tool", "arguments"),
+    ("agent_id", "forbidden_tool", "arguments"),
     [
         (
-            "workspace.invite",
-            {"workspace_id": OWNER_WORKSPACE_ID, "role": "admin"},
-        ),
+            agent_id,
+            forbidden_tool,
+            arguments,
+        )
+        for agent_id in ("researcher", "curator")
+        for forbidden_tool, arguments in (
+            (
+                "workspace.invite",
+                {"workspace_id": OWNER_WORKSPACE_ID, "role": "admin"},
+            ),
+            (
+                "workspace.members.update",
+                {
+                    "workspace_id": OWNER_WORKSPACE_ID,
+                    "principal_id": "principal:other-human",
+                    "role": "owner",
+                },
+            ),
+            (
+                "memory.approve",
+                {"proposal_id": "proposal:untrusted"},
+            ),
+        )
+    ]
+    + [
         (
-            "workspace.members.update",
-            {
-                "workspace_id": OWNER_WORKSPACE_ID,
-                "principal_id": "principal:other-human",
-                "role": "owner",
-            },
-        ),
-        (
-            "memory.approve",
-            {"proposal_id": "proposal:untrusted"},
-        ),
+            "researcher",
+            "memory.propose",
+            _proposal_arguments(),
+        )
     ],
 )
-def test_curator_cannot_grant_membership_role_or_approval_authority(
-    tmp_path, forbidden_tool, arguments
+def test_agents_cannot_grant_membership_role_or_approval_authority(
+    tmp_path, agent_id, forbidden_tool, arguments
 ):
-    database = tmp_path / f"agent-forbidden-authority-{forbidden_tool.replace('.', '-')}.sqlite3"
+    database = tmp_path / (
+        f"agent-{agent_id}-forbidden-authority-"
+        f"{forbidden_tool.replace('.', '-')}.sqlite3"
+    )
     app = create_app(str(database), allow_unauthenticated_local=True)
     runtime: AgentRuntime = app.state.agent_runtime
 
@@ -293,7 +311,7 @@ def test_curator_cannot_grant_membership_role_or_approval_authority(
 
     with pytest.raises(PermissionError, match="not granted"):
         runtime.invoke(
-            "curator",
+            agent_id,
             forbidden_tool,
             arguments,
             workspace_id=OWNER_WORKSPACE_ID,
