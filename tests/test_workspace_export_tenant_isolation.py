@@ -108,3 +108,21 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
     assert owner_document["id"] not in foreign_response.text
     assert "owner-export-private-sentinel.txt" not in foreign_response.text
     assert "OWNER-EXPORT-DOCUMENT-PRIVATE-MARKER" not in foreign_response.text
+
+    # A valid session must not turn an arbitrary workspace header into an
+    # export capability. Unknown selections fail closed without disclosing
+    # either workspace's records or document metadata.
+    unknown_workspace_response = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": "workspace:workspace-export-unknown"},
+    )
+
+    assert unknown_workspace_response.status_code == 403
+    assert owner_record.id not in unknown_workspace_response.text
+    assert foreign_record.id not in unknown_workspace_response.text
+    assert owner_document["id"] not in unknown_workspace_response.text
+    assert foreign_document["id"] not in unknown_workspace_response.text
+    assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" not in unknown_workspace_response.text
+    assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" not in unknown_workspace_response.text
+    assert "OWNER-EXPORT-DOCUMENT-PRIVATE-MARKER" not in unknown_workspace_response.text
+    assert "FOREIGN-EXPORT-DOCUMENT-PRIVATE-MARKER-MUST-NOT-LEAK" not in unknown_workspace_response.text
