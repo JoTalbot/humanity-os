@@ -1117,6 +1117,11 @@ def _validate_applied_migration_postconditions(
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
     expected_names = {version: name for version, name, _ in _MIGRATIONS}
+    ledger_object = connection.execute(
+        "SELECT type FROM sqlite_master WHERE name = 'schema_migrations'"
+    ).fetchone()
+    if ledger_object is None or ledger_object[0] != "table":
+        raise RuntimeError("Malformed schema migration ledger")
     try:
         rows = connection.execute(
             """SELECT version, name, applied_at,

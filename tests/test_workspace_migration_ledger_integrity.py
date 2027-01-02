@@ -12,9 +12,17 @@ from humanity_os.app import create_app
         ("unknown_version", "(?i)unknown schema migration version"),
         ("duplicate_version", "(?i)duplicate schema migration version"),
         ("non_integer_version", "(?i)non-integer schema migration version"),
+        ("numeric_text_version", "(?i)non-integer schema migration version"),
+        ("fractional_version", "(?i)non-integer schema migration version"),
+        ("blob_version", "(?i)non-integer schema migration version"),
         ("name_mismatch", "(?i)schema migration 1 name mismatch"),
+        ("non_text_name", "(?i)schema migration 1 name mismatch"),
         ("invalid_timestamp", "(?i)invalid schema migration timestamp"),
         ("missing_timestamp", "(?i)invalid schema migration timestamp"),
+        ("non_text_timestamp", "(?i)invalid schema migration timestamp"),
+        ("timezone_less_timestamp", "(?i)invalid schema migration timestamp"),
+        ("ledger_view", "(?i)malformed schema migration ledger"),
+        ("ledger_missing_column", "(?i)malformed schema migration ledger"),
     ],
 )
 def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
@@ -38,9 +46,20 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
 
         # Use a deliberately unconstrained ledger to model on-disk corruption.
         connection.execute("DROP TABLE schema_migrations")
-        connection.execute(
-            "CREATE TABLE schema_migrations(version, name, applied_at)"
-        )
+        if corruption == "ledger_missing_column":
+            connection.execute("CREATE TABLE schema_migrations(version, name)")
+        elif corruption == "ledger_view":
+            connection.execute(
+                "CREATE TABLE schema_migration_rows(version, name, applied_at)"
+            )
+            connection.execute(
+                "CREATE VIEW schema_migrations AS "
+                "SELECT version, name, applied_at FROM schema_migration_rows"
+            )
+        else:
+            connection.execute(
+                "CREATE TABLE schema_migrations(version, name, applied_at)"
+            )
         corrupted = list(rows)
         if corruption == "unknown_version":
             corrupted.append((999, "future_schema", "2027-01-01T00:00:00+00:00"))
@@ -48,16 +67,37 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
             corrupted.append(rows[0])
         elif corruption == "non_integer_version":
             corrupted[0] = ("not-an-integer", corrupted[0][1], corrupted[0][2])
+        elif corruption == "numeric_text_version":
+            corrupted[0] = (str(corrupted[0][0]), corrupted[0][1], corrupted[0][2])
+        elif corruption == "fractional_version":
+            corrupted[0] = (1.5, corrupted[0][1], corrupted[0][2])
+        elif corruption == "blob_version":
+            corrupted[0] = (sqlite3.Binary(b"1"), corrupted[0][1], corrupted[0][2])
         elif corruption == "name_mismatch":
             corrupted[0] = (corrupted[0][0], "unexpected_migration", corrupted[0][2])
+        elif corruption == "non_text_name":
+            corrupted[0] = (corrupted[0][0], sqlite3.Binary(b"workspace_identity"), corrupted[0][2])
         elif corruption == "invalid_timestamp":
             corrupted[0] = (corrupted[0][0], corrupted[0][1], "not-a-timestamp")
         elif corruption == "missing_timestamp":
             corrupted[0] = (corrupted[0][0], corrupted[0][1], None)
-        connection.executemany(
-            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
-            corrupted,
+        elif corruption == "non_text_timestamp":
+            corrupted[0] = (corrupted[0][0], corrupted[0][1], sqlite3.Binary(b"2027-01-01T00:00:00+00:00"))
+        elif corruption == "timezone_less_timestamp":
+            corrupted[0] = (corrupted[0][0], corrupted[0][1], "2027-01-01T00:00:00")
+        target_ledger = (
+            "schema_migration_rows" if corruption == "ledger_view" else "schema_migrations"
         )
+        if corruption == "ledger_missing_column":
+            connection.executemany(
+                f"INSERT INTO {target_ledger}(version, name) VALUES (?, ?)",
+                [(version, name) for version, name, _ in corrupted],
+            )
+        else:
+            connection.executemany(
+                f"INSERT INTO {target_ledger}(version, name, applied_at) VALUES (?, ?, ?)",
+                corrupted,
+            )
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
