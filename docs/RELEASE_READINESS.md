@@ -82,3 +82,29 @@ A release is not considered complete merely because validation/build passed. Con
 6. Record the release tag, target commit, workflow run, and published assets in the release log.
 
 Manual WCAG verification, owner-deferred OCR evaluation, clean-machine restore/crash-recovery validation, and independent security review are not current release blockers. No production deployment or PyPI publication should be inferred from a successful GitHub Release.
+
+
+## Superseding 0.3 release-gate checkpoint — 2027-01-02
+
+Observed integration state for this checkpoint:
+
+- Current `main` HEAD: `8e9ffa0e90695ff7e8681f5aecd9c97cfdd603a3` (merge commit for Agent 3 PR #3565).
+- Agent 3 PR #3565 exact-head quality workflow #53262437315 completed **SUCCESS**, including the WCAG 2.2 A/AA browser audit. This is PR-head evidence; it is not a substitute for validation of a later or different commit.
+- The exact-main push workflow #53262996028 for the current `main` SHA was **IN_PROGRESS** when this checkpoint was recorded. Do not describe current-main CI as passed until that run completes successfully for this exact SHA.
+- `pyproject.toml` remains version `0.2.0`; the published baseline remains `v0.2.0`. No 0.3 tag or release is authorized by this checkpoint.
+- GitHub Issue #3096 remains **OPEN** and is the controlling 0.3 release-eligibility gate. Its checklist remains incomplete.
+
+The remaining acceptance areas recorded in Issue #3096 are:
+
+- Exhaustive negative API coverage for owner, admin, editor, reviewer, viewer, non-member, suspended, and revoked identities across every registered `/v1/*` endpoint.
+- Proof that membership revocation and suspension take effect on the next request, including an already-established session.
+- Cross-tenant non-observability for identifiers, search, pagination cursors, exports, source URLs, citation IDs, and history endpoints.
+- Last-active-human-owner lifecycle protection.
+- Proof that agents cannot grant membership, elevate roles, grant approval authority, or cross workspace boundaries.
+- Fresh, populated legacy, interrupted, and retried migration tests preserving IDs, content, and history.
+- Keep non-owner data access disabled until the complete role-by-role and data-isolation matrix passes.
+- Validate the eventual release candidate on the exact tag commit.
+
+Merged implementation PRs and focused passing tests close only their explicitly covered slices; they do not implicitly satisfy the full matrix. Preserve the current fail-closed policy: non-owner `/v1/*` denied, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; manual verification remains owner-deferred, and automated axe-core success is not a conformance certification.
+
+This checkpoint records repository metadata and the existing issue checklist only. It does not claim local tests, runtime probes, manual accessibility checks, a complete security review, release-candidate validation, or 0.3 acceptance.
