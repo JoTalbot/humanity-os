@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from humanity_os.app import create_app
 import humanity_os.schema as schema_module
+from humanity_os.app import create_app
 
 
 _INDEXES = (
