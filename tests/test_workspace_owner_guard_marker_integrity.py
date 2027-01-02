@@ -1,5 +1,6 @@
 """Fail-closed validation for the applied last-active-owner guard migration."""
 
+import re
 import sqlite3
 
 import pytest
@@ -201,9 +202,15 @@ def test_applied_new_owner_guard_markers_reject_missing_self_exclusion(
         ).fetchone()[0]
         assert weakened_predicate in trigger_sql.lower()
         connection.execute(f'DROP TRIGGER "{trigger_name}"')
-        connection.execute(
-            trigger_sql.lower().replace(weakened_predicate, "1 = 1", 1)
+        weakened_sql, replacements = re.subn(
+            re.escape(weakened_predicate),
+            "1 = 1",
+            trigger_sql,
+            count=1,
+            flags=re.IGNORECASE,
         )
+        assert replacements == 1
+        connection.execute(weakened_sql)
 
     with sqlite3.connect(database) as connection, pytest.raises(
         RuntimeError,
