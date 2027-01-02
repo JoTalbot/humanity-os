@@ -209,8 +209,8 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
         # Once the malformed object is removed, retry must install the complete
         # expected index set and record the migration exactly once.
         connection.execute(f'DROP INDEX "{malformed_index}"')
-        assert run_schema_migrations(connection) == 8
-        assert run_schema_migrations(connection) == 8
+        assert run_schema_migrations(connection) == 10
+        assert run_schema_migrations(connection) == 10
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 7"
         ).fetchone()[0] == "workspace_query_indexes"

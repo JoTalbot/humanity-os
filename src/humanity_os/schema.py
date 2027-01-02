@@ -746,6 +746,59 @@ def _migration_008_active_human_owner_guard(connection: sqlite3.Connection) -> N
     )
 
 
+def _migration_009_active_human_owner_kind_guard(connection: sqlite3.Connection) -> None:
+    """Prevent changing the final active human owner's principal kind."""
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principals_keep_active_human_owner_kind
+           BEFORE UPDATE OF kind ON principals
+           WHEN OLD.kind = 'human' AND OLD.status = 'active'
+             AND NEW.kind != 'human'
+             AND EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS target
+               WHERE target.principal_id = OLD.id
+                 AND target.role = 'owner'
+                 AND target.status = 'active'
+                 AND NOT EXISTS (
+                   SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = target.workspace_id
+                     AND membership.role = 'owner'
+                     AND membership.status = 'active'
+                     AND principal.status = 'active'
+                     AND principal.kind = 'human'
+                     AND membership.principal_id != OLD.id
+                 )
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+
+
+def _migration_010_active_human_owner_membership_identity_guard(
+    connection: sqlite3.Connection,
+) -> None:
+    """Prevent reassigning the final active human owner's membership identity."""
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS workspace_memberships_keep_human_owner_identity
+           BEFORE UPDATE OF principal_id ON workspace_memberships
+           WHEN OLD.role = 'owner' AND OLD.status = 'active'
+             AND NEW.principal_id != OLD.principal_id
+             AND NOT EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = OLD.workspace_id
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'
+                 AND membership.id != OLD.id
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -755,6 +808,8 @@ _MIGRATIONS = (
     (6, "workspace_enrollment", _migration_006_workspace_enrollment),
     (7, "workspace_query_indexes", _migration_007_workspace_query_indexes),
     (8, "active_human_owner_guard", _migration_008_active_human_owner_guard),
+    (9, "active_human_owner_kind_guard", _migration_009_active_human_owner_kind_guard),
+    (10, "active_human_owner_membership_identity_guard", _migration_010_active_human_owner_membership_identity_guard),
 )
 
 
@@ -834,6 +889,28 @@ def _validate_trigger_postcondition(
             "new.status != 'active'",
             "new.workspace_id != old.workspace_id",
             "raise(abort",
+        )
+    elif trigger_name == "principals_keep_active_human_owner_kind":
+        required = (
+            "before update of kind on principals", "old.kind = 'human'",
+            "old.status = 'active'", "new.kind != 'human'",
+            "from workspace_memberships as target", "target.principal_id = old.id",
+            "target.role = 'owner'", "target.status = 'active'",
+            "from workspace_memberships as membership", "join principals as principal",
+            "membership.workspace_id = target.workspace_id",
+            "membership.principal_id != old.id", "membership.role = 'owner'",
+            "membership.status = 'active'", "principal.status = 'active'",
+            "principal.kind = 'human'", "raise(abort",
+        )
+    elif trigger_name == "workspace_memberships_keep_human_owner_identity":
+        required = (
+            "before update of principal_id on workspace_memberships",
+            "old.role = 'owner'", "old.status = 'active'",
+            "new.principal_id != old.principal_id",
+            "from workspace_memberships as membership", "join principals as principal",
+            "membership.workspace_id = old.workspace_id", "membership.id != old.id",
+            "membership.role = 'owner'", "membership.status = 'active'",
+            "principal.status = 'active'", "principal.kind = 'human'", "raise(abort",
         )
     elif trigger_name == "principals_keep_active_workspace_owner":
         required = (
@@ -991,6 +1068,32 @@ def _validate_applied_migration_postconditions(
                 )
             if object_type == "trigger":
                 _validate_trigger_postcondition(connection, 5, object_name)
+
+    if applied_migrations.get(9) == "active_human_owner_kind_guard":
+        trigger_name = "principals_keep_active_human_owner_kind"
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone()
+        if exists is None:
+            raise RuntimeError(
+                "Schema migration 9 postcondition failed: "
+                f"missing trigger {trigger_name}"
+            )
+        _validate_trigger_postcondition(connection, 9, trigger_name)
+
+    if applied_migrations.get(10) == "active_human_owner_membership_identity_guard":
+        trigger_name = "workspace_memberships_keep_human_owner_identity"
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone()
+        if exists is None:
+            raise RuntimeError(
+                "Schema migration 10 postcondition failed: "
+                f"missing trigger {trigger_name}"
+            )
+        _validate_trigger_postcondition(connection, 10, trigger_name)
 
     if applied_migrations.get(8) == "active_human_owner_guard":
         owner_guard_triggers = (
