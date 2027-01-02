@@ -1,7 +1,6 @@
 """Fault-injection coverage for migration rollback at an intermediate DDL boundary."""
 
 from __future__ import annotations
-
 import sqlite3
 
 
