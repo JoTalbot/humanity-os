@@ -293,7 +293,7 @@ def test_owner_guard_migration_rolls_back_partial_trigger_ddl_and_retries(tmp_pa
         connection.row_factory = sqlite3.Row
         connection.executemany(
             "DELETE FROM schema_migrations WHERE version = ?",
-            ((8,), (9,), (10,), (11,)),
+            ((8,), (9,), (10,), (11,), (12,)),
         )
         for trigger_name in owner_guard_triggers:
             connection.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
@@ -384,7 +384,7 @@ def test_owner_guard_migration_rolls_back_ledger_after_post_write_validation_fai
         connection.row_factory = sqlite3.Row
         connection.executemany(
             "DELETE FROM schema_migrations WHERE version = ?",
-            ((8,), (9,), (10,), (11,)),
+            ((8,), (9,), (10,), (11,), (12,)),
         )
         for trigger_name in owner_guard_triggers:
             connection.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
