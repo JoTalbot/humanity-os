@@ -1,5 +1,7 @@
 """HTTP-level non-oracle coverage for reasoning-run history across workspaces."""
 
+import sqlite3
+
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
@@ -11,7 +13,7 @@ def test_reasoning_run_history_hides_foreign_run_ids_as_missing(tmp_path):
     app = create_app(str(database))
     foreign_workspace = "workspace:reasoning-history-foreign"
 
-    with app.state.store._connect() as connection:
+    with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
