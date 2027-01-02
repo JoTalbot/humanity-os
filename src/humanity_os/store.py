@@ -685,12 +685,15 @@ class KnowledgeStore:
                 migration_connection.row_factory = sqlite3.Row
                 _migration_003_domain_workspace_ownership(migration_connection)
                 migration_connection.commit()
-                # Migration 3 deliberately defers when any independently-owned
-                # domain store has not initialized its tables yet. Restore only
-                # initializes the stores needed to validate the database; normal
-                # application startup can complete the migration after all stores
-                # exist. A False result is not a successful marker and must not
-                # turn an otherwise valid legacy restore into a failure.
+
+            # Store constructors above can encounter a deliberately deferred
+            # migration 3 before every domain table exists. Once all restore-time
+            # stores have initialized, replay the normal migration sequence so
+            # dependent migration 7 indexes are created and their ledger marker
+            # cannot outlive the required schema objects.
+            with closing(sqlite3.connect(str(temporary))) as migration_connection:
+                migration_connection.row_factory = sqlite3.Row
+                run_schema_migrations(migration_connection)
 
             if self.verify_backup(temporary) != record_count:
                 raise sqlite3.DatabaseError("Initialized restore record count changed")
