@@ -135,13 +135,38 @@ def test_foreign_document_and_original_source_routes_hide_known_ids(tmp_path, mo
     assert client.get(
         f"/v1/documents/{foreign_document['id']}", headers=headers
     ).status_code == 404
-    assert client.get(
+    foreign_source_response = client.get(
         f"/v1/documents/{foreign_document['id']}/source", headers=headers
-    ).status_code == 404
+    )
+    missing_source_response = client.get(
+        "/v1/documents/nonexistent-document/source", headers=headers
+    )
+    assert foreign_source_response.status_code == 404
+    # A caller who knows a foreign document ID must not gain a source-existence
+    # oracle: the response is byte-identical to the response for an absent ID.
+    assert foreign_source_response.content == missing_source_response.content
+    assert foreign_document["id"] not in foreign_source_response.text
+    assert "foreign.pdf" not in foreign_source_response.text
+    assert parsed_text not in foreign_source_response.text
+    assert source_bytes not in foreign_source_response.content
+    assert foreign_source_response.headers.get("cache-control") == "no-store"
     assert client.delete(
         f"/v1/documents/{foreign_document['id']}",
         headers={**headers, "X-CSRF-Token": csrf},
     ).status_code == 404
+
+    # Selecting the owning workspace restores the original source response;
+    # authorization is based on the request's workspace, not a global owner.
+    own_source_response = client.get(
+        f"/v1/documents/{foreign_document['id']}/source",
+        headers={"X-Humanity-Workspace": foreign_workspace},
+    )
+    assert own_source_response.status_code == 200
+    assert own_source_response.content == source_bytes
+    assert own_source_response.headers["content-type"] == "application/pdf"
+    assert "filename*=UTF-8''foreign.pdf" in own_source_response.headers["content-disposition"]
+    assert own_source_response.headers["cache-control"] == "no-store"
+    assert own_source_response.headers["x-content-type-options"] == "nosniff"
 
     # The same records remain intact and readable in their owning workspace.
     assert store.get(
