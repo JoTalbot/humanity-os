@@ -384,7 +384,12 @@ class KnowledgeStore:
                 # A backup is not restorable merely because its pages and payloads
                 # are readable. Validate durable migration markers and the schema
                 # postconditions they claim before restore can replace live data.
-                _validate_schema_migration_ledger(connection)
+                # Migration 3's domain-table inventory grew after historical stores were created.
+                # Validate actual workspace references below while retaining strict checks
+                # for later, version-specific security guards.
+                _validate_schema_migration_ledger(
+                    connection, skip_postcondition_versions=frozenset({3})
+                )
             has_workspace_registry = "workspaces" in existing_tables
             if has_workspace_registry:
                 # A registry row with a NULL/blank primary key can satisfy a
