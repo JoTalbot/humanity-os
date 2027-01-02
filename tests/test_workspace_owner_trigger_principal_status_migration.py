@@ -329,3 +329,126 @@ def test_active_human_owner_can_be_suspended_when_another_active_owner_remains(t
             (OWNER_WORKSPACE_ID,),
         ).fetchall()
         assert remaining == [("principal:alternate-owner",)]
+
+
+def test_owner_revocation_guard_migration_rolls_back_and_retries_atomically(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "owner-revocation-guard-retry.sqlite3"
+    create_app(str(database))
+
+    legacy_trigger = """CREATE TRIGGER principals_keep_active_workspace_owner
+       BEFORE UPDATE OF status ON principals
+       WHEN OLD.kind = 'human' AND OLD.status = 'active'
+         AND NEW.status = 'suspended'
+         AND EXISTS (
+           SELECT 1 FROM workspace_memberships AS target
+           WHERE target.principal_id = OLD.id
+             AND target.role = 'owner' AND target.status = 'active'
+         )
+       BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+
+    with sqlite3.connect(database) as connection:
+        # Recreate the v8 trigger so migration 11 must replace it with the
+        # stronger guard that also rejects revocation of the final human owner.
+        connection.execute("DROP TRIGGER principals_keep_active_workspace_owner")
+        connection.execute(legacy_trigger)
+        connection.execute("DELETE FROM schema_migrations WHERE version = 11")
+        trigger_sql_before = {
+            name: sql
+            for name, sql in connection.execute(
+                "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
+            )
+        }
+        domain_before = {
+            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            for (table,) in connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                     AND name != 'schema_migrations' ORDER BY name"""
+            )
+        }
+
+    original_migrations = schema_module._MIGRATIONS
+    original_migration = next(
+        migration for version, _, migration in original_migrations if version == 11
+    )
+
+    def interrupted_migration(connection):
+        original_migration(connection)
+        raise RuntimeError("injected interruption after owner revocation guard replacement")
+
+    monkeypatch.setattr(
+        schema_module,
+        "_MIGRATIONS",
+        tuple(
+            (version, name, interrupted_migration if version == 11 else migration)
+            for version, name, migration in original_migrations
+        ),
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(RuntimeError, match="injected interruption"):
+            schema_module.run_schema_migrations(connection)
+
+    # The failed DDL and migration marker must roll back together, preserving
+    # the previously installed v8 guard and all workspace identity state.
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 11"
+        ).fetchone() is None
+        trigger_sql_after_failure = {
+            name: sql
+            for name, sql in connection.execute(
+                "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
+            )
+        }
+        assert trigger_sql_after_failure == trigger_sql_before
+        domain_after_failure = {
+            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            for (table,) in connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                     AND name != 'schema_migrations' ORDER BY name"""
+            )
+        }
+        assert domain_after_failure == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # A later startup must install the stronger guard exactly once and remain
+    # idempotent; revocation of the final active human owner must then fail.
+    monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert schema_module.run_schema_migrations(connection) == 11
+        assert schema_module.run_schema_migrations(connection) == 11
+        applied = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 11"
+        ).fetchone()
+        assert applied["name"] == "active_human_owner_revocation_guard"
+        trigger_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
+            "AND name = 'principals_keep_active_workspace_owner'"
+        ).fetchone()["sql"].lower()
+        assert "new.status != 'active'" in " ".join(trigger_sql.split())
+
+    with pytest.raises(
+        sqlite3.IntegrityError, match="workspace must retain an active owner"
+    ), sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'revoked' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM principals WHERE id = ?", (OWNER_PRINCIPAL_ID,)
+        ).fetchone()[0] == "active"
+        assert connection.execute(
+            "SELECT role, status FROM workspace_memberships "
+            "WHERE id = 'membership:local-owner'"
+        ).fetchone() == ("owner", "active")
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
