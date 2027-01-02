@@ -126,3 +126,110 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
     assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" not in unknown_workspace_response.text
     assert "OWNER-EXPORT-DOCUMENT-PRIVATE-MARKER" not in unknown_workspace_response.text
     assert "FOREIGN-EXPORT-DOCUMENT-PRIVATE-MARKER-MUST-NOT-LEAK" not in unknown_workspace_response.text
+
+
+def test_workspace_export_keeps_document_source_bytes_scoped_to_selected_workspace(tmp_path):
+    import base64
+    import hashlib
+
+    database = tmp_path / "workspace-export-document-source-isolation.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50723))
+
+    foreign_workspace_id = "workspace:workspace-export-source-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'workspace-export-source-foreign',
+                         'Workspace Export Source Foreign', 'shared', 'workspace', ?,
+                         '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:workspace-export-source-foreign-owner', ?, ?, 'owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    owner_document = app.state.document_store.create(
+        "owner-source-export.txt",
+        "OWNER-DOCUMENT-EXTRACTED-TEXT",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_document = app.state.document_store.create(
+        "foreign-source-export.txt",
+        "FOREIGN-DOCUMENT-EXTRACTED-TEXT",
+        workspace_id=foreign_workspace_id,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    owner_source = b"OWNER-ORIGINAL-BINARY-SOURCE-MUST-STAY-IN-OWNER-WORKSPACE"
+    foreign_source = b"FOREIGN-ORIGINAL-BINARY-SOURCE-MUST-NOT-LEAK"
+    source_rows = (
+        (owner_document["id"], owner_source, OWNER_WORKSPACE_ID,
+         "OWNER-SOURCE-LOCATOR-PRIVATE-MARKER"),
+        (foreign_document["id"], foreign_source, foreign_workspace_id,
+         "FOREIGN-SOURCE-LOCATOR-PRIVATE-MARKER-MUST-NOT-LEAK"),
+    )
+    with sqlite3.connect(database) as connection:
+        for document_id, source_bytes, workspace_id, locator_marker in source_rows:
+            connection.execute(
+                """INSERT INTO document_sources(
+                       document_id, source_sha256, media_type, parser, parser_version,
+                       page_count, source_bytes_base64, source_locators_json, workspace_id
+                   ) VALUES (?, ?, 'application/octet-stream', 'test-parser', '1',
+                             NULL, ?, ?, ?)""",
+                (
+                    document_id,
+                    hashlib.sha256(source_bytes).hexdigest(),
+                    base64.b64encode(source_bytes).decode("ascii"),
+                    json.dumps([{"marker": locator_marker}]),
+                    workspace_id,
+                ),
+            )
+            connection.execute(
+                """INSERT INTO resource_authorship(
+                       resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                       visibility, created_at
+                   ) VALUES (
+                       'document_sources', ?, ?, 'human', ?, 'personal_private',
+                       '2026-12-31T00:00:00+00:00'
+                   )""",
+                (document_id, workspace_id, OWNER_PRINCIPAL_ID),
+            )
+
+    owner_export = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_export.status_code == 200, owner_export.text
+    owner_sources = owner_export.json()["tables"]["document_sources"]
+    assert [row["document_id"] for row in owner_sources] == [owner_document["id"]]
+    assert owner_sources[0]["source_bytes_base64"] == base64.b64encode(owner_source).decode("ascii")
+    assert "OWNER-SOURCE-LOCATOR-PRIVATE-MARKER" in owner_sources[0]["source_locators_json"]
+    assert foreign_document["id"] not in owner_export.text
+    assert hashlib.sha256(foreign_source).hexdigest() not in owner_export.text
+    assert base64.b64encode(foreign_source).decode("ascii") not in owner_export.text
+    assert "FOREIGN-SOURCE-LOCATOR-PRIVATE-MARKER-MUST-NOT-LEAK" not in owner_export.text
+
+    foreign_export = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": foreign_workspace_id},
+    )
+    assert foreign_export.status_code == 200, foreign_export.text
+    foreign_sources = foreign_export.json()["tables"]["document_sources"]
+    assert [row["document_id"] for row in foreign_sources] == [foreign_document["id"]]
+    assert foreign_sources[0]["source_bytes_base64"] == base64.b64encode(foreign_source).decode("ascii")
+    assert "FOREIGN-SOURCE-LOCATOR-PRIVATE-MARKER-MUST-NOT-LEAK" in foreign_sources[0]["source_locators_json"]
+    assert owner_document["id"] not in foreign_export.text
+    assert hashlib.sha256(owner_source).hexdigest() not in foreign_export.text
+    assert base64.b64encode(owner_source).decode("ascii") not in foreign_export.text
+    assert "OWNER-SOURCE-LOCATOR-PRIVATE-MARKER" not in foreign_export.text
