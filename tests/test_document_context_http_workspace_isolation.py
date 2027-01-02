@@ -28,6 +28,27 @@ def test_document_context_http_results_are_isolated_by_selected_workspace(tmp_pa
                )""",
             (foreign_workspace_id, OWNER_PRINCIPAL_ID),
         )
+        # Keep a second active human owner so the last-owner invariant does
+        # not prevent this test from exercising membership suspension.
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:document-context-foreign-backup-owner',
+                   'human', 'Foreign Backup Owner', 'active',
+                   '2027-12-31T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:document-context-foreign-backup-owner', ?,
+                   'principal:document-context-foreign-backup-owner', 'owner',
+                   'active', '2027-12-31T00:00:00+00:00'
+               )""",
+            (foreign_workspace_id,),
+        )
 
     documents = app.state.document_store
     owner_document = documents.create(
