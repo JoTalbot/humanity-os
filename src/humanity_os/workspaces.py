@@ -212,11 +212,40 @@ class WorkspaceAuthorizer:
     ) -> None:
         now = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            # Resolve the grant and authorize its human administrator under the
+            # same write lock as revocation. This direct helper must not become
+            # a service-principal bypass around EnrollmentStore's owner checks.
+            connection.execute("BEGIN IMMEDIATE")
+            grant = connection.execute(
+                """SELECT workspace_id
+                   FROM workspace_capability_grants
+                   WHERE id = ? AND revoked_at IS NULL""",
+                (grant_id,),
+            ).fetchone()
+            if grant is None:
+                raise LookupError("Active capability grant was not found")
+            grantor = connection.execute(
+                """SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal
+                     ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = ?
+                     AND membership.principal_id = ?
+                     AND membership.role IN ('owner', 'admin')
+                     AND membership.status = 'active'
+                     AND principal.kind = 'human'
+                     AND principal.status = 'active'""",
+                (grant["workspace_id"], revoked_by_principal_id),
+            ).fetchone()
+            if grantor is None:
+                raise WorkspaceAccessDenied(
+                    "An active human workspace owner or admin is required"
+                )
             cursor = connection.execute(
                 """UPDATE workspace_capability_grants
                    SET revoked_at = ?, revoked_by_principal_id = ?
-                   WHERE id = ? AND revoked_at IS NULL""",
-                (now, revoked_by_principal_id, grant_id),
+                   WHERE id = ? AND workspace_id = ? AND revoked_at IS NULL""",
+                (now, revoked_by_principal_id, grant_id, grant["workspace_id"]),
             )
             if cursor.rowcount != 1:
                 raise LookupError("Active capability grant was not found")
