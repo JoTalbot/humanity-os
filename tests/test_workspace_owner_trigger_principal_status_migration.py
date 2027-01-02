@@ -19,6 +19,10 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
             "membership:local-owner",
         ),
         (
+            "UPDATE workspace_memberships SET status = 'revoked' WHERE id = ?",
+            "membership:local-owner",
+        ),
+        (
             "UPDATE principals SET status = 'suspended' WHERE id = ?",
             OWNER_PRINCIPAL_ID,
         ),
