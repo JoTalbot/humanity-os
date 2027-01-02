@@ -108,3 +108,17 @@ The remaining acceptance areas recorded in Issue #3096 are:
 Merged implementation PRs and focused passing tests close only their explicitly covered slices; they do not implicitly satisfy the full matrix. Preserve the current fail-closed policy: non-owner `/v1/*` denied, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; manual verification remains owner-deferred, and automated axe-core success is not a conformance certification.
 
 This checkpoint records repository metadata and the existing issue checklist only. It does not claim local tests, runtime probes, manual accessibility checks, a complete security review, release-candidate validation, or 0.3 acceptance.
+
+## Superseding 0.3 release-gate checkpoint — 2027-01-02 (R1200)
+
+Observed integration state for this checkpoint:
+
+- Current `main` HEAD: `dc127e6dc5120bc12f2a51f69189ac72c4745bb8`, including merged PR #3593.
+- PR #3593 adds human-owner/admin authorization to direct reviewer-capability revocation, serializes grant lookup and authorization with the revocation write lock, and records grant/revoke audit events with human authorship attribution. Its tests cover service-principal and non-admin denial, inactive principal/membership denial, active human admin success, audit attribution, and fail-closed behavior when the authorship audit schema is missing.
+- Exact-SHA push CI #53288688269 for `dc127e6dc5120bc12f2a51f69189ac72c4745bb8` was **IN_PROGRESS** when inspected. No SUCCESS is claimed for this main HEAD. Earlier CI results apply only to their own exact commits.
+- GitHub Issue #3096 remains **OPEN/P1** and is the controlling 0.3 release-eligibility gate. Its remaining checklist still includes exhaustive role-by-role API denial coverage, next-request revocation/suspension with existing sessions, cross-tenant non-observability, last-active-owner lifecycle protection, complete agent-authority denial, migration recovery/preservation, and exact-tag release-candidate validation.
+- The project version remains `0.2.0`; the published baseline remains `v0.2.0`. This checkpoint does not authorize a 0.3 tag, release, publication, deployment, or expansion of collaborator access.
+
+Preserve the existing fail-closed policy: non-owner `/v1/*` requests remain denied, collaborator data access remains disabled, and networking remains loopback-only. The PR #3593 capability-authority tests close only their specifically covered helper-level slice; they do not satisfy the complete Issue #3096 agent-authority or release-acceptance matrix.
+
+WCAG 2.2 AA remains the design target. Manual verification remains owner-deferred; automated axe-core evidence is not a conformance certification. This checkpoint is based on repository and Actions metadata only and does not claim local test execution, runtime probes, manual accessibility checks, complete security review, or 0.3 acceptance.
