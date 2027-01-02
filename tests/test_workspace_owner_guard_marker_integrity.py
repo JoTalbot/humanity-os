@@ -37,12 +37,11 @@ def test_applied_owner_guard_marker_rejects_missing_trigger(
         ).fetchone()[0] == "active_human_owner_guard"
         connection.execute(f'DROP TRIGGER "{trigger_name}"')
 
-    with sqlite3.connect(database) as connection:
-        with pytest.raises(
-            RuntimeError,
-            match=f"Schema migration 8 postcondition failed: missing trigger {trigger_name}",
-        ):
-            run_schema_migrations(connection)
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match=f"Schema migration 8 postcondition failed: missing trigger {trigger_name}",
+    ):
+        run_schema_migrations(connection)
 
 
 @pytest.mark.parametrize(
@@ -79,9 +78,8 @@ def test_applied_owner_guard_marker_rejects_weakened_trigger(
                 BEGIN SELECT 1; END"""
         )
 
-    with sqlite3.connect(database) as connection:
-        with pytest.raises(
-            RuntimeError,
-            match=f"Schema migration 8 postcondition failed: invalid trigger {trigger_name}",
-        ):
-            run_schema_migrations(connection)
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match=f"Schema migration 8 postcondition failed: invalid trigger {trigger_name}",
+    ):
+        run_schema_migrations(connection)
