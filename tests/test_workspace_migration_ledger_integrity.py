@@ -328,6 +328,41 @@ def test_domain_store_can_initialize_before_auth_store(tmp_path):
 
 
 
+
+def test_auth_store_can_initialize_before_domain_stores(tmp_path):
+    from humanity_os.auth import AuthStore
+
+    database = tmp_path / "auth-before-domain.sqlite3"
+
+    # AuthStore can install identity and credential migrations on its own, but
+    # ownership backfill must remain pending until every domain store exists.
+    AuthStore(database)
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 1"
+        ).fetchone() is not None
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 2"
+        ).fetchone() is not None
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 3"
+        ).fetchone() is None
+        session_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(auth_sessions)")
+        }
+        assert "principal_id" in session_columns
+
+    # Once application startup has initialized the complete catalog, migration
+    # 3 must apply exactly once and leave all declared foreign keys valid.
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 3"
+        ).fetchone() is not None
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
 def test_backup_verification_rejects_damaged_applied_migration_postcondition(tmp_path):
     database = tmp_path / "damaged-migration-postcondition.sqlite3"
     create_app(str(database))
