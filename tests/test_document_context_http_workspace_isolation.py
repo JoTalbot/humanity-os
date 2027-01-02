@@ -87,6 +87,32 @@ def test_document_context_http_results_are_isolated_by_selected_workspace(tmp_pa
     assert owner_document["id"] not in foreign_response.text
     assert "owner-context-sentinel.txt" not in foreign_response.text
 
+    # Membership changes must be observed on the next request even when the
+    # principal's cookie-backed session remains valid.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships
+               SET status = 'suspended'
+               WHERE id = 'membership:document-context-foreign-owner'"""
+        )
+
+    suspended_membership = client.post(
+        "/v1/documents/context",
+        json={
+            "query": "FOREIGN-CONTEXT-PRIVATE-MARKER",
+            "passage_limit": 5,
+            "max_context_chars": 1024,
+        },
+        headers={
+            **csrf_headers,
+            "X-Humanity-Workspace": foreign_workspace_id,
+        },
+    )
+    assert suspended_membership.status_code == 403
+    assert "FOREIGN-CONTEXT-PRIVATE-MARKER" not in suspended_membership.text
+    assert foreign_document["id"] not in suspended_membership.text
+    assert "foreign-context-sentinel.txt" not in suspended_membership.text
+
     foreign_term_from_owner = client.post(
         "/v1/documents/context",
         json={
