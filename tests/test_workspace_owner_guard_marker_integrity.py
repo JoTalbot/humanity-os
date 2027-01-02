@@ -6,6 +6,23 @@ import pytest
 
 import humanity_os.schema as schema_module
 from humanity_os.app import create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def test_applied_owner_guard_marker_accepts_intact_triggers(tmp_path):
+    database = tmp_path / "intact-owner-guard.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        assert schema_module.run_schema_migrations(connection) == 8
+        active_owners = connection.execute(
+            """SELECT COUNT(*)
+               FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ?
+                 AND role = 'owner' AND status = 'active'""",
+            (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        ).fetchone()[0]
+        assert active_owners == 1
 
 
 _OWNER_GUARD_TRIGGERS = (
