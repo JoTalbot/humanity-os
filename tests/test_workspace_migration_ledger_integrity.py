@@ -22,6 +22,7 @@ from humanity_os.app import create_app
         ("non_text_timestamp", "(?i)invalid schema migration timestamp"),
         ("timezone_less_timestamp", "(?i)invalid schema migration timestamp"),
         ("ledger_view", "(?i)malformed schema migration ledger"),
+        ("ledger_index", "(?i)malformed schema migration ledger"),
         ("ledger_missing_column", "(?i)malformed schema migration ledger"),
     ],
 )
@@ -56,6 +57,13 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
                 "CREATE VIEW schema_migrations AS "
                 "SELECT version, name, applied_at FROM schema_migration_rows"
             )
+        elif corruption == "ledger_index":
+            connection.execute(
+                "CREATE TABLE schema_migration_rows(version, name, applied_at)"
+            )
+            connection.execute(
+                "CREATE INDEX schema_migrations ON schema_migration_rows(version)"
+            )
         else:
             connection.execute(
                 "CREATE TABLE schema_migrations(version, name, applied_at)"
@@ -86,7 +94,9 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
         elif corruption == "timezone_less_timestamp":
             corrupted[0] = (corrupted[0][0], corrupted[0][1], "2027-01-01T00:00:00")
         target_ledger = (
-            "schema_migration_rows" if corruption == "ledger_view" else "schema_migrations"
+            "schema_migration_rows"
+            if corruption in {"ledger_view", "ledger_index"}
+            else "schema_migrations"
         )
         if corruption == "ledger_missing_column":
             connection.executemany(
@@ -106,8 +116,13 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
 
     # The pending migration and its marker must remain untouched on ledger failure.
     with sqlite3.connect(database) as connection:
+        ledger_table = (
+            "schema_migration_rows"
+            if corruption in {"ledger_view", "ledger_index"}
+            else "schema_migrations"
+        )
         assert connection.execute(
-            "SELECT 1 FROM schema_migrations WHERE version = 7"
+            f"SELECT 1 FROM {ledger_table} WHERE version = 7"
         ).fetchone() is None
         remaining_indexes = {
             row[0]
