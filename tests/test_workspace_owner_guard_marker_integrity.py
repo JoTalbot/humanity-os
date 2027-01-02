@@ -172,3 +172,41 @@ def test_applied_new_owner_guard_markers_reject_weakened_triggers(
         connection.row_factory = sqlite3.Row
         schema_module.run_schema_migrations(connection)
 
+@pytest.mark.parametrize(
+    ("version", "trigger_name", "weakened_predicate"),
+    (
+        (
+            9,
+            "principals_keep_active_human_owner_kind",
+            "membership.principal_id != old.id",
+        ),
+        (
+            10,
+            "workspace_memberships_keep_human_owner_identity",
+            "membership.id != old.id",
+        ),
+    ),
+)
+def test_applied_new_owner_guard_markers_reject_missing_self_exclusion(
+    tmp_path, version, trigger_name, weakened_predicate
+):
+    database = tmp_path / f"weakened-self-exclusion-{version}.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        trigger_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone()[0]
+        assert weakened_predicate in trigger_sql.lower()
+        connection.execute(f'DROP TRIGGER "{trigger_name}"')
+        connection.execute(
+            trigger_sql.replace(weakened_predicate, "1 = 1", 1)
+        )
+
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match=f"Schema migration {version} postcondition failed: invalid trigger {trigger_name}",
+    ):
+        connection.row_factory = sqlite3.Row
+        schema_module.run_schema_migrations(connection)
