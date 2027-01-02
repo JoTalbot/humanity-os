@@ -1989,3 +1989,55 @@ def test_portable_import_rejects_forged_agent_audit_metadata_before_replacement(
         assert connection.execute("SELECT id FROM agent_runs").fetchall() == []
         assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_portable_import_rejects_forged_agent_worker_lease_metadata(tmp_path):
+    source = tmp_path / "source.sqlite3"
+    source_store = AgentRuntimeStore(
+        source, worker_id="legitimate-source-worker", lease_duration_seconds=30
+    )
+    source_store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=datetime.now(UTC),
+    )
+    exported = KnowledgeStore(source).export_workspace()
+    run_row = exported["tables"]["agent_runs"][0]
+    run_row["worker_id"] = "attacker-controlled-worker"
+    run_row["lease_expires_at"] = (datetime.now(UTC) + timedelta(days=365)).isoformat()
+
+    unsigned = {key: value for key, value in exported.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    exported["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+
+    export_path = tmp_path / "forged-agent-export.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+    target = tmp_path / "target.sqlite3"
+    app, client = _client(tmp_path / "target")
+    client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Keep existing target",
+            "content": "This record must survive rejected import.",
+        },
+    )
+    target = app.state.database_path if hasattr(app.state, "database_path") else target
+    safety = tmp_path / "safety.sqlite3"
+
+    with pytest.raises(
+        ValueError, match="Invalid row shape in workspace table: agent_runs"
+    ):
+        KnowledgeStore(str(tmp_path / "target" / "workspace.sqlite3")).import_workspace(
+            export_path, safety
+        )
+
+    assert not safety.exists()
+    assert client.get("/v1/knowledge").status_code == 200
+    assert client.get("/v1/knowledge").json()["items"][0]["title"] == "Keep existing target"
