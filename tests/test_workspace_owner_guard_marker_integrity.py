@@ -172,6 +172,7 @@ def test_applied_new_owner_guard_markers_reject_weakened_triggers(
         connection.row_factory = sqlite3.Row
         schema_module.run_schema_migrations(connection)
 
+
 @pytest.mark.parametrize(
     ("version", "trigger_name", "weakened_predicate"),
     (
