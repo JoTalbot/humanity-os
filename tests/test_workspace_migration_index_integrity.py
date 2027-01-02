@@ -29,6 +29,21 @@ from humanity_os.schema import run_schema_migrations
                 "ON document_chunks(document_id, workspace_id, ordinal)"
             ),
         ),
+        (
+            "idx_memory_events_workspace_id",
+            "CREATE UNIQUE INDEX idx_memory_events_workspace_id "
+            "ON memory_events(workspace_id)",
+        ),
+        (
+            "idx_memory_events_workspace_id",
+            "CREATE INDEX idx_memory_events_workspace_id "
+            "ON memory_events(workspace_id) WHERE workspace_id IS NOT NULL",
+        ),
+        (
+            "idx_memory_events_workspace_id",
+            "CREATE INDEX idx_memory_events_workspace_id "
+            "ON memory_events(workspace_id DESC)",
+        ),
     ],
 )
 def test_workspace_ownership_migration_rejects_misdefined_existing_indexes_atomically(
