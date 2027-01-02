@@ -689,3 +689,50 @@ def test_migration_runner_rejects_case_variant_view_as_ledger_object(tmp_path, m
         assert connection.execute(
             "SELECT name FROM sqlite_master WHERE name = 'schema_migrations'"
         ).fetchone() is None
+
+def test_migration_runner_rejects_trigger_attached_to_ledger_before_migration(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "migration-ledger-trigger.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+        connection.execute("CREATE TABLE migration_side_effect (id INTEGER)")
+
+    monkeypatch.setattr(
+        schema_module, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        connection.execute(
+            """CREATE TRIGGER rewrite_migration_ledger
+               AFTER INSERT ON schema_migrations
+               BEGIN
+                   DELETE FROM schema_migrations WHERE version = NEW.version;
+               END"""
+        )
+
+        with pytest.raises(
+            RuntimeError, match="Malformed schema migration ledger schema"
+        ):
+            schema_module.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT COUNT(*) FROM schema_migrations"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'rewrite_migration_ledger'"
+        ).fetchone() is not None
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'migration_side_effect'"
+        ).fetchone() is None
