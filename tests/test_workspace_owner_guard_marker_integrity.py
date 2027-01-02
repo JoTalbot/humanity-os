@@ -93,6 +93,10 @@ def test_applied_owner_guard_marker_rejects_weakened_trigger(
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()[0] == "active_human_owner_guard"
+        if trigger_name == "principals_keep_active_workspace_owner":
+            # Exercise migration 8's historical predicate independently of the
+            # stronger migration-11 marker, which validates the same trigger.
+            connection.execute("DELETE FROM schema_migrations WHERE version = 11")
         connection.execute(f'DROP TRIGGER "{trigger_name}"')
         connection.execute(
             f"""CREATE TRIGGER "{trigger_name}"
