@@ -260,3 +260,61 @@ def test_applied_revocation_guard_marker_rejects_suspended_only_trigger(tmp_path
     ):
         connection.row_factory = sqlite3.Row
         schema_module.run_schema_migrations(connection)
+
+def test_applied_principal_delete_guard_marker_rejects_missing_trigger(tmp_path):
+    database = tmp_path / "missing-principal-delete-guard.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 12"
+        ).fetchone()[0] == "active_human_owner_delete_guard"
+        connection.execute(
+            "DROP TRIGGER principals_keep_active_workspace_owner_on_delete"
+        )
+
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match=(
+            "Schema migration 12 postcondition failed: missing trigger "
+            "principals_keep_active_workspace_owner_on_delete"
+        ),
+    ):
+        connection.row_factory = sqlite3.Row
+        schema_module.run_schema_migrations(connection)
+
+
+def test_applied_principal_delete_guard_marker_rejects_weakened_trigger(tmp_path):
+    database = tmp_path / "weakened-principal-delete-guard.sqlite3"
+    create_app(str(database))
+
+    trigger_name = "principals_keep_active_workspace_owner_on_delete"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 12"
+        ).fetchone()[0] == "active_human_owner_delete_guard"
+        trigger_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone()[0]
+        weakened_sql, replacements = re.subn(
+            r"membership\\.principal_id\\s*!=\\s*old\\.id",
+            "1 = 1",
+            trigger_sql,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        assert replacements == 1
+        connection.execute(f'DROP TRIGGER "{trigger_name}"')
+        connection.execute(weakened_sql)
+
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match=(
+            "Schema migration 12 postcondition failed: invalid trigger "
+            "principals_keep_active_workspace_owner_on_delete"
+        ),
+    ):
+        connection.row_factory = sqlite3.Row
+        schema_module.run_schema_migrations(connection)
+
