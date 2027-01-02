@@ -815,3 +815,44 @@ def test_migration_postcondition_rejects_noop_trigger_with_expected_name(
             schema._validate_trigger_postcondition(
                 connection, migration_version, trigger_name
             )
+
+
+def test_non_utc_migration_ledger_timestamp_fails_closed_without_side_effects(
+    tmp_path, monkeypatch
+):
+    """Applied timestamps must be normalized to UTC, not merely timezone-aware."""
+    database = tmp_path / "non-utc-migration-ledger.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+        connection.execute("CREATE TABLE migration_side_effect (id INTEGER)")
+
+    monkeypatch.setattr(
+        schema, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            (1, "known_migration", "2027-01-01T01:00:00+01:00"),
+        )
+
+        with pytest.raises(RuntimeError, match="Invalid schema migration timestamp"):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'migration_side_effect'"
+        ).fetchone() is None
+        assert connection.execute(
+            "SELECT applied_at FROM schema_migrations WHERE version = 1"
+        ).fetchone()["applied_at"] == "2027-01-01T01:00:00+01:00"
