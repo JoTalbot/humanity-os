@@ -6,7 +6,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
-def test_knowledge_cursor_replay_across_search_queries_skips_matching_rows(tmp_path):
+def test_knowledge_cursor_replay_across_search_queries_is_rejected(tmp_path):
     database = tmp_path / "knowledge-query-cursor.sqlite3"
     AuthStore(database)
     store = KnowledgeStore(database)
@@ -41,19 +41,19 @@ def test_knowledge_cursor_replay_across_search_queries_skips_matching_rows(tmp_p
         alpha_first_page[-1],
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
+        query="alpha",
     )
 
-    # The same cursor is accepted for a different query because v2 binds only
-    # workspace/principal, not the query that defined the first page.
+    # A cursor is bound to the filter that produced its page.
     beta_all = store.list(
         limit=10, query="beta",
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
-    beta_after_replayed_cursor = store.list(
-        limit=10, cursor=cursor, query="beta",
-        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
-    )
+    import pytest
 
     assert {record.id for record in beta_all} == {"beta-newest", "beta-oldest"}
-    assert [record.id for record in beta_after_replayed_cursor] == ["beta-oldest"]
-    assert "beta-newest" not in {record.id for record in beta_after_replayed_cursor}
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list(
+            limit=10, cursor=cursor, query="beta",
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+        )
