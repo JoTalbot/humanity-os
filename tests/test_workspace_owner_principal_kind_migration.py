@@ -111,3 +111,60 @@ def test_applied_owner_kind_migration_rejects_trigger_without_alternate_owner_gu
             RuntimeError, match="(?i)schema migration 9 postcondition failed"
         ):
             run_schema_migrations(connection)
+
+
+def test_owner_kind_change_is_blocked_if_any_owned_workspace_loses_its_last_human_owner(
+    tmp_path,
+):
+    database = tmp_path / "owner-kind-multiple-workspaces.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:alternate-owner', 'human', 'Alternate owner',
+                       'active', '2027-01-02T00:00:00+00:00')"""
+        )
+        # The alternate owner protects only the original personal workspace.
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:alternate-owner', ?, 'principal:alternate-owner',
+                   'owner', 'active', '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        # The same principal is also the sole owner of a second workspace.
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second-owner', 'second-owner', 'Second workspace',
+                   'shared', 'private', ?, '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:second-owner', 'workspace:second-owner', ?,
+                   'owner', 'active', '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    with pytest.raises(
+        sqlite3.IntegrityError, match="workspace must retain an active owner"
+    ), sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET kind = 'service' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT kind FROM principals WHERE id = ?", (OWNER_PRINCIPAL_ID,)
+        ).fetchone()[0] == "human"
+
