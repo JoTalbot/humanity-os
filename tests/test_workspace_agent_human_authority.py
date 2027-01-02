@@ -389,3 +389,82 @@ def test_direct_capability_revocation_requires_active_human_owner_or_admin(tmp_p
         authorizer.require_capability(
             "principal:human-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
         )
+
+def test_direct_capability_revocation_accepts_active_human_admin_and_rejects_inactive_admins(
+    tmp_path,
+):
+    database = _database_with_service_owner(tmp_path)
+    authorizer = WorkspaceAuthorizer(database)
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, ?, '2026-12-31T00:00:00+00:00')""",
+            [
+                ("principal:active-admin", "Active Admin", "active"),
+                ("principal:suspended-principal-admin", "Suspended Principal", "suspended"),
+                ("principal:suspended-membership-admin", "Suspended Membership", "active"),
+            ],
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', ?, '2026-12-31T00:00:00+00:00')""",
+            [
+                (
+                    "membership:active-admin",
+                    OWNER_WORKSPACE_ID,
+                    "principal:active-admin",
+                    "active",
+                ),
+                (
+                    "membership:suspended-principal-admin",
+                    OWNER_WORKSPACE_ID,
+                    "principal:suspended-principal-admin",
+                    "active",
+                ),
+                (
+                    "membership:suspended-membership-admin",
+                    OWNER_WORKSPACE_ID,
+                    "principal:suspended-membership-admin",
+                    "suspended",
+                ),
+            ],
+        )
+        before = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+
+    for principal_id in (
+        "principal:suspended-principal-admin",
+        "principal:suspended-membership-admin",
+    ):
+        with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+            authorizer.revoke_capability(grant_id, principal_id)
+
+    with sqlite3.connect(database) as connection:
+        after_denials = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+    assert after_denials == before
+
+    # Admin is an explicitly supported human administrator, not only Owner.
+    authorizer.revoke_capability(grant_id, "principal:active-admin")
+    with sqlite3.connect(database) as connection:
+        revoked = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+    assert revoked[0] is not None
+    assert revoked[1] == "principal:active-admin"
