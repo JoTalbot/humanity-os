@@ -339,12 +339,24 @@ def test_owner_revocation_guard_migration_rolls_back_and_retries_atomically(
 
     legacy_trigger = """CREATE TRIGGER principals_keep_active_workspace_owner
        BEFORE UPDATE OF status ON principals
-       WHEN OLD.kind = 'human' AND OLD.status = 'active'
-         AND NEW.status = 'suspended'
+       WHEN OLD.kind = 'human' AND OLD.status = 'active' AND NEW.status = 'suspended'
          AND EXISTS (
-           SELECT 1 FROM workspace_memberships AS target
+           SELECT 1
+           FROM workspace_memberships AS target
            WHERE target.principal_id = OLD.id
-             AND target.role = 'owner' AND target.status = 'active'
+             AND target.role = 'owner'
+             AND target.status = 'active'
+             AND NOT EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = target.workspace_id
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'
+                 AND membership.principal_id != OLD.id
+             )
          )
        BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
 
