@@ -904,6 +904,42 @@ def _validate_applied_migration_postconditions(
             if object_type == "trigger":
                 _validate_trigger_postcondition(connection, 5, object_name)
 
+
+    if applied_migrations.get(7) == "workspace_query_indexes":
+        expected_indexes = {
+            "idx_memory_proposals_workspace_status_created": (
+                "memory_proposals",
+                ("workspace_id", "status", "created_at", "id"),
+            ),
+            "idx_memory_items_workspace_status_updated": (
+                "memory_items",
+                ("workspace_id", "status", "updated_at", "id"),
+            ),
+            "idx_memory_events_workspace_time": (
+                "memory_events",
+                ("workspace_id", "occurred_at", "id"),
+            ),
+        }
+        for index_name, (expected_table, expected_columns) in expected_indexes.items():
+            index = connection.execute(
+                "SELECT tbl_name FROM sqlite_master WHERE type = 'index' AND name = ?",
+                (index_name,),
+            ).fetchone()
+            if index is None:
+                raise RuntimeError(
+                    "Schema migration 7 postcondition failed: "
+                    f"missing index {index_name}"
+                )
+            actual_columns = tuple(
+                row["name"]
+                for row in connection.execute(f'PRAGMA index_info("{index_name}")')
+            )
+            if index["tbl_name"] != expected_table or actual_columns != expected_columns:
+                raise RuntimeError(
+                    "Schema migration 7 postcondition failed: "
+                    f"invalid index {index_name}"
+                )
+
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
     expected_names = {version: name for version, name, _ in _MIGRATIONS}
