@@ -1,7 +1,6 @@
 """Fault-injection coverage for migration rollback across a fresh connection."""
 
 from __future__ import annotations
-
 import sqlite3
 
 
