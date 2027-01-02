@@ -29,7 +29,7 @@ def test_document_context_search_does_not_reveal_foreign_workspace_matches(tmp_p
             (foreign_workspace, OWNER_PRINCIPAL_ID),
         )
 
-    secret_query = "quartz-orchid-foreign-context-sentinel"
+    secret_query = "quartz orchid"
     secret_content = (
         "Private foreign workspace document contains quartz orchid "
         "and must never appear in the owner's context."
@@ -63,7 +63,7 @@ def test_document_context_search_does_not_reveal_foreign_workspace_matches(tmp_p
     # A known foreign match must be indistinguishable from a query with no
     # matching document in the selected workspace.
     foreign_replay = context(secret_query, OWNER_WORKSPACE_ID)
-    missing_query = context("unmatched-celadon-velvet-sentinel", OWNER_WORKSPACE_ID)
+    missing_query = context("celadon velvet", OWNER_WORKSPACE_ID)
     assert foreign_replay.status_code == missing_query.status_code == 200
     assert foreign_replay.json() == missing_query.json()
     assert foreign_document["id"] not in foreign_replay.text
