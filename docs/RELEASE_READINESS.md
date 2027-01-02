@@ -149,3 +149,13 @@ Observed integration state after PR #3595:
 - Project version remains `0.2.0`; published baseline remains `v0.2.0`. No 0.3 tag, release, publication, deployment, or collaborator-access expansion is authorized by this checkpoint.
 
 Preserve fail-closed behavior: non-owner `/v1/*` requests remain denied, collaborator data access remains disabled, and networking remains loopback-only. WCAG 2.2 AA remains the design target; manual verification is owner-deferred, and automated axe-core success is not conformance certification. This checkpoint uses repository and Actions metadata only; it does not claim local tests, runtime probes, manual accessibility verification, complete security review, or 0.3 acceptance.
+
+
+## Agent 3 DIRTY queue and clean-main branch checkpoint — 2027-01-02 (R1227)
+
+- Live open-PR inventory found no open PR with `head.ref=agent-3/*`. PR #3598 is closed unmerged with GitHub `mergeable_state=dirty`; it has zero inline review threads and zero formal reviews. PR #3600 (Agent 3 R1225) is closed and integrated into current `main`; open PR #3601 is Agent 4-owned and was not touched.
+- The preserved old Agent 3 branch `agent-3/dirty-pr-sync-audit-r1205-20270102` compared to current `main` as 5 ahead / 2 behind, with merge base `f514a9706d98cace4dfadcd81e9ac1c236f31d6c` and aggregate changes limited to `BOARD.md` and `docs/RELEASE_READINESS.md`. Its exact-head run #53295411961 on `e44602a28e354fa079442df812fb65c048ec6f43` was **CANCELLED**, not a passing result.
+- To avoid carrying a stale R1222 release-readiness statement, a fresh owned branch `agent-3/dirty-pr-sync-r1227-20270102` was created directly from current `main` `9a4145f4c7dbe9c190ce7e5b26989931ba02b352`. Historical Agent 3 ledger rows R1221–R1224 were retained in `BOARD.md`; this R1227 checkpoint supersedes the stale branch snapshot. The old branch and all foreign refs remain untouched.
+- Current-main push workflow #53298519486 for exact SHA `9a4145f4c7dbe9c190ce7e5b26989931ba02b352` completed **SUCCESS**; the `quality` job and all 16 substantive steps passed, including pytest, package smoke tests, and automated WCAG 2.2 A/AA browser audit. This evidence applies only to the exact main SHA; the new branch's own exact-head CI is separate.
+- Issue #3096 remains **OPEN/P1** and blocks 0.3 release eligibility. Keep non-owner `/v1/*` fail-closed, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; manual verification is owner-deferred, and automated browser evidence is not certification.
+- Metadata-only audit: no local tests, runtime probes, CI reruns, PR reopen/merge, main or foreign-branch edits, deployment, tag, release, takeover, or access expansion.
