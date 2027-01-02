@@ -1014,6 +1014,7 @@ def _validate_applied_migration_postconditions(
                 index["tbl_name"] != expected_table
                 or actual_columns != expected_columns
                 or index_list_entry is None
+                or bool(index_list_entry["unique"])
                 or bool(index_list_entry["partial"])
             ):
                 raise RuntimeError(
