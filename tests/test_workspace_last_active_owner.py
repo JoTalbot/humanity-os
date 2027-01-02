@@ -915,3 +915,71 @@ def test_deleting_owner_is_rejected_if_any_workspace_would_lose_its_last_human_o
         ("workspace:multi-delete-first", "principal:multi-workspace-delete"),
         ("workspace:multi-delete-second", "principal:multi-workspace-delete"),
     ]
+
+
+
+def test_deleting_last_human_owner_principal_is_rejected_when_service_owner_exists(
+    tmp_path,
+):
+    """A service owner cannot replace the final active human owner on deletion."""
+    database = tmp_path / "delete-human-owner-with-service-replacement.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:service-delete-replacement', 'service',
+                   'Service replacement', 'active', '2027-01-02T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (
+                   'workspace:service-delete-replacement',
+                   'service-delete-replacement', 'Service delete replacement',
+                   'shared', 'private', ?, '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:service-delete-replacement', ?, 'owner',
+                         'active', '2027-01-02T00:00:00+00:00')""",
+            (
+                (
+                    "membership:human-delete-target",
+                    OWNER_PRINCIPAL_ID,
+                ),
+                (
+                    "membership:service-delete-replacement",
+                    "principal:service-delete-replacement",
+                ),
+            ),
+        )
+
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            f"DELETE FROM principals WHERE id = '{OWNER_PRINCIPAL_ID}'"
+        )
+
+    with sqlite3.connect(database) as connection:
+        human_owner = connection.execute(
+            "SELECT 1 FROM principals WHERE id = ?", (OWNER_PRINCIPAL_ID,)
+        ).fetchone()
+        service_owner = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE id = 'membership:service-delete-replacement'"""
+        ).fetchone()
+
+    assert human_owner == (1,)
+    assert service_owner == ("owner", "active")
