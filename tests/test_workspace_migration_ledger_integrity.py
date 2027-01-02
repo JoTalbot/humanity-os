@@ -95,3 +95,36 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
             "idx_memory_items_workspace_status_updated",
             "idx_memory_events_workspace_time",
         } & remaining_indexes
+
+
+
+@pytest.mark.parametrize(
+    ("index_name", "table_name", "corruption"),
+    [
+        ("idx_memory_proposals_workspace_status_created", "memory_proposals", "missing"),
+        ("idx_memory_items_workspace_status_updated", "memory_items", "missing"),
+        ("idx_memory_events_workspace_time", "memory_events", "missing"),
+        ("idx_memory_proposals_workspace_status_created", "memory_proposals", "wrong_columns"),
+        ("idx_memory_items_workspace_status_updated", "memory_items", "wrong_columns"),
+        ("idx_memory_events_workspace_time", "memory_events", "wrong_columns"),
+    ],
+)
+def test_migration_runner_rejects_invalid_applied_query_indexes(
+    tmp_path, index_name, table_name, corruption
+):
+    database = tmp_path / f"invalid-applied-index-{index_name}-{corruption}.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(f'DROP INDEX "{index_name}"')
+        if corruption == "wrong_columns":
+            connection.execute(
+                f'CREATE INDEX "{index_name}" ON "{table_name}" (id)'
+            )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(
+            RuntimeError, match="(?i)schema migration 7 postcondition failed"
+        ):
+            schema_module.run_schema_migrations(connection)
