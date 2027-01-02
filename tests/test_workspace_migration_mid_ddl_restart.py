@@ -56,6 +56,7 @@ def test_workspace_query_index_migration_rolls_back_and_retries_after_reopen(
     # authorizer denies the second CREATE INDEX inside the migration's
     # BEGIN IMMEDIATE transaction.
     with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
         denied_indexes = []
 
         def deny_second_index(action, object_name, table_name, database_name, source):
@@ -81,6 +82,7 @@ def test_workspace_query_index_migration_rolls_back_and_retries_after_reopen(
     # Reopening models process restart. Neither the first index nor the
     # migration marker may survive the failed transaction.
     with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
         assert connection.execute(
             "SELECT 1 FROM schema_migrations WHERE version = 7"
         ).fetchone() is None
