@@ -374,7 +374,10 @@ def test_verified_pre_workspace_backup_restores_then_retries_backfill(tmp_path):
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        connection.execute("DELETE FROM schema_migrations WHERE version = 3")
+        # Migration 7 query indexes depend on migration 3 workspace columns.
+        # A reconstructed pre-workspace backup must not retain migration 7's marker
+        # after its dependent indexes are removed.
+        connection.execute("DELETE FROM schema_migrations WHERE version IN (3, 7)")
         for name, table_name, sql in connection.execute(
             "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index'"
         ).fetchall():
