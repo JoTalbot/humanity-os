@@ -250,3 +250,91 @@ def test_workspace_export_keeps_document_source_bytes_scoped_to_selected_workspa
         assert base64.b64encode(source_bytes).decode("ascii") not in unknown_export.text
     assert "OWNER-SOURCE-LOCATOR-PRIVATE-MARKER" not in unknown_export.text
     assert "FOREIGN-SOURCE-LOCATOR-PRIVATE-MARKER-MUST-NOT-LEAK" not in unknown_export.text
+
+
+
+def test_workspace_export_keeps_document_chunks_scoped_to_selected_workspace(tmp_path):
+    database = tmp_path / "workspace-export-document-chunks-isolation.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50724))
+
+    foreign_workspace_id = "workspace:workspace-export-chunks-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'workspace-export-chunks-foreign',
+                         'Workspace Export Chunks Foreign', 'shared', 'workspace', ?,
+                         '2026-12-31T00:00:00+00:00')""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:workspace-export-chunks-foreign-owner', ?, ?, 'owner',
+                   'active', '2026-12-31T00:00:00+00:00'
+               )""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    owner_document = app.state.document_store.create(
+        "owner-chunks-export.txt",
+        "OWNER-CHUNK-PRIVATE-CONTENT-MARKER",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_document = app.state.document_store.create(
+        "foreign-chunks-export.txt",
+        "FOREIGN-CHUNK-PRIVATE-CONTENT-MARKER-MUST-NOT-LEAK",
+        workspace_id=foreign_workspace_id,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        owner_chunks = connection.execute(
+            "SELECT id, content FROM document_chunks WHERE document_id = ?",
+            (owner_document["id"],),
+        ).fetchall()
+        foreign_chunks = connection.execute(
+            "SELECT id, content FROM document_chunks WHERE document_id = ?",
+            (foreign_document["id"],),
+        ).fetchall()
+    assert owner_chunks
+    assert foreign_chunks
+
+    owner_export = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_export.status_code == 200, owner_export.text
+    owner_rows = owner_export.json()["tables"]["document_chunks"]
+    assert {row["id"] for row in owner_rows} == {row[0] for row in owner_chunks}
+    assert {row["content"] for row in owner_rows} == {row[1] for row in owner_chunks}
+    assert not ({row["id"] for row in owner_rows} & {row[0] for row in foreign_chunks})
+    assert "FOREIGN-CHUNK-PRIVATE-CONTENT-MARKER-MUST-NOT-LEAK" not in owner_export.text
+    assert not any(row[0] in owner_export.text for row in foreign_chunks)
+
+    foreign_export = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": foreign_workspace_id},
+    )
+    assert foreign_export.status_code == 200, foreign_export.text
+    foreign_rows = foreign_export.json()["tables"]["document_chunks"]
+    assert {row["id"] for row in foreign_rows} == {row[0] for row in foreign_chunks}
+    assert {row["content"] for row in foreign_rows} == {row[1] for row in foreign_chunks}
+    assert not ({row["id"] for row in foreign_rows} & {row[0] for row in owner_chunks})
+    assert "OWNER-CHUNK-PRIVATE-CONTENT-MARKER" not in foreign_export.text
+    assert not any(row[0] in foreign_export.text for row in owner_chunks)
+
+    unknown_export = client.get(
+        "/v1/workspace/export",
+        headers={"X-Humanity-Workspace": "workspace:workspace-export-chunks-unknown"},
+    )
+    assert unknown_export.status_code == 403
+    for chunk_id, content in owner_chunks + foreign_chunks:
+        assert chunk_id not in unknown_export.text
+        assert content not in unknown_export.text
