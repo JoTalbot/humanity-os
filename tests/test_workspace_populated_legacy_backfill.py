@@ -447,12 +447,23 @@ def test_verified_pre_workspace_backup_restores_then_retries_backfill(tmp_path):
 
     with sqlite3.connect(target_path) as connection:
         assert _snapshot_without_workspace_id(connection) == legacy_snapshot
-        assert [
-            tuple(row)
-            for row in connection.execute(
+        restored_ledger = {
+            version: (name, applied_at)
+            for version, name, applied_at in connection.execute(
                 "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"
             )
-        ] == legacy_ledger
+        }
+        # Restore now completes deferred migrations before replacing the active DB.
+        # Existing migration records retain their timestamps; the previously
+        # deferred workspace backfill and its dependent query indexes are recorded.
+        for version, name, applied_at in legacy_ledger:
+            assert restored_ledger[version] == (name, applied_at)
+        assert restored_ledger[3][0] == "domain_workspace_ownership"
+        assert restored_ledger[7][0] == "workspace_query_indexes"
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'idx_memory_proposals_workspace_status_created'"
+        ).fetchone() is not None
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
