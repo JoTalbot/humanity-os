@@ -108,3 +108,71 @@ The remaining acceptance areas recorded in Issue #3096 are:
 Merged implementation PRs and focused passing tests close only their explicitly covered slices; they do not implicitly satisfy the full matrix. Preserve the current fail-closed policy: non-owner `/v1/*` denied, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; manual verification remains owner-deferred, and automated axe-core success is not a conformance certification.
 
 This checkpoint records repository metadata and the existing issue checklist only. It does not claim local tests, runtime probes, manual accessibility checks, a complete security review, release-candidate validation, or 0.3 acceptance.
+
+## 0.3 release-gate checkpoint — 2027-01-02 (R1196)
+
+This checkpoint supersedes the earlier R1180 snapshot above for current-main status. The R1180 CI results remain valid only for their recorded commit SHAs.
+
+- Observed `main` HEAD: `4e1d4875ea9ec954ab61ecb6fead1ea68ebcf0fa`, as recorded by the Agent 4 integration audit R1195.
+- Exact-SHA push workflow #53266108864 for that main commit completed **SUCCESS**. Its `quality` job passed all 15 workflow-declared steps, plus the runner's `Set up job` step (16 numbered steps in the Actions job view). This evidence applies only to the exact main SHA above; results do not transfer to later commits.
+- `pyproject.toml` remains `0.2.0`; the latest recorded published baseline remains `v0.2.0`. This checkpoint does not authorize a version bump, tag, release, deployment, or access expansion.
+- GitHub Issue #3096 remains **OPEN/P1** and continues to control 0.3 release eligibility. Implementation merges and focused regression tests close only their explicitly demonstrated acceptance slices; they do not satisfy the complete release matrix.
+- Keep non-owner `/v1/*` access denied, collaborator data access disabled, and networking loopback-only until every required role/status, revocation, cross-tenant non-observability, last-owner, agent-authority, and migration acceptance criterion is evidenced.
+- WCAG 2.2 AA remains the design target. The owner-deferred manual verification is not reinstated as a release blocker, and automated axe-core browser results must not be represented as conformance certification.
+- The workflow file `.github/workflows/ci.yml` declares 15 steps under the `quality` job. GitHub Actions also displays a runner-generated `Set up job` step, so the job view shows 16 numbered steps before post-job cleanup. Treat the committed workflow as the source of truth for the 15 authored steps; update this inventory whenever the workflow changes. Evidence remains exact-HEAD evidence.
+
+This is a metadata/documentation checkpoint only. It does not claim local tests, runtime probes, manual accessibility verification, complete security review, release-candidate validation, or 0.3 acceptance.
+
+## 0.3 release-gate synchronization checkpoint — 2027-01-02 (R1197)
+
+- Current main HEAD: `8f3e1b5db0ade849db5c8d76dd51b6e45cae91d3`. Exact-SHA push workflow #53267662306 completed **SUCCESS**.
+- The preceding Agent 3 PR #3571 head `025f12257d29d96fcccaa0a13d55b5d366bf31ca` passed exact-head pull_request workflow #53267492217 (**SUCCESS**); all 16 substantive quality steps completed successfully, including pytest, dependency audit, wheel/sdist packaging and smoke tests, and the WCAG 2.2 A/AA browser audit. This result applies only to that preceding SHA.
+- The Agent 3 documentation branch has now been synchronized with the current main tree using a two-parent commit, preserving the original Agent 3 head as first parent and current main as second parent. Main-side content was retained; the only Agent 3-owned paths are BOARD.md and this release-readiness document.
+- The new synchronization commit requires its own exact-head CI run. No earlier CI result is carried forward to the new SHA.
+- Issue #3096 remains **OPEN/P1**. The 0.3 release gate remains blocked; pyproject.toml remains 0.2.0, and the published baseline remains v0.2.0.
+- Preserve fail-closed policy: non-owner /v1/* denied, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; owner-deferred manual verification is not reinstated, and automated axe-core success is not conformance certification.
+
+This is a documentation and ancestry synchronization checkpoint only. It does not claim 0.3 acceptance, full security review, manual accessibility verification, release-candidate validation, or authorize merge, tag, release, deployment, or access expansion.
+
+## 0.3 release-gate synchronization checkpoint — 2027-01-02 (R1198)
+
+- Current `main` HEAD: `4a25b59812f5df5f646c334e9116afc11ebebef2`.
+- The Agent 3 documentation branch `agent-3/release-gate-evidence-refresh-r1196-20270102` has been synchronized to that exact main tree with a two-parent commit. The previous Agent 3 head is the first parent and current `main` is the second parent; `BOARD.md` and this document are retained on top of the current main tree.
+- Before synchronization, the branch compared as 7 commits ahead / 2 behind. The aggregate changed paths were limited to `BOARD.md` and `docs/RELEASE_READINESS.md`; no main-side source conflict was present.
+- The previous exact-head pull_request workflow #53268721463 for SHA `2e47a59dae55dfa212558da57dbd95d6edec702e` completed **SUCCESS**. This evidence does not validate the new synchronization SHA; a fresh exact-head CI result is required.
+- Issue #3096 remains **OPEN/P1** and the 0.3 release gate remains blocked. `pyproject.toml` remains `0.2.0`, with published baseline `v0.2.0`.
+- Preserve fail-closed policy: non-owner `/v1/*` denied, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; owner-deferred manual verification is not reinstated, and automated axe-core results are not conformance certification.
+
+This is a documentation and ancestry synchronization checkpoint only. It does not claim 0.3 acceptance, complete security review, manual accessibility verification, release-candidate validation, or authorize merge, tag, release, deployment, or access expansion.
+
+## 0.3 release-gate synchronization checkpoint — 2027-01-02 (R1199)
+
+- PR #3575 was merged; current `main` observed at `b5e4e6ffe9972437bf7d1d8b0409f4d92984b267`.
+- PR #3571 became `mergeable_state=dirty` after `main` advanced. Its aggregate Agent 3 diff remained limited to `BOARD.md` and `docs/RELEASE_READINESS.md`; no source-code paths were involved.
+- Reconciled the documentation PR with a two-parent commit, preserving the previous Agent 3 head as first parent and current `main` as second parent. Main-side content was retained, and Agent 3 checkpoints R1196-R1198 were reapplied to the current main documents.
+- New synchronized commit: `b751d9ce2b3a9e871766fae81ebd6aa85d176c66`. A fresh exact-head CI result is required; prior successful runs do not validate this SHA.
+- Issue #3096 remains **OPEN/P1**; the 0.3 release gate remains blocked. Fail-closed access policy and WCAG evidence qualifications remain unchanged.
+
+This is a documentation and ancestry reconciliation only. It does not claim 0.3 acceptance, complete security review, manual accessibility verification, or authorize merge, tag, release, deployment, or access expansion.
+
+## 0.3 release-gate synchronization checkpoint — 2027-01-02 (R1202)
+
+- Current `main` HEAD: `fc6404c66eb2210164a8068b19355b0757c68a53`; exact-SHA push workflow #53275564351 completed **SUCCESS**.
+- Agent 3's previous branch HEAD `b5ad866e991a6414fd3d74392f04cb8e038f3366` passed exact-head pull_request workflow #53275175360 (**SUCCESS**). This result does not validate the new synchronization commit.
+- The Agent 3 branch was synchronized with current `main` using a two-parent commit, preserving the previous Agent 3 HEAD as first parent and current main as second parent. The aggregate PR diff remains limited to `BOARD.md` and this document; main-side source changes were retained.
+- The new synchronization HEAD requires its own exact-head CI run. A missing or queued run is not a pass.
+- Issue #3096 remains **OPEN/P1**. The 0.3 release gate remains blocked; `pyproject.toml` remains `0.2.0`, and the published baseline remains `v0.2.0`.
+- Preserve fail-closed policy: non-owner `/v1/*` denied, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; owner-deferred manual verification is not reinstated, and automated axe-core results are not conformance certification.
+
+This is a documentation and ancestry synchronization checkpoint only. It does not claim 0.3 acceptance, complete security review, manual accessibility verification, release-candidate validation, or authorize merge, tag, release, deployment, or access expansion.
+
+## 0.3 release-gate synchronization checkpoint — 2027-01-02 (R1212)
+
+- Current `main` HEAD: `1b989fae0573e19258e3a37ca1e4f89f3385a84c` (PR #3583); the two main-side commits since the prior merge base modify tests only and are retained unchanged.
+- Agent 3 previous HEAD `3041dd03e02ae9871af0fb57eb93210eb7d97bb8` passed exact-head pull_request workflow #53281344110 (**SUCCESS**). This does not validate the replayed documentation/ledger head.
+- The owned branch was lease-guarded reset to current `main`, then the existing Agent 3 `BOARD.md` and this document were replayed before this checkpoint. No source paths are introduced by Agent 3.
+- The resulting branch is based on current `main`; exact-head CI must run on the new final SHA. Prior CI results do not transfer.
+- PR #3571 remains OPEN/DRAFT with no inline review threads or formal reviews. Do not infer approval from green CI.
+- Issue #3096 remains **OPEN/P1**; 0.3 release eligibility remains blocked. Preserve non-owner `/v1/*` denial, disabled collaborator data access, and loopback-only networking. WCAG 2.2 AA remains the design target; manual verification remains owner-deferred and automated axe-core results are not certification.
+
+This is a documentation and ancestry synchronization checkpoint only. It does not claim 0.3 acceptance, complete security review, manual accessibility verification, release-candidate validation, or authorize merge, tag, release, deployment, or access expansion.
