@@ -325,3 +325,70 @@ def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_re
         assert domain_snapshot(connection) == domain_before
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_workspace_query_index_migration_rolls_back_when_ledger_write_fails(tmp_path):
+    from humanity_os.app import create_app
+    from humanity_os.schema import _MIGRATIONS, run_schema_migrations
+
+    database = tmp_path / "workspace-index-ledger-write-failure.sqlite3"
+    create_app(str(database))
+    index_names = {
+        "idx_memory_proposals_workspace_status_created",
+        "idx_memory_items_workspace_status_updated",
+        "idx_memory_events_workspace_time",
+    }
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("DELETE FROM schema_migrations WHERE version = 7")
+        for index_name in index_names:
+            connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
+
+        # Let every index be created, then fail at the final ledger write.
+        # This exercises the other side of the migration's atomicity boundary.
+        def deny_migration_ledger_insert(
+            action, object_name, table_name, database_name, source
+        ):
+            if action == sqlite3.SQLITE_INSERT and object_name == "schema_migrations":
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        connection.set_authorizer(deny_migration_ledger_insert)
+        try:
+            with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+                run_schema_migrations(connection)
+        finally:
+            connection.set_authorizer(None)
+
+    # Verify rollback from a new connection, then retry as a restarted process.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 7"
+        ).fetchone() is None
+        created_indexes = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            )
+        }
+        assert not index_names.intersection(created_indexes)
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+        latest_version = _MIGRATIONS[-1][0]
+        assert run_schema_migrations(connection) == latest_version
+        assert run_schema_migrations(connection) == latest_version
+        created_indexes = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            )
+        }
+        assert index_names.issubset(created_indexes)
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 7"
+        ).fetchone()[0] == "workspace_query_indexes"
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
