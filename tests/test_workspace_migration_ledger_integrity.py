@@ -207,6 +207,24 @@ def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
             "wrong_collation",
             "memory_events",
         ),
+        (
+            "idx_memory_proposals_workspace_status_created",
+            "memory_proposals",
+            "unique",
+            "memory_proposals",
+        ),
+        (
+            "idx_memory_items_workspace_status_updated",
+            "memory_items",
+            "unique",
+            "memory_items",
+        ),
+        (
+            "idx_memory_events_workspace_time",
+            "memory_events",
+            "unique",
+            "memory_events",
+        ),
     ],
 )
 def test_migration_runner_rejects_invalid_applied_query_indexes(
@@ -221,7 +239,7 @@ def test_migration_runner_rejects_invalid_applied_query_indexes(
             connection.execute(
                 f'CREATE INDEX "{index_name}" ON "{actual_table}" (id)'
             )
-        elif corruption in {"wrong_direction", "partial", "wrong_collation"}:
+        elif corruption in {"wrong_direction", "partial", "wrong_collation", "unique"}:
             index_columns = {
                 "idx_memory_proposals_workspace_status_created":
                     "workspace_id, status, created_at DESC, id DESC",
@@ -240,6 +258,11 @@ def test_migration_runner_rejects_invalid_applied_query_indexes(
                 connection.execute(
                     f'CREATE INDEX "{index_name}" ON "{actual_table}" '
                     f'({index_columns}) WHERE id != \'\''
+                )
+            elif corruption == "unique":
+                connection.execute(
+                    f'CREATE UNIQUE INDEX "{index_name}" ON "{actual_table}" '
+                    f'({index_columns})'
                 )
             else:
                 connection.execute(
