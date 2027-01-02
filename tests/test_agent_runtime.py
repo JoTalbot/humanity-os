@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import multiprocessing
 import sqlite3
@@ -1932,3 +1933,59 @@ def test_active_non_member_cannot_read_workspace_visible_agent_history(tmp_path)
     assert store.list_events(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=nonmember_id
     ) == []
+
+
+def test_portable_import_rejects_forged_agent_audit_metadata_before_replacement(tmp_path):
+    source = tmp_path / "agent-import-source.sqlite3"
+    source_app = create_app(str(source), allow_unauthenticated_local=True)
+    source_store = source_app.state.agent_runtime.store
+    run_id = source_store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    source_store.finish_run(run_id, result_digest="b" * 64)
+    exported = KnowledgeStore(source).export_workspace()
+    start_event = next(
+        event for event in exported["tables"]["agent_events"]
+        if event["run_id"] == run_id and event["event_type"] == "tool_invocation_started"
+    )
+    start_details = json.loads(start_event["details"])
+    start_details["principal_id"] = OWNER_PRINCIPAL_ID
+    start_event["details"] = json.dumps(start_details, sort_keys=True)
+
+    unsigned = {key: value for key, value in exported.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    exported["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "forged-agent-export.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+
+    target = tmp_path / "agent-import-target.sqlite3"
+    target_app = create_app(str(target), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    sentinel = target_client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Import preflight sentinel",
+            "content": "TARGET-DATABASE-MUST-REMAIN-UNCHANGED",
+        },
+    )
+    assert sentinel.status_code == 201, sentinel.text
+    safety = tmp_path / "agent-import-safety.sqlite3"
+
+    with pytest.raises(ValueError, match="unsupported or raw detail fields"):
+        KnowledgeStore(target).import_workspace(export_path, safety)
+
+    assert not safety.exists()
+    assert list(tmp_path.glob(".agent-import-target.sqlite3.import-*")) == []
+    with sqlite3.connect(target) as connection:
+        assert connection.execute("SELECT id FROM knowledge").fetchall() == [
+            (sentinel.json()["id"],)
+        ]
+        assert connection.execute("SELECT id FROM agent_runs").fetchall() == []
+        assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
