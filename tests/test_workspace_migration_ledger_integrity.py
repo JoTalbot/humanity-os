@@ -578,3 +578,114 @@ def test_restore_rejects_case_variant_non_table_migration_ledger_before_safety_b
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
+
+
+@pytest.mark.parametrize(
+    ("schema_sql", "insert_valid_row"),
+    [
+        (
+            "CREATE TABLE schema_migrations (version INTEGER, name TEXT NOT NULL, applied_at TEXT NOT NULL)",
+            True,
+        ),
+        (
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT, applied_at TEXT NOT NULL)",
+            True,
+        ),
+        (
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT)",
+            True,
+        ),
+        (
+            "CREATE TABLE schema_migrations (version NUMERIC PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)",
+            False,
+        ),
+        (
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL, metadata TEXT)",
+            False,
+        ),
+    ],
+    ids=[
+        "missing-version-primary-key",
+        "nullable-name",
+        "nullable-applied-at",
+        "wrong-version-affinity",
+        "unexpected-column",
+    ],
+)
+def test_migration_runner_rejects_weakened_ledger_schema_without_side_effects(
+    tmp_path, monkeypatch, schema_sql, insert_valid_row
+):
+    database = tmp_path / "weakened-migration-ledger-schema.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+        connection.execute("CREATE TABLE migration_side_effect (id INTEGER)")
+
+    monkeypatch.setattr(
+        schema_module, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(schema_sql)
+        if insert_valid_row:
+            connection.execute(
+                "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+                (1, "known_migration", "2027-01-01T00:00:00+00:00"),
+            )
+        original_schema = [
+            tuple(row)
+            for row in connection.execute("PRAGMA table_info(schema_migrations)")
+        ]
+        original_rows = [
+            tuple(row)
+            for row in connection.execute("SELECT * FROM schema_migrations")
+        ]
+
+        with pytest.raises(
+            RuntimeError, match="Malformed schema migration ledger schema"
+        ):
+            schema_module.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert [
+            tuple(row)
+            for row in connection.execute("PRAGMA table_info(schema_migrations)")
+        ] == original_schema
+        assert [
+            tuple(row)
+            for row in connection.execute("SELECT * FROM schema_migrations")
+        ] == original_rows
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'migration_side_effect'"
+        ).fetchone() is None
+
+
+def test_migration_runner_rejects_case_variant_view_as_ledger_object(tmp_path, monkeypatch):
+    database = tmp_path / "migration-ledger-view.sqlite3"
+    migration_calls = []
+
+    def pending_migration(connection):
+        migration_calls.append("ran")
+
+    monkeypatch.setattr(
+        schema_module, "_MIGRATIONS", ((1, "known_migration", pending_migration),)
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE migration_fixture (version INTEGER)")
+        connection.execute(
+            "CREATE VIEW SCHEMA_MIGRATIONS AS SELECT version FROM migration_fixture"
+        )
+
+        with pytest.raises(RuntimeError, match="Malformed schema migration ledger object"):
+            schema_module.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT type FROM sqlite_master WHERE name = 'SCHEMA_MIGRATIONS'"
+        ).fetchone()[0] == "view"
+        assert connection.execute(
+            "SELECT name FROM sqlite_master WHERE name = 'schema_migrations'"
+        ).fetchone() is None
