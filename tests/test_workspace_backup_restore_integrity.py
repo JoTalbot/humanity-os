@@ -253,7 +253,10 @@ def test_backup_verification_rejects_non_integer_migration_ledger_before_restore
     target_path = tmp_path / "malformed-ledger-target.sqlite3"
     safety_path = tmp_path / "malformed-ledger-safety.sqlite3"
 
-    source = KnowledgeStore(source_path)
+    from humanity_os.app import create_app
+
+    source_app = create_app(str(source_path))
+    source = source_app.state.knowledge_store
     source_record = KnowledgeRecord(
         kind="observation",
         title="Source snapshot",
@@ -314,7 +317,10 @@ def test_backup_restore_rejects_missing_claimed_owner_guard_migration_postcondit
     target_path = tmp_path / "missing-owner-guard-target.sqlite3"
     safety_path = tmp_path / "missing-owner-guard-safety.sqlite3"
 
-    source = KnowledgeStore(source_path)
+    from humanity_os.app import create_app
+
+    source_app = create_app(str(source_path))
+    source = source_app.state.knowledge_store
     source_record = KnowledgeRecord(
         kind="observation",
         title="Untrusted snapshot",
