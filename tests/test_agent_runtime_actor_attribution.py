@@ -166,3 +166,85 @@ def test_agent_cannot_forge_human_or_delegation_attribution_in_proposal_input(tm
         ("tool_invocation_started", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
         ("tool_invocation_failed", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
     ]
+
+
+
+@pytest.mark.parametrize(
+    ("forged_field", "forged_value"),
+    [
+        ("workspace_id", "attacker-workspace"),
+        ("initiating_principal_id", "attacker-principal"),
+        ("agent_id", "owner"),
+        ("tool_name", "memory.approve"),
+    ],
+)
+def test_agent_cannot_override_runtime_context_through_tool_input(
+    tmp_path, forged_field, forged_value
+):
+    database = tmp_path / f"agent-proposal-forged-{forged_field}.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    runtime: AgentRuntime = app.state.agent_runtime
+    arguments = {**_proposal_arguments(), forged_field: forged_value}
+
+    with sqlite3.connect(database) as connection:
+        before_proposals = connection.execute(
+            "SELECT * FROM memory_proposals ORDER BY rowid"
+        ).fetchall()
+        before_events = connection.execute(
+            "SELECT * FROM memory_events ORDER BY rowid"
+        ).fetchall()
+        before_authorship = connection.execute(
+            """SELECT resource_type, resource_id, actor_kind, actor_id, workspace_id
+               FROM resource_authorship
+               WHERE resource_type IN ('memory_proposals', 'memory_events')
+               ORDER BY resource_type, resource_id"""
+        ).fetchall()
+
+    with pytest.raises(ValidationError):
+        runtime.invoke(
+            "curator",
+            "memory.propose",
+            arguments,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT * FROM memory_proposals ORDER BY rowid"
+        ).fetchall() == before_proposals
+        assert connection.execute(
+            "SELECT * FROM memory_events ORDER BY rowid"
+        ).fetchall() == before_events
+        assert connection.execute(
+            """SELECT resource_type, resource_id, actor_kind, actor_id, workspace_id
+               FROM resource_authorship
+               WHERE resource_type IN ('memory_proposals', 'memory_events')
+               ORDER BY resource_type, resource_id"""
+        ).fetchall() == before_authorship
+        failed_run = connection.execute(
+            """SELECT agent_id, tool_name, status, workspace_id,
+                      initiating_principal_id
+               FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 1"""
+        ).fetchone()
+        failed_events = connection.execute(
+            """SELECT event_type, workspace_id, initiating_principal_id
+               FROM agent_events
+               WHERE run_id = (
+                   SELECT id FROM agent_runs
+                   ORDER BY started_at DESC, id DESC LIMIT 1
+               )
+               ORDER BY occurred_at, id"""
+        ).fetchall()
+
+    assert failed_run == (
+        "curator",
+        "memory.propose",
+        "failed",
+        OWNER_WORKSPACE_ID,
+        OWNER_PRINCIPAL_ID,
+    )
+    assert failed_events == [
+        ("tool_invocation_started", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        ("tool_invocation_failed", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+    ]
