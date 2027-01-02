@@ -1,0 +1,277 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version from pyproject.toml (without the v prefix)
+        required: true
+        default: "0.2.0"
+        type: string
+
+# Serialize tag pushes and manual dispatches for the same normalized release version.
+# Preserve all pending candidates (up to GitHub's 100-run limit) so a newer trigger
+# cannot replace a valid pending publication; never cancel an active publication.
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      issues: read
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Validate release identity, license and main ancestry
+        env:
+          RELEASE_EVENT: ${{ github.event_name }}
+          RELEASE_REF: ${{ github.ref }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import tomllib
+
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+          version = project["version"]
+          license_value = project.get("license", {})
+          license_text = license_value.get("text", "") if isinstance(license_value, dict) else str(license_value)
+          if not Path("LICENSE").is_file():
+              raise SystemExit("Release blocked: LICENSE file is missing.")
+          if not license_text or "License to be selected" in license_text:
+              raise SystemExit("Release blocked: pyproject.toml license metadata is unresolved.")
+          if os.environ["RELEASE_TAG"] != f"v{version}":
+              raise SystemExit(f"Release tag must be v{version}.")
+          PY
+          git fetch origin main
+          git fetch --force --tags origin
+          if [ "$RELEASE_EVENT" = "workflow_dispatch" ] && git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG" >/dev/null; then
+            echo "Release blocked: $RELEASE_TAG already exists; manual dispatch must not reuse an existing tag."
+            exit 1
+          fi
+          python ops/release/validate_version.py "$RELEASE_TAG"
+          set +e
+          release_lookup="$(GH_TOKEN="${{ github.token }}" gh api --include "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" 2>&1)"
+          release_lookup_status=$?
+          set -e
+          if [ "$release_lookup_status" -eq 0 ]; then
+            echo "Release blocked: $RELEASE_TAG already has a published GitHub Release."
+            exit 1
+          fi
+          if ! printf '%s\n' "$release_lookup" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
+            echo "Release blocked: unable to verify whether $RELEASE_TAG already has a published GitHub Release."
+            printf '%s\n' "$release_lookup"
+            exit 1
+          fi
+          if [ "$RELEASE_EVENT" = "workflow_dispatch" ]; then
+            test "$RELEASE_REF" = "refs/heads/main"
+            test "$GITHUB_SHA" = "$(git rev-parse origin/main)"
+          else
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          fi
+      - name: Require collaborative workspace acceptance before a 0.3 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ops/release/require_workspace_acceptance.py "$RELEASE_TAG"
+      - name: Install and audit browser-audit dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+
+      - name: Install build and validation dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools
+          python -m pip install -e ".[dev]" build twine pip-audit
+          python -m pip install --upgrade "setuptools>=84.1.0"
+      - name: Run release quality gates
+        run: |
+          ruff check .
+          node --check src/humanity_os/static/app.js
+          pytest
+          # Skip only the editable local project; audit every third-party dependency.
+          pip-audit --skip-editable
+      - name: Build and verify distributions
+        run: |
+          python -m build
+          python -m twine check dist/*
+          (cd dist && sha256sum * > SHA256SUMS)
+      - name: WCAG 2.2 A/AA browser audit
+        env:
+          HUMANITY_OS_DB: ${{ runner.temp }}/humanity-os-a11y.sqlite3
+          HUMANITY_OS_A11Y_PASSWORD: "CI-only accessibility audit password"
+        run: |
+          npx playwright install --with-deps chromium
+          python scripts/accessibility_server.py > "$RUNNER_TEMP/humanity-os-a11y-server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail http://127.0.0.1:8765/health
+          node scripts/accessibility_audit.mjs
+      - name: Install wheel in a clean virtual environment and smoke-test packaged app
+        env:
+          DIST_DIR: dist
+          VENV_DIR: ${{ runner.temp }}/humanity-os-release-wheel-venv
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          wheels=("$DIST_DIR"/*.whl)
+          test "${#wheels[@]}" -eq 1
+          python -m venv "$VENV_DIR"
+          "$VENV_DIR/bin/python" -m pip install "${wheels[0]}"
+          "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
+          "$VENV_DIR/bin/humanity-os" --help
+          "$VENV_DIR/bin/humanity-os-ocr-eval" --help
+          "$VENV_DIR/bin/python" scripts/release_package_smoke.py
+      - name: Install source distribution in a clean virtual environment and smoke-test packaged app
+        env:
+          DIST_DIR: dist
+          VENV_DIR: ${{ runner.temp }}/humanity-os-release-sdist-venv
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sdists=("$DIST_DIR"/*.tar.gz)
+          test "${#sdists[@]}" -eq 1
+          python -m venv "$VENV_DIR"
+          "$VENV_DIR/bin/python" -m pip install "${sdists[0]}"
+          "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
+          "$VENV_DIR/bin/humanity-os" --help
+          "$VENV_DIR/bin/humanity-os-ocr-eval" --help
+          "$VENV_DIR/bin/python" scripts/release_package_smoke.py
+      - name: Generate signed provenance for release distributions
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
+      - name: Upload validated release distributions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+      RELEASE_EVENT: ${{ github.event_name }}
+    permissions:
+      actions: read
+      attestations: read
+      contents: write
+      issues: read
+    steps:
+      - name: Download validated release distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist
+      - name: Verify release artifact provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for artifact in dist/*.whl dist/*.tar.gz; do
+            test -f "$artifact"
+            gh attestation verify "$artifact" \
+              --repo "$GITHUB_REPOSITORY" \
+              --predicate-type "https://slsa.dev/provenance/v1" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          done
+      - name: Recheck collaborative workspace acceptance immediately before publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          acceptance="$(gh api "repos/${GITHUB_REPOSITORY}/issues/3096" --jq '[.state, .state_reason] | @tsv')"
+          if [ "$acceptance" != "$(printf 'closed\tcompleted')" ]; then
+            echo "Release blocked: Issue #3096 must be closed as completed immediately before publication."
+            exit 1
+          fi
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_TAG"
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          directory = Path("dist")
+          entries = list(directory.iterdir())
+          wheels = [path for path in entries if path.name.endswith(".whl")]
+          sdists = [path for path in entries if path.name.endswith(".tar.gz")]
+          if len(wheels) != 1 or len(sdists) != 1:
+              raise SystemExit("Release must contain exactly one wheel and one sdist.")
+          expected = {wheels[0].name, sdists[0].name, "SHA256SUMS"}
+          actual = {path.name for path in entries}
+          if len(entries) != 3 or actual != expected:
+              raise SystemExit(f"Unexpected release asset inventory: {sorted(actual)}")
+          if any(path.is_symlink() or not path.is_file() for path in entries):
+              raise SystemExit("Release assets must be regular files, not symlinks or directories.")
+
+          manifest = directory / "SHA256SUMS"
+          checksums = {}
+          for line in manifest.read_text(encoding="utf-8").splitlines():
+              digest, separator, filename = line.partition("  ")
+              if (
+                  not separator
+                  or len(digest) != 64
+                  or any(character not in "0123456789abcdefABCDEF" for character in digest)
+                  or not filename
+                  or Path(filename).name != filename
+                  or "/" in filename
+                  or "\\" in filename
+                  or filename in checksums
+              ):
+                  raise SystemExit("Release checksum manifest contains an invalid or duplicate entry.")
+              checksums[filename] = digest.lower()
+
+          release_files = {wheels[0].name, sdists[0].name}
+          if set(checksums) != release_files:
+              raise SystemExit("Release checksum manifest must cover exactly the wheel and sdist.")
+          for artifact in (wheels[0], sdists[0]):
+              actual_digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              if checksums[artifact.name] != actual_digest:
+                  raise SystemExit(f"Release checksum mismatch: {artifact.name}")
+          PY
+          shopt -s nullglob
+          assets=(dist/*.whl dist/*.tar.gz dist/SHA256SUMS)
+          test "${#assets[@]}" -eq 3
+          if [ "$RELEASE_EVENT" = "push" ]; then
+            # Tag-triggered publication must use the tag that was pushed and validated.
+            gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag
+          else
+            # Manual dispatch validates current main and creates its tag at that exact SHA.
+            gh release create "$RELEASE_TAG" "${assets[@]}" --generate-notes --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          fi

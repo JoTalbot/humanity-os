@@ -1,0 +1,33 @@
+{
+  "schema_version": "citation-lineage/v1",
+  "artifacts": [
+    {
+      "artifact_id": "artifact-original-a",
+      "source_family_id": "family-a",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "relation": "canonical",
+      "parent_artifact_ids": [],
+      "evidence_ref": "fixture-evidence-a"
+    },
+    {
+      "artifact_id": "artifact-mirror-a",
+      "source_family_id": "family-a",
+      "content_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "relation": "mirror",
+      "parent_artifact_ids": ["artifact-original-a"],
+      "evidence_ref": "fixture-evidence-a-mirror"
+    },
+    {
+      "artifact_id": "artifact-original-b",
+      "source_family_id": "family-b",
+      "content_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "relation": "canonical",
+      "parent_artifact_ids": [],
+      "evidence_ref": "fixture-evidence-b"
+    }
+  ],
+  "citation_bindings": [
+    {"case_id": "case-synthetic-1", "citation_id": "citation-a", "artifact_id": "artifact-mirror-a"},
+    {"case_id": "case-synthetic-1", "citation_id": "citation-b", "artifact_id": "artifact-original-b"}
+  ]
+}
