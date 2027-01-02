@@ -910,27 +910,27 @@ def _validate_applied_migration_postconditions(
             "idx_memory_proposals_workspace_status_created": (
                 "memory_proposals",
                 (
-                    ("workspace_id", False),
-                    ("status", False),
-                    ("created_at", True),
-                    ("id", True),
+                    ("workspace_id", False, "BINARY"),
+                    ("status", False, "BINARY"),
+                    ("created_at", True, "BINARY"),
+                    ("id", True, "BINARY"),
                 ),
             ),
             "idx_memory_items_workspace_status_updated": (
                 "memory_items",
                 (
-                    ("workspace_id", False),
-                    ("status", False),
-                    ("updated_at", True),
-                    ("id", True),
+                    ("workspace_id", False, "BINARY"),
+                    ("status", False, "BINARY"),
+                    ("updated_at", True, "BINARY"),
+                    ("id", True, "BINARY"),
                 ),
             ),
             "idx_memory_events_workspace_time": (
                 "memory_events",
                 (
-                    ("workspace_id", False),
-                    ("occurred_at", True),
-                    ("id", True),
+                    ("workspace_id", False, "BINARY"),
+                    ("occurred_at", True, "BINARY"),
+                    ("id", True, "BINARY"),
                 ),
             ),
         }
@@ -945,7 +945,7 @@ def _validate_applied_migration_postconditions(
                     f"missing index {index_name}"
                 )
             actual_columns = tuple(
-                (row["name"], bool(row["desc"]))
+                (row["name"], bool(row["desc"]), row["coll"])
                 for row in connection.execute(f'PRAGMA index_xinfo("{index_name}")')
                 if row["key"]
             )
