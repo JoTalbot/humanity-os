@@ -361,3 +361,93 @@ def test_owner_guard_migration_rolls_back_partial_trigger_ddl_and_retries(tmp_pa
         assert _domain_table_snapshot(connection) == domain_before
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_owner_guard_migration_rolls_back_ledger_after_post_write_validation_failure(
+    tmp_path,
+):
+    import humanity_os.app as app_module
+    import humanity_os.schema as schema_module
+
+    database = tmp_path / "workspace-owner-guard-post-validation.sqlite3"
+    app_module.create_app(str(database))
+    owner_guard_triggers = (
+        "workspace_memberships_keep_owner_on_delete",
+        "workspace_memberships_keep_owner_on_update",
+        "principals_keep_active_workspace_owner",
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("DELETE FROM schema_migrations WHERE version = 8")
+        for trigger_name in owner_guard_triggers:
+            connection.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
+        domain_before = _domain_table_snapshot(connection)
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        denied_pragmas = []
+
+        def deny_post_write_validation(
+            action, first_argument, second_argument, database_name, source
+        ):
+            if (
+                action == sqlite3.SQLITE_PRAGMA
+                and (first_argument or "").lower() == "foreign_key_check"
+            ):
+                denied_pragmas.append(first_argument)
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        connection.set_authorizer(deny_post_write_validation)
+        try:
+            try:
+                schema_module.run_schema_migrations(connection)
+            except sqlite3.DatabaseError as exc:
+                assert exc.sqlite_errorcode == sqlite3.SQLITE_AUTH
+            else:
+                raise AssertionError(
+                    "the injected post-write validation fault was not triggered"
+                )
+        finally:
+            connection.set_authorizer(None)
+
+        assert denied_pragmas == ["foreign_key_check"]
+
+    # Reopen the database: the version-8 ledger write and every trigger created
+    # by that migration must have rolled back together.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 8"
+        ).fetchone() is None
+        assert connection.execute(
+            """SELECT name FROM sqlite_master
+               WHERE type = 'trigger' AND name IN (?, ?, ?)""",
+            owner_guard_triggers,
+        ).fetchall() == []
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # A separate restart/retry must install the full owner guard and stay
+    # idempotent without changing any pre-existing domain rows.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        latest_version = schema_module._MIGRATIONS[-1][0]
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert {
+            row[0]
+            for row in connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'trigger' AND name IN (?, ?, ?)""",
+                owner_guard_triggers,
+            )
+        } == set(owner_guard_triggers)
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 8"
+        ).fetchone()[0] == "active_human_owner_guard"
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
