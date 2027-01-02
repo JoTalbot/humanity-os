@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-import humanity_os.app as app_module
 import humanity_os.schema as schema_module
+from humanity_os.app import create_app
 
 
 _OWNER_GUARD_TRIGGERS = (
@@ -29,7 +29,7 @@ def test_applied_owner_guard_marker_rejects_missing_trigger(
     tmp_path, trigger_name, _trigger_event
 ):
     database = tmp_path / f"missing-{trigger_name}.sqlite3"
-    app_module.create_app(str(database))
+    create_app(str(database))
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -65,7 +65,7 @@ def test_applied_owner_guard_marker_rejects_weakened_trigger(
     tmp_path, trigger_name, trigger_event
 ):
     database = tmp_path / f"weakened-{trigger_name}.sqlite3"
-    app_module.create_app(str(database))
+    create_app(str(database))
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
