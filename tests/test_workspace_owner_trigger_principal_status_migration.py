@@ -329,3 +329,88 @@ def test_active_human_owner_can_be_suspended_when_another_active_owner_remains(t
             (OWNER_WORKSPACE_ID,),
         ).fetchall()
         assert remaining == [("principal:alternate-owner",)]
+
+
+def test_principal_delete_guard_migration_rolls_back_and_retries_atomically(
+    tmp_path, monkeypatch
+):
+    """Migration 12 must not persist its trigger or marker after a mid-DDL fault."""
+    database = tmp_path / "principal-delete-guard-atomic-retry.sqlite3"
+    create_app(str(database))
+    trigger_name = "principals_keep_active_workspace_owner_on_delete"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TRIGGER IF EXISTS " + trigger_name)
+        connection.execute("DELETE FROM schema_migrations WHERE version = 12")
+        domain_before = {
+            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            for table in ("principals", "workspaces", "workspace_memberships")
+        }
+
+    original_migrations = schema_module._MIGRATIONS
+    original_migration = next(
+        migration for version, _, migration in original_migrations if version == 12
+    )
+
+    def interrupted_migration(connection):
+        original_migration(connection)
+        raise RuntimeError("injected interruption after principal-delete trigger creation")
+
+    monkeypatch.setattr(
+        schema_module,
+        "_MIGRATIONS",
+        tuple(
+            (
+                version,
+                name,
+                interrupted_migration if version == 12 else migration,
+            )
+            for version, name, migration in original_migrations
+        ),
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(
+            RuntimeError, match="injected interruption after principal-delete trigger"
+        ):
+            schema_module.run_schema_migrations(connection)
+
+    # Reopening must show that both the DDL and migration marker rolled back.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 12"
+        ).fetchone() is None
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone() is None
+        domain_after_failure = {
+            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            for table in ("principals", "workspaces", "workspace_memberships")
+        }
+        assert domain_after_failure == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # A clean startup retries migration 12 exactly once and remains idempotent.
+    monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert schema_module.run_schema_migrations(connection) == 12
+        assert schema_module.run_schema_migrations(connection) == 12
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 12"
+        ).fetchone()[0] == "active_human_owner_delete_guard"
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone() is not None
+        domain_after_retry = {
+            table: tuple(connection.execute(f'SELECT * FROM "{table}"').fetchall())
+            for table in ("principals", "workspaces", "workspace_memberships")
+        }
+        assert domain_after_retry == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
