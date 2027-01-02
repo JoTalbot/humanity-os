@@ -81,6 +81,13 @@ class WorkspaceAuthorizer:
             raise WorkspaceAccessDenied(
                 "Authentication audit workspace scope is unavailable"
             )
+        authorship_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if authorship_table is None:
+            raise WorkspaceAccessDenied(
+                "Resource authorship audit schema is unavailable"
+            )
         cursor = connection.execute(
             """INSERT INTO auth_audit_events(
                    occurred_at, event_type, subject, workspace_id
