@@ -298,7 +298,7 @@ def test_applied_principal_delete_guard_marker_rejects_weakened_trigger(tmp_path
             (trigger_name,),
         ).fetchone()[0]
         weakened_sql, replacements = re.subn(
-            r"membership\\.principal_id\\s*!=\\s*old\\.id",
+            r"membership\.principal_id\s*!=\s*old\.id",
             "1 = 1",
             trigger_sql,
             count=1,
