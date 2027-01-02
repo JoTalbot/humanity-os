@@ -19,9 +19,10 @@ def test_knowledge_export_is_scoped_to_selected_workspace(tmp_path):
     with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO workspaces(
-                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
-               ) VALUES (?, 'knowledge-export-http-foreign', 'Knowledge Export HTTP Foreign',
-                         'shared', 'workspace', ?, ?)""",
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'knowledge-export-http-foreign',
+                         'Knowledge Export HTTP Foreign', 'shared', 'workspace', ?, ?)""",
             (foreign_workspace, OWNER_PRINCIPAL_ID, created_at),
         )
         connection.execute(
