@@ -69,6 +69,8 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
         (4, "workspace_capability_grants"),
         (6, "workspace_enrollment"),
         (8, "active_human_owner_guard"),
+        (9, "active_human_owner_kind_guard"),
+        (10, "active_human_owner_membership_identity_guard"),
     ]
 
     token, _ = auth.create_session()
@@ -407,7 +409,7 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         for snapshot in snapshots
     )
     # Migration 7 adds workspace-leading memory query indexes.
-    assert versions == 8
+    assert versions == 10
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
