@@ -639,6 +639,43 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> bo
             f'CREATE INDEX IF NOT EXISTS "{index_name}" '
             f'ON "{table_name}"({columns})'
         )
+
+        # IF NOT EXISTS accepts any pre-existing object with this name, even
+        # when its table, key order, sort direction, or uniqueness is wrong.
+        # Verify the actual SQLite index metadata before recording migration 7.
+        index_row = connection.execute(
+            "SELECT tbl_name FROM sqlite_master WHERE type = 'index' AND name = ?",
+            (index_name,),
+        ).fetchone()
+        index_list_row = next(
+            (
+                row
+                for row in connection.execute(f'PRAGMA index_list("{table_name}")')
+                if row["name"] == index_name
+            ),
+            None,
+        )
+        expected_columns = []
+        for column in columns.split(", "):
+            name, *direction = column.split()
+            expected_columns.append((name, bool(direction and direction[0].upper() == "DESC")))
+        actual_columns = [
+            (row["name"], bool(row["desc"]))
+            for row in connection.execute(f'PRAGMA index_xinfo("{index_name}")')
+            if row["key"]
+        ]
+        if (
+            index_row is None
+            or index_row["tbl_name"] != table_name
+            or index_list_row is None
+            or index_list_row["unique"]
+            or index_list_row["partial"]
+            or actual_columns != expected_columns
+        ):
+            raise RuntimeError(
+                f"Cannot verify workspace query index {index_name}: "
+                "existing index definition does not match the migration"
+            )
     return True
 
 
@@ -766,6 +803,57 @@ def _validate_trigger_postcondition(
             "old.resource_type", "new.resource_id", "old.resource_id",
             "new.workspace_id", "old.workspace_id", "new.actor_id",
             "old.actor_id", "raise(abort",
+        )
+    elif trigger_name == "workspace_memberships_keep_owner_on_delete":
+        required = (
+            "before delete on workspace_memberships",
+            "old.role = 'owner'",
+            "old.status = 'active'",
+            "from workspace_memberships as membership",
+            "join principals as principal",
+            "membership.id != old.id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "raise(abort",
+        )
+    elif trigger_name == "workspace_memberships_keep_owner_on_update":
+        required = (
+            "before update of role, status, workspace_id on workspace_memberships",
+            "old.role = 'owner'",
+            "old.status = 'active'",
+            "from workspace_memberships as membership",
+            "join principals as principal",
+            "membership.id != old.id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "new.role != 'owner'",
+            "new.status != 'active'",
+            "new.workspace_id != old.workspace_id",
+            "raise(abort",
+        )
+    elif trigger_name == "principals_keep_active_workspace_owner":
+        required = (
+            "before update of status on principals",
+            "old.kind = 'human'",
+            "old.status = 'active'",
+            "new.status = 'suspended'",
+            "from workspace_memberships as target",
+            "target.principal_id = old.id",
+            "target.role = 'owner'",
+            "target.status = 'active'",
+            "from workspace_memberships as membership",
+            "join principals as principal",
+            "membership.workspace_id = target.workspace_id",
+            "membership.principal_id != old.id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "raise(abort",
         )
     else:
         return
@@ -903,6 +991,25 @@ def _validate_applied_migration_postconditions(
                 )
             if object_type == "trigger":
                 _validate_trigger_postcondition(connection, 5, object_name)
+
+    if applied_migrations.get(8) == "active_human_owner_guard":
+        owner_guard_triggers = (
+            "workspace_memberships_keep_owner_on_delete",
+            "workspace_memberships_keep_owner_on_update",
+            "principals_keep_active_workspace_owner",
+        )
+        for trigger_name in owner_guard_triggers:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+                (trigger_name,),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    "Schema migration 8 postcondition failed: "
+                    f"missing trigger {trigger_name}"
+                )
+            _validate_trigger_postcondition(connection, 8, trigger_name)
+
 
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
