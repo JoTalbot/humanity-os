@@ -114,7 +114,10 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         connection.row_factory = sqlite3.Row
         # Model a populated pre-workspace database: remove only the tenant-scope
         # DDL and its migration marker, retaining all legacy row identities/data.
-        connection.execute("DELETE FROM schema_migrations WHERE version = 3")
+        # Migration 7 query indexes require the workspace_id columns introduced by migration 3.
+        # Reverting this fixture to a pre-workspace schema must therefore roll back
+        # the dependent migration marker as well as migration 3 itself.
+        connection.execute("DELETE FROM schema_migrations WHERE version IN (3, 7)")
         for name, table_name, sql in connection.execute(
             "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index'"
         ).fetchall():
