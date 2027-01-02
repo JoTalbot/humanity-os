@@ -285,25 +285,28 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
 
 
 @pytest.mark.parametrize(
-    ("trigger_name", "event"),
+    ("trigger_name", "event", "weakening"),
     (
         (
             "workspace_memberships_keep_owner_on_delete",
             "BEFORE DELETE ON workspace_memberships",
+            ("membership.id != OLD.id", ""),
         ),
         (
             "workspace_memberships_keep_owner_on_update",
             "BEFORE UPDATE OF role, status, workspace_id ON workspace_memberships",
+            ("membership.id != OLD.id", ""),
         ),
         (
             "principals_keep_active_workspace_owner",
             "BEFORE UPDATE OF status ON principals",
+            ("membership.principal_id != OLD.id", "membership.principal_id IS NOT NULL"),
         ),
     ),
 )
-@pytest.mark.parametrize("corruption", ("missing", "weakened"))
+@pytest.mark.parametrize("corruption", ("missing", "weakened", "self_counting"))
 def test_applied_owner_guard_migration_rejects_missing_or_weakened_triggers(
-    tmp_path, trigger_name, event, corruption
+    tmp_path, trigger_name, event, weakening, corruption
 ):
     database = tmp_path / f"invalid-owner-guard-{trigger_name}-{corruption}.sqlite3"
     create_app(str(database))
@@ -315,6 +318,24 @@ def test_applied_owner_guard_migration_rejects_missing_or_weakened_triggers(
             connection.execute(
                 f'CREATE TRIGGER "{trigger_name}" {event} BEGIN SELECT 1; END'
             )
+        elif corruption == "self_counting":
+            original_sql = next(
+                sql for name, sql in connection.execute(
+                    "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'"
+                ) if name == trigger_name
+            ) if False else None
+            # Recreate the canonical trigger and remove only its self-exclusion.
+            connection.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
+            schema_module._MIGRATIONS[7][2](connection)
+            original_sql = connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+                (trigger_name,),
+            ).fetchone()[0]
+            old_fragment, new_fragment = weakening
+            assert old_fragment.lower() in original_sql.lower()
+            weakened_sql = original_sql.replace(old_fragment, new_fragment)
+            connection.execute(f'DROP TRIGGER "{trigger_name}"')
+            connection.execute(weakened_sql)
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
