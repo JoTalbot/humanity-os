@@ -21,6 +21,7 @@ from humanity_os.store import KnowledgeStore
         ("missing_timestamp", "(?i)invalid schema migration timestamp"),
         ("non_text_timestamp", "(?i)invalid schema migration timestamp"),
         ("timezone_less_timestamp", "(?i)invalid schema migration timestamp"),
+        ("non_utc_timestamp", "(?i)invalid schema migration timestamp"),
     ],
 )
 def test_migration_runner_rejects_corrupt_ledger_before_applying_pending_steps(
@@ -412,10 +413,15 @@ def test_restore_rejects_corrupt_migration_ledger_before_safety_backup(
                 "UPDATE schema_migrations SET version = ? WHERE version = 1",
                 (sqlite3.Binary(b"1"),),
             )
-        else:
+        elif corruption == "timezone_less_timestamp":
             connection.execute(
                 "UPDATE schema_migrations SET applied_at = ? WHERE version = 1",
                 ("2027-01-01T00:00:00",),
+            )
+        else:
+            connection.execute(
+                "UPDATE schema_migrations SET applied_at = ? WHERE version = 1",
+                ("2027-01-01T05:00:00+05:00",),
             )
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
