@@ -70,6 +70,57 @@ def test_document_context_http_results_are_isolated_by_selected_workspace(tmp_pa
     csrf_headers = {"X-CSRF-Token": csrf_token}
     payload = {"query": "shared context evidence", "passage_limit": 5, "max_context_chars": 1024}
 
+    # Search is a separate HTTP read path and must apply the same selected-workspace
+    # boundary as context preparation; a foreign term must not become an oracle.
+    owner_search = client.post(
+        "/v1/documents/search",
+        json={"query": "shared context evidence", "limit": 10},
+        headers={**csrf_headers, "X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_search.status_code == 200, owner_search.text
+    owner_search_items = owner_search.json()["items"]
+    assert {item["document_id"] for item in owner_search_items} == {owner_document["id"]}
+    assert all("OWNER-CONTEXT-PRIVATE-MARKER" in item["excerpt"] for item in owner_search_items)
+    assert "FOREIGN-CONTEXT-PRIVATE-MARKER" not in owner_search.text
+    assert foreign_document["id"] not in owner_search.text
+    assert "foreign-context-sentinel.txt" not in owner_search.text
+
+    foreign_search = client.post(
+        "/v1/documents/search",
+        json={"query": "shared context evidence", "limit": 10},
+        headers={**csrf_headers, "X-Humanity-Workspace": foreign_workspace_id},
+    )
+    assert foreign_search.status_code == 200, foreign_search.text
+    foreign_search_items = foreign_search.json()["items"]
+    assert {item["document_id"] for item in foreign_search_items} == {foreign_document["id"]}
+    assert all("FOREIGN-CONTEXT-PRIVATE-MARKER" in item["excerpt"] for item in foreign_search_items)
+    assert "OWNER-CONTEXT-PRIVATE-MARKER" not in foreign_search.text
+    assert owner_document["id"] not in foreign_search.text
+    assert "owner-context-sentinel.txt" not in foreign_search.text
+
+    # Searching for a term that exists only in the other workspace must be
+    # indistinguishable from an ordinary empty result in the selected scope.
+    foreign_term_from_owner = client.post(
+        "/v1/documents/search",
+        json={"query": "FOREIGN-CONTEXT-PRIVATE-MARKER", "limit": 10},
+        headers={**csrf_headers, "X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert foreign_term_from_owner.status_code == 200, foreign_term_from_owner.text
+    assert foreign_term_from_owner.json()["items"] == []
+    assert foreign_document["id"] not in foreign_term_from_owner.text
+    assert "foreign-context-sentinel.txt" not in foreign_term_from_owner.text
+
+    owner_term_from_foreign = client.post(
+        "/v1/documents/search",
+        json={"query": "OWNER-CONTEXT-PRIVATE-MARKER", "limit": 10},
+        headers={**csrf_headers, "X-Humanity-Workspace": foreign_workspace_id},
+    )
+    assert owner_term_from_foreign.status_code == 200, owner_term_from_foreign.text
+    assert owner_term_from_foreign.json()["items"] == []
+    assert owner_document["id"] not in owner_term_from_foreign.text
+    assert "owner-context-sentinel.txt" not in owner_term_from_foreign.text
+
+
     owner_response = client.post(
         "/v1/documents/context",
         json=payload,
@@ -134,6 +185,16 @@ def test_document_context_http_results_are_isolated_by_selected_workspace(tmp_pa
     assert foreign_document["id"] not in suspended_membership.text
     assert "foreign-context-sentinel.txt" not in suspended_membership.text
 
+    suspended_search = client.post(
+        "/v1/documents/search",
+        json={"query": "FOREIGN-CONTEXT-PRIVATE-MARKER", "limit": 10},
+        headers={**csrf_headers, "X-Humanity-Workspace": foreign_workspace_id},
+    )
+    assert suspended_search.status_code == 403
+    assert "FOREIGN-CONTEXT-PRIVATE-MARKER" not in suspended_search.text
+    assert foreign_document["id"] not in suspended_search.text
+    assert "foreign-context-sentinel.txt" not in suspended_search.text
+
     foreign_term_from_owner = client.post(
         "/v1/documents/context",
         json={
@@ -167,3 +228,15 @@ def test_document_context_http_results_are_isolated_by_selected_workspace(tmp_pa
     assert unknown_workspace.status_code == 403
     assert "FOREIGN-CONTEXT-PRIVATE-MARKER" not in unknown_workspace.text
     assert foreign_document["id"] not in unknown_workspace.text
+
+    unknown_workspace_search = client.post(
+        "/v1/documents/search",
+        json={"query": "FOREIGN-CONTEXT-PRIVATE-MARKER", "limit": 10},
+        headers={
+            **csrf_headers,
+            "X-Humanity-Workspace": "workspace:document-context-unknown",
+        },
+    )
+    assert unknown_workspace_search.status_code == 403
+    assert "FOREIGN-CONTEXT-PRIVATE-MARKER" not in unknown_workspace_search.text
+    assert foreign_document["id"] not in unknown_workspace_search.text
