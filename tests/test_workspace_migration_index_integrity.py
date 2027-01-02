@@ -50,6 +50,13 @@ from humanity_os.schema import run_schema_migrations
                 "ON memory_events(workspace_id DESC)"
             ),
         ),
+        (
+            "idx_memory_events_workspace_id",
+            (
+                "CREATE INDEX idx_memory_events_workspace_id "
+                "ON memory_events(workspace_id COLLATE NOCASE)"
+            ),
+        ),
     ],
 )
 def test_workspace_ownership_migration_rejects_misdefined_existing_indexes_atomically(
