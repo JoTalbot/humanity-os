@@ -315,3 +315,59 @@ def test_curator_cannot_grant_membership_role_or_approval_authority(
         }
 
     assert after == before
+
+def test_agent_invocation_cannot_cross_into_workspace_without_initiator_membership(
+    tmp_path,
+):
+    """An agent inherits only the initiating human's active workspace membership."""
+    database = tmp_path / "agent-cross-workspace-denial.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    foreign_workspace_id = "workspace:agent-isolation-target"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (
+                   ?, 'agent-isolation-target', 'Agent isolation target',
+                   'shared', 'private', ?, '2027-01-02T00:00:00+00:00'
+               )""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        assert connection.execute(
+            """SELECT 1 FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ? AND status = 'active'""",
+            (foreign_workspace_id, OWNER_PRINCIPAL_ID),
+        ).fetchone() is None
+        before = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+            for table in (
+                "agent_runs",
+                "agent_events",
+                "memory_proposals",
+                "memory_events",
+            )
+        }
+
+    with pytest.raises(PermissionError, match="active workspace membership"):
+        app.state.agent_runtime.invoke(
+            "curator",
+            "memory.propose",
+            _proposal_arguments(),
+            workspace_id=foreign_workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+            for table in (
+                "agent_runs",
+                "agent_events",
+                "memory_proposals",
+                "memory_events",
+            )
+        }
+
+    assert after == before
