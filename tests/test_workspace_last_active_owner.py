@@ -723,3 +723,107 @@ def test_human_owner_membership_can_transfer_when_another_active_human_owner_exi
     assert {row[0] for row in remaining} == {
         "principal:second-human-owner", "principal:third-human-owner"
     }
+
+
+def test_deleting_last_active_human_owner_principal_is_rejected(tmp_path):
+    """Principal deletion must not cascade away the final human owner."""
+    database = tmp_path / "delete-last-human-owner-principal.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:delete-target', 'human', 'Delete target',
+                   'active', '2027-01-02T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:delete-target', 'delete-target', 'Delete target',
+                   'shared', 'private', ?, '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:delete-target', 'workspace:delete-target',
+                   'principal:delete-target', 'owner', 'active',
+                   '2027-01-02T00:00:00+00:00'
+               )"""
+        )
+
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "DELETE FROM principals WHERE id = 'principal:delete-target'"
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM principals WHERE id = 'principal:delete-target'"
+        ).fetchone() == (1,)
+        assert connection.execute(
+            """SELECT 1 FROM workspace_memberships
+               WHERE id = 'membership:delete-target'
+                 AND role = 'owner' AND status = 'active'"""
+        ).fetchone() == (1,)
+
+
+def test_deleting_human_owner_principal_is_allowed_with_replacement_owner(tmp_path):
+    """Deleting an owner principal is safe when another active human owner remains."""
+    database = tmp_path / "delete-replaced-human-owner-principal.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES
+                   ('principal:delete-target', 'human', 'Delete target',
+                    'active', '2027-01-02T00:00:00+00:00'),
+                   ('principal:replacement-owner', 'human', 'Replacement owner',
+                    'active', '2027-01-02T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:delete-replaced', 'delete-replaced', 'Delete replaced',
+                   'shared', 'private', ?, '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:delete-replaced', ?, 'owner', 'active',
+                         '2027-01-02T00:00:00+00:00')""",
+            (
+                ("membership:delete-target", "principal:delete-target"),
+                ("membership:replacement-owner", "principal:replacement-owner"),
+            ),
+        )
+        connection.execute(
+            "DELETE FROM principals WHERE id = 'principal:delete-target'"
+        )
+        remaining = connection.execute(
+            """SELECT principal.id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = 'workspace:delete-replaced'
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.kind = 'human'
+                 AND principal.status = 'active'"""
+        ).fetchall()
+
+    assert remaining == [("principal:replacement-owner",)]
