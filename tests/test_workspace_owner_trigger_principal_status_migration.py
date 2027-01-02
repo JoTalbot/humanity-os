@@ -319,11 +319,6 @@ def test_applied_owner_guard_migration_rejects_missing_or_weakened_triggers(
                 f'CREATE TRIGGER "{trigger_name}" {event} BEGIN SELECT 1; END'
             )
         elif corruption == "self_counting":
-            original_sql = next(
-                sql for name, sql in connection.execute(
-                    "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'"
-                ) if name == trigger_name
-            ) if False else None
             # Recreate the canonical trigger and remove only its self-exclusion.
             connection.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
             schema_module._MIGRATIONS[7][2](connection)
