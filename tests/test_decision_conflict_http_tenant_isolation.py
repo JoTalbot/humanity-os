@@ -133,7 +133,8 @@ def test_decisions_and_conflicts_are_isolated_between_valid_workspaces(tmp_path)
             "resolution_note": "Missing conflict control.",
         },
     )
-    assert foreign_conflict_decision.status_code == missing_conflict_decision.status_code == 404
+    assert foreign_conflict_decision.status_code == 404
+    assert missing_conflict_decision.status_code == 404
     assert foreign_conflict_decision.content == missing_conflict_decision.content
     assert conflict.id not in foreign_conflict_decision.text
     assert "FOREIGN-CONFLICT-PRIVATE" not in foreign_conflict_decision.text
