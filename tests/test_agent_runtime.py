@@ -2019,7 +2019,8 @@ def test_portable_import_rejects_forged_agent_worker_lease_metadata(tmp_path):
     export_path = tmp_path / "forged-agent-export.json"
     export_path.write_text(json.dumps(exported), encoding="utf-8")
     target = tmp_path / "target.sqlite3"
-    app, client = _client(tmp_path / "target")
+    app = create_app(str(target), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
     client.post(
         "/v1/knowledge",
         json={
@@ -2028,16 +2029,14 @@ def test_portable_import_rejects_forged_agent_worker_lease_metadata(tmp_path):
             "content": "This record must survive rejected import.",
         },
     )
-    target = app.state.database_path if hasattr(app.state, "database_path") else target
     safety = tmp_path / "safety.sqlite3"
 
     with pytest.raises(
         ValueError, match="Invalid row shape in workspace table: agent_runs"
     ):
-        KnowledgeStore(str(tmp_path / "target" / "workspace.sqlite3")).import_workspace(
-            export_path, safety
-        )
+        KnowledgeStore(target).import_workspace(export_path, safety)
 
     assert not safety.exists()
-    assert client.get("/v1/knowledge").status_code == 200
-    assert client.get("/v1/knowledge").json()["items"][0]["title"] == "Keep existing target"
+    response = client.get("/v1/knowledge")
+    assert response.status_code == 200
+    assert response.json()["items"][0]["title"] == "Keep existing target"
