@@ -248,3 +248,70 @@ def test_agent_cannot_override_runtime_context_through_tool_input(
         ("tool_invocation_started", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
         ("tool_invocation_failed", OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
     ]
+
+@pytest.mark.parametrize(
+    ("forbidden_tool", "arguments"),
+    [
+        (
+            "workspace.invite",
+            {"workspace_id": OWNER_WORKSPACE_ID, "role": "admin"},
+        ),
+        (
+            "workspace.members.update",
+            {
+                "workspace_id": OWNER_WORKSPACE_ID,
+                "principal_id": "principal:other-human",
+                "role": "owner",
+            },
+        ),
+        (
+            "memory.approve",
+            {"proposal_id": "proposal:untrusted"},
+        ),
+    ],
+)
+def test_curator_cannot_grant_membership_role_or_approval_authority(
+    tmp_path, forbidden_tool, arguments
+):
+    database = tmp_path / f"agent-forbidden-authority-{forbidden_tool.replace('.', '-')}.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    runtime: AgentRuntime = app.state.agent_runtime
+
+    with sqlite3.connect(database) as connection:
+        before = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+            for table in (
+                "workspace_memberships",
+                "workspace_invitations",
+                "workspace_capability_grants",
+                "memory_proposals",
+                "memory_events",
+                "agent_runs",
+                "agent_events",
+            )
+        }
+
+    with pytest.raises(PermissionError, match="not granted"):
+        runtime.invoke(
+            "curator",
+            forbidden_tool,
+            arguments,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+            for table in (
+                "workspace_memberships",
+                "workspace_invitations",
+                "workspace_capability_grants",
+                "memory_proposals",
+                "memory_events",
+                "agent_runs",
+                "agent_events",
+            )
+        }
+
+    assert after == before
