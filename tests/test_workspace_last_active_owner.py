@@ -827,3 +827,91 @@ def test_deleting_human_owner_principal_is_allowed_with_replacement_owner(tmp_pa
         ).fetchall()
 
     assert remaining == [("principal:replacement-owner",)]
+
+
+
+def test_deleting_owner_is_rejected_if_any_workspace_would_lose_its_last_human_owner(
+    tmp_path,
+):
+    """The delete guard must check every workspace membership of a principal."""
+    database = tmp_path / "delete-owner-across-workspaces.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (?, 'human', ?, 'active', '2027-01-02T00:00:00+00:00')""",
+            (
+                ("principal:multi-workspace-delete", "Multi-workspace owner"),
+                ("principal:first-workspace-replacement", "Replacement owner"),
+            ),
+        )
+        connection.executemany(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'private', ?, '2027-01-02T00:00:00+00:00')""",
+            (
+                (
+                    "workspace:multi-delete-first",
+                    "multi-delete-first",
+                    "Multi delete first",
+                    OWNER_PRINCIPAL_ID,
+                ),
+                (
+                    "workspace:multi-delete-second",
+                    "multi-delete-second",
+                    "Multi delete second",
+                    OWNER_PRINCIPAL_ID,
+                ),
+            ),
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2027-01-02T00:00:00+00:00')""",
+            (
+                (
+                    "membership:multi-delete-first-target",
+                    "workspace:multi-delete-first",
+                    "principal:multi-workspace-delete",
+                ),
+                (
+                    "membership:multi-delete-first-replacement",
+                    "workspace:multi-delete-first",
+                    "principal:first-workspace-replacement",
+                ),
+                (
+                    "membership:multi-delete-second-target",
+                    "workspace:multi-delete-second",
+                    "principal:multi-workspace-delete",
+                ),
+            ),
+        )
+
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError,
+            match="workspace must retain an active owner",
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "DELETE FROM principals WHERE id = 'principal:multi-workspace-delete'"
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM principals WHERE id = 'principal:multi-workspace-delete'"
+        ).fetchone() == (1,)
+        memberships = connection.execute(
+            """SELECT workspace_id, principal_id
+               FROM workspace_memberships
+               WHERE principal_id = 'principal:multi-workspace-delete'
+               ORDER BY workspace_id"""
+        ).fetchall()
+
+    assert memberships == [
+        ("workspace:multi-delete-first", "principal:multi-workspace-delete"),
+        ("workspace:multi-delete-second", "principal:multi-workspace-delete"),
+    ]
