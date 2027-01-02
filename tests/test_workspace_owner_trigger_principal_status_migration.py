@@ -464,3 +464,98 @@ def test_owner_revocation_guard_migration_rolls_back_and_retries_atomically(
         ).fetchone() == ("owner", "active")
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize(
+    "alternate_owner_in_second_workspace",
+    (False, True),
+    ids=("missing-alternate-in-one-workspace", "alternate-in-every-workspace"),
+)
+def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
+    tmp_path, alternate_owner_in_second_workspace
+):
+    database = tmp_path / "owner-revocation-multi-workspace.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:alternate-owner', 'human', 'Alternate owner',
+                   'active', '2027-01-02T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second-owned', 'second-owned', 'Second owned workspace',
+                   'shared', 'workspace', ?, '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner-second-workspace', 'workspace:second-owned', ?,
+                   'owner', 'active', '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:alternate-owner-first', ?, 'principal:alternate-owner',
+                   'owner', 'active', '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        if alternate_owner_in_second_workspace:
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (
+                       'membership:alternate-owner-second', 'workspace:second-owned',
+                       'principal:alternate-owner', 'owner', 'active',
+                       '2027-01-02T00:00:00+00:00'
+                   )"""
+            )
+
+    if alternate_owner_in_second_workspace:
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                "UPDATE principals SET status = 'revoked' WHERE id = ?",
+                (OWNER_PRINCIPAL_ID,),
+            )
+    else:
+        with pytest.raises(
+            sqlite3.IntegrityError, match="workspace must retain an active owner"
+        ), sqlite3.connect(database) as connection:
+            connection.execute(
+                "UPDATE principals SET status = 'revoked' WHERE id = ?",
+                (OWNER_PRINCIPAL_ID,),
+            )
+
+    with sqlite3.connect(database) as connection:
+        owner_status = connection.execute(
+            "SELECT status FROM principals WHERE id = ?", (OWNER_PRINCIPAL_ID,)
+        ).fetchone()[0]
+        assert owner_status == (
+            "revoked" if alternate_owner_in_second_workspace else "active"
+        )
+        second_workspace_owners = connection.execute(
+            """SELECT principal.id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = 'workspace:second-owned'
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'"""
+        ).fetchall()
+        assert bool(second_workspace_owners) is alternate_owner_in_second_workspace
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
