@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from humanity_os.auth import AuthStore
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -49,8 +51,6 @@ def test_knowledge_cursor_replay_across_search_queries_is_rejected(tmp_path):
         limit=10, query="beta",
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
-    import pytest
-
     assert {record.id for record in beta_all} == {"beta-newest", "beta-oldest"}
     with pytest.raises(ValueError, match="Invalid pagination cursor"):
         store.list(
