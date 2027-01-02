@@ -464,6 +464,13 @@ def test_verified_pre_workspace_backup_restores_then_retries_backfill(tmp_path):
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 3"
         ).fetchone() is not None
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 7"
+        ).fetchone() is not None
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'idx_memory_proposals_workspace_status_created'"
+        ).fetchone() is not None
         assert _snapshot_without_workspace_id(connection) == legacy_snapshot
         for table in _DOMAIN_TABLES:
             columns = {
