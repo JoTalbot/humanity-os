@@ -65,7 +65,7 @@ def test_applied_owner_guard_marker_rejects_weakened_trigger(
     tmp_path, trigger_name, trigger_event
 ):
     database = tmp_path / f"weakened-{trigger_name}.sqlite3"
-    create_app(str(database))
+    app_module.create_app(str(database))
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -82,4 +82,4 @@ def test_applied_owner_guard_marker_rejects_weakened_trigger(
         RuntimeError,
         match=f"Schema migration 8 postcondition failed: invalid trigger {trigger_name}",
     ):
-        run_schema_migrations(connection)
+        schema_module.run_schema_migrations(connection)
