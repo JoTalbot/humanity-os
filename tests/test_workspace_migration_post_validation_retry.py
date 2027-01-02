@@ -274,3 +274,90 @@ def test_migration_rolls_back_partial_index_ddl_when_later_index_creation_fails(
         assert _domain_table_snapshot(connection) == domain_before
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_owner_guard_migration_rolls_back_partial_trigger_ddl_and_retries(tmp_path):
+    import humanity_os.app as app_module
+    import humanity_os.schema as schema_module
+
+    database = tmp_path / "workspace-owner-guard-partial-trigger.sqlite3"
+    app_module.create_app(str(database))
+
+    owner_guard_triggers = (
+        "workspace_memberships_keep_owner_on_delete",
+        "workspace_memberships_keep_owner_on_update",
+        "principals_keep_active_workspace_owner",
+    )
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("DELETE FROM schema_migrations WHERE version = 8")
+        for trigger_name in owner_guard_triggers:
+            connection.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
+        domain_before = _domain_table_snapshot(connection)
+
+    # Fail on the final trigger after migration 8 has replaced the first two.
+    # The migration transaction must roll back all partial DDL and its ledger row.
+    denied_trigger = owner_guard_triggers[-1]
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        denied_creates = []
+
+        def deny_final_owner_trigger(
+            action, first_argument, second_argument, database_name, source
+        ):
+            del second_argument, database_name, source
+            if (
+                action == sqlite3.SQLITE_CREATE_TRIGGER
+                and first_argument == denied_trigger
+            ):
+                denied_creates.append(first_argument)
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        connection.set_authorizer(deny_final_owner_trigger)
+        try:
+            try:
+                schema_module.run_schema_migrations(connection)
+            except sqlite3.DatabaseError as exc:
+                assert exc.sqlite_errorcode == sqlite3.SQLITE_AUTH
+            else:
+                raise AssertionError(
+                    "the injected final owner-trigger failure was not triggered"
+                )
+        finally:
+            connection.set_authorizer(None)
+
+        assert denied_creates == [denied_trigger]
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 8"
+        ).fetchone() is None
+        assert connection.execute(
+            """SELECT name FROM sqlite_master
+               WHERE type = 'trigger' AND name IN (?, ?, ?)""",
+            owner_guard_triggers,
+        ).fetchall() == []
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+        latest_version = schema_module._MIGRATIONS[-1][0]
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert {
+            row[0]
+            for row in connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'trigger' AND name IN (?, ?, ?)""",
+                owner_guard_triggers,
+            )
+        } == set(owner_guard_triggers)
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 8"
+        ).fetchone()[0] == "active_human_owner_guard"
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
