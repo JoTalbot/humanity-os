@@ -51,7 +51,10 @@ def test_document_context_search_does_not_reveal_foreign_workspace_matches(tmp_p
         return client.post(
             "/v1/documents/context",
             json={"query": query, "passage_limit": 5, "max_context_chars": 4096},
-            headers={"X-Humanity-Workspace": workspace_id},
+            headers={
+                "X-Humanity-Workspace": workspace_id,
+                "X-CSRF-Token": _csrf_token,
+            },
         )
 
     # The same query finds the document only in its owning workspace.
