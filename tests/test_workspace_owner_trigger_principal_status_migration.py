@@ -590,3 +590,41 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
         assert bool(second_workspace_owners) is alternate_owner_in_second_workspace
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_applied_owner_revocation_migration_rejects_weakened_status_guard(tmp_path):
+    database = tmp_path / "owner-revocation-weakened-trigger.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        trigger_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
+            "AND name = 'principals_keep_active_workspace_owner'"
+        ).fetchone()[0]
+        weakened_sql = trigger_sql.replace(
+            "NEW.status != 'active'", "NEW.status = 'suspended'"
+        )
+        assert weakened_sql != trigger_sql
+        connection.execute("DROP TRIGGER principals_keep_active_workspace_owner")
+        connection.execute(weakened_sql)
+
+    # An applied migration marker is not proof that its durable trigger still
+    # enforces the migration-11 invariant. Startup must fail closed.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(
+            RuntimeError,
+            match="Schema migration 11 postcondition failed: invalid trigger",
+        ):
+            schema_module.run_schema_migrations(connection)
+
+        applied = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 11"
+        ).fetchone()
+        assert applied["name"] == "active_human_owner_revocation_guard"
+        current_trigger_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
+            "AND name = 'principals_keep_active_workspace_owner'"
+        ).fetchone()[0]
+        assert current_trigger_sql == weakened_sql
