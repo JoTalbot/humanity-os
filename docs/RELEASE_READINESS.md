@@ -82,3 +82,87 @@ A release is not considered complete merely because validation/build passed. Con
 6. Record the release tag, target commit, workflow run, and published assets in the release log.
 
 Manual WCAG verification, owner-deferred OCR evaluation, clean-machine restore/crash-recovery validation, and independent security review are not current release blockers. No production deployment or PyPI publication should be inferred from a successful GitHub Release.
+
+
+## Superseding 0.3 release-gate checkpoint — 2027-01-02
+
+Observed integration state for this checkpoint:
+
+- Current `main` HEAD: `8e9ffa0e90695ff7e8681f5aecd9c97cfdd603a3` (merge commit for Agent 3 PR #3565).
+- Agent 3 PR #3565 exact-head quality workflow #53262437315 completed **SUCCESS**, including the WCAG 2.2 A/AA browser audit. The follow-up documentation PR #3569 head `acfeae3c83d6614de68b2e7b86df01da8d804aee` also passed exact-head quality workflow #53263319744 with all 16 substantive steps successful. These are commit-specific results, not a substitute for validation of a later or different commit.
+- The exact-main push workflow #53262996028 for `8e9ffa0e90695ff7e8681f5aecd9c97cfdd603a3` subsequently completed **SUCCESS**; its `quality` job passed all 16 substantive steps, including the WCAG 2.2 A/AA browser audit.
+- `pyproject.toml` remains version `0.2.0`; the published baseline remains `v0.2.0`. No 0.3 tag or release is authorized by this checkpoint.
+- GitHub Issue #3096 remains **OPEN** and is the controlling 0.3 release-eligibility gate. Its checklist remains incomplete.
+
+The remaining acceptance areas recorded in Issue #3096 are:
+
+- Exhaustive negative API coverage for owner, admin, editor, reviewer, viewer, non-member, suspended, and revoked identities across every registered `/v1/*` endpoint.
+- Proof that membership revocation and suspension take effect on the next request, including an already-established session.
+- Cross-tenant non-observability for identifiers, search, pagination cursors, exports, source URLs, citation IDs, and history endpoints.
+- Last-active-human-owner lifecycle protection.
+- Proof that agents cannot grant membership, elevate roles, grant approval authority, or cross workspace boundaries.
+- Fresh, populated legacy, interrupted, and retried migration tests preserving IDs, content, and history.
+- Keep non-owner data access disabled until the complete role-by-role and data-isolation matrix passes.
+- Validate the eventual release candidate on the exact tag commit.
+
+Merged implementation PRs and focused passing tests close only their explicitly covered slices; they do not implicitly satisfy the full matrix. Preserve the current fail-closed policy: non-owner `/v1/*` denied, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; manual verification remains owner-deferred, and automated axe-core success is not a conformance certification.
+
+This checkpoint records repository metadata and the existing issue checklist only. It does not claim local tests, runtime probes, manual accessibility checks, a complete security review, release-candidate validation, or 0.3 acceptance.
+
+## Superseding 0.3 release-gate checkpoint — 2027-01-02 (R1200)
+
+Observed integration state for this checkpoint:
+
+- Current `main` HEAD: `dc127e6dc5120bc12f2a51f69189ac72c4745bb8`, including merged PR #3593.
+- PR #3593 adds human-owner/admin authorization to direct reviewer-capability revocation, serializes grant lookup and authorization with the revocation write lock, and records grant/revoke audit events with human authorship attribution. Its tests cover service-principal and non-admin denial, inactive principal/membership denial, active human admin success, audit attribution, and fail-closed behavior when the authorship audit schema is missing.
+- Exact-SHA push CI #53288688269 for `dc127e6dc5120bc12f2a51f69189ac72c4745bb8` was **IN_PROGRESS** when inspected. No SUCCESS is claimed for this main HEAD. Earlier CI results apply only to their own exact commits.
+- GitHub Issue #3096 remains **OPEN/P1** and is the controlling 0.3 release-eligibility gate. Its remaining checklist still includes exhaustive role-by-role API denial coverage, next-request revocation/suspension with existing sessions, cross-tenant non-observability, last-active-owner lifecycle protection, complete agent-authority denial, migration recovery/preservation, and exact-tag release-candidate validation.
+- The project version remains `0.2.0`; the published baseline remains `v0.2.0`. This checkpoint does not authorize a 0.3 tag, release, publication, deployment, or expansion of collaborator access.
+
+Preserve the existing fail-closed policy: non-owner `/v1/*` requests remain denied, collaborator data access remains disabled, and networking remains loopback-only. The PR #3593 capability-authority tests close only their specifically covered helper-level slice; they do not satisfy the complete Issue #3096 agent-authority or release-acceptance matrix.
+
+WCAG 2.2 AA remains the design target. Manual verification remains owner-deferred; automated axe-core evidence is not a conformance certification. This checkpoint is based on repository and Actions metadata only and does not claim local test execution, runtime probes, manual accessibility checks, complete security review, or 0.3 acceptance.
+
+## Superseding 0.3 release-gate checkpoint — 2027-01-02 (R1202)
+
+Observed integration state after PR #3594:
+
+- Current `main` HEAD: `98ec2ca534f8a457acf2999d5189a91b1ddd16fb`, the merge commit for PR #3594.
+- PR #3594 adds an authenticated HTTP regression for `POST /v1/documents/context`: it proves a selected workspace receives no foreign workspace passages, document IDs, or private marker, while the originating workspace can retrieve its own source. Exact-head pull_request CI #53288952067 completed SUCCESS, including pytest, dependency audit, distribution builds/smoke tests, and the automated WCAG 2.2 A/AA browser audit. This closes one focused generated-context isolation cell only.
+- Exact-SHA push CI #53290334927 for current `main` `98ec2ca534f8a457acf2999d5189a91b1ddd16fb` was IN_PROGRESS when inspected; no main-CI SUCCESS is claimed.
+- Agent 3 PR #3595 remains OPEN/DRAFT. Its exact-head pull_request CI #53290054157 completed SUCCESS across all 16 substantive quality steps. Its current compare is 3 commits ahead / 1 behind `main` (DIVERGED), merge base `dc127e6dc5120bc12f2a51f69189ac72c4745bb8`; aggregate changed paths remain `BOARD.md` and `docs/RELEASE_READINESS.md`. GitHub reports `mergeable=true`; formal reviews and inline review threads are absent. The passing CI applies only to PR head `b4ba3a7dd57d39fdfb5f2cc53aeb09576ff0b11b`, not to any later commit.
+- GitHub Issue #3096 remains OPEN/P1 and continues to block 0.3 release eligibility. The remaining matrix still includes exhaustive role/status route denial, next-request revocation and suspension with existing sessions, cross-tenant non-observability across remaining resources, last-active-owner lifecycle protection, complete agent-authority denial, migration recovery/preservation, and exact-tag release-candidate validation.
+- The project version remains `0.2.0`, and the published baseline remains `v0.2.0`. No 0.3 tag, release, publication, deployment, or collaborator-access expansion is authorized by this checkpoint.
+
+Preserve the fail-closed policy: non-owner `/v1/*` remains denied, collaborator data access remains disabled, and networking remains loopback-only. PR #3594's test closes only the generated-document-context isolation cell; it does not satisfy the complete cross-tenant matrix or overall 0.3 acceptance. Automated axe-core evidence is not manual WCAG conformance certification.
+
+
+## Superseding 0.3 release-gate checkpoint — 2027-01-02 (R1205)
+
+Observed integration state after PR #3595:
+
+- Current `main` HEAD: `9dfe2525a7f8c3c99a045f90f5f1e5bd893f1fba`, the merge commit for PR #3595; its first parent is `98ec2ca534f8a457acf2999d5189a91b1ddd16fb`.
+- PR #3595 is **MERGED**, not OPEN/DRAFT. Its merged scope is documentation-only: `BOARD.md` and `docs/RELEASE_READINESS.md`. The PR body records that it refreshed release evidence for PR #3594 and included an Agent 3 ledger update. The actual merged diff appends the R1200 and R1202 checkpoints; it does not contain a separate R1204 checkpoint. This entry supersedes the stale R1202 wording that described PR #3595 as still open.
+- PR #3595 exact-head pull_request workflow #53290743588 completed **SUCCESS** on head `2d28b88f083b4a6e4905f4833108da0090881da1`. The exact-main push workflow #53291919737 completed **SUCCESS** on current `main` HEAD `9dfe2525a7f8c3c99a045f90f5f1e5bd893f1fba`. These results apply only to their recorded commits.
+- PR #3594 remains integrated as the focused authenticated `POST /v1/documents/context` tenant-isolation regression. Its exact-head pull_request CI #53288952067 completed **SUCCESS**. This closes only that generated-context isolation test cell.
+- GitHub Issue #3096 remains **OPEN/P1** and continues to block 0.3 release eligibility. Outstanding acceptance includes exhaustive role/status coverage for every `/v1/*` route, non-member denial, next-request revocation/suspension with existing sessions, cross-tenant non-observability across remaining resources, last-active-owner lifecycle protection, complete agent-authority denial, migration recovery and preservation, and exact-tag release-candidate validation.
+- Project version remains `0.2.0`; published baseline remains `v0.2.0`. No 0.3 tag, release, publication, deployment, or collaborator-access expansion is authorized by this checkpoint.
+
+Preserve fail-closed behavior: non-owner `/v1/*` requests remain denied, collaborator data access remains disabled, and networking remains loopback-only. WCAG 2.2 AA remains the design target; manual verification is owner-deferred, and automated axe-core success is not conformance certification. This checkpoint uses repository and Actions metadata only; it does not claim local tests, runtime probes, manual accessibility verification, complete security review, or 0.3 acceptance.
+
+
+## Agent 3 DIRTY queue and clean-main branch checkpoint — 2027-01-02 (R1227)
+
+- Live open-PR inventory found no open PR with `head.ref=agent-3/*`. PR #3598 is closed unmerged with GitHub `mergeable_state=dirty`; it has zero inline review threads and zero formal reviews. PR #3600 (Agent 3 R1225) is closed and integrated into current `main`; open PR #3601 is Agent 4-owned and was not touched.
+- The preserved old Agent 3 branch `agent-3/dirty-pr-sync-audit-r1205-20270102` compared to current `main` as 5 ahead / 2 behind, with merge base `f514a9706d98cace4dfadcd81e9ac1c236f31d6c` and aggregate changes limited to `BOARD.md` and `docs/RELEASE_READINESS.md`. Its exact-head run #53295411961 on `e44602a28e354fa079442df812fb65c048ec6f43` was **CANCELLED**, not a passing result.
+- To avoid carrying a stale R1222 release-readiness statement, a fresh owned branch `agent-3/dirty-pr-sync-r1227-20270102` was created directly from current `main` `9a4145f4c7dbe9c190ce7e5b26989931ba02b352`. Historical Agent 3 ledger rows R1221–R1224 were retained in `BOARD.md`; this R1227 checkpoint supersedes the stale branch snapshot. The old branch and all foreign refs remain untouched.
+- Current-main push workflow #53298519486 for exact SHA `9a4145f4c7dbe9c190ce7e5b26989931ba02b352` completed **SUCCESS**; the `quality` job and all 16 substantive steps passed, including pytest, package smoke tests, and automated WCAG 2.2 A/AA browser audit. This evidence applies only to the exact main SHA; the new branch's own exact-head CI is separate.
+- Issue #3096 remains **OPEN/P1** and blocks 0.3 release eligibility. Keep non-owner `/v1/*` fail-closed, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; manual verification is owner-deferred, and automated browser evidence is not certification.
+- Metadata-only audit: no local tests, runtime probes, CI reruns, PR reopen/merge, main or foreign-branch edits, deployment, tag, release, takeover, or access expansion.
+
+
+## CI step-count clarification — 2027-01-02 (R1228)
+
+The `.github/workflows/ci.yml` `quality.steps` list currently declares **15 named workflow steps**, from `Checkout` through `WCAG 2.2 A/AA browser audit`. GitHub Actions run details number these as steps 2–16 because the UI also counts the generated `Set up job` step as step 1. Post-action cleanup entries (for example, `Post Set up Python` and `Post Checkout`) and `Complete job` are additional runner lifecycle records, not extra quality steps declared in the workflow YAML.
+
+For exact-main run #53298519486 on `9a4145f4c7dbe9c190ce7e5b26989931ba02b352`, the recorded job sequence confirms this distinction: one `Set up job` entry, 15 declared quality steps (all SUCCESS), then post-action and completion records (also SUCCESS). Therefore earlier checkpoint wording that called these **16 substantive steps** should be read as the 16 numbered pre-cleanup entries in the Actions UI, not as 16 workflow-declared quality steps. The canonical workflow inventory above remains 15 named steps. This clarification changes no CI configuration or release gate.

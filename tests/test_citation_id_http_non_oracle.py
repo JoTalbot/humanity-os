@@ -113,3 +113,33 @@ def test_foreign_citation_id_is_indistinguishable_from_unknown_id(tmp_path):
         assert foreign_document["id"] not in response.text
         assert "FOREIGN-CITATION-ID-PRIVATE-CONTENT-MUST-NOT-LEAK" not in response.text
         assert "foreign-private-citation.txt" not in response.text
+
+    def validate_in_foreign_workspace(citation_id):
+        return client.post(
+            "/v1/answers/validate",
+            json={
+                "answer": f"Evidence [{citation_id}]",
+                "manifest_sha256": foreign_manifest["manifest_sha256"],
+                "sources": foreign_manifest["sources"],
+            },
+            headers={**headers, "X-Humanity-Workspace": foreign_workspace},
+        )
+
+    valid_foreign_citation = validate_in_foreign_workspace(foreign_citation_id)
+    assert valid_foreign_citation.status_code == 200, valid_foreign_citation.text
+    assert valid_foreign_citation.json()["checks"][0]["status"] == "verified"
+
+    owner_citation_id = owner_manifest["sources"][0]["citation_id"]
+    known_owner_id = validate_in_foreign_workspace(owner_citation_id)
+    unknown_foreign_id = validate_in_foreign_workspace("src-111111111111111111111111")
+    assert known_owner_id.status_code == unknown_foreign_id.status_code == 200
+    known_owner_check = known_owner_id.json()["checks"][0]
+    unknown_foreign_check = unknown_foreign_id.json()["checks"][0]
+    assert (known_owner_check["status"], known_owner_check["reason"]) == (
+        unknown_foreign_check["status"],
+        unknown_foreign_check["reason"],
+    ) == ("unverified", "not_in_manifest")
+    for response in (known_owner_id, unknown_foreign_id):
+        assert owner_document["id"] not in response.text
+        assert "OWNER-CITATION-ID-ORACLE-CONTENT" not in response.text
+        assert "owner-citation.txt" not in response.text

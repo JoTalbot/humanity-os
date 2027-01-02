@@ -148,10 +148,29 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
 
     # Claim-relation routes must not disclose a known foreign endpoint or
     # accept a relation whose endpoints are outside the selected workspace.
+    # First retain a positive control in the workspace that owns the relation.
+    client.headers["X-Humanity-Workspace"] = workspace_id
+    own_relation_history = client.get(
+        "/v1/claim-relations", params={"claim_id": claim_id}
+    )
+    assert own_relation_history.status_code == 200
+    assert [item["id"] for item in own_relation_history.json()] == [
+        foreign_relation.json()["id"]
+    ]
+
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
     foreign_relation_history = client.get(
         "/v1/claim-relations", params={"claim_id": claim_id}
     )
+    missing_relation_history = client.get(
+        "/v1/claim-relations",
+        params={"claim_id": "claim:assessment-matrix-missing"},
+    )
     assert foreign_relation_history.status_code == 404
+    assert foreign_relation_history.content == missing_relation_history.content
+    assert foreign_relation.json()["id"] not in foreign_relation_history.text
+    assert "Both endpoints belong to the second workspace." not in foreign_relation_history.text
+
     rejected_foreign_relation = client.post("/v1/claim-relations", json={
         "source_claim_id": claim_id,
         "target_claim_id": second_claim.json()["id"],
@@ -182,8 +201,27 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
             (knowledge_id,),
         ).fetchone()[0] == 1
 
+    # A known foreign claim ID must be indistinguishable from a missing
+    # claim at the nested assessment-history HTTP boundary. Neither the
+    # assessment ID nor its private rationale may appear in the response.
     nested_history = client.get(f"/v1/claims/{claim_id}/assessments")
+    missing_nested_history = client.get(
+        "/v1/claims/assessment-matrix-missing/assessments"
+    )
     assert nested_history.status_code == 404
+    assert nested_history.content == missing_nested_history.content
+    assert claim_assessment.json()["id"] not in nested_history.text
+    assert "Second-workspace review." not in nested_history.text
+
+    # Positive control: the owning workspace can still retrieve its history.
+    client.headers["X-Humanity-Workspace"] = workspace_id
+    own_nested_history = client.get(f"/v1/claims/{claim_id}/assessments")
+    assert own_nested_history.status_code == 200
+    assert [item["id"] for item in own_nested_history.json()] == [
+        claim_assessment.json()["id"]
+    ]
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
+
     rejected_create = client.post(
         f"/v1/claims/{claim_id}/assessments",
         json={"classification": "fact", "rationale": "Foreign parent must reject writes."},

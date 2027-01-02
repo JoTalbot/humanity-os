@@ -334,3 +334,213 @@ def test_service_principal_cannot_approve_or_reject_memory_proposals(tmp_path):
     assert after == before
     assert memory.get_proposal(approved_candidate["id"], principal_id=None)["status"] == "pending_review"
     assert memory.get_proposal(rejected_candidate["id"], principal_id=None)["status"] == "pending_review"
+
+
+def test_direct_capability_revocation_requires_active_human_owner_or_admin(tmp_path):
+    database = _database_with_service_owner(tmp_path)
+    authorizer = WorkspaceAuthorizer(database)
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            """SELECT id, workspace_id, principal_id, capability,
+                      granted_by_principal_id, revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+
+    # A service identity with a forged Owner-shaped membership cannot revoke
+    # a human reviewer's grant through the lower-level authorizer helper.
+    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+        authorizer.revoke_capability(grant_id, "principal:service-agent")
+
+    # A human reviewer is not an administrator and cannot revoke peer grants.
+    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+        authorizer.revoke_capability(grant_id, "principal:human-reviewer")
+
+    with sqlite3.connect(database) as connection:
+        after_denials = connection.execute(
+            """SELECT id, workspace_id, principal_id, capability,
+                      granted_by_principal_id, revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+    assert after_denials == before
+    assert authorizer.require_capability(
+        "principal:human-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
+    ).role == "reviewer"
+
+    # Positive control: the active human owner can revoke the exact grant.
+    authorizer.revoke_capability(grant_id, OWNER_PRINCIPAL_ID)
+    with sqlite3.connect(database) as connection:
+        revoked = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+    assert revoked[0] is not None
+    assert revoked[1] == OWNER_PRINCIPAL_ID
+    with pytest.raises(WorkspaceAccessDenied, match="does not have capability"):
+        authorizer.require_capability(
+            "principal:human-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
+        )
+
+def test_direct_capability_revocation_accepts_active_human_admin_and_rejects_inactive_admins(
+    tmp_path,
+):
+    database = _database_with_service_owner(tmp_path)
+    authorizer = WorkspaceAuthorizer(database)
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, ?, '2026-12-31T00:00:00+00:00')""",
+            [
+                ("principal:active-admin", "Active Admin", "active"),
+                ("principal:suspended-principal-admin", "Suspended Principal", "suspended"),
+                ("principal:suspended-membership-admin", "Suspended Membership", "active"),
+            ],
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', ?, '2026-12-31T00:00:00+00:00')""",
+            [
+                (
+                    "membership:active-admin",
+                    OWNER_WORKSPACE_ID,
+                    "principal:active-admin",
+                    "active",
+                ),
+                (
+                    "membership:suspended-principal-admin",
+                    OWNER_WORKSPACE_ID,
+                    "principal:suspended-principal-admin",
+                    "active",
+                ),
+                (
+                    "membership:suspended-membership-admin",
+                    OWNER_WORKSPACE_ID,
+                    "principal:suspended-membership-admin",
+                    "suspended",
+                ),
+            ],
+        )
+        before = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+
+    for principal_id in (
+        "principal:suspended-principal-admin",
+        "principal:suspended-membership-admin",
+    ):
+        with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+            authorizer.revoke_capability(grant_id, principal_id)
+
+    with sqlite3.connect(database) as connection:
+        after_denials = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+    assert after_denials == before
+
+    # Admin is an explicitly supported human administrator, not only Owner.
+    authorizer.revoke_capability(grant_id, "principal:active-admin")
+    with sqlite3.connect(database) as connection:
+        revoked = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+    assert revoked[0] is not None
+    assert revoked[1] == "principal:active-admin"
+
+def test_direct_reviewer_capability_grant_and_revoke_are_audited_with_human_actor(
+    tmp_path,
+):
+    database = _database_with_service_owner(tmp_path)
+    authorizer = WorkspaceAuthorizer(database)
+
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+    authorizer.revoke_capability(grant_id, OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        events = connection.execute(
+            """SELECT event_type, subject, workspace_id
+               FROM auth_audit_events
+               ORDER BY id"""
+        ).fetchall()
+        authorship = connection.execute(
+            """SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'auth_audit_events'
+               ORDER BY resource_id"""
+        ).fetchall()
+
+    assert events == [
+        ("reviewer_capability_granted", OWNER_WORKSPACE_ID, OWNER_WORKSPACE_ID),
+        ("reviewer_capability_revoked", OWNER_WORKSPACE_ID, OWNER_WORKSPACE_ID),
+    ]
+    assert len(authorship) == 2
+    assert [row[2:] for row in authorship] == [
+        (OWNER_WORKSPACE_ID, "human", OWNER_PRINCIPAL_ID),
+        (OWNER_WORKSPACE_ID, "human", OWNER_PRINCIPAL_ID),
+    ]
+
+def test_direct_capability_helpers_fail_closed_without_authorship_audit_schema(tmp_path):
+    database = _database_with_service_owner(tmp_path)
+    authorizer = WorkspaceAuthorizer(database)
+    existing_grant = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before_events = connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0]
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(WorkspaceAccessDenied, match="Resource authorship audit schema"):
+        authorizer.grant_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            "principal:human-reviewer",
+            "conflicts:resolve",
+            OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(WorkspaceAccessDenied, match="Resource authorship audit schema"):
+        authorizer.revoke_capability(existing_grant, OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM workspace_capability_grants"
+        ).fetchone()[0] == 1
+        revoked_at = connection.execute(
+            "SELECT revoked_at FROM workspace_capability_grants WHERE id = ?",
+            (existing_grant,),
+        ).fetchone()[0]
+        assert revoked_at is None
+        assert connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0] == before_events
