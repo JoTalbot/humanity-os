@@ -238,11 +238,11 @@ def _verify_workspace_index(
         None,
     )
     actual_columns = [
-        (row["name"], bool(row["desc"]))
+        (row["name"], bool(row["desc"]), row["coll"])
         for row in connection.execute(f'PRAGMA index_xinfo("{index_name}")')
         if row["key"]
     ]
-    expected = [(column, False) for column in expected_columns]
+    expected = [(column, False, "BINARY") for column in expected_columns]
     if (
         index_row is None
         or index_row["tbl_name"] != table_name
