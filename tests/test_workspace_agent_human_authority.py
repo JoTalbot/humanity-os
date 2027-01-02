@@ -506,3 +506,41 @@ def test_direct_reviewer_capability_grant_and_revoke_are_audited_with_human_acto
         (OWNER_WORKSPACE_ID, "human", OWNER_PRINCIPAL_ID),
     ]
 
+def test_direct_capability_helpers_fail_closed_without_authorship_audit_schema(tmp_path):
+    database = _database_with_service_owner(tmp_path)
+    authorizer = WorkspaceAuthorizer(database)
+    existing_grant = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:human-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before_events = connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0]
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(WorkspaceAccessDenied, match="Resource authorship audit schema"):
+        authorizer.grant_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            "principal:human-reviewer",
+            "conflicts:resolve",
+            OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(WorkspaceAccessDenied, match="Resource authorship audit schema"):
+        authorizer.revoke_capability(existing_grant, OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM workspace_capability_grants"
+        ).fetchone()[0] == 1
+        revoked_at = connection.execute(
+            "SELECT revoked_at FROM workspace_capability_grants WHERE id = ?",
+            (existing_grant,),
+        ).fetchone()[0]
+        assert revoked_at is None
+        assert connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0] == before_events
