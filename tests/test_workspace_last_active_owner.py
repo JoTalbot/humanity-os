@@ -627,3 +627,99 @@ def test_concurrent_http_owners_cannot_demote_each_other_and_remove_last_owner(
     assert active_human_owners == 1
     assert audit_updates == 1
 
+
+
+
+def test_last_active_human_owner_kind_cannot_change_to_service(tmp_path):
+    database = tmp_path / "last-human-owner-kind.sqlite3"
+    create_app(str(database))
+    with (
+        pytest.raises(sqlite3.IntegrityError, match="workspace must retain an active owner"),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE principals SET kind = 'service' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+    with sqlite3.connect(database) as connection:
+        kind = connection.execute(
+            "SELECT kind FROM principals WHERE id = ?", (OWNER_PRINCIPAL_ID,)
+        ).fetchone()[0]
+    assert kind == "human"
+
+
+def test_human_owner_kind_can_change_when_another_active_human_owner_exists(tmp_path):
+    database = tmp_path / "alternate-human-owner-kind.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET kind = 'service' WHERE id = ?", (OWNER_PRINCIPAL_ID,)
+        )
+        remaining = connection.execute(
+            """SELECT principal.id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ? AND membership.role = 'owner'
+                 AND membership.status = 'active' AND principal.status = 'active'
+                 AND principal.kind = 'human'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+    assert [row[0] for row in remaining] == ["principal:second-human-owner"]
+
+
+def test_last_active_human_owner_membership_cannot_be_reassigned_to_service(tmp_path):
+    database = tmp_path / "last-human-owner-membership-identity.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES ('principal:service-owner', 'service', 'Service owner',
+                         'active', '2027-01-02T00:00:00+00:00')"""
+        )
+    with (
+        pytest.raises(sqlite3.IntegrityError, match="workspace must retain an active owner"),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+            "UPDATE workspace_memberships SET principal_id = ? WHERE id = ?",
+            ("principal:service-owner", "membership:local-owner"),
+        )
+    with sqlite3.connect(database) as connection:
+        principal_id = connection.execute(
+            "SELECT principal_id FROM workspace_memberships WHERE id = ?",
+            ("membership:local-owner",),
+        ).fetchone()[0]
+    assert principal_id == OWNER_PRINCIPAL_ID
+
+
+def test_human_owner_membership_can_transfer_when_another_active_human_owner_exists(
+    tmp_path,
+):
+    database = tmp_path / "transfer-human-owner-membership-identity.sqlite3"
+    create_app(str(database))
+    _add_owner(database, "principal:second-human-owner", "membership:second-human-owner")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES ('principal:third-human-owner', 'human', 'Third owner',
+                         'active', '2027-01-02T00:00:00+00:00')"""
+        )
+        connection.execute(
+            "UPDATE workspace_memberships SET principal_id = ? WHERE id = ?",
+            ("principal:third-human-owner", "membership:local-owner"),
+        )
+        remaining = connection.execute(
+            """SELECT principal.id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ? AND membership.role = 'owner'
+                 AND membership.status = 'active' AND principal.kind = 'human'
+                 AND principal.status = 'active'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+    assert {row[0] for row in remaining} == {
+        "principal:second-human-owner", "principal:third-human-owner"
+    }
