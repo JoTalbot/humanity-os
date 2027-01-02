@@ -198,8 +198,8 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
         assert "idx_memory_items_workspace_status_updated" not in created_indexes
 
         connection.execute(f'DROP INDEX "{malformed_index}"')
-        assert run_schema_migrations(connection) == 10
-        assert run_schema_migrations(connection) == 10
+        assert run_schema_migrations(connection) == 11
+        assert run_schema_migrations(connection) == 11
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 7"
         ).fetchone()[0] == "workspace_query_indexes"

@@ -23,6 +23,10 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
             OWNER_PRINCIPAL_ID,
         ),
         (
+            "UPDATE principals SET status = 'revoked' WHERE id = ?",
+            OWNER_PRINCIPAL_ID,
+        ),
+        (
             (
                 "UPDATE workspace_memberships SET workspace_id = ? "
                 "WHERE id = 'membership:local-owner'"
@@ -32,7 +36,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
     ),
 )
 
-def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
+def test_schema_upgrade_owner_triggers_preserve_active_human_owner(
     tmp_path, statement, parameter
 ):
     database = tmp_path / "owner-trigger-principal-status.sqlite3"
@@ -103,7 +107,7 @@ def test_schema_upgrade_owner_triggers_ignore_suspended_owner_principals(
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 10
+        assert schema_module.run_schema_migrations(connection) == 11
         migration = connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 8"
         ).fetchone()
@@ -282,3 +286,44 @@ def test_active_human_owner_guard_migration_rolls_back_and_retries_atomically(
         }.issubset(triggers)
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_active_human_owner_can_be_revoked_when_another_active_owner_remains(tmp_path):
+    database = tmp_path / "owner-revocation-with-alternate-owner.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(
+                   id, kind, display_name, status, created_at
+               ) VALUES (
+                   'principal:alternate-owner', 'human', 'Alternate owner',
+                   'active', '2027-01-02T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:alternate-owner', ?, 'principal:alternate-owner',
+                   'owner', 'active', '2027-01-02T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        connection.execute(
+            "UPDATE principals SET status = 'revoked' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        remaining = connection.execute(
+            """SELECT membership.principal_id
+               FROM workspace_memberships AS membership
+               JOIN principals AS principal ON principal.id = membership.principal_id
+               WHERE membership.workspace_id = ?
+                 AND membership.role = 'owner'
+                 AND membership.status = 'active'
+                 AND principal.status = 'active'
+                 AND principal.kind = 'human'""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+        assert remaining == [("principal:alternate-owner",)]

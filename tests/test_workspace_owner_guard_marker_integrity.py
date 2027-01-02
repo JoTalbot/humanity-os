@@ -16,7 +16,7 @@ def test_applied_owner_guard_marker_accepts_intact_triggers(tmp_path):
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 10
+        assert schema_module.run_schema_migrations(connection) == 11
         active_owners = connection.execute(
             """SELECT COUNT(*)
                FROM workspace_memberships
@@ -215,6 +215,36 @@ def test_applied_new_owner_guard_markers_reject_missing_self_exclusion(
     with sqlite3.connect(database) as connection, pytest.raises(
         RuntimeError,
         match=f"Schema migration {version} postcondition failed: invalid trigger {trigger_name}",
+    ):
+        connection.row_factory = sqlite3.Row
+        schema_module.run_schema_migrations(connection)
+
+
+
+def test_applied_revocation_guard_marker_rejects_suspended_only_trigger(tmp_path):
+    database = tmp_path / "weakened-owner-revocation-guard.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        trigger_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
+            "AND name = 'principals_keep_active_workspace_owner'"
+        ).fetchone()[0]
+        weakened_sql, replacements = re.subn(
+            r"new\.status\s*!=\s*'active'",
+            "new.status = 'suspended'",
+            trigger_sql,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        assert replacements == 1
+        connection.execute("DROP TRIGGER principals_keep_active_workspace_owner")
+        connection.execute(weakened_sql)
+
+    with sqlite3.connect(database) as connection, pytest.raises(
+        RuntimeError,
+        match="Schema migration 11 postcondition failed: invalid trigger "
+              "principals_keep_active_workspace_owner",
     ):
         connection.row_factory = sqlite3.Row
         schema_module.run_schema_migrations(connection)

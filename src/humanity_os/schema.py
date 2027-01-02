@@ -799,6 +799,38 @@ def _migration_010_active_human_owner_membership_identity_guard(
     )
 
 
+def _migration_011_active_human_owner_revocation_guard(
+    connection: sqlite3.Connection,
+) -> None:
+    """Keep the final active human owner from being suspended or revoked."""
+    connection.execute("DROP TRIGGER IF EXISTS principals_keep_active_workspace_owner")
+    connection.execute(
+        """CREATE TRIGGER principals_keep_active_workspace_owner
+           BEFORE UPDATE OF status ON principals
+           WHEN OLD.kind = 'human' AND OLD.status = 'active'
+             AND NEW.status != 'active'
+             AND EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS target
+               WHERE target.principal_id = OLD.id
+                 AND target.role = 'owner'
+                 AND target.status = 'active'
+                 AND NOT EXISTS (
+                   SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = target.workspace_id
+                     AND membership.role = 'owner'
+                     AND membership.status = 'active'
+                     AND principal.status = 'active'
+                     AND principal.kind = 'human'
+                     AND membership.principal_id != OLD.id
+                 )
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -810,6 +842,7 @@ _MIGRATIONS = (
     (8, "active_human_owner_guard", _migration_008_active_human_owner_guard),
     (9, "active_human_owner_kind_guard", _migration_009_active_human_owner_kind_guard),
     (10, "active_human_owner_membership_identity_guard", _migration_010_active_human_owner_membership_identity_guard),
+    (11, "active_human_owner_revocation_guard", _migration_011_active_human_owner_revocation_guard),
 )
 
 
@@ -917,7 +950,6 @@ def _validate_trigger_postcondition(
             "before update of status on principals",
             "old.kind = 'human'",
             "old.status = 'active'",
-            "new.status = 'suspended'",
             "from workspace_memberships as target",
             "target.principal_id = old.id",
             "target.role = 'owner'",
@@ -932,6 +964,14 @@ def _validate_trigger_postcondition(
             "principal.kind = 'human'",
             "raise(abort",
         )
+        status_guard_valid = (
+            "new.status = 'suspended'" in sql or "new.status != 'active'" in sql
+        ) if migration_version == 8 else "new.status != 'active'" in sql
+        if not status_guard_valid:
+            raise RuntimeError(
+                f"Schema migration {migration_version} postcondition failed: "
+                f"invalid trigger {trigger_name}"
+            )
     else:
         return
     if not sql or any(fragment not in sql for fragment in required):
@@ -1097,6 +1137,19 @@ def _validate_applied_migration_postconditions(
                 f"missing trigger {trigger_name}"
             )
         _validate_trigger_postcondition(connection, 10, trigger_name)
+
+    if applied_migrations.get(11) == "active_human_owner_revocation_guard":
+        trigger_name = "principals_keep_active_workspace_owner"
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone()
+        if exists is None:
+            raise RuntimeError(
+                "Schema migration 11 postcondition failed: "
+                f"missing trigger {trigger_name}"
+            )
+        _validate_trigger_postcondition(connection, 11, trigger_name)
 
     if applied_migrations.get(8) == "active_human_owner_guard":
         owner_guard_triggers = (
