@@ -273,10 +273,11 @@ class KnowledgeStore:
                 "CREATE INDEX IF NOT EXISTS idx_document_chunks_document "
                 "ON document_chunks(document_id, ordinal)"
             )
-            # Keep the shared identity/workspace migration ledger current even when
-            # KnowledgeStore is initialized before AuthStore. Migration 3 may defer
-            # until the remaining domain tables exist; AuthStore/startup will replay it.
-            run_schema_migrations(connection)
+        # Commit the domain-store schema before starting the migration runner's
+        # explicit BEGIN IMMEDIATE transactions. This also makes the migration ledger
+        # durable when KnowledgeStore is the first store initialized for a database.
+        with self._connect() as migration_connection:
+            run_schema_migrations(migration_connection)
 
 
 
@@ -813,10 +814,7 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+                if principal_id != OWNER_PRINCIPAL_ID:
                     clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
@@ -844,10 +842,7 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+                if principal_id != OWNER_PRINCIPAL_ID:
                     clauses.append("visibility != 'private'")
             if query:
                 escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
@@ -895,10 +890,7 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+                if principal_id != OWNER_PRINCIPAL_ID:
                     clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload, workspace_id FROM knowledge WHERE " + " AND ".join(clauses), params
@@ -1040,10 +1032,7 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+                if principal_id != OWNER_PRINCIPAL_ID:
                     clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT visibility FROM knowledge WHERE " + " AND ".join(clauses),
@@ -2093,10 +2082,7 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
+                if principal_id != OWNER_PRINCIPAL_ID:
                     clauses.append("visibility != 'private'")
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
