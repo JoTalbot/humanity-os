@@ -382,7 +382,10 @@ def test_owner_guard_migration_rolls_back_ledger_after_post_write_validation_fai
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        connection.execute("DELETE FROM schema_migrations WHERE version = 8")
+        connection.executemany(
+            "DELETE FROM schema_migrations WHERE version = ?",
+            ((8,), (9,), (10,), (11,)),
+        )
         for trigger_name in owner_guard_triggers:
             connection.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
         domain_before = _domain_table_snapshot(connection)
