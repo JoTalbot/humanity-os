@@ -497,7 +497,12 @@ def test_restore_rejects_case_variant_corrupt_migration_ledger_before_safety_bac
         # SQLite identifiers are case-insensitive, but sqlite_master's name
         # comparison is case-sensitive unless NOCASE is requested explicitly.
         connection.execute(
-            "ALTER TABLE schema_migrations RENAME TO SCHEMA_MIGRATIONS"
+            "CREATE TABLE ledger_case_variant AS "
+            "SELECT version, name, applied_at FROM schema_migrations"
+        )
+        connection.execute("DROP TABLE schema_migrations")
+        connection.execute(
+            "ALTER TABLE ledger_case_variant RENAME TO SCHEMA_MIGRATIONS"
         )
         connection.execute(
             "UPDATE SCHEMA_MIGRATIONS SET applied_at = ? WHERE version = 1",
