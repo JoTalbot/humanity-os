@@ -40,8 +40,6 @@ def test_workspace_query_index_preflight_creates_no_partial_indexes_on_bad_catal
         ):
             _migration_007_workspace_query_indexes(connection)
 
-        # The first valid table must not receive its index before the later
-        # malformed table is discovered during the all-table preflight.
         created_indexes = {
             row["name"]
             for row in connection.execute(
@@ -138,8 +136,6 @@ def test_workspace_query_index_preflight_defers_until_every_store_exists_then_re
         }
         assert not target_indexes.intersection(created_indexes)
 
-        # A later retry after the missing store is initialized must create
-        # the complete index set rather than leaving a partial schema.
         connection.execute(table_definitions[missing_table])
         assert _migration_007_workspace_query_indexes(connection) is True
         created_indexes = {
@@ -176,9 +172,6 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
             "idx_memory_events_workspace_time",
         ):
             connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
-        # Malform the third index so the migration creates the first two
-        # valid indexes before discovering the existing same-name mismatch.
-        # CREATE INDEX IF NOT EXISTS would otherwise silently accept it.
         connection.execute(
             f'CREATE INDEX "{malformed_index}" '
             "ON memory_events(occurred_at DESC, workspace_id, id DESC)"
@@ -191,8 +184,6 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
         ):
             run_schema_migrations(connection)
 
-        # The migration transaction must roll back the two valid indexes it
-        # created before encountering the pre-existing malformed final index.
         assert connection.execute(
             "SELECT 1 FROM schema_migrations WHERE version = 7"
         ).fetchone() is None
@@ -206,8 +197,6 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
         assert "idx_memory_proposals_workspace_status_created" not in created_indexes
         assert "idx_memory_items_workspace_status_updated" not in created_indexes
 
-        # Once the malformed object is removed, retry must install the complete
-        # expected index set and record the migration exactly once.
         connection.execute(f'DROP INDEX "{malformed_index}"')
         assert run_schema_migrations(connection) == 10
         assert run_schema_migrations(connection) == 10
@@ -228,7 +217,6 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
         )
 
 
-
 def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_reopen(
     tmp_path,
 ):
@@ -237,7 +225,6 @@ def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_re
 
     database = tmp_path / "workspace-index-mid-ddl-restart.sqlite3"
     create_app(str(database))
-
     index_names = (
         "idx_memory_proposals_workspace_status_created",
         "idx_memory_items_workspace_status_updated",
@@ -267,8 +254,6 @@ def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_re
             connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
         domain_before = domain_snapshot(connection)
 
-    # Fail after the first index has been created, while migration 7's
-    # BEGIN IMMEDIATE transaction is still active.
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
         attempted_indexes = []
@@ -291,8 +276,6 @@ def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_re
 
         assert attempted_indexes == list(index_names[:2])
 
-    # A fresh connection models process restart: neither partial DDL nor the
-    # migration marker may survive the failed transaction.
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
         assert connection.execute(
@@ -344,9 +327,9 @@ def test_workspace_query_index_migration_rolls_back_when_ledger_write_fails(tmp_
         connection.execute("DELETE FROM schema_migrations WHERE version = 7")
         for index_name in index_names:
             connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
+        # End setup's implicit transaction so the migration can own BEGIN IMMEDIATE.
+        connection.commit()
 
-        # Let every index be created, then fail at the final ledger write.
-        # This exercises the other side of the migration's atomicity boundary.
         def deny_migration_ledger_insert(
             action, object_name, table_name, database_name, source
         ):
@@ -361,7 +344,6 @@ def test_workspace_query_index_migration_rolls_back_when_ledger_write_fails(tmp_
         finally:
             connection.set_authorizer(None)
 
-    # Verify rollback from a new connection, then retry as a restarted process.
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
         assert connection.execute(
