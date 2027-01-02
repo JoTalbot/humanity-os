@@ -82,7 +82,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
     with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM schema_migrations"
-        ).fetchone()[0] == 8
+        ).fetchone()[0] == 9
 
 
 def test_migration_preserves_owner_credential_and_revokes_unbound_legacy_sessions(tmp_path):
@@ -411,7 +411,7 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         for snapshot in snapshots
     )
     # Migration 7 adds workspace-leading memory query indexes.
-    assert versions == 11
+    assert versions == 12
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
