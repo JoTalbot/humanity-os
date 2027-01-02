@@ -1,0 +1,87 @@
+"""Fail-closed validation for the applied last-active-owner guard migration."""
+
+import sqlite3
+
+import pytest
+
+from humanity_os.app import create_app
+from humanity_os.schema import run_schema_migrations
+
+
+_OWNER_GUARD_TRIGGERS = (
+    (
+        "workspace_memberships_keep_owner_on_delete",
+        "BEFORE DELETE ON workspace_memberships",
+    ),
+    (
+        "workspace_memberships_keep_owner_on_update",
+        "BEFORE UPDATE OF role, status, workspace_id ON workspace_memberships",
+    ),
+    (
+        "principals_keep_active_workspace_owner",
+        "BEFORE UPDATE OF status ON principals",
+    ),
+)
+
+
+@pytest.mark.parametrize(("trigger_name", "_trigger_event"), _OWNER_GUARD_TRIGGERS)
+def test_applied_owner_guard_marker_rejects_missing_trigger(
+    tmp_path, trigger_name, _trigger_event
+):
+    database = tmp_path / f"missing-{trigger_name}.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 8"
+        ).fetchone()[0] == "active_human_owner_guard"
+        connection.execute(f'DROP TRIGGER "{trigger_name}"')
+
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(
+            RuntimeError,
+            match=f"Schema migration 8 postcondition failed: missing trigger {trigger_name}",
+        ):
+            run_schema_migrations(connection)
+
+
+@pytest.mark.parametrize(
+    ("trigger_name", "trigger_event"),
+    (
+        (
+            "workspace_memberships_keep_owner_on_delete",
+            "BEFORE DELETE ON workspace_memberships",
+        ),
+        (
+            "workspace_memberships_keep_owner_on_update",
+            "BEFORE UPDATE OF role, status, workspace_id ON workspace_memberships",
+        ),
+        (
+            "principals_keep_active_workspace_owner",
+            "BEFORE UPDATE OF status ON principals",
+        ),
+    ),
+)
+def test_applied_owner_guard_marker_rejects_weakened_trigger(
+    tmp_path, trigger_name, trigger_event
+):
+    database = tmp_path / f"weakened-{trigger_name}.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 8"
+        ).fetchone()[0] == "active_human_owner_guard"
+        connection.execute(f'DROP TRIGGER "{trigger_name}"')
+        connection.execute(
+            f"""CREATE TRIGGER "{trigger_name}"
+                {trigger_event}
+                BEGIN SELECT 1; END"""
+        )
+
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(
+            RuntimeError,
+            match=f"Schema migration 8 postcondition failed: invalid trigger {trigger_name}",
+        ):
+            run_schema_migrations(connection)
