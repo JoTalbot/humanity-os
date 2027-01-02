@@ -909,15 +909,29 @@ def _validate_applied_migration_postconditions(
         expected_indexes = {
             "idx_memory_proposals_workspace_status_created": (
                 "memory_proposals",
-                ("workspace_id", "status", "created_at", "id"),
+                (
+                    ("workspace_id", False),
+                    ("status", False),
+                    ("created_at", True),
+                    ("id", True),
+                ),
             ),
             "idx_memory_items_workspace_status_updated": (
                 "memory_items",
-                ("workspace_id", "status", "updated_at", "id"),
+                (
+                    ("workspace_id", False),
+                    ("status", False),
+                    ("updated_at", True),
+                    ("id", True),
+                ),
             ),
             "idx_memory_events_workspace_time": (
                 "memory_events",
-                ("workspace_id", "occurred_at", "id"),
+                (
+                    ("workspace_id", False),
+                    ("occurred_at", True),
+                    ("id", True),
+                ),
             ),
         }
         for index_name, (expected_table, expected_columns) in expected_indexes.items():
@@ -931,12 +945,25 @@ def _validate_applied_migration_postconditions(
                     f"missing index {index_name}"
                 )
             actual_columns = tuple(
-                row["name"]
-                for row in connection.execute(f'PRAGMA index_info("{index_name}")')
+                (row["name"], bool(row["desc"]))
+                for row in connection.execute(f'PRAGMA index_xinfo("{index_name}")')
+                if row["key"]
+            )
+            index_list_entry = next(
+                (
+                    row
+                    for row in connection.execute(
+                        f'PRAGMA index_list("{expected_table}")'
+                    )
+                    if row["name"] == index_name
+                ),
+                None,
             )
             if (
                 index["tbl_name"] != expected_table
                 or actual_columns != expected_columns
+                or index_list_entry is None
+                or bool(index_list_entry["partial"])
             ):
                 raise RuntimeError(
                     "Schema migration 7 postcondition failed: "
