@@ -217,6 +217,46 @@ def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None
         )
 
 
+def _verify_workspace_index(
+    connection: sqlite3.Connection,
+    *,
+    index_name: str,
+    table_name: str,
+    expected_columns: tuple[str, ...],
+) -> None:
+    """Reject a same-named workspace index with a different SQLite definition."""
+    index_row = connection.execute(
+        "SELECT tbl_name FROM sqlite_master WHERE type = 'index' AND name = ?",
+        (index_name,),
+    ).fetchone()
+    index_list_row = next(
+        (
+            row
+            for row in connection.execute(f'PRAGMA index_list("{table_name}")')
+            if row["name"] == index_name
+        ),
+        None,
+    )
+    actual_columns = [
+        (row["name"], bool(row["desc"]), row["coll"])
+        for row in connection.execute(f'PRAGMA index_xinfo("{index_name}")')
+        if row["key"]
+    ]
+    expected = [(column, False, "BINARY") for column in expected_columns]
+    if (
+        index_row is None
+        or index_row["tbl_name"] != table_name
+        or index_list_row is None
+        or index_list_row["unique"]
+        or index_list_row["partial"]
+        or actual_columns != expected
+    ):
+        raise RuntimeError(
+            f"Cannot verify workspace index {index_name}: "
+            "existing index definition does not match the migration"
+        )
+
+
 def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) -> bool | None:
     """Backfill every existing domain row into the owner's private workspace."""
     tables = _WORKSPACE_OWNERSHIP_TABLES
@@ -245,9 +285,16 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
                 f'''ALTER TABLE "{table}" ADD COLUMN workspace_id TEXT NOT NULL
                     DEFAULT 'workspace:local-owner' '''
             )
+        index_name = f"idx_{table}_workspace_id"
         connection.execute(
-            f'CREATE INDEX IF NOT EXISTS "idx_{table}_workspace_id" '
+            f'CREATE INDEX IF NOT EXISTS "{index_name}" '
             f'ON "{table}"(workspace_id)'
+        )
+        _verify_workspace_index(
+            connection,
+            index_name=index_name,
+            table_name=table,
+            expected_columns=("workspace_id",),
         )
         migrated_tables.add(table)
 
@@ -255,6 +302,12 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_document_chunks_workspace_document "
             "ON document_chunks(workspace_id, document_id, ordinal)"
+        )
+        _verify_workspace_index(
+            connection,
+            index_name="idx_document_chunks_workspace_document",
+            table_name="document_chunks",
+            expected_columns=("workspace_id", "document_id", "ordinal"),
         )
 
     for table in sorted(migrated_tables):
@@ -881,9 +934,18 @@ def _validate_trigger_postcondition(
             "before update of id on workspaces", "new.id", "old.id", "raise(abort",
         )
     elif trigger_name.startswith("resource_authorship_actor_valid_"):
+        operation = (
+            "update of actor_kind, actor_id"
+            if trigger_name.endswith("_update")
+            else "insert"
+        )
         required = (
-            "before ", "new.actor_kind", "new.actor_id", "principals",
-            "service_identities", "raise(abort",
+            f"before {operation} on resource_authorship",
+            "new.actor_kind = 'human'",
+            "not exists ( select 1 from principals where id = new.actor_id )",
+            "new.actor_kind = 'service'",
+            "not exists ( select 1 from service_identities where id = new.actor_id )",
+            "raise(abort",
         )
     elif trigger_name == "resource_authorship_identity_immutable":
         required = (

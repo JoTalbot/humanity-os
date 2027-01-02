@@ -717,15 +717,17 @@ class KnowledgeStore:
 
     @staticmethod
     def encode_cursor(
-        record: KnowledgeRecord, *, workspace_id: str, principal_id: str | None
+        record: KnowledgeRecord, *, workspace_id: str, principal_id: str | None,
+        query: str | None = None,
     ) -> str:
         payload = json.dumps(
             {
-                "v": 2,
+                "v": 3,
                 "created_at": record.created_at.isoformat(),
                 "record_id": record.id,
                 "workspace_id": workspace_id,
                 "principal_id": principal_id,
+                "query": query,
             },
             sort_keys=True,
             separators=(",", ":"),
@@ -734,7 +736,8 @@ class KnowledgeStore:
 
     @staticmethod
     def decode_cursor(
-        cursor: str, *, workspace_id: str, principal_id: str | None
+        cursor: str, *, workspace_id: str, principal_id: str | None,
+        query: str | None = None,
     ) -> tuple[str, str]:
         try:
             if not cursor or len(cursor) > 1024:
@@ -745,9 +748,10 @@ class KnowledgeStore:
             )
             if (
                 not isinstance(payload, dict)
-                or payload.get("v") != 2
+                or payload.get("v") != 3
                 or payload.get("workspace_id") != workspace_id
                 or payload.get("principal_id") != principal_id
+                or payload.get("query") != query
                 or not isinstance(payload.get("created_at"), str)
                 or not payload["created_at"]
                 or not isinstance(payload.get("record_id"), str)
@@ -859,7 +863,8 @@ class KnowledgeStore:
                 params.append(f"%{escaped}%")
             if cursor:
                 created_at, record_id = self.decode_cursor(
-                    cursor, workspace_id=workspace_id, principal_id=principal_id
+                    cursor, workspace_id=workspace_id, principal_id=principal_id,
+                    query=query,
                 )
                 clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
                 params.extend((created_at, created_at, record_id))
