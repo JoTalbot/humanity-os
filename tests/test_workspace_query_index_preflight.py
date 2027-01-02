@@ -226,3 +226,104 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
                 )
             }
         )
+
+
+
+def test_workspace_query_index_migration_rolls_back_mid_ddl_and_retries_after_reopen(
+    tmp_path,
+):
+    import sqlite3
+
+    from humanity_os.app import create_app
+    from humanity_os.schema import _MIGRATIONS, run_schema_migrations
+
+    database = tmp_path / "workspace-index-mid-ddl-restart.sqlite3"
+    create_app(str(database))
+
+    index_names = (
+        "idx_memory_proposals_workspace_status_created",
+        "idx_memory_items_workspace_status_updated",
+        "idx_memory_events_workspace_time",
+    )
+
+    def domain_snapshot(connection):
+        tables = connection.execute(
+            """SELECT name FROM sqlite_master
+               WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                 AND name != 'schema_migrations'
+               ORDER BY name"""
+        ).fetchall()
+        snapshot = {}
+        for (table_name,) in tables:
+            quoted_name = '"' + table_name.replace('"', '""') + '"'
+            rows = connection.execute(f"SELECT * FROM {quoted_name}").fetchall()
+            snapshot[table_name] = tuple(
+                sorted((tuple(row) for row in rows), key=repr)
+            )
+        return snapshot
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("DELETE FROM schema_migrations WHERE version = 7")
+        for index_name in index_names:
+            connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
+        domain_before = domain_snapshot(connection)
+
+    # Fail after the first index has been created, while migration 7's
+    # BEGIN IMMEDIATE transaction is still active.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        attempted_indexes = []
+
+        def deny_second_index(
+            action, object_name, table_name, database_name, source
+        ):
+            if action == sqlite3.SQLITE_CREATE_INDEX:
+                attempted_indexes.append(object_name)
+                if len(attempted_indexes) == 2:
+                    return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        connection.set_authorizer(deny_second_index)
+        try:
+            with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+                run_schema_migrations(connection)
+        finally:
+            connection.set_authorizer(None)
+
+        assert attempted_indexes == list(index_names[:2])
+
+    # A fresh connection models process restart: neither partial DDL nor the
+    # migration marker may survive the failed transaction.
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 7"
+        ).fetchone() is None
+        created_indexes = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            )
+        }
+        assert not set(index_names).intersection(created_indexes)
+        assert domain_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+        latest_version = _MIGRATIONS[-1][0]
+        assert run_schema_migrations(connection) == latest_version
+        assert run_schema_migrations(connection) == latest_version
+        created_indexes = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            )
+        }
+        assert set(index_names).issubset(created_indexes)
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 7"
+        ).fetchone()[0] == "workspace_query_indexes"
+        assert domain_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
