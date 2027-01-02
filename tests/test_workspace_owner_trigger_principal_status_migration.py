@@ -470,14 +470,18 @@ def test_owner_revocation_guard_migration_rolls_back_and_retries_atomically(
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
-@pytest.mark.parametrize("revoked_status", ("suspended", "revoked"))
+@pytest.mark.parametrize(
+    "transition",
+    ("principal_suspension", "membership_revocation"),
+    ids=("principal-suspension", "membership-revocation"),
+)
 @pytest.mark.parametrize(
     "alternate_owner_in_second_workspace",
     (False, True),
     ids=("missing-alternate-in-one-workspace", "alternate-in-every-workspace"),
 )
 def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
-    tmp_path, alternate_owner_in_second_workspace, revoked_status
+    tmp_path, alternate_owner_in_second_workspace, transition
 ):
     database = tmp_path / "owner-revocation-multi-workspace.sqlite3"
     create_app(str(database))
@@ -529,28 +533,48 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
                    )"""
             )
 
+    if transition == "principal_suspension":
+        statement = "UPDATE principals SET status = 'suspended' WHERE id = ?"
+        parameters = (OWNER_PRINCIPAL_ID,)
+    else:
+        statement = (
+            "UPDATE workspace_memberships SET status = 'revoked' "
+            "WHERE principal_id = ? AND role = 'owner' AND status = 'active'"
+        )
+        parameters = (OWNER_PRINCIPAL_ID,)
+
     if alternate_owner_in_second_workspace:
         with sqlite3.connect(database) as connection:
-            connection.execute(
-                "UPDATE principals SET status = ? WHERE id = ?",
-                (revoked_status, OWNER_PRINCIPAL_ID),
-            )
+            connection.execute(statement, parameters)
     else:
         with pytest.raises(
             sqlite3.IntegrityError, match="workspace must retain an active owner"
         ), sqlite3.connect(database) as connection:
-            connection.execute(
-                "UPDATE principals SET status = ? WHERE id = ?",
-                (revoked_status, OWNER_PRINCIPAL_ID),
-            )
+            connection.execute(statement, parameters)
 
     with sqlite3.connect(database) as connection:
-        owner_status = connection.execute(
+        principal_status = connection.execute(
             "SELECT status FROM principals WHERE id = ?", (OWNER_PRINCIPAL_ID,)
         ).fetchone()[0]
-        assert owner_status == (
-            revoked_status if alternate_owner_in_second_workspace else "active"
+        assert principal_status == (
+            "suspended"
+            if transition == "principal_suspension" and alternate_owner_in_second_workspace
+            else "active"
         )
+        target_memberships = connection.execute(
+            """SELECT workspace_id, status FROM workspace_memberships
+               WHERE principal_id = ? AND role = 'owner' ORDER BY workspace_id""",
+            (OWNER_PRINCIPAL_ID,),
+        ).fetchall()
+        expected_status = (
+            "revoked"
+            if transition == "membership_revocation" and alternate_owner_in_second_workspace
+            else "active"
+        )
+        assert target_memberships == [
+            (OWNER_WORKSPACE_ID, expected_status),
+            ("workspace:second-owned", expected_status),
+        ]
         second_workspace_owners = connection.execute(
             """SELECT principal.id
                FROM workspace_memberships AS membership
