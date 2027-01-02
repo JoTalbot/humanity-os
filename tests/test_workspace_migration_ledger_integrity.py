@@ -4,6 +4,7 @@ import pytest
 
 import humanity_os.schema as schema_module
 from humanity_os.app import create_app
+from humanity_os.store import KnowledgeStore
 
 
 @pytest.mark.parametrize(
@@ -313,3 +314,21 @@ def test_domain_store_can_initialize_before_auth_store(tmp_path):
         assert connection.execute(
             "PRAGMA foreign_key_check"
         ).fetchall() == []
+
+
+
+def test_backup_verification_rejects_damaged_applied_migration_postcondition(tmp_path):
+    database = tmp_path / "damaged-migration-postcondition.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DROP INDEX idx_memory_proposals_workspace_status_created"
+        )
+
+    # A valid SQLite file is not a valid backup when its durable migration
+    # ledger claims an index that is absent. Reject it before restore stages it.
+    with pytest.raises(
+        RuntimeError, match="(?i)schema migration 7 postcondition failed"
+    ):
+        KnowledgeStore.verify_backup(database)
