@@ -227,7 +227,7 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         ] == legacy_ledger
 
         # Retry from the untouched legacy schema; it must complete idempotently.
-        assert run_schema_migrations(connection) == 8
+        assert run_schema_migrations(connection) == 9
 
         # Every legacy row is assigned to the local owner's private workspace.
         for table in _DOMAIN_TABLES:
@@ -274,7 +274,7 @@ def test_populated_pre_workspace_schema_backfills_owner_scope_without_data_loss(
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
         # Reapplying the complete migration runner must be idempotent.
-        assert run_schema_migrations(connection) == 8
+        assert run_schema_migrations(connection) == 9
         assert _snapshot_without_workspace_id(connection) == legacy_snapshot
 
 
