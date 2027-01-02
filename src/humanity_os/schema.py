@@ -162,17 +162,21 @@ def _migration_001_identity_workspaces(connection: sqlite3.Connection) -> None:
         (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, now),
     )
 
-    columns = {
-        row["name"] for row in connection.execute("PRAGMA table_info(auth_sessions)")
-    }
-    if "principal_id" not in columns:
-        connection.execute(
-            "ALTER TABLE auth_sessions ADD COLUMN principal_id TEXT "
-            "REFERENCES principals(id)"
-        )
-        # Pre-migration sessions were not bound to an identity. Revoke rather than
-        # guessing which principal they should authenticate as.
-        connection.execute("DELETE FROM auth_sessions")
+    auth_sessions_exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_sessions'"
+    ).fetchone()
+    if auth_sessions_exists is not None:
+        columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(auth_sessions)")
+        }
+        if "principal_id" not in columns:
+            connection.execute(
+                "ALTER TABLE auth_sessions ADD COLUMN principal_id TEXT "
+                "REFERENCES principals(id)"
+            )
+            # Pre-migration sessions were not bound to an identity. Revoke rather than
+            # guessing which principal they should authenticate as.
+            connection.execute("DELETE FROM auth_sessions")
 
     owner = connection.execute(
         """SELECT 1 FROM workspace_memberships
@@ -197,9 +201,16 @@ def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None
             UNIQUE (principal_id, credential_type)
         )"""
     )
-    legacy = connection.execute(
-        "SELECT password_hash, updated_at FROM owner_identity WHERE id = 1"
+    owner_identity_exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'owner_identity'"
     ).fetchone()
+    legacy = (
+        connection.execute(
+            "SELECT password_hash, updated_at FROM owner_identity WHERE id = 1"
+        ).fetchone()
+        if owner_identity_exists is not None
+        else None
+    )
     if legacy is not None:
         connection.execute(
             """INSERT OR IGNORE INTO principal_credentials(
