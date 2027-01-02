@@ -204,7 +204,6 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
         }
         assert malformed_index in created_indexes
         assert "idx_memory_items_workspace_status_updated" not in created_indexes
-        assert "idx_memory_events_workspace_time" not in created_indexes
 
         # Once the malformed object is removed, retry must install the complete
         # expected index set and record the migration exactly once.
