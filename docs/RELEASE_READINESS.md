@@ -159,3 +159,10 @@ Preserve fail-closed behavior: non-owner `/v1/*` requests remain denied, collabo
 - Current-main push workflow #53298519486 for exact SHA `9a4145f4c7dbe9c190ce7e5b26989931ba02b352` completed **SUCCESS**; the `quality` job and all 16 substantive steps passed, including pytest, package smoke tests, and automated WCAG 2.2 A/AA browser audit. This evidence applies only to the exact main SHA; the new branch's own exact-head CI is separate.
 - Issue #3096 remains **OPEN/P1** and blocks 0.3 release eligibility. Keep non-owner `/v1/*` fail-closed, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; manual verification is owner-deferred, and automated browser evidence is not certification.
 - Metadata-only audit: no local tests, runtime probes, CI reruns, PR reopen/merge, main or foreign-branch edits, deployment, tag, release, takeover, or access expansion.
+
+
+## CI step-count clarification — 2027-01-02 (R1228)
+
+The `.github/workflows/ci.yml` `quality.steps` list currently declares **15 named workflow steps**, from `Checkout` through `WCAG 2.2 A/AA browser audit`. GitHub Actions run details number these as steps 2–16 because the UI also counts the generated `Set up job` step as step 1. Post-action cleanup entries (for example, `Post Set up Python` and `Post Checkout`) and `Complete job` are additional runner lifecycle records, not extra quality steps declared in the workflow YAML.
+
+For exact-main run #53298519486 on `9a4145f4c7dbe9c190ce7e5b26989931ba02b352`, the recorded job sequence confirms this distinction: one `Set up job` entry, 15 declared quality steps (all SUCCESS), then post-action and completion records (also SUCCESS). Therefore earlier checkpoint wording that called these **16 substantive steps** should be read as the 16 numbered pre-cleanup entries in the Actions UI, not as 16 workflow-declared quality steps. The canonical workflow inventory above remains 15 named steps. This clarification changes no CI configuration or release gate.
