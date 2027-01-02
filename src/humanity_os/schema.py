@@ -1165,6 +1165,13 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
 def run_schema_migrations(connection: sqlite3.Connection) -> int:
     """Apply pending migrations atomically and return the current schema version."""
     connection.execute("PRAGMA foreign_keys = ON")
+    ledger_object = connection.execute(
+        "SELECT type FROM sqlite_master WHERE name = 'schema_migrations'"
+    ).fetchone()
+    if ledger_object is not None and ledger_object[0] != "table":
+        # Reject conflicting views/indexes/triggers before CREATE TABLE can
+        # leak a low-level SQLite error (notably for an index name collision).
+        raise RuntimeError("Malformed schema migration ledger")
     connection.execute(
         """CREATE TABLE IF NOT EXISTS schema_migrations (
             version INTEGER PRIMARY KEY,
