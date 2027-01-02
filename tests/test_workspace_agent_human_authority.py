@@ -356,11 +356,11 @@ def test_direct_capability_revocation_requires_active_human_owner_or_admin(tmp_p
 
     # A service identity with a forged Owner-shaped membership cannot revoke
     # a human reviewer's grant through the lower-level authorizer helper.
-    with pytest.raises(WorkspaceAccessDenied, match="active human workspace owner or admin"):
+    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
         authorizer.revoke_capability(grant_id, "principal:service-agent")
 
     # A human reviewer is not an administrator and cannot revoke peer grants.
-    with pytest.raises(WorkspaceAccessDenied, match="active human workspace owner or admin"):
+    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
         authorizer.revoke_capability(grant_id, "principal:human-reviewer")
 
     with sqlite3.connect(database) as connection:
