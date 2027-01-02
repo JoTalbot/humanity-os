@@ -49,8 +49,8 @@ def test_workspace_query_index_preflight_creates_no_partial_indexes_on_bad_catal
             )
         }
         assert "idx_memory_proposals_workspace_status_created" not in created_indexes
-        assert "idx_memory_proposals_workspace_status_created" not in created_indexes
         assert "idx_memory_items_workspace_status_updated" not in created_indexes
+        assert "idx_memory_events_workspace_time" not in created_indexes
     finally:
         connection.close()
 
@@ -90,8 +90,8 @@ def test_workspace_query_index_preflight_defers_legacy_table_without_workspace_i
             )
         }
         assert "idx_memory_proposals_workspace_status_created" not in created_indexes
-        assert "idx_memory_proposals_workspace_status_created" not in created_indexes
         assert "idx_memory_items_workspace_status_updated" not in created_indexes
+        assert "idx_memory_events_workspace_time" not in created_indexes
     finally:
         connection.close()
 
@@ -203,6 +203,7 @@ def test_workspace_query_index_migration_rejects_misdefined_existing_index_atomi
             )
         }
         assert malformed_index in created_indexes
+        assert "idx_memory_proposals_workspace_status_created" not in created_indexes
         assert "idx_memory_items_workspace_status_updated" not in created_indexes
 
         # Once the malformed object is removed, retry must install the complete
