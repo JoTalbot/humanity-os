@@ -93,8 +93,8 @@ def test_workspace_query_index_migration_rolls_back_and_retries_after_reopen(
 
         # A retry from a fresh connection must complete once and remain
         # idempotent on a second invocation.
-        assert schema_module.run_schema_migrations(connection) == 11
-        assert schema_module.run_schema_migrations(connection) == 11
+        assert schema_module.run_schema_migrations(connection) == 12
+        assert schema_module.run_schema_migrations(connection) == 12
         assert _workspace_query_indexes(connection) == set(_INDEXES)
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 7"
