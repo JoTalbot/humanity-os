@@ -106,8 +106,8 @@ def test_workspace_ownership_migration_rejects_misdefined_existing_indexes_atomi
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
         connection.execute(f'DROP INDEX "{malformed_name}"')
-        assert run_schema_migrations(connection) == 11
-        assert run_schema_migrations(connection) == 11
+        assert run_schema_migrations(connection) == 12
+        assert run_schema_migrations(connection) == 12
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 3"
         ).fetchone()[0] == "domain_workspace_ownership"
