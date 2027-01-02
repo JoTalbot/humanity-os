@@ -177,7 +177,6 @@ def test_decisions_and_conflicts_are_isolated_between_valid_workspaces(tmp_path)
     assert own_decision.json()["related_knowledge_ids"] == [records[0].id]
 
 
-
 def test_claim_graph_is_isolated_between_valid_workspaces(tmp_path):
     database = tmp_path / "claim-graph-http-tenant-isolation.sqlite3"
     app = create_app(str(database))
