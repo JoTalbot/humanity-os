@@ -15,7 +15,7 @@ def test_applied_owner_guard_marker_accepts_intact_triggers(tmp_path):
 
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 8
+        assert schema_module.run_schema_migrations(connection) == 10
         active_owners = connection.execute(
             """SELECT COUNT(*)
                FROM workspace_memberships
