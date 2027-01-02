@@ -674,6 +674,24 @@ class KnowledgeStore:
 
             ClaimAssessmentStore(str(temporary))
             ReasoningEngine(str(temporary), staged_store, graph)
+
+            # Dependent stores may recreate optional legacy tables after the
+            # backup snapshot is copied. Re-apply the idempotent ownership
+            # migration now that every domain table exists, before accepting
+            # the restored database with its durable migration marker.
+            from humanity_os.schema import _migration_003_domain_workspace_ownership
+
+            with closing(sqlite3.connect(str(temporary))) as migration_connection:
+                migration_connection.row_factory = sqlite3.Row
+                _migration_003_domain_workspace_ownership(migration_connection)
+                migration_connection.commit()
+                # Migration 3 deliberately defers when any independently-owned
+                # domain store has not initialized its tables yet. Restore only
+                # initializes the stores needed to validate the database; normal
+                # application startup can complete the migration after all stores
+                # exist. A False result is not a successful marker and must not
+                # turn an otherwise valid legacy restore into a failure.
+
             if self.verify_backup(temporary) != record_count:
                 raise sqlite3.DatabaseError("Initialized restore record count changed")
 

@@ -8,6 +8,28 @@ OWNER_PRINCIPAL_ID = "principal:local-owner"
 OWNER_WORKSPACE_ID = "workspace:local-owner"
 
 
+_WORKSPACE_OWNERSHIP_TABLES = (
+    "knowledge",
+    "knowledge_revisions",
+    "decisions",
+    "knowledge_conflicts",
+    "evidence_assessments",
+    "documents",
+    "document_chunks",
+    "document_sources",
+    "memory_proposals",
+    "memory_items",
+    "memory_events",
+    "agent_runs",
+    "agent_events",
+    "claims",
+    "claim_relations",
+    "claim_assessments",
+    "reasoning_runs",
+    "auth_audit_events",
+)
+
+
 def record_resource_authorship(
     connection: sqlite3.Connection,
     *,
@@ -197,26 +219,7 @@ def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None
 
 def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) -> bool | None:
     """Backfill every existing domain row into the owner's private workspace."""
-    tables = (
-        "knowledge",
-        "knowledge_revisions",
-        "decisions",
-        "knowledge_conflicts",
-        "evidence_assessments",
-        "documents",
-        "document_chunks",
-        "document_sources",
-        "memory_proposals",
-        "memory_items",
-        "memory_events",
-        "agent_runs",
-        "agent_events",
-        "claims",
-        "claim_relations",
-        "claim_assessments",
-        "reasoning_runs",
-        "auth_audit_events",
-    )
+    tables = _WORKSPACE_OWNERSHIP_TABLES
     existing_tables = {
         row["name"]
         for row in connection.execute(
@@ -718,6 +721,189 @@ _MIGRATIONS = (
 )
 
 
+def _validate_trigger_postcondition(
+    connection: sqlite3.Connection, migration_version: int, trigger_name: str
+) -> None:
+    """Reject same-name triggers whose SQL no longer enforces the migration guard."""
+    row = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+        (trigger_name,),
+    ).fetchone()
+    sql = " ".join((row["sql"] or "").lower().split()) if row else ""
+    if trigger_name.startswith("validate_memory_items_source_chunk_"):
+        required = (
+            "before ", " on memory_items ", "document_chunks",
+            "new.source_chunk_id", "new.workspace_id", "raise(abort",
+        )
+    elif trigger_name.startswith("validate_"):
+        required = (
+            "before ",
+            "new.workspace_id",
+            "raise(abort",
+        )
+        if trigger_name.endswith("_workspace"):
+            required += ("parent_row.workspace_id = new.workspace_id",)
+        else:
+            required += ("workspaces where id = new.workspace_id",)
+    elif trigger_name.startswith("immutable_"):
+        required = (
+            "before update", "new.workspace_id", "old.workspace_id", "raise(abort",
+        )
+    elif trigger_name == "workspaces_no_delete":
+        required = ("before delete on workspaces", "raise(abort")
+    elif trigger_name == "workspaces_id_immutable":
+        required = (
+            "before update of id on workspaces", "new.id", "old.id", "raise(abort",
+        )
+    elif trigger_name.startswith("resource_authorship_actor_valid_"):
+        required = (
+            "before ", "new.actor_kind", "new.actor_id", "principals",
+            "service_identities", "raise(abort",
+        )
+    elif trigger_name == "resource_authorship_identity_immutable":
+        required = (
+            "before update on resource_authorship", "new.resource_type",
+            "old.resource_type", "new.resource_id", "old.resource_id",
+            "new.workspace_id", "old.workspace_id", "new.actor_id",
+            "old.actor_id", "raise(abort",
+        )
+    else:
+        return
+    if not sql or any(fragment not in sql for fragment in required):
+        raise RuntimeError(
+            f"Schema migration {migration_version} postcondition failed: "
+            f"invalid trigger {trigger_name}"
+        )
+
+
+def _validate_applied_migration_postconditions(
+    connection: sqlite3.Connection, applied_migrations: dict[int, str]
+) -> None:
+    """Reject durable markers whose required schema effects are missing."""
+    if applied_migrations.get(3) == "domain_workspace_ownership":
+        required_objects = [
+            ("index", f"idx_{table}_workspace_id")
+            for table in _WORKSPACE_OWNERSHIP_TABLES
+        ]
+        required_objects.extend(
+            (kind, f"{prefix}_{table}_{suffix}")
+            for table in _WORKSPACE_OWNERSHIP_TABLES
+            for kind, prefix, suffix in (
+                ("trigger", "validate", "workspace_insert"),
+                ("trigger", "validate", "workspace_update"),
+                ("trigger", "immutable", "workspace_id"),
+            )
+        )
+        workspace_relationships = (
+            ("knowledge_revisions", "record_id", "knowledge"),
+            ("knowledge_conflicts", "record_a_id", "knowledge"),
+            ("knowledge_conflicts", "record_b_id", "knowledge"),
+            ("evidence_assessments", "knowledge_id", "knowledge"),
+            ("document_chunks", "document_id", "documents"),
+            ("document_sources", "document_id", "documents"),
+            ("memory_proposals", "source_document_id", "documents"),
+            ("memory_proposals", "source_chunk_id", "document_chunks"),
+            ("memory_items", "proposal_id", "memory_proposals"),
+            ("memory_items", "source_document_id", "documents"),
+            ("memory_events", "proposal_id", "memory_proposals"),
+            ("memory_events", "memory_id", "memory_items"),
+            ("agent_events", "run_id", "agent_runs"),
+            ("claims", "knowledge_id", "knowledge"),
+            ("claim_relations", "source_claim_id", "claims"),
+            ("claim_relations", "target_claim_id", "claims"),
+            ("claim_assessments", "claim_id", "claims"),
+        )
+        required_objects.extend(
+            (
+                "trigger",
+                f"validate_{child}_{child_key}_{suffix}_workspace",
+            )
+            for child, child_key, _parent in workspace_relationships
+            for suffix in ("insert", "update")
+        )
+        required_objects.extend(
+            (
+                "trigger",
+                f"validate_memory_items_source_chunk_{suffix}_workspace",
+            )
+            for suffix in ("insert", "update")
+        )
+        required_objects.extend(
+            (
+                ("index", "idx_document_chunks_workspace_document"),
+                ("trigger", "workspaces_no_delete"),
+                ("trigger", "workspaces_id_immutable"),
+            )
+        )
+        for table in _WORKSPACE_OWNERSHIP_TABLES:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (table,),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    f"Schema migration 3 postcondition failed: missing table {table}"
+                )
+            columns = {
+                row["name"]
+                for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            if "workspace_id" not in columns:
+                raise RuntimeError(
+                    f"Schema migration 3 postcondition failed: "
+                    f"{table}.workspace_id is missing"
+                )
+        for object_type, object_name in required_objects:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
+                (object_type, object_name),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    "Schema migration 3 postcondition failed: "
+                    f"missing {object_type} {object_name}"
+                )
+            if object_type == "trigger":
+                _validate_trigger_postcondition(connection, 3, object_name)
+            if object_type == "index":
+                expected_columns = (
+                    ("workspace_id", "document_id", "ordinal")
+                    if object_name == "idx_document_chunks_workspace_document"
+                    else ("workspace_id",)
+                )
+                actual_columns = tuple(
+                    row["name"]
+                    for row in connection.execute(
+                        f'PRAGMA index_info("{object_name}")'
+                    )
+                )
+                if actual_columns != expected_columns:
+                    raise RuntimeError(
+                        "Schema migration 3 postcondition failed: "
+                        f"invalid index {object_name} columns"
+                    )
+
+    if applied_migrations.get(5) == "resource_authorship_registry":
+        authorship_objects = (
+            ("table", "resource_authorship"),
+            ("index", "idx_resource_authorship_scope"),
+            ("trigger", "resource_authorship_actor_valid_insert"),
+            ("trigger", "resource_authorship_actor_valid_update"),
+            ("trigger", "resource_authorship_identity_immutable"),
+        )
+        for object_type, object_name in authorship_objects:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
+                (object_type, object_name),
+            ).fetchone()
+            if exists is None:
+                raise RuntimeError(
+                    "Schema migration 5 postcondition failed: "
+                    f"missing {object_type} {object_name}"
+                )
+            if object_type == "trigger":
+                _validate_trigger_postcondition(connection, 5, object_name)
+
 def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     """Reject ambiguous or unsupported migration history before changing the schema."""
     expected_names = {version: name for version, name, _ in _MIGRATIONS}
@@ -730,7 +916,7 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
     except sqlite3.DatabaseError as exc:
         raise RuntimeError("Malformed schema migration ledger") from exc
 
-    seen_versions: set[int] = set()
+    seen_versions: dict[int, str] = {}
     for row in rows:
         version, name, applied_at, version_type, name_type, timestamp_type = row
         if version_type != "integer":
@@ -738,7 +924,6 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
         version = int(version)
         if version in seen_versions:
             raise RuntimeError(f"Duplicate schema migration version {version}")
-        seen_versions.add(version)
         if version not in expected_names:
             raise RuntimeError(f"Unknown schema migration version {version}")
         if name_type != "text" or name != expected_names[version]:
@@ -747,6 +932,7 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
             raise RuntimeError(
                 f"Invalid schema migration timestamp for version {version}"
             )
+        seen_versions[version] = name
         try:
             parsed_timestamp = datetime.fromisoformat(applied_at)
             if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
@@ -758,6 +944,7 @@ def _validate_schema_migration_ledger(connection: sqlite3.Connection) -> None:
 
     # Gaps are intentionally permitted: migration 3 can be deferred until all
     # domain stores exist while independent later migrations are applied.
+    _validate_applied_migration_postconditions(connection, seen_versions)
 
 
 def run_schema_migrations(connection: sqlite3.Connection) -> int:
