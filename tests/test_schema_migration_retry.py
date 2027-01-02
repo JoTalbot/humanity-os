@@ -694,24 +694,24 @@ def test_applied_resource_authorship_marker_requires_registry_artifacts(
     [
         (
             "wrong-column-order",
-            "CREATE INDEX idx_resource_authorship_scope ON "
-            "resource_authorship(actor_kind, workspace_id, actor_id, visibility)",
+            ("CREATE INDEX idx_resource_authorship_scope ON "
+             "resource_authorship(actor_kind, workspace_id, actor_id, visibility)"),
         ),
         (
             "unique",
-            "CREATE UNIQUE INDEX idx_resource_authorship_scope ON "
-            "resource_authorship(workspace_id, actor_kind, actor_id, visibility)",
+            ("CREATE UNIQUE INDEX idx_resource_authorship_scope ON "
+             "resource_authorship(workspace_id, actor_kind, actor_id, visibility)"),
         ),
         (
             "partial",
-            "CREATE INDEX idx_resource_authorship_scope ON "
-            "resource_authorship(workspace_id, actor_kind, actor_id, visibility) "
-            "WHERE visibility = 'workspace'",
+            ("CREATE INDEX idx_resource_authorship_scope ON "
+             "resource_authorship(workspace_id, actor_kind, actor_id, visibility) "
+             "WHERE visibility = 'workspace'"),
         ),
         (
             "wrong-table",
-            "CREATE TABLE wrong_index_target ("
-            "workspace_id TEXT, actor_kind TEXT, actor_id TEXT, visibility TEXT)",
+            ("CREATE TABLE wrong_index_target ("
+             "workspace_id TEXT, actor_kind TEXT, actor_id TEXT, visibility TEXT)"),
         ),
     ],
 )
