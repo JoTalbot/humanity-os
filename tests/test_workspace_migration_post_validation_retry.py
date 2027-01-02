@@ -110,3 +110,91 @@ def test_migration_rolls_back_ledger_and_ddl_when_post_write_validation_fails(
         assert _domain_table_snapshot(connection) == domain_before
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_migration_rolls_back_when_post_write_foreign_key_check_finds_violation(
+    tmp_path, monkeypatch
+):
+    import humanity_os.app as app_module
+    import humanity_os.schema as schema_module
+
+    database = tmp_path / "workspace-migration-post-validation-violation.sqlite3"
+    app_module.create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DELETE FROM schema_migrations WHERE version = 7")
+        for index_name in _INDEXES:
+            connection.execute(f'DROP INDEX IF EXISTS "{index_name}"')
+        domain_before = _domain_table_snapshot(connection)
+
+    original_migrations = schema_module._MIGRATIONS
+
+    def migration_with_deferred_foreign_key_violation(connection):
+        original_migration = next(
+            migration
+            for version, _name, migration in original_migrations
+            if version == 7
+        )
+        original_migration(connection)
+        # A deferred violation survives DML and is discovered by the explicit
+        # post-write foreign_key_check before the migration transaction commits.
+        connection.execute("PRAGMA defer_foreign_keys = ON")
+        connection.execute(
+            "CREATE TABLE migration_fault_parent (id INTEGER PRIMARY KEY)"
+        )
+        connection.execute(
+            "CREATE TABLE migration_fault_child "
+            "(parent_id INTEGER REFERENCES migration_fault_parent(id))"
+        )
+        connection.execute("INSERT INTO migration_fault_child VALUES (999)")
+
+    monkeypatch.setattr(
+        schema_module,
+        "_MIGRATIONS",
+        tuple(
+            (version, name,
+             migration_with_deferred_foreign_key_violation
+             if version == 7 else migration)
+            for version, name, migration in original_migrations
+        ),
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        try:
+            schema_module.run_schema_migrations(connection)
+        except RuntimeError as exc:
+            assert "foreign-key violations" in str(exc)
+        else:
+            raise AssertionError(
+                "the injected deferred foreign-key violation was not detected"
+            )
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        assert connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = 7"
+        ).fetchone() is None
+        assert _workspace_query_indexes(connection) == set()
+        assert connection.execute(
+            "SELECT name FROM sqlite_master WHERE name LIKE 'migration_fault_%'"
+        ).fetchall() == []
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # Restore the real migration callback, then prove restart/retry is safe.
+    monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        latest_version = schema_module._MIGRATIONS[-1][0]
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert schema_module.run_schema_migrations(connection) == latest_version
+        assert _workspace_query_indexes(connection) == set(_INDEXES)
+        assert connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = 7"
+        ).fetchone()[0] == "workspace_query_indexes"
+        assert _domain_table_snapshot(connection) == domain_before
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
