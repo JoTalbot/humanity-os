@@ -273,11 +273,6 @@ class KnowledgeStore:
                 "CREATE INDEX IF NOT EXISTS idx_document_chunks_document "
                 "ON document_chunks(document_id, ordinal)"
             )
-        # Commit the domain-store schema before starting the migration runner's
-        # explicit BEGIN IMMEDIATE transactions. This also makes the migration ledger
-        # durable when KnowledgeStore is the first store initialized for a database.
-        with self._connect() as migration_connection:
-            run_schema_migrations(migration_connection)
 
 
 
