@@ -831,6 +831,36 @@ def _migration_011_active_human_owner_revocation_guard(
     )
 
 
+def _migration_012_active_human_owner_delete_guard(
+    connection: sqlite3.Connection,
+) -> None:
+    """Prevent deleting a principal who is a workspace's final active human owner."""
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principals_keep_active_workspace_owner_on_delete
+           BEFORE DELETE ON principals
+           WHEN OLD.kind = 'human' AND OLD.status = 'active'
+             AND EXISTS (
+               SELECT 1
+               FROM workspace_memberships AS target
+               WHERE target.principal_id = OLD.id
+                 AND target.role = 'owner'
+                 AND target.status = 'active'
+                 AND NOT EXISTS (
+                   SELECT 1
+                   FROM workspace_memberships AS membership
+                   JOIN principals AS principal ON principal.id = membership.principal_id
+                   WHERE membership.workspace_id = target.workspace_id
+                     AND membership.role = 'owner'
+                     AND membership.status = 'active'
+                     AND principal.status = 'active'
+                     AND principal.kind = 'human'
+                     AND membership.principal_id != OLD.id
+                 )
+             )
+           BEGIN SELECT RAISE(ABORT, 'workspace must retain an active owner'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -843,6 +873,7 @@ _MIGRATIONS = (
     (9, "active_human_owner_kind_guard", _migration_009_active_human_owner_kind_guard),
     (10, "active_human_owner_membership_identity_guard", _migration_010_active_human_owner_membership_identity_guard),
     (11, "active_human_owner_revocation_guard", _migration_011_active_human_owner_revocation_guard),
+    (12, "active_human_owner_delete_guard", _migration_012_active_human_owner_delete_guard),
 )
 
 
@@ -953,6 +984,25 @@ def _validate_trigger_postcondition(
             "membership.workspace_id = old.workspace_id", "membership.id != old.id",
             "membership.role = 'owner'", "membership.status = 'active'",
             "principal.status = 'active'", "principal.kind = 'human'", "raise(abort",
+        )
+    elif trigger_name == "principals_keep_active_workspace_owner_on_delete":
+        required = (
+            "before delete on principals",
+            "old.kind = 'human'",
+            "old.status = 'active'",
+            "from workspace_memberships as target",
+            "target.principal_id = old.id",
+            "target.role = 'owner'",
+            "target.status = 'active'",
+            "from workspace_memberships as membership",
+            "join principals as principal",
+            "membership.workspace_id = target.workspace_id",
+            "membership.principal_id != old.id",
+            "membership.role = 'owner'",
+            "membership.status = 'active'",
+            "principal.status = 'active'",
+            "principal.kind = 'human'",
+            "raise(abort",
         )
     elif trigger_name == "principals_keep_active_workspace_owner":
         required = (
@@ -1200,6 +1250,19 @@ def _validate_applied_migration_postconditions(
                 f"missing trigger {trigger_name}"
             )
         _validate_trigger_postcondition(connection, 11, trigger_name)
+
+    if applied_migrations.get(12) == "active_human_owner_delete_guard":
+        trigger_name = "principals_keep_active_workspace_owner_on_delete"
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            (trigger_name,),
+        ).fetchone()
+        if exists is None:
+            raise RuntimeError(
+                "Schema migration 12 postcondition failed: "
+                f"missing trigger {trigger_name}"
+            )
+        _validate_trigger_postcondition(connection, 12, trigger_name)
 
     if applied_migrations.get(8) == "active_human_owner_guard":
         owner_guard_triggers = (
