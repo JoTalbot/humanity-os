@@ -84,3 +84,30 @@ def test_applied_owner_kind_migration_rejects_missing_or_weakened_trigger(tmp_pa
             RuntimeError, match="(?i)schema migration 9 postcondition failed"
         ):
             run_schema_migrations(connection)
+
+
+def test_applied_owner_kind_migration_rejects_trigger_without_alternate_owner_guard(
+    tmp_path,
+):
+    database = tmp_path / "weakened-owner-kind-trigger.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
+            "AND name = 'principals_keep_human_workspace_owner_kind'"
+        ).fetchone()
+        assert row is not None
+        weakened_sql = row[0].replace("AND NOT EXISTS (", "AND EXISTS (", 1)
+        assert weakened_sql != row[0]
+        connection.execute(
+            "DROP TRIGGER principals_keep_human_workspace_owner_kind"
+        )
+        connection.execute(weakened_sql)
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        with pytest.raises(
+            RuntimeError, match="(?i)schema migration 9 postcondition failed"
+        ):
+            run_schema_migrations(connection)
