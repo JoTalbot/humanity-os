@@ -112,7 +112,6 @@ def test_migration_rolls_back_ledger_and_ddl_when_post_write_validation_fails(
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
-
 def test_migration_rolls_back_when_post_write_foreign_key_check_finds_violation(
     tmp_path, monkeypatch
 ):
@@ -153,9 +152,13 @@ def test_migration_rolls_back_when_post_write_foreign_key_check_finds_violation(
         schema_module,
         "_MIGRATIONS",
         tuple(
-            (version, name,
-             migration_with_deferred_foreign_key_violation
-             if version == 7 else migration)
+            (
+                version,
+                name,
+                migration_with_deferred_foreign_key_violation
+                if version == 7
+                else migration,
+            )
             for version, name, migration in original_migrations
         ),
     )
