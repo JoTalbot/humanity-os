@@ -61,6 +61,22 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
         actor_id=OWNER_PRINCIPAL_ID,
     )
 
+    # Documents and their indexed chunks are part of the aggregate workspace
+    # export too; checking only knowledge rows would leave this resource family
+    # outside the HTTP-level tenant-isolation assertion.
+    owner_document = app.state.document_store.create(
+        "owner-export-private-sentinel.txt",
+        "OWNER-EXPORT-DOCUMENT-PRIVATE-MARKER",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_document = app.state.document_store.create(
+        "foreign-export-private-sentinel.txt",
+        "FOREIGN-EXPORT-DOCUMENT-PRIVATE-MARKER-MUST-NOT-LEAK",
+        workspace_id=foreign_workspace_id,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
     owner_response = client.get(
         "/v1/workspace/export",
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
@@ -71,6 +87,11 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
     assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" in owner_response.text
     assert foreign_record.id not in owner_response.text
     assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" not in owner_response.text
+    assert owner_document["id"] in owner_response.text
+    assert "OWNER-EXPORT-DOCUMENT-PRIVATE-MARKER" in owner_response.text
+    assert foreign_document["id"] not in owner_response.text
+    assert "foreign-export-private-sentinel.txt" not in owner_response.text
+    assert "FOREIGN-EXPORT-DOCUMENT-PRIVATE-MARKER-MUST-NOT-LEAK" not in owner_response.text
 
     foreign_response = client.get(
         "/v1/workspace/export",
@@ -82,3 +103,8 @@ def test_workspace_export_excludes_records_from_unselected_workspace(tmp_path):
     assert "FOREIGN-WORKSPACE-FULL-EXPORT-CONTENT-MUST-NOT-LEAK" in foreign_response.text
     assert owner_record.id not in foreign_response.text
     assert "OWNER-WORKSPACE-FULL-EXPORT-CONTENT" not in foreign_response.text
+    assert foreign_document["id"] in foreign_response.text
+    assert "FOREIGN-EXPORT-DOCUMENT-PRIVATE-MARKER-MUST-NOT-LEAK" in foreign_response.text
+    assert owner_document["id"] not in foreign_response.text
+    assert "owner-export-private-sentinel.txt" not in foreign_response.text
+    assert "OWNER-EXPORT-DOCUMENT-PRIVATE-MARKER" not in foreign_response.text
