@@ -1935,7 +1935,6 @@ def test_active_non_member_cannot_read_workspace_visible_agent_history(tmp_path)
     ) == []
 
 
-
 def test_portable_import_rejects_forged_agent_audit_metadata_before_replacement(tmp_path):
     source = tmp_path / "agent-import-source.sqlite3"
     source_app = create_app(str(source), allow_unauthenticated_local=True)
