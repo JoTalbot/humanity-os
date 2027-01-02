@@ -376,3 +376,17 @@ These are two bounded cross-tenant non-oracle slices. They do **not** close the 
 Keep non-owner `/v1/*` fail-closed, collaborator access disabled, and networking loopback-only. Issue #3096 remains OPEN/P1 and release-blocking. WCAG 2.2 AA remains the approved target; automated browser audit evidence is not manual verification or conformance certification.
 
 This is a static evidence reconciliation of merged PR diffs and exact-SHA workflow metadata. No local tests, runtime/penetration probes, manual WCAG checks, CI dispatch/reruns, access expansion, merge, deployment, tag, or release were performed. The main push CI result applies only to the exact SHA above and was still running at inspection.
+
+## Superseding current-main evidence checkpoint — 2027-01-02 (R1225)
+
+Observed repository state after the Agent 3 DIRTY documentation PR closeout:
+
+- Current `main` HEAD: `9c04a60e59448f4892067468bfab97da2b45eb8c` (integration ledger PR #3599).
+- Exact-SHA push workflow #53296502297 completed **SUCCESS** on that exact `main` SHA. The `quality` job and all substantive steps passed: install, Ruff, research-artifact decision guard, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-environment wheel and sdist smoke tests, and automated WCAG 2.2 A/AA browser audit.
+- Agent 3 PR #3598 was closed unmerged at 2027-01-02 12:22:09 UTC. GitHub reports `mergeable_state=dirty`; the closing comment identifies the documentation PR conflict and BOARD.md rule 13 (ledger entries are batched into one batch PR). Its branch `agent-3/dirty-pr-sync-audit-r1205-20270102` was preserved at head `b53a2c6fc7f2cac10998a09056a2b60b2d78428e`.
+- Exact-head PR workflow #53295905012 for the preserved PR #3598 head completed **SUCCESS**, including the automated WCAG browser audit. This is branch-specific evidence only; it neither resolves the DIRTY conflict nor changes `main`.
+- The closed PR's R1224 ledger entry is not present in current `main`. This checkpoint is the next batched Agent 3 record; it does not reopen #3598 or claim that its prior ledger entry was integrated.
+- GitHub Issue #3096 remains **OPEN/P1**. Its remaining acceptance matrix is still controlling: exhaustive role-by-route/resource-operation coverage; next-request revocation/suspension with existing sessions; cross-tenant non-observability; last-active-owner lifecycle; complete agent-authority denial; migration recovery/preservation; and exact-tag release-candidate validation.
+- `pyproject.toml` remains `0.2.0`; latest published release remains `v0.2.0`. No 0.3 tag, release, publication, deployment, or collaborator-access expansion is authorized by this evidence checkpoint.
+
+Keep the non-owner `/v1/*` boundary fail-closed, collaborator data access disabled, and networking loopback-only. WCAG 2.2 AA remains the design target; the automated browser audit is not manual conformance certification. This checkpoint is repository/Actions metadata reconciliation only; it does not claim additional local tests, runtime probes, penetration testing, or full Issue #3096 acceptance.
