@@ -546,8 +546,9 @@ def test_owner_revocation_requires_alternate_human_owner_in_every_workspace(
                  AND membership.status = 'active'
                  AND principal.status = 'active'
                  AND principal.kind = 'human'
-                 AND principal.id != ?"""
-        , (OWNER_PRINCIPAL_ID,)).fetchall()
+                 AND principal.id != ?""",
+            (OWNER_PRINCIPAL_ID,),
+        ).fetchall()
         assert bool(second_workspace_owners) is alternate_owner_in_second_workspace
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
