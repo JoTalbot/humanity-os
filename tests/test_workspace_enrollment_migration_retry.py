@@ -89,8 +89,8 @@ def test_workspace_enrollment_migration_rolls_back_and_retries_atomically(
     monkeypatch.setattr(schema_module, "_MIGRATIONS", original_migrations)
     with sqlite3.connect(database) as connection:
         connection.row_factory = sqlite3.Row
-        assert schema_module.run_schema_migrations(connection) == 8
-        assert schema_module.run_schema_migrations(connection) == 8
+        assert schema_module.run_schema_migrations(connection) == 9
+        assert schema_module.run_schema_migrations(connection) == 9
         assert _existing_table_snapshot(connection) == before
         assert connection.execute(
             "SELECT name FROM schema_migrations WHERE version = 6"
