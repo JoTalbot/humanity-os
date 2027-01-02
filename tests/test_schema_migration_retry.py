@@ -689,6 +689,91 @@ def test_applied_resource_authorship_marker_requires_registry_artifacts(
         ] == [(5, "resource_authorship_registry")]
 
 
+@pytest.mark.parametrize(
+    ("corruption", "replacement_sql"),
+    [
+        (
+            "wrong-column-order",
+            "CREATE INDEX idx_resource_authorship_scope ON "
+            "resource_authorship(actor_kind, workspace_id, actor_id, visibility)",
+        ),
+        (
+            "unique",
+            "CREATE UNIQUE INDEX idx_resource_authorship_scope ON "
+            "resource_authorship(workspace_id, actor_kind, actor_id, visibility)",
+        ),
+        (
+            "partial",
+            "CREATE INDEX idx_resource_authorship_scope ON "
+            "resource_authorship(workspace_id, actor_kind, actor_id, visibility) "
+            "WHERE visibility = 'workspace'",
+        ),
+        (
+            "wrong-table",
+            "CREATE TABLE wrong_index_target ("
+            "workspace_id TEXT, actor_kind TEXT, actor_id TEXT, visibility TEXT)",
+        ),
+    ],
+)
+def test_applied_resource_authorship_marker_rejects_malformed_scope_index(
+    tmp_path, monkeypatch, corruption, replacement_sql
+):
+    """A v5 marker requires the exact non-unique, full scope-index contract."""
+    database = tmp_path / f"false-v5-scope-index-{corruption}.sqlite3"
+    migration_calls = []
+    monkeypatch.setattr(schema, "_RESOURCE_AUTHORSHIP_TABLES", ())
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE principals (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE service_identities (id TEXT PRIMARY KEY)")
+        assert schema._migration_005_resource_authorship(connection) is True
+        connection.execute(
+            """CREATE TABLE schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   name TEXT NOT NULL,
+                   applied_at TEXT NOT NULL
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO schema_migrations(version, name, applied_at)
+               VALUES (5, 'resource_authorship_registry', '2027-01-01T00:00:00+00:00')"""
+        )
+        connection.execute("DROP INDEX idx_resource_authorship_scope")
+        if corruption == "wrong-table":
+            connection.execute(replacement_sql)
+            connection.execute(
+                "CREATE INDEX idx_resource_authorship_scope ON "
+                "wrong_index_target(workspace_id, actor_kind, actor_id, visibility)"
+            )
+        else:
+            connection.execute(replacement_sql)
+        connection.commit()
+
+        def pending_migration(database_connection):
+            migration_calls.append("ran")
+
+        monkeypatch.setattr(
+            schema,
+            "_MIGRATIONS",
+            ((5, "resource_authorship_registry", pending_migration),),
+        )
+        with pytest.raises(
+            RuntimeError,
+            match=(
+                "Schema migration 5 postcondition failed: "
+                "invalid index idx_resource_authorship_scope"
+            ),
+        ):
+            schema.run_schema_migrations(connection)
+
+        assert migration_calls == []
+        assert connection.execute(
+            "SELECT version, name FROM schema_migrations"
+        ).fetchall()[0]["version"] == 5
+
+
 
 @pytest.mark.parametrize(
     "index_name,wrong_columns",
